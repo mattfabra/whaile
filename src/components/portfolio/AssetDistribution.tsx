@@ -36,6 +36,7 @@ export const AssetDistribution = () => {
                   backgroundColor: "rgba(0, 0, 0, 0.8)",
                   border: "none",
                   borderRadius: "8px",
+                  color: "#ffffff",
                 }}
               />
             </PieChart>
