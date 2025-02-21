@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import BlockchainInsurance from "./pages/BlockchainInsurance";
+import P2PInsurance from "./pages/P2PInsurance";
 import CryptoPurchase from "./pages/CryptoPurchase";
 
 const queryClient = new QueryClient();
@@ -20,6 +21,7 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
+          <Route path="/p2p-insurance" element={<P2PInsurance />} />
           <Route path="/buy/:symbol" element={<CryptoPurchase />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
