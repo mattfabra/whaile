@@ -7,70 +7,70 @@ import { PersonalPortfolio } from "@/components/portfolio/PersonalPortfolio";
 import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Button } from "@/components/ui/button";
-import { Wallet, Bell } from "lucide-react";
+import { Wallet } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const Index = () => {
   const navigate = useNavigate();
 
   return (
-    <div>
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b border-border">
-        <div className="container mx-auto p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold">WhAiLe</h1>
-              <p className="text-muted-foreground">Your AI-Powered Crypto Assistant</p>
+      <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="container mx-auto px-4 py-3">
+          <div className="flex flex-col items-center justify-center mb-2">
+            <div className="flex items-center gap-2 justify-center">
+              <h1 className="text-2xl md:text-3xl font-bold">🐳 WhAiLe</h1>
             </div>
-            <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon">
-                <Bell className="h-5 w-5" />
-              </Button>
-              <Button 
-                onClick={() => navigate('/deposit')}
-                className="gap-2"
-              >
-                <Wallet className="h-5 w-5" />
-                Deposit
-              </Button>
-            </div>
+            <p className="text-sm text-muted-foreground">Your AI-Powered Crypto Assistant</p>
+          </div>
+          <div className="flex justify-end">
+            <Button 
+              onClick={() => navigate('/deposit')}
+              className="gap-2"
+              size="sm"
+            >
+              <Wallet className="h-4 w-4" />
+              Deposit
+            </Button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <div className="container mx-auto p-4">
-        <div className="grid gap-4 md:grid-cols-2">
+      <main className="container mx-auto px-4 py-6">
+        <div className="grid gap-6 md:grid-cols-2">
           {/* Left Column - Trading & Portfolio */}
-          <div className="space-y-4">
+          <div className="space-y-6">
             {/* Key Stats Row */}
-            <div className="grid grid-cols-2 gap-4">
-              <PortfolioSummary />
-              <AssetDistribution />
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="min-w-0">
+                <PortfolioSummary />
+              </div>
+              <div className="min-w-0">
+                <AssetDistribution />
+              </div>
             </div>
             
             {/* Trading Section */}
-            <div className="space-y-4">
+            <div className="space-y-6">
               <QuickTrade />
               <BuyCrypto />
             </div>
             
             {/* Portfolio Section */}
-            <div className="space-y-4">
+            <div className="space-y-6">
               <PersonalPortfolio />
               <InsuranceOptions />
             </div>
           </div>
 
           {/* Right Column - AI Chat */}
-          <div className="space-y-4">
+          <div className="space-y-6">
             <AIChat />
           </div>
         </div>
-      </div>
-
-      {/* Toast for notifications is already included in App.tsx */}
+      </main>
     </div>
   );
 };

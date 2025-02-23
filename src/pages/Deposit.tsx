@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,130 +9,131 @@ const DepositPage = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="container mx-auto p-4">
-      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4">
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        Back
-      </Button>
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-6">
+        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back
+        </Button>
 
-      <Card className="p-6">
-        <h1 className="text-3xl font-bold mb-4">📥 Deposit Funds</h1>
-        <p className="text-muted-foreground mb-6">
-          Choose your preferred method to add funds securely to your Whale account. 
-          Instant processing for crypto deposits, and multiple fiat options available!
-        </p>
+        <Card className="p-4 md:p-6">
+          <h1 className="text-2xl md:text-3xl font-bold mb-4">📥 Deposit Funds</h1>
+          <p className="text-sm text-muted-foreground mb-6">
+            Choose your preferred method to add funds securely to your WhAiLe account. 
+            Instant processing for crypto deposits, and multiple fiat options available!
+          </p>
 
-        <Tabs defaultValue="crypto" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 mb-6">
-            <TabsTrigger value="crypto" className="flex flex-col items-center gap-2 py-4">
-              <QrCode className="h-5 w-5" />
-              <span className="text-xs">Crypto</span>
-            </TabsTrigger>
-            <TabsTrigger value="bank" className="flex flex-col items-center gap-2 py-4">
-              <Building className="h-5 w-5" />
-              <span className="text-xs">Bank</span>
-            </TabsTrigger>
-            <TabsTrigger value="card" className="flex flex-col items-center gap-2 py-4">
-              <CreditCard className="h-5 w-5" />
-              <span className="text-xs">Card</span>
-            </TabsTrigger>
-            <TabsTrigger value="other" className="flex flex-col items-center gap-2 py-4">
-              <RefreshCw className="h-5 w-5" />
-              <span className="text-xs">Others</span>
-            </TabsTrigger>
-          </TabsList>
+          <Tabs defaultValue="crypto" className="w-full">
+            <TabsList className="grid w-full grid-cols-4 mb-6">
+              {[
+                { value: 'crypto', icon: QrCode, label: 'Crypto' },
+                { value: 'bank', icon: Building, label: 'Bank' },
+                { value: 'card', icon: CreditCard, label: 'Card' },
+                { value: 'other', icon: RefreshCw, label: 'Others' }
+              ].map(({ value, icon: Icon, label }) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className="flex flex-col items-center gap-2 py-3 px-2 data-[state=active]:bg-muted"
+                >
+                  <Icon className="h-5 w-5" />
+                  <span className="text-xs">{label}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-          <TabsContent value="crypto">
-            <div className="space-y-6">
-              <div className="flex justify-center">
-                <div className="bg-muted p-8 rounded-lg">
-                  <QrCode className="h-32 w-32" />
+            <TabsContent value="crypto">
+              <div className="space-y-6">
+                <div className="flex justify-center">
+                  <div className="bg-muted p-8 rounded-lg">
+                    <QrCode className="h-32 w-32" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Deposit Address</label>
+                  <div className="flex gap-2">
+                    <Input value="0x1234...5678" readOnly />
+                    <Button variant="outline">Copy</Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Only send BTC to this address. Funds will be available after 2 confirmations.
+                  </p>
                 </div>
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Deposit Address</label>
-                <div className="flex gap-2">
-                  <Input value="0x1234...5678" readOnly />
-                  <Button variant="outline">Copy</Button>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Only send BTC to this address. Funds will be available after 2 confirmations.
+            </TabsContent>
+
+            <TabsContent value="bank">
+              <div className="space-y-6">
+                <Card className="p-4">
+                  <h3 className="font-semibold mb-4">Bank Transfer Details</h3>
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-2">
+                      <p className="text-sm text-muted-foreground">Bank Name</p>
+                      <p className="text-sm font-medium">Whale Bank</p>
+                      <p className="text-sm text-muted-foreground">Account Number</p>
+                      <p className="text-sm font-medium">1234-5678-9012</p>
+                      <p className="text-sm text-muted-foreground">PIX Key</p>
+                      <p className="text-sm font-medium">whale@exchange.com</p>
+                    </div>
+                  </div>
+                </Card>
+                <Button variant="outline" className="w-full">Upload Payment Proof</Button>
+                <p className="text-sm text-muted-foreground text-center">
+                  Bank transfers may take up to 48 hours. PIX transfers are instant.
                 </p>
               </div>
-            </div>
-          </TabsContent>
+            </TabsContent>
 
-          <TabsContent value="bank">
-            <div className="space-y-6">
-              <Card className="p-4">
-                <h3 className="font-semibold mb-4">Bank Transfer Details</h3>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2">
-                    <p className="text-sm text-muted-foreground">Bank Name</p>
-                    <p className="text-sm font-medium">Whale Bank</p>
-                    <p className="text-sm text-muted-foreground">Account Number</p>
-                    <p className="text-sm font-medium">1234-5678-9012</p>
-                    <p className="text-sm text-muted-foreground">PIX Key</p>
-                    <p className="text-sm font-medium">whale@exchange.com</p>
+            <TabsContent value="card">
+              <div className="space-y-6">
+                <div className="grid gap-4">
+                  <Input placeholder="Card Number" />
+                  <div className="grid grid-cols-2 gap-4">
+                    <Input placeholder="MM/YY" />
+                    <Input placeholder="CVV" />
+                  </div>
+                  <Input placeholder="Name on Card" />
+                </div>
+                <div className="bg-muted p-4 rounded-lg">
+                  <p className="text-sm font-medium mb-2">Fee Breakdown</p>
+                  <div className="space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Processing Fee</span>
+                      <span>2.5%</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Network Fee</span>
+                      <span>$1.00</span>
+                    </div>
                   </div>
                 </div>
-              </Card>
-              <Button variant="outline" className="w-full">Upload Payment Proof</Button>
-              <p className="text-sm text-muted-foreground text-center">
-                Bank transfers may take up to 48 hours. PIX transfers are instant.
-              </p>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="card">
-            <div className="space-y-6">
-              <div className="grid gap-4">
-                <Input placeholder="Card Number" />
-                <div className="grid grid-cols-2 gap-4">
-                  <Input placeholder="MM/YY" />
-                  <Input placeholder="CVV" />
-                </div>
-                <Input placeholder="Name on Card" />
+                <Button className="w-full">Deposit with Card</Button>
               </div>
-              <div className="bg-muted p-4 rounded-lg">
-                <p className="text-sm font-medium mb-2">Fee Breakdown</p>
-                <div className="space-y-1 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Processing Fee</span>
-                    <span>2.5%</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Network Fee</span>
-                    <span>$1.00</span>
-                  </div>
-                </div>
-              </div>
-              <Button className="w-full">Deposit with Card</Button>
-            </div>
-          </TabsContent>
+            </TabsContent>
 
-          <TabsContent value="other">
-            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
-              <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-                <img src="/mercadopago.png" alt="Mercado Pago" className="h-8" />
-                <span className="text-sm">Mercado Pago</span>
-              </Button>
-              <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-                <img src="/paypal.png" alt="PayPal" className="h-8" />
-                <span className="text-sm">PayPal</span>
-              </Button>
-              <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-                <img src="/applepay.png" alt="Apple Pay" className="h-8" />
-                <span className="text-sm">Apple Pay</span>
-              </Button>
-              <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-                <img src="/stripe.png" alt="Stripe" className="h-8" />
-                <span className="text-sm">Stripe</span>
-              </Button>
-            </div>
-          </TabsContent>
-        </Tabs>
-      </Card>
+            <TabsContent value="other">
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
+                  <img src="/mercadopago.png" alt="Mercado Pago" className="h-8" />
+                  <span className="text-sm">Mercado Pago</span>
+                </Button>
+                <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
+                  <img src="/paypal.png" alt="PayPal" className="h-8" />
+                  <span className="text-sm">PayPal</span>
+                </Button>
+                <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
+                  <img src="/applepay.png" alt="Apple Pay" className="h-8" />
+                  <span className="text-sm">Apple Pay</span>
+                </Button>
+                <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
+                  <img src="/stripe.png" alt="Stripe" className="h-8" />
+                  <span className="text-sm">Stripe</span>
+                </Button>
+              </div>
+            </TabsContent>
+          </Tabs>
+        </Card>
+      </div>
     </div>
   );
 };
