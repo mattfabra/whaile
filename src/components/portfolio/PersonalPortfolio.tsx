@@ -10,9 +10,9 @@ import {
 } from "@/components/ui/dialog";
 
 const mockPortfolio = [
-  { name: "Bitcoin", amount: 0.5, value: 21000, symbol: "BTC", change: 2.5, previousValue: 20500 },
-  { name: "Ethereum", amount: 4.2, value: 2800, symbol: "ETH", change: -1.2, previousValue: 2835 },
-  { name: "Solana", amount: 45.0, value: 98, symbol: "SOL", change: 5.2, previousValue: 93 },
+  { name: "Bitcoin", amount: 0.5, value: 21000, symbol: "BTC", change: 2.5, previousValue: 20500, volatility: "high" },
+  { name: "Ethereum", amount: 4.2, value: 2800, symbol: "ETH", change: -1.2, previousValue: 2835, volatility: "medium" },
+  { name: "Solana", amount: 45.0, value: 98, symbol: "SOL", change: 5.2, previousValue: 93, volatility: "high" },
 ];
 
 export const PersonalPortfolio = () => {
@@ -47,7 +47,7 @@ export const PersonalPortfolio = () => {
                       {crypto.change >= 0 ? (
                         <TrendingUp className="h-4 w-4 text-success" />
                       ) : (
-                        <TrendingDown className="h-4 w-4 text-danger" />
+                        <TrendingDown className="h-4 w-4 text-destructive" />
                       )}
                     </div>
                     <div className="flex justify-between items-end">
@@ -58,8 +58,10 @@ export const PersonalPortfolio = () => {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm text-muted-foreground">Value</p>
-                        <p className="font-medium">${totalValue.toLocaleString()}</p>
+                        <p className="text-sm text-muted-foreground">24h Change</p>
+                        <p className={`font-medium ${crypto.change >= 0 ? 'text-success' : 'text-destructive'}`}>
+                          {crypto.change > 0 ? '+' : ''}{crypto.change}%
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -70,7 +72,7 @@ export const PersonalPortfolio = () => {
         </DialogTrigger>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Portfolio Report</DialogTitle>
+            <DialogTitle>Portfolio Analysis</DialogTitle>
           </DialogHeader>
           <div className="space-y-6">
             <div className="p-4 bg-muted rounded-lg">
@@ -80,38 +82,35 @@ export const PersonalPortfolio = () => {
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm">24h Change</span>
-                <span className={`font-bold ${totalChange >= 0 ? 'text-success' : 'text-danger'}`}>
+                <span className={`font-bold ${totalChange >= 0 ? 'text-success' : 'text-destructive'}`}>
                   {totalChange > 0 ? '+' : ''}{totalChange.toFixed(2)}%
                 </span>
               </div>
             </div>
             
             <div className="space-y-4">
-              <h4 className="text-sm font-semibold">Performance Breakdown</h4>
-              {mockPortfolio.map((crypto, index) => {
-                const valueDiff = (crypto.value - crypto.previousValue) * crypto.amount;
-                return (
-                  <div key={index} className="flex justify-between items-center">
-                    <div className="flex items-center gap-2">
-                      <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center">
-                        <span className="text-xs font-bold">{crypto.symbol}</span>
-                      </div>
-                      <span className="text-sm">{crypto.name}</span>
+              <h4 className="text-sm font-semibold">Portfolio Facts</h4>
+              {mockPortfolio.map((crypto, index) => (
+                <div key={index} className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center">
+                      <span className="text-xs font-bold">{crypto.symbol}</span>
                     </div>
-                    <span className={`text-sm font-medium ${valueDiff >= 0 ? 'text-success' : 'text-danger'}`}>
-                      {valueDiff > 0 ? '+' : ''}{valueDiff.toFixed(2)} USD
-                    </span>
+                    <span className="text-sm">{crypto.name}</span>
                   </div>
-                );
-              })}
+                  <span className={`text-sm font-medium ${crypto.change >= 0 ? 'text-success' : 'text-destructive'}`}>
+                    {crypto.change > 0 ? '+' : ''}{crypto.change}% (24h)
+                  </span>
+                </div>
+              ))}
             </div>
 
-            <div className="text-sm text-muted-foreground">
-              <h4 className="font-semibold mb-2">Recommendations</h4>
+            <div className="text-sm text-muted-foreground space-y-2">
+              <h4 className="font-semibold text-foreground">Objective Market Data</h4>
               <ul className="space-y-1">
-                <li>• Consider taking profits on Solana (+5.2%)</li>
-                <li>• Watch Ethereum for buying opportunity (-1.2%)</li>
-                <li>• Portfolio diversity is good, maintain current allocation</li>
+                <li>• Asset allocation diversity: {mockPortfolio.length} different cryptocurrencies</li>
+                <li>• Portfolio volatility composition: {mockPortfolio.filter(c => c.volatility === "high").length} high volatility assets</li>
+                <li>• 24h portfolio movement: {Math.abs(totalChange).toFixed(2)}% {totalChange >= 0 ? 'increase' : 'decrease'}</li>
               </ul>
             </div>
           </div>
