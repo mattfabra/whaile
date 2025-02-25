@@ -1,9 +1,8 @@
-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, QrCode, Building, CreditCard, RefreshCw } from "lucide-react";
+import { ArrowLeft, QrCode, Building, CreditCard, RefreshCw, ArrowDownUp, ArrowUpFromLine, ArrowDownFromLine } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const DepositPage = () => {
@@ -18,16 +17,17 @@ const DepositPage = () => {
         </Button>
 
         <Card className="p-4 md:p-6">
-          <h1 className="text-2xl md:text-3xl font-bold mb-4">📥 Deposit Funds</h1>
+          <h1 className="text-2xl md:text-3xl font-bold mb-4">📥 Transfer Funds</h1>
           <p className="text-sm text-muted-foreground mb-6">
-            Choose your preferred method to add funds securely to your WhAiLe account. 
-            Instant processing for crypto deposits, and multiple fiat options available!
+            Choose your preferred method to transfer funds securely in your WhAiLe account. 
+            Instant processing for crypto transfers, and multiple fiat options available!
           </p>
 
-          <Tabs defaultValue="crypto" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 mb-6 bg-transparent">
+          <Tabs defaultValue="receive" className="w-full">
+            <TabsList className="grid w-full grid-cols-5 mb-6 bg-transparent">
               {[
-                { value: 'crypto', icon: QrCode, label: 'Crypto' },
+                { value: 'receive', icon: ArrowDownFromLine, label: 'Receive' },
+                { value: 'send', icon: ArrowUpFromLine, label: 'Send' },
                 { value: 'bank', icon: Building, label: 'Bank' },
                 { value: 'card', icon: CreditCard, label: 'Card' },
                 { value: 'other', icon: RefreshCw, label: 'Others' }
@@ -43,7 +43,7 @@ const DepositPage = () => {
               ))}
             </TabsList>
 
-            <TabsContent value="crypto">
+            <TabsContent value="receive">
               <div className="space-y-6">
                 <div className="flex justify-center">
                   <div className="bg-muted p-8 rounded-lg">
@@ -51,15 +51,42 @@ const DepositPage = () => {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Deposit Address</label>
+                  <label className="text-sm font-medium">Receive Address</label>
                   <div className="flex gap-2">
                     <Input value="0x1234...5678" readOnly />
                     <Button variant="outline">Copy</Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Only send BTC to this address. Funds will be available after 2 confirmations.
+                    Only send supported assets to this address. Funds will be available after network confirmations.
                   </p>
                 </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="send">
+              <div className="space-y-6">
+                <Card className="p-4">
+                  <h3 className="font-semibold mb-4">Send Crypto</h3>
+                  <div className="space-y-4">
+                    <div>
+                      <label className="text-sm font-medium">Asset</label>
+                      <select className="w-full mt-1 p-2 rounded-md border">
+                        <option>Bitcoin (BTC)</option>
+                        <option>Ethereum (ETH)</option>
+                        <option>USDT</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Recipient Address</label>
+                      <Input placeholder="Enter recipient's address" className="mt-1" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Amount</label>
+                      <Input type="number" placeholder="0.00" className="mt-1" />
+                    </div>
+                    <Button className="w-full">Send</Button>
+                  </div>
+                </Card>
               </div>
             </TabsContent>
 

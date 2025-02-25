@@ -14,6 +14,7 @@ import { useState } from "react";
 import { DraggableSection } from "@/components/layout/DraggableSection";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingCard } from "@/components/lending/LendingCard";
+import { GraduationCap } from "lucide-react";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -42,7 +43,6 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      {/* Header */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-3">
           <div className="flex flex-col items-center justify-center mb-2">
@@ -51,7 +51,16 @@ const Index = () => {
             </div>
             <p className="text-sm text-muted-foreground">Your AI-Powered Crypto Assistant</p>
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-between">
+            <Button 
+              onClick={() => navigate('/education')}
+              variant="outline"
+              className="gap-2"
+              size="sm"
+            >
+              <GraduationCap className="h-4 w-4" />
+              Education
+            </Button>
             <Button 
               onClick={() => navigate('/deposit')}
               className="gap-2"
@@ -64,7 +73,6 @@ const Index = () => {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="container mx-auto px-4 py-6">
         <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <div className="max-w-4xl mx-auto">
@@ -79,7 +87,6 @@ const Index = () => {
         </DndContext>
       </main>
 
-      {/* Fixed AI Chat */}
       <AIChat />
     </div>
   );

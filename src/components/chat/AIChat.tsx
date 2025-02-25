@@ -76,7 +76,7 @@ export const AIChat = () => {
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Execute qualquer comando (trade, análise, etc)..."
+              placeholder="Run any command..."
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
               className="flex-1"
             />

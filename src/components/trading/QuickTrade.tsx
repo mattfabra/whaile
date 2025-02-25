@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { Search } from "lucide-react";
 
 export const QuickTrade = () => {
   const [amount, setAmount] = useState("");
@@ -37,8 +37,18 @@ export const QuickTrade = () => {
 
   return (
     <Card className="p-4">
-      <h2 className="mb-4 text-2xl font-semibold">Quick Trade</h2>
-      
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-2xl font-semibold">Quick Trade</h2>
+      </div>
+
+      <div className="relative mb-4">
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Search for any cryptocurrency..."
+          className="pl-9"
+        />
+      </div>
+
       <div className="space-y-4">
         <div className="flex gap-2">
           <Select defaultValue="BTC" onValueChange={(value) => setCrypto(value)}>
