@@ -1,4 +1,3 @@
-
 import { Card } from "@/components/ui/card";
 import { TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import {
@@ -27,7 +26,7 @@ export const PersonalPortfolio = () => {
           <div className="cursor-pointer">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-2xl font-semibold">Personal Portfolio</h2>
-              <Wallet className="h-6 w-6 text-primary" />
+              <Wallet className="h-6 w-6 text-primary ml-4" />
             </div>
             <div className="space-y-4">
               {mockPortfolio.map((crypto, index) => {

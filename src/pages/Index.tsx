@@ -67,16 +67,14 @@ const Index = () => {
       {/* Main Content */}
       <main className="container mx-auto px-4 py-6">
         <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-6">
-              <SortableContext items={sections.map(s => s.id)} strategy={verticalListSortingStrategy}>
-                {sections.map((section) => (
-                  <DraggableSection key={section.id} id={section.id}>
-                    {section.component}
-                  </DraggableSection>
-                ))}
-              </SortableContext>
-            </div>
+          <div className="max-w-4xl mx-auto">
+            <SortableContext items={sections.map(s => s.id)} strategy={verticalListSortingStrategy}>
+              {sections.map((section) => (
+                <DraggableSection key={section.id} id={section.id}>
+                  {section.component}
+                </DraggableSection>
+              ))}
+            </SortableContext>
           </div>
         </DndContext>
       </main>

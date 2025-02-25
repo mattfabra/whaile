@@ -1,7 +1,6 @@
-
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DollarSign, TrendingUp, ChartBar, Sparkles } from "lucide-react";
+import { DollarSign, TrendingUp, ChartBar, Sparkles, BookmarkIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const mainCryptos = [
@@ -73,6 +72,10 @@ export const BuyCrypto = () => {
             <Sparkles className="h-4 w-4" />
             <span className="hidden sm:inline">Meme</span>
           </TabsTrigger>
+          <TabsTrigger value="watchlist" className="flex items-center gap-2">
+            <BookmarkIcon className="h-4 w-4" />
+            <span className="hidden sm:inline">Watchlist</span>
+          </TabsTrigger>
           <TabsTrigger value="cap" className="flex items-center gap-2">
             <ChartBar className="h-4 w-4" />
             <span className="hidden sm:inline">Market Cap</span>
@@ -86,6 +89,13 @@ export const BuyCrypto = () => {
         </TabsContent>
         <TabsContent value="meme">
           <CryptoList cryptos={memeCryptos} />
+        </TabsContent>
+        <TabsContent value="watchlist">
+          <CryptoList cryptos={[
+            { name: "Ethereum", price: 2800, marketCap: "340B", change24h: -1.2, symbol: "ETH" },
+            { name: "Solana", price: 98, marketCap: "42B", change24h: 15.2, symbol: "SOL" },
+            { name: "PEPE", price: 0.000001234, marketCap: "420M", change24h: 25.5, symbol: "PEPE" },
+          ]} />
         </TabsContent>
         <TabsContent value="cap">
           <CryptoList cryptos={marketCaps} />

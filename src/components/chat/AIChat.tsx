@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Send, Minimize2, Maximize2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -33,10 +32,10 @@ export const AIChat = () => {
 
   return (
     <div className={cn(
-      "fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 transition-all duration-300 ease-in-out px-4",
+      "fixed bottom-4 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 transition-all duration-300 ease-in-out px-4",
       isExpanded ? "h-[600px]" : "h-[120px]"
     )}>
-      <Card className="h-full flex flex-col bg-card relative">
+      <Card className="h-full flex flex-col bg-card relative shadow-lg">
         <div 
           className="p-4 flex items-center justify-between cursor-pointer border-b"
           onClick={() => setIsExpanded(!isExpanded)}
@@ -77,7 +76,7 @@ export const AIChat = () => {
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask for market insights..."
+              placeholder="Execute qualquer comando (trade, análise, etc)..."
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
               className="flex-1"
             />
