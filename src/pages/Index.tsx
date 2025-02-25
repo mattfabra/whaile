@@ -1,4 +1,3 @@
-
 import { AIChat } from "@/components/chat/AIChat";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
@@ -13,6 +12,8 @@ import { DndContext, closestCenter, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { useState } from "react";
 import { DraggableSection } from "@/components/layout/DraggableSection";
+import { StakingCard } from "@/components/staking/StakingCard";
+import { LendingCard } from "@/components/lending/LendingCard";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -20,6 +21,8 @@ const Index = () => {
     { id: "portfolio", component: <PortfolioSummary /> },
     { id: "distribution", component: <AssetDistribution /> },
     { id: "quickTrade", component: <QuickTrade /> },
+    { id: "staking", component: <StakingCard /> },
+    { id: "lending", component: <LendingCard /> },
     { id: "buyCrypto", component: <BuyCrypto /> },
     { id: "personalPortfolio", component: <PersonalPortfolio /> },
     { id: "insurance", component: <InsuranceOptions /> },
