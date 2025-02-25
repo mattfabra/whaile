@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Users, Check, ArrowLeft, Shield, Wallet } from "lucide-react";
@@ -133,7 +132,7 @@ const P2PInsurance = () => {
                 </div>
               </div>
 
-              <Button className="w-full" size="lg" variant="secondary">
+              <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
                 Join Insurance Pool
               </Button>
             </div>

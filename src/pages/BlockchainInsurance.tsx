@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Shield, Check, ArrowLeft, AlertCircle } from "lucide-react";
@@ -137,7 +136,7 @@ const BlockchainInsurance = () => {
                 <span>Premium is locked in a smart contract and automatically released upon claim verification by oracles</span>
               </div>
 
-              <Button className="w-full" size="lg">
+              <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
                 Purchase Insurance & Mint Policy NFT
               </Button>
             </div>

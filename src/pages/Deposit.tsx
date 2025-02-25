@@ -1,3 +1,4 @@
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,7 +25,7 @@ const DepositPage = () => {
           </p>
 
           <Tabs defaultValue="crypto" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 mb-6">
+            <TabsList className="grid w-full grid-cols-4 mb-6 bg-transparent">
               {[
                 { value: 'crypto', icon: QrCode, label: 'Crypto' },
                 { value: 'bank', icon: Building, label: 'Bank' },
@@ -34,7 +35,7 @@ const DepositPage = () => {
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="flex flex-col items-center gap-2 py-3 px-2 data-[state=active]:bg-muted"
+                  className="flex flex-col items-center gap-2 py-3 px-2 transition-colors"
                 >
                   <Icon className="h-5 w-5" />
                   <span className="text-xs">{label}</span>
