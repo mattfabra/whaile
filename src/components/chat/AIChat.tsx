@@ -11,7 +11,7 @@ export const AIChat = () => {
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
     {
       role: "assistant",
-      content: "Hello! I'm your AI trading assistant. I can help analyze market trends and portfolio metrics. Note: I don't provide financial advice - I only provide data-driven insights.",
+      content: "Hello! I'm your AI assistant. I can help you with any action including trading, swapping, buying, selling, staking, lending, borrowing, farming, and portfolio analysis. Note: I provide execution assistance but not financial advice.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -25,7 +25,7 @@ export const AIChat = () => {
       ...prev,
       {
         role: "assistant",
-        content: "I understand you want to analyze market trends. Let me provide some objective data insights without any trading recommendations.",
+        content: "I understand your request. Let me help you execute that action.",
       },
     ]);
     setInput("");
@@ -36,7 +36,7 @@ export const AIChat = () => {
       "fixed bottom-4 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 transition-all duration-300 ease-in-out px-4",
       isExpanded ? "h-[600px]" : "h-[120px]"
     )}>
-      <Card className="h-full flex flex-col bg-card relative shadow-lg">
+      <Card className="h-full flex flex-col bg-card relative shadow-lg overflow-hidden">
         <div 
           className="p-4 flex items-center justify-between cursor-pointer border-b"
           onClick={() => setIsExpanded(!isExpanded)}
@@ -48,7 +48,7 @@ export const AIChat = () => {
         </div>
         
         {isExpanded && (
-          <ScrollArea className="flex-1 p-4">
+          <ScrollArea className="flex-1 px-4 py-2">
             <div className="space-y-4">
               {messages.map((message, i) => (
                 <div
@@ -72,7 +72,7 @@ export const AIChat = () => {
           </ScrollArea>
         )}
 
-        <div className="p-4 border-t">
+        <div className="p-4 border-t bg-background">
           <div className="flex gap-2">
             <Input
               value={input}
