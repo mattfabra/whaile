@@ -34,11 +34,11 @@ export const AIChat = () => {
   return (
     <div className={cn(
       "fixed bottom-4 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 transition-all duration-300 ease-in-out px-4",
-      isExpanded ? "h-[600px]" : "h-[140px]"
+      isExpanded ? "h-[500px]" : "h-[120px]"
     )}>
       <Card className="h-full flex flex-col bg-card relative shadow-lg overflow-hidden">
         <div 
-          className="p-4 flex items-center justify-between cursor-pointer border-b"
+          className="p-3 flex items-center justify-between cursor-pointer border-b"
           onClick={() => setIsExpanded(!isExpanded)}
         >
           <span className="font-medium">AI Assistant</span>
@@ -72,7 +72,7 @@ export const AIChat = () => {
           </ScrollArea>
         )}
 
-        <div className="p-4 border-t bg-background">
+        <div className="p-3 border-t bg-background">
           <div className="flex gap-2">
             <Input
               value={input}

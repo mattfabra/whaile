@@ -2,7 +2,7 @@
 import { AIChat } from "@/components/chat/AIChat";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Play, Book, Shield } from "lucide-react";
+import { ArrowLeft, Book, Video, Shield, BookOpen, GraduationCap } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -10,16 +10,23 @@ const EducationPage = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-6">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back
-        </Button>
+    <div className="min-h-screen bg-background pb-32">
+      <header className="border-b">
+        <div className="container mx-auto px-4 py-4">
+          <Button variant="ghost" onClick={() => navigate(-1)} className="mb-2">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back
+          </Button>
+          <h1 className="text-3xl font-bold flex items-center gap-2">
+            <GraduationCap className="h-8 w-8" />
+            Crypto Education Hub
+          </h1>
+          <p className="text-muted-foreground mt-2">Your comprehensive guide to understanding cryptocurrency and blockchain technology</p>
+        </div>
+      </header>
 
-        <div className="max-w-4xl mx-auto space-y-6">
-          <h1 className="text-3xl font-bold mb-4">Crypto Education</h1>
-          
+      <main className="container mx-auto px-4 py-8">
+        <div className="max-w-4xl mx-auto space-y-8">
           <Tabs defaultValue="basics" className="space-y-4">
             <TabsList className="w-full">
               <TabsTrigger value="basics">
@@ -27,7 +34,7 @@ const EducationPage = () => {
                 Basics
               </TabsTrigger>
               <TabsTrigger value="trading">
-                <Play className="mr-2 h-4 w-4" />
+                <Video className="mr-2 h-4 w-4" />
                 Trading
               </TabsTrigger>
               <TabsTrigger value="security">
@@ -36,93 +43,135 @@ const EducationPage = () => {
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="basics">
-              <div className="space-y-6">
-                <Card className="p-6">
-                  <h2 className="text-2xl font-semibold mb-4">What is Cryptocurrency?</h2>
-                  <div className="aspect-video bg-muted rounded-lg mb-4">
-                    <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                      Introduction to Cryptocurrency Video
-                    </div>
+            <TabsContent value="basics" className="space-y-6">
+              <Card className="p-6">
+                <h2 className="text-2xl font-semibold mb-4">Introduction to Cryptocurrency</h2>
+                <div className="aspect-video bg-muted rounded-lg mb-6">
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                    Video: Understanding Blockchain Technology
                   </div>
-                  <p className="text-muted-foreground mb-4">
-                    Learn the fundamentals of cryptocurrency, blockchain technology, and how digital assets work. 
-                    Understand the basics of decentralized finance and its potential impact on traditional banking.
-                  </p>
-                  <div className="space-y-4">
-                    <h3 className="font-semibold">Key Concepts:</h3>
-                    <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
-                      <li>Blockchain Technology</li>
-                      <li>Decentralization</li>
-                      <li>Digital Wallets</li>
-                      <li>Public & Private Keys</li>
-                    </ul>
+                </div>
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="text-xl font-medium mb-2">What is Cryptocurrency?</h3>
+                    <p className="text-muted-foreground">
+                      Cryptocurrency is a digital or virtual form of currency that uses cryptography for security. Unlike traditional currencies, cryptocurrencies are decentralized systems based on blockchain technology.
+                    </p>
                   </div>
-                </Card>
-              </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Card className="p-4">
+                      <h4 className="font-medium mb-2">Key Concepts</h4>
+                      <ul className="space-y-2 text-sm text-muted-foreground">
+                        <li>• Blockchain Technology</li>
+                        <li>• Decentralization</li>
+                        <li>• Digital Wallets</li>
+                        <li>• Mining & Consensus</li>
+                      </ul>
+                    </Card>
+                    <Card className="p-4">
+                      <h4 className="font-medium mb-2">Getting Started</h4>
+                      <ul className="space-y-2 text-sm text-muted-foreground">
+                        <li>• Setting up a Wallet</li>
+                        <li>• Buying Your First Crypto</li>
+                        <li>• Security Best Practices</li>
+                        <li>• Understanding Market Basics</li>
+                      </ul>
+                    </Card>
+                  </div>
+                </div>
+              </Card>
             </TabsContent>
 
-            <TabsContent value="trading">
-              <div className="space-y-6">
-                <Card className="p-6">
-                  <h2 className="text-2xl font-semibold mb-4">Trading Fundamentals</h2>
-                  <div className="aspect-video bg-muted rounded-lg mb-4">
-                    <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                      Trading Basics Video
-                    </div>
+            <TabsContent value="trading" className="space-y-6">
+              <Card className="p-6">
+                <h2 className="text-2xl font-semibold mb-4">Trading Fundamentals</h2>
+                <div className="aspect-video bg-muted rounded-lg mb-6">
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                    Video: Crypto Trading Basics
                   </div>
-                  <p className="text-muted-foreground mb-4">
-                    Master the basics of cryptocurrency trading, including market analysis, order types, and risk management strategies.
-                  </p>
-                  <div className="space-y-4">
-                    <h3 className="font-semibold">Trading Topics:</h3>
-                    <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
-                      <li>Market Orders vs Limit Orders</li>
-                      <li>Understanding Trading Pairs</li>
-                      <li>Reading Price Charts</li>
-                      <li>Risk Management</li>
-                    </ul>
+                </div>
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="text-xl font-medium mb-2">Understanding Markets</h3>
+                    <p className="text-muted-foreground">
+                      Learn the fundamentals of cryptocurrency trading, including market analysis, order types, and risk management strategies.
+                    </p>
                   </div>
-                </Card>
-              </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Card className="p-4">
+                      <h4 className="font-medium mb-2">Trading Concepts</h4>
+                      <ul className="space-y-2 text-sm text-muted-foreground">
+                        <li>• Market vs Limit Orders</li>
+                        <li>• Understanding Charts</li>
+                        <li>• Technical Analysis</li>
+                        <li>• Risk Management</li>
+                      </ul>
+                    </Card>
+                    <Card className="p-4">
+                      <h4 className="font-medium mb-2">Advanced Topics</h4>
+                      <ul className="space-y-2 text-sm text-muted-foreground">
+                        <li>• Margin Trading</li>
+                        <li>• Trading Strategies</li>
+                        <li>• Portfolio Management</li>
+                        <li>• Market Psychology</li>
+                      </ul>
+                    </Card>
+                  </div>
+                </div>
+              </Card>
             </TabsContent>
 
-            <TabsContent value="security">
-              <div className="space-y-6">
-                <Card className="p-6">
-                  <h2 className="text-2xl font-semibold mb-4">Security Best Practices</h2>
-                  <div className="aspect-video bg-muted rounded-lg mb-4">
-                    <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                      Security Guidelines Video
-                    </div>
+            <TabsContent value="security" className="space-y-6">
+              <Card className="p-6">
+                <h2 className="text-2xl font-semibold mb-4">Security Best Practices</h2>
+                <div className="aspect-video bg-muted rounded-lg mb-6">
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                    Video: Crypto Security Essentials
                   </div>
-                  <p className="text-muted-foreground mb-4">
-                    Learn essential security practices to protect your cryptocurrency investments and maintain control of your digital assets.
-                  </p>
-                  <div className="space-y-4">
-                    <h3 className="font-semibold">Security Checklist:</h3>
-                    <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
-                      <li>Two-Factor Authentication (2FA)</li>
-                      <li>Hardware Wallets</li>
-                      <li>Secure Backup Practices</li>
-                      <li>Common Scams to Avoid</li>
-                    </ul>
+                </div>
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="text-xl font-medium mb-2">Keeping Your Assets Safe</h3>
+                    <p className="text-muted-foreground">
+                      Learn essential security practices to protect your cryptocurrency investments and maintain control of your digital assets.
+                    </p>
                   </div>
-                </Card>
-              </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Card className="p-4">
+                      <h4 className="font-medium mb-2">Security Essentials</h4>
+                      <ul className="space-y-2 text-sm text-muted-foreground">
+                        <li>• Two-Factor Authentication</li>
+                        <li>• Hardware Wallets</li>
+                        <li>• Backup Strategies</li>
+                        <li>• Password Management</li>
+                      </ul>
+                    </Card>
+                    <Card className="p-4">
+                      <h4 className="font-medium mb-2">Threat Protection</h4>
+                      <ul className="space-y-2 text-sm text-muted-foreground">
+                        <li>• Common Scams</li>
+                        <li>• Phishing Prevention</li>
+                        <li>• Safe Trading Practices</li>
+                        <li>• Recovery Options</li>
+                      </ul>
+                    </Card>
+                  </div>
+                </div>
+              </Card>
             </TabsContent>
           </Tabs>
-        </div>
 
-        <div className="max-w-4xl mx-auto mt-8">
           <Card className="p-6">
-            <h2 className="text-2xl font-semibold mb-4">Have Questions?</h2>
+            <div className="flex items-center gap-2 mb-4">
+              <BookOpen className="h-5 w-5" />
+              <h2 className="text-xl font-semibold">Have Questions?</h2>
+            </div>
             <p className="text-muted-foreground mb-4">
               Our AI assistant is here to help you understand any concept or answer your questions about cryptocurrency, trading, and security.
             </p>
           </Card>
         </div>
-      </div>
+      </main>
 
       <AIChat />
     </div>
