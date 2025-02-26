@@ -24,13 +24,12 @@ const DepositPage = () => {
           </p>
 
           <Tabs defaultValue="receive" className="w-full">
-            <TabsList className="grid w-full grid-cols-5 mb-6 bg-transparent">
+            <TabsList className="grid w-full grid-cols-4 mb-6 bg-transparent">
               {[
                 { value: 'receive', icon: ArrowDownFromLine, label: 'Receive' },
                 { value: 'send', icon: ArrowUpFromLine, label: 'Send' },
-                { value: 'bank', icon: Building, label: 'Bank' },
                 { value: 'card', icon: CreditCard, label: 'Card' },
-                { value: 'other', icon: RefreshCw, label: 'Others' }
+                { value: 'bank', icon: Building, label: 'Bank' }
               ].map(({ value, icon: Icon, label }) => (
                 <TabsTrigger
                   key={value}
@@ -90,28 +89,6 @@ const DepositPage = () => {
               </div>
             </TabsContent>
 
-            <TabsContent value="bank">
-              <div className="space-y-6">
-                <Card className="p-4">
-                  <h3 className="font-semibold mb-4">Bank Transfer Details</h3>
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-2">
-                      <p className="text-sm text-muted-foreground">Bank Name</p>
-                      <p className="text-sm font-medium">Whale Bank</p>
-                      <p className="text-sm text-muted-foreground">Account Number</p>
-                      <p className="text-sm font-medium">1234-5678-9012</p>
-                      <p className="text-sm text-muted-foreground">PIX Key</p>
-                      <p className="text-sm font-medium">whale@exchange.com</p>
-                    </div>
-                  </div>
-                </Card>
-                <Button variant="outline" className="w-full">Upload Payment Proof</Button>
-                <p className="text-sm text-muted-foreground text-center">
-                  Bank transfers may take up to 48 hours. PIX transfers are instant.
-                </p>
-              </div>
-            </TabsContent>
-
             <TabsContent value="card">
               <div className="space-y-6">
                 <div className="grid gap-4">
@@ -123,40 +100,45 @@ const DepositPage = () => {
                   <Input placeholder="Name on Card" />
                 </div>
                 <div className="bg-muted p-4 rounded-lg">
-                  <p className="text-sm font-medium mb-2">Fee Breakdown</p>
-                  <div className="space-y-1 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Processing Fee</span>
-                      <span>2.5%</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Network Fee</span>
-                      <span>$1.00</span>
-                    </div>
+                  <p className="text-sm font-medium mb-2">Available Payment Methods:</p>
+                  <div className="grid grid-cols-2 gap-4">
+                    <Button variant="outline" className="h-16 flex flex-col items-center justify-center gap-2">
+                      <CreditCard className="h-6 w-6" />
+                      <span className="text-xs">Credit/Debit Card</span>
+                    </Button>
+                    <Button variant="outline" className="h-16 flex flex-col items-center justify-center gap-2">
+                      <img src="/apple-pay.svg" alt="Apple Pay" className="h-6" />
+                      <span className="text-xs">Apple Pay</span>
+                    </Button>
                   </div>
                 </div>
-                <Button className="w-full">Deposit with Card</Button>
+                <Button className="w-full">Buy Crypto</Button>
               </div>
             </TabsContent>
 
-            <TabsContent value="other">
-              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
-                <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-                  <img src="/mercadopago.png" alt="Mercado Pago" className="h-8" />
-                  <span className="text-sm">Mercado Pago</span>
-                </Button>
-                <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-                  <img src="/paypal.png" alt="PayPal" className="h-8" />
-                  <span className="text-sm">PayPal</span>
-                </Button>
-                <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-                  <img src="/applepay.png" alt="Apple Pay" className="h-8" />
-                  <span className="text-sm">Apple Pay</span>
-                </Button>
-                <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-                  <img src="/stripe.png" alt="Stripe" className="h-8" />
-                  <span className="text-sm">Stripe</span>
-                </Button>
+            <TabsContent value="bank">
+              <div className="space-y-6">
+                <Card className="p-4">
+                  <h3 className="font-semibold mb-4">Bank Transfer Options</h3>
+                  <div className="space-y-4">
+                    <div className="p-4 border rounded-lg">
+                      <h4 className="font-medium mb-2">SEPA Transfer (Europe)</h4>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <span className="text-muted-foreground">IBAN:</span>
+                        <span>DE89 3704 0044 0532 0130 00</span>
+                      </div>
+                    </div>
+                    <div className="p-4 border rounded-lg">
+                      <h4 className="font-medium mb-2">SWIFT Transfer (International)</h4>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <span className="text-muted-foreground">BIC:</span>
+                        <span>DEUTDEDB123</span>
+                      </div>
+                    </div>
+                    {/* Add PIX section if available in the region */}
+                  </div>
+                </Card>
+                <Button variant="outline" className="w-full">Upload Payment Proof</Button>
               </div>
             </TabsContent>
           </Tabs>

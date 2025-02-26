@@ -33,7 +33,7 @@ export const AIChat = () => {
 
   return (
     <div className={cn(
-      "fixed bottom-4 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 transition-all duration-300 ease-in-out px-4",
+      "fixed bottom-24 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 transition-all duration-300 ease-in-out px-4",
       isExpanded ? "h-[600px]" : "h-[120px]"
     )}>
       <Card className="h-full flex flex-col bg-card relative shadow-lg overflow-hidden">
