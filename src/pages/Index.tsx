@@ -1,3 +1,4 @@
+
 import { AIChat } from "@/components/chat/AIChat";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
@@ -21,12 +22,12 @@ const Index = () => {
   const [sections, setSections] = useState([
     { id: "portfolio", component: <PortfolioSummary /> },
     { id: "distribution", component: <AssetDistribution /> },
+    { id: "personalPortfolio", component: <PersonalPortfolio /> },
+    { id: "buyCrypto", component: <BuyCrypto /> },
     { id: "quickTrade", component: <QuickTrade /> },
+    { id: "insurance", component: <InsuranceOptions /> },
     { id: "staking", component: <StakingCard /> },
     { id: "lending", component: <LendingCard /> },
-    { id: "buyCrypto", component: <BuyCrypto /> },
-    { id: "personalPortfolio", component: <PersonalPortfolio /> },
-    { id: "insurance", component: <InsuranceOptions /> },
   ]);
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -63,6 +64,7 @@ const Index = () => {
             </Button>
             <Button 
               onClick={() => navigate('/deposit')}
+              variant="outline"
               className="gap-2"
               size="sm"
             >
