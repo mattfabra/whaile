@@ -1,6 +1,7 @@
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Shield, Check, ArrowLeft, AlertCircle } from "lucide-react";
+import { Shield, Check, ArrowLeft, AlertCircle, FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   Select,
@@ -11,11 +12,109 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 const BlockchainInsurance = () => {
   const navigate = useNavigate();
   const [selectedService, setSelectedService] = useState("");
   const [coverage, setCoverage] = useState("");
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [policyDetails, setPolicyDetails] = useState<{
+    service: string;
+    coverage: string;
+    premium: string;
+    total: string;
+    id: string;
+  } | null>(null);
+  const { toast } = useToast();
+
+  const calculatePremium = (coverageAmount: string, serviceType: string) => {
+    if (!coverageAmount || isNaN(Number(coverageAmount))) return { premium: "0.00", total: "0.00" };
+    
+    const amount = Number(coverageAmount);
+    let premiumRate = 0.05; // Default 5%
+    
+    // Different rates based on service type
+    switch (serviceType) {
+      case "flight":
+        premiumRate = 0.04;
+        break;
+      case "delivery":
+        premiumRate = 0.03;
+        break;
+      case "event":
+        premiumRate = 0.05;
+        break;
+      case "smart-contract":
+        premiumRate = 0.08;
+        break;
+      default:
+        premiumRate = 0.05;
+    }
+    
+    const premium = amount * premiumRate;
+    const oracleFee = 5;
+    const networkFee = 2.5;
+    const total = premium + oracleFee + networkFee;
+    
+    return {
+      premium: premium.toFixed(2),
+      total: total.toFixed(2)
+    };
+  };
+
+  const handlePurchase = () => {
+    if (!selectedService || !coverage || Number(coverage) <= 0) {
+      toast({
+        title: "Error",
+        description: "Please select a service and enter a valid coverage amount",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const { premium, total } = calculatePremium(coverage, selectedService);
+    const policyId = `POL-${Math.floor(Math.random() * 10000)}-${Date.now().toString().slice(-4)}`;
+    
+    setPolicyDetails({
+      service: selectedService,
+      coverage,
+      premium,
+      total,
+      id: policyId
+    });
+    
+    setShowConfirmation(true);
+  };
+
+  const confirmPurchase = () => {
+    toast({
+      title: "Policy Purchased",
+      description: `Your policy NFT has been minted with ID: ${policyDetails?.id}`,
+    });
+    setShowConfirmation(false);
+    setSelectedService("");
+    setCoverage("");
+  };
+
+  const getServiceName = (value: string) => {
+    switch (value) {
+      case "flight": return "Flight Insurance";
+      case "delivery": return "Delivery Insurance";
+      case "event": return "Event Insurance";
+      case "smart-contract": return "Smart Contract Protection";
+      default: return "Insurance Service";
+    }
+  };
+
+  const { premium, total } = calculatePremium(coverage, selectedService);
 
   return (
     <div className="container mx-auto p-4">
@@ -87,7 +186,7 @@ const BlockchainInsurance = () => {
             <div className="space-y-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Select Service</label>
-                <Select onValueChange={setSelectedService}>
+                <Select onValueChange={setSelectedService} value={selectedService}>
                   <SelectTrigger>
                     <SelectValue placeholder="Choose service type" />
                   </SelectTrigger>
@@ -113,7 +212,7 @@ const BlockchainInsurance = () => {
               <div className="bg-muted p-4 rounded-lg space-y-2">
                 <div className="flex justify-between">
                   <span className="text-sm text-muted-foreground">Base Premium</span>
-                  <span className="font-medium">$25.00</span>
+                  <span className="font-medium">${premium}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-muted-foreground">Oracle Service Fee</span>
@@ -126,7 +225,7 @@ const BlockchainInsurance = () => {
                 <div className="border-t pt-2 mt-2">
                   <div className="flex justify-between">
                     <span className="font-medium">Total</span>
-                    <span className="font-medium">$32.50</span>
+                    <span className="font-medium">${total}</span>
                   </div>
                 </div>
               </div>
@@ -136,7 +235,11 @@ const BlockchainInsurance = () => {
                 <span>Premium is locked in a smart contract and automatically released upon claim verification by oracles</span>
               </div>
 
-              <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
+              <Button 
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-[13px] sm:text-sm" 
+                size="lg"
+                onClick={handlePurchase}
+              >
                 Purchase Insurance & Mint Policy NFT
               </Button>
             </div>
@@ -154,6 +257,57 @@ const BlockchainInsurance = () => {
           </div>
         </Card>
       </div>
+
+      <Dialog open={showConfirmation} onOpenChange={setShowConfirmation}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirm Insurance Purchase</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {policyDetails && (
+              <>
+                <div className="relative bg-muted p-5 rounded-lg flex items-center justify-center">
+                  <div className="absolute top-0 right-0 left-0 h-2 bg-primary rounded-t-lg"></div>
+                  <div className="text-center">
+                    <FileText className="h-12 w-12 mx-auto mb-2 text-primary/70" />
+                    <h3 className="text-lg font-bold mb-1">Policy NFT</h3>
+                    <p className="text-sm text-muted-foreground">ID: {policyDetails.id}</p>
+                    <div className="mt-3 flex flex-col gap-1 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Service:</span>
+                        <span>{getServiceName(policyDetails.service)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Coverage:</span>
+                        <span>${policyDetails.coverage}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Premium:</span>
+                        <span>${policyDetails.premium}</span>
+                      </div>
+                      <div className="flex justify-between font-medium">
+                        <span>Total:</span>
+                        <span>${policyDetails.total}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  By confirming this purchase, you agree to the terms and conditions of the insurance policy. Your payment will be processed on the blockchain and your Policy NFT will be minted to your wallet.
+                </p>
+              </>
+            )}
+          </div>
+          <DialogFooter className="flex justify-end space-x-2">
+            <Button variant="outline" onClick={() => setShowConfirmation(false)}>
+              Cancel
+            </Button>
+            <Button onClick={confirmPurchase}>
+              Confirm Purchase
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

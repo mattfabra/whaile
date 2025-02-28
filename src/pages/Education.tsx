@@ -159,11 +159,11 @@ const EducationPage = () => {
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Button>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <GraduationCap className="h-8 w-8" />
-            Crypto Education Hub
+          <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
+            <GraduationCap className="h-6 w-6 md:h-8 md:w-8 flex-shrink-0" />
+            <span>Crypto Education Hub</span>
           </h1>
-          <p className="text-muted-foreground mt-2">Your comprehensive guide to understanding cryptocurrency and blockchain technology</p>
+          <p className="text-muted-foreground mt-2 text-sm md:text-base">Your comprehensive guide to understanding cryptocurrency and blockchain technology</p>
           
           <div className="mt-4 mb-2 relative">
             <Input
@@ -178,7 +178,7 @@ const EducationPage = () => {
                   filteredTopics.map((topic, i) => (
                     <div key={i} className="p-3 hover:bg-muted cursor-pointer border-b">
                       <div className="flex items-start gap-2">
-                        <topic.icon className="h-5 w-5 text-primary mt-1" />
+                        <topic.icon className="h-5 w-5 text-primary mt-1 flex-shrink-0" />
                         <div>
                           <h3 className="font-medium">{topic.title}</h3>
                           <p className="text-sm text-muted-foreground">{topic.description}</p>
@@ -195,39 +195,39 @@ const EducationPage = () => {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-8">
-        <div className="max-w-4xl mx-auto space-y-8">
+      <main className="container mx-auto px-4 py-6">
+        <div className="max-w-4xl mx-auto space-y-6">
           <Tabs defaultValue="basics" className="space-y-4">
-            <TabsList className="w-full grid grid-cols-2 md:grid-cols-5 mb-4">
-              <TabsTrigger value="basics">
-                <Book className="mr-2 h-4 w-4" />
-                <span className="hidden md:inline">Basics</span>
+            <TabsList className="flex w-full overflow-x-auto scrollbar-hide no-scrollbar py-1 px-0.5">
+              <TabsTrigger value="basics" className="flex-shrink-0 flex items-center gap-1">
+                <Book className="h-4 w-4 flex-shrink-0" />
+                <span>Basics</span>
               </TabsTrigger>
-              <TabsTrigger value="trading">
-                <BarChart4 className="mr-2 h-4 w-4" />
-                <span className="hidden md:inline">Trading</span>
+              <TabsTrigger value="trading" className="flex-shrink-0 flex items-center gap-1">
+                <BarChart4 className="h-4 w-4 flex-shrink-0" />
+                <span>Trading</span>
               </TabsTrigger>
-              <TabsTrigger value="security">
-                <Shield className="mr-2 h-4 w-4" />
-                <span className="hidden md:inline">Security</span>
+              <TabsTrigger value="security" className="flex-shrink-0 flex items-center gap-1">
+                <Shield className="h-4 w-4 flex-shrink-0" />
+                <span>Security</span>
               </TabsTrigger>
-              <TabsTrigger value="defi">
-                <Coins className="mr-2 h-4 w-4" />
-                <span className="hidden md:inline">DeFi</span>
+              <TabsTrigger value="defi" className="flex-shrink-0 flex items-center gap-1">
+                <Coins className="h-4 w-4 flex-shrink-0" />
+                <span>DeFi</span>
               </TabsTrigger>
-              <TabsTrigger value="networks">
-                <Network className="mr-2 h-4 w-4" />
-                <span className="hidden md:inline">Networks</span>
+              <TabsTrigger value="networks" className="flex-shrink-0 flex items-center gap-1">
+                <Network className="h-4 w-4 flex-shrink-0" />
+                <span>Networks</span>
               </TabsTrigger>
             </TabsList>
 
             {Object.entries(topics).map(([category, topicList]) => (
               <TabsContent key={category} value={category} className="space-y-6">
                 {topicList.map((topic, i) => (
-                  <Card key={i} className="p-6">
+                  <Card key={i} className="p-4 md:p-6">
                     <div className="flex items-center gap-2 mb-4">
-                      <topic.icon className="h-6 w-6 text-primary" />
-                      <h2 className="text-2xl font-semibold">{topic.title}</h2>
+                      <topic.icon className="h-5 w-5 md:h-6 md:w-6 text-primary flex-shrink-0" />
+                      <h2 className="text-xl md:text-2xl font-semibold">{topic.title}</h2>
                     </div>
                     
                     <div className="aspect-video bg-muted rounded-lg mb-6">
@@ -238,25 +238,31 @@ const EducationPage = () => {
                     
                     <div className="space-y-4">
                       <div>
-                        <p className="text-muted-foreground">
+                        <p className="text-sm md:text-base text-muted-foreground">
                           {topic.description}
                         </p>
                       </div>
                       
                       <div className="grid gap-4 md:grid-cols-2">
                         <Card className="p-4">
-                          <h4 className="font-medium mb-2">Key Topics</h4>
+                          <h4 className="font-medium mb-2 text-sm md:text-base">Key Topics</h4>
                           <ul className="space-y-2 text-sm text-muted-foreground">
                             {topic.subtopics.slice(0, Math.ceil(topic.subtopics.length / 2)).map((subtopic, j) => (
-                              <li key={j}>• {subtopic}</li>
+                              <li key={j} className="flex items-start gap-1">
+                                <span className="flex-shrink-0">•</span>
+                                <span>{subtopic}</span>
+                              </li>
                             ))}
                           </ul>
                         </Card>
                         <Card className="p-4">
-                          <h4 className="font-medium mb-2">Related Concepts</h4>
+                          <h4 className="font-medium mb-2 text-sm md:text-base">Related Concepts</h4>
                           <ul className="space-y-2 text-sm text-muted-foreground">
                             {topic.subtopics.slice(Math.ceil(topic.subtopics.length / 2)).map((subtopic, j) => (
-                              <li key={j}>• {subtopic}</li>
+                              <li key={j} className="flex items-start gap-1">
+                                <span className="flex-shrink-0">•</span>
+                                <span>{subtopic}</span>
+                              </li>
                             ))}
                           </ul>
                         </Card>
@@ -270,7 +276,7 @@ const EducationPage = () => {
 
           <Card className="p-6">
             <div className="flex items-center gap-2 mb-4">
-              <BookOpen className="h-5 w-5" />
+              <BookOpen className="h-5 w-5 flex-shrink-0" />
               <h2 className="text-xl font-semibold">Have Questions?</h2>
             </div>
             <p className="text-muted-foreground mb-4">
