@@ -10,6 +10,7 @@ import BlockchainInsurance from "./pages/BlockchainInsurance";
 import P2PInsurance from "./pages/P2PInsurance";
 import CryptoPurchase from "./pages/CryptoPurchase";
 import DepositPage from "./pages/Deposit";
+import EducationPage from "./pages/Education";
 
 const queryClient = new QueryClient();
 
@@ -23,6 +24,7 @@ const App = () => (
           <Route path="/p2p-insurance" element={<P2PInsurance />} />
           <Route path="/buy/:symbol" element={<CryptoPurchase />} />
           <Route path="/deposit" element={<DepositPage />} />
+          <Route path="/education" element={<EducationPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
         <Toaster />

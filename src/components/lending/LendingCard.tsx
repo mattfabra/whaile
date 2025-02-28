@@ -19,7 +19,10 @@ export const LendingCard = () => {
   const [showLendDialog, setShowLendDialog] = useState(false);
   const [showBorrowDialog, setShowBorrowDialog] = useState(false);
   const [showPositionsDialog, setShowPositionsDialog] = useState(false);
+  const [showWithdrawDialog, setShowWithdrawDialog] = useState(false);
+  const [showRepayDialog, setShowRepayDialog] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState("");
+  const [selectedPosition, setSelectedPosition] = useState<{asset: string, amount: string, value: string, apy?: string, apr?: string} | null>(null);
   const { toast } = useToast();
 
   const handleLendOrBorrow = (type: "lend" | "borrow") => {
@@ -39,6 +42,25 @@ export const LendingCard = () => {
     setAmount("");
     setShowLendDialog(false);
     setShowBorrowDialog(false);
+  };
+
+  const handleWithdrawOrRepay = (type: "withdraw" | "repay") => {
+    if (!amount || !selectedPosition) {
+      toast({
+        title: "Error",
+        description: `Please enter an amount to ${type}`,
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    toast({
+      title: "Success",
+      description: `Successfully ${type === "withdraw" ? "withdrawn" : "repaid"} ${amount} ${selectedPosition.asset}`,
+    });
+    setAmount("");
+    setShowWithdrawDialog(false);
+    setShowRepayDialog(false);
   };
 
   return (
@@ -195,7 +217,7 @@ export const LendingCard = () => {
       <Dialog open={showPositionsDialog} onOpenChange={setShowPositionsDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>My Lending Positions</DialogTitle>
+            <DialogTitle>My Positions</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Tabs defaultValue="lending" className="w-full">
@@ -219,7 +241,16 @@ export const LendingCard = () => {
                         <span className="text-muted-foreground">Amount: {position.amount}</span>
                         <span className="text-muted-foreground">Value: {position.value}</span>
                       </div>
-                      <Button size="sm" variant="outline" className="mt-3 w-full">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="mt-3 w-full"
+                        onClick={() => {
+                          setSelectedPosition(position);
+                          setShowWithdrawDialog(true);
+                          setShowPositionsDialog(false);
+                        }}
+                      >
                         Withdraw
                       </Button>
                     </div>
@@ -242,7 +273,16 @@ export const LendingCard = () => {
                         <span className="text-muted-foreground">Amount: {position.amount}</span>
                         <span className="text-muted-foreground">Value: {position.value}</span>
                       </div>
-                      <Button size="sm" variant="outline" className="mt-3 w-full">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="mt-3 w-full"
+                        onClick={() => {
+                          setSelectedPosition(position);
+                          setShowRepayDialog(true);
+                          setShowPositionsDialog(false);
+                        }}
+                      >
                         Repay
                       </Button>
                     </div>
@@ -251,6 +291,74 @@ export const LendingCard = () => {
               </TabsContent>
             </Tabs>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showWithdrawDialog} onOpenChange={setShowWithdrawDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Withdraw {selectedPosition?.asset}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Amount to Withdraw</label>
+                <Input
+                  type="number"
+                  placeholder={`Max: ${selectedPosition?.amount}`}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </div>
+              <div className="bg-muted p-3 rounded-lg">
+                <p className="text-sm text-muted-foreground">
+                  You are about to withdraw from your lending position. This action cannot be undone.
+                </p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowWithdrawDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => handleWithdrawOrRepay("withdraw")}>
+              Confirm Withdraw
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showRepayDialog} onOpenChange={setShowRepayDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Repay {selectedPosition?.asset}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Amount to Repay</label>
+                <Input
+                  type="number"
+                  placeholder={`Max: ${selectedPosition?.amount}`}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </div>
+              <div className="bg-muted p-3 rounded-lg">
+                <p className="text-sm text-muted-foreground">
+                  You are about to repay your loan. This will reduce your debt and interest payments.
+                </p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowRepayDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => handleWithdrawOrRepay("repay")}>
+              Confirm Repay
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </Card>

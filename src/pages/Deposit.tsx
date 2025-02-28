@@ -1,8 +1,9 @@
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, QrCode, Building, CreditCard, RefreshCw, ArrowDownUp, ArrowUpFromLine, ArrowDownFromLine } from "lucide-react";
+import { ArrowLeft, QrCode, CreditCard, ArrowUpFromLine, ArrowDownFromLine } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const DepositPage = () => {
@@ -24,12 +25,11 @@ const DepositPage = () => {
           </p>
 
           <Tabs defaultValue="receive" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 mb-6 bg-transparent">
+            <TabsList className="grid w-full grid-cols-3 mb-6 bg-transparent">
               {[
                 { value: 'receive', icon: ArrowDownFromLine, label: 'Receive' },
                 { value: 'send', icon: ArrowUpFromLine, label: 'Send' },
-                { value: 'card', icon: CreditCard, label: 'Card' },
-                { value: 'bank', icon: Building, label: 'Bank' }
+                { value: 'card', icon: CreditCard, label: 'Card' }
               ].map(({ value, icon: Icon, label }) => (
                 <TabsTrigger
                   key={value}
@@ -113,32 +113,6 @@ const DepositPage = () => {
                   </div>
                 </div>
                 <Button className="w-full">Buy Crypto</Button>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="bank">
-              <div className="space-y-6">
-                <Card className="p-4">
-                  <h3 className="font-semibold mb-4">Bank Transfer Options</h3>
-                  <div className="space-y-4">
-                    <div className="p-4 border rounded-lg">
-                      <h4 className="font-medium mb-2">SEPA Transfer (Europe)</h4>
-                      <div className="grid grid-cols-2 gap-2 text-sm">
-                        <span className="text-muted-foreground">IBAN:</span>
-                        <span>DE89 3704 0044 0532 0130 00</span>
-                      </div>
-                    </div>
-                    <div className="p-4 border rounded-lg">
-                      <h4 className="font-medium mb-2">SWIFT Transfer (International)</h4>
-                      <div className="grid grid-cols-2 gap-2 text-sm">
-                        <span className="text-muted-foreground">BIC:</span>
-                        <span>DEUTDEDB123</span>
-                      </div>
-                    </div>
-                    {/* Add PIX section if available in the region */}
-                  </div>
-                </Card>
-                <Button variant="outline" className="w-full">Upload Payment Proof</Button>
               </div>
             </TabsContent>
           </Tabs>

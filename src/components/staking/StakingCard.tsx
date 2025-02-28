@@ -18,6 +18,8 @@ export const StakingCard = () => {
   const [amount, setAmount] = useState("");
   const [showStakeDialog, setShowStakeDialog] = useState(false);
   const [showPositionsDialog, setShowPositionsDialog] = useState(false);
+  const [showClaimDialog, setShowClaimDialog] = useState(false);
+  const [selectedPosition, setSelectedPosition] = useState<{name: string, staked: string, earned: string, apy: string} | null>(null);
   const { toast } = useToast();
 
   const handleStake = () => {
@@ -36,6 +38,16 @@ export const StakingCard = () => {
     });
     setAmount("");
     setShowStakeDialog(false);
+  };
+  
+  const handleClaimRewards = () => {
+    if (!selectedPosition) return;
+    
+    toast({
+      title: "Success",
+      description: `Successfully claimed ${selectedPosition.earned} in rewards`,
+    });
+    setShowClaimDialog(false);
   };
 
   return (
@@ -137,6 +149,11 @@ export const StakingCard = () => {
                     size="sm" 
                     variant="outline" 
                     className="mt-3 w-full"
+                    onClick={() => {
+                      setSelectedPosition(position);
+                      setShowClaimDialog(true);
+                      setShowPositionsDialog(false);
+                    }}
                   >
                     Claim Rewards
                   </Button>
@@ -144,6 +161,46 @@ export const StakingCard = () => {
               ))}
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showClaimDialog} onOpenChange={setShowClaimDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Claim Rewards</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="space-y-4">
+              <div className="p-4 bg-muted rounded-lg">
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="font-medium">{selectedPosition?.name}</h3>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">Available Rewards:</span>
+                    <span className="font-medium">${selectedPosition?.earned}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">Staked Amount:</span>
+                    <span className="font-medium">${selectedPosition?.staked}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-muted p-3 rounded-lg">
+                <p className="text-sm text-muted-foreground">
+                  You are about to claim your earned rewards. This will reset your reward counter but won't affect your staked amount.
+                </p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowClaimDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleClaimRewards}>
+              Confirm Claim
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </Card>
