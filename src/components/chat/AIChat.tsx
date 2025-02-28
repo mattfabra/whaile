@@ -33,7 +33,7 @@ export const AIChat = () => {
 
   return (
     <div className={cn(
-      "fixed bottom-6 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 transition-all duration-300 ease-in-out px-4",
+      "fixed bottom-4 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 transition-all duration-300 ease-in-out px-4",
       isExpanded ? "h-[500px]" : "h-[120px]"
     )}>
       <Card className="h-full flex flex-col bg-card relative shadow-lg overflow-hidden">
@@ -72,8 +72,8 @@ export const AIChat = () => {
           </ScrollArea>
         )}
 
-        <div className="p-3 border-t bg-background">
-          <div className="flex gap-2">
+        <div className="p-3 border-t bg-background flex items-center">
+          <div className="flex gap-2 w-full items-center">
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -81,7 +81,7 @@ export const AIChat = () => {
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
               className="flex-1"
             />
-            <Button onClick={handleSend} className="bg-blue-500 hover:bg-blue-600">
+            <Button onClick={handleSend} className="bg-blue-500 hover:bg-blue-600 flex-shrink-0">
               <Send className="h-4 w-4" />
             </Button>
           </div>

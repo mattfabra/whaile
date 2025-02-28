@@ -2,12 +2,154 @@
 import { AIChat } from "@/components/chat/AIChat";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Book, Video, Shield, BookOpen, GraduationCap } from "lucide-react";
+import { 
+  ArrowLeft, 
+  Book, 
+  Video, 
+  Shield, 
+  BookOpen, 
+  GraduationCap, 
+  Globe, 
+  Landmark, 
+  UserCheck, 
+  PiggyBank, 
+  Lock, 
+  LucideIcon, 
+  BarChart4, 
+  Wallet,
+  Coins,
+  ArrowDownToLine,
+  Network
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { useState } from "react";
+
+interface Topic {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  subtopics: string[];
+}
 
 const EducationPage = () => {
   const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState("");
+  
+  const topics: Record<string, Topic[]> = {
+    basics: [
+      {
+        icon: Book,
+        title: "What is Cryptocurrency?",
+        description: "Digital or virtual currencies that use cryptography for security, operating on decentralized networks based on blockchain technology.",
+        subtopics: ["Blockchain Fundamentals", "Decentralization Explained", "Types of Cryptocurrencies", "History of Bitcoin"]
+      },
+      {
+        icon: Wallet,
+        title: "Cryptocurrency Wallets",
+        description: "Software programs that store private and public keys and interface with various blockchain networks to enable users to send and receive digital currency.",
+        subtopics: ["Hot vs Cold Wallets", "Hardware Wallets", "Software Wallets", "Paper Wallets", "Security Best Practices"]
+      },
+      {
+        icon: Network,
+        title: "Blockchain Networks",
+        description: "Learn about different blockchain networks like Ethereum, Solana, and Binance Smart Chain, their unique features, and use cases.",
+        subtopics: ["Ethereum Network", "Solana Network", "Binance Smart Chain", "Layer 1 vs Layer 2 Solutions", "Cross-Chain Technologies"]
+      }
+    ],
+    trading: [
+      {
+        icon: BarChart4,
+        title: "Trading Fundamentals",
+        description: "Understanding cryptocurrency markets, technical analysis, order types, and developing trading strategies.",
+        subtopics: ["Market vs Limit Orders", "Reading Charts", "Technical Indicators", "Risk Management", "Trading Psychology"]
+      },
+      {
+        icon: ArrowDownToLine,
+        title: "How to Deposit Properly",
+        description: "Learn the correct procedures for depositing fiat currency and cryptocurrency to exchanges and wallets safely.",
+        subtopics: ["Fiat On-Ramps", "Cryptocurrency Transfers", "Network Fees", "Confirmation Times", "Common Deposit Mistakes"]
+      },
+      {
+        icon: Globe,
+        title: "Exchange Selection",
+        description: "Criteria for choosing crypto exchanges, understanding differences between centralized and decentralized exchanges.",
+        subtopics: ["Centralized vs DEX", "KYC Requirements", "Trading Fees", "Security Features", "Liquidity Considerations"]
+      }
+    ],
+    security: [
+      {
+        icon: Shield,
+        title: "Security Best Practices",
+        description: "Protecting your cryptocurrency holdings through proper security measures and awareness of common threats.",
+        subtopics: ["Two-Factor Authentication", "Secure Storage Solutions", "Phishing Prevention", "Malware Protection", "Recovery Planning"]
+      },
+      {
+        icon: Lock,
+        title: "Secure Transaction Methods",
+        description: "Understanding wallet security, transaction verification, and protecting yourself when trading.",
+        subtopics: ["Address Verification", "Transaction Confirmation", "Multi-Signature Wallets", "Whitelisting Addresses", "Hardware Security Keys"]
+      },
+      {
+        icon: UserCheck,
+        title: "Identity Protection",
+        description: "Safeguarding your personal information and identity while interacting with cryptocurrency platforms.",
+        subtopics: ["Privacy Coins", "VPN Usage", "Metadata Protection", "Social Engineering Defense", "Digital Footprint Minimization"]
+      }
+    ],
+    defi: [
+      {
+        icon: PiggyBank,
+        title: "Staking & Farming",
+        description: "Learn how to earn passive income by staking your crypto assets or providing liquidity to decentralized exchanges.",
+        subtopics: ["Proof of Stake", "Liquidity Mining", "Yield Farming", "Staking Pools", "Validator Nodes"]
+      },
+      {
+        icon: Landmark,
+        title: "Lending & Borrowing",
+        description: "Understanding decentralized lending platforms, interest rates, collateral requirements, and loan management.",
+        subtopics: ["Overcollateralization", "Variable vs Fixed Rates", "Liquidation Risks", "Lending Platforms", "Flash Loans"]
+      },
+      {
+        icon: Shield,
+        title: "Insurance in DeFi",
+        description: "Protecting your DeFi investments with crypto insurance protocols and risk management strategies.",
+        subtopics: ["Smart Contract Insurance", "Protocol Coverage", "P2P Insurance", "Premium Calculations", "Claims Processing"]
+      }
+    ],
+    networks: [
+      {
+        icon: Globe,
+        title: "Ethereum Network",
+        description: "The foundation of decentralized applications, smart contracts, and the second-largest cryptocurrency by market cap.",
+        subtopics: ["ERC-20 Tokens", "Gas Fees", "Ethereum 2.0", "Smart Contracts", "dApp Development"]
+      },
+      {
+        icon: Globe,
+        title: "Solana Network",
+        description: "High-performance blockchain supporting builders around the world creating crypto apps that scale.",
+        subtopics: ["Proof of History", "Solana Programs", "SPL Tokens", "Solana Ecosystem", "Network Performance"]
+      },
+      {
+        icon: Globe,
+        title: "Binance Smart Chain",
+        description: "A blockchain network built for running smart contract-based applications with lower transaction fees.",
+        subtopics: ["BEP-20 Tokens", "Validator System", "Binance Ecosystem", "Cross-Chain Compatibility", "Development Tools"]
+      }
+    ]
+  };
+
+  const allTopics = Object.values(topics).flat();
+  const filteredTopics = searchQuery
+    ? allTopics.filter(topic =>
+        topic.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        topic.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        topic.subtopics.some(subtopic => 
+          subtopic.toLowerCase().includes(searchQuery.toLowerCase())
+        )
+      )
+    : [];
 
   return (
     <div className="min-h-screen bg-background pb-32">
@@ -22,143 +164,108 @@ const EducationPage = () => {
             Crypto Education Hub
           </h1>
           <p className="text-muted-foreground mt-2">Your comprehensive guide to understanding cryptocurrency and blockchain technology</p>
+          
+          <div className="mt-4 mb-2 relative">
+            <Input
+              placeholder="Search for topics..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full"
+            />
+            {searchQuery && (
+              <div className="absolute z-10 w-full mt-1 bg-background border rounded-md shadow-lg max-h-60 overflow-auto">
+                {filteredTopics.length > 0 ? (
+                  filteredTopics.map((topic, i) => (
+                    <div key={i} className="p-3 hover:bg-muted cursor-pointer border-b">
+                      <div className="flex items-start gap-2">
+                        <topic.icon className="h-5 w-5 text-primary mt-1" />
+                        <div>
+                          <h3 className="font-medium">{topic.title}</h3>
+                          <p className="text-sm text-muted-foreground">{topic.description}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-3 text-center text-muted-foreground">No topics found</div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       <main className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto space-y-8">
           <Tabs defaultValue="basics" className="space-y-4">
-            <TabsList className="w-full">
+            <TabsList className="w-full grid grid-cols-2 md:grid-cols-5 mb-4">
               <TabsTrigger value="basics">
                 <Book className="mr-2 h-4 w-4" />
-                Basics
+                <span className="hidden md:inline">Basics</span>
               </TabsTrigger>
               <TabsTrigger value="trading">
-                <Video className="mr-2 h-4 w-4" />
-                Trading
+                <BarChart4 className="mr-2 h-4 w-4" />
+                <span className="hidden md:inline">Trading</span>
               </TabsTrigger>
               <TabsTrigger value="security">
                 <Shield className="mr-2 h-4 w-4" />
-                Security
+                <span className="hidden md:inline">Security</span>
+              </TabsTrigger>
+              <TabsTrigger value="defi">
+                <Coins className="mr-2 h-4 w-4" />
+                <span className="hidden md:inline">DeFi</span>
+              </TabsTrigger>
+              <TabsTrigger value="networks">
+                <Network className="mr-2 h-4 w-4" />
+                <span className="hidden md:inline">Networks</span>
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="basics" className="space-y-6">
-              <Card className="p-6">
-                <h2 className="text-2xl font-semibold mb-4">Introduction to Cryptocurrency</h2>
-                <div className="aspect-video bg-muted rounded-lg mb-6">
-                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                    Video: Understanding Blockchain Technology
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-xl font-medium mb-2">What is Cryptocurrency?</h3>
-                    <p className="text-muted-foreground">
-                      Cryptocurrency is a digital or virtual form of currency that uses cryptography for security. Unlike traditional currencies, cryptocurrencies are decentralized systems based on blockchain technology.
-                    </p>
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <Card className="p-4">
-                      <h4 className="font-medium mb-2">Key Concepts</h4>
-                      <ul className="space-y-2 text-sm text-muted-foreground">
-                        <li>• Blockchain Technology</li>
-                        <li>• Decentralization</li>
-                        <li>• Digital Wallets</li>
-                        <li>• Mining & Consensus</li>
-                      </ul>
-                    </Card>
-                    <Card className="p-4">
-                      <h4 className="font-medium mb-2">Getting Started</h4>
-                      <ul className="space-y-2 text-sm text-muted-foreground">
-                        <li>• Setting up a Wallet</li>
-                        <li>• Buying Your First Crypto</li>
-                        <li>• Security Best Practices</li>
-                        <li>• Understanding Market Basics</li>
-                      </ul>
-                    </Card>
-                  </div>
-                </div>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="trading" className="space-y-6">
-              <Card className="p-6">
-                <h2 className="text-2xl font-semibold mb-4">Trading Fundamentals</h2>
-                <div className="aspect-video bg-muted rounded-lg mb-6">
-                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                    Video: Crypto Trading Basics
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-xl font-medium mb-2">Understanding Markets</h3>
-                    <p className="text-muted-foreground">
-                      Learn the fundamentals of cryptocurrency trading, including market analysis, order types, and risk management strategies.
-                    </p>
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <Card className="p-4">
-                      <h4 className="font-medium mb-2">Trading Concepts</h4>
-                      <ul className="space-y-2 text-sm text-muted-foreground">
-                        <li>• Market vs Limit Orders</li>
-                        <li>• Understanding Charts</li>
-                        <li>• Technical Analysis</li>
-                        <li>• Risk Management</li>
-                      </ul>
-                    </Card>
-                    <Card className="p-4">
-                      <h4 className="font-medium mb-2">Advanced Topics</h4>
-                      <ul className="space-y-2 text-sm text-muted-foreground">
-                        <li>• Margin Trading</li>
-                        <li>• Trading Strategies</li>
-                        <li>• Portfolio Management</li>
-                        <li>• Market Psychology</li>
-                      </ul>
-                    </Card>
-                  </div>
-                </div>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="security" className="space-y-6">
-              <Card className="p-6">
-                <h2 className="text-2xl font-semibold mb-4">Security Best Practices</h2>
-                <div className="aspect-video bg-muted rounded-lg mb-6">
-                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                    Video: Crypto Security Essentials
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-xl font-medium mb-2">Keeping Your Assets Safe</h3>
-                    <p className="text-muted-foreground">
-                      Learn essential security practices to protect your cryptocurrency investments and maintain control of your digital assets.
-                    </p>
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <Card className="p-4">
-                      <h4 className="font-medium mb-2">Security Essentials</h4>
-                      <ul className="space-y-2 text-sm text-muted-foreground">
-                        <li>• Two-Factor Authentication</li>
-                        <li>• Hardware Wallets</li>
-                        <li>• Backup Strategies</li>
-                        <li>• Password Management</li>
-                      </ul>
-                    </Card>
-                    <Card className="p-4">
-                      <h4 className="font-medium mb-2">Threat Protection</h4>
-                      <ul className="space-y-2 text-sm text-muted-foreground">
-                        <li>• Common Scams</li>
-                        <li>• Phishing Prevention</li>
-                        <li>• Safe Trading Practices</li>
-                        <li>• Recovery Options</li>
-                      </ul>
-                    </Card>
-                  </div>
-                </div>
-              </Card>
-            </TabsContent>
+            {Object.entries(topics).map(([category, topicList]) => (
+              <TabsContent key={category} value={category} className="space-y-6">
+                {topicList.map((topic, i) => (
+                  <Card key={i} className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <topic.icon className="h-6 w-6 text-primary" />
+                      <h2 className="text-2xl font-semibold">{topic.title}</h2>
+                    </div>
+                    
+                    <div className="aspect-video bg-muted rounded-lg mb-6">
+                      <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                        Video: {topic.title}
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-muted-foreground">
+                          {topic.description}
+                        </p>
+                      </div>
+                      
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <Card className="p-4">
+                          <h4 className="font-medium mb-2">Key Topics</h4>
+                          <ul className="space-y-2 text-sm text-muted-foreground">
+                            {topic.subtopics.slice(0, Math.ceil(topic.subtopics.length / 2)).map((subtopic, j) => (
+                              <li key={j}>• {subtopic}</li>
+                            ))}
+                          </ul>
+                        </Card>
+                        <Card className="p-4">
+                          <h4 className="font-medium mb-2">Related Concepts</h4>
+                          <ul className="space-y-2 text-sm text-muted-foreground">
+                            {topic.subtopics.slice(Math.ceil(topic.subtopics.length / 2)).map((subtopic, j) => (
+                              <li key={j}>• {subtopic}</li>
+                            ))}
+                          </ul>
+                        </Card>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </TabsContent>
+            ))}
           </Tabs>
 
           <Card className="p-6">

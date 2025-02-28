@@ -94,6 +94,18 @@ export const QuickTrade = () => {
     });
   };
 
+  const handleSwapDirection = () => {
+    // Swap the selected tokens
+    const tempCrypto = selectedCrypto;
+    setSelectedCrypto(targetCrypto);
+    setTargetCrypto(tempCrypto);
+    
+    // Also swap the search queries
+    const tempQuery = searchQuery;
+    setSearchQuery(targetSearchQuery);
+    setTargetSearchQuery(tempQuery);
+  };
+
   return (
     <Card className="p-4">
       <Tabs defaultValue="trade" className="w-full">
@@ -268,8 +280,13 @@ export const QuickTrade = () => {
             </div>
 
             <div className="flex justify-center">
-              <Button variant="ghost" size="icon">
-                <ArrowDownUp className="h-4 w-4" />
+              <Button 
+                variant="outline" 
+                size="icon" 
+                className="rounded-full h-10 w-10 bg-blue-100 hover:bg-blue-200 border-blue-300 transition-all transform hover:scale-110"
+                onClick={handleSwapDirection}
+              >
+                <ArrowDownUp className="h-5 w-5 text-blue-600" />
               </Button>
             </div>
 
