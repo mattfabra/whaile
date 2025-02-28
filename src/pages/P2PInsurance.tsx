@@ -273,7 +273,7 @@ const P2PInsurance = () => {
               You will earn rewards based on your contribution, and your assets will help secure the DeFi ecosystem against risks.
             </p>
           </div>
-          <DialogFooter className="flex justify-end space-x-2">
+          <DialogFooter className="flex justify-center gap-4 pt-2">
             <Button variant="outline" onClick={() => setShowConfirmation(false)}>
               Cancel
             </Button>

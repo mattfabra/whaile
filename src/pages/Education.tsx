@@ -198,28 +198,30 @@ const EducationPage = () => {
       <main className="container mx-auto px-4 py-6">
         <div className="max-w-4xl mx-auto space-y-6">
           <Tabs defaultValue="basics" className="space-y-4">
-            <TabsList className="flex w-full overflow-x-auto scrollbar-hide no-scrollbar py-1 px-0.5">
-              <TabsTrigger value="basics" className="flex-shrink-0 flex items-center gap-1">
-                <Book className="h-4 w-4 flex-shrink-0" />
-                <span>Basics</span>
-              </TabsTrigger>
-              <TabsTrigger value="trading" className="flex-shrink-0 flex items-center gap-1">
-                <BarChart4 className="h-4 w-4 flex-shrink-0" />
-                <span>Trading</span>
-              </TabsTrigger>
-              <TabsTrigger value="security" className="flex-shrink-0 flex items-center gap-1">
-                <Shield className="h-4 w-4 flex-shrink-0" />
-                <span>Security</span>
-              </TabsTrigger>
-              <TabsTrigger value="defi" className="flex-shrink-0 flex items-center gap-1">
-                <Coins className="h-4 w-4 flex-shrink-0" />
-                <span>DeFi</span>
-              </TabsTrigger>
-              <TabsTrigger value="networks" className="flex-shrink-0 flex items-center gap-1">
-                <Network className="h-4 w-4 flex-shrink-0" />
-                <span>Networks</span>
-              </TabsTrigger>
-            </TabsList>
+            <div className="overflow-x-auto pb-2 no-scrollbar">
+              <TabsList className="flex space-x-2 w-auto min-w-max">
+                <TabsTrigger value="basics" className="flex items-center gap-1">
+                  <Book className="h-4 w-4 flex-shrink-0" />
+                  <span>Basics</span>
+                </TabsTrigger>
+                <TabsTrigger value="trading" className="flex items-center gap-1">
+                  <BarChart4 className="h-4 w-4 flex-shrink-0" />
+                  <span>Trading</span>
+                </TabsTrigger>
+                <TabsTrigger value="security" className="flex items-center gap-1">
+                  <Shield className="h-4 w-4 flex-shrink-0" />
+                  <span>Security</span>
+                </TabsTrigger>
+                <TabsTrigger value="defi" className="flex items-center gap-1">
+                  <Coins className="h-4 w-4 flex-shrink-0" />
+                  <span>DeFi</span>
+                </TabsTrigger>
+                <TabsTrigger value="networks" className="flex items-center gap-1">
+                  <Network className="h-4 w-4 flex-shrink-0" />
+                  <span>Networks</span>
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
             {Object.entries(topics).map(([category, topicList]) => (
               <TabsContent key={category} value={category} className="space-y-6">
