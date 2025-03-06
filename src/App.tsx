@@ -13,7 +13,15 @@ import DepositPage from "./pages/Deposit";
 import EducationPage from "./pages/Education";
 import { WalletProvider } from "./contexts/WalletContext";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+      staleTime: 30000
+    },
+  },
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>

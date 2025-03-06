@@ -8,10 +8,10 @@ export const InsuranceOptions = () => {
   const navigate = useNavigate();
 
   return (
-    <Card className="p-6 bg-card border border-border">
+    <Card className="p-6 bg-background border border-border">
       <h2 className="mb-4 text-2xl font-semibold text-foreground flex items-center">
         <Shield className="h-6 w-6 mr-2 text-primary" />
-        Insurance Options
+        Opções de Seguro
       </h2>
       
       <div className="grid gap-4 grid-cols-2">
@@ -21,7 +21,7 @@ export const InsuranceOptions = () => {
           onClick={() => navigate("/blockchain-insurance")}
         >
           <Shield className="h-6 w-6 text-primary" />
-          <span className="font-semibold">Blockchain Insurance</span>
+          <span className="font-semibold">Seguro Blockchain</span>
         </Button>
         <Button 
           className="h-auto py-6 whitespace-normal text-sm flex flex-col items-center gap-3 bg-muted hover:bg-muted/80 border border-border"
@@ -29,7 +29,7 @@ export const InsuranceOptions = () => {
           onClick={() => navigate("/p2p-insurance")}
         >
           <Users className="h-6 w-6 text-primary" />
-          <span className="font-semibold">P2P Insurance</span>
+          <span className="font-semibold">Seguro P2P</span>
         </Button>
       </div>
     </Card>

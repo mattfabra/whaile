@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useWallet } from "@/contexts/WalletContext";
 
 export const AIChat = () => {
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
@@ -19,32 +20,57 @@ export const AIChat = () => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+  const { 
+    buyAsset, 
+    sellAsset, 
+    createStakingPosition, 
+    createLendingPosition, 
+    createBorrowingPosition, 
+    assets 
+  } = useWallet();
 
   const executeAction = (action: string, params?: any) => {
     switch (action) {
       case "buy":
-        toast({
-          title: "Compra Iniciada",
-          description: `Iniciando compra de ${params?.asset} no valor de ${params?.amount}`,
-        });
+        if (params?.asset && params?.amount) {
+          const price = Math.random() * 40000 + 20000; // Simulação de preço
+          buyAsset(params.asset, params.asset, Number(params.amount), price);
+        }
         break;
       case "sell":
-        toast({
-          title: "Venda Iniciada",
-          description: `Iniciando venda de ${params?.asset} no valor de ${params?.amount}`,
-        });
+        if (params?.asset && params?.amount) {
+          const price = Math.random() * 40000 + 20000; // Simulação de preço
+          sellAsset(params.asset, Number(params.amount), price);
+        }
         break;
       case "stake":
-        toast({
-          title: "Staking Iniciado",
-          description: `Iniciando staking de ${params?.asset} no valor de ${params?.amount}`,
-        });
+        if (params?.asset && params?.amount) {
+          const apy = Math.random() * 10 + 2; // APY entre 2% e 12%
+          createStakingPosition(params.asset, Number(params.amount), apy);
+        }
         break;
       case "borrow":
-        toast({
-          title: "Empréstimo Iniciado",
-          description: `Iniciando empréstimo de ${params?.asset} no valor de ${params?.amount}`,
-        });
+        if (params?.asset && params?.amount) {
+          const apr = Math.random() * 5 + 3; // APR entre 3% e 8%
+          // Usando o primeiro ativo disponível como colateral
+          if (assets.length > 0) {
+            const collateralAsset = assets[0].symbol;
+            const collateralAmount = Number(params.amount) * 0.5 / 1000; // Valor simulado
+            createBorrowingPosition(params.asset, Number(params.amount), apr, collateralAsset, collateralAmount);
+          } else {
+            toast({
+              title: "Sem colateral",
+              description: "Você precisa ter ativos para usar como colateral",
+              variant: "destructive"
+            });
+          }
+        }
+        break;
+      case "lend":
+        if (params?.asset && params?.amount) {
+          const apy = Math.random() * 5 + 5; // APY entre 5% e 10%
+          createLendingPosition(params.asset, Number(params.amount), apy);
+        }
         break;
       default:
         toast({
@@ -111,6 +137,17 @@ export const AIChat = () => {
         
         actionResponse = `Análises da Glassnode (fonte: glassnode.com) mostram que a taxa média de juros para empréstimos de ${asset} é de ${(Math.random() * 5 + 3).toFixed(1)}%. Executando seu empréstimo de ${amount} ${asset}.`;
         actionToExecute = "borrow";
+        actionParams = { asset, amount };
+      }
+      else if (userInput.includes("lending") || userInput.includes("lend") || userInput.includes("fornecer liquidez")) {
+        const assetMatch = userInput.match(/(lend|lending|fornecer)\s+(\w+)/i);
+        const amountMatch = userInput.match(/(\d+(?:\.\d+)?)/);
+        
+        const asset = assetMatch ? assetMatch[2].toUpperCase() : "USDT";
+        const amount = amountMatch ? amountMatch[1] : "1000";
+        
+        actionResponse = `Dados da DeFi Pulse (fonte: defipulse.com) indicam que a APY média para fornecimento de ${asset} é de ${(Math.random() * 5 + 5).toFixed(1)}%. Executando seu lending de ${amount} ${asset}.`;
+        actionToExecute = "lend";
         actionParams = { asset, amount };
       }
       else {
@@ -219,7 +256,7 @@ export const AIChat = () => {
             />
             <Button 
               onClick={handleSend} 
-              className="bg-blue-500 hover:bg-blue-600 flex-shrink-0"
+              className="bg-primary hover:bg-primary/90 flex-shrink-0"
               disabled={isLoading}
             >
               <Send className="h-4 w-4" />
