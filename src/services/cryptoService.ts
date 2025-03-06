@@ -60,6 +60,38 @@ const initialPrices: CryptoPrice[] = [
     marketCap: 48000000000,
     lastUpdated: new Date().toISOString()
   },
+  { 
+    symbol: 'DOGE', 
+    price: 0.12, 
+    change24h: 1.8, 
+    volume24h: 800000000, 
+    marketCap: 16000000000,
+    lastUpdated: new Date().toISOString()
+  },
+  { 
+    symbol: 'ADA', 
+    price: 0.45, 
+    change24h: 0.2, 
+    volume24h: 500000000, 
+    marketCap: 15800000000,
+    lastUpdated: new Date().toISOString()
+  },
+  { 
+    symbol: 'DOT', 
+    price: 7.8, 
+    change24h: -0.5, 
+    volume24h: 300000000, 
+    marketCap: 9000000000,
+    lastUpdated: new Date().toISOString()
+  },
+  { 
+    symbol: 'XRP', 
+    price: 0.50, 
+    change24h: 1.2, 
+    volume24h: 1200000000, 
+    marketCap: 27000000000,
+    lastUpdated: new Date().toISOString()
+  },
 ];
 
 // Simulate real-time price updates
@@ -75,19 +107,29 @@ export const useCryptoPrices = () => {
     setTimeout(() => {
       setPrices(initialPrices);
       setIsLoading(false);
-    }, 1000);
+    }, 500);
     
-    // Simulate real-time updates every 10 seconds
+    // Simulate real-time updates more frequently (every 3 seconds)
     const interval = setInterval(() => {
       setPrices(currentPrices => 
-        currentPrices.map(crypto => ({
-          ...crypto,
-          price: parseFloat((crypto.price * (1 + (Math.random() * 0.02 - 0.01))).toFixed(2)),
-          change24h: parseFloat((crypto.change24h + (Math.random() * 0.4 - 0.2)).toFixed(2)),
-          lastUpdated: new Date().toISOString()
-        }))
+        currentPrices.map(crypto => {
+          // More realistic price movements with occasional larger jumps
+          const randomMultiplier = Math.random() > 0.95 ? 
+            (Math.random() * 0.05 - 0.025) : // Occasional bigger movement (±2.5%)
+            (Math.random() * 0.01 - 0.005);  // Normal small movement (±0.5%)
+          
+          const newPrice = parseFloat((crypto.price * (1 + randomMultiplier)).toFixed(2));
+          const newChange = parseFloat((crypto.change24h + (Math.random() * 0.2 - 0.1)).toFixed(2));
+          
+          return {
+            ...crypto,
+            price: newPrice,
+            change24h: newChange,
+            lastUpdated: new Date().toISOString()
+          };
+        })
       );
-    }, 10000);
+    }, 3000); // Update every 3 seconds for more real-time feel
 
     return () => clearInterval(interval);
   }, []);
