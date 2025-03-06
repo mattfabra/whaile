@@ -3,17 +3,18 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ArrowLeft, TrendingUp, TrendingDown, BarChart3 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useCryptoPrice } from "@/services/cryptoService";
 
 const cryptoInfo = {
-  BTC: { name: "Bitcoin", price: 42000, symbol: "BTC" },
-  ETH: { name: "Ethereum", price: 2800, symbol: "ETH" },
-  SOL: { name: "Solana", price: 98, symbol: "SOL" },
-  AVAX: { name: "Avalanche", price: 35, symbol: "AVAX" },
-  MATIC: { name: "Polygon", price: 0.85, symbol: "MATIC" },
-  BNB: { name: "BNB", price: 310, symbol: "BNB" },
+  BTC: { name: "Bitcoin", symbol: "BTC" },
+  ETH: { name: "Ethereum", symbol: "ETH" },
+  SOL: { name: "Solana", symbol: "SOL" },
+  AVAX: { name: "Avalanche", symbol: "AVAX" },
+  MATIC: { name: "Polygon", symbol: "MATIC" },
+  BNB: { name: "BNB", symbol: "BNB" },
 };
 
 const CryptoPurchase = () => {
@@ -21,6 +22,7 @@ const CryptoPurchase = () => {
   const navigate = useNavigate();
   const [amount, setAmount] = useState("");
   const { toast } = useToast();
+  const { price: cryptoPrice, isLoading } = useCryptoPrice(symbol || "BTC");
   
   const crypto = cryptoInfo[symbol as keyof typeof cryptoInfo];
   
@@ -38,7 +40,7 @@ const CryptoPurchase = () => {
     );
   }
 
-  const totalPrice = Number(amount) * crypto.price;
+  const totalPrice = Number(amount) * (cryptoPrice?.price || 0);
 
   const handlePurchase = () => {
     toast({
@@ -60,8 +62,32 @@ const CryptoPurchase = () => {
         
         <div className="space-y-6">
           <div className="p-4 bg-muted rounded-lg">
-            <p className="text-sm text-muted-foreground mb-1">Current Price</p>
-            <p className="text-2xl font-bold">${crypto.price.toLocaleString()}</p>
+            {isLoading ? (
+              <div className="h-16 flex items-center justify-center">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-between items-center mb-2">
+                  <p className="text-sm text-muted-foreground">Current Price</p>
+                  <div className="flex items-center">
+                    {(cryptoPrice?.change24h || 0) >= 0 ? (
+                      <TrendingUp className="h-4 w-4 text-green-500 mr-1" />
+                    ) : (
+                      <TrendingDown className="h-4 w-4 text-red-500 mr-1" />
+                    )}
+                    <span className={`text-sm font-medium ${(cryptoPrice?.change24h || 0) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                      {cryptoPrice?.change24h.toFixed(2)}%
+                    </span>
+                  </div>
+                </div>
+                <p className="text-2xl font-bold">${cryptoPrice?.price.toLocaleString()}</p>
+                <div className="text-xs text-muted-foreground mt-2 flex items-center">
+                  <BarChart3 className="h-3 w-3 mr-1" />
+                  <span>24h Vol: ${(cryptoPrice?.volume24h || 0).toLocaleString()}</span>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -80,9 +106,9 @@ const CryptoPurchase = () => {
           </div>
 
           <Button 
-            className="w-full bg-success hover:bg-success-hover"
+            className="w-full bg-success hover:bg-success/90"
             onClick={handlePurchase}
-            disabled={!amount || Number(amount) <= 0}
+            disabled={!amount || Number(amount) <= 0 || isLoading}
           >
             Buy {crypto.symbol}
           </Button>

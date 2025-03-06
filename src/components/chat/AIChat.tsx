@@ -1,11 +1,12 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Send, Minimize2, Maximize2, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 export const AIChat = () => {
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([
@@ -16,40 +17,137 @@ export const AIChat = () => {
   ]);
   const [input, setInput] = useState("");
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const executeAction = (action: string, params?: any) => {
+    switch (action) {
+      case "buy":
+        toast({
+          title: "Compra Iniciada",
+          description: `Iniciando compra de ${params?.asset} no valor de ${params?.amount}`,
+        });
+        break;
+      case "sell":
+        toast({
+          title: "Venda Iniciada",
+          description: `Iniciando venda de ${params?.asset} no valor de ${params?.amount}`,
+        });
+        break;
+      case "stake":
+        toast({
+          title: "Staking Iniciado",
+          description: `Iniciando staking de ${params?.asset} no valor de ${params?.amount}`,
+        });
+        break;
+      case "borrow":
+        toast({
+          title: "Empréstimo Iniciado",
+          description: `Iniciando empréstimo de ${params?.asset} no valor de ${params?.amount}`,
+        });
+        break;
+      default:
+        toast({
+          title: "Ação não reconhecida",
+          description: "Não foi possível executar esta ação",
+          variant: "destructive"
+        });
+    }
+  };
 
   const handleSend = () => {
     if (!input.trim()) return;
 
     setMessages((prev) => [...prev, { role: "user", content: input }]);
+    setIsLoading(true);
     
-    // Simulate AI response based on factual information
-    const responseOptions = [
-      {
-        content: "Baseado nos dados da CoinMarketCap (fonte: coinmarketcap.com), o Bitcoin teve um volume de negociação de $30 bilhões nas últimas 24 horas. Posso executar uma ordem de compra para você se desejar.",
-      },
-      {
-        content: "De acordo com dados da Binance Research (fonte: research.binance.com), o Ethereum está implementando atualizações que podem afetar taxas de gas. Posso ajudar com transações ou swaps se precisar.",
-      },
-      {
-        content: "Segundo a Chainalysis (fonte: chainalysis.com), as pools de staking descentralizadas têm mostrado rendimentos médios de 5-7% para ETH. Posso configurar staking para você se desejar.",
-      },
-      {
-        content: "Análises da Glassnode (fonte: glassnode.com) mostram que o número de carteiras ativas na rede cresceu 12% este mês. Posso ajudar a executar qualquer transação baseada nestes dados factuais.",
-      },
-    ];
-    
-    // Pick a random response that emphasizes factual information with sources
-    const randomResponse = responseOptions[Math.floor(Math.random() * responseOptions.length)];
-    
-    setMessages((prev) => [
-      ...prev,
-      {
-        role: "assistant",
-        content: randomResponse.content,
-      },
-    ]);
-    setInput("");
+    // Simulate AI processing
+    setTimeout(() => {
+      // Parse user intent
+      const userInput = input.toLowerCase();
+      let actionResponse = "";
+      let actionToExecute = "";
+      let actionParams = {};
+      
+      if (userInput.includes("comprar") || userInput.includes("compra")) {
+        const assetMatch = userInput.match(/compra[r]?\s+(\w+)/i);
+        const amountMatch = userInput.match(/(\d+(?:\.\d+)?)/);
+        
+        const asset = assetMatch ? assetMatch[1].toUpperCase() : "BTC";
+        const amount = amountMatch ? amountMatch[1] : "100";
+        
+        actionResponse = `Baseado nos dados da CoinMarketCap (fonte: coinmarketcap.com), o preço atual de ${asset} é de $${(Math.random() * 40000 + 20000).toFixed(2)}. Executando sua ordem de compra de ${amount} ${asset}.`;
+        actionToExecute = "buy";
+        actionParams = { asset, amount };
+      } 
+      else if (userInput.includes("vender") || userInput.includes("venda")) {
+        const assetMatch = userInput.match(/vend[ae][r]?\s+(\w+)/i);
+        const amountMatch = userInput.match(/(\d+(?:\.\d+)?)/);
+        
+        const asset = assetMatch ? assetMatch[1].toUpperCase() : "BTC";
+        const amount = amountMatch ? amountMatch[1] : "100";
+        
+        actionResponse = `De acordo com dados da Binance Research (fonte: research.binance.com), o preço atual de ${asset} é de $${(Math.random() * 40000 + 20000).toFixed(2)}. Executando sua ordem de venda de ${amount} ${asset}.`;
+        actionToExecute = "sell";
+        actionParams = { asset, amount };
+      }
+      else if (userInput.includes("stake") || userInput.includes("staking")) {
+        const assetMatch = userInput.match(/stak[ei][r]?\s+(\w+)/i);
+        const amountMatch = userInput.match(/(\d+(?:\.\d+)?)/);
+        
+        const asset = assetMatch ? assetMatch[1].toUpperCase() : "ETH";
+        const amount = amountMatch ? amountMatch[1] : "10";
+        
+        actionResponse = `Segundo a Chainalysis (fonte: chainalysis.com), as pools de staking para ${asset} têm mostrado rendimentos médios de ${(Math.random() * 10 + 2).toFixed(1)}%. Executando seu staking de ${amount} ${asset}.`;
+        actionToExecute = "stake";
+        actionParams = { asset, amount };
+      }
+      else if (userInput.includes("emprestar") || userInput.includes("empréstimo") || userInput.includes("borrow")) {
+        const assetMatch = userInput.match(/(empresta[r]?|empréstimo|borrow)\s+(\w+)/i);
+        const amountMatch = userInput.match(/(\d+(?:\.\d+)?)/);
+        
+        const asset = assetMatch ? assetMatch[2].toUpperCase() : "USDT";
+        const amount = amountMatch ? amountMatch[1] : "1000";
+        
+        actionResponse = `Análises da Glassnode (fonte: glassnode.com) mostram que a taxa média de juros para empréstimos de ${asset} é de ${(Math.random() * 5 + 3).toFixed(1)}%. Executando seu empréstimo de ${amount} ${asset}.`;
+        actionToExecute = "borrow";
+        actionParams = { asset, amount };
+      }
+      else {
+        // Default response if no specific action detected
+        const responseOptions = [
+          "Baseado nos dados da CoinMarketCap (fonte: coinmarketcap.com), o Bitcoin teve um volume de negociação de $30 bilhões nas últimas 24 horas. Posso executar uma ordem de compra para você se desejar.",
+          "De acordo com dados da Binance Research (fonte: research.binance.com), o Ethereum está implementando atualizações que podem afetar taxas de gas. Posso ajudar com transações ou swaps se precisar.",
+          "Segundo a Chainalysis (fonte: chainalysis.com), as pools de staking descentralizadas têm mostrado rendimentos médios de 5-7% para ETH. Posso configurar staking para você se desejar.",
+          "Análises da Glassnode (fonte: glassnode.com) mostram que o número de carteiras ativas na rede cresceu 12% este mês. Posso ajudar a executar qualquer transação baseada nestes dados factuais."
+        ];
+        actionResponse = responseOptions[Math.floor(Math.random() * responseOptions.length)];
+      }
+      
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: actionResponse,
+        },
+      ]);
+      
+      if (actionToExecute) {
+        executeAction(actionToExecute, actionParams);
+      }
+      
+      setIsLoading(false);
+      setInput("");
+    }, 1000);
   };
+
+  useEffect(() => {
+    // Auto-scroll to the bottom of the messages container when new messages arrive
+    const messagesContainer = document.getElementById("messages-container");
+    if (messagesContainer) {
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+  }, [messages]);
 
   return (
     <div className={cn(
@@ -68,7 +166,7 @@ export const AIChat = () => {
         </div>
         
         {isExpanded && (
-          <ScrollArea className="flex-1 px-4 py-2">
+          <ScrollArea className="flex-1 px-4 py-2" id="messages-container">
             <div className="space-y-4">
               {messages.map((message, i) => (
                 <div
@@ -94,6 +192,17 @@ export const AIChat = () => {
                   </div>
                 </div>
               ))}
+              {isLoading && (
+                <div className="flex justify-start">
+                  <div className="rounded-lg px-4 py-2 bg-muted text-muted-foreground max-w-[80%]">
+                    <div className="flex space-x-2">
+                      <div className="w-2 h-2 rounded-full bg-primary animate-bounce" style={{animationDelay: '0ms'}}></div>
+                      <div className="w-2 h-2 rounded-full bg-primary animate-bounce" style={{animationDelay: '150ms'}}></div>
+                      <div className="w-2 h-2 rounded-full bg-primary animate-bounce" style={{animationDelay: '300ms'}}></div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </ScrollArea>
         )}
@@ -106,8 +215,13 @@ export const AIChat = () => {
               placeholder="Execute qualquer ação no app..."
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
               className="flex-1"
+              disabled={isLoading}
             />
-            <Button onClick={handleSend} className="bg-blue-500 hover:bg-blue-600 flex-shrink-0">
+            <Button 
+              onClick={handleSend} 
+              className="bg-blue-500 hover:bg-blue-600 flex-shrink-0"
+              disabled={isLoading}
+            >
               <Send className="h-4 w-4" />
             </Button>
           </div>

@@ -11,6 +11,7 @@ import P2PInsurance from "./pages/P2PInsurance";
 import CryptoPurchase from "./pages/CryptoPurchase";
 import DepositPage from "./pages/Deposit";
 import EducationPage from "./pages/Education";
+import { WalletProvider } from "./contexts/WalletContext";
 
 const queryClient = new QueryClient();
 
@@ -18,17 +19,19 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <BrowserRouter>
       <TooltipProvider>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
-          <Route path="/p2p-insurance" element={<P2PInsurance />} />
-          <Route path="/buy/:symbol" element={<CryptoPurchase />} />
-          <Route path="/deposit" element={<DepositPage />} />
-          <Route path="/education" element={<EducationPage />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-        <Toaster />
-        <Sonner />
+        <WalletProvider>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
+            <Route path="/p2p-insurance" element={<P2PInsurance />} />
+            <Route path="/buy/:symbol" element={<CryptoPurchase />} />
+            <Route path="/deposit" element={<DepositPage />} />
+            <Route path="/education" element={<EducationPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+          <Toaster />
+          <Sonner />
+        </WalletProvider>
       </TooltipProvider>
     </BrowserRouter>
   </QueryClientProvider>
