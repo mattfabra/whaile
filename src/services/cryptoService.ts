@@ -205,7 +205,7 @@ export const useCryptoPrices = () => {
           };
         })
       );
-    }, 2000); // Update every 2 seconds for more real-time feel
+    }, 3000); // Update every 3 seconds for more real-time feel
 
     return () => clearInterval(interval);
   }, []);
