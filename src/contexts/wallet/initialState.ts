@@ -46,3 +46,12 @@ export const initialBorrowingPositions: BorrowingPosition[] = [
     }
   }
 ];
+
+// Export a combined initial state that can be used by the context
+export const initialState = {
+  balance: initialBalance,
+  assets: initialAssets,
+  stakingPositions: initialStakingPositions,
+  lendingPositions: initialLendingPositions,
+  borrowingPositions: initialBorrowingPositions
+};

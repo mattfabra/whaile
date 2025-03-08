@@ -5,25 +5,39 @@ import { useStakingOperations } from "./wallet/useStakingOperations";
 import { useLendingOperations } from "./wallet/useLendingOperations";
 import { useBorrowingOperations } from "./wallet/useBorrowingOperations";
 import { useInterestAccrual } from "./wallet/useInterestAccrual";
-import { initialState } from "./wallet/initialState";
+import { initialAssets, initialBalance, initialStakingPositions, initialLendingPositions, initialBorrowingPositions } from "./wallet/initialState";
 import { WalletContextType } from "@/types/wallet";
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const assetOps = useAssetOperations();
-  const stakingOps = useStakingOperations();
-  const lendingOps = useLendingOperations();
-  const borrowingOps = useBorrowingOperations();
+  const assetOps = useAssetOperations(initialAssets, initialBalance);
+  const stakingOps = useStakingOperations(initialStakingPositions, assetOps.assets, assetOps.setAssets);
+  const lendingOps = useLendingOperations(initialLendingPositions, assetOps.assets, assetOps.setAssets);
+  const borrowingOps = useBorrowingOperations(initialBorrowingPositions, assetOps.assets, assetOps.setAssets);
   
-  useInterestAccrual();
+  useInterestAccrual(stakingOps.setStakingPositions, lendingOps.setLendingPositions, borrowingOps.setBorrowingPositions);
   
   const value = {
-    ...initialState,
-    ...assetOps,
-    ...stakingOps,
-    ...lendingOps,
-    ...borrowingOps,
+    balance: assetOps.balance,
+    assets: assetOps.assets,
+    stakingPositions: stakingOps.stakingPositions,
+    lendingPositions: lendingOps.lendingPositions,
+    borrowingPositions: borrowingOps.borrowingPositions,
+    setAssets: assetOps.setAssets,
+    setBalance: assetOps.setBalance,
+    addFunds: assetOps.addFunds,
+    buyAsset: assetOps.buyAsset,
+    sellAsset: assetOps.sellAsset,
+    setStakingPositions: stakingOps.setStakingPositions,
+    createStakingPosition: stakingOps.createStakingPosition,
+    withdrawStaking: stakingOps.withdrawStaking,
+    setLendingPositions: lendingOps.setLendingPositions,
+    createLendingPosition: lendingOps.createLendingPosition,
+    withdrawLending: lendingOps.withdrawLending,
+    setBorrowingPositions: borrowingOps.setBorrowingPositions,
+    createBorrowingPosition: borrowingOps.createBorrowingPosition,
+    repayBorrowing: borrowingOps.repayBorrowing
   };
 
   return (
