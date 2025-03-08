@@ -6,7 +6,7 @@ import {
   parseActionFromResponse 
 } from "@/services/ai";
 import { useWallet } from "@/contexts/WalletContext";
-import { useCryptoPrices } from "@/services/cryptoService";
+import { useCryptoPrices } from "@/services/crypto";
 import { useToast } from "@/hooks/use-toast";
 
 export const useAIChat = () => {
