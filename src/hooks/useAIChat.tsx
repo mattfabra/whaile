@@ -4,7 +4,7 @@ import {
   sendMessageToOpenAI, 
   ChatMessage, 
   parseActionFromResponse 
-} from "@/services/openAIService";
+} from "@/services/ai";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/cryptoService";
 import { useToast } from "@/hooks/use-toast";

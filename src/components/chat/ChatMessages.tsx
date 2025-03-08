@@ -1,8 +1,7 @@
-
 import React from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChatMessage, stripActionTags } from "@/services/openAIService";
+import { ChatMessage, stripActionTags } from "@/services/ai";
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
