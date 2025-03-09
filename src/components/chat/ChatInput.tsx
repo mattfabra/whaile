@@ -40,7 +40,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       </div>
       <div className="mt-2 text-xs text-muted-foreground">
         <Badge variant="outline" className="text-xs mr-1">
-          2025 DEX
+          Mistral-7B
         </Badge>
         Ask for market info or trade with natural language commands
       </div>

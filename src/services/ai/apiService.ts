@@ -1,7 +1,11 @@
-
 import { toast } from "@/hooks/use-toast";
 import { ChatMessage } from "./types";
 import { API_KEY, SYSTEM_PROMPT } from "./config";
+import { sendMessageToHuggingFace } from "./huggingfaceService";
+
+export async function sendMessageToAI(messages: ChatMessage[]): Promise<string> {
+  return sendMessageToHuggingFace(messages);
+}
 
 export async function sendMessageToOpenAI(messages: ChatMessage[]): Promise<string> {
   try {

@@ -1,7 +1,6 @@
-
 import { useState, useRef, useEffect } from "react";
 import { 
-  sendMessageToOpenAI, 
+  sendMessageToAI, 
   ChatMessage, 
   parseActionFromResponse 
 } from "@/services/ai";
@@ -25,7 +24,6 @@ export const useAIChat = () => {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   
-  // Auto-scroll to bottom when messages change
   useEffect(() => {
     if (scrollAreaRef.current) {
       const scrollContainer = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
@@ -48,16 +46,14 @@ export const useAIChat = () => {
     setIsLoading(true);
     
     try {
-      const aiResponse = await sendMessageToOpenAI([...messages, userMessage]);
+      const aiResponse = await sendMessageToAI([...messages, userMessage]);
       const { actionType, params } = parseActionFromResponse(aiResponse);
       
-      // Add AI response to chat
       setMessages((prev) => [
         ...prev,
         { role: "assistant", content: aiResponse }
       ]);
       
-      // If an action was detected, prompt for confirmation
       if (actionType) {
         setPendingAction({ actionType, params });
         setShowConfirmDialog(true);
@@ -82,7 +78,6 @@ export const useAIChat = () => {
     if (!actionType) return;
     
     try {
-      // Execute the appropriate wallet action based on the action type
       switch (actionType) {
         case "BUY":
           const buyPrice = getPriceBySymbol(params.symbol)?.price || 0;
@@ -141,7 +136,6 @@ export const useAIChat = () => {
           break;
         
         case "WITHDRAW_STAKE":
-          // Find position ID for staking position
           const stakeId = wallet.stakingPositions.find(
             pos => pos.asset === params.symbol
           )?.id;
@@ -159,7 +153,6 @@ export const useAIChat = () => {
           break;
         
         case "WITHDRAW_LENDING":
-          // Find position ID for lending position
           const lendId = wallet.lendingPositions.find(
             pos => pos.asset === params.symbol
           )?.id;
@@ -177,7 +170,6 @@ export const useAIChat = () => {
           break;
         
         case "REPAY_BORROWING":
-          // Find position ID for borrowing position
           const borrowId = wallet.borrowingPositions.find(
             pos => pos.asset === params.symbol
           )?.id;
@@ -202,7 +194,6 @@ export const useAIChat = () => {
           });
       }
       
-      // Add a system message to confirm the action
       setMessages(prev => [
         ...prev,
         {
@@ -222,8 +213,7 @@ export const useAIChat = () => {
       ]);
     }
   };
-  
-  // Handle Enter key press
+
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();

@@ -3,3 +3,4 @@
 export * from './types';
 export * from './apiService';
 export * from './actionParser';
+export * from './huggingfaceService';
