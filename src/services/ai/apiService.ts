@@ -1,10 +1,17 @@
+
 import { toast } from "@/hooks/use-toast";
 import { ChatMessage } from "./types";
 import { API_KEY, SYSTEM_PROMPT } from "./config";
 import { sendMessageToHuggingFace } from "./huggingfaceService";
 
 export async function sendMessageToAI(messages: ChatMessage[]): Promise<string> {
-  return sendMessageToHuggingFace(messages);
+  try {
+    return await sendMessageToHuggingFace(messages);
+  } catch (error) {
+    console.error('Error sending message to AI:', error);
+    // Fallback to OpenAI if Hugging Face fails
+    return await sendMessageToOpenAI(messages);
+  }
 }
 
 export async function sendMessageToOpenAI(messages: ChatMessage[]): Promise<string> {
@@ -43,6 +50,6 @@ export async function sendMessageToOpenAI(messages: ChatMessage[]): Promise<stri
       description: "Failed to connect to AI service. Please try again.",
       variant: "destructive"
     });
-    return "I'm having trouble connecting to my AI services right now. Please try again in a moment.";
+    return "I'm having trouble connecting to my AI services right now. Please try again.";
   }
 }
