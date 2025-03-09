@@ -20,8 +20,14 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     // Strip action tags for display
     const displayContent = stripActionTags(content);
     
+    // Clean up any system message artifacts
+    const cleanedContent = displayContent
+      .replace(/<s>\[INST\].*?\[\/INST\]<\/s>/gs, '')
+      .replace(/^System:.*?$/gm, '')
+      .trim();
+    
     // Split by newlines and convert to paragraphs
-    return displayContent.split("\n").map((paragraph, i) => (
+    return cleanedContent.split("\n").map((paragraph, i) => (
       <p key={i} className={paragraph.trim() === "" ? "h-4" : ""}>
         {paragraph}
       </p>

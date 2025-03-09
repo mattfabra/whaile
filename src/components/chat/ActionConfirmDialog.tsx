@@ -64,10 +64,10 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
         <div className="grid gap-4 py-4">
           <div className="grid grid-cols-2 gap-2 rounded-md border p-4">
             {Object.entries(params).map(([key, value]) => (
-              <React.Fragment key={key}>
+              <div key={key} className="contents">
                 <div className="text-sm font-medium text-muted-foreground capitalize">{key}:</div>
                 <div className="text-sm">{value}</div>
-              </React.Fragment>
+              </div>
             ))}
           </div>
         </div>
