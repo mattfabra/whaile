@@ -1,76 +1,22 @@
-import { useState, useRef, useEffect } from "react";
-import { 
-  sendMessageToAI, 
-  ChatMessage, 
-  parseActionFromResponse 
-} from "@/services/ai";
+
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto";
 import { useToast } from "@/hooks/use-toast";
+import { ChatMessage } from "@/services/ai";
 
-export const useAIChat = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [inputValue, setInputValue] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [pendingAction, setPendingAction] = useState<{
+/**
+ * Hook to handle AI chat transaction execution
+ */
+export const useAIChatTransactions = (
+  pendingAction: {
     actionType: string | null;
     params: Record<string, string>;
-  }>({ actionType: null, params: {} });
-  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  },
+  setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>
+) => {
   const wallet = useWallet();
-  const { prices, getPriceBySymbol } = useCryptoPrices();
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const { getPriceBySymbol } = useCryptoPrices();
   const { toast } = useToast();
-  
-  useEffect(() => {
-    if (scrollAreaRef.current) {
-      const scrollContainer = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
-      if (scrollContainer) {
-        scrollContainer.scrollTop = scrollContainer.scrollHeight;
-      }
-    }
-  }, [messages]);
-
-  const handleSendMessage = async () => {
-    if (!inputValue.trim()) return;
-    
-    const userMessage: ChatMessage = {
-      role: "user",
-      content: inputValue,
-    };
-    
-    setMessages((prev) => [...prev, userMessage]);
-    setInputValue("");
-    setIsLoading(true);
-    
-    try {
-      const aiResponse = await sendMessageToAI([...messages, userMessage]);
-      const { actionType, params } = parseActionFromResponse(aiResponse);
-      
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: aiResponse }
-      ]);
-      
-      if (actionType) {
-        setPendingAction({ actionType, params });
-        setShowConfirmDialog(true);
-      }
-    } catch (error) {
-      console.error("Error sending message:", error);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "Sorry, I encountered an error. Please try again.",
-        },
-      ]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const executeAction = () => {
     const { actionType, params } = pendingAction;
@@ -83,7 +29,6 @@ export const useAIChat = () => {
           const buyPrice = getPriceBySymbol(params.symbol)?.price || 0;
           if (buyPrice) {
             const buyAmount = parseFloat(params.amount);
-            const cost = buyAmount * buyPrice;
             wallet.buyAsset(
               params.symbol, 
               params.symbol, // simplified name
@@ -214,30 +159,7 @@ export const useAIChat = () => {
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
-    }
-  };
-  
   return {
-    isOpen,
-    setIsOpen,
-    isMinimized,
-    setIsMinimized,
-    messages,
-    setMessages,
-    inputValue,
-    setInputValue,
-    isLoading,
-    pendingAction,
-    setPendingAction,
-    showConfirmDialog,
-    setShowConfirmDialog,
-    executeAction,
-    handleSendMessage,
-    handleKeyPress,
-    scrollAreaRef
+    executeAction
   };
 };

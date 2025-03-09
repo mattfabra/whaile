@@ -1,4 +1,3 @@
-
 import React from "react";
 import { MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,7 +5,7 @@ import { ActionConfirmDialog } from "./ActionConfirmDialog";
 import { ChatHeader } from "./ChatHeader";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
-import { useAIChat } from "@/hooks/useAIChat";
+import { useAIChat } from "@/hooks/chat";
 
 export const AIChat: React.FC = () => {
   const {
