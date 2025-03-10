@@ -21,6 +21,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   isLoading
 }) => {
   const onSendMessage = () => {
+    if (!inputValue.trim()) return;
     handleSendMessage();
     // Auto-clear input after sending
     setInputValue("");
@@ -35,20 +36,21 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   return (
-    <div className="p-3 border-t">
+    <div className="p-3 border-t bg-background/90 backdrop-blur-sm">
       <div className="flex space-x-2">
         <Input
           placeholder="Ask Alfred anything or give a command..."
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={onKeyDown}
-          className="flex-1"
+          className="flex-1 shadow-sm"
           autoFocus
         />
         <Button
           size="icon"
           onClick={onSendMessage}
           disabled={isLoading || !inputValue.trim()}
+          className="shadow-sm"
         >
           <Send className="h-4 w-4" />
         </Button>

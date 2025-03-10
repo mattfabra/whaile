@@ -1,10 +1,11 @@
 
-import React from "react";
+import React, { useEffect } from "react";
 import { ActionConfirmDialog } from "./ActionConfirmDialog";
 import { ChatHeader } from "./ChatHeader";
 import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
 import { useAIChat } from "@/hooks/chat";
+import { useLocation } from "react-router-dom";
 
 export const AIChat: React.FC = () => {
   const {
@@ -24,6 +25,12 @@ export const AIChat: React.FC = () => {
     handleKeyPress,
     scrollAreaRef
   } = useAIChat();
+
+  // Track location changes and minimize chat
+  const location = useLocation();
+  useEffect(() => {
+    setIsMinimized(true);
+  }, [location.pathname, setIsMinimized]);
 
   // Always visible chat interface at the bottom center
   return (
