@@ -62,7 +62,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         {messages.length === 0 && (
           <div className="bg-muted/30 p-3 rounded-lg">
             <p className="text-sm">
-              Hello! I am Alfred, What do you need? Buy, sell, stake, lend, borrow, withdraw, or repay? Just use action verbs and specific amounts. Ex: 'Buy 0.5 BTC with USDT' or 'Stake 1 ETH'. Ask about the market anytime!
+              Hello! I am Alfred. What do you need? Buy, sell, stake, lend, borrow, withdraw, or repay? Just use action verbs and specific amounts. Ex: 'Buy 0.5 BTC' or 'Stake 1 ETH'. Ask about the market anytime!
             </p>
           </div>
         )}
