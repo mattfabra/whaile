@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { ChatMessage } from "@/services/ai";
 import { useWallet } from "@/contexts/WalletContext";
@@ -32,8 +33,7 @@ export const useAIChatTransactions = (
     
     try {
       let success = true;
-      let error = "";
-      const timestamp = new Date().toISOString();
+      let errorMessage = "";
       const formattedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " UTC";
       
       switch (actionType) {
@@ -48,12 +48,12 @@ export const useAIChatTransactions = (
               );
             } catch (e) {
               success = false;
-              error = e instanceof Error ? e.message : 'Transaction failed';
+              errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const buyConfirmation = success
               ? `✅ Action completed: Buy\n- Asset: ${params.amount || "~"} ${params.symbol}\n- Using: ${params.usingAmount || "~"} ${params.usingSymbol || "USDT"}\n- Time: ${formattedTime}`
-              : `❌ Action failed: ${error}`;
+              : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: buyConfirmation }]);
           }
@@ -62,16 +62,17 @@ export const useAIChatTransactions = (
         case "SELL":
           if (params.symbol && params.amount) {
             try {
-              const price = 0; // You might want to get the current price from somewhere
+              const price = 0; // Default price
+              const name = params.symbol; // Using symbol as name
               sellAsset(params.symbol, Number(params.amount), price);
             } catch (e) {
               success = false;
-              error = e instanceof Error ? e.message : 'Transaction failed';
+              errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const sellConfirmation = success
               ? `✅ Action completed: Sell\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
-              : `❌ Action failed: ${error}`;
+              : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: sellConfirmation }]);
           }
@@ -80,16 +81,17 @@ export const useAIChatTransactions = (
         case "STAKE":
           if (params.symbol && params.amount) {
             try {
-              const apy = 5; // Example APY, you might want to get this from somewhere
+              const apy = 5; // Example APY
+              const name = params.symbol; // Using symbol as name
               createStakingPosition(params.symbol, Number(params.amount), apy);
             } catch (e) {
               success = false;
-              error = e instanceof Error ? e.message : 'Transaction failed';
+              errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const stakeConfirmation = success
               ? `✅ Action completed: Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
-              : `❌ Action failed: ${error}`;
+              : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: stakeConfirmation }]);
           }
@@ -101,12 +103,12 @@ export const useAIChatTransactions = (
               withdrawStaking(params.symbol, Number(params.amount));
             } catch (e) {
               success = false;
-              error = e instanceof Error ? e.message : 'Transaction failed';
+              errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const withdrawStakeConfirmation = success
               ? `✅ Action completed: Withdraw Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
-              : `❌ Action failed: ${error}`;
+              : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: withdrawStakeConfirmation }]);
           }
@@ -115,16 +117,17 @@ export const useAIChatTransactions = (
         case "LEND":
           if (params.symbol && params.amount) {
             try {
-              const apy = 3; // Example APY, you might want to get this from somewhere
+              const apy = 3; // Example APY
+              const name = params.symbol; // Using symbol as name
               createLendingPosition(params.symbol, Number(params.amount), apy);
             } catch (e) {
               success = false;
-              error = e instanceof Error ? e.message : 'Transaction failed';
+              errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const lendConfirmation = success
               ? `✅ Action completed: Lend\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
-              : `❌ Action failed: ${error}`;
+              : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: lendConfirmation }]);
           }
@@ -136,12 +139,12 @@ export const useAIChatTransactions = (
               withdrawLending(params.symbol, Number(params.amount));
             } catch (e) {
               success = false;
-              error = e instanceof Error ? e.message : 'Transaction failed';
+              errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const withdrawLendingConfirmation = success
               ? `✅ Action completed: Withdraw Lending\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
-              : `❌ Action failed: ${error}`;
+              : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: withdrawLendingConfirmation }]);
           }
@@ -150,7 +153,7 @@ export const useAIChatTransactions = (
         case "BORROW":
           if (params.symbol && params.amount && params.collateralSymbol && params.collateralAmount) {
             try {
-              const apr = 7; // Example APR, you might want to get this from somewhere
+              const apr = 7; // Example APR
               createBorrowingPosition(
                 params.symbol, 
                 Number(params.amount),
@@ -160,12 +163,12 @@ export const useAIChatTransactions = (
               );
             } catch (e) {
               success = false;
-              error = e instanceof Error ? e.message : 'Transaction failed';
+              errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const borrowConfirmation = success
               ? `✅ Action completed: Borrow\n- Asset: ${params.amount} ${params.symbol}\n- Collateral: ${params.collateralAmount} ${params.collateralSymbol}\n- Time: ${formattedTime}`
-              : `❌ Action failed: ${error}`;
+              : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: borrowConfirmation }]);
           }
@@ -177,12 +180,12 @@ export const useAIChatTransactions = (
               repayBorrowing(params.symbol, Number(params.amount));
             } catch (e) {
               success = false;
-              error = e instanceof Error ? e.message : 'Transaction failed';
+              errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const repayConfirmation = success
               ? `✅ Action completed: Repay\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
-              : `❌ Action failed: ${error}`;
+              : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: repayConfirmation }]);
           }
@@ -204,7 +207,7 @@ export const useAIChatTransactions = (
       } else {
         toast({
           title: `${actionType.replace("_", " ")} failed`,
-          description: error,
+          description: errorMessage,
           variant: "destructive"
         });
       }
