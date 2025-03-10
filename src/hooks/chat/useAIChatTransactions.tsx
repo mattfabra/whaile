@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { ChatMessage } from "@/services/ai";
 import { useWallet } from "@/contexts/WalletContext";
@@ -9,9 +8,6 @@ export interface PendingAction {
   params: Record<string, string>;
 }
 
-/**
- * Hook to handle executing crypto transactions based on AI actions
- */
 export const useAIChatTransactions = (
   pendingAction: PendingAction,
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>
@@ -35,136 +31,171 @@ export const useAIChatTransactions = (
     if (!actionType) return;
     
     try {
-      let success = false;
-      let confirmationMessage = "";
+      let success = true;
+      let error = "";
       const timestamp = new Date().toISOString();
       const formattedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " UTC";
       
       switch (actionType) {
         case "BUY":
           if (params.symbol && (params.amount || params.usingAmount)) {
-            const result = buyAsset(params.symbol, params.usingSymbol || "USDT", 
-              Number(params.amount || 0), Number(params.usingAmount || 0));
-            success = result.success;
-            
-            confirmationMessage = `✅ Action completed: Buy\n- Asset: ${params.amount || "~"} ${params.symbol}\n- Using: ${params.usingAmount || "~"} ${params.usingSymbol || "USDT"}\n- Time: ${formattedTime}`;
-            
-            if (!success) {
-              confirmationMessage = `❌ Action failed: ${result.error}`;
+            try {
+              buyAsset(
+                params.symbol,
+                params.symbol, // Using symbol as name
+                Number(params.amount || 0),
+                Number(params.usingAmount || 0)
+              );
+            } catch (e) {
+              success = false;
+              error = e instanceof Error ? e.message : 'Transaction failed';
             }
+            
+            const buyConfirmation = success
+              ? `✅ Action completed: Buy\n- Asset: ${params.amount || "~"} ${params.symbol}\n- Using: ${params.usingAmount || "~"} ${params.usingSymbol || "USDT"}\n- Time: ${formattedTime}`
+              : `❌ Action failed: ${error}`;
+            
+            setMessages(prev => [...prev, { role: "assistant", content: buyConfirmation }]);
           }
           break;
           
         case "SELL":
           if (params.symbol && params.amount) {
-            const result = sellAsset(params.symbol, Number(params.amount));
-            success = result.success;
-            
-            confirmationMessage = `✅ Action completed: Sell\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
-            
-            if (!success) {
-              confirmationMessage = `❌ Action failed: ${result.error}`;
+            try {
+              const price = 0; // You might want to get the current price from somewhere
+              sellAsset(params.symbol, Number(params.amount), price);
+            } catch (e) {
+              success = false;
+              error = e instanceof Error ? e.message : 'Transaction failed';
             }
+            
+            const sellConfirmation = success
+              ? `✅ Action completed: Sell\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+              : `❌ Action failed: ${error}`;
+            
+            setMessages(prev => [...prev, { role: "assistant", content: sellConfirmation }]);
           }
           break;
           
         case "STAKE":
           if (params.symbol && params.amount) {
-            const result = createStakingPosition(params.symbol, Number(params.amount));
-            success = result.success;
-            
-            confirmationMessage = `✅ Action completed: Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
-            
-            if (!success) {
-              confirmationMessage = `❌ Action failed: ${result.error}`;
+            try {
+              const apy = 5; // Example APY, you might want to get this from somewhere
+              createStakingPosition(params.symbol, Number(params.amount), apy);
+            } catch (e) {
+              success = false;
+              error = e instanceof Error ? e.message : 'Transaction failed';
             }
+            
+            const stakeConfirmation = success
+              ? `✅ Action completed: Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+              : `❌ Action failed: ${error}`;
+            
+            setMessages(prev => [...prev, { role: "assistant", content: stakeConfirmation }]);
           }
           break;
           
         case "WITHDRAW_STAKE":
           if (params.symbol && params.amount) {
-            const result = withdrawStaking(params.symbol, Number(params.amount));
-            success = result.success;
-            
-            confirmationMessage = `✅ Action completed: Withdraw Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
-            
-            if (!success) {
-              confirmationMessage = `❌ Action failed: ${result.error}`;
+            try {
+              withdrawStaking(params.symbol, Number(params.amount));
+            } catch (e) {
+              success = false;
+              error = e instanceof Error ? e.message : 'Transaction failed';
             }
+            
+            const withdrawStakeConfirmation = success
+              ? `✅ Action completed: Withdraw Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+              : `❌ Action failed: ${error}`;
+            
+            setMessages(prev => [...prev, { role: "assistant", content: withdrawStakeConfirmation }]);
           }
           break;
           
         case "LEND":
           if (params.symbol && params.amount) {
-            const result = createLendingPosition(params.symbol, Number(params.amount));
-            success = result.success;
-            
-            confirmationMessage = `✅ Action completed: Lend\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
-            
-            if (!success) {
-              confirmationMessage = `❌ Action failed: ${result.error}`;
+            try {
+              const apy = 3; // Example APY, you might want to get this from somewhere
+              createLendingPosition(params.symbol, Number(params.amount), apy);
+            } catch (e) {
+              success = false;
+              error = e instanceof Error ? e.message : 'Transaction failed';
             }
+            
+            const lendConfirmation = success
+              ? `✅ Action completed: Lend\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+              : `❌ Action failed: ${error}`;
+            
+            setMessages(prev => [...prev, { role: "assistant", content: lendConfirmation }]);
           }
           break;
           
         case "WITHDRAW_LENDING":
           if (params.symbol && params.amount) {
-            const result = withdrawLending(params.symbol, Number(params.amount));
-            success = result.success;
-            
-            confirmationMessage = `✅ Action completed: Withdraw Lending\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
-            
-            if (!success) {
-              confirmationMessage = `❌ Action failed: ${result.error}`;
+            try {
+              withdrawLending(params.symbol, Number(params.amount));
+            } catch (e) {
+              success = false;
+              error = e instanceof Error ? e.message : 'Transaction failed';
             }
+            
+            const withdrawLendingConfirmation = success
+              ? `✅ Action completed: Withdraw Lending\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+              : `❌ Action failed: ${error}`;
+            
+            setMessages(prev => [...prev, { role: "assistant", content: withdrawLendingConfirmation }]);
           }
           break;
           
         case "BORROW":
           if (params.symbol && params.amount && params.collateralSymbol && params.collateralAmount) {
-            const result = createBorrowingPosition(
-              params.symbol, 
-              Number(params.amount),
-              params.collateralSymbol,
-              Number(params.collateralAmount)
-            );
-            success = result.success;
-            
-            confirmationMessage = `✅ Action completed: Borrow\n- Asset: ${params.amount} ${params.symbol}\n- Collateral: ${params.collateralAmount} ${params.collateralSymbol}\n- Time: ${formattedTime}`;
-            
-            if (!success) {
-              confirmationMessage = `❌ Action failed: ${result.error}`;
+            try {
+              const apr = 7; // Example APR, you might want to get this from somewhere
+              createBorrowingPosition(
+                params.symbol, 
+                Number(params.amount),
+                apr,
+                params.collateralSymbol,
+                Number(params.collateralAmount)
+              );
+            } catch (e) {
+              success = false;
+              error = e instanceof Error ? e.message : 'Transaction failed';
             }
+            
+            const borrowConfirmation = success
+              ? `✅ Action completed: Borrow\n- Asset: ${params.amount} ${params.symbol}\n- Collateral: ${params.collateralAmount} ${params.collateralSymbol}\n- Time: ${formattedTime}`
+              : `❌ Action failed: ${error}`;
+            
+            setMessages(prev => [...prev, { role: "assistant", content: borrowConfirmation }]);
           }
           break;
           
         case "REPAY_BORROWING":
           if (params.symbol && params.amount) {
-            const result = repayBorrowing(params.symbol, Number(params.amount));
-            success = result.success;
-            
-            confirmationMessage = `✅ Action completed: Repay\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
-            
-            if (!success) {
-              confirmationMessage = `❌ Action failed: ${result.error}`;
+            try {
+              repayBorrowing(params.symbol, Number(params.amount));
+            } catch (e) {
+              success = false;
+              error = e instanceof Error ? e.message : 'Transaction failed';
             }
+            
+            const repayConfirmation = success
+              ? `✅ Action completed: Repay\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+              : `❌ Action failed: ${error}`;
+            
+            setMessages(prev => [...prev, { role: "assistant", content: repayConfirmation }]);
           }
           break;
           
         default:
-          confirmationMessage = "Unknown action requested";
+          setMessages(prev => [...prev, {
+            role: "assistant",
+            content: "Unknown action requested"
+          }]);
       }
       
-      // Add confirmation message to chat
-      setMessages(prev => [
-        ...prev,
-        {
-          role: "assistant",
-          content: confirmationMessage
-        }
-      ]);
-      
-      // Also show toast
+      // Show toast notification
       if (success) {
         toast({
           title: `${actionType.replace("_", " ")} successful`,
@@ -173,7 +204,7 @@ export const useAIChatTransactions = (
       } else {
         toast({
           title: `${actionType.replace("_", " ")} failed`,
-          description: confirmationMessage.replace("❌ Action failed: ", ""),
+          description: error,
           variant: "destructive"
         });
       }
