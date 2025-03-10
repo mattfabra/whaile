@@ -48,6 +48,12 @@ export const useAIChatActions = (
       }
     } catch (error) {
       console.error("Error sending message:", error);
+      toast({
+        title: "Error",
+        description: "There was a problem processing your request. Please try again.",
+        variant: "destructive"
+      });
+      
       setMessages((prev) => [
         ...prev,
         {

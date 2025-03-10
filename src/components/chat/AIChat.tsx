@@ -1,6 +1,5 @@
+
 import React from "react";
-import { MessageCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ActionConfirmDialog } from "./ActionConfirmDialog";
 import { ChatHeader } from "./ChatHeader";
 import { ChatMessages } from "./ChatMessages";
@@ -26,24 +25,11 @@ export const AIChat: React.FC = () => {
     scrollAreaRef
   } = useAIChat();
 
-  if (!isOpen) {
-    return (
-      <Button
-        className="fixed bottom-4 right-4 rounded-full p-3 shadow-lg"
-        size="icon"
-        onClick={() => setIsOpen(true)}
-      >
-        <MessageCircle className="h-6 w-6" />
-      </Button>
-    );
-  }
-
+  // Always visible chat interface at the bottom center
   return (
     <>
       <div
-        className={`fixed bottom-4 right-4 shadow-lg rounded-lg overflow-hidden bg-background border border-border transition-all duration-300 ease-in-out ${
-          isMinimized ? "w-64 h-12" : "w-80 sm:w-96 h-[500px]"
-        }`}
+        className="fixed bottom-0 left-0 right-0 mx-auto z-50 max-w-xl shadow-lg rounded-t-lg overflow-hidden bg-background border border-border transition-all duration-300 ease-in-out"
       >
         <ChatHeader 
           isMinimized={isMinimized} 

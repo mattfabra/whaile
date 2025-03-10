@@ -3,6 +3,7 @@ import React from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMessage, stripActionTags } from "@/services/ai";
+import { Check } from "lucide-react";
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
@@ -16,7 +17,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   scrollAreaRef
 }) => {
   // Render message content with formatted text
-  const renderMessageContent = (content: string) => {
+  const renderMessageContent = (content: string, role: string) => {
     // Strip action tags for display
     const displayContent = stripActionTags(content);
     
@@ -26,7 +27,27 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
       .replace(/^System:.*?$/gm, '')
       .trim();
     
-    // Split by newlines and convert to paragraphs
+    // Format transaction confirmations for assistant messages
+    if (role === "assistant" && cleanedContent.includes("Action completed")) {
+      const lines = cleanedContent.split("\n");
+      return (
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 font-medium">
+            <Check className="h-4 w-4 text-green-500" />
+            {lines[0]}
+          </div>
+          <ul className="pl-5 space-y-0.5 text-sm">
+            {lines.slice(1).map((line, i) => (
+              <li key={i} className={line.trim() === "" ? "h-2" : ""}>
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+    
+    // Normal message formatting
     return cleanedContent.split("\n").map((paragraph, i) => (
       <p key={i} className={paragraph.trim() === "" ? "h-4" : ""}>
         {paragraph}
@@ -35,13 +56,13 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   };
   
   return (
-    <ScrollArea className="flex-1 h-[400px]" ref={scrollAreaRef}>
+    <ScrollArea className="flex-1 h-[300px]" ref={scrollAreaRef}>
       <div className="p-4 space-y-4">
         {/* Default greeting */}
         {messages.length === 0 && (
           <div className="bg-muted/30 p-3 rounded-lg">
             <p className="text-sm">
-              Hello! I'm your AI Assistant. I can help you with trading, investments, market info, and executing actions on the platform. How can I assist you today?
+              Hello! I am Alfred, What do you need? Buy, sell, stake, lend, borrow, withdraw, or repay? Just use action verbs and specific amounts. Ex: 'Buy 0.5 BTC with USDT' or 'Stake 1 ETH'. Ask about the market anytime!
             </p>
           </div>
         )}
@@ -62,7 +83,7 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               }`}
             >
               <div className="prose prose-sm max-w-none dark:prose-invert">
-                {renderMessageContent(message.content)}
+                {renderMessageContent(message.content, message.role)}
               </div>
             </div>
           </div>

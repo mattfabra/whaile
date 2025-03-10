@@ -1,21 +1,32 @@
 
-import { useWallet } from "@/contexts/WalletContext";
-import { useCryptoPrices } from "@/services/crypto";
-import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 import { ChatMessage } from "@/services/ai";
+import { useWallet } from "@/contexts/WalletContext";
+import { useToast } from "@/hooks/use-toast";
+
+export interface PendingAction {
+  actionType: string | null;
+  params: Record<string, string>;
+}
 
 /**
- * Hook to handle AI chat transaction execution
+ * Hook to handle executing crypto transactions based on AI actions
  */
 export const useAIChatTransactions = (
-  pendingAction: {
-    actionType: string | null;
-    params: Record<string, string>;
-  },
+  pendingAction: PendingAction,
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>
 ) => {
-  const wallet = useWallet();
-  const { getPriceBySymbol } = useCryptoPrices();
+  const {
+    buyAsset,
+    sellAsset,
+    createStakingPosition,
+    withdrawStaking,
+    createLendingPosition,
+    withdrawLending,
+    createBorrowingPosition,
+    repayBorrowing
+  } = useWallet();
+  
   const { toast } = useToast();
 
   const executeAction = () => {
@@ -24,138 +35,165 @@ export const useAIChatTransactions = (
     if (!actionType) return;
     
     try {
+      let success = false;
+      let confirmationMessage = "";
+      const timestamp = new Date().toISOString();
+      const formattedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + " UTC";
+      
       switch (actionType) {
         case "BUY":
-          const buyPrice = getPriceBySymbol(params.symbol)?.price || 0;
-          if (buyPrice) {
-            const buyAmount = parseFloat(params.amount);
-            wallet.buyAsset(
-              params.symbol, 
-              params.symbol, // simplified name
-              buyAmount,
-              buyPrice
-            );
+          if (params.symbol && (params.amount || params.usingAmount)) {
+            const result = buyAsset(params.symbol, params.usingSymbol || "USDT", 
+              Number(params.amount || 0), Number(params.usingAmount || 0));
+            success = result.success;
+            
+            confirmationMessage = `✅ Action completed: Buy\n- Asset: ${params.amount || "~"} ${params.symbol}\n- Using: ${params.usingAmount || "~"} ${params.usingSymbol || "USDT"}\n- Time: ${formattedTime}`;
+            
+            if (!success) {
+              confirmationMessage = `❌ Action failed: ${result.error}`;
+            }
           }
           break;
-        
+          
         case "SELL":
-          const sellPrice = getPriceBySymbol(params.symbol)?.price || 0;
-          if (sellPrice) {
-            const sellAmount = parseFloat(params.amount);
-            wallet.sellAsset(
-              params.symbol,
-              sellAmount,
-              sellPrice
-            );
+          if (params.symbol && params.amount) {
+            const result = sellAsset(params.symbol, Number(params.amount));
+            success = result.success;
+            
+            confirmationMessage = `✅ Action completed: Sell\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
+            
+            if (!success) {
+              confirmationMessage = `❌ Action failed: ${result.error}`;
+            }
           }
           break;
-        
+          
         case "STAKE":
-          const stakeAmount = parseFloat(params.amount);
-          wallet.createStakingPosition(
-            params.symbol,
-            stakeAmount,
-            4.5 // default APY
-          );
+          if (params.symbol && params.amount) {
+            const result = createStakingPosition(params.symbol, Number(params.amount));
+            success = result.success;
+            
+            confirmationMessage = `✅ Action completed: Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
+            
+            if (!success) {
+              confirmationMessage = `❌ Action failed: ${result.error}`;
+            }
+          }
           break;
-        
-        case "LEND":
-          const lendAmount = parseFloat(params.amount);
-          wallet.createLendingPosition(
-            params.symbol,
-            lendAmount,
-            6.8 // default APY
-          );
-          break;
-        
-        case "BORROW":
-          const borrowAmount = parseFloat(params.amount);
-          const collateralAmount = parseFloat(params.collateralAmount);
-          wallet.createBorrowingPosition(
-            params.symbol,
-            borrowAmount,
-            8.5, // default APR
-            params.collateralSymbol,
-            collateralAmount
-          );
-          break;
-        
+          
         case "WITHDRAW_STAKE":
-          const stakeId = wallet.stakingPositions.find(
-            pos => pos.asset === params.symbol
-          )?.id;
-          
-          if (stakeId) {
-            const withdrawAmount = parseFloat(params.amount);
-            wallet.withdrawStaking(stakeId, withdrawAmount);
-          } else {
-            toast({
-              title: "Error",
-              description: `No staking position found for ${params.symbol}`,
-              variant: "destructive"
-            });
+          if (params.symbol && params.amount) {
+            const result = withdrawStaking(params.symbol, Number(params.amount));
+            success = result.success;
+            
+            confirmationMessage = `✅ Action completed: Withdraw Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
+            
+            if (!success) {
+              confirmationMessage = `❌ Action failed: ${result.error}`;
+            }
           }
           break;
-        
+          
+        case "LEND":
+          if (params.symbol && params.amount) {
+            const result = createLendingPosition(params.symbol, Number(params.amount));
+            success = result.success;
+            
+            confirmationMessage = `✅ Action completed: Lend\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
+            
+            if (!success) {
+              confirmationMessage = `❌ Action failed: ${result.error}`;
+            }
+          }
+          break;
+          
         case "WITHDRAW_LENDING":
-          const lendId = wallet.lendingPositions.find(
-            pos => pos.asset === params.symbol
-          )?.id;
-          
-          if (lendId) {
-            const withdrawAmount = parseFloat(params.amount);
-            wallet.withdrawLending(lendId, withdrawAmount);
-          } else {
-            toast({
-              title: "Error",
-              description: `No lending position found for ${params.symbol}`,
-              variant: "destructive"
-            });
+          if (params.symbol && params.amount) {
+            const result = withdrawLending(params.symbol, Number(params.amount));
+            success = result.success;
+            
+            confirmationMessage = `✅ Action completed: Withdraw Lending\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
+            
+            if (!success) {
+              confirmationMessage = `❌ Action failed: ${result.error}`;
+            }
           }
           break;
-        
-        case "REPAY_BORROWING":
-          const borrowId = wallet.borrowingPositions.find(
-            pos => pos.asset === params.symbol
-          )?.id;
           
-          if (borrowId) {
-            const repayAmount = parseFloat(params.amount);
-            wallet.repayBorrowing(borrowId, repayAmount);
-          } else {
-            toast({
-              title: "Error",
-              description: `No borrowing position found for ${params.symbol}`,
-              variant: "destructive"
-            });
+        case "BORROW":
+          if (params.symbol && params.amount && params.collateralSymbol && params.collateralAmount) {
+            const result = createBorrowingPosition(
+              params.symbol, 
+              Number(params.amount),
+              params.collateralSymbol,
+              Number(params.collateralAmount)
+            );
+            success = result.success;
+            
+            confirmationMessage = `✅ Action completed: Borrow\n- Asset: ${params.amount} ${params.symbol}\n- Collateral: ${params.collateralAmount} ${params.collateralSymbol}\n- Time: ${formattedTime}`;
+            
+            if (!success) {
+              confirmationMessage = `❌ Action failed: ${result.error}`;
+            }
+          }
+          break;
+          
+        case "REPAY_BORROWING":
+          if (params.symbol && params.amount) {
+            const result = repayBorrowing(params.symbol, Number(params.amount));
+            success = result.success;
+            
+            confirmationMessage = `✅ Action completed: Repay\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`;
+            
+            if (!success) {
+              confirmationMessage = `❌ Action failed: ${result.error}`;
+            }
           }
           break;
           
         default:
-          toast({
-            title: "Unsupported Action",
-            description: `Action type ${actionType} is not supported yet.`,
-            variant: "destructive"
-          });
+          confirmationMessage = "Unknown action requested";
       }
       
+      // Add confirmation message to chat
       setMessages(prev => [
         ...prev,
         {
           role: "assistant",
-          content: `✅ Action completed: ${actionType.replace("_", " ").toLowerCase()}`
+          content: confirmationMessage
         }
       ]);
+      
+      // Also show toast
+      if (success) {
+        toast({
+          title: `${actionType.replace("_", " ")} successful`,
+          description: `Your ${actionType.toLowerCase().replace("_", " ")} transaction was completed.`,
+        });
+      } else {
+        toast({
+          title: `${actionType.replace("_", " ")} failed`,
+          description: confirmationMessage.replace("❌ Action failed: ", ""),
+          variant: "destructive"
+        });
+      }
       
     } catch (error) {
       console.error("Error executing action:", error);
+      
       setMessages(prev => [
         ...prev,
         {
           role: "assistant",
-          content: `❌ Error: ${error instanceof Error ? error.message : "Something went wrong"}`
+          content: "Sorry, there was an error processing your transaction. Please try again."
         }
       ]);
+      
+      toast({
+        title: "Transaction error",
+        description: "Failed to process your request. Please try again.",
+        variant: "destructive"
+      });
     }
   };
 

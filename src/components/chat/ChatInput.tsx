@@ -20,19 +20,34 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   handleKeyPress,
   isLoading
 }) => {
+  const onSendMessage = () => {
+    handleSendMessage();
+    // Auto-clear input after sending
+    setInputValue("");
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    handleKeyPress(e);
+    if (e.key === "Enter" && !e.shiftKey && inputValue.trim()) {
+      // Auto-clear input after sending
+      setInputValue("");
+    }
+  };
+
   return (
     <div className="p-3 border-t">
       <div className="flex space-x-2">
         <Input
-          placeholder="Type a message..."
+          placeholder="Ask me anything or give me a command..."
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
-          onKeyDown={handleKeyPress}
+          onKeyDown={onKeyDown}
           className="flex-1"
+          autoFocus
         />
         <Button
           size="icon"
-          onClick={handleSendMessage}
+          onClick={onSendMessage}
           disabled={isLoading || !inputValue.trim()}
         >
           <Send className="h-4 w-4" />
@@ -40,9 +55,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       </div>
       <div className="mt-2 text-xs text-muted-foreground">
         <Badge variant="outline" className="text-xs mr-1">
-          Mistral-7B-Instruct
+          Alfred
         </Badge>
-        Ask for market info or trade with natural language commands
+        Just use action verbs for transactions: buy, sell, stake, lend, borrow, withdraw, repay
       </div>
     </div>
   );
