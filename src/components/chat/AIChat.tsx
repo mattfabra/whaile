@@ -30,6 +30,7 @@ export const AIChat: React.FC = () => {
     <>
       <div
         className="fixed bottom-0 left-0 right-0 mx-auto z-50 max-w-xl shadow-lg rounded-t-lg overflow-hidden bg-background border border-border transition-all duration-300 ease-in-out"
+        style={{ maxHeight: isMinimized ? '50px' : '450px' }}
       >
         <ChatHeader 
           isMinimized={isMinimized} 

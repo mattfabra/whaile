@@ -38,7 +38,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     <div className="p-3 border-t">
       <div className="flex space-x-2">
         <Input
-          placeholder="Ask me anything or give me a command..."
+          placeholder="Ask Alfred anything or give a command..."
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={onKeyDown}
@@ -57,7 +57,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         <Badge variant="outline" className="text-xs mr-1">
           Alfred
         </Badge>
-        Just use action verbs for transactions: buy, sell, stake, lend, borrow, withdraw, repay
+        Use action verbs: buy, sell, stake, lend, borrow, withdraw, repay
       </div>
     </div>
   );

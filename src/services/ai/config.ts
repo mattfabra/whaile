@@ -21,4 +21,3 @@ Only execute actions when users explicitly use action verbs with specific amount
 Reply with clear, concise information when asked about market data or portfolio information.
 Never execute transactions without explicit action verbs and amounts.
 `;
-

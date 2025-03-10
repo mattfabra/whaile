@@ -6,11 +6,17 @@ import { sendMessageToHuggingFace } from "./huggingfaceService";
 
 export async function sendMessageToAI(messages: ChatMessage[]): Promise<string> {
   try {
-    return await sendMessageToHuggingFace(messages);
-  } catch (error) {
-    console.error('Error sending message to AI:', error);
-    // Fallback to OpenAI if Hugging Face fails
+    // Try OpenAI as primary method
     return await sendMessageToOpenAI(messages);
+  } catch (error) {
+    console.error('Error sending message to OpenAI:', error);
+    // Fallback to Hugging Face if OpenAI fails
+    try {
+      return await sendMessageToHuggingFace(messages);
+    } catch (hfError) {
+      console.error('Error sending message to Hugging Face:', hfError);
+      throw error; // Re-throw the original error
+    }
   }
 }
 
@@ -28,7 +34,7 @@ export async function sendMessageToOpenAI(messages: ChatMessage[]): Promise<stri
         'Authorization': `Bearer ${API_KEY}`
       },
       body: JSON.stringify({
-        model: 'gpt-4-turbo-preview',
+        model: 'gpt-4o-mini',
         messages: allMessages,
         temperature: 0.7,
         max_tokens: 1500
@@ -50,6 +56,6 @@ export async function sendMessageToOpenAI(messages: ChatMessage[]): Promise<stri
       description: "Failed to connect to AI service. Please try again.",
       variant: "destructive"
     });
-    return "I'm having trouble connecting to my AI services right now. Please try again.";
+    throw error; // Re-throw the error for fallback
   }
 }
