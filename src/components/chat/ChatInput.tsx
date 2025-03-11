@@ -11,6 +11,7 @@ interface ChatInputProps {
   handleSendMessage: () => void;
   handleKeyPress: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   isLoading: boolean;
+  isMinimized?: boolean;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -18,7 +19,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   setInputValue,
   handleSendMessage,
   handleKeyPress,
-  isLoading
+  isLoading,
+  isMinimized = false
 }) => {
   const onSendMessage = () => {
     if (!inputValue.trim()) return;
@@ -34,6 +36,29 @@ export const ChatInput: React.FC<ChatInputProps> = ({
       setInputValue("");
     }
   };
+
+  if (isMinimized) {
+    return (
+      <div className="flex items-center space-x-2 px-3 py-2">
+        <Input
+          placeholder="Ask Alfred anything..."
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyDown={onKeyDown}
+          className="flex-1 h-8 text-sm bg-background/80"
+          autoFocus
+        />
+        <Button
+          size="icon"
+          onClick={onSendMessage}
+          disabled={isLoading || !inputValue.trim()}
+          className="h-8 w-8"
+        >
+          <Send className="h-3 w-3" />
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="p-3 border-t bg-background/90 backdrop-blur-sm">
