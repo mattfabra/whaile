@@ -46,7 +46,7 @@ export const AIChat: React.FC = () => {
         />
 
         {/* Chat contents (hidden when minimized) */}
-        {!isMinimized ? (
+        {!isMinimized && (
           <>
             <ChatMessages 
               messages={messages} 
@@ -62,15 +62,6 @@ export const AIChat: React.FC = () => {
               isLoading={isLoading}
             />
           </>
-        ) : (
-          <ChatInput
-            inputValue={inputValue}
-            setInputValue={setInputValue}
-            handleSendMessage={handleSendMessage}
-            handleKeyPress={handleKeyPress}
-            isLoading={isLoading}
-            isMinimized={true}
-          />
         )}
       </div>
 
