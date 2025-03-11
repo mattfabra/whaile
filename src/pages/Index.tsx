@@ -57,7 +57,7 @@ const Index = () => {
             <div className="flex items-center gap-2 justify-center">
               <h1 className="text-2xl font-bold">🐳 WhAiLe</h1>
             </div>
-            <p className="text-sm text-muted-foreground">Your AI-Powered Crypto Assistant</p>
+            <p className="text-sm text-muted-foreground">Your AI-Powered Crypto Wallet</p>
           </div>
           <div className="flex justify-between">
             <Button 
