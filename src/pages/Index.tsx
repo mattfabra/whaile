@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet, GraduationCap, ChevronDown, ChevronUp, X } from "lucide-react";
+import { Wallet, GraduationCap, ChevronDown, ChevronUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
@@ -14,61 +14,31 @@ import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingCard } from "@/components/lending/LendingCard";
 
-// Bento Grid Card component with expand/collapse functionality
-const BentoCard = ({ 
-  title, 
-  children, 
-  icon, 
-  className = "", 
-  defaultExpanded = false, 
-  isMain = false
-}) => {
+// Bento card component with expand/collapse functionality
+const BentoCard = ({ title, children, icon, defaultExpanded = false, isMain = false }) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [fullscreen, setFullscreen] = useState(false);
   
   return (
-    <Card 
-      className={`overflow-hidden transition-all duration-300 relative ${
-        isMain ? 'border-primary/50' : ''
-      } ${fullscreen ? 'fixed inset-x-4 top-4 bottom-16 z-50' : className}`}
-    >
+    <Card className={`mb-4 overflow-hidden transition-all duration-300 ${isMain ? 'border-primary/50' : ''}`}>
       <div 
-        className={`p-2 flex justify-between items-center ${isMain ? 'bg-primary/10' : ''}`}
+        className={`p-4 cursor-pointer flex justify-between items-center ${isMain ? 'bg-primary/10' : ''}`}
+        onClick={() => setExpanded(!expanded)}
       >
-        <div className="flex items-center gap-2 cursor-pointer" onClick={() => setExpanded(!expanded)}>
+        <div className="flex items-center gap-2">
           {icon}
-          <h2 className="text-sm font-semibold">{title}</h2>
+          <h2 className="text-lg font-semibold">{title}</h2>
         </div>
-        <div className="flex gap-1">
-          {!fullscreen && (
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-6 w-6 p-0" 
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            </Button>
-          )}
-          {expanded && (
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-6 w-6 p-0" 
-              onClick={() => setFullscreen(!fullscreen)}
-            >
-              {fullscreen ? <X className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />}
-            </Button>
-          )}
-        </div>
+        <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
+          {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </Button>
       </div>
       
       <div 
         className={`transition-all duration-300 ease-in-out ${
-          expanded || fullscreen ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0 overflow-hidden'
+          expanded ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0 overflow-hidden'
         }`}
       >
-        <div className="p-2">
+        <div className="p-4">
           {children}
         </div>
       </div>
@@ -80,66 +50,62 @@ const Index = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="h-[calc(100vh-60px)] bg-background pb-16">
+    <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="px-2 py-2">
-          <div className="flex flex-col items-center justify-center">
-            <div className="flex items-center gap-1 justify-center">
-              <h1 className="text-xl font-bold">🐳 WhAiLe</h1>
+        <div className="px-4 py-3">
+          <div className="flex flex-col items-center justify-center mb-2">
+            <div className="flex items-center gap-2 justify-center">
+              <h1 className="text-2xl font-bold">🐳 WhAiLe</h1>
             </div>
-            <p className="text-xs text-muted-foreground">AI-Powered Crypto Assistant</p>
+            <p className="text-sm text-muted-foreground">Your AI-Powered Crypto Assistant</p>
           </div>
-          <div className="flex justify-between mt-1">
+          <div className="flex justify-between">
             <Button 
               onClick={() => navigate('/education')}
               variant="outline"
-              className="gap-1 text-xs"
+              className="gap-2"
               size="sm"
             >
-              <GraduationCap className="h-3 w-3" />
-              Learn
+              <GraduationCap className="h-4 w-4" />
+              Education
             </Button>
             <Button 
               onClick={() => navigate('/deposit')}
               variant="outline"
-              className="gap-1 text-xs"
+              className="gap-2"
               size="sm"
             >
-              <Wallet className="h-3 w-3" />
+              <Wallet className="h-4 w-4" />
               Deposit
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="px-2 py-2">
-        <div className="grid grid-cols-2 gap-2 auto-rows-min max-h-[calc(100vh-130px)]">
-          {/* Main Portfolio Card - spans 2 columns */}
-          <div className="col-span-2">
-            <BentoCard 
-              title="Portfolio Value" 
-              icon={<Wallet className="h-4 w-4 text-primary" />} 
-              defaultExpanded={true}
-              isMain={true}
-            >
-              <PortfolioSummary />
-            </BentoCard>
-          </div>
+      <main className="px-4 py-3">
+        <div className="max-w-md mx-auto">
+          {/* Main Portfolio Card (Always expanded by default) */}
+          <BentoCard 
+            title="Portfolio Value" 
+            icon={<Wallet className="h-5 w-5 text-primary" />} 
+            defaultExpanded={true}
+            isMain={true}
+          >
+            <PortfolioSummary />
+          </BentoCard>
           
           {/* Asset Distribution */}
           <BentoCard 
             title="Asset Distribution" 
-            icon={<div className="h-4 w-4 flex items-center justify-center text-primary">📊</div>}
-            className="col-span-1"
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">📊</div>}
           >
             <AssetDistribution />
           </BentoCard>
           
-          {/* My Portfolio */}
+          {/* Personal Portfolio */}
           <BentoCard 
             title="My Portfolio" 
-            icon={<div className="h-4 w-4 flex items-center justify-center text-primary">💼</div>}
-            className="col-span-1"
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💼</div>}
           >
             <PersonalPortfolio />
           </BentoCard>
@@ -147,8 +113,7 @@ const Index = () => {
           {/* Trading */}
           <BentoCard 
             title="Quick Trade" 
-            icon={<div className="h-4 w-4 flex items-center justify-center text-primary">📈</div>}
-            className="col-span-1"
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">📈</div>}
           >
             <QuickTrade />
           </BentoCard>
@@ -156,8 +121,7 @@ const Index = () => {
           {/* Buy Crypto */}
           <BentoCard 
             title="Buy Crypto" 
-            icon={<div className="h-4 w-4 flex items-center justify-center text-primary">💰</div>}
-            className="col-span-1"
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💰</div>}
           >
             <BuyCrypto />
           </BentoCard>
@@ -165,8 +129,7 @@ const Index = () => {
           {/* Staking */}
           <BentoCard 
             title="Staking" 
-            icon={<div className="h-4 w-4 flex items-center justify-center text-primary">🔒</div>}
-            className="col-span-1"
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🔒</div>}
           >
             <StakingCard />
           </BentoCard>
@@ -174,8 +137,7 @@ const Index = () => {
           {/* Lending */}
           <BentoCard 
             title="Lending" 
-            icon={<div className="h-4 w-4 flex items-center justify-center text-primary">💸</div>}
-            className="col-span-1"
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💸</div>}
           >
             <LendingCard />
           </BentoCard>
@@ -183,15 +145,13 @@ const Index = () => {
           {/* Insurance */}
           <BentoCard 
             title="Insurance" 
-            icon={<div className="h-4 w-4 flex items-center justify-center text-primary">🔰</div>}
-            className="col-span-2"
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🔰</div>}
           >
             <InsuranceOptions />
           </BentoCard>
         </div>
       </main>
 
-      {/* AI Chat always visible at bottom */}
       <AIChat />
     </div>
   );

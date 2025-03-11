@@ -1,3 +1,4 @@
+
 import React, { useEffect } from "react";
 import { ActionConfirmDialog } from "./ActionConfirmDialog";
 import { ChatHeader } from "./ChatHeader";
@@ -25,38 +26,24 @@ export const AIChat: React.FC = () => {
     scrollAreaRef
   } = useAIChat();
 
-  // Track location changes
+  // Track location changes and minimize chat
   const location = useLocation();
   useEffect(() => {
-    // Keep it visible but minimized on page changes
     setIsMinimized(true);
   }, [location.pathname, setIsMinimized]);
 
+  // Always visible chat interface at the bottom center
   return (
     <>
       <div
-        className="fixed bottom-0 left-0 right-0 mx-auto z-50 max-w-full w-full shadow-lg rounded-t-lg overflow-hidden bg-background border border-border transition-all duration-300 ease-in-out"
-        style={{ 
-          maxHeight: isMinimized ? '60px' : '350px',
-          height: isMinimized ? '60px' : '350px'
-        }}
+        className="fixed bottom-0 left-0 right-0 mx-auto z-50 max-w-xl shadow-lg rounded-t-lg overflow-hidden bg-background border border-border transition-all duration-300 ease-in-out"
+        style={{ maxHeight: isMinimized ? '50px' : '450px' }}
       >
         <ChatHeader 
           isMinimized={isMinimized} 
           setIsMinimized={setIsMinimized} 
           setIsOpen={setIsOpen} 
         />
-
-        {/* Always show input box, even when minimized */}
-        <div className={`absolute bottom-0 left-0 right-0 transition-all duration-300 ${isMinimized ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-          <ChatInput
-            inputValue={inputValue}
-            setInputValue={setInputValue}
-            handleSendMessage={handleSendMessage}
-            handleKeyPress={handleKeyPress}
-            isLoading={isLoading}
-          />
-        </div>
 
         {/* Chat contents (hidden when minimized) */}
         {!isMinimized && (

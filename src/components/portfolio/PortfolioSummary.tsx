@@ -21,16 +21,34 @@ const mockData = [
 
 export const PortfolioSummary = () => {
   return (
-    <Card className="h-full w-full overflow-hidden">
-      <div className="p-3">
-        <h2 className="text-lg font-semibold">Portfolio Value</h2>
-        <p className="text-2xl font-bold text-primary">$71,000.00</p>
-        <p className="text-success text-xs">+5.3% (24h)</p>
+    <Card className="p-4">
+      <div className="mb-4">
+        <h2 className="text-xl md:text-2xl font-semibold">Portfolio Value</h2>
+        <p className="text-3xl md:text-4xl font-bold text-primary">$71,000.00</p>
+        <p className="text-success text-sm">+5.3% (24h)</p>
       </div>
 
-      <div className="h-[140px] w-full">
+      <div className="h-[280px] md:h-[250px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={mockData} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+          <LineChart data={mockData} margin={{ top: 5, right: 5, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
+            <XAxis 
+              dataKey="name" 
+              stroke="#888888"
+              tick={{ fontSize: 12 }}
+            />
+            <YAxis 
+              stroke="#888888"
+              tick={{ fontSize: 12 }}
+              width={60}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: "rgba(0, 0, 0, 0.8)",
+                border: "none",
+                borderRadius: "8px",
+              }}
+            />
             <Line
               type="monotone"
               dataKey="value"
