@@ -1,6 +1,6 @@
 
 import React from "react";
-import { GraduationCap, MinusCircle, MaximizeIcon } from "lucide-react";
+import { MessageCircle, MinusCircle, MaximizeIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface ChatHeaderProps {
@@ -17,7 +17,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   return (
     <div className="p-4 border-b flex justify-between items-center bg-muted/50">
       <div className="flex items-center gap-2">
-        <GraduationCap className="h-5 w-5 text-primary" />
+        <MessageCircle className="h-5 w-5 text-primary" />
         <h3 className="font-semibold">Alfred AI</h3>
       </div>
       <div className="flex gap-1">

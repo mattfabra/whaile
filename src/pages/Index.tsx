@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet, GraduationCap, ChevronDown, ChevronUp } from "lucide-react";
+import { Wallet, GraduationCap, ChevronDown, ChevronUp, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
@@ -68,6 +68,15 @@ const Index = () => {
             >
               <GraduationCap className="h-4 w-4" />
               Education
+            </Button>
+            <Button 
+              onClick={() => navigate('/community')}
+              variant="outline"
+              className="gap-2"
+              size="sm"
+            >
+              <Users className="h-4 w-4" />
+              Community
             </Button>
             <Button 
               onClick={() => navigate('/deposit')}

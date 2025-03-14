@@ -11,6 +11,7 @@ import P2PInsurance from "./pages/P2PInsurance";
 import CryptoPurchase from "./pages/CryptoPurchase";
 import DepositPage from "./pages/Deposit";
 import EducationPage from "./pages/Education";
+import Community from "./pages/Community";
 import { WalletProvider } from "./contexts/WalletContext";
 
 const queryClient = new QueryClient({
@@ -35,6 +36,7 @@ const App = () => (
             <Route path="/buy/:symbol" element={<CryptoPurchase />} />
             <Route path="/deposit" element={<DepositPage />} />
             <Route path="/education" element={<EducationPage />} />
+            <Route path="/community" element={<Community />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <Toaster />
