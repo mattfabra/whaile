@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { 
   ArrowLeft, 
   QrCode, 
@@ -12,7 +13,9 @@ import {
   Wallet,
   Link,
   ExternalLink,
-  HelpCircle
+  HelpCircle,
+  Copy,
+  ChevronLeft
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
@@ -55,20 +58,25 @@ const DepositPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-6">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4">
+    <div className="min-h-screen bg-background pb-8">
+      <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
+        <Button 
+          variant="ghost" 
+          onClick={() => navigate(-1)} 
+          className="mb-4 px-2 h-8 md:h-10" 
+          size={isMobile ? "sm" : "default"}
+        >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back
+          <span>Back</span>
         </Button>
 
-        <Card className="p-4 md:p-6">
-          <h1 className="text-2xl md:text-3xl font-bold mb-4">📥 Transfer Funds</h1>
+        <Card className="p-3 md:p-6">
+          <h1 className="text-xl md:text-3xl font-bold mb-4">📥 Transfer Funds</h1>
           
           {/* Information Section */}
-          <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
-            <div className="flex items-start">
-              <HelpCircle className="h-5 w-5 text-blue-500 mr-2 flex-shrink-0 mt-0.5" />
+          <div className="mb-5 p-3 md:p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
+            <div className="flex items-start gap-2">
+              <HelpCircle className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
               <div>
                 <h3 className="font-medium text-blue-700 dark:text-blue-300 mb-1">Available Methods</h3>
                 <p className="text-sm text-blue-600 dark:text-blue-400 mb-2">
@@ -84,7 +92,7 @@ const DepositPage = () => {
           </div>
 
           <Tabs defaultValue="wallet" className="w-full">
-            <TabsList className={`grid w-full ${isMobile ? 'grid-cols-2 gap-1' : 'grid-cols-4'} mb-6 bg-transparent`}>
+            <TabsList className={`grid w-full ${isMobile ? 'grid-cols-2' : 'grid-cols-4'} gap-1 mb-5 bg-transparent`}>
               {[
                 { value: 'wallet', icon: Wallet, label: 'Connect Wallet' },
                 { value: 'receive', icon: ArrowDownFromLine, label: 'Receive' },
@@ -94,27 +102,27 @@ const DepositPage = () => {
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="flex flex-col items-center gap-1 py-2 px-1 transition-colors"
+                  className="flex flex-col items-center gap-1 py-2 px-1"
                 >
                   <Icon className="h-4 w-4" />
-                  <span className="text-xs whitespace-nowrap">{label}</span>
+                  <span className="text-xs">{label}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
 
             {/* Connect Wallet Tab */}
-            <TabsContent value="wallet">
+            <TabsContent value="wallet" className="mt-1">
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground mb-4">
                   Conecte uma carteira externa para transferir seus ativos para o WhAiLe.
                 </p>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
                   {walletProviders.map((wallet) => (
                     <Button
                       key={wallet.id}
                       variant="outline"
-                      className={`${isMobile ? 'h-16' : 'h-24'} flex flex-col items-center justify-center gap-2 p-2 hover:border-primary/50`}
+                      className={`h-16 md:h-24 flex flex-col items-center justify-center gap-2 p-2 hover:border-primary/50`}
                       onClick={() => handleConnectWallet(wallet.id)}
                     >
                       <div className={`w-8 h-8 rounded-full ${wallet.color} flex items-center justify-center`}>
@@ -125,7 +133,7 @@ const DepositPage = () => {
                   ))}
                 </div>
                 
-                <div className="bg-muted/30 p-3 rounded-md mt-5">
+                <div className="bg-muted/30 p-3 rounded-md mt-4">
                   <h3 className="text-sm font-medium mb-2">Como conectar:</h3>
                   <ol className="text-xs text-muted-foreground space-y-1 list-decimal ml-5">
                     <li>Selecione um provedor de carteira acima</li>
@@ -138,18 +146,21 @@ const DepositPage = () => {
             </TabsContent>
 
             {/* Receive Tab */}
-            <TabsContent value="receive">
+            <TabsContent value="receive" className="mt-1">
               <div className="space-y-4">
-                <div className="flex justify-center">
-                  <div className="bg-muted p-4 rounded-lg">
-                    <QrCode className={`${isMobile ? 'h-24 w-24' : 'h-32 w-32'}`} />
+                <div className="flex justify-center mb-2">
+                  <div className="bg-muted p-3 md:p-4 rounded-lg">
+                    <QrCode className="h-36 w-36 md:h-40 md:w-40" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Receive Address</label>
+                  <Label htmlFor="receive-address">Receive Address</Label>
                   <div className="flex flex-col sm:flex-row gap-2">
-                    <Input value="0x1234...5678" readOnly className="min-w-0" />
-                    <Button variant="outline" className="whitespace-nowrap sm:w-auto w-full">Copy</Button>
+                    <Input id="receive-address" value="0x1234...5678" readOnly className="min-w-0" />
+                    <Button variant="outline" className="whitespace-nowrap sm:w-auto w-full">
+                      <Copy className="mr-1 h-4 w-4" />
+                      Copy
+                    </Button>
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">
                     Envie apenas ativos suportados para este endereço. Os fundos estarão disponíveis após as confirmações da rede.
@@ -159,26 +170,29 @@ const DepositPage = () => {
             </TabsContent>
 
             {/* Send Tab */}
-            <TabsContent value="send">
+            <TabsContent value="send" className="mt-1">
               <div className="space-y-4">
-                <Card className="p-4">
-                  <h3 className="font-semibold mb-4">Send Crypto</h3>
+                <Card className="p-4 border-0 shadow-sm bg-muted/30">
+                  <h3 className="font-semibold mb-4 text-sm md:text-base">Send Crypto</h3>
                   <div className="space-y-4">
                     <div>
-                      <label className="text-sm font-medium block mb-1">Asset</label>
-                      <select className="w-full p-2 rounded-md border bg-background h-10">
+                      <Label htmlFor="asset" className="block mb-1.5">Asset</Label>
+                      <select 
+                        id="asset"
+                        className="w-full p-2 rounded-md border bg-background h-10 text-sm"
+                      >
                         <option>Bitcoin (BTC)</option>
                         <option>Ethereum (ETH)</option>
                         <option>USDT</option>
                       </select>
                     </div>
                     <div>
-                      <label className="text-sm font-medium block mb-1">Recipient Address</label>
-                      <Input placeholder="Enter recipient's address" />
+                      <Label htmlFor="recipient" className="block mb-1.5">Recipient Address</Label>
+                      <Input id="recipient" placeholder="Enter recipient's address" />
                     </div>
                     <div>
-                      <label className="text-sm font-medium block mb-1">Amount</label>
-                      <Input type="number" placeholder="0.00" />
+                      <Label htmlFor="amount" className="block mb-1.5">Amount</Label>
+                      <Input id="amount" type="number" placeholder="0.00" />
                     </div>
                     <Button className="w-full mt-2">Send</Button>
                   </div>
@@ -187,19 +201,19 @@ const DepositPage = () => {
             </TabsContent>
 
             {/* Buy Crypto Tab */}
-            <TabsContent value="card">
+            <TabsContent value="card" className="mt-1">
               <div className="space-y-4">
                 {!activeOnRamp ? (
                   <>
                     <p className="text-sm text-muted-foreground mb-3">
                       Selecione um serviço para comprar cripto diretamente:
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {onRampProviders.map((provider) => (
                         <Button
                           key={provider.id}
                           variant="outline"
-                          className={`${isMobile ? 'h-20' : 'h-24'} flex flex-col items-center justify-center gap-1 p-2 hover:border-primary/50`}
+                          className="h-20 flex flex-col items-center justify-center gap-1 p-2 hover:border-primary/50"
                           onClick={() => handleOnRampSelection(provider.id)}
                         >
                           <div className={`w-8 h-8 rounded-full ${provider.color} flex items-center justify-center`}>
@@ -213,7 +227,7 @@ const DepositPage = () => {
                       ))}
                     </div>
                     
-                    <div className="bg-muted p-3 rounded-md mt-3">
+                    <div className="bg-muted/30 p-3 rounded-md mt-3">
                       <div className="flex items-start gap-2">
                         <HelpCircle className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                         <div className="space-y-2">
@@ -235,22 +249,27 @@ const DepositPage = () => {
                 ) : (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between mb-4">
-                      <h3 className="font-medium">
+                      <h3 className="font-medium text-sm md:text-base">
                         {onRampProviders.find(p => p.id === activeOnRamp)?.name}
                       </h3>
                       <Button 
                         variant="ghost" 
                         size="sm" 
                         onClick={() => setActiveOnRamp(null)}
+                        className="h-8 px-2"
                       >
+                        <ChevronLeft className="h-4 w-4 mr-1" />
                         Back
                       </Button>
                     </div>
                     
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <label className="text-sm font-medium block">Cryptocurrency</label>
-                        <select className="w-full p-2 rounded-md border bg-background h-10">
+                        <Label htmlFor="crypto" className="block">Cryptocurrency</Label>
+                        <select 
+                          id="crypto"
+                          className="w-full p-2 rounded-md border bg-background h-10 text-sm"
+                        >
                           <option>Bitcoin (BTC)</option>
                           <option>Ethereum (ETH)</option>
                           <option>Tether (USDT)</option>
@@ -260,13 +279,13 @@ const DepositPage = () => {
                       </div>
                       
                       <div className="space-y-2">
-                        <label className="text-sm font-medium block">Amount (BRL)</label>
-                        <Input type="number" placeholder="0.00" />
+                        <Label htmlFor="fiat-amount" className="block">Amount (BRL)</Label>
+                        <Input id="fiat-amount" type="number" placeholder="0.00" />
                         <p className="text-xs text-muted-foreground mt-1">Minimum: R$ 50,00</p>
                       </div>
                       
                       <div className="space-y-2">
-                        <label className="text-sm font-medium block mb-1">Payment Method</label>
+                        <Label htmlFor="payment" className="block mb-1.5">Payment Method</Label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <Button 
                             variant="outline" 
@@ -292,7 +311,7 @@ const DepositPage = () => {
                       </div>
                       
                       <Button 
-                        className="w-full mt-2"
+                        className="w-full mt-3"
                         onClick={simulatePurchase}
                       >
                         Continue
