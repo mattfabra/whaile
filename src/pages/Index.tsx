@@ -1,8 +1,9 @@
+
 import { useState } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet, GraduationCap, ChevronDown, ChevronUp, Maximize } from "lucide-react";
+import { Wallet, GraduationCap, ChevronDown, ChevronUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
@@ -16,17 +17,9 @@ import { LendingCard } from "@/components/lending/LendingCard";
 // Bento card component with expand/collapse functionality
 const BentoCard = ({ title, children, icon, defaultExpanded = false, isMain = false }) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [fullscreen, setFullscreen] = useState(false);
   
   return (
-    <Card 
-      className={`
-        overflow-hidden transition-all duration-300 
-        ${isMain ? 'border-primary/50' : ''} 
-        ${fullscreen ? 'fixed inset-4 z-50' : ''}
-        h-full
-      `}
-    >
+    <Card className={`mb-4 overflow-hidden transition-all duration-300 ${isMain ? 'border-primary/50' : ''}`}>
       <div 
         className={`p-4 cursor-pointer flex justify-between items-center ${isMain ? 'bg-primary/10' : ''}`}
         onClick={() => setExpanded(!expanded)}
@@ -35,24 +28,9 @@ const BentoCard = ({ title, children, icon, defaultExpanded = false, isMain = fa
           {icon}
           <h2 className="text-lg font-semibold">{title}</h2>
         </div>
-        <div className="flex gap-1">
-          <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
-            {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </Button>
-          {!isMain && (
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-8 w-8 p-0"
-              onClick={(e) => {
-                e.stopPropagation();
-                setFullscreen(!fullscreen);
-              }}
-            >
-              <Maximize className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+        <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
+          {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </Button>
       </div>
       
       <div 
@@ -105,95 +83,75 @@ const Index = () => {
       </header>
 
       <main className="px-4 py-3">
-        <div className="max-w-4xl mx-auto">
-          {/* Bento Grid Layout */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 auto-rows-fr">
-            {/* Portfolio Value (Occupies 2x2 space) - Keep as is */}
-            <div className="col-span-2 row-span-2">
-              <BentoCard 
-                title="Portfolio Value" 
-                icon={<Wallet className="h-5 w-5 text-primary" />} 
-                defaultExpanded={true}
-                isMain={true}
-              >
-                <PortfolioSummary />
-              </BentoCard>
-            </div>
-            
-            {/* Asset Distribution */}
-            <div className="col-span-1 row-span-1">
-              <BentoCard 
-                title="Asset Distribution" 
-                icon={<div className="h-5 w-5 flex items-center justify-center text-primary">📊</div>}
-              >
-                <AssetDistribution />
-              </BentoCard>
-            </div>
-            
-            {/* Personal Portfolio */}
-            <div className="col-span-1 row-span-1">
-              <BentoCard 
-                title="My Portfolio" 
-                icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💼</div>}
-              >
-                <PersonalPortfolio />
-              </BentoCard>
-            </div>
-            
-            {/* Quick Trade */}
-            <div className="col-span-1 row-span-1">
-              <BentoCard 
-                title="Quick Trade" 
-                icon={<div className="h-5 w-5 flex items-center justify-center text-primary">📈</div>}
-              >
-                <QuickTrade />
-              </BentoCard>
-            </div>
-            
-            {/* Buy Crypto */}
-            <div className="col-span-1 row-span-1">
-              <BentoCard 
-                title="Buy Crypto" 
-                icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💰</div>}
-              >
-                <BuyCrypto />
-              </BentoCard>
-            </div>
-            
-            {/* Staking */}
-            <div className="col-span-1 row-span-1">
-              <BentoCard 
-                title="Staking" 
-                icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🔒</div>}
-              >
-                <StakingCard />
-              </BentoCard>
-            </div>
-            
-            {/* Lending */}
-            <div className="col-span-1 row-span-1">
-              <BentoCard 
-                title="Lending" 
-                icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💸</div>}
-              >
-                <LendingCard />
-              </BentoCard>
-            </div>
-            
-            {/* Insurance */}
-            <div className="col-span-1 row-span-1">
-              <BentoCard 
-                title="Insurance" 
-                icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🔰</div>}
-              >
-                <InsuranceOptions />
-              </BentoCard>
-            </div>
-          </div>
+        <div className="max-w-md mx-auto">
+          {/* Main Portfolio Card (Always expanded by default) */}
+          <BentoCard 
+            title="Portfolio Value" 
+            icon={<Wallet className="h-5 w-5 text-primary" />} 
+            defaultExpanded={true}
+            isMain={true}
+          >
+            <PortfolioSummary />
+          </BentoCard>
+          
+          {/* Asset Distribution */}
+          <BentoCard 
+            title="Asset Distribution" 
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">📊</div>}
+          >
+            <AssetDistribution />
+          </BentoCard>
+          
+          {/* Personal Portfolio */}
+          <BentoCard 
+            title="My Portfolio" 
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💼</div>}
+          >
+            <PersonalPortfolio />
+          </BentoCard>
+          
+          {/* Trading */}
+          <BentoCard 
+            title="Quick Trade" 
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">📈</div>}
+          >
+            <QuickTrade />
+          </BentoCard>
+          
+          {/* Buy Crypto */}
+          <BentoCard 
+            title="Buy Crypto" 
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💰</div>}
+          >
+            <BuyCrypto />
+          </BentoCard>
+          
+          {/* Staking */}
+          <BentoCard 
+            title="Staking" 
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🔒</div>}
+          >
+            <StakingCard />
+          </BentoCard>
+          
+          {/* Lending */}
+          <BentoCard 
+            title="Lending" 
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💸</div>}
+          >
+            <LendingCard />
+          </BentoCard>
+          
+          {/* Insurance */}
+          <BentoCard 
+            title="Insurance" 
+            icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🔰</div>}
+          >
+            <InsuranceOptions />
+          </BentoCard>
         </div>
       </main>
 
-      {/* Alfred AI - Keep as is */}
       <AIChat />
     </div>
   );
