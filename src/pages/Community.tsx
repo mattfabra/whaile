@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   ChevronLeft, ArrowUpRight, MessageSquare, ThumbsUp, Users, 
-  Trending, Bookmark, MessagesSquare, Globe, Clock
+  TrendingUp, Bookmark, MessagesSquare, Globe, Clock
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -94,7 +94,7 @@ const DiscussionPost = ({ post, expanded = false }) => {
           </div>
           {post.trending && (
             <div className="flex items-center text-xs text-primary font-medium">
-              <Trending className="h-3.5 w-3.5 mr-1" />
+              <TrendingUp className="h-3.5 w-3.5 mr-1" />
               Trending
             </div>
           )}
@@ -171,7 +171,7 @@ const Community = () => {
               <div className="flex justify-between items-center mb-4">
                 <TabsList>
                   <TabsTrigger value="trending" className="text-xs">
-                    <Trending className="w-3.5 h-3.5 mr-1" />
+                    <TrendingUp className="w-3.5 h-3.5 mr-1" />
                     Trending
                   </TabsTrigger>
                   <TabsTrigger value="recent" className="text-xs">
