@@ -13,6 +13,7 @@ import DepositPage from "./pages/Deposit";
 import EducationPage from "./pages/Education";
 import Community from "./pages/Community";
 import InsuranceDashboard from "./pages/InsuranceDashboard";
+import FullCoveragePack from "./pages/FullCoveragePack";
 import { WalletProvider } from "./contexts/WalletContext";
 
 const queryClient = new QueryClient({
@@ -35,6 +36,7 @@ const App = () => (
             <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
             <Route path="/p2p-insurance" element={<P2PInsurance />} />
             <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
+            <Route path="/full-coverage-pack" element={<FullCoveragePack />} />
             <Route path="/buy/:symbol" element={<CryptoPurchase />} />
             <Route path="/deposit" element={<DepositPage />} />
             <Route path="/education" element={<EducationPage />} />

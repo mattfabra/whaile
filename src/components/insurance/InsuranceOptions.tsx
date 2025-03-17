@@ -52,13 +52,7 @@ export const InsuranceOptions = () => {
       return;
     }
     
-    // Navigate to the full coverage page (to be implemented)
-    toast({
-      title: "Full Coverage Pack Selected",
-      description: `Your combined coverage of $${coverageAmount} has been selected with a discount!`,
-    });
-    
-    navigate("/insurance-dashboard");
+    navigate(`/full-coverage-pack?amount=${coverageAmount}`);
   };
 
   const { blockchain, p2p, combined, discount } = calculatePremium(coverageAmount);
