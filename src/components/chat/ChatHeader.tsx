@@ -11,7 +11,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   setIsMinimized,
   setIsOpen
 }) => {
-  return <div className="p-4 border-b flex justify-between items-center bg-muted/50 mx-0 my-0 px-[16px] py-[9px]">
+  return <div className="p-4 border-b flex justify-between items-center bg-muted/50 my-0 px-[16px] mx-0 py-[12px]">
       <div className="flex items-center gap-2">
         <MessageCircle className="h-5 w-5 text-primary py-0" />
         <h3 className="font-semibold my-0 px-0 py-[2px]">Alfred AI</h3>
