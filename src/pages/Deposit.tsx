@@ -22,6 +22,7 @@ import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useWallet } from "@/contexts/WalletContext";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 
 const DepositPage = () => {
   const navigate = useNavigate();
@@ -71,7 +72,10 @@ const DepositPage = () => {
         </Button>
 
         <Card className="p-3 md:p-6">
-          <h1 className="text-xl md:text-3xl font-bold mb-4">📥 Transfer Funds</h1>
+          <div className="flex items-center justify-between mb-4">
+            <h1 className="text-xl md:text-3xl font-bold">📥 Transfer Funds</h1>
+            <WalletConnectButton size="sm" />
+          </div>
           
           {/* Information Section */}
           <div className="mb-5 p-3 md:p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">

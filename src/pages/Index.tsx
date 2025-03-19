@@ -13,7 +13,7 @@ import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingCard } from "@/components/lending/LendingCard";
-import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
+import { UserProfile } from "@/components/user/UserProfile";
 
 // Bento card component with expand/collapse functionality
 const BentoCard = ({ title, children, icon, defaultExpanded = false, isMain = false }) => {
@@ -54,31 +54,40 @@ const Index = () => {
     <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="px-4 py-3">
-          <div className="flex flex-col items-center justify-center mb-2">
-            <div className="flex items-center gap-2 justify-center">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold">🐳 WhAiLe</h1>
             </div>
-            <p className="text-sm text-muted-foreground">Your AI-Powered Crypto Wallet</p>
+            <UserProfile />
           </div>
-          <div className="flex justify-between items-center">
+          <p className="text-sm text-muted-foreground text-center mb-3">Your AI-Powered Crypto Wallet</p>
+          <div className="flex justify-center items-center gap-2">
             <Button 
               onClick={() => navigate('/education')}
               variant="outline"
-              className="gap-2"
+              className="gap-1"
               size="sm"
             >
               <GraduationCap className="h-4 w-4" />
-              Education
+              <span className="text-xs">Education</span>
             </Button>
-            <WalletConnectButton />
+            <Button 
+              onClick={() => navigate('/community')}
+              variant="outline"
+              className="gap-1"
+              size="sm"
+            >
+              <Users className="h-4 w-4" />
+              <span className="text-xs">Community</span>
+            </Button>
             <Button 
               onClick={() => navigate('/deposit')}
               variant="outline"
-              className="gap-2"
+              className="gap-1"
               size="sm"
             >
               <Wallet className="h-4 w-4" />
-              Deposit
+              <span className="text-xs">Deposit</span>
             </Button>
           </div>
         </div>
