@@ -13,11 +13,11 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 }) => {
   return <div className="p-4 border-b flex justify-between items-center bg-muted/50 mx-0 my-0 px-[16px] py-[9px]">
       <div className="flex items-center gap-2">
-        <MessageCircle className="h-5 w-5 text-primary" />
-        <h3 className="font-semibold">Alfred AI</h3>
+        <MessageCircle className="h-5 w-5 text-primary py-0" />
+        <h3 className="font-semibold my-0 px-0 py-[2px]">Alfred AI</h3>
       </div>
       <div className="flex gap-1">
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsMinimized(!isMinimized)}>
+        <Button variant="ghost" size="icon" onClick={() => setIsMinimized(!isMinimized)} className="h-8 w-8 py-[2px]">
           {isMinimized ? <MaximizeIcon className="h-4 w-4" /> : <MinusCircle className="h-4 w-4" />}
         </Button>
       </div>
