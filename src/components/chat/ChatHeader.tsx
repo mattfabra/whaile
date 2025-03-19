@@ -1,35 +1,25 @@
-
 import React from "react";
 import { MessageCircle, MinusCircle, MaximizeIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
 interface ChatHeaderProps {
   isMinimized: boolean;
   setIsMinimized: (value: boolean) => void;
   setIsOpen: (value: boolean) => void;
 }
-
-export const ChatHeader: React.FC<ChatHeaderProps> = ({ 
-  isMinimized, 
-  setIsMinimized, 
-  setIsOpen 
+export const ChatHeader: React.FC<ChatHeaderProps> = ({
+  isMinimized,
+  setIsMinimized,
+  setIsOpen
 }) => {
-  return (
-    <div className="p-4 border-b flex justify-between items-center bg-muted/50">
+  return <div className="p-4 border-b flex justify-between items-center bg-muted/50 mx-0 py-[12px] px-[16px]">
       <div className="flex items-center gap-2">
         <MessageCircle className="h-5 w-5 text-primary" />
         <h3 className="font-semibold">Alfred AI</h3>
       </div>
       <div className="flex gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8"
-          onClick={() => setIsMinimized(!isMinimized)}
-        >
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsMinimized(!isMinimized)}>
           {isMinimized ? <MaximizeIcon className="h-4 w-4" /> : <MinusCircle className="h-4 w-4" />}
         </Button>
       </div>
-    </div>
-  );
+    </div>;
 };
