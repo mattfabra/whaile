@@ -1,3 +1,4 @@
+
 import React, { useEffect } from "react";
 import { ActionConfirmDialog } from "./ActionConfirmDialog";
 import { ChatHeader } from "./ChatHeader";
@@ -5,6 +6,7 @@ import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
 import { useAIChat } from "@/hooks/chat";
 import { useLocation } from "react-router-dom";
+
 export const AIChat: React.FC = () => {
   const {
     isOpen,
@@ -30,11 +32,11 @@ export const AIChat: React.FC = () => {
     setIsMinimized(true);
   }, [location.pathname, setIsMinimized]);
 
-  // Always visible chat interface at the bottom center
+  // Centered chat interface at the bottom
   return <>
       <div style={{
       maxHeight: isMinimized ? '50px' : '450px'
-    }} className="fixed bottom-0 left-0 right-0 z-50 max-w-xl shadow-lg rounded-t-lg overflow-hidden bg-background border border-border transition-all duration-300 ease-in-out py-0 px-0 mx-[11px] my-0">
+    }} className="fixed bottom-0 left-1/2 transform -translate-x-1/2 z-50 max-w-xl w-full mx-auto shadow-lg rounded-t-lg overflow-hidden bg-background border border-border transition-all duration-300 ease-in-out py-0 px-0 my-0">
         <ChatHeader isMinimized={isMinimized} setIsMinimized={setIsMinimized} setIsOpen={setIsOpen} />
 
         {/* Chat contents (hidden when minimized) */}
