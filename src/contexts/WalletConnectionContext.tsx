@@ -1,0 +1,153 @@
+
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { ethers } from 'ethers';
+import { useToast } from "@/hooks/use-toast";
+
+interface WalletConnectionContextType {
+  account: string | null;
+  chainId: number | null;
+  provider: ethers.BrowserProvider | null;
+  signer: ethers.JsonRpcSigner | null;
+  isConnecting: boolean;
+  isConnected: boolean;
+  connect: () => Promise<void>;
+  disconnect: () => void;
+}
+
+const WalletConnectionContext = createContext<WalletConnectionContextType | undefined>(undefined);
+
+export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [account, setAccount] = useState<string | null>(null);
+  const [chainId, setChainId] = useState<number | null>(null);
+  const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
+  const [signer, setSigner] = useState<ethers.JsonRpcSigner | null>(null);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
+  const { toast } = useToast();
+
+  // Check if window.ethereum is available
+  const isMetaMaskAvailable = typeof window !== 'undefined' && window.ethereum !== undefined;
+
+  const connect = async () => {
+    if (!isMetaMaskAvailable) {
+      toast({
+        title: "MetaMask não encontrado",
+        description: "Por favor instale a extensão MetaMask para seu navegador.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setIsConnecting(true);
+
+      const browserProvider = new ethers.BrowserProvider(window.ethereum);
+      setProvider(browserProvider);
+
+      const accounts = await browserProvider.send("eth_requestAccounts", []);
+      const network = await browserProvider.getNetwork();
+      const walletSigner = await browserProvider.getSigner();
+      
+      setAccount(accounts[0]);
+      setChainId(Number(network.chainId));
+      setSigner(walletSigner);
+      setIsConnected(true);
+
+      toast({
+        title: "Carteira conectada",
+        description: `Conectado à ${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`,
+      });
+    } catch (error) {
+      console.error("Erro ao conectar carteira:", error);
+      toast({
+        title: "Erro ao conectar",
+        description: "Não foi possível conectar à sua carteira.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  const disconnect = () => {
+    setAccount(null);
+    setChainId(null);
+    setProvider(null);
+    setSigner(null);
+    setIsConnected(false);
+    toast({
+      title: "Carteira desconectada",
+      description: "Sua carteira foi desconectada com sucesso.",
+    });
+  };
+
+  useEffect(() => {
+    // Check if previously connected
+    if (isMetaMaskAvailable && localStorage.getItem('walletConnected') === 'true') {
+      connect();
+    }
+
+    // Setup event listeners for account and chain changes
+    if (isMetaMaskAvailable) {
+      const handleAccountsChanged = (accounts: string[]) => {
+        if (accounts.length === 0) {
+          disconnect();
+        } else if (accounts[0] !== account) {
+          setAccount(accounts[0]);
+          toast({
+            title: "Conta alterada",
+            description: `Conectado à ${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`,
+          });
+        }
+      };
+
+      const handleChainChanged = (chainIdHex: string) => {
+        setChainId(Number(chainIdHex));
+        // Reload the page as recommended by MetaMask
+        window.location.reload();
+      };
+
+      window.ethereum.on('accountsChanged', handleAccountsChanged);
+      window.ethereum.on('chainChanged', handleChainChanged);
+
+      return () => {
+        window.ethereum.removeListener('accountsChanged', handleAccountsChanged);
+        window.ethereum.removeListener('chainChanged', handleChainChanged);
+      };
+    }
+  }, [account, isMetaMaskAvailable]);
+
+  // Save connection state
+  useEffect(() => {
+    if (isConnected) {
+      localStorage.setItem('walletConnected', 'true');
+    } else {
+      localStorage.removeItem('walletConnected');
+    }
+  }, [isConnected]);
+
+  const value = {
+    account,
+    chainId,
+    provider,
+    signer,
+    isConnecting,
+    isConnected,
+    connect,
+    disconnect
+  };
+
+  return (
+    <WalletConnectionContext.Provider value={value}>
+      {children}
+    </WalletConnectionContext.Provider>
+  );
+};
+
+export const useWalletConnection = () => {
+  const context = useContext(WalletConnectionContext);
+  if (context === undefined) {
+    throw new Error('useWalletConnection must be used within a WalletConnectionProvider');
+  }
+  return context;
+};

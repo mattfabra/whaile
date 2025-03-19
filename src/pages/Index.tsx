@@ -13,6 +13,7 @@ import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingCard } from "@/components/lending/LendingCard";
+import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 
 // Bento card component with expand/collapse functionality
 const BentoCard = ({ title, children, icon, defaultExpanded = false, isMain = false }) => {
@@ -59,7 +60,7 @@ const Index = () => {
             </div>
             <p className="text-sm text-muted-foreground">Your AI-Powered Crypto Wallet</p>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between items-center">
             <Button 
               onClick={() => navigate('/education')}
               variant="outline"
@@ -69,15 +70,7 @@ const Index = () => {
               <GraduationCap className="h-4 w-4" />
               Education
             </Button>
-            <Button 
-              onClick={() => navigate('/community')}
-              variant="outline"
-              className="gap-2"
-              size="sm"
-            >
-              <Users className="h-4 w-4" />
-              Community
-            </Button>
+            <WalletConnectButton />
             <Button 
               onClick={() => navigate('/deposit')}
               variant="outline"

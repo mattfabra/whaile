@@ -15,6 +15,7 @@ import Community from "./pages/Community";
 import InsuranceDashboard from "./pages/InsuranceDashboard";
 import FullCoveragePack from "./pages/FullCoveragePack";
 import { WalletProvider } from "./contexts/WalletContext";
+import { WalletConnectionProvider } from "./contexts/WalletConnectionContext";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,22 +31,24 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <BrowserRouter>
       <TooltipProvider>
-        <WalletProvider>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
-            <Route path="/p2p-insurance" element={<P2PInsurance />} />
-            <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
-            <Route path="/full-coverage-pack" element={<FullCoveragePack />} />
-            <Route path="/buy/:symbol" element={<CryptoPurchase />} />
-            <Route path="/deposit" element={<DepositPage />} />
-            <Route path="/education" element={<EducationPage />} />
-            <Route path="/community" element={<Community />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          <Toaster />
-          <Sonner />
-        </WalletProvider>
+        <WalletConnectionProvider>
+          <WalletProvider>
+            <Routes>
+              <Route path="/" element={<Index />} />
+              <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
+              <Route path="/p2p-insurance" element={<P2PInsurance />} />
+              <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
+              <Route path="/full-coverage-pack" element={<FullCoveragePack />} />
+              <Route path="/buy/:symbol" element={<CryptoPurchase />} />
+              <Route path="/deposit" element={<DepositPage />} />
+              <Route path="/education" element={<EducationPage />} />
+              <Route path="/community" element={<Community />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+            <Toaster />
+            <Sonner />
+          </WalletProvider>
+        </WalletConnectionProvider>
       </TooltipProvider>
     </BrowserRouter>
   </QueryClientProvider>
