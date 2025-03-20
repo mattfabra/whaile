@@ -55,18 +55,20 @@ const Index = () => {
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="px-4 py-3">
           <div className="flex flex-col items-center mb-2">
-            <div className="flex items-center justify-between w-full mb-3">
+            <div className="flex items-center justify-between w-full mb-1">
               <div className="w-10"></div> {/* Spacer for alignment */}
-              <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
+              <div className="flex flex-col items-center">
+                <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
+                <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto Wallet</p>
+              </div>
               <UserProfile />
             </div>
-            <p className="text-sm text-muted-foreground text-center mb-3">Your AI-Powered Crypto Wallet</p>
           </div>
-          <div className="flex justify-center items-center gap-2">
+          <div className="flex justify-center items-center gap-2 mt-3">
             <Button 
               onClick={() => navigate('/education')}
               variant="outline"
-              className="gap-1 px-2"
+              className="gap-1 px-3 py-1"
               size="sm"
             >
               <GraduationCap className="h-4 w-4" />
@@ -75,7 +77,7 @@ const Index = () => {
             <Button 
               onClick={() => navigate('/community')}
               variant="outline"
-              className="gap-1 px-2"
+              className="gap-1 px-3 py-1"
               size="sm"
             >
               <Users className="h-4 w-4" />
@@ -84,7 +86,7 @@ const Index = () => {
             <Button 
               onClick={() => navigate('/deposit')}
               variant="outline"
-              className="gap-1 px-2"
+              className="gap-1 px-3 py-1"
               size="sm"
             >
               <Wallet className="h-4 w-4" />

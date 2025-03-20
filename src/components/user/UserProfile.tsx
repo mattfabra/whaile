@@ -30,36 +30,23 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { 
-  Users, 
   Settings, 
   Sun, 
   Moon, 
   HelpCircle, 
   Edit, 
-  Layout, 
-  TrendingUp,
-  LogOut,
-  Lock,
-  Twitter,
-  Smartphone,
   ChevronRight,
-  Wallet,
-  Shield,
-  Star,
-  List,
-  PanelLeft,
-  Bell,
-  Key,
+  Lock,
   Fingerprint,
-  MessageCircle,
-  FileText,
+  Key,
+  Pin,
+  TrendingUp,
+  BarChart3,
   Activity,
   Check,
   X,
-  Pin,
-  PanelTop,
-  Share2,
-  BarChart3
+  MessageCircle,
+  FileText,
 } from "lucide-react";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { useToast } from "@/hooks/use-toast";
@@ -121,14 +108,6 @@ const defaultUserData: UserData = {
 // Available emojis for profile selection
 const availableEmojis = ["🐳", "🦊", "🐙", "🦁", "🐯", "🐼", "🐻", "🦄", "🦍", "🐺", "🦈", "🦧", "🦚"];
 
-// Supported wallet types
-const walletTypes = [
-  { id: "metamask", name: "MetaMask", icon: "🦊" },
-  { id: "walletconnect", name: "WalletConnect", icon: "🔗" },
-  { id: "coinbase", name: "Coinbase Wallet", icon: "📱" },
-  { id: "trustwallet", name: "Trust Wallet", icon: "🔐" },
-];
-
 export const UserProfile: React.FC = () => {
   // Load user data from localStorage on component mount
   const loadUserData = (): UserData => {
@@ -149,10 +128,7 @@ export const UserProfile: React.FC = () => {
   const [showSecurityDialog, setShowSecurityDialog] = useState(false);
   const [showThemeDialog, setShowThemeDialog] = useState(false);
   const [showProfileDialog, setShowProfileDialog] = useState(false);
-  const [showLayoutDialog, setShowLayoutDialog] = useState(false);
   const [showProModeDialog, setShowProModeDialog] = useState(false);
-  const [showSocialDialog, setShowSocialDialog] = useState(false);
-  const [twitterHandle, setTwitterHandle] = useState(userData.socialAccounts.twitter || "");
   
   const { isConnected, disconnect } = useWalletConnection();
   const { toast } = useToast();
@@ -160,6 +136,13 @@ export const UserProfile: React.FC = () => {
   // Save user data to localStorage when it changes
   useEffect(() => {
     localStorage.setItem('whAileUserData', JSON.stringify(userData));
+    
+    // Apply theme color changes immediately
+    if (userData.theme === "custom") {
+      document.documentElement.style.setProperty('--primary', userData.customThemeColor);
+      document.documentElement.style.setProperty('--accent', userData.customThemeColor);
+      document.documentElement.style.setProperty('--ring', userData.customThemeColor);
+    }
   }, [userData]);
 
   const handleThemeChange = (theme: "light" | "dark" | "system" | "custom") => {
@@ -168,7 +151,20 @@ export const UserProfile: React.FC = () => {
       title: "Theme Updated",
       description: `Theme set to ${theme} mode`,
     });
-    // Here you would actually change the theme in your app
+    
+    // Apply theme changes immediately
+    if (theme === "light") {
+      document.documentElement.classList.remove("dark");
+    } else if (theme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else if (theme === "system") {
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (prefersDark) {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+    }
   };
 
   const handleColorChange = (color: string) => {
@@ -177,7 +173,11 @@ export const UserProfile: React.FC = () => {
       title: "Theme Color Updated",
       description: "Custom theme color applied",
     });
-    // Implement actual theme color change logic here
+    
+    // Apply color change immediately
+    document.documentElement.style.setProperty('--primary', color);
+    document.documentElement.style.setProperty('--accent', color);
+    document.documentElement.style.setProperty('--ring', color);
   };
 
   const handleAnimationsToggle = () => {
@@ -189,28 +189,13 @@ export const UserProfile: React.FC = () => {
       title: `Animations ${userData.enableAnimations ? "Disabled" : "Enabled"}`,
       description: `UI animations have been ${userData.enableAnimations ? "turned off" : "turned on"}`,
     });
-  };
-
-  const handleLayoutChange = (layout: "minimal" | "detailed") => {
-    setUserData(prev => ({ ...prev, layout }));
-    toast({
-      title: "Layout Updated",
-      description: `Using ${layout} layout mode`,
-    });
-  };
-
-  const handleFontSizeChange = (value: number[]) => {
-    setUserData(prev => ({ ...prev, fontSize: value[0] }));
-  };
-
-  const handleProBuilderToggle = () => {
-    setUserData(prev => ({ ...prev, proBulder: !prev.proBulder }));
-    toast({
-      title: userData.proBulder ? "Standard Mode Activated" : "PRO Mode Activated",
-      description: userData.proBulder 
-        ? "Switched to standard interface" 
-        : "Advanced trading features unlocked",
-    });
+    
+    // Apply animation changes immediately
+    if (!userData.enableAnimations) {
+      document.documentElement.classList.add("reduce-motion");
+    } else {
+      document.documentElement.classList.remove("reduce-motion");
+    }
   };
 
   const handleBiometricsToggle = () => {
@@ -240,20 +225,6 @@ export const UserProfile: React.FC = () => {
       description: userData.use2FA 
         ? "Two-factor authentication deactivated" 
         : "Two-factor authentication activated",
-    });
-  };
-
-  const handleVisibilityToggle = (key: 'profile' | 'activity') => {
-    setUserData(prev => ({
-      ...prev,
-      visibility: {
-        ...prev.visibility,
-        [key]: !prev.visibility[key]
-      }
-    }));
-    toast({
-      title: `Visibility Updated`,
-      description: `Your ${key} is now ${userData.visibility[key] ? "private" : "public"}`,
     });
   };
 
@@ -320,42 +291,13 @@ export const UserProfile: React.FC = () => {
     });
   };
 
-  const handleTwitterConnect = () => {
-    if (!twitterHandle.trim()) {
-      toast({
-        title: "Please Enter a Username",
-        description: "Please enter your Twitter/X username",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    setUserData(prev => ({
-      ...prev,
-      socialAccounts: {
-        ...prev.socialAccounts,
-        twitter: twitterHandle
-      }
-    }));
+  const handleProBuilderToggle = () => {
+    setUserData(prev => ({ ...prev, proBulder: !prev.proBulder }));
     toast({
-      title: "Account Connected",
-      description: "Your Twitter/X account has been connected",
-    });
-    setShowSocialDialog(false);
-  };
-
-  const handleTwitterDisconnect = () => {
-    setUserData(prev => ({
-      ...prev,
-      socialAccounts: {
-        ...prev.socialAccounts,
-        twitter: null
-      }
-    }));
-    setTwitterHandle("");
-    toast({
-      title: "Account Disconnected",
-      description: "Your Twitter/X account has been disconnected",
+      title: userData.proBulder ? "Standard Mode Activated" : "PRO Mode Activated",
+      description: userData.proBulder 
+        ? "Switched to standard interface" 
+        : "Advanced trading features unlocked",
     });
   };
 
@@ -493,26 +435,13 @@ export const UserProfile: React.FC = () => {
             </TabsList>
             
             <TabsContent value="profile" className="space-y-1 pt-2">
-              {/* Wallet Settings Section */}
-              <ProfileOption 
-                icon={<Wallet className="h-5 w-5" />}
-                label="Wallet Settings"
-                onClick={() => {
-                  toast({
-                    title: "Wallet Settings",
-                    description: "Opening wallet configuration panel",
-                  });
-                  // Navigation or dialog trigger would go here
-                }}
-              />
-              
               {/* Security and Authentication */}
               <Dialog open={showSecurityDialog} onOpenChange={setShowSecurityDialog}>
                 <DialogTrigger asChild>
                   <div>
                     <ProfileOption 
                       icon={<Lock className="h-5 w-5" />}
-                      label="Security & Authentication"
+                      label="Security"
                     />
                   </div>
                 </DialogTrigger>
@@ -700,10 +629,17 @@ export const UserProfile: React.FC = () => {
               {/* Support & Help */}
               <ProfileOption 
                 icon={<HelpCircle className="h-5 w-5" />}
-                label="Support & Help"
+                label="Support"
                 onClick={() => {
-                  // Here we would navigate to the support page or open a support dialog
-                  openFAQs();
+                  toast({
+                    title: "Support",
+                    description: "Choose the support option you need",
+                  });
+                  
+                  // Show support options
+                  setTimeout(() => {
+                    openFAQs();
+                  }, 500);
                 }}
               />
               
@@ -778,103 +714,6 @@ export const UserProfile: React.FC = () => {
                         </div>
                       )}
                     </div>
-                    
-                    <div className="pt-4 border-t">
-                      <p className="font-medium mb-3">Profile Visibility</p>
-                      
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center">
-                          <div>
-                            <p className="text-sm font-medium">Public Profile</p>
-                            <p className="text-xs text-muted-foreground">Show your profile in community</p>
-                          </div>
-                          <Button 
-                            variant={userData.visibility.profile ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => handleVisibilityToggle('profile')}
-                          >
-                            {userData.visibility.profile ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-                          </Button>
-                        </div>
-                        
-                        <div className="flex justify-between items-center">
-                          <div>
-                            <p className="text-sm font-medium">Activity Sharing</p>
-                            <p className="text-xs text-muted-foreground">Let others see your trading activity</p>
-                          </div>
-                          <Button 
-                            variant={userData.visibility.activity ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => handleVisibilityToggle('activity')}
-                          >
-                            {userData.visibility.activity ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-              
-              {/* Layout Settings */}
-              <Dialog open={showLayoutDialog} onOpenChange={setShowLayoutDialog}>
-                <DialogTrigger asChild>
-                  <div>
-                    <ProfileOption 
-                      icon={<Layout className="h-5 w-5" />}
-                      label="Layout Settings"
-                    />
-                  </div>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Layout Settings</DialogTitle>
-                    <DialogDescription>
-                      Customize your app interface
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <div className="space-y-4 py-4">
-                    <p className="font-medium mb-2">Interface Style</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <Button 
-                        variant={userData.layout === "minimal" ? "default" : "outline"}
-                        className="flex flex-col h-auto p-4 gap-2"
-                        onClick={() => handleLayoutChange("minimal")}
-                      >
-                        <PanelLeft className="h-5 w-5" />
-                        <span>Minimal</span>
-                        <p className="text-xs text-muted-foreground">Clean, simplified UI</p>
-                      </Button>
-                      
-                      <Button 
-                        variant={userData.layout === "detailed" ? "default" : "outline"}
-                        className="flex flex-col h-auto p-4 gap-2"
-                        onClick={() => handleLayoutChange("detailed")}
-                      >
-                        <PanelTop className="h-5 w-5" />
-                        <span>Detailed</span>
-                        <p className="text-xs text-muted-foreground">More metrics & info</p>
-                      </Button>
-                    </div>
-                    
-                    <div className="space-y-2 pt-4 border-t">
-                      <div className="flex justify-between">
-                        <p className="font-medium">Text Size</p>
-                        <p className="text-sm">{userData.fontSize}%</p>
-                      </div>
-                      <Slider
-                        defaultValue={[userData.fontSize]}
-                        min={80}
-                        max={120}
-                        step={5}
-                        onValueChange={handleFontSizeChange}
-                      />
-                      <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>Smaller</span>
-                        <span>Larger</span>
-                      </div>
-                    </div>
                   </div>
                 </DialogContent>
               </Dialog>
@@ -889,7 +728,7 @@ export const UserProfile: React.FC = () => {
                     />
                   </div>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-h-[80vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>PRO Investor Mode</DialogTitle>
                     <DialogDescription>
@@ -912,27 +751,56 @@ export const UserProfile: React.FC = () => {
                       </div>
                     </div>
                     
-                    <div className="flex gap-4 flex-col pt-2">
-                      <div className="flex items-center gap-2">
-                        <Check className="h-4 w-4 text-primary" />
-                        <p className="text-sm">Advanced market analytics</p>
+                    <div className="space-y-4 pt-4">
+                      <h3 className="font-semibold text-primary">Advanced Dashboard Features</h3>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                          <BarChart3 className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">P/L History Analytics</p>
+                            <p className="text-xs text-muted-foreground">Track profit/loss by asset and time period</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                          <Activity className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">Sector Exposure Analysis</p>
+                            <p className="text-xs text-muted-foreground">View your allocation across DeFi, NFTs, and more</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                          <TrendingUp className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">Real-time Portfolio Evolution</p>
+                            <p className="text-xs text-muted-foreground">Visualize your portfolio growth over time</p>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Check className="h-4 w-4 text-primary" />
-                        <p className="text-sm">Custom price alerts and notifications</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Check className="h-4 w-4 text-primary" />
-                        <p className="text-sm">Advanced trading charts and indicators</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Check className="h-4 w-4 text-primary" />
-                        <p className="text-sm">Real-time market data and insights</p>
+                      
+                      <h3 className="font-semibold text-primary pt-2">Market Intelligence</h3>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                          <Activity className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">Whale Movement Alerts</p>
+                            <p className="text-xs text-muted-foreground">Get notified about significant market movements</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                          <BarChart3 className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">On-Chain Data Analysis</p>
+                            <p className="text-xs text-muted-foreground">Real-time gas fees and network activity</p>
+                          </div>
+                        </div>
                       </div>
                     </div>
                     
                     <Button 
-                      className="w-full mt-2"
+                      className="w-full mt-4"
                       onClick={handleProBuilderToggle}
                     >
                       {userData.proBulder ? "Disable PRO Mode" : "Enable PRO Mode"}
@@ -940,140 +808,13 @@ export const UserProfile: React.FC = () => {
                   </div>
                 </DialogContent>
               </Dialog>
-              
-              {/* Social Integration */}
-              <Dialog open={showSocialDialog} onOpenChange={setShowSocialDialog}>
-                <DialogTrigger asChild>
-                  <div>
-                    <ProfileOption 
-                      icon={<Twitter className="h-5 w-5" />}
-                      label="Social Integration"
-                    />
-                  </div>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Social Integration</DialogTitle>
-                    <DialogDescription>
-                      Connect your social accounts
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <div className="space-y-4 py-4">
-                    <div className="flex justify-between items-center p-3 bg-background/50 rounded-lg border">
-                      <div className="flex gap-3 items-center">
-                        <Twitter className="h-5 w-5 text-[#1DA1F2]" />
-                        <div>
-                          <p className="font-medium">Twitter/X</p>
-                          {userData.socialAccounts.twitter ? (
-                            <p className="text-sm text-muted-foreground">Connected as @{userData.socialAccounts.twitter}</p>
-                          ) : (
-                            <p className="text-sm text-muted-foreground">Share trading milestones</p>
-                          )}
-                        </div>
-                      </div>
-                      {userData.socialAccounts.twitter ? (
-                        <Button 
-                          variant="outline"
-                          size="sm"
-                          onClick={handleTwitterDisconnect}
-                        >
-                          Disconnect
-                        </Button>
-                      ) : (
-                        <div className="flex flex-col gap-2">
-                          <div className="flex gap-2">
-                            <Input
-                              placeholder="Your Twitter/X username"
-                              value={twitterHandle}
-                              onChange={(e) => setTwitterHandle(e.target.value)}
-                              className="w-40 h-8"
-                            />
-                            <Button 
-                              size="sm"
-                              onClick={handleTwitterConnect}
-                            >
-                              Connect
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div className="pt-4">
-                      <h3 className="font-medium mb-2">Share Settings</h3>
-                      <p className="text-sm text-muted-foreground mb-2">
-                        Choose what to share automatically:
-                      </p>
-                      <div className="space-y-1">
-                        <Button variant="outline" className="w-full justify-between" onClick={() => {
-                          toast({
-                            title: "Trading Milestones",
-                            description: "Now sharing your major trading achievements",
-                          });
-                        }}>
-                          <span>Trading Milestones</span>
-                          <Share2 className="h-4 w-4" />
-                        </Button>
-                        <Button variant="outline" className="w-full justify-between" onClick={() => {
-                          toast({
-                            title: "Portfolio Performance",
-                            description: "Now sharing your weekly portfolio summary",
-                          });
-                        }}>
-                          <span>Portfolio Performance</span>
-                          <BarChart3 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-              
-              {/* Community */}
-              <ProfileOption 
-                icon={<Users className="h-5 w-5" />}
-                label="Community"
-                onClick={() => {
-                  toast({
-                    title: "Community",
-                    description: "Opening community page",
-                  });
-                  // Navigate to community page
-                }}
-              />
-              
-              {/* Support Options */}
-              <ProfileOption 
-                icon={<MessageCircle className="h-5 w-5" />}
-                label="Open Support Ticket"
-                onClick={openSupportTicket}
-                border={true}
-              />
-              
-              <ProfileOption 
-                icon={<FileText className="h-5 w-5" />}
-                label="FAQs & Tutorials"
-                onClick={openFAQs}
-              />
-              
-              <ProfileOption 
-                icon={<HelpCircle className="h-5 w-5" />}
-                label="AI Assistant Chat"
-                onClick={openAIChat}
-              />
             </TabsContent>
             
             <TabsContent value="settings" className="space-y-1 pt-2">
               <ProfileOption 
-                icon={<Settings className="h-5 w-5" />}
-                label="Wallet Settings"
-                onClick={() => {
-                  toast({
-                    title: "Wallet Settings",
-                    description: "Opening wallet configuration panel",
-                  });
-                }}
+                icon={<Lock className="h-5 w-5" />}
+                label="Security"
+                onClick={() => setShowSecurityDialog(true)}
               />
               
               <ProfileOption 
@@ -1081,67 +822,68 @@ export const UserProfile: React.FC = () => {
                   <Sun className="h-5 w-5" /> : 
                   <Moon className="h-5 w-5" />
                 }
-                label={userData.theme === 'dark' ? "Light Theme" : "Dark Theme"}
-                onClick={() => handleThemeChange(userData.theme === 'dark' ? 'light' : 'dark')}
+                label="Theme Customization"
+                onClick={() => setShowThemeDialog(true)}
               />
               
               <ProfileOption 
-                icon={<Layout className="h-5 w-5" />}
-                label="Layout Settings"
-                onClick={() => setShowLayoutDialog(true)}
-              />
-              
-              <ProfileOption 
-                icon={<Lock className="h-5 w-5" />}
-                label="Security & Authentication"
-                onClick={() => setShowSecurityDialog(true)}
+                icon={<Edit className="h-5 w-5" />}
+                label="Edit Profile"
+                onClick={() => setShowProfileDialog(true)}
               />
               
               <ProfileOption 
                 icon={<TrendingUp className="h-5 w-5" />}
                 label={userData.proBulder ? "Disable PRO Mode" : "Enable PRO Investor Mode"}
-                onClick={handleProBuilderToggle}
+                onClick={() => setShowProModeDialog(true)}
               />
               
               <ProfileOption 
                 icon={<HelpCircle className="h-5 w-5" />}
                 label="Support"
                 onClick={() => {
+                  // Show support options menu
+                  const supportOptions = [
+                    { label: "FAQs & Tutorials", action: openFAQs },
+                    { label: "Support Ticket", action: openSupportTicket },
+                    { label: "AI Assistant", action: openAIChat }
+                  ];
+                  
+                  // Display support options (simplified for this implementation)
                   toast({
-                    title: "Support",
-                    description: "Opening support options",
+                    title: "Support Options",
+                    description: "Choose from FAQs, Support Ticket or AI Assistant",
                   });
-                }}
-              />
-              
-              <ProfileOption 
-                icon={<Smartphone className="h-5 w-5" />}
-                label="Mobile App Settings"
-                onClick={() => {
-                  toast({
-                    title: "Mobile Settings",
-                    description: "Opening mobile configuration options",
-                  });
+                  
+                  // For demonstration, we'll just open the FAQs
+                  setTimeout(() => {
+                    openFAQs();
+                  }, 1000);
                 }}
               />
 
-              <ProfileOption 
-                icon={<Bell className="h-5 w-5" />}
-                label="Notification Settings"
-                onClick={() => {
-                  toast({
-                    title: "Notifications",
-                    description: "Opening notification preferences",
-                  });
-                }}
-              />
+              <div className="pt-4 space-y-1">
+                <ProfileOption 
+                  icon={<MessageCircle className="h-5 w-5" />}
+                  label="Open Support Ticket"
+                  onClick={openSupportTicket}
+                  border={true}
+                />
+                
+                <ProfileOption 
+                  icon={<FileText className="h-5 w-5" />}
+                  label="FAQs & Tutorials"
+                  onClick={openFAQs}
+                />
+              </div>
 
               {isConnected && (
                 <ProfileOption 
-                  icon={<LogOut className="h-5 w-5" />}
+                  icon={<X className="h-5 w-5" />}
                   label="Disconnect Wallet"
                   onClick={disconnect}
                   color="text-destructive"
+                  border={true}
                 />
               )}
             </TabsContent>

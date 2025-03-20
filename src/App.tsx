@@ -16,6 +16,38 @@ import InsuranceDashboard from "./pages/InsuranceDashboard";
 import FullCoveragePack from "./pages/FullCoveragePack";
 import { WalletProvider } from "./contexts/WalletContext";
 import { WalletConnectionProvider } from "./contexts/WalletConnectionContext";
+import { useEffect } from "react";
+
+// Function to apply saved theme from localStorage
+const applyThemeFromStorage = () => {
+  try {
+    const savedData = localStorage.getItem('whAileUserData');
+    if (savedData) {
+      const userData = JSON.parse(savedData);
+      
+      // Apply theme
+      if (userData.theme === "light") {
+        document.documentElement.classList.remove("dark");
+      } else if (userData.theme === "dark") {
+        document.documentElement.classList.add("dark");
+      } else if (userData.theme === "custom") {
+        // Apply custom color theme
+        document.documentElement.style.setProperty('--primary', userData.customThemeColor);
+        document.documentElement.style.setProperty('--accent', userData.customThemeColor);
+        document.documentElement.style.setProperty('--ring', userData.customThemeColor);
+      }
+      
+      // Apply animations setting
+      if (!userData.enableAnimations) {
+        document.documentElement.classList.add("reduce-motion");
+      } else {
+        document.documentElement.classList.remove("reduce-motion");
+      }
+    }
+  } catch (error) {
+    console.error("Error applying theme from storage:", error);
+  }
+};
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,8 +59,13 @@ const queryClient = new QueryClient({
   },
 });
 
-const App = () => (
-  <QueryClientProvider client={queryClient}>
+const AppContent = () => {
+  useEffect(() => {
+    // Apply theme from storage when the app loads
+    applyThemeFromStorage();
+  }, []);
+
+  return (
     <BrowserRouter>
       <TooltipProvider>
         <WalletConnectionProvider>
@@ -51,6 +88,12 @@ const App = () => (
         </WalletConnectionProvider>
       </TooltipProvider>
     </BrowserRouter>
+  );
+};
+
+const App = () => (
+  <QueryClientProvider client={queryClient}>
+    <AppContent />
   </QueryClientProvider>
 );
 
