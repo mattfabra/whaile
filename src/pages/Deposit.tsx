@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -23,12 +22,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useWallet } from "@/contexts/WalletContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { useToast } from "@/hooks/use-toast";
 
 const DepositPage = () => {
   const navigate = useNavigate();
   const [activeOnRamp, setActiveOnRamp] = useState<string | null>(null);
   const { addFunds } = useWallet();
   const isMobile = useIsMobile();
+  const { connect } = useWalletConnection();
+  const { toast } = useToast();
 
   const walletProviders = [
     { id: "metamask", name: "MetaMask", icon: "/metamask.svg", color: "bg-orange-500" },
@@ -45,7 +48,48 @@ const DepositPage = () => {
 
   const handleConnectWallet = (providerId: string) => {
     console.log(`Connecting to ${providerId}...`);
-    // Here we would typically initialize the wallet connection logic
+    
+    switch(providerId) {
+      case "metamask":
+        if (typeof window.ethereum !== 'undefined' && window.ethereum.isMetaMask) {
+          connect();
+        } else {
+          toast({
+            title: "MetaMask não encontrado",
+            description: "Por favor instale a extensão MetaMask para continuar.",
+            variant: "destructive",
+          });
+          window.open("https://metamask.io/download/", "_blank");
+        }
+        break;
+      case "trustwallet":
+        toast({
+          title: "Conectando Trust Wallet",
+          description: "Iniciando conexão com Trust Wallet...",
+        });
+        window.open("https://trustwallet.com/", "_blank");
+        break;
+      case "rabby":
+        toast({
+          title: "Conectando Rabby",
+          description: "Iniciando conexão com Rabby Wallet...",
+        });
+        window.open("https://rabby.io/", "_blank");
+        break;
+      case "walletconnect":
+        toast({
+          title: "Conectando WalletConnect",
+          description: "Iniciando conexão via WalletConnect...",
+        });
+        connect();
+        break;
+      default:
+        toast({
+          title: "Provedor não suportado",
+          description: "Este provedor de carteira ainda não é suportado.",
+          variant: "destructive",
+        });
+    }
   };
 
   const handleOnRampSelection = (providerId: string) => {
@@ -53,7 +97,6 @@ const DepositPage = () => {
   };
 
   const simulatePurchase = () => {
-    // This is a simulation - in a real app, this would be handled by the on-ramp service
     addFunds(100);
     setActiveOnRamp(null);
   };
@@ -81,7 +124,6 @@ const DepositPage = () => {
             <WalletConnectButton size="sm" />
           </div>
           
-          {/* Information Section */}
           <div className="mb-5 p-3 md:p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
             <div className="flex items-start gap-2">
               <HelpCircle className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
@@ -118,7 +160,6 @@ const DepositPage = () => {
               ))}
             </TabsList>
 
-            {/* Connect Wallet Tab */}
             <TabsContent value="wallet" className="mt-1">
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground mb-4">
@@ -130,10 +171,10 @@ const DepositPage = () => {
                     <Button
                       key={wallet.id}
                       variant="outline"
-                      className={`h-16 md:h-24 flex flex-col items-center justify-center gap-2 p-2 hover:border-primary/50`}
+                      className="h-16 md:h-24 flex flex-col items-center justify-center gap-2 p-2 hover:border-primary/50"
                       onClick={() => handleConnectWallet(wallet.id)}
                     >
-                      <div className={`w-8 h-8 rounded-full ${wallet.color} flex items-center justify-center`}>
+                      <div className={`w-8 h-8 rounded-full ${wallet.color} flex items-center justify-center mb-1`}>
                         <Link className="h-4 w-4 text-white" />
                       </div>
                       <span className="text-xs">{wallet.name}</span>
@@ -153,7 +194,6 @@ const DepositPage = () => {
               </div>
             </TabsContent>
 
-            {/* Receive Tab */}
             <TabsContent value="receive" className="mt-1">
               <div className="space-y-4">
                 <div className="flex justify-center mb-2">
@@ -177,7 +217,6 @@ const DepositPage = () => {
               </div>
             </TabsContent>
 
-            {/* Send Tab */}
             <TabsContent value="send" className="mt-1">
               <div className="space-y-4">
                 <Card className="p-4 border-0 shadow-sm bg-muted/30">
@@ -208,7 +247,6 @@ const DepositPage = () => {
               </div>
             </TabsContent>
 
-            {/* Buy Crypto Tab */}
             <TabsContent value="card" className="mt-1">
               <div className="space-y-4">
                 {!activeOnRamp ? (
