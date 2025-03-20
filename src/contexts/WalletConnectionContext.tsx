@@ -59,11 +59,22 @@ export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> =
       });
     } catch (error) {
       console.error("Erro ao conectar carteira:", error);
-      toast({
-        title: "Erro ao conectar",
-        description: "Não foi possível conectar à sua carteira.",
-        variant: "destructive",
-      });
+      
+      // Check if this is a "waiting for user" error
+      const errorObj = error as any;
+      if (errorObj?.error?.code === -32002) {
+        toast({
+          title: "Solicitação pendente",
+          description: "Verifique sua carteira para aprovar a conexão.",
+          variant: "warning",
+        });
+      } else {
+        toast({
+          title: "Erro ao conectar",
+          description: "Não foi possível conectar à sua carteira.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setIsConnecting(false);
     }

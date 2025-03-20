@@ -71,8 +71,13 @@ const DepositPage = () => {
           title: "Conectando Trust Wallet",
           description: "Iniciando conexão com Trust Wallet..."
         });
-        if (typeof window !== 'undefined' && window.ethereum && window.ethereum.isTrust) {
-          connect();
+        if (typeof window !== 'undefined' && window.ethereum) {
+          const hasTrustWallet = window.ethereum.isTrust === true;
+          if (hasTrustWallet) {
+            connect();
+          } else {
+            window.open("https://trustwallet.com/download", "_blank");
+          }
         } else {
           window.open("https://trustwallet.com/download", "_blank");
         }
@@ -82,8 +87,13 @@ const DepositPage = () => {
           title: "Conectando Rabby",
           description: "Iniciando conexão com Rabby Wallet..."
         });
-        if (typeof window !== 'undefined' && window.ethereum && window.ethereum.isRabby) {
-          connect();
+        if (typeof window !== 'undefined' && window.ethereum) {
+          const hasRabby = window.ethereum.isRabby === true;
+          if (hasRabby) {
+            connect();
+          } else {
+            window.open("https://rabby.io/", "_blank");
+          }
         } else {
           window.open("https://rabby.io/", "_blank");
         }
