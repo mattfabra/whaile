@@ -3,19 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { 
-  ArrowLeft, 
-  QrCode, 
-  CreditCard, 
-  ArrowUpFromLine, 
-  ArrowDownFromLine, 
-  Wallet,
-  Link,
-  ExternalLink,
-  HelpCircle,
-  Copy,
-  ChevronLeft
-} from "lucide-react";
+import { ArrowLeft, QrCode, CreditCard, ArrowUpFromLine, ArrowDownFromLine, Wallet, Link, ExternalLink, HelpCircle, Copy, ChevronLeft } from "lucide-react";
 import { useNavigate, Link as RouterLink } from "react-router-dom";
 import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -24,32 +12,59 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { useToast } from "@/hooks/use-toast";
-
 const DepositPage = () => {
   const navigate = useNavigate();
   const [activeOnRamp, setActiveOnRamp] = useState<string | null>(null);
-  const { addFunds } = useWallet();
+  const {
+    addFunds
+  } = useWallet();
   const isMobile = useIsMobile();
-  const { connect } = useWalletConnection();
-  const { toast } = useToast();
-
-  const walletProviders = [
-    { id: "metamask", name: "MetaMask", icon: "/metamask.svg", color: "bg-orange-500" },
-    { id: "trustwallet", name: "Trust Wallet", icon: "/trust.svg", color: "bg-blue-500" },
-    { id: "rabby", name: "Rabby", icon: "/rabby.svg", color: "bg-purple-500" },
-    { id: "walletconnect", name: "WalletConnect", icon: "/walletconnect.svg", color: "bg-blue-600" }
-  ];
-
-  const onRampProviders = [
-    { id: "moonpay", name: "MoonPay", methods: ["Credit Card", "Bank Transfer"], color: "bg-purple-600" },
-    { id: "ramp", name: "Ramp Network", methods: ["Credit Card", "PIX", "Bank Transfer"], color: "bg-blue-500" },
-    { id: "transak", name: "Transak", methods: ["Credit Card", "PIX", "Bank Transfer"], color: "bg-teal-600" }
-  ];
-
+  const {
+    connect
+  } = useWalletConnection();
+  const {
+    toast
+  } = useToast();
+  const walletProviders = [{
+    id: "metamask",
+    name: "MetaMask",
+    icon: "/metamask.svg",
+    color: "bg-orange-500"
+  }, {
+    id: "trustwallet",
+    name: "Trust Wallet",
+    icon: "/trust.svg",
+    color: "bg-blue-500"
+  }, {
+    id: "rabby",
+    name: "Rabby",
+    icon: "/rabby.svg",
+    color: "bg-purple-500"
+  }, {
+    id: "walletconnect",
+    name: "WalletConnect",
+    icon: "/walletconnect.svg",
+    color: "bg-blue-600"
+  }];
+  const onRampProviders = [{
+    id: "moonpay",
+    name: "MoonPay",
+    methods: ["Credit Card", "Bank Transfer"],
+    color: "bg-purple-600"
+  }, {
+    id: "ramp",
+    name: "Ramp Network",
+    methods: ["Credit Card", "PIX", "Bank Transfer"],
+    color: "bg-blue-500"
+  }, {
+    id: "transak",
+    name: "Transak",
+    methods: ["Credit Card", "PIX", "Bank Transfer"],
+    color: "bg-teal-600"
+  }];
   const handleConnectWallet = (providerId: string) => {
     console.log(`Connecting to ${providerId}...`);
-    
-    switch(providerId) {
+    switch (providerId) {
       case "metamask":
         if (typeof window.ethereum !== 'undefined' && window.ethereum.isMetaMask) {
           connect();
@@ -57,7 +72,7 @@ const DepositPage = () => {
           toast({
             title: "MetaMask não encontrado",
             description: "Por favor instale a extensão MetaMask para continuar.",
-            variant: "destructive",
+            variant: "destructive"
           });
           window.open("https://metamask.io/download/", "_blank");
         }
@@ -65,21 +80,21 @@ const DepositPage = () => {
       case "trustwallet":
         toast({
           title: "Conectando Trust Wallet",
-          description: "Iniciando conexão com Trust Wallet...",
+          description: "Iniciando conexão com Trust Wallet..."
         });
         window.open("https://trustwallet.com/", "_blank");
         break;
       case "rabby":
         toast({
           title: "Conectando Rabby",
-          description: "Iniciando conexão com Rabby Wallet...",
+          description: "Iniciando conexão com Rabby Wallet..."
         });
         window.open("https://rabby.io/", "_blank");
         break;
       case "walletconnect":
         toast({
           title: "Conectando WalletConnect",
-          description: "Iniciando conexão via WalletConnect...",
+          description: "Iniciando conexão via WalletConnect..."
         });
         connect();
         break;
@@ -87,33 +102,23 @@ const DepositPage = () => {
         toast({
           title: "Provedor não suportado",
           description: "Este provedor de carteira ainda não é suportado.",
-          variant: "destructive",
+          variant: "destructive"
         });
     }
   };
-
   const handleOnRampSelection = (providerId: string) => {
     setActiveOnRamp(providerId);
   };
-
   const simulatePurchase = () => {
     addFunds(100);
     setActiveOnRamp(null);
   };
-
   const handleGoBack = () => {
     navigate("/");
   };
-
-  return (
-    <div className="min-h-screen bg-background pb-8">
+  return <div className="min-h-screen bg-background pb-8">
       <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
-        <Button 
-          variant="ghost" 
-          onClick={handleGoBack} 
-          className="mb-4 px-2 h-8 md:h-10" 
-          size={isMobile ? "sm" : "default"}
-        >
+        <Button variant="ghost" onClick={handleGoBack} className="mb-4 px-2 h-8 md:h-10" size={isMobile ? "sm" : "default"}>
           <ArrowLeft className="mr-2 h-4 w-4" />
           <span>Back</span>
         </Button>
@@ -143,43 +148,43 @@ const DepositPage = () => {
 
           <Tabs defaultValue="wallet" className="w-full">
             <TabsList className={`grid w-full ${isMobile ? 'grid-cols-2' : 'grid-cols-4'} gap-1 mb-5 bg-transparent`}>
-              {[
-                { value: 'wallet', icon: Wallet, label: 'Connect Wallet' },
-                { value: 'receive', icon: ArrowDownFromLine, label: 'Receive' },
-                { value: 'send', icon: ArrowUpFromLine, label: 'Send' },
-                { value: 'card', icon: CreditCard, label: 'Buy Crypto' }
-              ].map(({ value, icon: Icon, label }) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="flex flex-col items-center gap-1 py-2 px-1"
-                >
+              {[{
+              value: 'wallet',
+              icon: Wallet,
+              label: 'Connect Wallet'
+            }, {
+              value: 'receive',
+              icon: ArrowDownFromLine,
+              label: 'Receive'
+            }, {
+              value: 'send',
+              icon: ArrowUpFromLine,
+              label: 'Send'
+            }, {
+              value: 'card',
+              icon: CreditCard,
+              label: 'Buy Crypto'
+            }].map(({
+              value,
+              icon: Icon,
+              label
+            }) => <TabsTrigger key={value} value={value} className="flex flex-col items-center gap-1 py-2 px-1">
                   <Icon className="h-4 w-4" />
                   <span className="text-xs">{label}</span>
-                </TabsTrigger>
-              ))}
+                </TabsTrigger>)}
             </TabsList>
 
             <TabsContent value="wallet" className="mt-1">
               <div className="space-y-4">
-                <p className="text-sm text-muted-foreground mb-4">
-                  Conecte uma carteira externa para transferir seus ativos para o WhAiLe.
-                </p>
+                <p className="text-sm text-muted-foreground mb-4"></p>
                 
                 <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
-                  {walletProviders.map((wallet) => (
-                    <Button
-                      key={wallet.id}
-                      variant="outline"
-                      className="h-16 md:h-24 flex flex-col items-center justify-center gap-2 p-2 hover:border-primary/50"
-                      onClick={() => handleConnectWallet(wallet.id)}
-                    >
+                  {walletProviders.map(wallet => <Button key={wallet.id} variant="outline" className="h-16 md:h-24 flex flex-col items-center justify-center gap-2 p-2 hover:border-primary/50" onClick={() => handleConnectWallet(wallet.id)}>
                       <div className={`w-8 h-8 rounded-full ${wallet.color} flex items-center justify-center mb-1`}>
                         <Link className="h-4 w-4 text-white" />
                       </div>
                       <span className="text-xs">{wallet.name}</span>
-                    </Button>
-                  ))}
+                    </Button>)}
                 </div>
                 
                 <div className="bg-muted/30 p-3 rounded-md mt-4">
@@ -224,10 +229,7 @@ const DepositPage = () => {
                   <div className="space-y-4">
                     <div>
                       <Label htmlFor="asset" className="block mb-1.5">Asset</Label>
-                      <select 
-                        id="asset"
-                        className="w-full p-2 rounded-md border bg-background h-10 text-sm"
-                      >
+                      <select id="asset" className="w-full p-2 rounded-md border bg-background h-10 text-sm">
                         <option>Bitcoin (BTC)</option>
                         <option>Ethereum (ETH)</option>
                         <option>USDT</option>
@@ -249,19 +251,12 @@ const DepositPage = () => {
 
             <TabsContent value="card" className="mt-1">
               <div className="space-y-4">
-                {!activeOnRamp ? (
-                  <>
+                {!activeOnRamp ? <>
                     <p className="text-sm text-muted-foreground mb-3">
                       Selecione um serviço para comprar cripto diretamente:
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {onRampProviders.map((provider) => (
-                        <Button
-                          key={provider.id}
-                          variant="outline"
-                          className="h-20 flex flex-col items-center justify-center gap-1 p-2 hover:border-primary/50"
-                          onClick={() => handleOnRampSelection(provider.id)}
-                        >
+                      {onRampProviders.map(provider => <Button key={provider.id} variant="outline" className="h-20 flex flex-col items-center justify-center gap-1 p-2 hover:border-primary/50" onClick={() => handleOnRampSelection(provider.id)}>
                           <div className={`w-8 h-8 rounded-full ${provider.color} flex items-center justify-center`}>
                             <CreditCard className="h-4 w-4 text-white" />
                           </div>
@@ -269,8 +264,7 @@ const DepositPage = () => {
                           <span className="text-[10px] text-muted-foreground text-center">
                             {provider.methods.join(" • ")}
                           </span>
-                        </Button>
-                      ))}
+                        </Button>)}
                     </div>
                     
                     <div className="bg-muted/30 p-3 rounded-md mt-3">
@@ -291,19 +285,12 @@ const DepositPage = () => {
                         </div>
                       </div>
                     </div>
-                  </>
-                ) : (
-                  <div className="space-y-4">
+                  </> : <div className="space-y-4">
                     <div className="flex items-center justify-between mb-4">
                       <h3 className="font-medium text-sm md:text-base">
                         {onRampProviders.find(p => p.id === activeOnRamp)?.name}
                       </h3>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => setActiveOnRamp(null)}
-                        className="h-8 px-2"
-                      >
+                      <Button variant="ghost" size="sm" onClick={() => setActiveOnRamp(null)} className="h-8 px-2">
                         <ChevronLeft className="h-4 w-4 mr-1" />
                         Back
                       </Button>
@@ -312,10 +299,7 @@ const DepositPage = () => {
                     <div className="space-y-4">
                       <div className="space-y-2">
                         <Label htmlFor="crypto" className="block">Cryptocurrency</Label>
-                        <select 
-                          id="crypto"
-                          className="w-full p-2 rounded-md border bg-background h-10 text-sm"
-                        >
+                        <select id="crypto" className="w-full p-2 rounded-md border bg-background h-10 text-sm">
                           <option>Bitcoin (BTC)</option>
                           <option>Ethereum (ETH)</option>
                           <option>Tether (USDT)</option>
@@ -333,20 +317,14 @@ const DepositPage = () => {
                       <div className="space-y-2">
                         <Label htmlFor="payment" className="block mb-1.5">Payment Method</Label>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <Button 
-                            variant="outline" 
-                            className="justify-start h-auto py-2 px-3"
-                          >
+                          <Button variant="outline" className="justify-start h-auto py-2 px-3">
                             <CreditCard className="h-4 w-4 mr-2 flex-shrink-0" />
                             <div className="text-left">
                               <div className="text-xs font-medium">Credit Card</div>
                               <div className="text-[10px] text-muted-foreground">Fee: 3.5%</div>
                             </div>
                           </Button>
-                          <Button 
-                            variant="outline" 
-                            className="justify-start h-auto py-2 px-3"
-                          >
+                          <Button variant="outline" className="justify-start h-auto py-2 px-3">
                             <img src="/pix.svg" alt="PIX" className="h-4 w-4 mr-2 flex-shrink-0" />
                             <div className="text-left">
                               <div className="text-xs font-medium">PIX</div>
@@ -356,10 +334,7 @@ const DepositPage = () => {
                         </div>
                       </div>
                       
-                      <Button 
-                        className="w-full mt-3"
-                        onClick={simulatePurchase}
-                      >
+                      <Button className="w-full mt-3" onClick={simulatePurchase}>
                         Continue
                       </Button>
                       
@@ -368,15 +343,12 @@ const DepositPage = () => {
                         para concluir a compra de forma segura.
                       </p>
                     </div>
-                  </div>
-                )}
+                  </div>}
               </div>
             </TabsContent>
           </Tabs>
         </Card>
       </div>
-    </div>
-  );
+    </div>;
 };
-
 export default DepositPage;
