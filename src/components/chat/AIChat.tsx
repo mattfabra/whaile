@@ -98,21 +98,37 @@ export const AIChat: React.FC = () => {
     <>
       <div 
         style={getChatContainerStyle()}
-        className="shadow-lg overflow-hidden bg-background border border-primary/20 py-0 px-0 my-0"
+        className={`shadow-lg overflow-hidden bg-background border border-primary/20 py-0 px-0 my-0 ${isDialogOpen ? 'dialog-mode' : ''}`}
       >
         <ChatHeader isMinimized={isMinimized} setIsMinimized={setIsMinimized} setIsOpen={setIsOpen} />
 
         {/* Chat contents (hidden when minimized) */}
         {!isMinimized && (
           <>
-            <ChatMessages messages={messages} isLoading={isLoading} scrollAreaRef={scrollAreaRef} />
-            <ChatInput inputValue={inputValue} setInputValue={setInputValue} handleSendMessage={handleSendMessage} handleKeyPress={handleKeyPress} isLoading={isLoading} />
+            <ChatMessages 
+              messages={messages} 
+              isLoading={isLoading} 
+              scrollAreaRef={scrollAreaRef} 
+            />
+            <ChatInput 
+              inputValue={inputValue} 
+              setInputValue={setInputValue} 
+              handleSendMessage={handleSendMessage} 
+              handleKeyPress={handleKeyPress} 
+              isLoading={isLoading} 
+            />
           </>
         )}
       </div>
 
       {/* Confirmation Dialog */}
-      <ActionConfirmDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog} actionType={pendingAction.actionType || ""} params={pendingAction.params} onConfirm={executeAction} />
+      <ActionConfirmDialog 
+        open={showConfirmDialog} 
+        onOpenChange={setShowConfirmDialog} 
+        actionType={pendingAction.actionType || ""} 
+        params={pendingAction.params} 
+        onConfirm={executeAction} 
+      />
     </>
   );
 };

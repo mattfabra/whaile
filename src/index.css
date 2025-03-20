@@ -63,4 +63,15 @@
   .white-theme .btn-primary:hover {
     color: black !important;
   }
+  
+  /* Dialog mode for AI Chat */
+  .dialog-mode {
+    box-shadow: 0 0 15px rgba(0, 0, 255, 0.2);
+  }
+  
+  /* Ensure dialog content leaves space for chat */
+  [data-radix-dialog-content] {
+    max-height: calc(100vh - 300px);
+    margin-bottom: 270px;
+  }
 }
