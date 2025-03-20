@@ -48,7 +48,7 @@ export const AIChat: React.FC = () => {
     
     if (isDialogOpen) {
       if (isMobile) {
-        // Mobile: position at the bottom
+        // Mobile: position at the bottom with limited height
         return {
           ...baseStyles,
           position: 'fixed',
@@ -58,10 +58,11 @@ export const AIChat: React.FC = () => {
           width: 'calc(100% - 48px)',
           maxWidth: '400px',
           borderRadius: '0.75rem',
-          boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)'
+          boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)',
+          maxHeight: '180px' // Limit height on mobile when dialog is open
         };
       } else {
-        // Desktop: position to the side
+        // Desktop: position to the side with limited height
         return {
           ...baseStyles,
           position: 'fixed',
@@ -70,7 +71,7 @@ export const AIChat: React.FC = () => {
           width: '320px',
           borderRadius: '0.75rem',
           boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)',
-          maxHeight: '70vh' // Allow more height when a dialog is open
+          maxHeight: '250px' // Limit height on desktop when dialog is open to not cover the popup
         };
       }
     }

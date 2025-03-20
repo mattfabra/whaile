@@ -80,7 +80,7 @@
       top: 80px !important;
       width: 320px !important;
       height: auto !important;
-      max-height: 70vh !important; /* Allow it to be taller in dialog mode */
+      max-height: 250px !important; /* Limit height to not cover dialog content */
     }
     
     /* Adjust dialog content to make space for side chat */
@@ -112,7 +112,7 @@
     /* Ensure chat doesn't overlap with dialog content on mobile */
     .dialog-mode {
       bottom: 10px !important;
-      max-height: 200px !important; /* Limit height on mobile when dialog is open */
+      max-height: 180px !important; /* Limit height on mobile when dialog is open */
     }
   }
   
