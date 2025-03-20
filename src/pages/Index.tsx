@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
@@ -87,8 +86,8 @@ const FeatureCarousel = () => {
     },
     { 
       id: "trendscrypto", 
-      title: "Trends Cryptos 💸", 
-      description: "Purchase crypto with your preferred payment method",
+      title: "Crypto Trends 📈", 
+      description: "Discover and invest in trending cryptocurrencies",
       component: <BuyCrypto /> 
     },
     { 
@@ -154,13 +153,11 @@ const FeatureCarousel = () => {
         </Carousel>
       </Card>
       
-      {/* Navigation hint outside the carousel */}
       <div className="absolute bottom-[-24px] right-0 flex items-center text-xs text-muted-foreground">
         <span>Deslize para ver mais</span>
         <ChevronRight className="h-4 w-4 ml-1" />
       </div>
 
-      {/* Dialog with modified behavior to work with AIChat */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto pb-24">
           <DialogHeader>
