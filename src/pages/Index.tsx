@@ -14,6 +14,7 @@ import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingCard } from "@/components/lending/LendingCard";
 import { UserProfile } from "@/components/user/UserProfile";
+import { ProDashboard } from "@/components/pro/ProDashboard";
 
 // Bento card component with expand/collapse functionality
 const BentoCard = ({ title, children, icon, defaultExpanded = false, isMain = false }) => {
@@ -147,6 +148,17 @@ const Index = () => {
           >
             <PortfolioSummary />
           </BentoCard>
+          
+          {/* PRO Dashboard Section */}
+          {isProMode && (
+            <BentoCard 
+              title="PRO Dashboard" 
+              icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🦈</div>}
+              defaultExpanded={true}
+            >
+              <ProDashboard />
+            </BentoCard>
+          )}
           
           {/* Asset Distribution */}
           <BentoCard 

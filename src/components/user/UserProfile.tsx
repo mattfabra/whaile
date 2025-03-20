@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { 
   Sheet, 
@@ -42,6 +41,7 @@ import {
   FileText,
   Eye,
   EyeOff,
+  LifeBuoy,
 } from "lucide-react";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { useToast } from "@/hooks/use-toast";
@@ -86,7 +86,7 @@ const defaultUserData: UserData = {
   customThemeColor: "#9b87f5", // Default primary purple
   enableAnimations: true,
   visibility: {
-    profile: true,
+    profile: true;
     activity: false,
   },
   bio: "",
@@ -101,7 +101,7 @@ const defaultUserData: UserData = {
 };
 
 // Available emojis for profile selection
-const availableEmojis = ["🐳", "🦊", "🐙", "🦁", "🐯", "🐼", "🐻", "🦄", "🦍", "🐺", "🦈", "🦧", "🦚"];
+const availableEmojis = ["🦈", "🐳", "🦊", "🐙", "🦁", "🐯", "🐼", "🐻", "🦄", "🦍", "🐺", "🦈", "🦧", "🦚"];
 
 // Available theme colors with names
 const themeColors = [
@@ -154,6 +154,7 @@ export const UserProfile: React.FC = () => {
       document.documentElement.style.removeProperty('--accent');
       document.documentElement.style.removeProperty('--ring');
     } else if (userData.theme === "dark") {
+      document.documentElement.classList.remove("dark");
       document.documentElement.classList.add("dark");
       // Reset custom theme colors
       document.documentElement.style.removeProperty('--primary');
@@ -191,37 +192,6 @@ export const UserProfile: React.FC = () => {
       title: "Theme Updated",
       description: `Theme set to ${theme} mode`,
     });
-    
-    // Apply theme changes immediately
-    if (theme === "light") {
-      document.documentElement.classList.remove("dark");
-      // Reset custom theme colors
-      document.documentElement.style.removeProperty('--primary');
-      document.documentElement.style.removeProperty('--accent');
-      document.documentElement.style.removeProperty('--ring');
-    } else if (theme === "dark") {
-      document.documentElement.classList.add("dark");
-      // Reset custom theme colors
-      document.documentElement.style.removeProperty('--primary');
-      document.documentElement.style.removeProperty('--accent');
-      document.documentElement.style.removeProperty('--ring');
-    } else if (theme === "system") {
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if (prefersDark) {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
-      // Reset custom theme colors
-      document.documentElement.style.removeProperty('--primary');
-      document.documentElement.style.removeProperty('--accent');
-      document.documentElement.style.removeProperty('--ring');
-    } else if (theme === "custom") {
-      // Apply custom theme color - make sure it overrides any previous theme
-      document.documentElement.style.setProperty('--primary', userData.customThemeColor);
-      document.documentElement.style.setProperty('--accent', userData.customThemeColor);
-      document.documentElement.style.setProperty('--ring', userData.customThemeColor);
-    }
   };
 
   const handleColorChange = (color: string) => {
@@ -230,11 +200,6 @@ export const UserProfile: React.FC = () => {
       title: "Theme Color Updated",
       description: "Custom theme color applied",
     });
-    
-    // Apply color change immediately - make sure it overrides any previous theme
-    document.documentElement.style.setProperty('--primary', color);
-    document.documentElement.style.setProperty('--accent', color);
-    document.documentElement.style.setProperty('--ring', color);
   };
 
   const handleAnimationsToggle = () => {
@@ -246,13 +211,6 @@ export const UserProfile: React.FC = () => {
       title: `Animations ${userData.enableAnimations ? "Disabled" : "Enabled"}`,
       description: `UI animations have been ${userData.enableAnimations ? "turned off" : "turned on"}`,
     });
-    
-    // Apply animation changes immediately
-    if (userData.enableAnimations) {
-      document.documentElement.classList.add("reduce-motion");
-    } else {
-      document.documentElement.classList.remove("reduce-motion");
-    }
   };
 
   const handleBiometricsToggle = () => {
@@ -671,38 +629,56 @@ export const UserProfile: React.FC = () => {
             </Dialog>
             
             {/* Support & Help */}
-            <ProfileOption 
-              icon={<HelpCircle className="h-5 w-5" />}
-              label="Support"
-              onClick={() => {
-                toast({
-                  title: "Support Options",
-                  description: "Choose the support option you need",
-                });
-                
-                // Show support dialog with options
-                Dialog.toString();
-                
-                // For this demo, just trigger the FAQs
-                openFAQs();
-                
-                // In a real implementation, you'd show a dialog with all support options
-                /**
-                 * <Dialog>
-                 *   <DialogContent>
-                 *     <DialogHeader>
-                 *       <DialogTitle>Support Options</DialogTitle>
-                 *     </DialogHeader>
-                 *     <div className="space-y-2">
-                 *       <Button onClick={openFAQs}>FAQs & Tutorials</Button>
-                 *       <Button onClick={openSupportTicket}>Open Support Ticket</Button>
-                 *       <Button onClick={openAIChat}>Chat with AI Assistant</Button>
-                 *     </div>
-                 *   </DialogContent>
-                 * </Dialog>
-                 */
-              }}
-            />
+            <Dialog>
+              <DialogTrigger asChild>
+                <div>
+                  <ProfileOption 
+                    icon={<HelpCircle className="h-5 w-5" />}
+                    label="Support"
+                  />
+                </div>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Support Options</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <Button 
+                    variant="outline" 
+                    className="w-full flex justify-start items-center gap-3"
+                    onClick={openFAQs}
+                  >
+                    <FileText className="h-5 w-5" />
+                    <div className="text-left">
+                      <p className="font-medium">FAQs & Tutorials</p>
+                      <p className="text-xs text-muted-foreground">Browse the knowledge base</p>
+                    </div>
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="w-full flex justify-start items-center gap-3"
+                    onClick={openSupportTicket}
+                  >
+                    <LifeBuoy className="h-5 w-5" />
+                    <div className="text-left">
+                      <p className="font-medium">Open Support Ticket</p>
+                      <p className="text-xs text-muted-foreground">Get help from our team</p>
+                    </div>
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="w-full flex justify-start items-center gap-3"
+                    onClick={openAIChat}
+                  >
+                    <MessageCircle className="h-5 w-5" />
+                    <div className="text-left">
+                      <p className="font-medium">Chat with AI Assistant</p>
+                      <p className="text-xs text-muted-foreground">Get instant answers</p>
+                    </div>
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
             
             {/* Edit Profile */}
             <Dialog open={showProfileDialog} onOpenChange={setShowProfileDialog}>
