@@ -59,7 +59,9 @@ const Carousel = React.forwardRef<
       {
         ...opts,
         axis: orientation === "horizontal" ? "x" : "y",
-        dragFree: true,
+        // Changed to false for snap behavior
+        dragFree: false,
+        containScroll: "trimSnaps",
       },
       plugins
     )

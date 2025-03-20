@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
@@ -97,7 +98,7 @@ const FeatureCarousel = () => {
   return (
     <div className="mb-6">
       <Card className="rounded-xl overflow-hidden h-[180px]">
-        <Carousel className="w-full h-full">
+        <Carousel className="w-full h-full" opts={{ align: "center" }}>
           <CarouselContent>
             {features.map((feature) => (
               <CarouselItem key={feature.id} className="h-full">
@@ -120,6 +121,7 @@ const FeatureCarousel = () => {
         </Carousel>
       </Card>
 
+      {/* Dialog used fixed positioning to ensure it doesn't interfere with AIChat */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>

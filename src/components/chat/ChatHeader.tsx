@@ -19,6 +19,9 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
       <div className="flex items-center gap-2">
         <MessageCircle className="h-4 w-4 text-primary" />
         <h3 className="font-semibold text-sm">Alfred AI</h3>
+        {isMinimized && (
+          <span className="text-xs text-muted-foreground">Available to help</span>
+        )}
       </div>
       <div className="flex gap-1">
         <Button variant="ghost" size="icon" onClick={() => setIsMinimized(!isMinimized)} className="h-7 w-7 p-1 hover:bg-primary/10">
