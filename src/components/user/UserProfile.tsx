@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { 
   Sheet, 
@@ -111,7 +110,6 @@ const themeColors = [
   { name: "Light Green", color: "#22c55e" },
   { name: "Pink", color: "#ec4899" },
   { name: "White", color: "#ffffff" },
-  { name: "Transparent (Black)", color: "#000000" },
 ];
 
 export const UserProfile: React.FC = () => {
@@ -215,6 +213,13 @@ export const UserProfile: React.FC = () => {
       document.documentElement.style.setProperty('--primary', hslColor);
       document.documentElement.style.setProperty('--accent', hslColor);
       document.documentElement.style.setProperty('--ring', hslColor);
+      
+      // Add special handling for white theme to improve button text readability
+      if (userData.customThemeColor === "#ffffff") {
+        document.documentElement.classList.add("white-theme");
+      } else {
+        document.documentElement.classList.remove("white-theme");
+      }
       
       console.log("Applied custom theme color:", userData.customThemeColor, "as HSL:", hslColor);
     }

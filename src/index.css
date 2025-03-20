@@ -53,4 +53,14 @@
   .hover-glass {
     @apply transition-all duration-300 hover:bg-opacity-20;
   }
+  
+  /* Add special styling for buttons when using white theme */
+  .white-theme button:hover,
+  .white-theme [role="button"]:hover {
+    @apply text-black;
+  }
+  
+  .white-theme .btn-primary:hover {
+    color: black !important;
+  }
 }
