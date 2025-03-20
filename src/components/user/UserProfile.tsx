@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { 
   Sheet, 
@@ -75,7 +76,7 @@ export type UserData = {
 
 const defaultUserData: UserData = {
   name: "Trader",
-  emoji: "🐳",
+  emoji: "🦈",
   theme: "system",
   proBulder: false,
   useBiometrics: false,
@@ -86,7 +87,7 @@ const defaultUserData: UserData = {
   customThemeColor: "#9b87f5", // Default primary purple
   enableAnimations: true,
   visibility: {
-    profile: true;
+    profile: true,
     activity: false,
   },
   bio: "",
