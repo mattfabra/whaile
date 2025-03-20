@@ -54,18 +54,19 @@ const Index = () => {
     <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="px-4 py-3">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold">🐳 WhAiLe</h1>
+          <div className="flex flex-col items-center mb-2">
+            <div className="flex items-center justify-between w-full mb-3">
+              <div className="w-10"></div> {/* Spacer for alignment */}
+              <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
+              <UserProfile />
             </div>
-            <UserProfile />
+            <p className="text-sm text-muted-foreground text-center mb-3">Your AI-Powered Crypto Wallet</p>
           </div>
-          <p className="text-sm text-muted-foreground text-center mb-3">Your AI-Powered Crypto Wallet</p>
           <div className="flex justify-center items-center gap-2">
             <Button 
               onClick={() => navigate('/education')}
               variant="outline"
-              className="gap-1"
+              className="gap-1 px-2"
               size="sm"
             >
               <GraduationCap className="h-4 w-4" />
@@ -74,7 +75,7 @@ const Index = () => {
             <Button 
               onClick={() => navigate('/community')}
               variant="outline"
-              className="gap-1"
+              className="gap-1 px-2"
               size="sm"
             >
               <Users className="h-4 w-4" />
@@ -83,7 +84,7 @@ const Index = () => {
             <Button 
               onClick={() => navigate('/deposit')}
               variant="outline"
-              className="gap-1"
+              className="gap-1 px-2"
               size="sm"
             >
               <Wallet className="h-4 w-4" />
