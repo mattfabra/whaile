@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Wallet, ArrowDownFromLine, ArrowUpFromLine, CreditCard, ArrowRightFromLine, Copy, RefreshCw, QrCode, ChevronDown, AlertTriangle, LogOut, Loader2 } from "lucide-react";
@@ -196,35 +195,12 @@ const DepositPage = () => {
     }
   };
 
-  const handleWithdraw = (method: string) => {
-    switch (method) {
-      case "partner":
-        toast({
-          title: "Redirecionando para processamento",
-          description: "Você será redirecionado para o processador de saques."
-        });
-        window.open("https://www.moonpay.com/sell", "_blank");
-        break;
-      case "p2p":
-        toast({
-          title: "Mercado P2P",
-          description: "Redirecionando para o mercado P2P."
-        });
-        window.open("https://p2p.binance.com/", "_blank");
-        break;
-      case "card":
-        toast({
-          title: "Cartão de débito cripto",
-          description: "Esta funcionalidade será implementada em breve."
-        });
-        break;
-      default:
-        toast({
-          title: "Método não suportado",
-          description: "Este método de saque ainda não é suportado.",
-          variant: "destructive"
-        });
-    }
+  const handleWithdraw = () => {
+    toast({
+      title: "Redirecionando para Ramp",
+      description: "Você será redirecionado para o processador de saques Ramp."
+    });
+    window.open("https://ramp.network/sell", "_blank");
   };
 
   const selectedNetworkInfo = networkOptions.find(network => network.id === selectedNetwork);
@@ -694,67 +670,28 @@ const DepositPage = () => {
                   <h2 className="text-xl font-medium mb-6">Sacar</h2>
                   
                   <div className="w-full max-w-md space-y-4">
-                    <div className="grid grid-cols-1 gap-4">
-                      <Button 
-                        variant="outline" 
-                        className="flex items-center justify-between p-4 h-auto transition-all duration-300 hover:scale-102"
-                        onClick={() => handleWithdraw("partner")}
-                      >
-                        <div className="flex items-center">
-                          <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center mr-3">
-                            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M3 6H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                              <path d="M19 6V20C19 21.1046 18.1046 22 17 22H7C5.89543 22 5 21.1046 5 20V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                              <path d="M8 6V4C8 2.89543 8.89543 2 10 2H14C15.1046 2 16 2.89543 16 4V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                              <path d="M10 11V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                              <path d="M14 11V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                            </svg>
-                          </div>
-                          <div className="text-left">
-                            <div className="font-medium">Venda via Parceiro</div>
-                            <div className="text-xs text-muted-foreground">MoonPay, Ramp, etc.</div>
-                          </div>
+                    <Button 
+                      variant="outline" 
+                      className="flex items-center justify-between p-4 h-auto w-full transition-all duration-300 hover:scale-102"
+                      onClick={handleWithdraw}
+                    >
+                      <div className="flex items-center">
+                        <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center mr-3">
+                          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M3 6H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                            <path d="M19 6V20C19 21.1046 18.1046 22 17 22H7C5.89543 22 5 21.1046 5 20V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                            <path d="M8 6V4C8 2.89543 8.89543 2 10 2H14C15.1046 2 16 2.89543 16 4V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                            <path d="M10 11V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                            <path d="M14 11V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
                         </div>
-                        <div className="text-xs text-muted-foreground">1-2 dias</div>
-                      </Button>
-                      
-                      <Button 
-                        variant="outline" 
-                        className="flex items-center justify-between p-4 h-auto transition-all duration-300 hover:scale-102"
-                        onClick={() => handleWithdraw("p2p")}
-                      >
-                        <div className="flex items-center">
-                          <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center mr-3">
-                            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M16 7C16 9.20914 14.2091 11 12 11C9.79086 11 8 9.20914 8 7C8 4.79086 9.79086 3 12 3C14.2091 3 16 4.79086 16 7Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                              <path d="M12 14C8.13401 14 5 17.134 5 21H19C19 17.134 15.866 14 12 14Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                            </svg>
-                          </div>
-                          <div className="text-left">
-                            <div className="font-medium">P2P Trading</div>
-                            <div className="text-xs text-muted-foreground">Venda para outros usuários</div>
-                          </div>
+                        <div className="text-left">
+                          <div className="font-medium">Venda via Ramp</div>
+                          <div className="text-xs text-muted-foreground">Conversão de cripto para moeda fiduciária</div>
                         </div>
-                        <div className="text-xs text-muted-foreground">Variável</div>
-                      </Button>
-                      
-                      <Button 
-                        variant="outline" 
-                        className="flex items-center justify-between p-4 h-auto transition-all duration-300 hover:scale-102"
-                        onClick={() => handleWithdraw("card")}
-                      >
-                        <div className="flex items-center">
-                          <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center mr-3">
-                            <CreditCard className="h-5 w-5" />
-                          </div>
-                          <div className="text-left">
-                            <div className="font-medium">Cartão de Débito Cripto</div>
-                            <div className="text-xs text-muted-foreground">Gaste suas criptomoedas diretamente</div>
-                          </div>
-                        </div>
-                        <div className="text-xs text-muted-foreground">Instantâneo</div>
-                      </Button>
-                    </div>
+                      </div>
+                      <div className="text-xs text-muted-foreground">1-2 dias</div>
+                    </Button>
                     
                     <div className="bg-muted/30 p-4 rounded-lg">
                       <h3 className="text-sm font-medium mb-2">Taxas de conversão</h3>
