@@ -28,8 +28,27 @@ const applyThemeFromStorage = () => {
       // Apply theme
       if (userData.theme === "light") {
         document.documentElement.classList.remove("dark");
+        // Reset custom theme colors
+        document.documentElement.style.removeProperty('--primary');
+        document.documentElement.style.removeProperty('--accent');
+        document.documentElement.style.removeProperty('--ring');
       } else if (userData.theme === "dark") {
         document.documentElement.classList.add("dark");
+        // Reset custom theme colors
+        document.documentElement.style.removeProperty('--primary');
+        document.documentElement.style.removeProperty('--accent');
+        document.documentElement.style.removeProperty('--ring');
+      } else if (userData.theme === "system") {
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (prefersDark) {
+          document.documentElement.classList.add("dark");
+        } else {
+          document.documentElement.classList.remove("dark");
+        }
+        // Reset custom theme colors
+        document.documentElement.style.removeProperty('--primary');
+        document.documentElement.style.removeProperty('--accent');
+        document.documentElement.style.removeProperty('--ring');
       } else if (userData.theme === "custom") {
         // Apply custom color theme
         document.documentElement.style.setProperty('--primary', userData.customThemeColor);

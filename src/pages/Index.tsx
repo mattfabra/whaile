@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,31 @@ import { UserProfile } from "@/components/user/UserProfile";
 
 // Bento card component with expand/collapse functionality
 const BentoCard = ({ title, children, icon, defaultExpanded = false, isMain = false }) => {
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  // Load user data to check if in PRO mode
+  const loadUserData = () => {
+    try {
+      const savedData = localStorage.getItem('whAileUserData');
+      if (savedData) {
+        return JSON.parse(savedData);
+      }
+    } catch (error) {
+      console.error("Error loading user data:", error);
+    }
+    return null;
+  };
+  
+  const userData = loadUserData();
+  const isProMode = userData?.proBulder || false;
+  
+  // If user is in PRO mode, ensure all cards are expanded by default
+  const [expanded, setExpanded] = useState(isProMode || defaultExpanded);
+
+  // Update expanded state when PRO mode changes
+  useEffect(() => {
+    if (isProMode) {
+      setExpanded(true);
+    }
+  }, [isProMode]);
   
   return (
     <Card className={`mb-4 overflow-hidden transition-all duration-300 ${isMain ? 'border-primary/50' : ''}`}>

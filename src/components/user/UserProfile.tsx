@@ -74,7 +74,7 @@ export type UserData = {
 const defaultUserData: UserData = {
   name: "Trader",
   emoji: "🐳",
-  theme: "dark",
+  theme: "system",
   proBulder: false,
   useBiometrics: false,
   usePin: false,
@@ -143,6 +143,17 @@ export const UserProfile: React.FC = () => {
       document.documentElement.style.removeProperty('--primary');
       document.documentElement.style.removeProperty('--accent');
       document.documentElement.style.removeProperty('--ring');
+    } else if (userData.theme === "system") {
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (prefersDark) {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+      // Reset custom theme colors
+      document.documentElement.style.removeProperty('--primary');
+      document.documentElement.style.removeProperty('--accent');
+      document.documentElement.style.removeProperty('--ring');
     } else if (userData.theme === "custom") {
       // Apply custom theme color
       document.documentElement.style.setProperty('--primary', userData.customThemeColor);
@@ -189,6 +200,11 @@ export const UserProfile: React.FC = () => {
       document.documentElement.style.removeProperty('--primary');
       document.documentElement.style.removeProperty('--accent');
       document.documentElement.style.removeProperty('--ring');
+    } else if (theme === "custom") {
+      // Apply custom theme color - make sure it overrides any previous theme
+      document.documentElement.style.setProperty('--primary', userData.customThemeColor);
+      document.documentElement.style.setProperty('--accent', userData.customThemeColor);
+      document.documentElement.style.setProperty('--ring', userData.customThemeColor);
     }
   };
 
@@ -578,23 +594,7 @@ export const UserProfile: React.FC = () => {
                 </DialogHeader>
                 
                 <div className="space-y-4 py-4">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button 
-                      variant={userData.theme === "light" ? "default" : "outline"}
-                      className="flex flex-col h-auto p-4 gap-2"
-                      onClick={() => handleThemeChange("light")}
-                    >
-                      <Sun className="h-5 w-5" />
-                      <span>Light Mode</span>
-                    </Button>
-                    <Button 
-                      variant={userData.theme === "dark" ? "default" : "outline"}
-                      className="flex flex-col h-auto p-4 gap-2"
-                      onClick={() => handleThemeChange("dark")}
-                    >
-                      <Moon className="h-5 w-5" />
-                      <span>Dark Mode</span>
-                    </Button>
+                  <div className="grid grid-cols-1 gap-2">
                     <Button 
                       variant={userData.theme === "system" ? "default" : "outline"}
                       className="flex flex-col h-auto p-4 gap-2"
@@ -602,44 +602,6 @@ export const UserProfile: React.FC = () => {
                     >
                       <Settings className="h-5 w-5" />
                       <span>System Default</span>
-                    </Button>
-                    <Button 
-                      variant={userData.theme === "custom" ? "default" : "outline"}
-                      className="flex flex-col h-auto p-4 gap-2"
-                      onClick={() => handleThemeChange("custom")}
-                    >
-                      <div className="h-5 w-5 rounded-full" style={{backgroundColor: userData.customThemeColor}}></div>
-                      <span>Custom</span>
-                    </Button>
-                  </div>
-                  
-                  <div className="pt-2">
-                    <p className="text-sm font-medium mb-2">Accent Color</p>
-                    <div className="grid grid-cols-6 gap-2">
-                      {["#9b87f5", "#f97316", "#0ea5e9", "#d946ef", "#8b5cf6", "#22c55e"].map(color => (
-                        <button
-                          key={color}
-                          className={`h-8 w-8 rounded-full hover:scale-110 transition-transform ${
-                            userData.customThemeColor === color ? 'ring-2 ring-offset-2 ring-ring' : ''
-                          }`}
-                          style={{ backgroundColor: color }}
-                          onClick={() => handleColorChange(color)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  
-                  <div className="flex justify-between items-center pt-4 border-t">
-                    <div>
-                      <p className="font-medium">UI Animations</p>
-                      <p className="text-sm text-muted-foreground">Enable smooth transitions</p>
-                    </div>
-                    <Button 
-                      variant={userData.enableAnimations ? "default" : "outline"}
-                      size="sm"
-                      onClick={handleAnimationsToggle}
-                    >
-                      {userData.enableAnimations ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
                     </Button>
                   </div>
                 </div>
