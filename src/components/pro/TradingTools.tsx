@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { 
   LineChart, Line, BarChart, Bar, 
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, 
-  ResponsiveContainer
+  ResponsiveContainer, ReferenceLine
 } from "recharts";
 import { AreaChart, Area } from "recharts";
 import { Scale, ArrowUpDown, DollarSign, TrendingUp, ArrowLeftRight } from "lucide-react";
@@ -62,7 +62,12 @@ export const TradingTools = () => {
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="date" />
               <YAxis domain={[0.5, 2]} />
-              <Tooltip formatter={(value) => value.toFixed(2)} />
+              <Tooltip 
+                formatter={(value) => {
+                  // Handle type safely - ensure value is a number before using toFixed
+                  return typeof value === 'number' ? value.toFixed(2) : value;
+                }} 
+              />
               <Line 
                 type="monotone" 
                 dataKey="ratio" 
@@ -140,10 +145,14 @@ export const TradingTools = () => {
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="date" />
               <YAxis 
-                tickFormatter={(value) => `${(value * 100).toFixed(2)}%`}
+                tickFormatter={(value) => {
+                  return typeof value === 'number' ? `${(value * 100).toFixed(2)}%` : value;
+                }}
               />
               <Tooltip 
-                formatter={(value) => `${(value * 100).toFixed(3)}%`}
+                formatter={(value) => {
+                  return typeof value === 'number' ? `${(value * 100).toFixed(3)}%` : value;
+                }}
               />
               <Bar 
                 dataKey="rate" 
@@ -232,7 +241,9 @@ export const TradingTools = () => {
               tickFormatter={(value) => `$${value}`}
             />
             <Tooltip 
-              formatter={(value, name) => [`$${value}M`, 'Liquidez']}
+              formatter={(value) => {
+                return [`$${value}M`, 'Liquidez'];
+              }}
               labelFormatter={(value) => `Preço: $${value}`}
             />
             <Bar 
