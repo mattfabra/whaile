@@ -40,6 +40,8 @@ import {
   X,
   MessageCircle,
   FileText,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { useToast } from "@/hooks/use-toast";
@@ -101,12 +103,26 @@ const defaultUserData: UserData = {
 // Available emojis for profile selection
 const availableEmojis = ["🐳", "🦊", "🐙", "🦁", "🐯", "🐼", "🐻", "🦄", "🦍", "🐺", "🦈", "🦧", "🦚"];
 
+// Available theme colors with names
+const themeColors = [
+  { name: "Lavender", color: "#9b87f5" },
+  { name: "Orange", color: "#f97316" },
+  { name: "Light Green", color: "#22c55e" },
+  { name: "Pink", color: "#ec4899" },
+  { name: "White", color: "#ffffff" },
+  { name: "Transparent (Black)", color: "#000000" },
+];
+
 export const UserProfile: React.FC = () => {
   // Load user data from localStorage on component mount
   const loadUserData = (): UserData => {
-    const savedData = localStorage.getItem('whAileUserData');
-    if (savedData) {
-      return JSON.parse(savedData);
+    try {
+      const savedData = localStorage.getItem('whAileUserData');
+      if (savedData) {
+        return JSON.parse(savedData);
+      }
+    } catch (error) {
+      console.error("Error loading user data:", error);
     }
     return defaultUserData;
   };
@@ -232,7 +248,7 @@ export const UserProfile: React.FC = () => {
     });
     
     // Apply animation changes immediately
-    if (!userData.enableAnimations) {
+    if (userData.enableAnimations) {
       document.documentElement.classList.add("reduce-motion");
     } else {
       document.documentElement.classList.remove("reduce-motion");
@@ -300,6 +316,21 @@ export const UserProfile: React.FC = () => {
     toast({
       title: "Address Removed",
       description: "Trusted address has been removed",
+    });
+  };
+
+  const handleVisibilityToggle = (type: 'profile' | 'activity') => {
+    setUserData(prev => ({
+      ...prev,
+      visibility: {
+        ...prev.visibility,
+        [type]: !prev.visibility[type]
+      }
+    }));
+    
+    toast({
+      title: `${type === 'profile' ? 'Profile' : 'Activity'} Visibility Updated`,
+      description: `Your ${type} is now ${userData.visibility[type] ? 'hidden' : 'visible'} to the community`,
     });
   };
 
@@ -603,6 +634,37 @@ export const UserProfile: React.FC = () => {
                       <Settings className="h-5 w-5" />
                       <span>System Default</span>
                     </Button>
+                    
+                    <div className="pt-4 border-t mt-2">
+                      <h3 className="text-sm font-medium mb-3">Custom Colors</h3>
+                      <div className="grid grid-cols-3 gap-2">
+                        {themeColors.map((themeColor) => (
+                          <button
+                            key={themeColor.name}
+                            onClick={() => handleColorChange(themeColor.color)}
+                            className={`h-20 rounded-md flex flex-col items-center justify-center gap-1 border-2 transition-all ${
+                              userData.customThemeColor === themeColor.color && userData.theme === 'custom'
+                                ? 'border-primary'
+                                : 'border-transparent hover:border-primary/50'
+                            }`}
+                            style={{ 
+                              backgroundColor: themeColor.color === '#000000' ? 'rgba(0,0,0,0.8)' : themeColor.color,
+                              color: ['#ffffff', '#000000'].includes(themeColor.color) ? 
+                                (themeColor.color === '#ffffff' ? '#000000' : '#ffffff') : 
+                                undefined
+                            }}
+                          >
+                            <span className="text-xs font-medium" style={{ 
+                              color: ['#ffffff', '#000000'].includes(themeColor.color) ? 
+                                (themeColor.color === '#ffffff' ? '#000000' : '#ffffff') : 
+                                undefined
+                            }}>
+                              {themeColor.name}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </DialogContent>
@@ -614,14 +676,31 @@ export const UserProfile: React.FC = () => {
               label="Support"
               onClick={() => {
                 toast({
-                  title: "Support",
+                  title: "Support Options",
                   description: "Choose the support option you need",
                 });
                 
-                // Show support options
-                setTimeout(() => {
-                  openFAQs();
-                }, 500);
+                // Show support dialog with options
+                Dialog.toString();
+                
+                // For this demo, just trigger the FAQs
+                openFAQs();
+                
+                // In a real implementation, you'd show a dialog with all support options
+                /**
+                 * <Dialog>
+                 *   <DialogContent>
+                 *     <DialogHeader>
+                 *       <DialogTitle>Support Options</DialogTitle>
+                 *     </DialogHeader>
+                 *     <div className="space-y-2">
+                 *       <Button onClick={openFAQs}>FAQs & Tutorials</Button>
+                 *       <Button onClick={openSupportTicket}>Open Support Ticket</Button>
+                 *       <Button onClick={openAIChat}>Chat with AI Assistant</Button>
+                 *     </div>
+                 *   </DialogContent>
+                 * </Dialog>
+                 */
               }}
             />
             
@@ -696,6 +775,57 @@ export const UserProfile: React.FC = () => {
                       </div>
                     )}
                   </div>
+                  
+                  <div className="pt-4 border-t">
+                    <p className="text-sm font-medium mb-2">Profile Visibility</p>
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <div className="flex gap-2">
+                          <div className="flex-shrink-0">
+                            {userData.visibility.profile ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+                          </div>
+                          <div>
+                            <p className="font-medium">Show Profile</p>
+                            <p className="text-xs text-muted-foreground">
+                              {userData.visibility.profile ? 
+                                "Your profile is visible to others" : 
+                                "Your profile is hidden from others"}
+                            </p>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => handleVisibilityToggle('profile')}
+                        >
+                          {userData.visibility.profile ? "Hide" : "Show"}
+                        </Button>
+                      </div>
+                      
+                      <div className="flex justify-between items-center">
+                        <div className="flex gap-2">
+                          <div className="flex-shrink-0">
+                            {userData.visibility.activity ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+                          </div>
+                          <div>
+                            <p className="font-medium">Show Activity</p>
+                            <p className="text-xs text-muted-foreground">
+                              {userData.visibility.activity ? 
+                                "Your activity is visible to others" : 
+                                "Your activity is hidden from others"}
+                            </p>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => handleVisibilityToggle('activity')}
+                        >
+                          {userData.visibility.activity ? "Hide" : "Show"}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </DialogContent>
             </Dialog>
@@ -720,7 +850,7 @@ export const UserProfile: React.FC = () => {
                 
                 <div className="space-y-4 py-4">
                   <div className="flex items-center gap-4">
-                    <Activity className="h-16 w-16 text-primary" />
+                    <div className="text-4xl">🦈</div>
                     <div>
                       <h3 className="text-lg font-semibold mb-1">
                         {userData.proBulder ? "Currently using PRO Mode" : "Upgrade to PRO Mode"}
