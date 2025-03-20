@@ -67,11 +67,20 @@
   /* Dialog mode for AI Chat */
   .dialog-mode {
     box-shadow: 0 0 15px rgba(0, 0, 255, 0.2);
+    pointer-events: auto !important;
   }
   
   /* Ensure dialog content leaves space for chat */
   [data-radix-dialog-content] {
-    max-height: calc(100vh - 300px);
-    margin-bottom: 270px;
+    max-height: calc(100vh - 240px) !important;
+    margin-bottom: 210px !important;
+    overflow-y: auto !important;
+  }
+  
+  /* Custom class for our dialog content */
+  .alfred-dialog-content {
+    height: auto !important;
+    max-height: 75vh !important;
+    overflow-y: auto !important;
   }
 }

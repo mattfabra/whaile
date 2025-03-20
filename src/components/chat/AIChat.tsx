@@ -34,7 +34,8 @@ export const AIChat: React.FC = () => {
   useEffect(() => {
     const checkForDialogs = () => {
       const dialogOverlay = document.querySelector('[data-radix-dialog-overlay]');
-      setIsDialogOpen(!!dialogOverlay);
+      const dialogContent = document.querySelector('[data-radix-dialog-content]');
+      setIsDialogOpen(!!dialogOverlay && !!dialogContent);
     };
     
     // Run on mount and setup a mutation observer
@@ -45,7 +46,7 @@ export const AIChat: React.FC = () => {
       childList: true, 
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-state']
+      attributeFilter: ['data-state', 'style', 'class']
     });
     
     return () => observer.disconnect();
@@ -59,23 +60,25 @@ export const AIChat: React.FC = () => {
 
   // Determine position and size based on dialog presence
   const getChatContainerStyle = (): CSSProperties => {
+    // Base styles for both modes
     const baseStyles: CSSProperties = {
-      maxHeight: isMinimized ? '50px' : isDialogOpen ? '250px' : '450px',
+      maxHeight: isMinimized ? '50px' : isDialogOpen ? '180px' : '450px',
       transition: 'all 0.3s ease-in-out',
+      zIndex: 50,
     };
     
     if (isDialogOpen) {
-      // When dialog is open, position the chat at the bottom without overlapping
+      // When dialog is open, position at the bottom of the dialog
       return {
         ...baseStyles,
         position: 'fixed',
-        bottom: '16px',
+        bottom: '20px',
         left: '50%',
         transform: 'translateX(-50%)',
-        width: 'calc(100% - 32px)',
-        maxWidth: '425px',
-        borderRadius: '0.5rem',
-        zIndex: 50,
+        width: 'calc(100% - 48px)',
+        maxWidth: '400px',
+        borderRadius: '0.75rem',
+        boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)'
       };
     }
     
@@ -88,9 +91,8 @@ export const AIChat: React.FC = () => {
       transform: 'translateX(-50%)',
       width: '100%',
       maxWidth: '36rem',
-      borderTopLeftRadius: '0.5rem',
-      borderTopRightRadius: '0.5rem',
-      zIndex: 50,
+      borderTopLeftRadius: '0.75rem',
+      borderTopRightRadius: '0.75rem',
     };
   };
 
