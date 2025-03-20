@@ -18,6 +18,8 @@ export const AIChat: React.FC = () => {
     inputValue,
     setInputValue,
     isLoading,
+    isDialogOpen,
+    isMobile,
     pendingAction,
     showConfirmDialog,
     setShowConfirmDialog,
@@ -27,56 +29,13 @@ export const AIChat: React.FC = () => {
     scrollAreaRef
   } = useAIChat();
   
-  // State to track if a dialog is open
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  // Track viewport width to determine if we should use side-by-side layout
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-  
-  // Check for dialog elements being visible
-  useEffect(() => {
-    const checkForDialogs = () => {
-      const dialogOverlay = document.querySelector('[data-radix-dialog-overlay]');
-      const dialogContent = document.querySelector('[data-radix-dialog-content]');
-      const isOpen = !!dialogOverlay && !!dialogContent;
-      setIsDialogOpen(isOpen);
-      
-      // Add or remove a class to the body to adjust dialog styling
-      if (isOpen) {
-        document.body.classList.add('dialog-open');
-      } else {
-        document.body.classList.remove('dialog-open');
-      }
-    };
-    
-    // Run on mount and setup a mutation observer
-    checkForDialogs();
-    
-    const observer = new MutationObserver(checkForDialogs);
-    observer.observe(document.body, { 
-      childList: true, 
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-state', 'style', 'class']
-    });
-    
-    // Also check for viewport size changes
-    const handleResize = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    
-    window.addEventListener('resize', handleResize);
-    
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);
-
-  // Track location changes and minimize chat
+  // Track location changes and minimize chat when not in a dialog
   const location = useLocation();
   useEffect(() => {
-    setIsMinimized(true);
-  }, [location.pathname, setIsMinimized]);
+    if (!isDialogOpen) {
+      setIsMinimized(true);
+    }
+  }, [location.pathname, setIsMinimized, isDialogOpen]);
 
   // Determine position and size based on dialog presence
   const getChatContainerStyle = (): CSSProperties => {
@@ -153,8 +112,8 @@ export const AIChat: React.FC = () => {
       >
         <ChatHeader isMinimized={isMinimized} setIsMinimized={setIsMinimized} setIsOpen={setIsOpen} />
 
-        {/* Chat contents (hidden when minimized) */}
-        {!isMinimized && (
+        {/* Chat contents (visible when not minimized OR when in dialog mode) */}
+        {(!isMinimized || isDialogOpen) && (
           <>
             <ChatMessages 
               messages={messages} 

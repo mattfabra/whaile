@@ -1,6 +1,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { ChatMessage } from "@/services/ai";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /**
  * Hook to manage the AI chat UI state
@@ -11,6 +12,8 @@ export const useAIChatState = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const isMobile = useIsMobile();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll on new messages
@@ -29,14 +32,17 @@ export const useAIChatState = () => {
       const dialogOverlay = document.querySelector('[data-radix-dialog-overlay]');
       const dialogContent = document.querySelector('[data-radix-dialog-content]');
       
-      if (dialogOverlay && dialogContent) {
-        // If a dialog is open, make sure chat is not minimized for better UX
+      const dialogIsOpen = !!dialogOverlay && !!dialogContent;
+      setIsDialogOpen(dialogIsOpen);
+      
+      if (dialogIsOpen) {
+        // If a dialog is open, automatically expand the chat to make it usable
         setIsMinimized(false);
       }
     };
     
     // Run the check periodically when the component is mounted
-    const intervalId = setInterval(checkForDialogsAndExpand, 500);
+    const intervalId = setInterval(checkForDialogsAndExpand, 300);
     
     return () => clearInterval(intervalId);
   }, []);
@@ -52,6 +58,8 @@ export const useAIChatState = () => {
     setInputValue,
     isLoading,
     setIsLoading,
+    isDialogOpen,
+    isMobile,
     scrollAreaRef
   };
 };

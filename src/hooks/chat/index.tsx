@@ -20,6 +20,8 @@ export const useAIChat = () => {
     setInputValue,
     isLoading,
     setIsLoading,
+    isDialogOpen,
+    isMobile,
     scrollAreaRef
   } = useAIChatState();
 
@@ -54,6 +56,8 @@ export const useAIChat = () => {
     inputValue,
     setInputValue,
     isLoading,
+    isDialogOpen,
+    isMobile,
     
     // Action state
     pendingAction,
