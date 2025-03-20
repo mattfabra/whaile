@@ -17,7 +17,7 @@ import {
   Copy,
   ChevronLeft
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link as RouterLink } from "react-router-dom";
 import { useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useWallet } from "@/contexts/WalletContext";
@@ -58,12 +58,16 @@ const DepositPage = () => {
     setActiveOnRamp(null);
   };
 
+  const handleGoBack = () => {
+    navigate("/");
+  };
+
   return (
     <div className="min-h-screen bg-background pb-8">
       <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
         <Button 
           variant="ghost" 
-          onClick={() => navigate(-1)} 
+          onClick={handleGoBack} 
           className="mb-4 px-2 h-8 md:h-10" 
           size={isMobile ? "sm" : "default"}
         >

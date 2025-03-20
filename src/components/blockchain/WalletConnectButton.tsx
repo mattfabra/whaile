@@ -23,7 +23,7 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
     return (
       <Button variant={variant} size={size} disabled className="gap-2">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Conectando...
+        Connecting...
       </Button>
     );
   }
@@ -40,7 +40,7 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
   return (
     <Button variant={variant} size={size} onClick={connect} className="gap-2">
       <Wallet className="h-4 w-4" />
-      Conectar Carteira
+      Connect Wallet
     </Button>
   );
 };
