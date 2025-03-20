@@ -56,23 +56,48 @@ export const AIChat: React.FC = () => {
     setIsMinimized(true);
   }, [location.pathname, setIsMinimized]);
 
-  // Determine max height based on dialog presence
-  const getMaxHeight = () => {
-    if (isMinimized) return '50px';
-    if (isDialogOpen) return '250px'; // Limited height when dialog is open
-    return '450px'; // Full height when no dialog
+  // Determine position and size based on dialog presence
+  const getChatContainerStyle = () => {
+    const baseStyles = {
+      maxHeight: isMinimized ? '50px' : isDialogOpen ? '250px' : '450px',
+      transition: 'all 0.3s ease-in-out',
+    };
+    
+    if (isDialogOpen) {
+      // When dialog is open, position the chat at the bottom without overlapping
+      return {
+        ...baseStyles,
+        position: 'fixed',
+        bottom: '16px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: 'calc(100% - 32px)',
+        maxWidth: '425px',
+        borderRadius: '0.5rem',
+        zIndex: 50,
+      };
+    }
+    
+    // Default positioning
+    return {
+      ...baseStyles,
+      position: 'fixed',
+      bottom: 0,
+      left: '50%',
+      transform: 'translateX(-50%)',
+      width: '100%',
+      maxWidth: '36rem',
+      borderTopLeftRadius: '0.5rem',
+      borderTopRightRadius: '0.5rem',
+      zIndex: 50,
+    };
   };
 
   return (
     <>
       <div 
-        style={{
-          maxHeight: getMaxHeight(),
-          bottom: isDialogOpen ? '16px' : '0' // Add some space at bottom when dialog is open
-        }} 
-        className={`fixed left-1/2 transform -translate-x-1/2 z-50 max-w-xl w-full mx-auto shadow-lg rounded-t-lg overflow-hidden bg-background border border-primary/20 transition-all duration-300 ease-in-out py-0 px-0 my-0 ${
-          isDialogOpen ? 'w-[calc(100%-32px)]' : 'w-full'
-        }`}
+        style={getChatContainerStyle()}
+        className="shadow-lg overflow-hidden bg-background border border-primary/20 py-0 px-0 my-0"
       >
         <ChatHeader isMinimized={isMinimized} setIsMinimized={setIsMinimized} setIsOpen={setIsOpen} />
 

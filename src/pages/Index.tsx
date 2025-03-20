@@ -86,8 +86,8 @@ const FeatureCarousel = () => {
       component: <QuickTrade /> 
     },
     { 
-      id: "buycrypto", 
-      title: "Buy Crypto 💸", 
+      id: "trendscrypto", 
+      title: "Trends Cryptos 💸", 
       description: "Purchase crypto with your preferred payment method",
       component: <BuyCrypto /> 
     },
