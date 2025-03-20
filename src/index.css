@@ -71,6 +71,11 @@
     z-index: 100 !important; /* Ensure it's above other content */
   }
   
+  /* Feature dialog mode for carousel items specifically */
+  .feature-dialog-mode {
+    max-height: 120px !important;
+  }
+  
   /* Custom positioning for dialog and AI Chat side by side */
   @media (min-width: 768px) {
     .dialog-mode-side {
@@ -81,6 +86,11 @@
       width: 320px !important;
       height: auto !important;
       max-height: 200px !important; /* Reduced height to not cover dialog content */
+    }
+    
+    /* Smaller height for feature dialogs */
+    .dialog-mode-side.feature-dialog-mode {
+      max-height: 120px !important;
     }
     
     /* Adjust dialog content to make space for side chat */
@@ -113,6 +123,11 @@
     .dialog-mode {
       bottom: 10px !important;
       max-height: 150px !important; /* Reduced height on mobile when dialog is open */
+    }
+    
+    /* Even smaller when it's a feature dialog */
+    .dialog-mode.feature-dialog-mode {
+      max-height: 120px !important;
     }
   }
   

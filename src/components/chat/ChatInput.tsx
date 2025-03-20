@@ -11,6 +11,7 @@ interface ChatInputProps {
   handleSendMessage: () => void;
   handleKeyPress: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   isLoading: boolean;
+  isCompact?: boolean;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -18,7 +19,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   setInputValue,
   handleSendMessage,
   handleKeyPress,
-  isLoading
+  isLoading,
+  isCompact = false
 }) => {
   const onSendMessage = () => {
     if (!inputValue.trim()) return;
@@ -36,31 +38,33 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   return (
-    <div className="p-2 border-t bg-background/90 backdrop-blur-sm">
+    <div className={`p-2 border-t bg-background/90 backdrop-blur-sm ${isCompact ? 'py-1' : ''}`}>
       <div className="flex space-x-2">
         <Input
           placeholder="Ask Alfred anything..."
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={onKeyDown}
-          className="flex-1 shadow-sm h-8 text-xs"
+          className={`flex-1 shadow-sm ${isCompact ? 'h-7 text-[10px]' : 'h-8 text-xs'}`}
           autoFocus
         />
         <Button
           size="sm"
           onClick={onSendMessage}
           disabled={isLoading || !inputValue.trim()}
-          className="shadow-sm h-8 px-2"
+          className={`shadow-sm px-2 ${isCompact ? 'h-7' : 'h-8'}`}
         >
-          <Send className="h-3 w-3" />
+          <Send className={isCompact ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
         </Button>
       </div>
-      <div className="mt-1 text-xs text-muted-foreground flex items-center">
-        <Badge variant="outline" className="text-[10px] mr-1 h-4">
-          Alfred
-        </Badge>
-        <span className="text-[10px]">Use: buy, sell, stake, lend, borrow, withdraw, repay</span>
-      </div>
+      {!isCompact && (
+        <div className="mt-1 text-xs text-muted-foreground flex items-center">
+          <Badge variant="outline" className="text-[10px] mr-1 h-4">
+            Alfred
+          </Badge>
+          <span className="text-[10px]">Use: buy, sell, stake, lend, borrow, withdraw, repay</span>
+        </div>
+      )}
     </div>
   );
 };

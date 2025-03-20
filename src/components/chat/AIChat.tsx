@@ -19,6 +19,7 @@ export const AIChat: React.FC = () => {
     setInputValue,
     isLoading,
     isDialogOpen,
+    isFeatureDialogOpen,
     isMobile,
     pendingAction,
     showConfirmDialog,
@@ -41,7 +42,7 @@ export const AIChat: React.FC = () => {
   const getChatContainerStyle = (): CSSProperties => {
     // Base styles for both modes
     const baseStyles: CSSProperties = {
-      maxHeight: isMinimized ? '50px' : isDialogOpen && isMobile ? '150px' : '350px',
+      maxHeight: isMinimized ? '50px' : isFeatureDialogOpen ? '120px' : '350px',
       transition: 'all 0.3s ease-in-out',
       zIndex: 50,
     };
@@ -59,7 +60,7 @@ export const AIChat: React.FC = () => {
           maxWidth: '400px',
           borderRadius: '0.75rem',
           boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)',
-          maxHeight: '150px' // Reduced height on mobile when dialog is open
+          maxHeight: isFeatureDialogOpen ? '120px' : '150px' // Smaller for feature dialogs
         };
       } else {
         // Desktop: position to the side with limited height
@@ -71,7 +72,7 @@ export const AIChat: React.FC = () => {
           width: '320px',
           borderRadius: '0.75rem',
           boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)',
-          maxHeight: '200px' // Reduced height on desktop when dialog is open
+          maxHeight: isFeatureDialogOpen ? '120px' : '200px' // Smaller for feature dialogs
         };
       }
     }
@@ -97,6 +98,10 @@ export const AIChat: React.FC = () => {
     if (isDialogOpen) {
       classes += ' dialog-mode';
       
+      if (isFeatureDialogOpen) {
+        classes += ' feature-dialog-mode';
+      }
+      
       // Add class for side positioning on desktop
       if (!isMobile) {
         classes += ' dialog-mode-side';
@@ -120,7 +125,8 @@ export const AIChat: React.FC = () => {
             <ChatMessages 
               messages={messages} 
               isLoading={isLoading} 
-              scrollAreaRef={scrollAreaRef} 
+              scrollAreaRef={scrollAreaRef}
+              isCompact={isFeatureDialogOpen}
             />
             <ChatInput 
               inputValue={inputValue} 
@@ -128,6 +134,7 @@ export const AIChat: React.FC = () => {
               handleSendMessage={handleSendMessage} 
               handleKeyPress={handleKeyPress} 
               isLoading={isLoading} 
+              isCompact={isFeatureDialogOpen}
             />
           </>
         )}

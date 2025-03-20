@@ -14,6 +14,7 @@ export const useAIChatState = () => {
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isFeatureDialogOpen, setIsFeatureDialogOpen] = useState(false);
   const isMobile = useIsMobile();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -41,8 +42,16 @@ export const useAIChatState = () => {
     const checkForDialogsAndExpand = () => {
       const dialogOverlay = document.querySelector('[data-radix-dialog-content]');
       const dialogContent = document.querySelector('[data-radix-dialog-content]');
-      
       const dialogIsOpen = !!dialogOverlay && !!dialogContent;
+      
+      // Check if it's specifically a feature dialog from carousel
+      const isFeatureDialog = dialogIsOpen && 
+        document.querySelector('[data-radix-dialog-title]')?.textContent?.includes('Quick Trade') ||
+        document.querySelector('[data-radix-dialog-title]')?.textContent?.includes('Crypto Trends') ||
+        document.querySelector('[data-radix-dialog-title]')?.textContent?.includes('Staking') ||
+        document.querySelector('[data-radix-dialog-title]')?.textContent?.includes('Lending') ||
+        document.querySelector('[data-radix-dialog-title]')?.textContent?.includes('Insurance') ||
+        document.querySelector('[data-radix-dialog-title]')?.textContent?.includes('Asset');
       
       if (dialogIsOpen !== isDialogOpen) {
         setIsDialogOpen(dialogIsOpen);
@@ -52,13 +61,18 @@ export const useAIChatState = () => {
           setIsMinimized(false);
         }
       }
+      
+      // Set feature dialog flag separately
+      if (isFeatureDialog !== isFeatureDialogOpen) {
+        setIsFeatureDialogOpen(isFeatureDialog);
+      }
     };
     
     // Run the check periodically when the component is mounted
     const intervalId = setInterval(checkForDialogsAndExpand, 300);
     
     return () => clearInterval(intervalId);
-  }, [isDialogOpen]);
+  }, [isDialogOpen, isFeatureDialogOpen]);
 
   return {
     isOpen,
@@ -72,6 +86,7 @@ export const useAIChatState = () => {
     isLoading,
     setIsLoading,
     isDialogOpen,
+    isFeatureDialogOpen,
     isMobile,
     scrollAreaRef
   };

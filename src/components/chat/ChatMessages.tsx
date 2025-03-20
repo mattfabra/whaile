@@ -9,12 +9,14 @@ interface ChatMessagesProps {
   messages: ChatMessage[];
   isLoading: boolean;
   scrollAreaRef: React.RefObject<HTMLDivElement>;
+  isCompact?: boolean;
 }
 
 export const ChatMessages: React.FC<ChatMessagesProps> = ({
   messages,
   isLoading,
-  scrollAreaRef
+  scrollAreaRef,
+  isCompact = false
 }) => {
   // Render message content with formatted text
   const renderMessageContent = (content: string, role: string) => {
@@ -56,8 +58,8 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
   };
   
   return (
-    <ScrollArea className="flex-1 h-[180px]" ref={scrollAreaRef}>
-      <div className="p-2 space-y-2">
+    <ScrollArea className={`flex-1 ${isCompact ? 'h-[60px]' : 'h-[180px]'}`} ref={scrollAreaRef}>
+      <div className={`p-2 space-y-2 ${isCompact ? 'py-1' : ''}`}>
         {/* Default greeting */}
         {messages.length === 0 && (
           <div className="bg-muted/30 p-2 rounded-lg">
@@ -76,11 +78,11 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             }`}
           >
             <div
-              className={`max-w-[85%] px-2 py-1.5 rounded-lg text-xs ${
+              className={`max-w-[85%] px-2 py-1 rounded-lg text-xs ${
                 message.role === "user"
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted/50 text-foreground"
-              }`}
+              } ${isCompact ? 'py-0.5 text-[10px]' : ''}`}
             >
               <div className="prose prose-xs max-w-none dark:prose-invert">
                 {renderMessageContent(message.content, message.role)}
@@ -93,9 +95,13 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         {isLoading && (
           <div className="flex items-start space-x-2">
             <div className="space-y-1.5 max-w-[75%]">
-              <Skeleton className="h-3 w-[200px]" />
-              <Skeleton className="h-3 w-[160px]" />
-              <Skeleton className="h-3 w-[130px]" />
+              <Skeleton className={`h-3 w-[200px] ${isCompact ? 'h-2 w-[100px]' : ''}`} />
+              {!isCompact && (
+                <>
+                  <Skeleton className="h-3 w-[160px]" />
+                  <Skeleton className="h-3 w-[130px]" />
+                </>
+              )}
             </div>
           </div>
         )}
