@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Wallet, ArrowDownFromLine, ArrowUpFromLine, CreditCard, ArrowRightFromLine, Copy, RefreshCw, QrCode, ChevronDown, AlertTriangle, LogOut, Loader2, ExternalLink } from "lucide-react";
+import { ArrowLeft, Wallet, ArrowDownFromLine, ArrowUpFromLine, CreditCard, ArrowRightFromLine, Copy, RefreshCw, QrCode, ChevronDown, AlertTriangle, LogOut, Loader2, ExternalLink, BadgePercent } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { useToast } from "@/hooks/use-toast";
@@ -8,6 +8,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
+import { Card, CardContent } from "@/components/ui/card";
 
 const DepositPage = () => {
   const navigate = useNavigate();
@@ -686,6 +687,35 @@ const DepositPage = () => {
                       </div>
                       <div className="text-xs text-muted-foreground">30 segundos</div>
                     </Button>
+                    
+                    <Card className="overflow-hidden border-0 shadow-sm">
+                      <CardContent className="p-4 bg-muted/30">
+                        <div className="flex items-center space-x-2 mb-3">
+                          <BadgePercent className="h-5 w-5 text-primary" />
+                          <h3 className="text-sm font-medium">Taxas de processamento</h3>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <div className="flex justify-between">
+                            <span className="text-sm">Taxa padrão</span>
+                            <span className="text-sm font-medium">1,5%</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-sm">Tempo de processamento</span>
+                            <span className="text-sm font-medium">30 segundos</span>
+                          </div>
+                        </div>
+                        
+                        <div className="mt-4 bg-primary/10 border border-primary/20 rounded-md p-3">
+                          <div className="flex items-start">
+                            <BadgePercent className="h-4 w-4 text-primary mr-2 flex-shrink-0 mt-0.5" />
+                            <p className="text-xs">
+                              <span className="font-medium">Oferta especial:</span> Novos usuários aproveitam 30 dias sem taxas de processamento!
+                            </p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
                   </div>
                   
                   <Button 
