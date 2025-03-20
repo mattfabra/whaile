@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Wallet, ArrowDownFromLine, ArrowUpFromLine, CreditCard, ArrowRightFromLine, Copy, RefreshCw, QrCode, ChevronDown, AlertTriangle, LogOut, Loader2 } from "lucide-react";
+import { ArrowLeft, Wallet, ArrowDownFromLine, ArrowUpFromLine, CreditCard, ArrowRightFromLine, Copy, RefreshCw, QrCode, ChevronDown, AlertTriangle, LogOut, Loader2, ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { useToast } from "@/hooks/use-toast";
@@ -677,20 +677,14 @@ const DepositPage = () => {
                     >
                       <div className="flex items-center">
                         <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center mr-3">
-                          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M3 6H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                            <path d="M19 6V20C19 21.1046 18.1046 22 17 22H7C5.89543 22 5 21.1046 5 20V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                            <path d="M8 6V4C8 2.89543 8.89543 2 10 2H14C15.1046 2 16 2.89543 16 4V6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                            <path d="M10 11V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                            <path d="M14 11V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
+                          <ExternalLink className="h-5 w-5" />
                         </div>
                         <div className="text-left">
-                          <div className="font-medium">Venda via Ramp</div>
+                          <div className="font-medium">Saque via Ramp</div>
                           <div className="text-xs text-muted-foreground">Conversão de cripto para moeda fiduciária</div>
                         </div>
                       </div>
-                      <div className="text-xs text-muted-foreground">1-2 dias</div>
+                      <div className="text-xs text-muted-foreground">30 segundos</div>
                     </Button>
                     
                     <div className="bg-muted/30 p-4 rounded-lg">
@@ -702,7 +696,7 @@ const DepositPage = () => {
                         </div>
                         <div className="flex justify-between">
                           <span className="text-sm">Tempo de processamento</span>
-                          <span className="text-sm font-medium">1-2 dias úteis</span>
+                          <span className="text-sm font-medium">30 segundos</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-sm">Valor mínimo</span>
