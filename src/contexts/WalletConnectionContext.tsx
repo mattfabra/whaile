@@ -66,7 +66,7 @@ export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> =
         toast({
           title: "Solicitação pendente",
           description: "Verifique sua carteira para aprovar a conexão.",
-          variant: "warning",
+          variant: "default", // Changed from "warning" to "default"
         });
       } else {
         toast({
