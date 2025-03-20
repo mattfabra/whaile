@@ -49,13 +49,29 @@ const BentoCard = ({ title, children, icon, defaultExpanded = false, isMain = fa
 
 const Index = () => {
   const navigate = useNavigate();
+  
+  // Get user data to check for PRO mode
+  const loadUserData = () => {
+    try {
+      const savedData = localStorage.getItem('whAileUserData');
+      if (savedData) {
+        return JSON.parse(savedData);
+      }
+    } catch (error) {
+      console.error("Error loading user data:", error);
+    }
+    return null;
+  };
+  
+  const userData = loadUserData();
+  const isProMode = userData?.proBulder || false;
 
   return (
     <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="px-4 py-3">
-          <div className="flex flex-col items-center mb-2">
-            <div className="flex items-center justify-between w-full mb-1">
+          <div className="flex flex-col items-center">
+            <div className="flex items-center justify-between w-full">
               <div className="w-10"></div> {/* Spacer for alignment */}
               <div className="flex flex-col items-center">
                 <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
@@ -112,6 +128,7 @@ const Index = () => {
           <BentoCard 
             title="Asset Distribution" 
             icon={<div className="h-5 w-5 flex items-center justify-center text-primary">📊</div>}
+            defaultExpanded={isProMode}
           >
             <AssetDistribution />
           </BentoCard>
@@ -120,6 +137,7 @@ const Index = () => {
           <BentoCard 
             title="My Portfolio" 
             icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💼</div>}
+            defaultExpanded={isProMode}
           >
             <PersonalPortfolio />
           </BentoCard>
@@ -128,6 +146,7 @@ const Index = () => {
           <BentoCard 
             title="Quick Trade" 
             icon={<div className="h-5 w-5 flex items-center justify-center text-primary">📈</div>}
+            defaultExpanded={isProMode}
           >
             <QuickTrade />
           </BentoCard>
@@ -136,6 +155,7 @@ const Index = () => {
           <BentoCard 
             title="Buy Crypto" 
             icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💰</div>}
+            defaultExpanded={isProMode}
           >
             <BuyCrypto />
           </BentoCard>
@@ -144,6 +164,7 @@ const Index = () => {
           <BentoCard 
             title="Staking" 
             icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🔒</div>}
+            defaultExpanded={isProMode}
           >
             <StakingCard />
           </BentoCard>
@@ -152,6 +173,7 @@ const Index = () => {
           <BentoCard 
             title="Lending" 
             icon={<div className="h-5 w-5 flex items-center justify-center text-primary">💸</div>}
+            defaultExpanded={isProMode}
           >
             <LendingCard />
           </BentoCard>
@@ -160,6 +182,7 @@ const Index = () => {
           <BentoCard 
             title="Insurance" 
             icon={<div className="h-5 w-5 flex items-center justify-center text-primary">🔰</div>}
+            defaultExpanded={isProMode}
           >
             <InsuranceOptions />
           </BentoCard>

@@ -15,17 +15,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { 
-  Tabs, 
-  TabsContent, 
-  TabsList, 
-  TabsTrigger 
-} from "@/components/ui/tabs";
-import { 
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -138,10 +131,30 @@ export const UserProfile: React.FC = () => {
     localStorage.setItem('whAileUserData', JSON.stringify(userData));
     
     // Apply theme color changes immediately
-    if (userData.theme === "custom") {
+    if (userData.theme === "light") {
+      document.documentElement.classList.remove("dark");
+      // Reset custom theme colors
+      document.documentElement.style.removeProperty('--primary');
+      document.documentElement.style.removeProperty('--accent');
+      document.documentElement.style.removeProperty('--ring');
+    } else if (userData.theme === "dark") {
+      document.documentElement.classList.add("dark");
+      // Reset custom theme colors
+      document.documentElement.style.removeProperty('--primary');
+      document.documentElement.style.removeProperty('--accent');
+      document.documentElement.style.removeProperty('--ring');
+    } else if (userData.theme === "custom") {
+      // Apply custom theme color
       document.documentElement.style.setProperty('--primary', userData.customThemeColor);
       document.documentElement.style.setProperty('--accent', userData.customThemeColor);
       document.documentElement.style.setProperty('--ring', userData.customThemeColor);
+    }
+    
+    // Apply animation settings
+    if (!userData.enableAnimations) {
+      document.documentElement.classList.add("reduce-motion");
+    } else {
+      document.documentElement.classList.remove("reduce-motion");
     }
   }, [userData]);
 
@@ -155,8 +168,16 @@ export const UserProfile: React.FC = () => {
     // Apply theme changes immediately
     if (theme === "light") {
       document.documentElement.classList.remove("dark");
+      // Reset custom theme colors
+      document.documentElement.style.removeProperty('--primary');
+      document.documentElement.style.removeProperty('--accent');
+      document.documentElement.style.removeProperty('--ring');
     } else if (theme === "dark") {
       document.documentElement.classList.add("dark");
+      // Reset custom theme colors
+      document.documentElement.style.removeProperty('--primary');
+      document.documentElement.style.removeProperty('--accent');
+      document.documentElement.style.removeProperty('--ring');
     } else if (theme === "system") {
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       if (prefersDark) {
@@ -164,17 +185,21 @@ export const UserProfile: React.FC = () => {
       } else {
         document.documentElement.classList.remove("dark");
       }
+      // Reset custom theme colors
+      document.documentElement.style.removeProperty('--primary');
+      document.documentElement.style.removeProperty('--accent');
+      document.documentElement.style.removeProperty('--ring');
     }
   };
 
   const handleColorChange = (color: string) => {
-    setUserData(prev => ({ ...prev, customThemeColor: color }));
+    setUserData(prev => ({ ...prev, customThemeColor: color, theme: "custom" }));
     toast({
       title: "Theme Color Updated",
       description: "Custom theme color applied",
     });
     
-    // Apply color change immediately
+    // Apply color change immediately - make sure it overrides any previous theme
     document.documentElement.style.setProperty('--primary', color);
     document.documentElement.style.setProperty('--accent', color);
     document.documentElement.style.setProperty('--ring', color);
@@ -299,6 +324,9 @@ export const UserProfile: React.FC = () => {
         ? "Switched to standard interface" 
         : "Advanced trading features unlocked",
     });
+    
+    // Refresh the page to apply PRO mode features to the dashboard
+    window.location.reload();
   };
 
   const openFAQs = () => {
@@ -428,466 +456,389 @@ export const UserProfile: React.FC = () => {
             </p>
           </div>
 
-          <Tabs defaultValue="profile" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="profile">Profile</TabsTrigger>
-              <TabsTrigger value="settings">Settings</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="profile" className="space-y-1 pt-2">
-              {/* Security and Authentication */}
-              <Dialog open={showSecurityDialog} onOpenChange={setShowSecurityDialog}>
-                <DialogTrigger asChild>
-                  <div>
-                    <ProfileOption 
-                      icon={<Lock className="h-5 w-5" />}
-                      label="Security"
-                    />
-                  </div>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Security & Authentication</DialogTitle>
-                    <DialogDescription>
-                      Configure your security preferences
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <div className="space-y-4 py-4">
-                    <div className="flex justify-between items-center">
-                      <div className="flex gap-3 items-center">
-                        <Fingerprint className="h-5 w-5 text-primary" />
-                        <div>
-                          <p className="font-medium">Biometric Authentication</p>
-                          <p className="text-sm text-muted-foreground">Use fingerprint or face recognition</p>
-                        </div>
-                      </div>
-                      <Button 
-                        variant={userData.useBiometrics ? "default" : "outline"}
-                        size="sm"
-                        onClick={handleBiometricsToggle}
-                      >
-                        {userData.useBiometrics ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                    
-                    <div className="flex justify-between items-center">
-                      <div className="flex gap-3 items-center">
-                        <Pin className="h-5 w-5 text-primary" />
-                        <div>
-                          <p className="font-medium">PIN Protection</p>
-                          <p className="text-sm text-muted-foreground">Secure access with a PIN code</p>
-                        </div>
-                      </div>
-                      <Button 
-                        variant={userData.usePin ? "default" : "outline"}
-                        size="sm"
-                        onClick={handlePinToggle}
-                      >
-                        {userData.usePin ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                    
-                    <div className="flex justify-between items-center">
-                      <div className="flex gap-3 items-center">
-                        <Key className="h-5 w-5 text-primary" />
-                        <div>
-                          <p className="font-medium">Two-Factor Authentication</p>
-                          <p className="text-sm text-muted-foreground">Add an extra layer of security</p>
-                        </div>
-                      </div>
-                      <Button 
-                        variant={userData.use2FA ? "default" : "outline"}
-                        size="sm"
-                        onClick={handleTwoFAToggle}
-                      >
-                        {userData.use2FA ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-                      </Button>
-                    </div>
-                    
-                    <div className="pt-2 border-t">
-                      <p className="font-medium mb-2">Trusted Addresses</p>
-                      <div className="space-y-2">
-                        {userData.trustedAddresses.map((address, idx) => (
-                          <div key={idx} className="flex justify-between items-center p-2 bg-background/50 rounded-md">
-                            <p className="text-sm truncate max-w-[200px]">{address}</p>
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              onClick={() => handleRemoveTrustedAddress(address)}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        ))}
-                        <div className="flex gap-2">
-                          <Input 
-                            placeholder="Enter wallet address" 
-                            value={newTrustedAddress}
-                            onChange={(e) => setNewTrustedAddress(e.target.value)}
-                          />
-                          <Button onClick={handleAddTrustedAddress}>Add</Button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-              
-              {/* Theme Customization */}
-              <Dialog open={showThemeDialog} onOpenChange={setShowThemeDialog}>
-                <DialogTrigger asChild>
-                  <div>
-                    <ProfileOption 
-                      icon={userData.theme === 'dark' ? 
-                        <Sun className="h-5 w-5" /> : 
-                        <Moon className="h-5 w-5" />
-                      }
-                      label="Theme Customization"
-                    />
-                  </div>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Theme Customization</DialogTitle>
-                    <DialogDescription>
-                      Personalize your app appearance
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <div className="space-y-4 py-4">
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button 
-                        variant={userData.theme === "light" ? "default" : "outline"}
-                        className="flex flex-col h-auto p-4 gap-2"
-                        onClick={() => handleThemeChange("light")}
-                      >
-                        <Sun className="h-5 w-5" />
-                        <span>Light Mode</span>
-                      </Button>
-                      <Button 
-                        variant={userData.theme === "dark" ? "default" : "outline"}
-                        className="flex flex-col h-auto p-4 gap-2"
-                        onClick={() => handleThemeChange("dark")}
-                      >
-                        <Moon className="h-5 w-5" />
-                        <span>Dark Mode</span>
-                      </Button>
-                      <Button 
-                        variant={userData.theme === "system" ? "default" : "outline"}
-                        className="flex flex-col h-auto p-4 gap-2"
-                        onClick={() => handleThemeChange("system")}
-                      >
-                        <Settings className="h-5 w-5" />
-                        <span>System Default</span>
-                      </Button>
-                      <Button 
-                        variant={userData.theme === "custom" ? "default" : "outline"}
-                        className="flex flex-col h-auto p-4 gap-2"
-                        onClick={() => handleThemeChange("custom")}
-                      >
-                        <div className="h-5 w-5 rounded-full" style={{backgroundColor: userData.customThemeColor}}></div>
-                        <span>Custom</span>
-                      </Button>
-                    </div>
-                    
-                    {userData.theme === "custom" && (
-                      <div className="pt-2">
-                        <p className="text-sm font-medium mb-2">Accent Color</p>
-                        <div className="grid grid-cols-6 gap-2">
-                          {["#9b87f5", "#f97316", "#0ea5e9", "#d946ef", "#8b5cf6", "#22c55e"].map(color => (
-                            <button
-                              key={color}
-                              className={`h-8 w-8 rounded-full hover:scale-110 transition-transform ${
-                                userData.customThemeColor === color ? 'ring-2 ring-offset-2 ring-ring' : ''
-                              }`}
-                              style={{ backgroundColor: color }}
-                              onClick={() => handleColorChange(color)}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    
-                    <div className="flex justify-between items-center pt-4 border-t">
+          <div className="space-y-1">
+            {/* Security and Authentication */}
+            <Dialog open={showSecurityDialog} onOpenChange={setShowSecurityDialog}>
+              <DialogTrigger asChild>
+                <div>
+                  <ProfileOption 
+                    icon={<Lock className="h-5 w-5" />}
+                    label="Security"
+                  />
+                </div>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Security & Authentication</DialogTitle>
+                  <DialogDescription>
+                    Configure your security preferences
+                  </DialogDescription>
+                </DialogHeader>
+                
+                <div className="space-y-4 py-4">
+                  <div className="flex justify-between items-center">
+                    <div className="flex gap-3 items-center">
+                      <Fingerprint className="h-5 w-5 text-primary" />
                       <div>
-                        <p className="font-medium">UI Animations</p>
-                        <p className="text-sm text-muted-foreground">Enable smooth transitions</p>
+                        <p className="font-medium">Biometric Authentication</p>
+                        <p className="text-sm text-muted-foreground">Use fingerprint or face recognition</p>
                       </div>
-                      <Button 
-                        variant={userData.enableAnimations ? "default" : "outline"}
-                        size="sm"
-                        onClick={handleAnimationsToggle}
-                      >
-                        {userData.enableAnimations ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-                      </Button>
                     </div>
+                    <Button 
+                      variant={userData.useBiometrics ? "default" : "outline"}
+                      size="sm"
+                      onClick={handleBiometricsToggle}
+                    >
+                      {userData.useBiometrics ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
+                    </Button>
                   </div>
-                </DialogContent>
-              </Dialog>
-              
-              {/* Support & Help */}
-              <ProfileOption 
-                icon={<HelpCircle className="h-5 w-5" />}
-                label="Support"
-                onClick={() => {
-                  toast({
-                    title: "Support",
-                    description: "Choose the support option you need",
-                  });
                   
-                  // Show support options
-                  setTimeout(() => {
-                    openFAQs();
-                  }, 500);
-                }}
-              />
-              
-              {/* Edit Profile */}
-              <Dialog open={showProfileDialog} onOpenChange={setShowProfileDialog}>
-                <DialogTrigger asChild>
-                  <div>
-                    <ProfileOption 
-                      icon={<Edit className="h-5 w-5" />}
-                      label="Edit Profile"
-                    />
+                  <div className="flex justify-between items-center">
+                    <div className="flex gap-3 items-center">
+                      <Pin className="h-5 w-5 text-primary" />
+                      <div>
+                        <p className="font-medium">PIN Protection</p>
+                        <p className="text-sm text-muted-foreground">Secure access with a PIN code</p>
+                      </div>
+                    </div>
+                    <Button 
+                      variant={userData.usePin ? "default" : "outline"}
+                      size="sm"
+                      onClick={handlePinToggle}
+                    >
+                      {userData.usePin ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
+                    </Button>
                   </div>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Edit Your Profile</DialogTitle>
-                    <DialogDescription>
-                      Customize how others see you in the community
-                    </DialogDescription>
-                  </DialogHeader>
                   
-                  <div className="space-y-4 py-4">
+                  <div className="flex justify-between items-center">
+                    <div className="flex gap-3 items-center">
+                      <Key className="h-5 w-5 text-primary" />
+                      <div>
+                        <p className="font-medium">Two-Factor Authentication</p>
+                        <p className="text-sm text-muted-foreground">Add an extra layer of security</p>
+                      </div>
+                    </div>
+                    <Button 
+                      variant={userData.use2FA ? "default" : "outline"}
+                      size="sm"
+                      onClick={handleTwoFAToggle}
+                    >
+                      {userData.use2FA ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                  
+                  <div className="pt-2 border-t">
+                    <p className="font-medium mb-2">Trusted Addresses</p>
                     <div className="space-y-2">
-                      <p className="text-sm font-medium">Display Name</p>
-                      <div className="flex gap-2">
-                        <Input 
-                          value={nameInput}
-                          onChange={(e) => setNameInput(e.target.value)}
-                          placeholder="Your name"
-                        />
-                        <Button onClick={handleNameSubmit}>Save</Button>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-2 pt-2">
-                      <p className="text-sm font-medium">Profile Avatar</p>
-                      <Button 
-                        variant="outline" 
-                        onClick={() => setShowEmojiPicker(true)}
-                        className="w-full flex gap-2"
-                      >
-                        <span className="text-xl">{userData.emoji}</span>
-                        <span>Change Avatar</span>
-                      </Button>
-                    </div>
-                    
-                    <div className="space-y-2 pt-2">
-                      <p className="text-sm font-medium">Bio</p>
-                      {editBio ? (
-                        <div className="flex flex-col gap-2">
-                          <Input 
-                            value={bioInput}
-                            onChange={(e) => setBioInput(e.target.value)}
-                            placeholder="Tell the community about yourself"
-                          />
-                          <Button onClick={handleBioSubmit}>Save Bio</Button>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col gap-2">
-                          <p className="text-sm bg-secondary/50 p-2 rounded min-h-[60px]">
-                            {userData.bio || "No bio yet. Add one to tell others about yourself!"}
-                          </p>
+                      {userData.trustedAddresses.map((address, idx) => (
+                        <div key={idx} className="flex justify-between items-center p-2 bg-background/50 rounded-md">
+                          <p className="text-sm truncate max-w-[200px]">{address}</p>
                           <Button 
-                            variant="outline" 
-                            onClick={() => {
-                              setBioInput(userData.bio);
-                              setEditBio(true);
-                            }}
+                            variant="ghost" 
+                            size="icon" 
+                            onClick={() => handleRemoveTrustedAddress(address)}
                           >
-                            {userData.bio ? "Edit Bio" : "Add Bio"}
+                            <X className="h-4 w-4" />
                           </Button>
                         </div>
-                      )}
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-              
-              {/* PRO Investor Mode */}
-              <Dialog open={showProModeDialog} onOpenChange={setShowProModeDialog}>
-                <DialogTrigger asChild>
-                  <div>
-                    <ProfileOption 
-                      icon={<TrendingUp className="h-5 w-5" />}
-                      label={userData.proBulder ? "Disable PRO Mode" : "Enable PRO Investor Mode"}
-                    />
-                  </div>
-                </DialogTrigger>
-                <DialogContent className="max-h-[80vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle>PRO Investor Mode</DialogTitle>
-                    <DialogDescription>
-                      Access advanced trading features and analytics
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <div className="space-y-4 py-4">
-                    <div className="flex items-center gap-4">
-                      <Activity className="h-16 w-16 text-primary" />
-                      <div>
-                        <h3 className="text-lg font-semibold mb-1">
-                          {userData.proBulder ? "Currently using PRO Mode" : "Upgrade to PRO Mode"}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                          {userData.proBulder 
-                            ? "You have access to advanced trading features" 
-                            : "Unlock detailed market analytics and advanced tools"}
-                        </p>
+                      ))}
+                      <div className="flex gap-2">
+                        <Input 
+                          placeholder="Enter wallet address" 
+                          value={newTrustedAddress}
+                          onChange={(e) => setNewTrustedAddress(e.target.value)}
+                        />
+                        <Button onClick={handleAddTrustedAddress}>Add</Button>
                       </div>
                     </div>
-                    
-                    <div className="space-y-4 pt-4">
-                      <h3 className="font-semibold text-primary">Advanced Dashboard Features</h3>
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
-                          <BarChart3 className="h-5 w-5 text-primary" />
-                          <div>
-                            <p className="font-medium">P/L History Analytics</p>
-                            <p className="text-xs text-muted-foreground">Track profit/loss by asset and time period</p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
-                          <Activity className="h-5 w-5 text-primary" />
-                          <div>
-                            <p className="font-medium">Sector Exposure Analysis</p>
-                            <p className="text-xs text-muted-foreground">View your allocation across DeFi, NFTs, and more</p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
-                          <TrendingUp className="h-5 w-5 text-primary" />
-                          <div>
-                            <p className="font-medium">Real-time Portfolio Evolution</p>
-                            <p className="text-xs text-muted-foreground">Visualize your portfolio growth over time</p>
-                          </div>
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
+            
+            {/* Theme Customization */}
+            <Dialog open={showThemeDialog} onOpenChange={setShowThemeDialog}>
+              <DialogTrigger asChild>
+                <div>
+                  <ProfileOption 
+                    icon={userData.theme === 'dark' ? 
+                      <Sun className="h-5 w-5" /> : 
+                      <Moon className="h-5 w-5" />
+                    }
+                    label="Theme Customization"
+                  />
+                </div>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Theme Customization</DialogTitle>
+                  <DialogDescription>
+                    Personalize your app appearance
+                  </DialogDescription>
+                </DialogHeader>
+                
+                <div className="space-y-4 py-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button 
+                      variant={userData.theme === "light" ? "default" : "outline"}
+                      className="flex flex-col h-auto p-4 gap-2"
+                      onClick={() => handleThemeChange("light")}
+                    >
+                      <Sun className="h-5 w-5" />
+                      <span>Light Mode</span>
+                    </Button>
+                    <Button 
+                      variant={userData.theme === "dark" ? "default" : "outline"}
+                      className="flex flex-col h-auto p-4 gap-2"
+                      onClick={() => handleThemeChange("dark")}
+                    >
+                      <Moon className="h-5 w-5" />
+                      <span>Dark Mode</span>
+                    </Button>
+                    <Button 
+                      variant={userData.theme === "system" ? "default" : "outline"}
+                      className="flex flex-col h-auto p-4 gap-2"
+                      onClick={() => handleThemeChange("system")}
+                    >
+                      <Settings className="h-5 w-5" />
+                      <span>System Default</span>
+                    </Button>
+                    <Button 
+                      variant={userData.theme === "custom" ? "default" : "outline"}
+                      className="flex flex-col h-auto p-4 gap-2"
+                      onClick={() => handleThemeChange("custom")}
+                    >
+                      <div className="h-5 w-5 rounded-full" style={{backgroundColor: userData.customThemeColor}}></div>
+                      <span>Custom</span>
+                    </Button>
+                  </div>
+                  
+                  <div className="pt-2">
+                    <p className="text-sm font-medium mb-2">Accent Color</p>
+                    <div className="grid grid-cols-6 gap-2">
+                      {["#9b87f5", "#f97316", "#0ea5e9", "#d946ef", "#8b5cf6", "#22c55e"].map(color => (
+                        <button
+                          key={color}
+                          className={`h-8 w-8 rounded-full hover:scale-110 transition-transform ${
+                            userData.customThemeColor === color ? 'ring-2 ring-offset-2 ring-ring' : ''
+                          }`}
+                          style={{ backgroundColor: color }}
+                          onClick={() => handleColorChange(color)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  
+                  <div className="flex justify-between items-center pt-4 border-t">
+                    <div>
+                      <p className="font-medium">UI Animations</p>
+                      <p className="text-sm text-muted-foreground">Enable smooth transitions</p>
+                    </div>
+                    <Button 
+                      variant={userData.enableAnimations ? "default" : "outline"}
+                      size="sm"
+                      onClick={handleAnimationsToggle}
+                    >
+                      {userData.enableAnimations ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
+            
+            {/* Support & Help */}
+            <ProfileOption 
+              icon={<HelpCircle className="h-5 w-5" />}
+              label="Support"
+              onClick={() => {
+                toast({
+                  title: "Support",
+                  description: "Choose the support option you need",
+                });
+                
+                // Show support options
+                setTimeout(() => {
+                  openFAQs();
+                }, 500);
+              }}
+            />
+            
+            {/* Edit Profile */}
+            <Dialog open={showProfileDialog} onOpenChange={setShowProfileDialog}>
+              <DialogTrigger asChild>
+                <div>
+                  <ProfileOption 
+                    icon={<Edit className="h-5 w-5" />}
+                    label="Edit Profile"
+                  />
+                </div>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Edit Your Profile</DialogTitle>
+                  <DialogDescription>
+                    Customize how others see you in the community
+                  </DialogDescription>
+                </DialogHeader>
+                
+                <div className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Display Name</p>
+                    <div className="flex gap-2">
+                      <Input 
+                        value={nameInput}
+                        onChange={(e) => setNameInput(e.target.value)}
+                        placeholder="Your name"
+                      />
+                      <Button onClick={handleNameSubmit}>Save</Button>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2 pt-2">
+                    <p className="text-sm font-medium">Profile Avatar</p>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setShowEmojiPicker(true)}
+                      className="w-full flex gap-2"
+                    >
+                      <span className="text-xl">{userData.emoji}</span>
+                      <span>Change Avatar</span>
+                    </Button>
+                  </div>
+                  
+                  <div className="space-y-2 pt-2">
+                    <p className="text-sm font-medium">Bio</p>
+                    {editBio ? (
+                      <div className="flex flex-col gap-2">
+                        <Input 
+                          value={bioInput}
+                          onChange={(e) => setBioInput(e.target.value)}
+                          placeholder="Tell the community about yourself"
+                        />
+                        <Button onClick={handleBioSubmit}>Save Bio</Button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        <p className="text-sm bg-secondary/50 p-2 rounded min-h-[60px]">
+                          {userData.bio || "No bio yet. Add one to tell others about yourself!"}
+                        </p>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => {
+                            setBioInput(userData.bio);
+                            setEditBio(true);
+                          }}
+                        >
+                          {userData.bio ? "Edit Bio" : "Add Bio"}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
+            
+            {/* PRO Investor Mode */}
+            <Dialog open={showProModeDialog} onOpenChange={setShowProModeDialog}>
+              <DialogTrigger asChild>
+                <div>
+                  <ProfileOption 
+                    icon={<TrendingUp className="h-5 w-5" />}
+                    label={userData.proBulder ? "Disable PRO Mode" : "Enable PRO Investor Mode"}
+                  />
+                </div>
+              </DialogTrigger>
+              <DialogContent className="max-h-[80vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>PRO Investor Mode</DialogTitle>
+                  <DialogDescription>
+                    Access advanced trading features and analytics
+                  </DialogDescription>
+                </DialogHeader>
+                
+                <div className="space-y-4 py-4">
+                  <div className="flex items-center gap-4">
+                    <Activity className="h-16 w-16 text-primary" />
+                    <div>
+                      <h3 className="text-lg font-semibold mb-1">
+                        {userData.proBulder ? "Currently using PRO Mode" : "Upgrade to PRO Mode"}
+                      </h3>
+                      <p className="text-sm text-muted-foreground">
+                        {userData.proBulder 
+                          ? "You have access to advanced trading features" 
+                          : "Unlock detailed market analytics and advanced tools"}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-4 pt-4">
+                    <h3 className="font-semibold text-primary">Advanced Dashboard Features</h3>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                        <BarChart3 className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">P/L History Analytics</p>
+                          <p className="text-xs text-muted-foreground">Track profit/loss by asset and time period</p>
                         </div>
                       </div>
                       
-                      <h3 className="font-semibold text-primary pt-2">Market Intelligence</h3>
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
-                          <Activity className="h-5 w-5 text-primary" />
-                          <div>
-                            <p className="font-medium">Whale Movement Alerts</p>
-                            <p className="text-xs text-muted-foreground">Get notified about significant market movements</p>
-                          </div>
+                      <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                        <Activity className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">Sector Exposure Analysis</p>
+                          <p className="text-xs text-muted-foreground">View your allocation across DeFi, NFTs, and more</p>
                         </div>
-                        
-                        <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
-                          <BarChart3 className="h-5 w-5 text-primary" />
-                          <div>
-                            <p className="font-medium">On-Chain Data Analysis</p>
-                            <p className="text-xs text-muted-foreground">Real-time gas fees and network activity</p>
-                          </div>
+                      </div>
+                      
+                      <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                        <TrendingUp className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">Real-time Portfolio Evolution</p>
+                          <p className="text-xs text-muted-foreground">Visualize your portfolio growth over time</p>
                         </div>
                       </div>
                     </div>
                     
-                    <Button 
-                      className="w-full mt-4"
-                      onClick={handleProBuilderToggle}
-                    >
-                      {userData.proBulder ? "Disable PRO Mode" : "Enable PRO Mode"}
-                    </Button>
+                    <h3 className="font-semibold text-primary pt-2">Market Intelligence</h3>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                        <Activity className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">Whale Movement Alerts</p>
+                          <p className="text-xs text-muted-foreground">Get notified about significant market movements</p>
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-center gap-3 bg-muted/50 p-3 rounded-lg">
+                        <BarChart3 className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">On-Chain Data Analysis</p>
+                          <p className="text-xs text-muted-foreground">Real-time gas fees and network activity</p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </DialogContent>
-              </Dialog>
-            </TabsContent>
-            
-            <TabsContent value="settings" className="space-y-1 pt-2">
-              <ProfileOption 
-                icon={<Lock className="h-5 w-5" />}
-                label="Security"
-                onClick={() => setShowSecurityDialog(true)}
-              />
-              
-              <ProfileOption 
-                icon={userData.theme === 'dark' ? 
-                  <Sun className="h-5 w-5" /> : 
-                  <Moon className="h-5 w-5" />
-                }
-                label="Theme Customization"
-                onClick={() => setShowThemeDialog(true)}
-              />
-              
-              <ProfileOption 
-                icon={<Edit className="h-5 w-5" />}
-                label="Edit Profile"
-                onClick={() => setShowProfileDialog(true)}
-              />
-              
-              <ProfileOption 
-                icon={<TrendingUp className="h-5 w-5" />}
-                label={userData.proBulder ? "Disable PRO Mode" : "Enable PRO Investor Mode"}
-                onClick={() => setShowProModeDialog(true)}
-              />
-              
-              <ProfileOption 
-                icon={<HelpCircle className="h-5 w-5" />}
-                label="Support"
-                onClick={() => {
-                  // Show support options menu
-                  const supportOptions = [
-                    { label: "FAQs & Tutorials", action: openFAQs },
-                    { label: "Support Ticket", action: openSupportTicket },
-                    { label: "AI Assistant", action: openAIChat }
-                  ];
                   
-                  // Display support options (simplified for this implementation)
-                  toast({
-                    title: "Support Options",
-                    description: "Choose from FAQs, Support Ticket or AI Assistant",
-                  });
-                  
-                  // For demonstration, we'll just open the FAQs
-                  setTimeout(() => {
-                    openFAQs();
-                  }, 1000);
-                }}
+                  <Button 
+                    className="w-full mt-4"
+                    onClick={handleProBuilderToggle}
+                  >
+                    {userData.proBulder ? "Disable PRO Mode" : "Enable PRO Mode"}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+
+            {isConnected && (
+              <ProfileOption 
+                icon={<X className="h-5 w-5" />}
+                label="Disconnect Wallet"
+                onClick={disconnect}
+                color="text-destructive"
+                border={true}
               />
-
-              <div className="pt-4 space-y-1">
-                <ProfileOption 
-                  icon={<MessageCircle className="h-5 w-5" />}
-                  label="Open Support Ticket"
-                  onClick={openSupportTicket}
-                  border={true}
-                />
-                
-                <ProfileOption 
-                  icon={<FileText className="h-5 w-5" />}
-                  label="FAQs & Tutorials"
-                  onClick={openFAQs}
-                />
-              </div>
-
-              {isConnected && (
-                <ProfileOption 
-                  icon={<X className="h-5 w-5" />}
-                  label="Disconnect Wallet"
-                  onClick={disconnect}
-                  color="text-destructive"
-                  border={true}
-                />
-              )}
-            </TabsContent>
-          </Tabs>
+            )}
+          </div>
         </div>
       </SheetContent>
     </Sheet>
