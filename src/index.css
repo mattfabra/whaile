@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -87,6 +88,16 @@
       width: calc(100% - 340px) !important;
       margin-right: 340px;
       max-width: 600px;
+    }
+
+    /* Ensure dialog and Alfred can both be used simultaneously */
+    body:has([data-radix-dialog-content]) {
+      overflow: auto !important;
+    }
+
+    /* When a dialog is open, adjust body to indicate this state */
+    body:has([data-radix-dialog-content]) {
+      --dialog-is-open: 1;
     }
   }
   

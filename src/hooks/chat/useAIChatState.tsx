@@ -33,11 +33,14 @@ export const useAIChatState = () => {
       const dialogContent = document.querySelector('[data-radix-dialog-content]');
       
       const dialogIsOpen = !!dialogOverlay && !!dialogContent;
-      setIsDialogOpen(dialogIsOpen);
       
-      if (dialogIsOpen) {
-        // If a dialog is open, automatically expand the chat to make it usable
-        setIsMinimized(false);
+      if (dialogIsOpen !== isDialogOpen) {
+        setIsDialogOpen(dialogIsOpen);
+        
+        // Auto-expand Alfred when a dialog opens
+        if (dialogIsOpen) {
+          setIsMinimized(false);
+        }
       }
     };
     
@@ -45,7 +48,7 @@ export const useAIChatState = () => {
     const intervalId = setInterval(checkForDialogsAndExpand, 300);
     
     return () => clearInterval(intervalId);
-  }, []);
+  }, [isDialogOpen]);
 
   return {
     isOpen,

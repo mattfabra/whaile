@@ -69,7 +69,8 @@ export const AIChat: React.FC = () => {
           right: '20px',
           width: '320px',
           borderRadius: '0.75rem',
-          boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)'
+          boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)',
+          maxHeight: '70vh' // Allow more height when a dialog is open
         };
       }
     }
@@ -112,7 +113,7 @@ export const AIChat: React.FC = () => {
       >
         <ChatHeader isMinimized={isMinimized} setIsMinimized={setIsMinimized} setIsOpen={setIsOpen} />
 
-        {/* Chat contents (visible when not minimized OR when in dialog mode) */}
+        {/* Always show chat contents when dialog is open, otherwise respect minimized state */}
         {(!isMinimized || isDialogOpen) && (
           <>
             <ChatMessages 
