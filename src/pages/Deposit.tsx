@@ -681,29 +681,11 @@ const DepositPage = () => {
                         </div>
                         <div className="text-left">
                           <div className="font-medium">Saque via Ramp</div>
-                          <div className="text-xs text-muted-foreground">Conversão de cripto para moeda fiduciária</div>
+                          <div className="text-xs text-muted-foreground truncate">Conversão de cripto para moeda fiduciária</div>
                         </div>
                       </div>
                       <div className="text-xs text-muted-foreground">30 segundos</div>
                     </Button>
-                    
-                    <div className="bg-muted/30 p-4 rounded-lg">
-                      <h3 className="text-sm font-medium mb-2">Taxas de conversão</h3>
-                      <div className="space-y-2">
-                        <div className="flex justify-between">
-                          <span className="text-sm">Taxa de processamento</span>
-                          <span className="text-sm font-medium">1,5%</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-sm">Tempo de processamento</span>
-                          <span className="text-sm font-medium">30 segundos</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-sm">Valor mínimo</span>
-                          <span className="text-sm font-medium">R$ 100,00</span>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                   
                   <Button 
