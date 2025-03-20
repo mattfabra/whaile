@@ -48,30 +48,30 @@ import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { useToast } from "@/hooks/use-toast";
 
 export type UserData = {
-  name: string;
-  emoji: string;
-  theme: "light" | "dark" | "system" | "custom";
-  proBulder: boolean;
-  useBiometrics: boolean;
-  usePin: boolean;
-  use2FA: boolean;
-  favoriteWallets: string[];
-  trustedAddresses: string[];
-  customThemeColor: string;
-  enableAnimations: boolean;
+  name: string,
+  emoji: string,
+  theme: "light" | "dark" | "system" | "custom",
+  proBulder: boolean,
+  useBiometrics: boolean,
+  usePin: boolean,
+  use2FA: boolean,
+  favoriteWallets: string[],
+  trustedAddresses: string[],
+  customThemeColor: string,
+  enableAnimations: boolean,
   visibility: {
-    profile: boolean;
-    activity: boolean;
-  };
-  bio: string;
-  layout: "minimal" | "detailed";
-  fontSize: number;
-  customShortcuts: any[];
-  marketAlerts: any[];
-  connectedApps: string[];
+    profile: boolean,
+    activity: boolean
+  },
+  bio: string,
+  layout: "minimal" | "detailed",
+  fontSize: number,
+  customShortcuts: any[],
+  marketAlerts: any[],
+  connectedApps: string[],
   socialAccounts: {
-    twitter: string | null;
-  };
+    twitter: string | null
+  }
 };
 
 const defaultUserData: UserData = {
@@ -88,7 +88,7 @@ const defaultUserData: UserData = {
   enableAnimations: true,
   visibility: {
     profile: true,
-    activity: false,
+    activity: false
   },
   bio: "",
   layout: "minimal",
@@ -155,7 +155,6 @@ export const UserProfile: React.FC = () => {
       document.documentElement.style.removeProperty('--accent');
       document.documentElement.style.removeProperty('--ring');
     } else if (userData.theme === "dark") {
-      document.documentElement.classList.remove("dark");
       document.documentElement.classList.add("dark");
       // Reset custom theme colors
       document.documentElement.style.removeProperty('--primary');
@@ -173,10 +172,51 @@ export const UserProfile: React.FC = () => {
       document.documentElement.style.removeProperty('--accent');
       document.documentElement.style.removeProperty('--ring');
     } else if (userData.theme === "custom") {
-      // Apply custom theme color
-      document.documentElement.style.setProperty('--primary', userData.customThemeColor);
-      document.documentElement.style.setProperty('--accent', userData.customThemeColor);
-      document.documentElement.style.setProperty('--ring', userData.customThemeColor);
+      // Fix: Properly apply custom theme color by converting hex to hsl
+      const hexToHsl = (hex: string) => {
+        // Remove the hash if it exists
+        hex = hex.replace(/^#/, '');
+        
+        // Parse the hex values
+        let r = parseInt(hex.slice(0, 2), 16) / 255;
+        let g = parseInt(hex.slice(2, 4), 16) / 255;
+        let b = parseInt(hex.slice(4, 6), 16) / 255;
+        
+        // Find the min and max values to compute the lightness
+        let max = Math.max(r, g, b);
+        let min = Math.min(r, g, b);
+        let h, s, l = (max + min) / 2;
+        
+        if (max === min) {
+          h = s = 0; // achromatic
+        } else {
+          let d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          
+          switch (max) {
+            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+            case g: h = (b - r) / d + 2; break;
+            case b: h = (r - g) / d + 4; break;
+            default: h = 0;
+          }
+          
+          h /= 6;
+        }
+        
+        h = Math.round(h * 360);
+        s = Math.round(s * 100);
+        l = Math.round(l * 100);
+        
+        return `${h} ${s}% ${l}%`;
+      };
+      
+      // Apply the custom color (in HSL format for CSS variables)
+      const hslColor = hexToHsl(userData.customThemeColor);
+      document.documentElement.style.setProperty('--primary', hslColor);
+      document.documentElement.style.setProperty('--accent', hslColor);
+      document.documentElement.style.setProperty('--ring', hslColor);
+      
+      console.log("Applied custom theme color:", userData.customThemeColor, "as HSL:", hslColor);
     }
     
     // Apply animation settings
