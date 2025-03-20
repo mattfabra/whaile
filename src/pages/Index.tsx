@@ -25,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { globalEvents } from "@/lib/events";
 
 const Header = () => {
   const navigate = useNavigate();
@@ -122,6 +123,8 @@ const FeatureCarousel = () => {
   const handleFeatureClick = (feature) => {
     setSelectedFeature(feature);
     setOpenDialog(true);
+    
+    globalEvents.emit('expandAlfred');
   };
   
   return (

@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { ChatMessage } from "@/services/ai";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { globalEvents } from "@/lib/events";
 
 /**
  * Hook to manage the AI chat UI state
@@ -26,10 +27,19 @@ export const useAIChatState = () => {
     }
   }, [messages]);
 
+  // Listen for the expandAlfred event
+  useEffect(() => {
+    const unsubscribe = globalEvents.on('expandAlfred', () => {
+      setIsMinimized(false);
+    });
+    
+    return unsubscribe;
+  }, []);
+
   // Check if a dialog is open and expand chat if needed
   useEffect(() => {
     const checkForDialogsAndExpand = () => {
-      const dialogOverlay = document.querySelector('[data-radix-dialog-overlay]');
+      const dialogOverlay = document.querySelector('[data-radix-dialog-content]');
       const dialogContent = document.querySelector('[data-radix-dialog-content]');
       
       const dialogIsOpen = !!dialogOverlay && !!dialogContent;
