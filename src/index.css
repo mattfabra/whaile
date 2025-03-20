@@ -100,9 +100,11 @@
       max-width: 600px;
     }
 
-    /* Move dialog content higher up */
+    /* Move dialog content higher up - just below the logo */
     [data-radix-dialog-content] {
-      top: 25% !important; /* Move dialog higher up from previous 35% */
+      top: 120px !important; /* Position just below the WhAiLe logo */
+      transform: translateX(-50%) !important; /* Keep horizontal centering */
+      margin-top: 0 !important;
     }
 
     /* Ensure dialog and Alfred can both be used simultaneously */
@@ -122,7 +124,8 @@
       max-height: calc(100vh - 200px) !important;
       margin-bottom: 180px !important;
       overflow-y: auto !important;
-      top: 25% !important; /* Move dialog higher on mobile from previous 35% */
+      top: 120px !important; /* Position just below the WhAiLe logo on mobile */
+      transform: translateX(-50%) !important;
     }
     
     /* Ensure chat doesn't overlap with dialog content on mobile */
