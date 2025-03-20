@@ -6,6 +6,7 @@ import { ChatMessages } from "./ChatMessages";
 import { ChatInput } from "./ChatInput";
 import { useAIChat } from "@/hooks/chat";
 import { useLocation } from "react-router-dom";
+import { CSSProperties } from "react";
 
 export const AIChat: React.FC = () => {
   const {
@@ -57,8 +58,8 @@ export const AIChat: React.FC = () => {
   }, [location.pathname, setIsMinimized]);
 
   // Determine position and size based on dialog presence
-  const getChatContainerStyle = () => {
-    const baseStyles = {
+  const getChatContainerStyle = (): CSSProperties => {
+    const baseStyles: CSSProperties = {
       maxHeight: isMinimized ? '50px' : isDialogOpen ? '250px' : '450px',
       transition: 'all 0.3s ease-in-out',
     };
