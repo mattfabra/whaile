@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
@@ -27,7 +26,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-// Header component with navigation buttons
 const Header = () => {
   const navigate = useNavigate();
   
@@ -36,7 +34,7 @@ const Header = () => {
       <div className="px-4 py-3">
         <div className="flex flex-col items-center">
           <div className="flex items-center justify-between w-full">
-            <div className="w-10"></div> {/* Spacer for alignment */}
+            <div className="w-10"></div>
             <div className="flex flex-col items-center">
               <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto Wallet</p>
@@ -78,7 +76,6 @@ const Header = () => {
   );
 };
 
-// Feature Carousel component with expandable items
 const FeatureCarousel = () => {
   const features = [
     { id: "quicktrade", title: "Quick Trade 💰", component: <QuickTrade /> },
@@ -99,29 +96,30 @@ const FeatureCarousel = () => {
   
   return (
     <div className="mb-6">
-      <Carousel className="w-full">
-        <CarouselContent>
-          {features.map((feature) => (
-            <CarouselItem key={feature.id} className="basis-4/5 sm:basis-1/2 md:basis-1/3 lg:basis-1/4">
-              <div className="p-1">
-                <Card 
-                  className="rounded-xl overflow-hidden transition-all duration-300 ease-in-out cursor-pointer hover:border-primary/50"
-                  onClick={() => handleFeatureClick(feature)}
-                >
-                  <div className="p-3 bg-muted/10 font-medium">
-                    {feature.title}
+      <Card className="rounded-xl overflow-hidden h-[180px]">
+        <Carousel className="w-full h-full">
+          <CarouselContent>
+            {features.map((feature) => (
+              <CarouselItem key={feature.id} className="h-full">
+                <div className="p-1 h-full">
+                  <div 
+                    className="h-full rounded-lg overflow-hidden flex flex-col cursor-pointer border border-transparent hover:border-primary/50 transition-all"
+                    onClick={() => handleFeatureClick(feature)}
+                  >
+                    <div className="p-3 bg-muted/10 font-medium">
+                      {feature.title}
+                    </div>
+                    <div className="p-3 flex-1 flex items-center justify-center text-muted-foreground">
+                      <span>Tap to expand</span>
+                    </div>
                   </div>
-                  <div className="p-3 h-24 flex items-center justify-center text-muted-foreground">
-                    <span>Tap to expand</span>
-                  </div>
-                </Card>
-              </div>
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-      </Carousel>
+                </div>
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+        </Carousel>
+      </Card>
 
-      {/* Feature Dialog */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
@@ -136,9 +134,7 @@ const FeatureCarousel = () => {
   );
 };
 
-// Main Bento component for Portfolio Value and Personal Portfolio - more compact now
 const MainBento = () => {
-  // Load user data to check if in PRO mode
   const loadUserData = () => {
     try {
       const savedData = localStorage.getItem('whAileUserData');
@@ -156,24 +152,16 @@ const MainBento = () => {
   
   return (
     <>
-      {/* More compact Portfolio widgets */}
       <div className="grid grid-cols-1 gap-3 mb-4">
-        {/* Portfolio Value - Main Widget */}
-        <Card className="overflow-hidden border-primary/20">
-          <div className="p-3">
-            <PortfolioSummary />
-          </div>
+        <Card className="overflow-hidden border-primary/20 p-3">
+          <PortfolioSummary />
         </Card>
         
-        {/* Personal Portfolio - Secondary Widget */}
-        <Card className="overflow-hidden">
-          <div className="p-3">
-            <PersonalPortfolio />
-          </div>
+        <Card className="overflow-hidden p-3">
+          <PersonalPortfolio />
         </Card>
       </div>
       
-      {/* PRO Dashboard Section - Only for PRO users */}
       {isProMode && (
         <div className="mb-4">
           <Card className="overflow-hidden border-primary/20">
@@ -205,7 +193,6 @@ const Index = () => {
         </div>
       </main>
 
-      {/* Alfred AI - Fixed at the bottom */}
       <AIChat />
     </div>
   );

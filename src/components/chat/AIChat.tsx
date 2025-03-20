@@ -32,22 +32,25 @@ export const AIChat: React.FC = () => {
     setIsMinimized(true);
   }, [location.pathname, setIsMinimized]);
 
-  // Centered chat interface at the bottom, fixed position
-  return <>
+  // Fixed chat interface at the bottom that remains visible even during popups
+  return (
+    <>
       <div style={{
-      maxHeight: isMinimized ? '50px' : '450px'
-    }} className="fixed bottom-0 left-1/2 transform -translate-x-1/2 z-50 max-w-xl w-full mx-auto shadow-lg rounded-t-lg overflow-hidden bg-background border border-primary/20 transition-all duration-300 ease-in-out py-0 px-0 my-0">
+        maxHeight: isMinimized ? '50px' : '450px'
+      }} className="fixed bottom-0 left-1/2 transform -translate-x-1/2 z-50 max-w-xl w-full mx-auto shadow-lg rounded-t-lg overflow-hidden bg-background border border-primary/20 transition-all duration-300 ease-in-out py-0 px-0 my-0">
         <ChatHeader isMinimized={isMinimized} setIsMinimized={setIsMinimized} setIsOpen={setIsOpen} />
 
         {/* Chat contents (hidden when minimized) */}
-        {!isMinimized && <>
+        {!isMinimized && (
+          <>
             <ChatMessages messages={messages} isLoading={isLoading} scrollAreaRef={scrollAreaRef} />
-
             <ChatInput inputValue={inputValue} setInputValue={setInputValue} handleSendMessage={handleSendMessage} handleKeyPress={handleKeyPress} isLoading={isLoading} />
-          </>}
+          </>
+        )}
       </div>
 
       {/* Confirmation Dialog */}
       <ActionConfirmDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog} actionType={pendingAction.actionType || ""} params={pendingAction.params} onConfirm={executeAction} />
-    </>;
+    </>
+  );
 };
