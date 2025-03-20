@@ -80,7 +80,7 @@
       top: 80px !important;
       width: 320px !important;
       height: auto !important;
-      max-height: 250px !important; /* Limit height to not cover dialog content */
+      max-height: 200px !important; /* Reduced height to not cover dialog content */
     }
     
     /* Adjust dialog content to make space for side chat */
@@ -104,15 +104,15 @@
   /* For mobile, keep the chat under the dialog but ensure it's visible */
   @media (max-width: 767px) {
     [data-radix-dialog-content] {
-      max-height: calc(100vh - 240px) !important;
-      margin-bottom: 210px !important;
+      max-height: calc(100vh - 200px) !important;
+      margin-bottom: 180px !important;
       overflow-y: auto !important;
     }
     
     /* Ensure chat doesn't overlap with dialog content on mobile */
     .dialog-mode {
       bottom: 10px !important;
-      max-height: 180px !important; /* Limit height on mobile when dialog is open */
+      max-height: 150px !important; /* Reduced height on mobile when dialog is open */
     }
   }
   

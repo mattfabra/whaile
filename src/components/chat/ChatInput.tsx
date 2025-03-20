@@ -36,30 +36,30 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   };
 
   return (
-    <div className="p-3 border-t bg-background/90 backdrop-blur-sm">
+    <div className="p-2 border-t bg-background/90 backdrop-blur-sm">
       <div className="flex space-x-2">
         <Input
-          placeholder="Ask Alfred anything or give a command..."
+          placeholder="Ask Alfred anything..."
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={onKeyDown}
-          className="flex-1 shadow-sm"
+          className="flex-1 shadow-sm h-8 text-xs"
           autoFocus
         />
         <Button
-          size="icon"
+          size="sm"
           onClick={onSendMessage}
           disabled={isLoading || !inputValue.trim()}
-          className="shadow-sm"
+          className="shadow-sm h-8 px-2"
         >
-          <Send className="h-4 w-4" />
+          <Send className="h-3 w-3" />
         </Button>
       </div>
-      <div className="mt-2 text-xs text-muted-foreground">
-        <Badge variant="outline" className="text-xs mr-1">
+      <div className="mt-1 text-xs text-muted-foreground flex items-center">
+        <Badge variant="outline" className="text-[10px] mr-1 h-4">
           Alfred
         </Badge>
-        Use action verbs: buy, sell, stake, lend, borrow, withdraw, repay
+        <span className="text-[10px]">Use: buy, sell, stake, lend, borrow, withdraw, repay</span>
       </div>
     </div>
   );
