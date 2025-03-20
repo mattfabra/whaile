@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet, GraduationCap, ChevronDown, ChevronUp, Users } from "lucide-react";
+import { Wallet, GraduationCap, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
@@ -19,9 +19,13 @@ import {
   Carousel,
   CarouselContent,
   CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
 } from "@/components/ui/carousel";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 // Header component with navigation buttons
 const Header = () => {
@@ -74,7 +78,7 @@ const Header = () => {
   );
 };
 
-// Feature Carousel component
+// Feature Carousel component with expandable items
 const FeatureCarousel = () => {
   const features = [
     { id: "quicktrade", title: "Quick Trade 💰", component: <QuickTrade /> },
@@ -82,55 +86,57 @@ const FeatureCarousel = () => {
     { id: "staking", title: "Staking 🔒", component: <StakingCard /> },
     { id: "lending", title: "Lending 💸", component: <LendingCard /> },
     { id: "insurance", title: "Insurance 🔰", component: <InsuranceOptions /> },
+    { id: "assets", title: "Asset Distribution 📊", component: <AssetDistribution /> },
   ];
   
-  const [expandedFeature, setExpandedFeature] = useState(null);
+  const [openDialog, setOpenDialog] = useState(false);
+  const [selectedFeature, setSelectedFeature] = useState(null);
   
-  const handleFeatureClick = (featureId) => {
-    if (expandedFeature === featureId) {
-      setExpandedFeature(null);
-    } else {
-      setExpandedFeature(featureId);
-    }
+  const handleFeatureClick = (feature) => {
+    setSelectedFeature(feature);
+    setOpenDialog(true);
   };
   
   return (
     <div className="mb-6">
-      <h2 className="text-lg font-semibold mb-3 px-1">Features</h2>
       <Carousel className="w-full">
         <CarouselContent>
           {features.map((feature) => (
             <CarouselItem key={feature.id} className="basis-4/5 sm:basis-1/2 md:basis-1/3 lg:basis-1/4">
-              <div 
-                className="p-1"
-                onClick={() => handleFeatureClick(feature.id)}
-              >
-                <Card className={`rounded-xl overflow-hidden transition-all duration-300 ease-in-out cursor-pointer hover:border-primary/50 ${expandedFeature === feature.id ? 'border-primary' : ''}`}>
+              <div className="p-1">
+                <Card 
+                  className="rounded-xl overflow-hidden transition-all duration-300 ease-in-out cursor-pointer hover:border-primary/50"
+                  onClick={() => handleFeatureClick(feature)}
+                >
                   <div className="p-3 bg-muted/10 font-medium">
                     {feature.title}
                   </div>
-                  <div className={`transition-all duration-300 ease-in-out ${
-                    expandedFeature === feature.id ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0 overflow-hidden'
-                  }`}>
-                    <div className="p-4">
-                      {feature.component}
-                    </div>
+                  <div className="p-3 h-24 flex items-center justify-center text-muted-foreground">
+                    <span>Tap to expand</span>
                   </div>
                 </Card>
               </div>
             </CarouselItem>
           ))}
         </CarouselContent>
-        <div className="flex justify-center gap-2 mt-2">
-          <CarouselPrevious className="static transform-none mx-0 bg-background border h-8 w-8" />
-          <CarouselNext className="static transform-none mx-0 bg-background border h-8 w-8" />
-        </div>
       </Carousel>
+
+      {/* Feature Dialog */}
+      <Dialog open={openDialog} onOpenChange={setOpenDialog}>
+        <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{selectedFeature?.title || ""}</DialogTitle>
+          </DialogHeader>
+          <div>
+            {selectedFeature?.component}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
 
-// Main Bento component for Portfolio Value and Personal Portfolio
+// Main Bento component for Portfolio Value and Personal Portfolio - more compact now
 const MainBento = () => {
   // Load user data to check if in PRO mode
   const loadUserData = () => {
@@ -150,19 +156,18 @@ const MainBento = () => {
   
   return (
     <>
-      {/* Portfolio Value - Main Widget */}
-      <div className="mb-4">
-        <Card className="overflow-hidden border-primary/20 shadow-md">
-          <div className="p-4">
+      {/* More compact Portfolio widgets */}
+      <div className="grid grid-cols-1 gap-3 mb-4">
+        {/* Portfolio Value - Main Widget */}
+        <Card className="overflow-hidden border-primary/20">
+          <div className="p-3">
             <PortfolioSummary />
           </div>
         </Card>
-      </div>
-      
-      {/* Personal Portfolio - Secondary Widget */}
-      <div className="mb-6">
-        <Card className="overflow-hidden shadow-sm">
-          <div className="p-4">
+        
+        {/* Personal Portfolio - Secondary Widget */}
+        <Card className="overflow-hidden">
+          <div className="p-3">
             <PersonalPortfolio />
           </div>
         </Card>
@@ -170,31 +175,18 @@ const MainBento = () => {
       
       {/* PRO Dashboard Section - Only for PRO users */}
       {isProMode && (
-        <div className="mb-6">
-          <Card className="overflow-hidden shadow-sm border-primary/20">
-            <div className="px-4 py-3 bg-muted/10 font-semibold flex items-center gap-2">
+        <div className="mb-4">
+          <Card className="overflow-hidden border-primary/20">
+            <div className="px-4 py-2 bg-muted/10 font-semibold flex items-center gap-2">
               <div className="h-5 w-5 flex items-center justify-center text-primary">🦈</div>
               PRO Dashboard
             </div>
-            <div className="p-4">
+            <div className="p-3">
               <ProDashboard />
             </div>
           </Card>
         </div>
       )}
-      
-      {/* Asset Distribution Widget */}
-      <div className="mb-6">
-        <Card className="overflow-hidden shadow-sm">
-          <div className="px-4 py-3 bg-muted/10 font-semibold flex items-center gap-2">
-            <div className="h-5 w-5 flex items-center justify-center text-primary">📊</div>
-            Asset Distribution
-          </div>
-          <div className="p-4">
-            <AssetDistribution />
-          </div>
-        </Card>
-      </div>
     </>
   );
 };
@@ -206,7 +198,7 @@ const Index = () => {
     <div className="min-h-screen bg-background pb-20">
       <Header />
 
-      <main className="px-4 py-6">
+      <main className="px-4 py-4">
         <div className="max-w-md mx-auto">
           <MainBento />
           <FeatureCarousel />
