@@ -18,9 +18,6 @@ export const AIChat: React.FC = () => {
     inputValue,
     setInputValue,
     isLoading,
-    isDialogOpen,
-    isFeatureDialogOpen,
-    isMobile,
     pendingAction,
     showConfirmDialog,
     setShowConfirmDialog,
@@ -30,54 +27,59 @@ export const AIChat: React.FC = () => {
     scrollAreaRef
   } = useAIChat();
   
-  // Track location changes and minimize chat when not in a dialog
+  // State to track if a dialog is open
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  
+  // Check for dialog elements being visible
+  useEffect(() => {
+    const checkForDialogs = () => {
+      const dialogOverlay = document.querySelector('[data-radix-dialog-overlay]');
+      setIsDialogOpen(!!dialogOverlay);
+    };
+    
+    // Run on mount and setup a mutation observer
+    checkForDialogs();
+    
+    const observer = new MutationObserver(checkForDialogs);
+    observer.observe(document.body, { 
+      childList: true, 
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-state']
+    });
+    
+    return () => observer.disconnect();
+  }, []);
+
+  // Track location changes and minimize chat
   const location = useLocation();
   useEffect(() => {
-    if (!isDialogOpen) {
-      setIsMinimized(true);
-    }
-  }, [location.pathname, setIsMinimized, isDialogOpen]);
+    setIsMinimized(true);
+  }, [location.pathname, setIsMinimized]);
 
   // Determine position and size based on dialog presence
   const getChatContainerStyle = (): CSSProperties => {
-    // Base styles for both modes
     const baseStyles: CSSProperties = {
-      maxHeight: isMinimized ? '50px' : isFeatureDialogOpen ? '120px' : '350px',
+      maxHeight: isMinimized ? '50px' : isDialogOpen ? '250px' : '450px',
       transition: 'all 0.3s ease-in-out',
-      zIndex: 50,
     };
     
     if (isDialogOpen) {
-      if (isMobile) {
-        // Mobile: position at the bottom with limited height
-        return {
-          ...baseStyles,
-          position: 'fixed',
-          bottom: '20px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: 'calc(100% - 48px)',
-          maxWidth: '400px',
-          borderRadius: '0.75rem',
-          boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)',
-          maxHeight: isFeatureDialogOpen ? '120px' : '150px' // Smaller for feature dialogs
-        };
-      } else {
-        // Desktop: position to the side with limited height
-        return {
-          ...baseStyles,
-          position: 'fixed',
-          top: '80px',
-          right: '20px',
-          width: '320px',
-          borderRadius: '0.75rem',
-          boxShadow: '0 0 10px rgba(0, 0, 255, 0.3)',
-          maxHeight: isFeatureDialogOpen ? '120px' : '200px' // Smaller for feature dialogs
-        };
-      }
+      // When dialog is open, position the chat at the bottom without overlapping
+      return {
+        ...baseStyles,
+        position: 'fixed',
+        bottom: '16px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: 'calc(100% - 32px)',
+        maxWidth: '425px',
+        borderRadius: '0.5rem',
+        zIndex: 50,
+      };
     }
     
-    // Default positioning (no dialog open)
+    // Default positioning
     return {
       ...baseStyles,
       position: 'fixed',
@@ -86,68 +88,31 @@ export const AIChat: React.FC = () => {
       transform: 'translateX(-50%)',
       width: '100%',
       maxWidth: '36rem',
-      borderTopLeftRadius: '0.75rem',
-      borderTopRightRadius: '0.75rem',
+      borderTopLeftRadius: '0.5rem',
+      borderTopRightRadius: '0.5rem',
+      zIndex: 50,
     };
-  };
-
-  // Determine additional classes based on dialog state
-  const getContainerClasses = () => {
-    let classes = 'shadow-lg overflow-hidden bg-background border border-primary/20 py-0 px-0 my-0';
-    
-    if (isDialogOpen) {
-      classes += ' dialog-mode';
-      
-      if (isFeatureDialogOpen) {
-        classes += ' feature-dialog-mode';
-      }
-      
-      // Add class for side positioning on desktop
-      if (!isMobile) {
-        classes += ' dialog-mode-side';
-      }
-    }
-    
-    return classes;
   };
 
   return (
     <>
       <div 
         style={getChatContainerStyle()}
-        className={getContainerClasses()}
+        className="shadow-lg overflow-hidden bg-background border border-primary/20 py-0 px-0 my-0"
       >
         <ChatHeader isMinimized={isMinimized} setIsMinimized={setIsMinimized} setIsOpen={setIsOpen} />
 
-        {/* Only show chat contents when not minimized OR when in dialog mode */}
-        {(!isMinimized || isDialogOpen) && (
+        {/* Chat contents (hidden when minimized) */}
+        {!isMinimized && (
           <>
-            <ChatMessages 
-              messages={messages} 
-              isLoading={isLoading} 
-              scrollAreaRef={scrollAreaRef}
-              isCompact={isFeatureDialogOpen}
-            />
-            <ChatInput 
-              inputValue={inputValue} 
-              setInputValue={setInputValue} 
-              handleSendMessage={handleSendMessage} 
-              handleKeyPress={handleKeyPress} 
-              isLoading={isLoading} 
-              isCompact={isFeatureDialogOpen}
-            />
+            <ChatMessages messages={messages} isLoading={isLoading} scrollAreaRef={scrollAreaRef} />
+            <ChatInput inputValue={inputValue} setInputValue={setInputValue} handleSendMessage={handleSendMessage} handleKeyPress={handleKeyPress} isLoading={isLoading} />
           </>
         )}
       </div>
 
       {/* Confirmation Dialog */}
-      <ActionConfirmDialog 
-        open={showConfirmDialog} 
-        onOpenChange={setShowConfirmDialog} 
-        actionType={pendingAction.actionType || ""} 
-        params={pendingAction.params} 
-        onConfirm={executeAction} 
-      />
+      <ActionConfirmDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog} actionType={pendingAction.actionType || ""} params={pendingAction.params} onConfirm={executeAction} />
     </>
   );
 };

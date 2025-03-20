@@ -9,14 +9,12 @@ interface ChatMessagesProps {
   messages: ChatMessage[];
   isLoading: boolean;
   scrollAreaRef: React.RefObject<HTMLDivElement>;
-  isCompact?: boolean;
 }
 
 export const ChatMessages: React.FC<ChatMessagesProps> = ({
   messages,
   isLoading,
-  scrollAreaRef,
-  isCompact = false
+  scrollAreaRef
 }) => {
   // Render message content with formatted text
   const renderMessageContent = (content: string, role: string) => {
@@ -51,19 +49,19 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
     
     // Normal message formatting
     return cleanedContent.split("\n").map((paragraph, i) => (
-      <p key={i} className={paragraph.trim() === "" ? "h-2" : ""}>
+      <p key={i} className={paragraph.trim() === "" ? "h-4" : ""}>
         {paragraph}
       </p>
     ));
   };
   
   return (
-    <ScrollArea className={`flex-1 ${isCompact ? 'h-[60px]' : 'h-[180px]'}`} ref={scrollAreaRef}>
-      <div className={`p-2 space-y-2 ${isCompact ? 'py-1' : ''}`}>
+    <ScrollArea className="flex-1 h-[300px]" ref={scrollAreaRef}>
+      <div className="p-4 space-y-4">
         {/* Default greeting */}
         {messages.length === 0 && (
-          <div className="bg-muted/30 p-2 rounded-lg">
-            <p className="text-xs">
+          <div className="bg-muted/30 p-3 rounded-lg">
+            <p className="text-sm">
               Hello! I am Alfred. What do you need? Buy, sell, stake, lend, borrow, withdraw, or repay? Just use action verbs and specific amounts. Ex: 'Buy 0.5 BTC' or 'Stake 1 ETH'. Ask about the market anytime!
             </p>
           </div>
@@ -78,13 +76,13 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
             }`}
           >
             <div
-              className={`max-w-[85%] px-2 py-1 rounded-lg text-xs ${
+              className={`max-w-[85%] px-3 py-2 rounded-lg text-sm ${
                 message.role === "user"
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted/50 text-foreground"
-              } ${isCompact ? 'py-0.5 text-[10px]' : ''}`}
+              }`}
             >
-              <div className="prose prose-xs max-w-none dark:prose-invert">
+              <div className="prose prose-sm max-w-none dark:prose-invert">
                 {renderMessageContent(message.content, message.role)}
               </div>
             </div>
@@ -94,14 +92,10 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
         {/* Loading indicator */}
         {isLoading && (
           <div className="flex items-start space-x-2">
-            <div className="space-y-1.5 max-w-[75%]">
-              <Skeleton className={`h-3 w-[200px] ${isCompact ? 'h-2 w-[100px]' : ''}`} />
-              {!isCompact && (
-                <>
-                  <Skeleton className="h-3 w-[160px]" />
-                  <Skeleton className="h-3 w-[130px]" />
-                </>
-              )}
+            <div className="space-y-2 max-w-[75%]">
+              <Skeleton className="h-4 w-[250px]" />
+              <Skeleton className="h-4 w-[200px]" />
+              <Skeleton className="h-4 w-[170px]" />
             </div>
           </div>
         )}

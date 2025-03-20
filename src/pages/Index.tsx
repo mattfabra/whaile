@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
@@ -25,9 +24,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from "@/components/ui/dialog";
-import { globalEvents } from "@/lib/events";
 
 const Header = () => {
   const navigate = useNavigate();
@@ -125,8 +122,6 @@ const FeatureCarousel = () => {
   const handleFeatureClick = (feature) => {
     setSelectedFeature(feature);
     setOpenDialog(true);
-    
-    globalEvents.emit('expandAlfred');
   };
   
   return (
@@ -167,9 +162,6 @@ const FeatureCarousel = () => {
         <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto pb-24">
           <DialogHeader>
             <DialogTitle>{selectedFeature?.title || ""}</DialogTitle>
-            <DialogDescription>
-              {selectedFeature?.description || "Explore this feature"}
-            </DialogDescription>
           </DialogHeader>
           <div>
             {selectedFeature?.component}
