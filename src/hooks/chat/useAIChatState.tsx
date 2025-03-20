@@ -23,6 +23,24 @@ export const useAIChatState = () => {
     }
   }, [messages]);
 
+  // Check if a dialog is open and expand chat if needed
+  useEffect(() => {
+    const checkForDialogsAndExpand = () => {
+      const dialogOverlay = document.querySelector('[data-radix-dialog-overlay]');
+      const dialogContent = document.querySelector('[data-radix-dialog-content]');
+      
+      if (dialogOverlay && dialogContent) {
+        // If a dialog is open, make sure chat is not minimized for better UX
+        setIsMinimized(false);
+      }
+    };
+    
+    // Run the check periodically when the component is mounted
+    const intervalId = setInterval(checkForDialogsAndExpand, 500);
+    
+    return () => clearInterval(intervalId);
+  }, []);
+
   return {
     isOpen,
     setIsOpen,

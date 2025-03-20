@@ -70,11 +70,31 @@
     pointer-events: auto !important;
   }
   
-  /* Ensure dialog content leaves space for chat */
-  [data-radix-dialog-content] {
-    max-height: calc(100vh - 240px) !important;
-    margin-bottom: 210px !important;
-    overflow-y: auto !important;
+  /* Custom positioning for dialog and AI Chat side by side */
+  @media (min-width: 768px) {
+    .dialog-mode-side {
+      right: 20px !important;
+      left: auto !important;
+      transform: none !important;
+      top: 80px !important;
+      width: 320px !important;
+    }
+    
+    /* Adjust dialog content to make space for side chat */
+    .dialog-open .alfred-dialog-content {
+      width: calc(100% - 340px) !important;
+      margin-right: 340px;
+      max-width: 600px;
+    }
+  }
+  
+  /* For mobile, keep the chat under the dialog */
+  @media (max-width: 767px) {
+    [data-radix-dialog-content] {
+      max-height: calc(100vh - 240px) !important;
+      margin-bottom: 210px !important;
+      overflow-y: auto !important;
+    }
   }
   
   /* Custom class for our dialog content */
