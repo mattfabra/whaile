@@ -102,7 +102,7 @@
 
     /* Move dialog content higher up */
     [data-radix-dialog-content] {
-      top: 35% !important; /* Move dialog higher up from the default 50% */
+      top: 25% !important; /* Move dialog higher up from previous 35% */
     }
 
     /* Ensure dialog and Alfred can both be used simultaneously */
@@ -122,7 +122,7 @@
       max-height: calc(100vh - 200px) !important;
       margin-bottom: 180px !important;
       overflow-y: auto !important;
-      top: 35% !important; /* Move dialog higher on mobile too */
+      top: 25% !important; /* Move dialog higher on mobile from previous 35% */
     }
     
     /* Ensure chat doesn't overlap with dialog content on mobile */

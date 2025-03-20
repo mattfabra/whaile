@@ -119,7 +119,7 @@ export const AIChat: React.FC = () => {
       >
         <ChatHeader isMinimized={isMinimized} setIsMinimized={setIsMinimized} setIsOpen={setIsOpen} />
 
-        {/* Always show chat contents when dialog is open, otherwise respect minimized state */}
+        {/* Only show chat contents when not minimized OR when in dialog mode */}
         {(!isMinimized || isDialogOpen) && (
           <>
             <ChatMessages 

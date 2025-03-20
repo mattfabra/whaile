@@ -14,6 +14,11 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   setIsMinimized,
   setIsOpen
 }) => {
+  const toggleMinimize = () => {
+    // Toggle the minimized state
+    setIsMinimized(!isMinimized);
+  };
+
   return (
     <div className="p-2 border-b flex justify-between items-center bg-primary/10 backdrop-blur z-50">
       <div className="flex items-center gap-2">
@@ -29,7 +34,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         <Button 
           variant="ghost" 
           size="icon" 
-          onClick={() => setIsMinimized(!isMinimized)} 
+          onClick={toggleMinimize} 
           className="h-7 w-7 p-1 hover:bg-primary/10"
           title={isMinimized ? "Expandir chat" : "Minimizar chat"}
         >
