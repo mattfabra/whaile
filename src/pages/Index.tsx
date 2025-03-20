@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet, GraduationCap, Users } from "lucide-react";
+import { Wallet, GraduationCap, Users, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
@@ -79,12 +79,42 @@ const Header = () => {
 
 const FeatureCarousel = () => {
   const features = [
-    { id: "quicktrade", title: "Quick Trade 💰", component: <QuickTrade /> },
-    { id: "buycrypto", title: "Buy Crypto 💸", component: <BuyCrypto /> },
-    { id: "staking", title: "Staking 🔒", component: <StakingCard /> },
-    { id: "lending", title: "Lending 💸", component: <LendingCard /> },
-    { id: "insurance", title: "Insurance 🔰", component: <InsuranceOptions /> },
-    { id: "assets", title: "Asset Distribution 📊", component: <AssetDistribution /> },
+    { 
+      id: "quicktrade", 
+      title: "Quick Trade 💰", 
+      description: "Trade crypto instantly with minimal steps",
+      component: <QuickTrade /> 
+    },
+    { 
+      id: "buycrypto", 
+      title: "Buy Crypto 💸", 
+      description: "Purchase crypto with your preferred payment method",
+      component: <BuyCrypto /> 
+    },
+    { 
+      id: "staking", 
+      title: "Staking 🔒", 
+      description: "Earn passive income by staking your assets",
+      component: <StakingCard /> 
+    },
+    { 
+      id: "lending", 
+      title: "Lending 💸", 
+      description: "Lend your crypto and earn interest",
+      component: <LendingCard /> 
+    },
+    { 
+      id: "insurance", 
+      title: "Insurance 🔰", 
+      description: "Protect your digital assets with insurance",
+      component: <InsuranceOptions /> 
+    },
+    { 
+      id: "assets", 
+      title: "Asset Distribution 📊", 
+      description: "Visualize how your portfolio is allocated",
+      component: <AssetDistribution /> 
+    },
   ];
   
   const [openDialog, setOpenDialog] = useState(false);
@@ -96,7 +126,7 @@ const FeatureCarousel = () => {
   };
   
   return (
-    <div className="mb-6">
+    <div className="mb-6 relative">
       <Card className="rounded-xl overflow-hidden h-[180px]">
         <Carousel className="w-full h-full" opts={{ align: "center" }}>
           <CarouselContent>
@@ -107,11 +137,14 @@ const FeatureCarousel = () => {
                     className="h-full rounded-lg overflow-hidden flex flex-col cursor-pointer border border-transparent hover:border-primary/50 transition-all"
                     onClick={() => handleFeatureClick(feature)}
                   >
-                    <div className="p-3 bg-muted/10 font-medium">
+                    <div className="p-3 bg-muted/10 font-medium text-center">
                       {feature.title}
                     </div>
-                    <div className="p-3 flex-1 flex items-center justify-center text-muted-foreground">
-                      <span>Tap to expand</span>
+                    <div className="p-3 flex-1 flex flex-col items-center justify-center">
+                      <p className="text-sm text-center text-muted-foreground mb-2">
+                        {feature.description}
+                      </p>
+                      <span className="text-xs text-primary">Tap to expand</span>
                     </div>
                   </div>
                 </div>
@@ -120,10 +153,16 @@ const FeatureCarousel = () => {
           </CarouselContent>
         </Carousel>
       </Card>
+      
+      {/* Navigation hint outside the carousel */}
+      <div className="absolute bottom-[-24px] right-0 flex items-center text-xs text-muted-foreground">
+        <span>Deslize para ver mais</span>
+        <ChevronRight className="h-4 w-4 ml-1" />
+      </div>
 
-      {/* Dialog used fixed positioning to ensure it doesn't interfere with AIChat */}
+      {/* Dialog with modified behavior to work with AIChat */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-        <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto pb-24">
           <DialogHeader>
             <DialogTitle>{selectedFeature?.title || ""}</DialogTitle>
           </DialogHeader>

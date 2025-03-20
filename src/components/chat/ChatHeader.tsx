@@ -1,6 +1,6 @@
 
 import React from "react";
-import { MessageCircle, MinusCircle, MaximizeIcon } from "lucide-react";
+import { MessageCircle, MinusCircle, MaximizeIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface ChatHeaderProps {
@@ -20,11 +20,19 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
         <MessageCircle className="h-4 w-4 text-primary" />
         <h3 className="font-semibold text-sm">Alfred AI</h3>
         {isMinimized && (
-          <span className="text-xs text-muted-foreground">Available to help</span>
+          <span className="text-xs text-muted-foreground">
+            Disponível para ajudar
+          </span>
         )}
       </div>
       <div className="flex gap-1">
-        <Button variant="ghost" size="icon" onClick={() => setIsMinimized(!isMinimized)} className="h-7 w-7 p-1 hover:bg-primary/10">
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          onClick={() => setIsMinimized(!isMinimized)} 
+          className="h-7 w-7 p-1 hover:bg-primary/10"
+          title={isMinimized ? "Expandir chat" : "Minimizar chat"}
+        >
           {isMinimized ? <MaximizeIcon className="h-4 w-4" /> : <MinusCircle className="h-4 w-4" />}
         </Button>
       </div>
