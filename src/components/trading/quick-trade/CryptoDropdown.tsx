@@ -1,0 +1,77 @@
+
+import { Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { CryptoPrice } from "@/services/crypto/types";
+
+interface CryptoDropdownProps {
+  searchQuery: string;
+  setSearchQuery: (value: string) => void;
+  showDropdown: boolean;
+  setShowDropdown: (show: boolean) => void;
+  dropdownRef: React.RefObject<HTMLDivElement>;
+  isLoading: boolean;
+  filteredCryptos: CryptoPrice[];
+  onSelectCrypto: (symbol: string) => void;
+  placeholder: string;
+}
+
+export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
+  searchQuery,
+  setSearchQuery,
+  showDropdown,
+  setShowDropdown,
+  dropdownRef,
+  isLoading,
+  filteredCryptos,
+  onSelectCrypto,
+  placeholder
+}) => {
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <Input
+        placeholder={placeholder}
+        className="pl-9"
+        value={searchQuery}
+        onChange={(e) => {
+          setSearchQuery(e.target.value);
+          setShowDropdown(true);
+        }}
+        onFocus={() => setShowDropdown(true)}
+      />
+      {showDropdown && (
+        <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg">
+          <div className="max-h-60 overflow-auto p-1">
+            {isLoading && (
+              <div className="p-2 text-center">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto"></div>
+              </div>
+            )}
+            
+            {!isLoading && filteredCryptos.length > 0 ? (
+              filteredCryptos.map((crypto) => (
+                <div
+                  key={crypto.symbol}
+                  className="p-2 hover:bg-muted rounded cursor-pointer flex justify-between items-center"
+                  onClick={() => {
+                    onSelectCrypto(crypto.symbol);
+                    setSearchQuery("");
+                    setShowDropdown(false);
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{crypto.symbol}</span>
+                    <span className="text-muted-foreground text-sm">{crypto.name || crypto.symbol}</span>
+                  </div>
+                  <span className="text-sm">${crypto.price.toLocaleString()}</span>
+                </div>
+              ))
+            ) : !isLoading ? (
+              <div className="p-2 text-muted-foreground text-center">No cryptocurrencies found</div>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
