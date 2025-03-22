@@ -54,20 +54,21 @@ export const QuickTrade = () => {
   // Handle clicks outside dropdowns
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (event.target instanceof Node) {
-        const dropdownElements = document.querySelectorAll('[data-dropdown-ref]');
-        let clickedInside = false;
-        
-        dropdownElements.forEach(element => {
-          if (element.contains(event.target)) {
-            clickedInside = true;
-          }
-        });
-        
-        if (!clickedInside) {
-          setShowDropdown(false);
-          setShowTargetDropdown(false);
+      // Fix: Ensure event.target is a Node before using contains
+      if (!(event.target instanceof Node)) return;
+      
+      const dropdownElements = document.querySelectorAll('[data-dropdown-ref]');
+      let clickedInside = false;
+      
+      dropdownElements.forEach(element => {
+        if (element.contains(event.target as Node)) {
+          clickedInside = true;
         }
+      });
+      
+      if (!clickedInside) {
+        setShowDropdown(false);
+        setShowTargetDropdown(false);
       }
     };
 

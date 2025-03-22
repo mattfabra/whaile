@@ -1,0 +1,55 @@
+
+import { Button } from "@/components/ui/button";
+import { GraduationCap, Users, Wallet } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { UserProfile } from "@/components/user/UserProfile";
+
+export const Header = () => {
+  const navigate = useNavigate();
+  
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="px-4 py-3">
+        <div className="flex flex-col items-center">
+          <div className="flex items-center justify-between w-full">
+            <div className="w-10"></div>
+            <div className="flex flex-col items-center">
+              <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
+              <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto Wallet</p>
+            </div>
+            <UserProfile />
+          </div>
+        </div>
+        <div className="flex justify-center items-center gap-2 mt-3">
+          <Button 
+            onClick={() => navigate('/education')}
+            variant="outline"
+            className="gap-1 px-3 py-1"
+            size="sm"
+          >
+            <GraduationCap className="h-4 w-4" />
+            <span className="text-xs">Education</span>
+          </Button>
+          <Button 
+            onClick={() => navigate('/community')}
+            variant="outline"
+            className="gap-1 px-3 py-1"
+            size="sm"
+          >
+            <Users className="h-4 w-4" />
+            <span className="text-xs">Community</span>
+          </Button>
+          <Button 
+            onClick={() => navigate('/deposit')}
+            variant="outline"
+            className="gap-1 px-3 py-1"
+            size="sm"
+          >
+            <Wallet className="h-4 w-4" />
+            <span className="text-xs">Deposit</span>
+          </Button>
+        </div>
+      </div>
+    </header>
+  );
+};
