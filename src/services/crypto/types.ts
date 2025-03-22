@@ -1,6 +1,7 @@
 
 export interface CryptoPrice {
   symbol: string;
+  name: string;  // Added this property
   price: number;
   change24h: number;
   volume24h: number;
