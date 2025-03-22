@@ -26,7 +26,7 @@ export const PersonalPortfolio = () => {
         <div className="cursor-pointer">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-lg font-semibold">Personal Portfolio</h2>
-            <Wallet className="h-4 w-4 text-primary ml-2" />
+            <Wallet className="h-6 w-6 text-primary ml-2" />
           </div>
           
           {/* Compact list of cryptocurrencies */}
