@@ -66,7 +66,10 @@ export const LendingCard = () => {
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl md:text-2xl font-semibold">Lending & Borrowing</h2>
+        <div>
+          <h2 className="text-xl md:text-2xl font-semibold">Lending & Borrowing</h2>
+          <p className="text-sm text-muted-foreground">Empréstimos e rendimentos com seus ativos digitais</p>
+        </div>
         <Button 
           variant="outline" 
           size="sm"

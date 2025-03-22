@@ -18,7 +18,7 @@ export const InsuranceOptions = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const isMobile = useIsMobile();
-  const [coverageAmount, setCoverageAmount] = useState("");
+  const [coverageAmount, setCoverageAmount] = useState("10000"); // Default value
 
   const calculatePremium = (amount: string) => {
     if (!amount || isNaN(Number(amount))) return { blockchain: "0.00", p2p: "0.00", total: "0.00", discount: "0.00" };
@@ -43,15 +43,6 @@ export const InsuranceOptions = () => {
   };
 
   const handleFullCoverage = () => {
-    if (!coverageAmount || Number(coverageAmount) <= 0) {
-      toast({
-        title: "Coverage amount required",
-        description: "Please enter a valid coverage amount to continue",
-        variant: "destructive",
-      });
-      return;
-    }
-    
     navigate(`/full-coverage-pack?amount=${coverageAmount}`);
   };
 
@@ -65,15 +56,15 @@ export const InsuranceOptions = () => {
       </h2>
       
       <div className="mb-6 text-sm text-muted-foreground bg-muted p-4 rounded-md">
-        <p className="mb-2">Escolha entre dois tipos de proteção para seus ativos digitais:</p>
+        <p className="mb-2">Proteja seus ativos digitais contra riscos com nossas soluções de seguro baseadas em blockchain:</p>
         <ul className="space-y-2">
           <li className="flex items-start gap-2">
             <Shield className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
-            <span><strong>Blockchain Insurance:</strong> Proteção contra falhas de smart contracts, atrasos de voo, garantias de entrega e cancelamentos de eventos.</span>
+            <span><strong>Blockchain Insurance:</strong> Seguro descentralizado com verificação por oracle e pagamentos automáticos para smart contracts, voos, entregas e eventos.</span>
           </li>
           <li className="flex items-start gap-2">
             <Users className="h-5 w-5 text-indigo-500 mt-0.5 flex-shrink-0" />
-            <span><strong>P2P Insurance:</strong> Proteção coletiva onde participantes protegem uns aos outros e ganham recompensas por fornecer liquidez.</span>
+            <span><strong>P2P Insurance:</strong> Proteção mutual entre usuários com recompensas por fornecer liquidez ao pool de seguros coletivo.</span>
           </li>
         </ul>
       </div>

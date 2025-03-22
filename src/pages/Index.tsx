@@ -98,14 +98,14 @@ const FeatureCarousel = () => {
     },
     { 
       id: "lending", 
-      title: "Lending 💸", 
-      description: "Lend your crypto and earn interest",
+      title: "Lending & Borrowing 💸", 
+      description: "Lend your crypto to earn interest or borrow assets using collateral",
       component: <LendingCard /> 
     },
     { 
       id: "insurance", 
       title: "Insurance 🔰", 
-      description: "Protect your digital assets with insurance",
+      description: "Protect your digital assets with blockchain-based coverage",
       component: <InsuranceOptions /> 
     },
     { 
