@@ -33,6 +33,37 @@ export const QuickTrade = () => {
   const { prices, isLoading } = useCryptoPrices();
   const { buyAsset, sellAsset, assets, balance } = useWallet();
 
+  // Calcula o valor em dinheiro da quantidade de criptomoeda selecionada
+  const calculatedValue = useMemo(() => {
+    if (!selectedCrypto || !amount || isNaN(parseFloat(amount))) return null;
+    
+    const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+    const numAmount = parseFloat(amount);
+    const value = numAmount * selectedPrice;
+    
+    return value > 0 ? value.toLocaleString('en-US', { 
+      style: 'currency', 
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2 
+    }) : null;
+  }, [selectedCrypto, amount, prices]);
+
+  // Calcula o valor estimado em tokens de destino para swap
+  const estimatedTargetAmount = useMemo(() => {
+    if (!selectedCrypto || !targetCrypto || !amount || isNaN(parseFloat(amount))) return null;
+    
+    const sourcePrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+    const targetPrice = prices.find(c => c.symbol === targetCrypto)?.price || 0;
+    
+    if (targetPrice === 0) return null;
+    
+    const numAmount = parseFloat(amount);
+    const value = numAmount * sourcePrice / targetPrice;
+    
+    return value > 0 ? value.toFixed(6) : null;
+  }, [selectedCrypto, targetCrypto, amount, prices]);
+
   // Safer filtering with null checks and useMemo for performance
   const filteredCryptos = useMemo(() => 
     prices.filter(
@@ -313,13 +344,22 @@ export const QuickTrade = () => {
               )}
             </div>
 
-            <Input 
-              type="number" 
-              placeholder="Amount" 
-              className="flex-1"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
+            <div className="space-y-2">
+              <Input 
+                type="number" 
+                placeholder="Amount" 
+                className="flex-1"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              
+              {calculatedValue && (
+                <div className="text-sm text-muted-foreground bg-muted/30 p-2 rounded-md flex justify-between">
+                  <span>Valor estimado:</span>
+                  <span className="font-medium text-foreground">{calculatedValue}</span>
+                </div>
+              )}
+            </div>
 
             <div className="grid grid-cols-2 gap-2">
               <Button 
@@ -479,12 +519,28 @@ export const QuickTrade = () => {
               )}
             </div>
 
-            <Input 
-              type="number" 
-              placeholder="Amount" 
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
+            <div className="space-y-2">
+              <Input 
+                type="number" 
+                placeholder="Amount" 
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              
+              {calculatedValue && selectedCrypto && (
+                <div className="text-sm text-muted-foreground bg-muted/30 p-2 rounded-md flex justify-between">
+                  <span>Valor estimado:</span>
+                  <span className="font-medium text-foreground">{calculatedValue}</span>
+                </div>
+              )}
+              
+              {estimatedTargetAmount && targetCrypto && (
+                <div className="text-sm text-muted-foreground bg-muted/30 p-2 rounded-md flex justify-between">
+                  <span>Quantidade estimada de {targetCrypto}:</span>
+                  <span className="font-medium text-foreground">{estimatedTargetAmount}</span>
+                </div>
+              )}
+            </div>
 
             <Button 
               className="w-full"
