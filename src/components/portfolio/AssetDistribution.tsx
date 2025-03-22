@@ -38,6 +38,12 @@ export const AssetDistribution = () => {
                   borderRadius: "8px",
                   color: "#ffffff",
                 }}
+                itemStyle={{
+                  color: "#ffffff"
+                }}
+                labelStyle={{
+                  color: "#ffffff"
+                }}
               />
             </PieChart>
           </ResponsiveContainer>
