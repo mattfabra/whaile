@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
@@ -26,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 const Header = () => {
   const navigate = useNavigate();
@@ -190,7 +190,7 @@ const MainBento = () => {
           <PortfolioSummary />
         </Card>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <Card className="overflow-hidden p-3">
             <PersonalPortfolio />
           </Card>
