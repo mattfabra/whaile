@@ -8,11 +8,14 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { useState, useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Search, ArrowDownUp } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { useWallet } from "@/contexts/WalletContext";
 
 export const QuickTrade = () => {
   const [amount, setAmount] = useState("");
@@ -27,27 +30,16 @@ export const QuickTrade = () => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const { prices, isLoading } = useCryptoPrices();
+  const { buyAsset, sellAsset, assets, balance } = useWallet();
 
-  const cryptocurrencies = [
-    { symbol: "BTC", name: "Bitcoin", price: "$50,213.25" },
-    { symbol: "ETH", name: "Ethereum", price: "$2,964.50" },
-    { symbol: "BNB", name: "Binance Coin", price: "$412.36" },
-    { symbol: "SOL", name: "Solana", price: "$101.42" },
-    { symbol: "ADA", name: "Cardano", price: "$0.59" },
-    { symbol: "XRP", name: "Ripple", price: "$0.53" },
-    { symbol: "DOGE", name: "Dogecoin", price: "$0.12" },
-    { symbol: "DOT", name: "Polkadot", price: "$6.30" },
-    { symbol: "AVAX", name: "Avalanche", price: "$35.24" },
-    { symbol: "MATIC", name: "Polygon", price: "$0.85" },
-  ];
-
-  const filteredCryptos = cryptocurrencies.filter(
+  const filteredCryptos = prices.filter(
     (crypto) => 
       crypto.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
       crypto.symbol.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const filteredTargetCryptos = cryptocurrencies.filter(
+  const filteredTargetCryptos = prices.filter(
     (crypto) => 
       crypto.name.toLowerCase().includes(targetSearchQuery.toLowerCase()) || 
       crypto.symbol.toLowerCase().includes(targetSearchQuery.toLowerCase())
@@ -70,16 +62,56 @@ export const QuickTrade = () => {
   }, []);
 
   const handleTrade = () => {
-    toast({
-      title: "Trade Successful",
-      description: tradeType === "swap" 
-        ? `Successfully swapped ${amount} ${selectedCrypto} to ${targetCrypto}`
-        : `Successfully ${tradeType === "buy" ? "bought" : "sold"} ${amount} ${selectedCrypto}`,
-    });
+    if (!selectedCrypto || !amount) return;
+    
+    const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+    const numAmount = parseFloat(amount);
+    
+    if (tradeType === "swap" && targetCrypto) {
+      // Handle swap
+      const targetPrice = prices.find(c => c.symbol === targetCrypto)?.price || 0;
+      
+      // First sell the selected crypto
+      sellAsset(selectedCrypto, numAmount, selectedPrice);
+      
+      // Then buy the target crypto with equivalent value
+      const valueToSwap = numAmount * selectedPrice;
+      const amountToBuy = valueToSwap / targetPrice;
+      
+      buyAsset(targetCrypto, 
+        prices.find(c => c.symbol === targetCrypto)?.name || targetCrypto, 
+        amountToBuy, 
+        targetPrice);
+      
+      toast({
+        title: "Swap Successful",
+        description: `Successfully swapped ${numAmount} ${selectedCrypto} to ${amountToBuy.toFixed(6)} ${targetCrypto}`,
+      });
+    } else if (tradeType === "buy") {
+      // Handle buy
+      buyAsset(
+        selectedCrypto, 
+        prices.find(c => c.symbol === selectedCrypto)?.name || selectedCrypto, 
+        numAmount, 
+        selectedPrice
+      );
+      
+      toast({
+        title: "Purchase Successful",
+        description: `Successfully bought ${numAmount} ${selectedCrypto}`,
+      });
+    } else if (tradeType === "sell") {
+      // Handle sell
+      sellAsset(selectedCrypto, numAmount, selectedPrice);
+      
+      toast({
+        title: "Sale Successful",
+        description: `Successfully sold ${numAmount} ${selectedCrypto}`,
+      });
+    }
+    
     setShowConfirm(false);
     setAmount("");
-    setSelectedCrypto("");
-    setTargetCrypto("");
   };
 
   const formatDate = (date: Date) => {
@@ -106,6 +138,68 @@ export const QuickTrade = () => {
     setTargetSearchQuery(tempQuery);
   };
 
+  // Check if user has enough balance for buy or enough crypto for sell
+  const validateTransaction = () => {
+    if (!selectedCrypto || !amount) return false;
+    
+    const numAmount = parseFloat(amount);
+    if (isNaN(numAmount) || numAmount <= 0) return false;
+    
+    const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+    
+    if (tradeType === "buy") {
+      // Check if user has enough balance
+      return balance >= numAmount * selectedPrice;
+    } 
+    else if (tradeType === "sell") {
+      // Check if user has enough of the crypto
+      const userAsset = assets.find(a => a.symbol === selectedCrypto);
+      return userAsset ? userAsset.amount >= numAmount : false;
+    }
+    else if (tradeType === "swap" && targetCrypto) {
+      // Check if user has enough of the source crypto
+      const userAsset = assets.find(a => a.symbol === selectedCrypto);
+      return userAsset ? userAsset.amount >= numAmount : false;
+    }
+    
+    return false;
+  };
+
+  const getErrorMessage = () => {
+    if (!selectedCrypto || !amount) return "Please select a cryptocurrency and enter an amount";
+    
+    const numAmount = parseFloat(amount);
+    if (isNaN(numAmount) || numAmount <= 0) return "Please enter a valid amount";
+    
+    const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+    
+    if (tradeType === "buy" && balance < numAmount * selectedPrice) {
+      return `Insufficient balance. You need $${(numAmount * selectedPrice).toLocaleString()} but have $${balance.toLocaleString()}`;
+    } 
+    else if (tradeType === "sell") {
+      const userAsset = assets.find(a => a.symbol === selectedCrypto);
+      if (!userAsset || userAsset.amount < numAmount) {
+        const available = userAsset ? userAsset.amount : 0;
+        return `Insufficient ${selectedCrypto}. You have ${available} but want to sell ${numAmount}`;
+      }
+    }
+    else if (tradeType === "swap") {
+      const userAsset = assets.find(a => a.symbol === selectedCrypto);
+      if (!userAsset || userAsset.amount < numAmount) {
+        const available = userAsset ? userAsset.amount : 0;
+        return `Insufficient ${selectedCrypto}. You have ${available} but want to swap ${numAmount}`;
+      }
+      if (!targetCrypto) {
+        return "Please select a target cryptocurrency";
+      }
+    }
+    
+    return "";
+  };
+
+  const isValid = validateTransaction();
+  const errorMessage = getErrorMessage();
+
   return (
     <Card className="p-4">
       <Tabs defaultValue="trade" className="w-full">
@@ -131,7 +225,13 @@ export const QuickTrade = () => {
               {showDropdown && (
                 <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg">
                   <div className="max-h-60 overflow-auto p-1">
-                    {filteredCryptos.length > 0 ? (
+                    {isLoading && (
+                      <div className="p-2 text-center">
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto"></div>
+                      </div>
+                    )}
+                    
+                    {!isLoading && filteredCryptos.length > 0 ? (
                       filteredCryptos.map((crypto) => (
                         <div
                           key={crypto.symbol}
@@ -146,12 +246,12 @@ export const QuickTrade = () => {
                             <span className="font-medium">{crypto.symbol}</span>
                             <span className="text-muted-foreground text-sm">{crypto.name}</span>
                           </div>
-                          <span className="text-sm">{crypto.price}</span>
+                          <span className="text-sm">${crypto.price.toLocaleString()}</span>
                         </div>
                       ))
-                    ) : (
+                    ) : !isLoading ? (
                       <div className="p-2 text-muted-foreground text-center">No cryptocurrencies found</div>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               )}
@@ -163,10 +263,10 @@ export const QuickTrade = () => {
                   <div>
                     <span className="font-medium">{selectedCrypto}</span>
                     <span className="text-muted-foreground text-sm ml-2">
-                      {cryptocurrencies.find(c => c.symbol === selectedCrypto)?.name}
+                      {prices.find(c => c.symbol === selectedCrypto)?.name}
                     </span>
                   </div>
-                  <span>{cryptocurrencies.find(c => c.symbol === selectedCrypto)?.price}</span>
+                  <span>${prices.find(c => c.symbol === selectedCrypto)?.price.toLocaleString()}</span>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground text-center">Select a cryptocurrency</p>
@@ -183,7 +283,7 @@ export const QuickTrade = () => {
 
             <div className="grid grid-cols-2 gap-2">
               <Button 
-                className="bg-success hover:bg-success-hover"
+                className="bg-success hover:bg-success/90"
                 onClick={() => {
                   if (!selectedCrypto || !amount) {
                     toast({
@@ -200,7 +300,7 @@ export const QuickTrade = () => {
                 Buy
               </Button>
               <Button 
-                className="bg-danger hover:bg-danger-hover"
+                className="bg-destructive hover:bg-destructive/90"
                 onClick={() => {
                   if (!selectedCrypto || !amount) {
                     toast({
@@ -237,7 +337,13 @@ export const QuickTrade = () => {
               {showDropdown && (
                 <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg">
                   <div className="max-h-60 overflow-auto p-1">
-                    {filteredCryptos.length > 0 ? (
+                    {isLoading && (
+                      <div className="p-2 text-center">
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto"></div>
+                      </div>
+                    )}
+                    
+                    {!isLoading && filteredCryptos.length > 0 ? (
                       filteredCryptos.map((crypto) => (
                         <div
                           key={crypto.symbol}
@@ -252,12 +358,12 @@ export const QuickTrade = () => {
                             <span className="font-medium">{crypto.symbol}</span>
                             <span className="text-muted-foreground text-sm">{crypto.name}</span>
                           </div>
-                          <span className="text-sm">{crypto.price}</span>
+                          <span className="text-sm">${crypto.price.toLocaleString()}</span>
                         </div>
                       ))
-                    ) : (
+                    ) : !isLoading ? (
                       <div className="p-2 text-muted-foreground text-center">No cryptocurrencies found</div>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               )}
@@ -269,10 +375,10 @@ export const QuickTrade = () => {
                   <div>
                     <span className="font-medium">{selectedCrypto}</span>
                     <span className="text-muted-foreground text-sm ml-2">
-                      {cryptocurrencies.find(c => c.symbol === selectedCrypto)?.name}
+                      {prices.find(c => c.symbol === selectedCrypto)?.name}
                     </span>
                   </div>
-                  <span>{cryptocurrencies.find(c => c.symbol === selectedCrypto)?.price}</span>
+                  <span>${prices.find(c => c.symbol === selectedCrypto)?.price.toLocaleString()}</span>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground text-center">Select from token</p>
@@ -305,7 +411,13 @@ export const QuickTrade = () => {
               {showTargetDropdown && (
                 <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg">
                   <div className="max-h-60 overflow-auto p-1">
-                    {filteredTargetCryptos.length > 0 ? (
+                    {isLoading && (
+                      <div className="p-2 text-center">
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto"></div>
+                      </div>
+                    )}
+                    
+                    {!isLoading && filteredTargetCryptos.length > 0 ? (
                       filteredTargetCryptos.map((crypto) => (
                         <div
                           key={crypto.symbol}
@@ -320,12 +432,12 @@ export const QuickTrade = () => {
                             <span className="font-medium">{crypto.symbol}</span>
                             <span className="text-muted-foreground text-sm">{crypto.name}</span>
                           </div>
-                          <span className="text-sm">{crypto.price}</span>
+                          <span className="text-sm">${crypto.price.toLocaleString()}</span>
                         </div>
                       ))
-                    ) : (
+                    ) : !isLoading ? (
                       <div className="p-2 text-muted-foreground text-center">No cryptocurrencies found</div>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               )}
@@ -337,10 +449,10 @@ export const QuickTrade = () => {
                   <div>
                     <span className="font-medium">{targetCrypto}</span>
                     <span className="text-muted-foreground text-sm ml-2">
-                      {cryptocurrencies.find(c => c.symbol === targetCrypto)?.name}
+                      {prices.find(c => c.symbol === targetCrypto)?.name}
                     </span>
                   </div>
-                  <span>{cryptocurrencies.find(c => c.symbol === targetCrypto)?.price}</span>
+                  <span>${prices.find(c => c.symbol === targetCrypto)?.price.toLocaleString()}</span>
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground text-center">Select to token</p>
@@ -381,6 +493,9 @@ export const QuickTrade = () => {
             <DialogTitle>
               {tradeType === "swap" ? "Confirm Swap" : `Confirm ${tradeType === "buy" ? "Purchase" : "Sale"}`}
             </DialogTitle>
+            <DialogDescription>
+              Please review the details of your transaction before confirming.
+            </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
             <div className="space-y-2">
@@ -411,8 +526,39 @@ export const QuickTrade = () => {
               
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">Amount:</span>
-                <span className="font-medium">{amount}</span>
+                <span className="font-medium">{amount} {selectedCrypto}</span>
               </div>
+              
+              {tradeType === "buy" && (
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Total Cost:</span>
+                  <span className="font-medium">
+                    ${(parseFloat(amount) * (prices.find(c => c.symbol === selectedCrypto)?.price || 0)).toLocaleString()}
+                  </span>
+                </div>
+              )}
+              
+              {tradeType === "sell" && (
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Total Received:</span>
+                  <span className="font-medium">
+                    ${(parseFloat(amount) * (prices.find(c => c.symbol === selectedCrypto)?.price || 0)).toLocaleString()}
+                  </span>
+                </div>
+              )}
+              
+              {tradeType === "swap" && (
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Estimated Receive:</span>
+                  <span className="font-medium">
+                    {targetCrypto && (
+                      (parseFloat(amount) * 
+                      (prices.find(c => c.symbol === selectedCrypto)?.price || 0) / 
+                      (prices.find(c => c.symbol === targetCrypto)?.price || 1)).toFixed(6)
+                    )} {targetCrypto}
+                  </span>
+                </div>
+              )}
               
               <div className="flex justify-between">
                 <span className="text-sm text-muted-foreground">Timestamp:</span>
@@ -423,6 +569,12 @@ export const QuickTrade = () => {
                 <span className="text-sm text-muted-foreground">Network Fee:</span>
                 <span className="font-medium">0.001 ETH</span>
               </div>
+
+              {!isValid && (
+                <div className="mt-4 p-3 bg-destructive/10 rounded-lg text-destructive">
+                  <p className="text-sm">{errorMessage}</p>
+                </div>
+              )}
 
               <div className="mt-4 p-3 bg-muted rounded-lg">
                 <p className="text-sm text-muted-foreground">
@@ -435,7 +587,7 @@ export const QuickTrade = () => {
             <Button variant="outline" onClick={() => setShowConfirm(false)}>
               Cancel
             </Button>
-            <Button onClick={handleTrade}>
+            <Button onClick={handleTrade} disabled={!isValid}>
               Confirm
             </Button>
           </DialogFooter>
