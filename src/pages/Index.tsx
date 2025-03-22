@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { AIChat } from "@/components/chat/AIChat";
 import { Card } from "@/components/ui/card";
@@ -108,12 +109,6 @@ const FeatureCarousel = () => {
       description: "Protect your digital assets with blockchain-based coverage",
       component: <InsuranceOptions /> 
     },
-    { 
-      id: "assets", 
-      title: "Asset Distribution 📊", 
-      description: "Visualize how your portfolio is allocated",
-      component: <AssetDistribution /> 
-    },
   ];
   
   const [openDialog, setOpenDialog] = useState(false);
@@ -195,9 +190,15 @@ const MainBento = () => {
           <PortfolioSummary />
         </Card>
         
-        <Card className="overflow-hidden p-3">
-          <PersonalPortfolio />
-        </Card>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <Card className="overflow-hidden p-3">
+            <PersonalPortfolio />
+          </Card>
+          
+          <Card className="overflow-hidden p-3">
+            <AssetDistribution />
+          </Card>
+        </div>
       </div>
       
       {isProMode && (
