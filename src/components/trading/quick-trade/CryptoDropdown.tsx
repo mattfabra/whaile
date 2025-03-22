@@ -2,6 +2,7 @@
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CryptoPrice } from "@/services/crypto/types";
+import { useEffect } from "react";
 
 interface CryptoDropdownProps {
   searchQuery: string;
@@ -26,8 +27,27 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   onSelectCrypto,
   placeholder
 }) => {
+  // Add data-dropdown-ref attribute to help with click outside detection
+  useEffect(() => {
+    const handleGlobalClick = (e: MouseEvent) => {
+      if (!(e.target instanceof Node)) return;
+      
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setShowDropdown(false);
+      }
+    };
+
+    if (showDropdown) {
+      document.addEventListener('mousedown', handleGlobalClick);
+    }
+    
+    return () => {
+      document.removeEventListener('mousedown', handleGlobalClick);
+    };
+  }, [showDropdown, setShowDropdown, dropdownRef]);
+  
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative" ref={dropdownRef} data-dropdown-ref="true">
       <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
       <Input
         placeholder={placeholder}

@@ -7,7 +7,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useWallet } from "@/contexts/WalletContext";
@@ -29,6 +29,8 @@ export const QuickTrade = () => {
   const { toast } = useToast();
   const { prices, isLoading } = useCryptoPrices();
   const { buyAsset, sellAsset, assets, balance } = useWallet();
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const targetDropdownRef = useRef<HTMLDivElement>(null);
 
   // Safer filtering with useMemo for performance
   const filteredCryptos = useMemo(() => 
@@ -51,32 +53,20 @@ export const QuickTrade = () => {
     [prices, targetSearchQuery]
   );
 
-  // Handle clicks outside dropdowns
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      // Fix: Ensure event.target is a Node before using contains
-      if (!(event.target instanceof Node)) return;
-      
-      const dropdownElements = document.querySelectorAll('[data-dropdown-ref]');
-      let clickedInside = false;
-      
-      dropdownElements.forEach(element => {
-        if (element.contains(event.target as Node)) {
-          clickedInside = true;
-        }
-      });
-      
-      if (!clickedInside) {
-        setShowDropdown(false);
-        setShowTargetDropdown(false);
-      }
-    };
+  // Direct selection handlers
+  const handleSelectCrypto = (symbol: string) => {
+    console.log("Selected crypto:", symbol);
+    setSelectedCrypto(symbol);
+    setSearchQuery("");
+    setShowDropdown(false);
+  };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
+  const handleSelectTargetCrypto = (symbol: string) => {
+    console.log("Selected target crypto:", symbol);
+    setTargetCrypto(symbol);
+    setTargetSearchQuery("");
+    setShowTargetDropdown(false);
+  };
 
   // Clean, memoized trade handler
   const handleTrade = () => {
@@ -187,7 +177,7 @@ export const QuickTrade = () => {
             filteredCryptos={filteredCryptos}
             isLoading={isLoading}
             selectedCrypto={selectedCrypto}
-            setSelectedCrypto={setSelectedCrypto}
+            setSelectedCrypto={handleSelectCrypto}
             amount={amount}
             setAmount={setAmount}
             setTradeType={setTradeType}
@@ -211,9 +201,9 @@ export const QuickTrade = () => {
             filteredTargetCryptos={filteredTargetCryptos}
             isLoading={isLoading}
             selectedCrypto={selectedCrypto}
-            setSelectedCrypto={setSelectedCrypto}
+            setSelectedCrypto={handleSelectCrypto}
             targetCrypto={targetCrypto}
-            setTargetCrypto={setTargetCrypto}
+            setTargetCrypto={handleSelectTargetCrypto}
             amount={amount}
             setAmount={setAmount}
             handleSwapDirection={handleSwapDirection}
