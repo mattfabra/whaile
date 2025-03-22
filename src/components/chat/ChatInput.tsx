@@ -1,5 +1,5 @@
 
-import React from "react";
+import React, { useCallback } from "react";
 import { Send } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -20,20 +20,25 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   handleKeyPress,
   isLoading
 }) => {
-  const onSendMessage = () => {
+  // Memoize callback functions to prevent unnecessary re-renders
+  const onSendMessage = useCallback(() => {
     if (!inputValue.trim()) return;
     handleSendMessage();
     // Auto-clear input after sending
     setInputValue("");
-  };
+  }, [inputValue, handleSendMessage, setInputValue]);
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     handleKeyPress(e);
     if (e.key === "Enter" && !e.shiftKey && inputValue.trim()) {
       // Auto-clear input after sending
       setInputValue("");
     }
-  };
+  }, [inputValue, handleKeyPress, setInputValue]);
+
+  const onChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setInputValue(e.target.value);
+  }, [setInputValue]);
 
   return (
     <div className="p-3 border-t bg-background/90 backdrop-blur-sm">
@@ -41,16 +46,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         <Input
           placeholder="Ask Alfred anything or give a command..."
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
+          onChange={onChange}
           onKeyDown={onKeyDown}
           className="flex-1 shadow-sm"
           autoFocus
+          aria-label="Chat input"
         />
         <Button
           size="icon"
           onClick={onSendMessage}
           disabled={isLoading || !inputValue.trim()}
           className="shadow-sm"
+          aria-label="Send message"
         >
           <Send className="h-4 w-4" />
         </Button>

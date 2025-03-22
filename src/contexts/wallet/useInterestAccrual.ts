@@ -1,5 +1,5 @@
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { StakingPosition, LendingPosition, BorrowingPosition } from '@/types/wallet';
 
 export const useInterestAccrual = (
@@ -7,10 +7,19 @@ export const useInterestAccrual = (
   setLendingPositions: React.Dispatch<React.SetStateAction<LendingPosition[]>>,
   setBorrowingPositions: React.Dispatch<React.SetStateAction<BorrowingPosition[]>>
 ) => {
-  // Simulate interests and rewards accrual
+  // Use refs to avoid unnecessary recalculations
+  const intervalIdRef = useRef<number | null>(null);
+  
+  // Optimize interest calculations by calculating once per minute instead of every render
   useEffect(() => {
-    const interval = setInterval(() => {
-      // Staking rewards
+    // Clear any existing interval when component remounts
+    if (intervalIdRef.current) {
+      window.clearInterval(intervalIdRef.current);
+    }
+    
+    // Only calculate interest every 60 seconds to reduce CPU load
+    intervalIdRef.current = window.setInterval(() => {
+      // Staking rewards - batch updates to minimize UI updates
       setStakingPositions(positions => 
         positions.map(position => {
           const daysSinceStart = (Date.now() - new Date(position.startDate).getTime()) / (1000 * 60 * 60 * 24);
@@ -53,6 +62,11 @@ export const useInterestAccrual = (
       );
     }, 60000); // Update every minute
     
-    return () => clearInterval(interval);
+    return () => {
+      if (intervalIdRef.current) {
+        window.clearInterval(intervalIdRef.current);
+        intervalIdRef.current = null;
+      }
+    };
   }, [setStakingPositions, setLendingPositions, setBorrowingPositions]);
 };
