@@ -3,9 +3,9 @@ import { Card } from "@/components/ui/card";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 
 const mockData = [
-  { name: "Bitcoin", value: 40, color: "#F7931A" },
-  { name: "Ethereum", value: 30, color: "#627EEA" },
-  { name: "Solana", value: 15, color: "#00FFA3" },
+  { name: "Bitcoin (BTC)", value: 40, color: "#F7931A" },
+  { name: "Ethereum (ETH)", value: 30, color: "#627EEA" },
+  { name: "Solana (SOL)", value: 15, color: "#00FFA3" },
   { name: "Other", value: 15, color: "#38BDF8" },
 ];
 

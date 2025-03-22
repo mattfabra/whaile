@@ -39,12 +39,12 @@ export const PersonalPortfolio = () => {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1">
                     <div className="h-5 w-5 rounded-full bg-primary/10 flex items-center justify-center">
-                      <span className="text-xs font-bold">{crypto.symbol}</span>
+                      <span className="text-xs font-bold">{crypto.name.charAt(0)}</span>
                     </div>
                     <div>
                       <h3 className="text-xs font-medium">{crypto.name}</h3>
                       <p className="text-xs text-muted-foreground">
-                        {crypto.amount} {crypto.symbol}
+                        {crypto.amount}
                       </p>
                     </div>
                   </div>
@@ -90,7 +90,7 @@ export const PersonalPortfolio = () => {
               <div key={index} className="flex justify-between items-center">
                 <div className="flex items-center gap-2">
                   <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center">
-                    <span className="text-xs font-bold">{crypto.symbol}</span>
+                    <span className="text-xs font-bold">{crypto.name.charAt(0)}</span>
                   </div>
                   <span className="text-sm">{crypto.name}</span>
                 </div>
