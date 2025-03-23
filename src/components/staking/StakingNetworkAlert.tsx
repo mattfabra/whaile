@@ -5,9 +5,11 @@ import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { Info, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { stakingConfig } from './config';
 import { Button } from '../ui/button';
+import { useBlockchainStaking } from './hooks/useBlockchainStaking';
 
 export const StakingNetworkAlert: React.FC = () => {
   const { isConnected, chainId, connect } = useWalletConnection();
+  const { isTestNetwork, getCurrentNetworkName } = useBlockchainStaking();
   
   // Se não estiver conectado, mostrar alerta de modo de demonstração
   if (!isConnected) {
@@ -20,7 +22,7 @@ export const StakingNetworkAlert: React.FC = () => {
               Modo de Demonstração Ativo
             </AlertTitle>
             <AlertDescription className="text-amber-600 dark:text-amber-300">
-              Você está usando o recurso de staking em modo de demonstração. Conecte sua carteira para interagir com redes blockchain reais.
+              Você está usando o recurso de staking em modo de demonstração. Conecte sua carteira para interagir com redes blockchain reais ou de teste.
             </AlertDescription>
             <Button 
               variant="outline" 
@@ -37,11 +39,16 @@ export const StakingNetworkAlert: React.FC = () => {
   }
 
   // Verificar se está conectado a uma rede suportada
-  const isNetworkSupported = stakingConfig.supportedNetworks.some(network => network.id === chainId);
+  const isMainnetSupported = stakingConfig.supportedNetworks.some(network => network.id === chainId);
+  const isTestnetSupported = stakingConfig.testNetworks.some(network => network.id === chainId);
+  const isNetworkSupported = isMainnetSupported || isTestnetSupported;
   
   if (!isNetworkSupported) {
     // Encontrar redes suportadas para sugerir
-    const supportedNetworkNames = stakingConfig.supportedNetworks.map(n => n.name).join(', ');
+    const supportedNetworkNames = [
+      ...stakingConfig.supportedNetworks.map(n => n.name),
+      ...stakingConfig.testNetworks.map(n => n.name)
+    ].join(', ');
     
     return (
       <Alert variant="destructive" className="mb-4">
@@ -60,7 +67,28 @@ export const StakingNetworkAlert: React.FC = () => {
     );
   }
 
-  // Se estiver tudo ok, mostrar confirmação
+  // Se estiver em uma testnet
+  if (isTestNetwork()) {
+    const networkName = getCurrentNetworkName();
+    
+    return (
+      <Alert variant="default" className="mb-4 bg-blue-50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-800">
+        <div className="flex items-start gap-2">
+          <Info className="h-5 w-5 text-blue-500 mt-0.5" />
+          <div>
+            <AlertTitle className="text-blue-700 dark:text-blue-400">
+              Modo Testnet Ativo
+            </AlertTitle>
+            <AlertDescription className="text-blue-600 dark:text-blue-300">
+              Você está conectado à rede de teste {networkName}. Você pode fazer staking com tokens de teste sem usar dinheiro real.
+            </AlertDescription>
+          </div>
+        </div>
+      </Alert>
+    );
+  }
+
+  // Se estiver tudo ok em mainnet
   return (
     <Alert variant="default" className="mb-4 bg-green-50 border-green-200 dark:bg-green-950/20 dark:border-green-800">
       <div className="flex items-start gap-2">
