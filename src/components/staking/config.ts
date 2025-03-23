@@ -17,9 +17,30 @@ export const stakingConfig = {
   
   // Pools de staking disponíveis
   stakingPools: [
-    { name: "ETH Staking", symbol: "ETH", apy: "8.5%", tvl: "$4.5M" },
-    { name: "BTC Staking", symbol: "BTC", apy: "5.2%", tvl: "$12.1M" },
-    { name: "SOL Staking", symbol: "SOL", apy: "12.8%", tvl: "$2.2M" },
+    { 
+      name: "ETH Staking", 
+      symbol: "ETH", 
+      apy: "8.5%", 
+      tvl: "$4.5M", 
+      dailyRate: 0.00022260, // Taxa diária para 8.5% APY com juros compostos
+      description: "Staking de Ethereum com validação de prova de participação"
+    },
+    { 
+      name: "BTC Staking", 
+      symbol: "BTC", 
+      apy: "5.2%", 
+      tvl: "$12.1M", 
+      dailyRate: 0.00013901, // Taxa diária para 5.2% APY com juros compostos
+      description: "Staking de Bitcoin via contratos de liquidez sintética"
+    },
+    { 
+      name: "SOL Staking", 
+      symbol: "SOL", 
+      apy: "12.8%", 
+      tvl: "$2.2M", 
+      dailyRate: 0.00033051, // Taxa diária para 12.8% APY com juros compostos
+      description: "Staking de Solana em pools de validadores" 
+    },
   ],
   
   // Limitações de staking
@@ -44,7 +65,27 @@ export const stakingConfig = {
     { id: 97, name: "BSC Testnet", chainId: "0x61", rpcUrl: "https://data-seed-prebsc-1-s1.binance.org:8545", currencySymbol: "BNB", blockExplorer: "https://testnet.bscscan.com", faucetUrl: "https://testnet.binance.org/faucet-smart" }
   ],
   
-  // Taxa de juros para modo de demonstração
-  demoInterestRate: 0.00019, // ~7% APY daily compound rate
+  // Informações sobre cálculo de APY
+  apyCalculation: {
+    compoundingPeriods: 365, // Número de períodos de juros compostos por ano (diário)
+    calculationMethod: "composto" // "simples" ou "composto"
+  },
+  
+  // Função para calcular a taxa diária a partir do APY
+  // Para juros compostos: dailyRate = ((1 + APY)^(1/365)) - 1
+  calculateDailyRate: (apy: number): number => {
+    const apyDecimal = apy / 100; // Converter percentual para decimal
+    return Math.pow(1 + apyDecimal, 1/365) - 1;
+  },
+  
+  // Função para calcular o APY a partir da taxa diária
+  // Para juros compostos: APY = ((1 + dailyRate)^365) - 1
+  calculateAPY: (dailyRate: number): number => {
+    return (Math.pow(1 + dailyRate, 365) - 1) * 100; // Convertido para percentual
+  }
 };
+
+// Exemplo: 
+// - Para calcular a taxa diária de um APY de 8.5%: stakingConfig.calculateDailyRate(8.5)
+// - Para calcular o APY a partir de uma taxa diária de 0.00022260: stakingConfig.calculateAPY(0.00022260)
 
