@@ -1,8 +1,7 @@
-
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Coins, TrendingUp, Lock } from "lucide-react";
 import {
   Dialog,
@@ -31,7 +30,7 @@ export const StakingCard = () => {
   const { toast } = useToast();
   const { assets, stakingPositions, createStakingPosition, withdrawStaking } = useWallet();
   const { prices, isLoading } = useCryptoPrices();
-  const dropdownRef = React.useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Stake pools with APY rates
   const stakingPools = [
