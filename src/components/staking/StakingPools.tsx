@@ -6,15 +6,26 @@ import { stakingConfig } from "./config";
 
 interface StakingPoolsProps {
   onStake: (symbol: string) => void;
+  isCompact?: boolean;
 }
 
-export const StakingPools: React.FC<StakingPoolsProps> = ({ onStake }) => {
+export const StakingPools: React.FC<StakingPoolsProps> = ({ 
+  onStake, 
+  isCompact = false 
+}) => {
+  // Se for compacto, mostrar apenas os primeiros 2 pools
+  const poolsToDisplay = isCompact 
+    ? stakingConfig.stakingPools.slice(0, 2) 
+    : stakingConfig.stakingPools;
+
   return (
-    <Card className="p-4 bg-muted/50">
-      <h3 className="font-medium mb-2">Available Pools</h3>
+    <Card className={`p-4 bg-muted/50 ${isCompact ? 'max-h-[300px] overflow-y-auto' : ''}`}>
+      <h3 className="font-medium mb-2">
+        {isCompact ? "Opções de Staking" : "Pools Disponíveis"}
+      </h3>
       <div className="space-y-4">
-        {stakingConfig.stakingPools.map((pool, i) => (
-          <div key={i} className="flex items-center justify-between p-2 bg-background rounded-lg">
+        {poolsToDisplay.map((pool, i) => (
+          <div key={i} className={`flex items-center justify-between p-2 bg-background rounded-lg ${isCompact ? 'p-3' : ''}`}>
             <div>
               <p className="font-medium">{pool.name}</p>
               <p className="text-sm text-muted-foreground">TVL: {pool.tvl}</p>
@@ -23,7 +34,7 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({ onStake }) => {
               <p className="text-success font-medium">{pool.apy} APY</p>
               <Button 
                 size="sm" 
-                variant="outline" 
+                variant={isCompact ? "default" : "outline"}
                 className="mt-1"
                 onClick={() => onStake(pool.symbol)}
               >
@@ -32,6 +43,12 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({ onStake }) => {
             </div>
           </div>
         ))}
+        
+        {isCompact && stakingConfig.stakingPools.length > 2 && (
+          <div className="text-center text-xs text-muted-foreground mt-2">
+            +{stakingConfig.stakingPools.length - 2} outras opções disponíveis
+          </div>
+        )}
       </div>
     </Card>
   );

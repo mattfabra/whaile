@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { ChevronRight } from "lucide-react";
@@ -44,7 +43,7 @@ export const FeatureCarousel = () => {
       id: "staking", 
       title: "Staking 🔒", 
       description: "Earn passive income by staking your assets",
-      component: <StakingCard /> 
+      component: <StakingCard isInDialog={true} /> 
     },
     { 
       id: "lending", 

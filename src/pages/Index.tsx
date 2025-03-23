@@ -20,14 +20,14 @@ const Index = () => {
           <div className="mt-6 bg-muted/50 rounded-lg p-4 border border-border">
             <div className="flex items-center gap-3 mb-2">
               <Coins className="h-5 w-5 text-primary" />
-              <h3 className="font-semibold">Earn Passive Income</h3>
+              <h3 className="font-semibold">Ganhe Renda Passiva</h3>
             </div>
             <p className="text-sm text-muted-foreground mb-3">
-              Stake your crypto assets and earn up to 12.8% APY with our secure staking platform.
+              Faça staking dos seus ativos crypto e ganhe até 12.8% APY com nossa plataforma segura.
             </p>
             <Link to="/staking">
               <Button variant="outline" className="w-full">
-                Start Staking <ArrowRight className="h-4 w-4 ml-2" />
+                Começar Staking <ArrowRight className="h-4 w-4 ml-2" />
               </Button>
             </Link>
           </div>

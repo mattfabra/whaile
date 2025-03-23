@@ -11,8 +11,13 @@ import { StakeTokensDialog } from "./dialogs/StakeTokensDialog";
 import { StakingPositionsDialog } from "./dialogs/StakingPositionsDialog";
 import { WithdrawStakingDialog } from "./dialogs/WithdrawStakingDialog";
 import { StakingNetworkAlert } from "./StakingNetworkAlert";
+import { Link } from "react-router-dom";
 
-export const StakingCard = () => {
+interface StakingCardProps {
+  isInDialog?: boolean;
+}
+
+export const StakingCard = ({ isInDialog = false }: StakingCardProps) => {
   const [showStakeDialog, setShowStakeDialog] = useState(false);
   const [showPositionsDialog, setShowPositionsDialog] = useState(false);
   const [showClaimDialog, setShowClaimDialog] = useState(false);
@@ -20,6 +25,41 @@ export const StakingCard = () => {
   const [selectedAsset, setSelectedAsset] = useState("");
   const { stakingPositions } = useWallet();
 
+  // Renderiza uma versão compacta para o carrossel
+  if (isInDialog) {
+    return (
+      <div className="space-y-4">
+        <StakingNetworkAlert />
+        
+        <div className="grid gap-4">
+          <StakingPools 
+            onStake={(symbol) => {
+              setSelectedAsset(symbol);
+              setShowStakeDialog(true);
+            }} 
+            isCompact={true}
+          />
+        </div>
+        
+        <div className="mt-4 pt-4 border-t">
+          <Link to="/staking">
+            <Button variant="outline" className="w-full">
+              Ver Plataforma Completa de Staking
+            </Button>
+          </Link>
+        </div>
+        
+        <StakeTokensDialog
+          open={showStakeDialog}
+          onOpenChange={setShowStakeDialog}
+          selectedAsset={selectedAsset}
+          setSelectedAsset={setSelectedAsset}
+        />
+      </div>
+    );
+  }
+
+  // Renderiza a versão completa para a página de staking
   return (
     <Card className="p-4">
       <StakingNetworkAlert />
@@ -28,7 +68,7 @@ export const StakingCard = () => {
         <h2 className="text-xl md:text-2xl font-semibold">Staking & Farming</h2>
         <Button variant="outline" size="sm" onClick={() => setShowPositionsDialog(true)}>
           <Coins className="h-4 w-4 mr-2" />
-          My Positions
+          Minhas Posições
         </Button>
       </div>
 
