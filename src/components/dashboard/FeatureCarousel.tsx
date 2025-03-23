@@ -1,6 +1,7 @@
+
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Coins, ArrowRight } from "lucide-react";
 import {
   Carousel,
   CarouselContent,
@@ -12,11 +13,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
 import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingCard } from "@/components/lending/LendingCard";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
+import { Link } from "react-router-dom";
 
 type FeatureItem = {
   id: string;
@@ -42,8 +45,25 @@ export const FeatureCarousel = () => {
     { 
       id: "staking", 
       title: "Staking 🔒", 
-      description: "Earn passive income by staking your assets",
-      component: <StakingCard isInDialog={true} /> 
+      description: "Faça staking dos seus ativos crypto e ganhe até 12.8% APY com nossa plataforma segura",
+      component: (
+        <div className="space-y-4">
+          <div className="bg-muted/50 rounded-lg p-4 border border-border">
+            <div className="flex items-center gap-3 mb-2">
+              <Coins className="h-5 w-5 text-primary" />
+              <h3 className="font-semibold">Ganhe Renda Passiva</h3>
+            </div>
+            <p className="text-sm text-muted-foreground mb-3">
+              Faça staking dos seus ativos crypto e ganhe até 12.8% APY com nossa plataforma segura.
+            </p>
+            <Link to="/staking">
+              <Button variant="outline" className="w-full">
+                Começar Staking <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      ) 
     },
     { 
       id: "lending", 
