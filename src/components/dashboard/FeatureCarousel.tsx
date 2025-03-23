@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { ChevronRight, Coins, ArrowRight } from "lucide-react";
@@ -16,7 +15,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
 import { BuyCrypto } from "@/components/trading/BuyCrypto";
-import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingCard } from "@/components/lending/LendingCard";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Link } from "react-router-dom";
@@ -63,7 +61,7 @@ export const FeatureCarousel = () => {
             </Link>
           </div>
         </div>
-      ) 
+      )
     },
     { 
       id: "lending", 
