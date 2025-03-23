@@ -3,6 +3,9 @@ import React from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { stakingConfig } from "./config";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { Badge } from "@/components/ui/badge";
+import { Wallet } from "lucide-react";
 
 interface StakingPoolsProps {
   onStake: (symbol: string) => void;
@@ -13,6 +16,18 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   onStake, 
   isCompact = false 
 }) => {
+  const { isConnected, chainId } = useWalletConnection();
+  
+  // Check if connected to a supported network
+  const isNetworkSupported = chainId ? 
+    stakingConfig.supportedNetworks.some(network => network.id === chainId) :
+    false;
+  
+  // Get network name if connected
+  const networkName = chainId ? 
+    stakingConfig.supportedNetworks.find(network => network.id === chainId)?.name || "Unknown Network" :
+    null;
+  
   // Se for compacto, mostrar apenas os primeiros 2 pools
   const poolsToDisplay = isCompact 
     ? stakingConfig.stakingPools.slice(0, 2) 
@@ -20,9 +35,26 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
 
   return (
     <Card className={`p-4 bg-muted/50 ${isCompact ? 'max-h-[300px] overflow-y-auto' : ''}`}>
-      <h3 className="font-medium mb-2">
-        {isCompact ? "Opções de Staking" : "Pools Disponíveis"}
-      </h3>
+      <div className="flex justify-between items-center mb-2">
+        <h3 className="font-medium">
+          {isCompact ? "Opções de Staking" : "Pools Disponíveis"}
+        </h3>
+        
+        {!isCompact && (
+          <Badge 
+            variant={isConnected ? (isNetworkSupported ? "success" : "destructive") : "outline"}
+            className="flex items-center gap-1.5"
+          >
+            <Wallet className="h-3 w-3" />
+            {isConnected 
+              ? (isNetworkSupported 
+                ? networkName 
+                : "Rede não suportada")
+              : "Demo Mode"}
+          </Badge>
+        )}
+      </div>
+      
       <div className="space-y-4">
         {poolsToDisplay.map((pool, i) => (
           <div key={i} className={`flex items-center justify-between p-2 bg-background rounded-lg ${isCompact ? 'p-3' : ''}`}>
