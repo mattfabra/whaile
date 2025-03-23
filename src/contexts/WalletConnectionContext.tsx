@@ -23,6 +23,7 @@ export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> =
   const [signer, setSigner] = useState<ethers.JsonRpcSigner | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
+  const [manualDisconnect, setManualDisconnect] = useState(false); // Novo estado para controlar desconexão manual
   const { toast } = useToast();
 
   // Check if window.ethereum is available
@@ -52,6 +53,7 @@ export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> =
       setChainId(Number(network.chainId));
       setSigner(walletSigner);
       setIsConnected(true);
+      setManualDisconnect(false); // Resetar o estado de desconexão manual ao conectar
 
       toast({
         title: "Carteira conectada",
@@ -86,6 +88,8 @@ export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> =
     setProvider(null);
     setSigner(null);
     setIsConnected(false);
+    setManualDisconnect(true); // Marcando que houve uma desconexão manual
+    localStorage.removeItem('walletConnected'); // Removendo do localStorage
     toast({
       title: "Carteira desconectada",
       description: "Sua carteira foi desconectada com sucesso.",
@@ -93,8 +97,8 @@ export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> =
   };
 
   useEffect(() => {
-    // Check if previously connected
-    if (isMetaMaskAvailable && localStorage.getItem('walletConnected') === 'true') {
+    // Check if previously connected and if não foi uma desconexão manual
+    if (isMetaMaskAvailable && localStorage.getItem('walletConnected') === 'true' && !manualDisconnect) {
       connect();
     }
 
@@ -126,16 +130,16 @@ export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> =
         window.ethereum.removeListener('chainChanged', handleChainChanged);
       };
     }
-  }, [account, isMetaMaskAvailable]);
+  }, [account, isMetaMaskAvailable, manualDisconnect]);
 
   // Save connection state
   useEffect(() => {
-    if (isConnected) {
+    if (isConnected && !manualDisconnect) {
       localStorage.setItem('walletConnected', 'true');
     } else {
       localStorage.removeItem('walletConnected');
     }
-  }, [isConnected]);
+  }, [isConnected, manualDisconnect]);
 
   const value = {
     account,
