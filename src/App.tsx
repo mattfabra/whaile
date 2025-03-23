@@ -1,4 +1,3 @@
-
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -14,27 +13,25 @@ import EducationPage from "./pages/Education";
 import Community from "./pages/Community";
 import InsuranceDashboard from "./pages/InsuranceDashboard";
 import FullCoveragePack from "./pages/FullCoveragePack";
+import Staking from "./pages/Staking";
 import { WalletProvider } from "./contexts/WalletContext";
 import { WalletConnectionProvider } from "./contexts/WalletConnectionContext";
 import { useEffect } from "react";
+import ErrorBoundary from "./components/ErrorBoundary";
 
-// Function to apply saved theme from localStorage
 const applyThemeFromStorage = () => {
   try {
     const savedData = localStorage.getItem('whAileUserData');
     if (savedData) {
       const userData = JSON.parse(savedData);
       
-      // Apply theme
       if (userData.theme === "light") {
         document.documentElement.classList.remove("dark");
-        // Reset custom theme colors
         document.documentElement.style.removeProperty('--primary');
         document.documentElement.style.removeProperty('--accent');
         document.documentElement.style.removeProperty('--ring');
       } else if (userData.theme === "dark") {
         document.documentElement.classList.add("dark");
-        // Reset custom theme colors
         document.documentElement.style.removeProperty('--primary');
         document.documentElement.style.removeProperty('--accent');
         document.documentElement.style.removeProperty('--ring');
@@ -45,18 +42,15 @@ const applyThemeFromStorage = () => {
         } else {
           document.documentElement.classList.remove("dark");
         }
-        // Reset custom theme colors
         document.documentElement.style.removeProperty('--primary');
         document.documentElement.style.removeProperty('--accent');
         document.documentElement.style.removeProperty('--ring');
       } else if (userData.theme === "custom") {
-        // Apply custom color theme
         document.documentElement.style.setProperty('--primary', userData.customThemeColor);
         document.documentElement.style.setProperty('--accent', userData.customThemeColor);
         document.documentElement.style.setProperty('--ring', userData.customThemeColor);
       }
       
-      // Apply animations setting
       if (!userData.enableAnimations) {
         document.documentElement.classList.add("reduce-motion");
       } else {
@@ -80,7 +74,6 @@ const queryClient = new QueryClient({
 
 const AppContent = () => {
   useEffect(() => {
-    // Apply theme from storage when the app loads
     applyThemeFromStorage();
   }, []);
 
@@ -89,18 +82,21 @@ const AppContent = () => {
       <TooltipProvider>
         <WalletConnectionProvider>
           <WalletProvider>
-            <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
-              <Route path="/p2p-insurance" element={<P2PInsurance />} />
-              <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
-              <Route path="/full-coverage-pack" element={<FullCoveragePack />} />
-              <Route path="/buy/:symbol" element={<CryptoPurchase />} />
-              <Route path="/deposit" element={<DepositPage />} />
-              <Route path="/education" element={<EducationPage />} />
-              <Route path="/community" element={<Community />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
+            <ErrorBoundary>
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
+                <Route path="/p2p-insurance" element={<P2PInsurance />} />
+                <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
+                <Route path="/full-coverage-pack" element={<FullCoveragePack />} />
+                <Route path="/buy/:symbol" element={<CryptoPurchase />} />
+                <Route path="/deposit" element={<DepositPage />} />
+                <Route path="/education" element={<EducationPage />} />
+                <Route path="/community" element={<Community />} />
+                <Route path="/staking" element={<Staking />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </ErrorBoundary>
             <Toaster />
             <Sonner />
           </WalletProvider>

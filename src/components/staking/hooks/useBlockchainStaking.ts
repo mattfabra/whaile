@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ethers } from 'ethers';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { useToast } from '@/hooks/use-toast';
+import { stakingConfig } from '../config';
 
 // ABI simplificado para um contrato ERC20 com função de staking
 const stakingABI = [
@@ -20,18 +21,17 @@ const stakingABI = [
   "event Withdrawn(address indexed user, uint256 amount)",
 ];
 
-// Endereços dos contratos de staking (exemplos/placeholders)
-const stakingContracts: Record<string, string> = {
-  'ETH': '0x1234567890123456789012345678901234567890', // placeholder
-  'BTC': '0x2345678901234567890123456789012345678901', // placeholder
-  'SOL': '0x3456789012345678901234567890123456789012', // placeholder
-};
-
 export const useBlockchainStaking = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [transactionHash, setTransactionHash] = useState<string | null>(null);
-  const { signer, isConnected, connect } = useWalletConnection();
+  const { signer, isConnected, connect, chainId } = useWalletConnection();
   const { toast } = useToast();
+
+  // Verificar se a rede atual é suportada
+  const isNetworkSupported = () => {
+    if (!chainId) return false;
+    return stakingConfig.supportedNetworks.some(network => network.id === chainId);
+  };
 
   const stakeTokens = async (asset: string, amount: number): Promise<boolean> => {
     if (!isConnected) {
@@ -57,11 +57,39 @@ export const useBlockchainStaking = () => {
       return false;
     }
 
-    const contractAddress = stakingContracts[asset];
+    if (!isNetworkSupported()) {
+      toast({
+        title: "Rede não suportada",
+        description: "Por favor, conecte-se a uma rede blockchain suportada",
+        variant: "destructive",
+      });
+      return false;
+    }
+
+    const contractAddress = stakingConfig.stakingContracts[asset];
     if (!contractAddress) {
       toast({
         title: "Contrato não encontrado",
         description: `Não há contrato de staking para ${asset}`,
+        variant: "destructive",
+      });
+      return false;
+    }
+
+    // Validar limites de staking
+    if (amount < stakingConfig.limits.minStakeAmount) {
+      toast({
+        title: "Valor muito baixo",
+        description: `O valor mínimo para staking é ${stakingConfig.limits.minStakeAmount} ${asset}`,
+        variant: "destructive",
+      });
+      return false;
+    }
+
+    if (amount > stakingConfig.limits.maxStakeAmount) {
+      toast({
+        title: "Valor muito alto",
+        description: `O valor máximo para staking é ${stakingConfig.limits.maxStakeAmount} ${asset}`,
         variant: "destructive",
       });
       return false;
@@ -133,11 +161,30 @@ export const useBlockchainStaking = () => {
       return false;
     }
 
-    const contractAddress = stakingContracts[asset];
+    if (!isNetworkSupported()) {
+      toast({
+        title: "Rede não suportada",
+        description: "Por favor, conecte-se a uma rede blockchain suportada",
+        variant: "destructive",
+      });
+      return false;
+    }
+
+    const contractAddress = stakingConfig.stakingContracts[asset];
     if (!contractAddress) {
       toast({
         title: "Contrato não encontrado",
         description: `Não há contrato de staking para ${asset}`,
+        variant: "destructive",
+      });
+      return false;
+    }
+
+    // Validar limite mínimo de retirada
+    if (amount < stakingConfig.limits.minWithdrawAmount) {
+      toast({
+        title: "Valor muito baixo",
+        description: `O valor mínimo para retirada é ${stakingConfig.limits.minWithdrawAmount} ${asset}`,
         variant: "destructive",
       });
       return false;
@@ -200,7 +247,7 @@ export const useBlockchainStaking = () => {
   const getStakedBalance = async (asset: string, address: string): Promise<number> => {
     if (!signer) return 0;
 
-    const contractAddress = stakingContracts[asset];
+    const contractAddress = stakingConfig.stakingContracts[asset];
     if (!contractAddress) return 0;
 
     try {
@@ -218,6 +265,7 @@ export const useBlockchainStaking = () => {
     withdrawTokens,
     getStakedBalance,
     isLoading,
-    transactionHash
+    transactionHash,
+    isNetworkSupported
   };
 };
