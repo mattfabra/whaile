@@ -12,15 +12,11 @@ export const useStakingOperations = (
   const { toast } = useToast();
 
   const createStakingPosition = (asset: string, amount: number, apy: number) => {
+    // Check if the user has enough of the asset
     const assetIndex = assets.findIndex(a => a.symbol === asset);
     
     if (assetIndex < 0 || assets[assetIndex].amount < amount) {
-      toast({
-        title: "Saldo Insuficiente",
-        description: `Você não possui ${amount} ${asset} para staking`,
-        variant: "destructive",
-      });
-      return;
+      throw new Error(`Insufficient ${asset} balance for staking`);
     }
     
     // Reduce asset amount
@@ -41,76 +37,54 @@ export const useStakingOperations = (
     setStakingPositions(prev => [...prev, newPosition]);
     
     toast({
-      title: "Staking Iniciado",
-      description: `${amount} ${asset} colocados em staking a ${apy}% APY`,
+      title: "Staking Successful",
+      description: `${amount} ${asset} staked at ${apy}% APY`,
     });
+    
+    return newPosition;
   };
 
   const withdrawStaking = (id: string, amount: number) => {
+    // Find the staking position
     const positionIndex = stakingPositions.findIndex(p => p.id === id);
     
     if (positionIndex < 0) {
-      toast({
-        title: "Posição não encontrada",
-        description: "Esta posição de staking não existe",
-        variant: "destructive",
-      });
-      return;
+      throw new Error("Staking position not found");
     }
     
     const position = stakingPositions[positionIndex];
     
     if (position.amount < amount) {
-      toast({
-        title: "Saldo Insuficiente",
-        description: `Você tem apenas ${position.amount} ${position.asset} em staking nesta posição`,
-        variant: "destructive",
-      });
-      return;
+      throw new Error(`You only have ${position.amount} ${position.asset} staked`);
     }
     
-    // Add asset back to wallet
+    // Return the staked asset to the wallet
     const assetIndex = assets.findIndex(a => a.symbol === position.asset);
     const newAssets = [...assets];
     
     if (assetIndex >= 0) {
-      newAssets[assetIndex].amount += amount;
+      // Add staked amount + rewards
+      newAssets[assetIndex].amount += amount + position.rewards;
     } else {
+      // If the user doesn't have this asset anymore, create it
       newAssets.push({
         symbol: position.asset,
-        name: position.asset, // simplified
-        amount,
-        value: amount * 100 // simplified
+        name: position.asset, // Simplified, ideally would use actual name
+        amount: amount + position.rewards,
+        value: (amount + position.rewards) * 100 // Simplified price calculation
       });
     }
     
     setAssets(newAssets);
     
-    // Update or remove staking position
+    // Remove the staking position
     const newPositions = [...stakingPositions];
-    
-    if (position.amount === amount) {
-      // Withdraw all and collect rewards
-      newPositions.splice(positionIndex, 1);
-      
-      // Add rewards to wallet
-      if (position.rewards > 0) {
-        const rewardAssetIndex = newAssets.findIndex(a => a.symbol === position.asset);
-        if (rewardAssetIndex >= 0) {
-          newAssets[rewardAssetIndex].amount += position.rewards;
-        }
-      }
-    } else {
-      // Partial withdrawal
-      newPositions[positionIndex].amount -= amount;
-    }
-    
+    newPositions.splice(positionIndex, 1);
     setStakingPositions(newPositions);
-    setAssets(newAssets);
     
     toast({
-      title: "Staking Retirado",
-      description: `${amount} ${position.asset} retirados do staking`,
+      title: "Withdrawal Successful",
+      description: `${amount} ${position.asset} and ${position.rewards.toFixed(6)} in rewards have been returned to your wallet`,
     });
   };
 

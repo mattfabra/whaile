@@ -45,7 +45,7 @@ function validateActionParams(actionType: string, params: Record<string, string>
     case "BORROW":
       return !!params.symbol && !!params.amount && !!params.collateralSymbol && !!params.collateralAmount;
     case "WITHDRAW_STAKE":
-      return !!params.symbol && !!params.amount;
+      return !!params.id && !!params.amount;  // Changed to use id instead of symbol
     case "WITHDRAW_LENDING":
       return !!params.symbol && !!params.amount;
     case "REPAY_BORROWING":

@@ -21,7 +21,8 @@ export const useAIChatTransactions = (
     createLendingPosition,
     withdrawLending,
     createBorrowingPosition,
-    repayBorrowing
+    repayBorrowing,
+    stakingPositions
   } = useWallet();
   
   const { toast } = useToast();
@@ -81,8 +82,7 @@ export const useAIChatTransactions = (
         case "STAKE":
           if (params.symbol && params.amount) {
             try {
-              const apy = 5; // Example APY
-              const name = params.symbol; // Using symbol as name
+              const apy = params.apy ? Number(params.apy) : 5; // Default APY is 5%
               createStakingPosition(params.symbol, Number(params.amount), apy);
             } catch (e) {
               success = false;
@@ -90,7 +90,7 @@ export const useAIChatTransactions = (
             }
             
             const stakeConfirmation = success
-              ? `✅ Action completed: Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+              ? `✅ Action completed: Stake\n- Asset: ${params.amount} ${params.symbol}\n- APY: ${params.apy || "5"}%\n- Time: ${formattedTime}`
               : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: stakeConfirmation }]);
@@ -98,19 +98,47 @@ export const useAIChatTransactions = (
           break;
           
         case "WITHDRAW_STAKE":
-          if (params.symbol && params.amount) {
+          // Find the staking position by ID or symbol
+          if (params.id) {
+            // Withdrawal by ID
             try {
-              withdrawStaking(params.symbol, Number(params.amount));
+              withdrawStaking(params.id, Number(params.amount));
             } catch (e) {
               success = false;
               errorMessage = e instanceof Error ? e.message : 'Transaction failed';
             }
             
             const withdrawStakeConfirmation = success
-              ? `✅ Action completed: Withdraw Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+              ? `✅ Action completed: Withdraw Stake\n- Position ID: ${params.id}\n- Amount: ${params.amount}\n- Time: ${formattedTime}`
               : `❌ Action failed: ${errorMessage}`;
             
             setMessages(prev => [...prev, { role: "assistant", content: withdrawStakeConfirmation }]);
+          }
+          else if (params.symbol) {
+            // Find staking position by symbol
+            const position = stakingPositions.find(pos => pos.asset === params.symbol);
+            if (position) {
+              try {
+                withdrawStaking(position.id, Number(params.amount));
+              } catch (e) {
+                success = false;
+                errorMessage = e instanceof Error ? e.message : 'Transaction failed';
+              }
+              
+              const withdrawStakeConfirmation = success
+                ? `✅ Action completed: Withdraw Stake\n- Asset: ${params.amount} ${params.symbol}\n- Time: ${formattedTime}`
+                : `❌ Action failed: ${errorMessage}`;
+              
+              setMessages(prev => [...prev, { role: "assistant", content: withdrawStakeConfirmation }]);
+            } else {
+              success = false;
+              errorMessage = `No staking position found for ${params.symbol}`;
+              
+              setMessages(prev => [...prev, { 
+                role: "assistant", 
+                content: `❌ Action failed: ${errorMessage}` 
+              }]);
+            }
           }
           break;
           
