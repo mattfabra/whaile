@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { ChevronRight, Coins, ArrowRight } from "lucide-react";
@@ -17,16 +18,18 @@ import { QuickTrade } from "@/components/trading/QuickTrade";
 import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { LendingCard } from "@/components/lending/LendingCard";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 type FeatureItem = {
   id: string;
   title: string;
   description: string;
-  component: React.ReactNode;
+  component?: React.ReactNode;
+  redirectPath?: string;
 };
 
 export const FeatureCarousel = () => {
+  const navigate = useNavigate();
   const features: FeatureItem[] = [
     { 
       id: "quicktrade", 
@@ -44,24 +47,7 @@ export const FeatureCarousel = () => {
       id: "staking", 
       title: "Staking 🔒", 
       description: "Faça staking dos seus ativos crypto e ganhe até 12.8% APY com nossa plataforma segura",
-      component: (
-        <div className="space-y-4">
-          <div className="bg-muted/50 rounded-lg p-4 border border-border">
-            <div className="flex items-center gap-3 mb-2">
-              <Coins className="h-5 w-5 text-primary" />
-              <h3 className="font-semibold">Ganhe Renda Passiva</h3>
-            </div>
-            <p className="text-sm text-muted-foreground mb-3">
-              Faça staking dos seus ativos crypto e ganhe até 12.8% APY com nossa plataforma segura.
-            </p>
-            <Link to="/staking">
-              <Button variant="outline" className="w-full">
-                Começar Staking <ArrowRight className="h-4 w-4 ml-2" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-      )
+      redirectPath: "/staking"
     },
     { 
       id: "lending", 
@@ -81,8 +67,12 @@ export const FeatureCarousel = () => {
   const [selectedFeature, setSelectedFeature] = useState<FeatureItem | null>(null);
   
   const handleFeatureClick = (feature: FeatureItem) => {
-    setSelectedFeature(feature);
-    setOpenDialog(true);
+    if (feature.redirectPath) {
+      navigate(feature.redirectPath);
+    } else {
+      setSelectedFeature(feature);
+      setOpenDialog(true);
+    }
   };
   
   return (
@@ -104,7 +94,9 @@ export const FeatureCarousel = () => {
                       <p className="text-sm text-center text-muted-foreground mb-2">
                         {feature.description}
                       </p>
-                      <span className="text-xs text-primary">Tap to expand</span>
+                      <span className="text-xs text-primary">
+                        {feature.redirectPath ? "Clique para acessar" : "Tap to expand"}
+                      </span>
                     </div>
                   </div>
                 </div>
