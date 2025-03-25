@@ -1,6 +1,6 @@
 
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet } from "lucide-react";
+import { GraduationCap, Users, Wallet, BarChart } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 
@@ -12,7 +12,16 @@ export const Header = () => {
       <div className="px-4 py-3">
         <div className="flex flex-col items-center">
           <div className="flex items-center justify-between w-full">
-            <div className="w-10"></div>
+            <div className="w-10">
+              <Button 
+                onClick={() => navigate('/')}
+                variant="ghost"
+                size="icon"
+                className="w-8 h-8"
+              >
+                🏠
+              </Button>
+            </div>
             <div className="flex flex-col items-center">
               <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto Wallet</p>
@@ -47,6 +56,15 @@ export const Header = () => {
           >
             <Wallet className="h-4 w-4" />
             <span className="text-xs">Deposit</span>
+          </Button>
+          <Button 
+            onClick={() => navigate('/dex')}
+            variant="outline"
+            className="gap-1 px-3 py-1"
+            size="sm"
+          >
+            <BarChart className="h-4 w-4" />
+            <span className="text-xs">DEX</span>
           </Button>
         </div>
       </div>

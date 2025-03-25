@@ -1,3 +1,4 @@
+
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -14,6 +15,7 @@ import Community from "./pages/Community";
 import InsuranceDashboard from "./pages/InsuranceDashboard";
 import FullCoveragePack from "./pages/FullCoveragePack";
 import Staking from "./pages/Staking";
+import DEXPage from "./pages/DEX";
 import { WalletProvider } from "./contexts/WalletContext";
 import { WalletConnectionProvider } from "./contexts/WalletConnectionContext";
 import { useEffect } from "react";
@@ -94,6 +96,7 @@ const AppContent = () => {
                 <Route path="/education" element={<EducationPage />} />
                 <Route path="/community" element={<Community />} />
                 <Route path="/staking" element={<Staking />} />
+                <Route path="/dex" element={<DEXPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </ErrorBoundary>
