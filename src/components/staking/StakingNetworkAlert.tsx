@@ -11,6 +11,10 @@ export const StakingNetworkAlert: React.FC = () => {
   const { isConnected, chainId, connect } = useWalletConnection();
   const { isTestNetwork, getCurrentNetworkName } = useBlockchainStaking();
   
+  console.log("ChainId no StakingNetworkAlert:", chainId);
+  console.log("Redes suportadas:", stakingConfig.supportedNetworks.map(n => n.id));
+  console.log("Redes de teste suportadas:", stakingConfig.testNetworks.map(n => n.id));
+  
   // Se não estiver conectado, mostrar alerta de modo de demonstração
   if (!isConnected) {
     return (
@@ -42,6 +46,10 @@ export const StakingNetworkAlert: React.FC = () => {
   const isMainnetSupported = stakingConfig.supportedNetworks.some(network => network.id === chainId);
   const isTestnetSupported = stakingConfig.testNetworks.some(network => network.id === chainId);
   const isNetworkSupported = isMainnetSupported || isTestnetSupported;
+  
+  console.log("isMainnetSupported:", isMainnetSupported);
+  console.log("isTestnetSupported:", isTestnetSupported);
+  console.log("isNetworkSupported:", isNetworkSupported);
   
   if (!isNetworkSupported) {
     // Encontrar redes suportadas para sugerir
@@ -98,7 +106,7 @@ export const StakingNetworkAlert: React.FC = () => {
             Rede Blockchain Conectada
           </AlertTitle>
           <AlertDescription className="text-green-600 dark:text-green-300">
-            Você está conectado à {stakingConfig.supportedNetworks.find(n => n.id === chainId)?.name} e pode fazer staking de seus ativos.
+            Você está conectado à {stakingConfig.supportedNetworks.find(n => n.id === chainId)?.name || "rede principal"} e pode fazer staking de seus ativos.
           </AlertDescription>
         </div>
       </div>
