@@ -1,6 +1,6 @@
 
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, BarChart } from "lucide-react";
+import { GraduationCap, Users, Wallet } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 
@@ -56,15 +56,6 @@ export const Header = () => {
           >
             <Wallet className="h-4 w-4" />
             <span className="text-xs">Deposit</span>
-          </Button>
-          <Button 
-            onClick={() => navigate('/dex')}
-            variant="outline"
-            className="gap-1 px-3 py-1"
-            size="sm"
-          >
-            <BarChart className="h-4 w-4" />
-            <span className="text-xs">DEX</span>
           </Button>
         </div>
       </div>
