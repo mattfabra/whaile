@@ -18,26 +18,14 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
 }) => {
   const { isConnected, chainId } = useWalletConnection();
   
-  console.log("ChainId no StakingPools:", chainId);
-  
   // Check if connected to a supported network
-  const isMainnetSupported = chainId ? 
+  const isNetworkSupported = chainId ? 
     stakingConfig.supportedNetworks.some(network => network.id === chainId) :
     false;
-    
-  const isTestnetSupported = chainId ? 
-    stakingConfig.testNetworks.some(network => network.id === chainId) :
-    false;
-    
-  const isNetworkSupported = isMainnetSupported || isTestnetSupported;
   
   // Get network name if connected
   const networkName = chainId ? 
-    (isMainnetSupported 
-      ? stakingConfig.supportedNetworks.find(network => network.id === chainId)?.name 
-      : (isTestnetSupported 
-          ? stakingConfig.testNetworks.find(network => network.id === chainId)?.name 
-          : "Rede não suportada")) || "Rede desconhecida" :
+    stakingConfig.supportedNetworks.find(network => network.id === chainId)?.name || "Unknown Network" :
     null;
   
   // Se for compacto, mostrar apenas os primeiros 2 pools

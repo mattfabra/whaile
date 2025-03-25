@@ -1,3 +1,4 @@
+
 // Configurações de staking
 export const stakingConfig = {
   // Endereços dos contratos de staking (devem ser atualizados para produção)
@@ -87,3 +88,4 @@ export const stakingConfig = {
 // Exemplo: 
 // - Para calcular a taxa diária de um APY de 8.5%: stakingConfig.calculateDailyRate(8.5)
 // - Para calcular o APY a partir de uma taxa diária de 0.00022260: stakingConfig.calculateAPY(0.00022260)
+
