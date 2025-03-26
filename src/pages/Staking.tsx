@@ -4,8 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { StakingBenefits } from "@/components/staking/StakingBenefits";
-import { StakingPools } from "@/components/staking/StakingPools";
 import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { TestnetConfig } from "@/components/staking/TestnetConfig";
@@ -42,16 +40,12 @@ const Staking = () => {
       <main className="grid gap-6">
         <StakingNetworkAlert />
         
-        <div className="grid gap-6 md:grid-cols-3">
-          <div className="md:col-span-2 space-y-6">
+        <div className="grid gap-6 md:grid-cols-12">
+          <div className="md:col-span-9 space-y-6">
             <StakingCard />
-            {/* Removendo o componente StakingPools duplicado */}
           </div>
           
-          <div className="space-y-6">
-            {/* Mantendo apenas um StakingBenefits */}
-            <StakingBenefits />
-            
+          <div className="md:col-span-3">
             <Card className="p-4 border border-border">
               <h3 className="text-lg font-medium mb-2">Testar em Testnet</h3>
               <p className="text-sm text-muted-foreground mb-4">
