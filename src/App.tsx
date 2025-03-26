@@ -1,9 +1,8 @@
-
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import BlockchainInsurance from "./pages/BlockchainInsurance";
@@ -15,7 +14,6 @@ import Community from "./pages/Community";
 import InsuranceDashboard from "./pages/InsuranceDashboard";
 import FullCoveragePack from "./pages/FullCoveragePack";
 import Staking from "./pages/Staking";
-import DEXPage from "./pages/DEX";
 import { WalletProvider } from "./contexts/WalletContext";
 import { WalletConnectionProvider } from "./contexts/WalletConnectionContext";
 import { useEffect } from "react";
@@ -77,7 +75,6 @@ const queryClient = new QueryClient({
 const AppContent = () => {
   useEffect(() => {
     applyThemeFromStorage();
-    console.log("Theme applied from storage");
   }, []);
 
   return (
@@ -97,9 +94,7 @@ const AppContent = () => {
                 <Route path="/education" element={<EducationPage />} />
                 <Route path="/community" element={<Community />} />
                 <Route path="/staking" element={<Staking />} />
-                <Route path="/dex" element={<DEXPage />} />
-                <Route path="/404" element={<NotFound />} />
-                <Route path="*" element={<Navigate to="/404" replace />} />
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </ErrorBoundary>
             <Toaster />
@@ -111,13 +106,10 @@ const AppContent = () => {
   );
 };
 
-const App = () => {
-  console.log("App component rendering");
-  return (
-    <QueryClientProvider client={queryClient}>
-      <AppContent />
-    </QueryClientProvider>
-  );
-};
+const App = () => (
+  <QueryClientProvider client={queryClient}>
+    <AppContent />
+  </QueryClientProvider>
+);
 
 export default App;

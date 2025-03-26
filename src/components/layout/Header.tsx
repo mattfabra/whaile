@@ -12,16 +12,7 @@ export const Header = () => {
       <div className="px-4 py-3">
         <div className="flex flex-col items-center">
           <div className="flex items-center justify-between w-full">
-            <div className="w-10">
-              <Button 
-                onClick={() => navigate('/')}
-                variant="ghost"
-                size="icon"
-                className="w-8 h-8"
-              >
-                🏠
-              </Button>
-            </div>
+            <div className="w-10"></div>
             <div className="flex flex-col items-center">
               <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto Wallet</p>

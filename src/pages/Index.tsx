@@ -3,13 +3,8 @@ import { AIChat } from "@/components/chat/AIChat";
 import { Header } from "@/components/layout/Header";
 import { MainBento } from "@/components/dashboard/MainBento";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarousel";
-import { useEffect } from "react";
 
 const Index = () => {
-  useEffect(() => {
-    console.log("Index page mounted");
-  }, []);
-
   return (
     <div className="min-h-screen bg-background pb-20">
       <Header />
