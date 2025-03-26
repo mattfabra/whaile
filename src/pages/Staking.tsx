@@ -7,17 +7,9 @@ import { AIChat } from "@/components/chat/AIChat";
 import { TestnetConfig } from "@/components/staking/TestnetConfig";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { InfoIcon } from "lucide-react";
-import { stakingConfig } from "@/components/staking/config";
 
 const Staking = () => {
   const { isConnected } = useWalletConnection();
-
-  // Exemplo de cálculo para demonstração
-  const exampleApy = 8.5;
-  const dailyRate = stakingConfig.calculateDailyRate(exampleApy);
-  const calculatedApy = stakingConfig.calculateAPY(dailyRate);
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -30,16 +22,6 @@ const Staking = () => {
               Earn passive income by staking your cryptocurrency assets on our secure platform.
               Choose from various staking pools with competitive APY rates.
             </p>
-            
-            <Alert className="mb-6">
-              <InfoIcon className="h-4 w-4" />
-              <AlertTitle>Como calculamos o APY</AlertTitle>
-              <AlertDescription>
-                O APY (Annual Percentage Yield) é calculado usando juros compostos diários. 
-                Por exemplo, um APY de {exampleApy}% significa uma taxa diária de aproximadamente {(dailyRate * 100).toFixed(5)}%, 
-                que resulta em um rendimento anual de {calculatedApy.toFixed(2)}% quando compostos diariamente.
-              </AlertDescription>
-            </Alert>
             
             {isConnected && (
               <Tabs defaultValue="staking" className="mb-8">
