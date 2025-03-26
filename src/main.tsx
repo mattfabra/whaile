@@ -3,12 +3,15 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
 
-// Get the root element
-const root = document.getElementById("root");
-
-// Log information about the current URL 
+// Log startup information
+console.log("=== Application Starting ===");
 console.log("App starting with URL:", window.location.href);
 console.log("Pathname:", window.location.pathname);
+console.log("URL Search:", window.location.search);
+console.log("Hash:", window.location.hash);
+
+// Get the root element
+const root = document.getElementById("root");
 
 // Ensure the root element exists
 if (!root) {
@@ -19,6 +22,11 @@ if (!root) {
   document.body.appendChild(errorMessage);
 } else {
   try {
+    // Check if the URL has any issues that might affect routing
+    if (window.location.pathname === "/index") {
+      console.warn("Detected '/index' path - this might cause routing issues. The app will redirect to '/'");
+    }
+    
     // Create the React root and render the App
     const reactRoot = createRoot(root);
     reactRoot.render(<App />);

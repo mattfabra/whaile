@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import BlockchainInsurance from "./pages/BlockchainInsurance";
@@ -73,12 +73,39 @@ const queryClient = new QueryClient({
   },
 });
 
+// Route Logger component to debug routing
+const RouteLogger = () => {
+  const location = useLocation();
+  
+  useEffect(() => {
+    console.log("Current route:", location.pathname);
+    console.log("Search params:", location.search);
+  }, [location]);
+  
+  return null;
+};
+
+// Redirect handler for index route
+const IndexRedirector = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  
+  useEffect(() => {
+    if (location.pathname === "/index") {
+      console.log("Redirecting from /index to /");
+      navigate("/", { replace: true });
+    }
+  }, [location, navigate]);
+  
+  return null;
+};
+
 const AppContent = () => {
   useEffect(() => {
     applyThemeFromStorage();
     console.log("Theme applied from storage");
-    // Debug routing
-    console.log("Current path:", window.location.pathname);
+    console.log("Current URL on mount:", window.location.href);
+    console.log("Pathname on mount:", window.location.pathname);
   }, []);
 
   return (
@@ -87,9 +114,17 @@ const AppContent = () => {
         <WalletConnectionProvider>
           <WalletProvider>
             <ErrorBoundary>
+              {/* Add route loggers */}
+              <RouteLogger />
+              <IndexRedirector />
+              
               <Routes>
+                {/* Home routes with multiple paths */}
                 <Route path="/" element={<Index />} />
                 <Route path="/index" element={<Navigate to="/" replace />} />
+                <Route path="/home" element={<Navigate to="/" replace />} />
+                
+                {/* Feature routes */}
                 <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
                 <Route path="/p2p-insurance" element={<P2PInsurance />} />
                 <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
@@ -99,6 +134,8 @@ const AppContent = () => {
                 <Route path="/education" element={<EducationPage />} />
                 <Route path="/community" element={<Community />} />
                 <Route path="/staking" element={<Staking />} />
+                
+                {/* Catch all route */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </ErrorBoundary>
