@@ -15,9 +15,13 @@ import { Link } from "react-router-dom";
 
 interface StakingCardProps {
   isInDialog?: boolean;
+  showAlert?: boolean;
 }
 
-export const StakingCard = ({ isInDialog = false }: StakingCardProps) => {
+export const StakingCard = ({ 
+  isInDialog = false, 
+  showAlert = true
+}: StakingCardProps) => {
   const [showStakeDialog, setShowStakeDialog] = useState(false);
   const [showPositionsDialog, setShowPositionsDialog] = useState(false);
   const [showClaimDialog, setShowClaimDialog] = useState(false);
@@ -29,7 +33,7 @@ export const StakingCard = ({ isInDialog = false }: StakingCardProps) => {
   if (isInDialog) {
     return (
       <div className="space-y-4">
-        <StakingNetworkAlert />
+        {showAlert && <StakingNetworkAlert />}
         
         <div className="grid gap-4">
           <StakingPools 
@@ -62,7 +66,7 @@ export const StakingCard = ({ isInDialog = false }: StakingCardProps) => {
   // Renderiza a versão completa para a página de staking
   return (
     <Card className="p-4">
-      <StakingNetworkAlert />
+      {showAlert && <StakingNetworkAlert />}
       
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl md:text-2xl font-semibold">Staking & Farming</h2>
@@ -72,14 +76,13 @@ export const StakingCard = ({ isInDialog = false }: StakingCardProps) => {
         </Button>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-6">
         <StakingPools 
           onStake={(symbol) => {
             setSelectedAsset(symbol);
             setShowStakeDialog(true);
           }} 
         />
-        <StakingBenefits />
       </div>
 
       <StakeTokensDialog

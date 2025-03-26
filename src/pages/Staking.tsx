@@ -42,7 +42,7 @@ const Staking = () => {
         
         <div className="grid gap-6 md:grid-cols-12">
           <div className="md:col-span-9 space-y-6">
-            <StakingCard />
+            <StakingCard showAlert={false} />
           </div>
           
           <div className="md:col-span-3">
