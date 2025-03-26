@@ -10,6 +10,8 @@ import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 
 const Staking = () => {
   const { isConnected } = useWalletConnection();
+  
+  console.log("Staking page rendering, wallet connected:", isConnected);
 
   return (
     <div className="min-h-screen bg-background pb-20">
