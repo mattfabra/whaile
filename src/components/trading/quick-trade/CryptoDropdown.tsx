@@ -72,11 +72,9 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
               filteredCryptos.map((crypto) => (
                 <div
                   key={crypto.symbol}
-                  className="p-2 hover:bg-muted rounded cursor-pointer flex justify-between items-center"
+                  className={`p-2 hover:bg-muted rounded cursor-pointer flex justify-between items-center ${searchQuery === crypto.symbol ? 'bg-muted' : ''}`}
                   onClick={() => {
                     onSelectCrypto(crypto.symbol);
-                    setSearchQuery("");
-                    setShowDropdown(false);
                   }}
                 >
                   <div className="flex items-center gap-2">

@@ -50,7 +50,7 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
 
   const handleSelectCrypto = (symbol: string) => {
     setSelectedAsset(symbol);
-    setSearchQuery("");
+    setSearchQuery(symbol); // Define o texto do campo de busca para o símbolo selecionado
     setShowDropdown(false);
   };
 
@@ -88,6 +88,7 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
       
       setAmount("");
       setSelectedAsset("");
+      setSearchQuery(""); // Limpa o campo de busca
       onOpenChange(false);
     } catch (error) {
       toast({
@@ -97,6 +98,15 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
       });
     }
   };
+
+  // Quando o diálogo é aberto e já existe um ativo selecionado, mostra-o no campo de busca
+  React.useEffect(() => {
+    if (open && selectedAsset) {
+      setSearchQuery(selectedAsset);
+    } else if (!open) {
+      setSearchQuery("");
+    }
+  }, [open, selectedAsset]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -122,11 +132,6 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
                 onSelectCrypto={handleSelectCrypto}
                 placeholder="Select an asset to stake"
               />
-              {selectedAsset && (
-                <p className="text-sm">
-                  Selected: <span className="font-medium">{selectedAsset}</span>
-                </p>
-              )}
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Amount to Stake</label>
