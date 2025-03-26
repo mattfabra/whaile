@@ -48,18 +48,26 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   
   return (
     <div className="relative" ref={dropdownRef} data-dropdown-ref="true">
-      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-      <Input
-        placeholder={placeholder}
-        className="pl-9"
-        value={searchQuery}
-        onChange={(e) => {
-          setSearchQuery(e.target.value);
-          setShowDropdown(true);
-        }}
-        onFocus={() => setShowDropdown(true)}
+      <div 
+        className="flex items-center relative cursor-pointer"
         onClick={() => setShowDropdown(true)}
-      />
+      >
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder={placeholder}
+          className="pl-9 cursor-pointer"
+          value={searchQuery}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setShowDropdown(true);
+          }}
+          onFocus={() => setShowDropdown(true)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowDropdown(true);
+          }}
+        />
+      </div>
       {showDropdown && (
         <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg">
           <div className="max-h-60 overflow-auto p-1">

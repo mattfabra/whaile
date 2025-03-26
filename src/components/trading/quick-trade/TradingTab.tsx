@@ -68,6 +68,11 @@ export const TradingTab: React.FC<TradingTabProps> = ({
     }) : null;
   }, [selectedCrypto, amount, prices]);
 
+  // Handler to allow changing the selected crypto
+  const handleChangeCrypto = () => {
+    setShowDropdown(true);
+  };
+
   return (
     <div className="space-y-4">
       <CryptoDropdown
@@ -87,6 +92,7 @@ export const TradingTab: React.FC<TradingTabProps> = ({
         getCryptoName={getCryptoName}
         prices={prices}
         placeholderText="Select a cryptocurrency"
+        onChangeClick={handleChangeCrypto}
       />
 
       <AmountInput 

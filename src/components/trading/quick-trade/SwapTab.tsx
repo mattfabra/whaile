@@ -81,6 +81,15 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     setShowTargetDropdown(false);
   };
 
+  // Handlers to allow changing the selected cryptos
+  const handleChangeCrypto = () => {
+    setShowDropdown(true);
+  };
+
+  const handleChangeTargetCrypto = () => {
+    setShowTargetDropdown(true);
+  };
+
   const calculatedValue = useMemo(() => {
     if (!selectedCrypto || !amount || isNaN(parseFloat(amount))) return null;
     
@@ -129,6 +138,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         getCryptoName={getCryptoName}
         prices={prices}
         placeholderText="Select from token"
+        onChangeClick={handleChangeCrypto}
       />
 
       <SwapAction 
@@ -159,6 +169,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         getCryptoName={getCryptoName}
         prices={prices}
         placeholderText="Select to token"
+        onChangeClick={handleChangeTargetCrypto}
       />
 
       <AmountInput 
