@@ -21,7 +21,11 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 
-export const TestnetConfig: React.FC = () => {
+interface TestnetConfigProps {
+  onOpenChange: (open: boolean) => void;
+}
+
+export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) => {
   const { provider, chainId, isConnected } = useWalletConnection();
   const [selectedNetwork, setSelectedNetwork] = useState<string>("");
   const [isChangingNetwork, setIsChangingNetwork] = useState(false);
