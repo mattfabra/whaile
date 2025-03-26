@@ -1,5 +1,5 @@
 
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { CryptoDropdown } from "./CryptoDropdown";
 import { CryptoDisplay } from "./CryptoDisplay";
 import { AmountInput } from "./AmountInput";
@@ -41,6 +41,18 @@ export const TradingTab: React.FC<TradingTabProps> = ({
 }) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   
+  // Update search query when selected crypto changes
+  useEffect(() => {
+    if (selectedCrypto) {
+      setSearchQuery(selectedCrypto);
+    }
+  }, [selectedCrypto, setSearchQuery]);
+
+  const handleSelectCrypto = (symbol: string) => {
+    setSelectedCrypto(symbol);
+    setShowDropdown(false);
+  };
+  
   const calculatedValue = useMemo(() => {
     if (!selectedCrypto || !amount || isNaN(parseFloat(amount))) return null;
     
@@ -66,7 +78,7 @@ export const TradingTab: React.FC<TradingTabProps> = ({
         dropdownRef={dropdownRef}
         isLoading={isLoading}
         filteredCryptos={filteredCryptos}
-        onSelectCrypto={setSelectedCrypto}
+        onSelectCrypto={handleSelectCrypto}
         placeholder="Search for any cryptocurrency..."
       />
 

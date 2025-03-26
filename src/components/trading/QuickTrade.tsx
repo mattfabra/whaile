@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -57,14 +56,12 @@ export const QuickTrade = () => {
   const handleSelectCrypto = (symbol: string) => {
     console.log("Selected crypto:", symbol);
     setSelectedCrypto(symbol);
-    setSearchQuery("");
     setShowDropdown(false);
   };
 
   const handleSelectTargetCrypto = (symbol: string) => {
     console.log("Selected target crypto:", symbol);
     setTargetCrypto(symbol);
-    setTargetSearchQuery("");
     setShowTargetDropdown(false);
   };
 

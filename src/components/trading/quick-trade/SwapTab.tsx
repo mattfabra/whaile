@@ -1,5 +1,5 @@
 
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { CryptoDropdown } from "./CryptoDropdown";
 import { CryptoDisplay } from "./CryptoDisplay";
 import { AmountInput } from "./AmountInput";
@@ -58,6 +58,29 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
 
+  // Update search queries when selected cryptos change
+  useEffect(() => {
+    if (selectedCrypto) {
+      setSearchQuery(selectedCrypto);
+    }
+  }, [selectedCrypto, setSearchQuery]);
+
+  useEffect(() => {
+    if (targetCrypto) {
+      setTargetSearchQuery(targetCrypto);
+    }
+  }, [targetCrypto, setTargetSearchQuery]);
+
+  const handleSelectCrypto = (symbol: string) => {
+    setSelectedCrypto(symbol);
+    setShowDropdown(false);
+  };
+
+  const handleSelectTargetCrypto = (symbol: string) => {
+    setTargetCrypto(symbol);
+    setShowTargetDropdown(false);
+  };
+
   const calculatedValue = useMemo(() => {
     if (!selectedCrypto || !amount || isNaN(parseFloat(amount))) return null;
     
@@ -97,7 +120,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         dropdownRef={dropdownRef}
         isLoading={isLoading}
         filteredCryptos={filteredCryptos}
-        onSelectCrypto={setSelectedCrypto}
+        onSelectCrypto={handleSelectCrypto}
         placeholder="From (Token)"
       />
 
@@ -127,7 +150,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         dropdownRef={targetDropdownRef}
         isLoading={isLoading}
         filteredCryptos={filteredTargetCryptos}
-        onSelectCrypto={setTargetCrypto}
+        onSelectCrypto={handleSelectTargetCrypto}
         placeholder="To (Token)"
       />
 
