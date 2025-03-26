@@ -8,6 +8,13 @@ import { FeatureCarousel } from "@/components/dashboard/FeatureCarousel";
 const Index = () => {
   useEffect(() => {
     console.log("Index page mounted");
+    
+    // Add a fallback to catch errors
+    try {
+      // Any initialization code can go here
+    } catch (error) {
+      console.error("Error in Index component:", error);
+    }
   }, []);
 
   return (
