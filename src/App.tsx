@@ -1,3 +1,4 @@
+
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -75,17 +76,26 @@ const queryClient = new QueryClient({
 // Route Logger component to debug routing
 const RouteLogger = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   
   useEffect(() => {
     console.log("Current route:", location.pathname);
     console.log("Search params:", location.search);
     document.title = `WhAiLe - ${location.pathname.substring(1) || 'Home'}`;
-  }, [location]);
+    
+    // Handle potential broken routes
+    if (location.pathname === "/index" || location.pathname === "/home") {
+      console.log("Redirecting legacy route to home");
+      navigate("/", { replace: true });
+    }
+  }, [location, navigate]);
   
   return null;
 };
 
 const AppContent = () => {
+  const navigate = useNavigate();
+  
   useEffect(() => {
     applyThemeFromStorage();
     console.log("Theme applied from storage");
@@ -97,46 +107,51 @@ const AppContent = () => {
       console.log("Empty body detected, forcing re-render");
       window.location.href = '/';
     }
-  }, []);
+    
+    // Safety timeout to catch Not Found issues
+    const timer = setTimeout(() => {
+      const mainContent = document.querySelector('main');
+      if (!mainContent || mainContent.children.length === 0) {
+        console.log("No main content detected, likely a routing issue");
+        // Try to redirect to home
+        navigate("/", { replace: true });
+      }
+    }, 2000);
+    
+    return () => clearTimeout(timer);
+  }, [navigate]);
 
   return (
-    <BrowserRouter>
-      <TooltipProvider>
-        <WalletConnectionProvider>
-          <WalletProvider>
-            <ErrorBoundary>
-              {/* Add route logger */}
-              <RouteLogger />
-              
-              <Routes>
-                {/* Home route */}
-                <Route path="/" element={<Index />} />
-                
-                {/* Feature routes */}
-                <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
-                <Route path="/p2p-insurance" element={<P2PInsurance />} />
-                <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
-                <Route path="/full-coverage-pack" element={<FullCoveragePack />} />
-                <Route path="/buy/:symbol" element={<CryptoPurchase />} />
-                <Route path="/deposit" element={<DepositPage />} />
-                <Route path="/education" element={<EducationPage />} />
-                <Route path="/community" element={<Community />} />
-                <Route path="/staking" element={<Staking />} />
-                
-                {/* Legacy routes with redirects */}
-                <Route path="/index" element={<Navigate to="/" replace />} />
-                <Route path="/home" element={<Navigate to="/" replace />} />
-                
-                {/* Catch all route */}
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </ErrorBoundary>
-            <Toaster />
-            <Sonner />
-          </WalletProvider>
-        </WalletConnectionProvider>
-      </TooltipProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      {/* Add route logger */}
+      <RouteLogger />
+      
+      <Routes>
+        {/* Home route */}
+        <Route path="/" element={<Index />} />
+        
+        {/* Feature routes */}
+        <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
+        <Route path="/p2p-insurance" element={<P2PInsurance />} />
+        <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
+        <Route path="/full-coverage-pack" element={<FullCoveragePack />} />
+        <Route path="/buy/:symbol" element={<CryptoPurchase />} />
+        <Route path="/deposit" element={<DepositPage />} />
+        <Route path="/education" element={<EducationPage />} />
+        <Route path="/community" element={<Community />} />
+        <Route path="/staking" element={<Staking />} />
+        
+        {/* Legacy routes with redirects */}
+        <Route path="/index" element={<Navigate to="/" replace />} />
+        <Route path="/home" element={<Navigate to="/" replace />} />
+        
+        {/* Catch all route */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      
+      <Toaster />
+      <Sonner />
+    </ErrorBoundary>
   );
 };
 
@@ -144,7 +159,15 @@ const App = () => {
   console.log("App component initializing");
   return (
     <QueryClientProvider client={queryClient}>
-      <AppContent />
+      <BrowserRouter>
+        <TooltipProvider>
+          <WalletConnectionProvider>
+            <WalletProvider>
+              <AppContent />
+            </WalletProvider>
+          </WalletConnectionProvider>
+        </TooltipProvider>
+      </BrowserRouter>
     </QueryClientProvider>
   );
 };
