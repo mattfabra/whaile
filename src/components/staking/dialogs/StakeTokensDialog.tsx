@@ -1,4 +1,3 @@
-
 import React, { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -6,8 +5,8 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useWallet } from "@/contexts/WalletContext";
 import { CryptoDropdown } from "@/components/trading/quick-trade/CryptoDropdown";
+import { CryptoDisplay } from "@/components/trading/quick-trade/CryptoDisplay";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { PencilIcon } from "lucide-react";
 
 interface StakeTokensDialogProps {
   open: boolean;
@@ -115,6 +114,11 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
     setShowDropdown(true);
   };
 
+  // Helper function to get crypto name
+  const getCryptoName = (symbol: string) => {
+    return prices.find(p => p.symbol === symbol)?.name || symbol;
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -128,20 +132,7 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
           <div className="space-y-4">
             <div className="space-y-2">
               <label className="text-sm font-medium">Select Asset</label>
-              {selectedAsset ? (
-                <div className="border rounded-md p-2 flex justify-between items-center">
-                  <span className="font-medium">{selectedAsset}</span>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={handleChangeAsset}
-                    className="h-7 px-2"
-                  >
-                    <PencilIcon className="h-4 w-4" />
-                    <span className="sr-only">Change</span>
-                  </Button>
-                </div>
-              ) : (
+              {showDropdown ? (
                 <CryptoDropdown
                   searchQuery={searchQuery}
                   setSearchQuery={setSearchQuery}
@@ -153,18 +144,13 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
                   onSelectCrypto={handleSelectCrypto}
                   placeholder="Select an asset to stake"
                 />
-              )}
-              {showDropdown && selectedAsset && (
-                <CryptoDropdown
-                  searchQuery={searchQuery}
-                  setSearchQuery={setSearchQuery}
-                  showDropdown={showDropdown}
-                  setShowDropdown={setShowDropdown}
-                  dropdownRef={dropdownRef}
-                  isLoading={isLoading}
-                  filteredCryptos={filteredCryptos}
-                  onSelectCrypto={handleSelectCrypto}
-                  placeholder="Select an asset to stake"
+              ) : (
+                <CryptoDisplay
+                  selectedCrypto={selectedAsset}
+                  getCryptoName={getCryptoName}
+                  prices={prices || []}
+                  placeholderText="Select an asset to stake"
+                  onChangeClick={handleChangeAsset}
                 />
               )}
             </div>

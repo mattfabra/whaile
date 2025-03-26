@@ -121,25 +121,27 @@ export const SwapTab: React.FC<SwapTabProps> = ({
 
   return (
     <div className="space-y-4">
-      <CryptoDropdown
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        showDropdown={showDropdown}
-        setShowDropdown={setShowDropdown}
-        dropdownRef={dropdownRef}
-        isLoading={isLoading}
-        filteredCryptos={filteredCryptos}
-        onSelectCrypto={handleSelectCrypto}
-        placeholder="From (Token)"
-      />
-
-      <CryptoDisplay 
-        selectedCrypto={selectedCrypto}
-        getCryptoName={getCryptoName}
-        prices={prices}
-        placeholderText="Select from token"
-        onChangeClick={handleChangeCrypto}
-      />
+      {showDropdown ? (
+        <CryptoDropdown
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          showDropdown={showDropdown}
+          setShowDropdown={setShowDropdown}
+          dropdownRef={dropdownRef}
+          isLoading={isLoading}
+          filteredCryptos={filteredCryptos}
+          onSelectCrypto={handleSelectCrypto}
+          placeholder="From (Token)"
+        />
+      ) : (
+        <CryptoDisplay 
+          selectedCrypto={selectedCrypto}
+          getCryptoName={getCryptoName}
+          prices={prices}
+          placeholderText="Select from token"
+          onChangeClick={handleChangeCrypto}
+        />
+      )}
 
       <SwapAction 
         selectedCrypto={selectedCrypto}
@@ -152,25 +154,27 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         handleSwapDirection={handleSwapDirection}
       />
 
-      <CryptoDropdown
-        searchQuery={targetSearchQuery}
-        setSearchQuery={setTargetSearchQuery}
-        showDropdown={showTargetDropdown}
-        setShowDropdown={setShowTargetDropdown}
-        dropdownRef={targetDropdownRef}
-        isLoading={isLoading}
-        filteredCryptos={filteredTargetCryptos}
-        onSelectCrypto={handleSelectTargetCrypto}
-        placeholder="To (Token)"
-      />
-
-      <CryptoDisplay 
-        selectedCrypto={targetCrypto}
-        getCryptoName={getCryptoName}
-        prices={prices}
-        placeholderText="Select to token"
-        onChangeClick={handleChangeTargetCrypto}
-      />
+      {showTargetDropdown ? (
+        <CryptoDropdown
+          searchQuery={targetSearchQuery}
+          setSearchQuery={setTargetSearchQuery}
+          showDropdown={showTargetDropdown}
+          setShowDropdown={setShowTargetDropdown}
+          dropdownRef={targetDropdownRef}
+          isLoading={isLoading}
+          filteredCryptos={filteredTargetCryptos}
+          onSelectCrypto={handleSelectTargetCrypto}
+          placeholder="To (Token)"
+        />
+      ) : (
+        <CryptoDisplay 
+          selectedCrypto={targetCrypto}
+          getCryptoName={getCryptoName}
+          prices={prices}
+          placeholderText="Select to token"
+          onChangeClick={handleChangeTargetCrypto}
+        />
+      )}
 
       <AmountInput 
         amount={amount}

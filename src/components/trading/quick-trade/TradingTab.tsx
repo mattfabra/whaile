@@ -75,25 +75,29 @@ export const TradingTab: React.FC<TradingTabProps> = ({
 
   return (
     <div className="space-y-4">
-      <CryptoDropdown
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
-        showDropdown={showDropdown}
-        setShowDropdown={setShowDropdown}
-        dropdownRef={dropdownRef}
-        isLoading={isLoading}
-        filteredCryptos={filteredCryptos}
-        onSelectCrypto={handleSelectCrypto}
-        placeholder="Search for any cryptocurrency..."
-      />
+      {showDropdown && (
+        <CryptoDropdown
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          showDropdown={showDropdown}
+          setShowDropdown={setShowDropdown}
+          dropdownRef={dropdownRef}
+          isLoading={isLoading}
+          filteredCryptos={filteredCryptos}
+          onSelectCrypto={handleSelectCrypto}
+          placeholder="Search for any cryptocurrency..."
+        />
+      )}
 
-      <CryptoDisplay 
-        selectedCrypto={selectedCrypto}
-        getCryptoName={getCryptoName}
-        prices={prices}
-        placeholderText="Select a cryptocurrency"
-        onChangeClick={handleChangeCrypto}
-      />
+      {!showDropdown && (
+        <CryptoDisplay 
+          selectedCrypto={selectedCrypto}
+          getCryptoName={getCryptoName}
+          prices={prices}
+          placeholderText="Select a cryptocurrency"
+          onChangeClick={handleChangeCrypto}
+        />
+      )}
 
       <AmountInput 
         amount={amount}
