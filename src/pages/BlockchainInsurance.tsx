@@ -124,7 +124,7 @@ const BlockchainInsurance = () => {
         Voltar
       </Button>
 
-      <main>
+      <main className="space-y-6">
         <div className="space-y-6">
           <Card className="p-6">
             <div className="flex items-center gap-3 mb-6">

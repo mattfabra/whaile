@@ -12,6 +12,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
@@ -115,6 +116,9 @@ export const FeatureCarousel = () => {
         <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto pb-24">
           <DialogHeader>
             <DialogTitle>{selectedFeature?.title || ""}</DialogTitle>
+            <DialogDescription>
+              {selectedFeature?.description || ""}
+            </DialogDescription>
           </DialogHeader>
           <div>
             {selectedFeature?.component}

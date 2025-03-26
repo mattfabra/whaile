@@ -42,8 +42,16 @@ export const InsuranceOptions = () => {
     };
   };
 
-  const handleFullCoverage = () => {
+  const handleFullCoverage = (e: React.MouseEvent) => {
+    e.preventDefault(); // Prevent default click behavior
+    e.stopPropagation(); // Stop event propagation
     navigate(`/full-coverage-pack?amount=${coverageAmount}`);
+  };
+
+  const handleNavigate = (path: string) => (e: React.MouseEvent) => {
+    e.preventDefault(); // Prevent default click behavior
+    e.stopPropagation(); // Stop event propagation
+    navigate(path);
   };
 
   const { blockchain, p2p, combined, discount } = calculatePremium(coverageAmount);
@@ -119,7 +127,7 @@ export const InsuranceOptions = () => {
         <Button 
           className="h-auto py-6 whitespace-normal text-sm flex flex-col items-center gap-3 bg-gradient-to-r from-primary/10 to-primary/5 hover:from-primary/20 hover:to-primary/10 border border-primary/20"
           variant="outline"
-          onClick={() => navigate("/blockchain-insurance")}
+          onClick={handleNavigate("/blockchain-insurance")}
         >
           <Shield className="h-6 w-6 text-primary" />
           <span className="font-semibold">Seguro Blockchain</span>
@@ -129,7 +137,7 @@ export const InsuranceOptions = () => {
         <Button 
           className="h-auto py-6 whitespace-normal text-sm flex flex-col items-center gap-3 bg-gradient-to-r from-indigo-500/10 to-indigo-500/5 hover:from-indigo-500/20 hover:to-indigo-500/10 border border-indigo-500/20"
           variant="outline"
-          onClick={() => navigate("/p2p-insurance")}
+          onClick={handleNavigate("/p2p-insurance")}
         >
           <Users className="h-6 w-6 text-indigo-500" />
           <span className="font-semibold">Seguro P2P</span>
@@ -152,7 +160,7 @@ export const InsuranceOptions = () => {
           variant="outline" 
           size="sm" 
           className="text-xs flex items-center gap-1 text-muted-foreground"
-          onClick={() => navigate("/insurance-dashboard")}
+          onClick={handleNavigate("/insurance-dashboard")}
         >
           <Shield className="h-3.5 w-3.5" />
           Ver meus seguros ativos
