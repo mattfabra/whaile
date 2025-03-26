@@ -58,6 +58,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
           setShowDropdown(true);
         }}
         onFocus={() => setShowDropdown(true)}
+        onClick={() => setShowDropdown(true)}
       />
       {showDropdown && (
         <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg">
