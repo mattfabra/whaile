@@ -115,24 +115,34 @@ const AppContent = () => {
     console.log("Application protocol:", window.location.protocol);
     console.log("Application is in iframe:", window.self !== window.top);
     
-    // Force update if we're on a blank screen
+    // Force update if we're on a blank screen - extreme case only
     if (document.body.children.length <= 1 || document.body.innerHTML.trim() === '') {
       console.log("Empty body detected, forcing re-render");
       window.location.href = '/';
     }
     
-    // Safety timeout to catch Not Found issues
-    const timer = setTimeout(() => {
-      const mainContent = document.querySelector('main');
-      if (!mainContent || mainContent.children.length === 0) {
-        console.log("No main content detected, likely a routing issue");
-        // Try to redirect to home
-        navigate("/", { replace: true });
-        toast.error("Erro de navegação detectado. Redirecionando para a página inicial.");
-      }
-    }, 2000);
+    // Only check for main content if we're on a page that should have it
+    // and not on the NotFound page
+    const isNotFoundPage = window.location.pathname === "*" || 
+                          window.location.pathname.includes("404");
     
-    return () => clearTimeout(timer);
+    if (!isNotFoundPage) {
+      // Use a longer timeout and only show error for real issues
+      const timer = setTimeout(() => {
+        const mainContent = document.querySelector('main');
+        // Check if main exists and has actual content
+        if (mainContent && mainContent.children.length > 0) {
+          console.log("Main content loaded successfully");
+        } else if (window.location.pathname !== "/") {
+          // Only redirect if we're not already on the home page
+          console.log("No main content detected, likely a routing issue");
+          // Try to redirect to home without showing error message
+          navigate("/", { replace: true });
+        }
+      }, 3000);
+      
+      return () => clearTimeout(timer);
+    }
   }, [navigate]);
 
   return (

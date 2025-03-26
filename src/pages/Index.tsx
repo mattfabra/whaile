@@ -4,7 +4,6 @@ import { AIChat } from "@/components/chat/AIChat";
 import { Header } from "@/components/layout/Header";
 import { MainBento } from "@/components/dashboard/MainBento";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarousel";
-import { toast } from "sonner";
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -24,18 +23,6 @@ const Index = () => {
     
     // Mark as loaded
     setIsLoaded(true);
-    
-    // Add a fallback to catch errors
-    const timeout = setTimeout(() => {
-      const mainContent = document.querySelector('main');
-      if (!mainContent || mainContent.innerHTML.trim() === '') {
-        console.log("Main content not rendering, forcing update");
-        toast.error("Problema ao carregar o conteúdo. Recarregando a página.");
-        window.location.reload();
-      }
-    }, 3000);
-    
-    return () => clearTimeout(timeout);
   }, []);
 
   return (
