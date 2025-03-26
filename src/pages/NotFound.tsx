@@ -1,12 +1,15 @@
 
 import { useLocation, Link, useNavigate } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Home, AlertTriangle, ArrowLeft } from "lucide-react";
+import { Home, AlertTriangle, ArrowLeft, RefreshCcw } from "lucide-react";
+import { toast } from "sonner";
 
 const NotFound = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [countdown, setCountdown] = useState(10);
+  const [attemptedRedirect, setAttemptedRedirect] = useState(false);
   
   useEffect(() => {
     console.error(
@@ -14,16 +17,48 @@ const NotFound = () => {
       location.pathname
     );
     console.log("Current URL:", window.location.href);
+    console.log("Browser User Agent:", navigator.userAgent);
+    console.log("Is iframe:", window.self !== window.top);
+    
+    // Show a toast notification
+    toast.error("Página não encontrada. Redirecionando em breve...");
     
     // Auto-redirect after a short delay if this seems to be a navigation error
     const timer = setTimeout(() => {
       // If we're stuck for too long on the 404 page, try to go home
       console.log("Auto-redirecting from 404 page to home");
-      navigate("/");
+      setAttemptedRedirect(true);
+      
+      // Check if we're at root level already
+      if (location.pathname === "/" || location.pathname === "") {
+        // Force a full page reload if we're already at root
+        window.location.href = "/";
+      } else {
+        navigate("/");
+      }
     }, 10000);
     
-    return () => clearTimeout(timer);
+    // Countdown timer
+    const countdownInterval = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(countdownInterval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    
+    return () => {
+      clearTimeout(timer);
+      clearInterval(countdownInterval);
+    };
   }, [location.pathname, navigate]);
+
+  const handleForceReload = () => {
+    // Force a hard reload of the application
+    window.location.href = "/";
+  };
 
   const availableRoutes = [
     { path: "/", name: "Home" },
@@ -49,9 +84,19 @@ const NotFound = () => {
           <p className="text-muted-foreground mb-2">
             A página <span className="font-mono bg-muted/50 px-2 py-1 rounded">{location.pathname}</span> não foi encontrada.
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground mb-2">
             URL: {window.location.href}
           </p>
+          {attemptedRedirect && (
+            <p className="text-sm text-red-500 font-medium">
+              Redirecionamento automático falhou. Por favor, clique em um dos botões abaixo.
+            </p>
+          )}
+          {!attemptedRedirect && (
+            <p className="text-sm font-medium">
+              Redirecionando para a página inicial em {countdown} segundos...
+            </p>
+          )}
         </div>
         
         <div className="mb-8">
@@ -75,6 +120,11 @@ const NotFound = () => {
               <Home className="h-4 w-4" />
               Ir para Home
             </Link>
+          </Button>
+          
+          <Button onClick={handleForceReload} size="lg" variant="secondary" className="flex items-center gap-2">
+            <RefreshCcw className="h-4 w-4" />
+            Recarregar Aplicação
           </Button>
           
           <Button asChild size="lg" variant="outline">

@@ -19,6 +19,7 @@ import { WalletProvider } from "./contexts/WalletContext";
 import { WalletConnectionProvider } from "./contexts/WalletConnectionContext";
 import { useEffect } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { toast } from "sonner";
 
 const applyThemeFromStorage = () => {
   try {
@@ -88,6 +89,16 @@ const RouteLogger = () => {
       console.log("Redirecting legacy route to home");
       navigate("/", { replace: true });
     }
+    
+    // Check for extension or iframe context
+    const isEmbedded = window.self !== window.top;
+    const isExtension = window.location.protocol === "chrome-extension:" || 
+                       window.location.protocol === "moz-extension:" ||
+                       /Extension/.test(navigator.userAgent);
+    
+    if ((isEmbedded || isExtension) && location.pathname === "/") {
+      console.log("Application loaded in extension or iframe context");
+    }
   }, [location, navigate]);
   
   return null;
@@ -101,6 +112,8 @@ const AppContent = () => {
     console.log("Theme applied from storage");
     console.log("Current URL on mount:", window.location.href);
     console.log("Pathname on mount:", window.location.pathname);
+    console.log("Application protocol:", window.location.protocol);
+    console.log("Application is in iframe:", window.self !== window.top);
     
     // Force update if we're on a blank screen
     if (document.body.children.length <= 1 || document.body.innerHTML.trim() === '') {
@@ -115,6 +128,7 @@ const AppContent = () => {
         console.log("No main content detected, likely a routing issue");
         // Try to redirect to home
         navigate("/", { replace: true });
+        toast.error("Erro de navegação detectado. Redirecionando para a página inicial.");
       }
     }, 2000);
     
@@ -145,6 +159,9 @@ const AppContent = () => {
         <Route path="/index" element={<Navigate to="/" replace />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
         
+        {/* Explicitly handle empty path */}
+        <Route path="" element={<Index />} />
+        
         {/* Catch all route */}
         <Route path="*" element={<NotFound />} />
       </Routes>
@@ -157,6 +174,9 @@ const AppContent = () => {
 
 const App = () => {
   console.log("App component initializing");
+  console.log("Window location:", window.location.href);
+  console.log("User agent:", navigator.userAgent);
+  
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
