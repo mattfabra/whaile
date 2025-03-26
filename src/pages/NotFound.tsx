@@ -1,6 +1,6 @@
 
 import { useLocation, Link, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Home, AlertTriangle, ArrowLeft, RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -8,8 +8,6 @@ import { toast } from "sonner";
 const NotFound = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [countdown, setCountdown] = useState(10);
-  const [attemptedRedirect, setAttemptedRedirect] = useState(false);
   
   useEffect(() => {
     console.error(
@@ -21,39 +19,9 @@ const NotFound = () => {
     console.log("Is iframe:", window.self !== window.top);
     
     // Show a toast notification
-    toast.error("Página não encontrada. Redirecionando em breve...");
+    toast.error("Página não encontrada");
     
-    // Auto-redirect after a short delay if this seems to be a navigation error
-    const timer = setTimeout(() => {
-      // If we're stuck for too long on the 404 page, try to go home
-      console.log("Auto-redirecting from 404 page to home");
-      setAttemptedRedirect(true);
-      
-      // Check if we're at root level already
-      if (location.pathname === "/" || location.pathname === "") {
-        // Force a full page reload if we're already at root
-        window.location.href = "/";
-      } else {
-        navigate("/");
-      }
-    }, 10000);
-    
-    // Countdown timer
-    const countdownInterval = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(countdownInterval);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    
-    return () => {
-      clearTimeout(timer);
-      clearInterval(countdownInterval);
-    };
-  }, [location.pathname, navigate]);
+  }, [location.pathname]);
 
   const handleForceReload = () => {
     // Force a hard reload of the application
@@ -87,16 +55,6 @@ const NotFound = () => {
           <p className="text-sm text-muted-foreground mb-2">
             URL: {window.location.href}
           </p>
-          {attemptedRedirect && (
-            <p className="text-sm text-red-500 font-medium">
-              Redirecionamento automático falhou. Por favor, clique em um dos botões abaixo.
-            </p>
-          )}
-          {!attemptedRedirect && (
-            <p className="text-sm font-medium">
-              Redirecionando para a página inicial em {countdown} segundos...
-            </p>
-          )}
         </div>
         
         <div className="mb-8">
