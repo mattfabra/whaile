@@ -1,3 +1,4 @@
+
 import React, { useState, useRef, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
   const filteredCryptos = prices
     ? prices
         .filter(crypto => 
+          searchQuery === "" || 
           crypto.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
           (crypto.name && crypto.name.toLowerCase().includes(searchQuery.toLowerCase()))
         )
@@ -50,7 +52,6 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
 
   const handleSelectCrypto = (symbol: string) => {
     setSelectedAsset(symbol);
-    setSearchQuery(symbol);
     setShowDropdown(false);
   };
 
@@ -111,6 +112,8 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
 
   // Function to change selected asset
   const handleChangeAsset = () => {
+    // Limpar a consulta de pesquisa para mostrar todas as opções
+    setSearchQuery("");
     setShowDropdown(true);
   };
 

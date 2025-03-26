@@ -41,7 +41,7 @@ export const TradingTab: React.FC<TradingTabProps> = ({
 }) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   
-  // Update search query when selected crypto changes
+  // Atualizar a consulta de pesquisa quando a criptomoeda selecionada muda
   useEffect(() => {
     if (selectedCrypto) {
       setSearchQuery(selectedCrypto);
@@ -68,14 +68,16 @@ export const TradingTab: React.FC<TradingTabProps> = ({
     }) : null;
   }, [selectedCrypto, amount, prices]);
 
-  // Handler to allow changing the selected crypto
+  // Manipulador para permitir a alteração da criptomoeda selecionada
   const handleChangeCrypto = () => {
+    // Limpar a consulta de pesquisa para mostrar todas as opções
+    setSearchQuery("");
     setShowDropdown(true);
   };
 
   return (
     <div className="space-y-4">
-      {showDropdown && (
+      {showDropdown ? (
         <CryptoDropdown
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
@@ -87,9 +89,7 @@ export const TradingTab: React.FC<TradingTabProps> = ({
           onSelectCrypto={handleSelectCrypto}
           placeholder="Search for any cryptocurrency..."
         />
-      )}
-
-      {!showDropdown && (
+      ) : (
         <CryptoDisplay 
           selectedCrypto={selectedCrypto}
           getCryptoName={getCryptoName}

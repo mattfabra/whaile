@@ -20,14 +20,21 @@ export const CryptoDisplay: React.FC<CryptoDisplayProps> = ({
   const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   const change24h = prices.find(c => c.symbol === selectedCrypto)?.change24h || 0;
 
+  // Se não houver criptomoeda selecionada, exibir um botão "Select Crypto"
   if (!selectedCrypto) {
     return (
-      <div className="p-4 border rounded-md bg-muted/20 text-center">
-        <p className="text-muted-foreground">{placeholderText}</p>
+      <div 
+        className="p-4 border rounded-md bg-muted/20 text-center cursor-pointer hover:bg-muted/30 transition-colors"
+        onClick={onChangeClick}
+      >
+        <p className="text-muted-foreground">
+          {placeholderText || "Select Crypto"}
+        </p>
       </div>
     );
   }
 
+  // Se já houver uma criptomoeda selecionada, exibir os detalhes e tornar clicável
   return (
     <div 
       className="p-4 border rounded-md cursor-pointer hover:bg-muted/10 transition-colors"

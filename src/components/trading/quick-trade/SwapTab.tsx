@@ -58,7 +58,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Update search queries when selected cryptos change
+  // Atualizar consultas de pesquisa quando os criptos selecionados mudam
   useEffect(() => {
     if (selectedCrypto) {
       setSearchQuery(selectedCrypto);
@@ -81,12 +81,16 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     setShowTargetDropdown(false);
   };
 
-  // Handlers to allow changing the selected cryptos
+  // Manipuladores para permitir a alteração das criptomoedas selecionadas
   const handleChangeCrypto = () => {
+    // Limpar a consulta de pesquisa para mostrar todas as opções
+    setSearchQuery("");
     setShowDropdown(true);
   };
 
   const handleChangeTargetCrypto = () => {
+    // Limpar a consulta de pesquisa para mostrar todas as opções
+    setTargetSearchQuery("");
     setShowTargetDropdown(true);
   };
 
