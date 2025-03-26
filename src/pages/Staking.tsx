@@ -1,50 +1,75 @@
 
-import React from "react";
-import { Header } from "@/components/layout/Header";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { StakingBenefits } from "@/components/staking/StakingBenefits";
+import { StakingPools } from "@/components/staking/StakingPools";
+import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
 import { StakingCard } from "@/components/staking/StakingCard";
-import { Container } from "@/components/ui/container";
-import { AIChat } from "@/components/chat/AIChat";
 import { TestnetConfig } from "@/components/staking/TestnetConfig";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 
 const Staking = () => {
-  const { isConnected } = useWalletConnection();
-  
-  console.log("Staking page rendering, wallet connected:", isConnected);
+  const navigate = useNavigate();
+  const [showTestnetConfig, setShowTestnetConfig] = useState(false);
+
+  const handleBack = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(-1);
+  };
 
   return (
-    <div className="min-h-screen bg-background pb-20">
-      <Header />
-      <main className="px-4 py-6">
-        <Container>
-          <div className="max-w-4xl mx-auto">
-            <h1 className="text-3xl font-bold mb-6">Staking Platform</h1>
-            <p className="text-muted-foreground mb-8">
-              Earn passive income by staking your cryptocurrency assets on our secure platform.
-              Choose from various staking pools with competitive APY rates.
-            </p>
-            
-            {isConnected && (
-              <Tabs defaultValue="staking" className="mb-8">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="staking">Staking</TabsTrigger>
-                  <TabsTrigger value="testnet">Configurar Testnet</TabsTrigger>
-                </TabsList>
-                <TabsContent value="staking">
-                  <StakingCard />
-                </TabsContent>
-                <TabsContent value="testnet">
-                  <TestnetConfig />
-                </TabsContent>
-              </Tabs>
-            )}
-            
-            {!isConnected && <StakingCard />}
+    <div className="container mx-auto p-4 pb-20">
+      <Button
+        variant="ghost"
+        onClick={handleBack}
+        className="mb-6"
+        size="sm"
+      >
+        <ArrowLeft className="mr-2 h-4 w-4" />
+        Voltar
+      </Button>
+
+      <main className="grid gap-6">
+        <StakingNetworkAlert />
+        
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="md:col-span-2 space-y-6">
+            <StakingCard />
+            <StakingPools />
           </div>
-        </Container>
+          
+          <div className="space-y-6">
+            <StakingBenefits />
+            
+            <Card className="p-4 border border-border">
+              <h3 className="text-lg font-medium mb-2">Testar em Testnet</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                Configure a testnet para testar staking sem usar tokens reais
+              </p>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setShowTestnetConfig(true);
+                }}
+                className="w-full"
+              >
+                Configurar Testnet
+              </Button>
+            </Card>
+          </div>
+        </div>
       </main>
-      <AIChat />
+
+      <TestnetConfig 
+        open={showTestnetConfig} 
+        onOpenChange={(open) => setShowTestnetConfig(open)} 
+      />
     </div>
   );
 };

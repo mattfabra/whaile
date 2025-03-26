@@ -1,118 +1,336 @@
-import { useNavigate, useParams } from "react-router-dom";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useState, useEffect } from "react";
-import { ArrowLeft, TrendingUp, TrendingDown, BarChart3 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { useCryptoPrice } from "@/services/crypto";
 
-const cryptoInfo = {
-  BTC: { name: "Bitcoin", symbol: "BTC" },
-  ETH: { name: "Ethereum", symbol: "ETH" },
-  SOL: { name: "Solana", symbol: "SOL" },
-  AVAX: { name: "Avalanche", symbol: "AVAX" },
-  MATIC: { name: "Polygon", symbol: "MATIC" },
-  BNB: { name: "BNB", symbol: "BNB" },
+import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, CreditCard, Wallet, ArrowRight, Info, Shield } from "lucide-react";
+import { useWallet } from "@/contexts/WalletContext";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
+// Dummy exchange rates against USD
+const exchangeRates: Record<string, number> = {
+  BTC: 50000,
+  ETH: 3000,
+  SOL: 120,
+  DOT: 30,
+  AVAX: 80,
+  ADA: 2,
+  MATIC: 1.5,
+  LINK: 25,
+  UNI: 20,
+  ATOM: 15
 };
 
 const CryptoPurchase = () => {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
-  const [amount, setAmount] = useState("");
   const { toast } = useToast();
-  const { price: cryptoPrice, isLoading } = useCryptoPrice(symbol || "BTC");
+  const { addAsset } = useWallet();
   
-  const crypto = cryptoInfo[symbol as keyof typeof cryptoInfo];
+  const [amount, setAmount] = useState("");
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("card");
   
-  if (!crypto) {
-    return (
-      <div className="container mx-auto p-4">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back
-        </Button>
-        <Card className="p-4">
-          <h2 className="text-2xl font-semibold mb-4">Cryptocurrency not found</h2>
-        </Card>
-      </div>
-    );
-  }
-
-  const totalPrice = Number(amount) * (cryptoPrice?.price || 0);
-
-  const handlePurchase = () => {
-    toast({
-      title: "Purchase Successful",
-      description: `Successfully bought ${amount} ${crypto.symbol}`,
-    });
+  // Check if the symbol is valid
+  useEffect(() => {
+    if (symbol && !exchangeRates[symbol.toUpperCase()]) {
+      toast({
+        title: "Criptomoeda não encontrada",
+        description: "A criptomoeda solicitada não está disponível para compra",
+        variant: "destructive",
+      });
+      navigate("/");
+    }
+  }, [symbol, navigate, toast]);
+  
+  const safeSymbol = symbol ? symbol.toUpperCase() : "BTC";
+  const rate = exchangeRates[safeSymbol] || 1;
+  
+  const calculateCrypto = () => {
+    if (!amount || isNaN(Number(amount))) return "0";
+    return (Number(amount) / rate).toFixed(8);
+  };
+  
+  const handleBuy = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+      toast({
+        title: "Valor inválido",
+        description: "Por favor, insira um valor válido para a compra",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setShowConfirmation(true);
+  };
+  
+  const confirmPurchase = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    setShowConfirmation(false);
+    
+    // Simulate processing
+    setTimeout(() => {
+      // Add the purchased asset to the wallet
+      const crypto = calculateCrypto();
+      addAsset(safeSymbol, Number(crypto), Number(amount));
+      
+      setShowSuccess(true);
+      setAmount("");
+    }, 1500);
+  };
+  
+  const handleBack = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
     navigate(-1);
+  };
+  
+  const completeTransaction = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    setShowSuccess(false);
+    navigate("/");
+    
+    toast({
+      title: "Compra concluída",
+      description: `Você comprou ${calculateCrypto()} ${safeSymbol} com sucesso!`,
+    });
   };
 
   return (
-    <div className="container mx-auto p-4">
-      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4">
+    <div className="container mx-auto p-4 pb-20">
+      <Button
+        variant="ghost"
+        onClick={handleBack}
+        className="mb-6"
+        size="sm"
+      >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back
+        Voltar
       </Button>
 
-      <Card className="p-4">
-        <h2 className="text-2xl font-semibold mb-4">Buy {crypto.name}</h2>
-        
-        <div className="space-y-6">
-          <div className="p-4 bg-muted rounded-lg">
-            {isLoading ? (
-              <div className="h-16 flex items-center justify-center">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
-              </div>
-            ) : (
-              <>
-                <div className="flex justify-between items-center mb-2">
-                  <p className="text-sm text-muted-foreground">Current Price</p>
-                  <div className="flex items-center">
-                    {(cryptoPrice?.change24h || 0) >= 0 ? (
-                      <TrendingUp className="h-4 w-4 text-green-500 mr-1" />
-                    ) : (
-                      <TrendingDown className="h-4 w-4 text-red-500 mr-1" />
-                    )}
-                    <span className={`text-sm font-medium ${(cryptoPrice?.change24h || 0) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                      {cryptoPrice?.change24h.toFixed(2)}%
-                    </span>
+      <main className="max-w-md mx-auto">
+        <Card className="p-6">
+          <h1 className="text-2xl font-bold mb-6">Comprar {safeSymbol}</h1>
+          
+          <Tabs defaultValue="buy" className="mb-6">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="buy">Comprar</TabsTrigger>
+              <TabsTrigger value="sell">Vender</TabsTrigger>
+            </TabsList>
+            <TabsContent value="buy">
+              <form onSubmit={handleBuy} className="space-y-4 mt-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Valor (USD)</label>
+                  <Input
+                    type="number"
+                    placeholder="0.00"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                </div>
+                
+                <div className="bg-muted p-3 rounded-md">
+                  <div className="flex justify-between text-sm mb-1">
+                    <span>Você receberá aproximadamente:</span>
+                    <span className="font-medium">{calculateCrypto()} {safeSymbol}</span>
+                  </div>
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Taxa de câmbio:</span>
+                    <span>1 {safeSymbol} = ${rate.toLocaleString()}</span>
                   </div>
                 </div>
-                <p className="text-2xl font-bold">${cryptoPrice?.price.toLocaleString()}</p>
-                <div className="text-xs text-muted-foreground mt-2 flex items-center">
-                  <BarChart3 className="h-3 w-3 mr-1" />
-                  <span>24h Vol: ${(cryptoPrice?.volume24h || 0).toLocaleString()}</span>
+                
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Método de pagamento</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant={paymentMethod === "card" ? "default" : "outline"}
+                      className="flex items-center justify-center gap-2"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setPaymentMethod("card");
+                      }}
+                    >
+                      <CreditCard className="h-4 w-4" />
+                      Cartão
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={paymentMethod === "wallet" ? "default" : "outline"}
+                      className="flex items-center justify-center gap-2"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setPaymentMethod("wallet");
+                      }}
+                    >
+                      <Wallet className="h-4 w-4" />
+                      Saldo
+                    </Button>
+                  </div>
                 </div>
-              </>
-            )}
+                
+                <div className="flex items-start gap-2 text-sm text-muted-foreground border border-border p-3 rounded-md">
+                  <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                  <p>
+                    Compras são processadas instantaneamente. Use seu saldo para transações mais rápidas ou cartão para depósitos maiores.
+                  </p>
+                </div>
+                
+                <Button type="submit" className="w-full">
+                  Comprar {safeSymbol}
+                </Button>
+                
+                <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
+                  <Shield className="h-3 w-3" />
+                  <span>Transação segura e criptografada</span>
+                </div>
+              </form>
+            </TabsContent>
+            <TabsContent value="sell">
+              <div className="py-12 text-center">
+                <p className="text-muted-foreground">
+                  A funcionalidade de venda estará disponível em breve
+                </p>
+                <Button 
+                  variant="outline" 
+                  className="mt-4"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toast({
+                      title: "Em breve",
+                      description: "A funcionalidade de venda estará disponível na próxima atualização",
+                    });
+                  }}
+                >
+                  Notifique-me quando disponível
+                </Button>
+              </div>
+            </TabsContent>
+          </Tabs>
+        </Card>
+      </main>
+      
+      <Dialog open={showConfirmation} onOpenChange={setShowConfirmation}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirmar Compra</DialogTitle>
+            <DialogDescription>
+              Verifique os detalhes antes de prosseguir com a compra
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="bg-muted p-4 rounded-lg space-y-3">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Você está comprando:</span>
+                <span className="font-medium">{calculateCrypto()} {safeSymbol}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Preço unitário:</span>
+                <span>${rate.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Método de pagamento:</span>
+                <span>{paymentMethod === "card" ? "Cartão" : "Saldo"}</span>
+              </div>
+              <div className="border-t pt-2 mt-1">
+                <div className="flex justify-between font-medium">
+                  <span>Total:</span>
+                  <span>${amount}</span>
+                </div>
+              </div>
+            </div>
           </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Amount to Buy</label>
-            <Input
-              type="number"
-              placeholder={`Amount in ${crypto.symbol}`}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-            {amount && (
-              <p className="text-sm text-muted-foreground">
-                Total: ${totalPrice.toLocaleString()}
-              </p>
-            )}
+          <DialogFooter className="flex sm:justify-between gap-3">
+            <Button 
+              variant="outline" 
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setShowConfirmation(false);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button onClick={confirmPurchase}>
+              Confirmar Compra
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={showSuccess} onOpenChange={setShowSuccess}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Compra Realizada com Sucesso!</DialogTitle>
+          </DialogHeader>
+          <div className="py-6 text-center">
+            <div className="w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                width="32" 
+                height="32" 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="2" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className="text-green-600 dark:text-green-400"
+              >
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+            </div>
+            <h3 className="font-medium text-xl mb-2">Parabéns!</h3>
+            <p className="text-muted-foreground mb-4">
+              Você acabou de adquirir {calculateCrypto()} {safeSymbol}
+            </p>
+            <div className="bg-muted p-3 rounded-md inline-block">
+              <div className="flex justify-between gap-8">
+                <span className="text-muted-foreground">ID da transação:</span>
+                <span className="font-mono text-xs">
+                  {Math.random().toString(36).substring(2, 10).toUpperCase()}
+                </span>
+              </div>
+            </div>
           </div>
-
-          <Button 
-            className="w-full bg-success hover:bg-success/90"
-            onClick={handlePurchase}
-            disabled={!amount || Number(amount) <= 0 || isLoading}
-          >
-            Buy {crypto.symbol}
-          </Button>
-        </div>
-      </Card>
+          <DialogFooter>
+            <Button 
+              className="w-full" 
+              onClick={completeTransaction}
+            >
+              Concluir
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
