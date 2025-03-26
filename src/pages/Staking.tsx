@@ -13,11 +13,18 @@ import { TestnetConfig } from "@/components/staking/TestnetConfig";
 const Staking = () => {
   const navigate = useNavigate();
   const [showTestnetConfig, setShowTestnetConfig] = useState(false);
+  const [selectedAsset, setSelectedAsset] = useState("");
 
   const handleBack = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     navigate(-1);
+  };
+
+  const handleStake = (symbol: string) => {
+    setSelectedAsset(symbol);
+    // Adicione aqui qualquer lógica adicional necessária para staking
+    console.log(`Staking ${symbol}`);
   };
 
   return (
@@ -38,7 +45,10 @@ const Staking = () => {
         <div className="grid gap-6 md:grid-cols-3">
           <div className="md:col-span-2 space-y-6">
             <StakingCard />
-            <StakingPools />
+            <StakingPools 
+              onStake={handleStake} 
+              isCompact={false}
+            />
           </div>
           
           <div className="space-y-6">
@@ -66,10 +76,12 @@ const Staking = () => {
         </div>
       </main>
 
-      <TestnetConfig 
-        open={showTestnetConfig} 
-        onOpenChange={(open) => setShowTestnetConfig(open)} 
-      />
+      {showTestnetConfig && (
+        <TestnetConfig 
+          open={showTestnetConfig} 
+          onOpenChange={setShowTestnetConfig} 
+        />
+      )}
     </div>
   );
 };

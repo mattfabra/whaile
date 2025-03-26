@@ -56,4 +56,5 @@ export interface WalletContextType {
   withdrawStaking: (id: string, amount: number) => void;
   withdrawLending: (id: string, amount: number) => void;
   repayBorrowing: (id: string, amount: number) => void;
+  addAsset: (symbol: string, amount: number, value: number) => void;
 }

@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -40,7 +39,7 @@ const CryptoPurchase = () => {
   const { symbol } = useParams<{ symbol: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { addAsset } = useWallet();
+  const { buyAsset } = useWallet();
   
   const [amount, setAmount] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -92,7 +91,7 @@ const CryptoPurchase = () => {
     setTimeout(() => {
       // Add the purchased asset to the wallet
       const crypto = calculateCrypto();
-      addAsset(safeSymbol, Number(crypto), Number(amount));
+      buyAsset(safeSymbol, safeSymbol, Number(crypto), Number(amount));
       
       setShowSuccess(true);
       setAmount("");
