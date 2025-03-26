@@ -22,11 +22,6 @@ if (!root) {
   document.body.appendChild(errorMessage);
 } else {
   try {
-    // Check if the URL has any issues that might affect routing
-    if (window.location.pathname === "/index") {
-      console.warn("Detected '/index' path - this might cause routing issues. The app will redirect to '/'");
-    }
-    
     // Create the React root and render the App
     const reactRoot = createRoot(root);
     reactRoot.render(<App />);

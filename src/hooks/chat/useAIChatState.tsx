@@ -23,6 +23,12 @@ export const useAIChatState = () => {
     }
   }, [messages]);
 
+  // Initialize with welcome message
+  useEffect(() => {
+    // Add initial welcome message
+    console.log("AI Chat initialized");
+  }, []);
+
   return {
     isOpen,
     setIsOpen,

@@ -8,13 +8,18 @@ import { FeatureCarousel } from "@/components/dashboard/FeatureCarousel";
 const Index = () => {
   useEffect(() => {
     console.log("Index page mounted");
+    document.title = "WhAiLe - Home";
     
     // Add a fallback to catch errors
-    try {
-      // Any initialization code can go here
-    } catch (error) {
-      console.error("Error in Index component:", error);
-    }
+    const timeout = setTimeout(() => {
+      const mainContent = document.querySelector('main');
+      if (!mainContent || mainContent.innerHTML.trim() === '') {
+        console.log("Main content not rendering, forcing update");
+        window.location.reload();
+      }
+    }, 3000);
+    
+    return () => clearTimeout(timeout);
   }, []);
 
   return (
