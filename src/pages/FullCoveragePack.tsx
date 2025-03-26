@@ -1,6 +1,5 @@
-
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   ArrowLeft,
@@ -39,10 +39,14 @@ import {
 
 const FullCoveragePack = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const isMobile = useIsMobile();
-  const [coverageAmount, setCoverageAmount] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
+  
+  const queryParams = new URLSearchParams(location.search);
+  const initialAmount = queryParams.get('amount') || '';
+  const [coverageAmount, setCoverageAmount] = useState(initialAmount);
 
   const calculatePremiums = (amount: string) => {
     if (!amount || isNaN(Number(amount))) {
@@ -73,7 +77,10 @@ const FullCoveragePack = () => {
     };
   };
 
-  const handleBuyPackage = () => {
+  const handleBuyPackage = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
     if (!coverageAmount || Number(coverageAmount) <= 0) {
       toast({
         title: "Valor inválido",
@@ -95,13 +102,19 @@ const FullCoveragePack = () => {
     navigate("/insurance-dashboard");
   };
 
+  const handleBack = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    navigate(-1);
+  };
+
   const premiums = calculatePremiums(coverageAmount);
 
   return (
     <div className="container mx-auto p-4 pb-20">
       <Button
         variant="ghost"
-        onClick={() => navigate(-1)}
+        onClick={handleBack}
         className="mb-6"
         size="sm"
       >
@@ -109,7 +122,7 @@ const FullCoveragePack = () => {
         Voltar
       </Button>
 
-      <div className="grid gap-6">
+      <main className="grid gap-6">
         <Card className="overflow-hidden border-0 shadow-md">
           <div className="bg-gradient-to-r from-amber-500/20 to-amber-500/5 p-6 border-b">
             <div className="flex items-center gap-3">
@@ -290,12 +303,15 @@ const FullCoveragePack = () => {
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </main>
 
       <Dialog open={showConfirmation} onOpenChange={setShowConfirmation}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Confirmar Ativação de Seguro</DialogTitle>
+            <DialogDescription>
+              Verifique os detalhes antes de confirmar sua compra.
+            </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <div className="bg-muted p-4 rounded-lg space-y-2 mb-4">
