@@ -18,26 +18,39 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   
   useInterestAccrual(stakingOps.setStakingPositions, lendingOps.setLendingPositions, borrowingOps.setBorrowingPositions);
   
-  const value = {
+  const value: WalletContextType = {
     balance: assetOps.balance,
     assets: assetOps.assets,
     stakingPositions: stakingOps.stakingPositions,
     lendingPositions: lendingOps.lendingPositions,
     borrowingPositions: borrowingOps.borrowingPositions,
-    setAssets: assetOps.setAssets,
-    setBalance: assetOps.setBalance,
     addFunds: assetOps.addFunds,
     buyAsset: assetOps.buyAsset,
     sellAsset: assetOps.sellAsset,
-    setStakingPositions: stakingOps.setStakingPositions,
     createStakingPosition: stakingOps.createStakingPosition,
-    withdrawStaking: stakingOps.withdrawStaking,
-    setLendingPositions: lendingOps.setLendingPositions,
     createLendingPosition: lendingOps.createLendingPosition,
-    withdrawLending: lendingOps.withdrawLending,
-    setBorrowingPositions: borrowingOps.setBorrowingPositions,
     createBorrowingPosition: borrowingOps.createBorrowingPosition,
-    repayBorrowing: borrowingOps.repayBorrowing
+    withdrawStaking: stakingOps.withdrawStaking,
+    withdrawLending: lendingOps.withdrawLending,
+    repayBorrowing: borrowingOps.repayBorrowing,
+    addAsset: (symbol: string, amount: number, value: number) => {
+      // Implementation of addAsset function
+      const existingAssetIndex = assetOps.assets.findIndex(a => a.symbol === symbol);
+      
+      if (existingAssetIndex >= 0) {
+        const newAssets = [...assetOps.assets];
+        newAssets[existingAssetIndex].amount += amount;
+        newAssets[existingAssetIndex].value += value;
+        assetOps.setAssets(newAssets);
+      } else {
+        assetOps.setAssets([...assetOps.assets, { 
+          symbol, 
+          name: symbol, // Using symbol as name if not provided
+          amount, 
+          value 
+        }]);
+      }
+    }
   };
 
   return (

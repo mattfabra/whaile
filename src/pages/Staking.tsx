@@ -78,7 +78,6 @@ const Staking = () => {
 
       {showTestnetConfig && (
         <TestnetConfig 
-          open={showTestnetConfig} 
           onOpenChange={setShowTestnetConfig} 
         />
       )}
