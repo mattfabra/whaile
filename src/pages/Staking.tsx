@@ -45,13 +45,11 @@ const Staking = () => {
         <div className="grid gap-6 md:grid-cols-3">
           <div className="md:col-span-2 space-y-6">
             <StakingCard />
-            <StakingPools 
-              onStake={handleStake} 
-              isCompact={false}
-            />
+            {/* Removendo o componente StakingPools duplicado */}
           </div>
           
           <div className="space-y-6">
+            {/* Mantendo apenas um StakingBenefits */}
             <StakingBenefits />
             
             <Card className="p-4 border border-border">
