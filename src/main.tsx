@@ -6,6 +6,10 @@ import './index.css'
 // Get the root element
 const root = document.getElementById("root");
 
+// Log information about the current URL 
+console.log("App starting with URL:", window.location.href);
+console.log("Pathname:", window.location.pathname);
+
 // Ensure the root element exists
 if (!root) {
   console.error("Fatal Error: Root element not found in DOM");

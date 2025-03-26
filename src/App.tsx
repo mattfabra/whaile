@@ -77,6 +77,8 @@ const AppContent = () => {
   useEffect(() => {
     applyThemeFromStorage();
     console.log("Theme applied from storage");
+    // Debug routing
+    console.log("Current path:", window.location.pathname);
   }, []);
 
   return (
@@ -87,6 +89,7 @@ const AppContent = () => {
             <ErrorBoundary>
               <Routes>
                 <Route path="/" element={<Index />} />
+                <Route path="/index" element={<Navigate to="/" replace />} />
                 <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
                 <Route path="/p2p-insurance" element={<P2PInsurance />} />
                 <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
