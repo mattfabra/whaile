@@ -5,6 +5,8 @@ import { CryptoDisplay } from "./CryptoDisplay";
 import { AmountInput } from "./AmountInput";
 import { SwapAction } from "./SwapAction";
 import { CryptoPrice } from "@/services/crypto/types";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface SwapTabProps {
   searchQuery: string;
@@ -29,6 +31,8 @@ interface SwapTabProps {
   setShowConfirm: (show: boolean) => void;
   prices: CryptoPrice[];
   getCryptoName: (symbol: string) => string;
+  lastUpdate?: Date;
+  onRefresh?: () => void;
 }
 
 export const SwapTab: React.FC<SwapTabProps> = ({
@@ -53,7 +57,9 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   setTradeType,
   setShowConfirm,
   prices,
-  getCryptoName
+  getCryptoName,
+  lastUpdate,
+  onRefresh
 }) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
@@ -125,6 +131,23 @@ export const SwapTab: React.FC<SwapTabProps> = ({
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <div className="text-sm text-muted-foreground">
+          {lastUpdate && `Last update: ${lastUpdate.toLocaleTimeString()}`}
+        </div>
+        {onRefresh && (
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={onRefresh}
+            className="h-8 px-2"
+          >
+            <RefreshCw className="h-4 w-4 mr-1" />
+            <span className="text-xs">Refresh</span>
+          </Button>
+        )}
+      </div>
+      
       {showDropdown ? (
         <CryptoDropdown
           searchQuery={searchQuery}
@@ -136,6 +159,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           filteredCryptos={filteredCryptos}
           onSelectCrypto={handleSelectCrypto}
           placeholder="From (Token)"
+          lastUpdate={lastUpdate}
         />
       ) : (
         <CryptoDisplay 
@@ -144,6 +168,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           prices={prices}
           placeholderText="Select from token"
           onChangeClick={handleChangeCrypto}
+          lastUpdate={lastUpdate}
         />
       )}
 
@@ -169,6 +194,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           filteredCryptos={filteredTargetCryptos}
           onSelectCrypto={handleSelectTargetCrypto}
           placeholder="To (Token)"
+          lastUpdate={lastUpdate}
         />
       ) : (
         <CryptoDisplay 
@@ -177,6 +203,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           prices={prices}
           placeholderText="Select to token"
           onChangeClick={handleChangeTargetCrypto}
+          lastUpdate={lastUpdate}
         />
       )}
 

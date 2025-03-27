@@ -5,3 +5,5 @@ export * from './initialData';
 export * from './priceHooks';
 export * from './marketNews';
 export * from './recommendations';
+export * from './coingeckoApi';
+

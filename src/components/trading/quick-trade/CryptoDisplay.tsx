@@ -1,12 +1,14 @@
 
 import React from "react";
 import { CryptoPrice } from "@/services/crypto/types";
+import { formatRelative } from "date-fns";
 
 interface CryptoDisplayProps {
   selectedCrypto: string;
   getCryptoName: (symbol: string) => string;
   prices: CryptoPrice[];
   placeholderText: string;
+  lastUpdate?: Date;
   onChangeClick?: () => void;
 }
 
@@ -15,6 +17,7 @@ export const CryptoDisplay: React.FC<CryptoDisplayProps> = ({
   getCryptoName,
   prices,
   placeholderText,
+  lastUpdate,
   onChangeClick
 }) => {
   const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
@@ -49,10 +52,15 @@ export const CryptoDisplay: React.FC<CryptoDisplayProps> = ({
         <div className="text-right">
           <div className="font-medium">${selectedPrice.toLocaleString()}</div>
           <div className={`text-xs ${change24h >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-            {change24h >= 0 ? '+' : ''}{change24h}%
+            {change24h >= 0 ? '+' : ''}{change24h.toFixed(2)}%
           </div>
         </div>
       </div>
+      {lastUpdate && (
+        <div className="mt-1 text-xs text-muted-foreground text-right">
+          Updated {formatRelative(lastUpdate, new Date())}
+        </div>
+      )}
     </div>
   );
 };

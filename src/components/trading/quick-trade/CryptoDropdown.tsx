@@ -14,6 +14,7 @@ interface CryptoDropdownProps {
   filteredCryptos: CryptoPrice[];
   onSelectCrypto: (symbol: string) => void;
   placeholder: string;
+  lastUpdate?: Date;
 }
 
 export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
@@ -25,7 +26,8 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   isLoading,
   filteredCryptos,
   onSelectCrypto,
-  placeholder
+  placeholder,
+  lastUpdate
 }) => {
   // Add data-dropdown-ref attribute to help with click outside detection
   useEffect(() => {
@@ -70,6 +72,11 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
       </div>
       {showDropdown && (
         <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg">
+          {lastUpdate && (
+            <div className="px-2 py-1 text-xs text-muted-foreground text-right border-b">
+              Last updated: {lastUpdate.toLocaleTimeString()}
+            </div>
+          )}
           <div className="max-h-60 overflow-auto p-1">
             {isLoading && (
               <div className="p-2 text-center">
@@ -90,7 +97,12 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
                     <span className="font-medium">{crypto.symbol}</span>
                     <span className="text-muted-foreground text-sm">{crypto.name || crypto.symbol}</span>
                   </div>
-                  <span className="text-sm">${crypto.price.toLocaleString()}</span>
+                  <div>
+                    <span className="text-sm">${crypto.price.toLocaleString()}</span>
+                    <span className={`text-xs ml-2 ${crypto.change24h >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                      {crypto.change24h >= 0 ? '+' : ''}{crypto.change24h.toFixed(2)}%
+                    </span>
+                  </div>
                 </div>
               ))
             ) : !isLoading ? (

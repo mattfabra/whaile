@@ -5,6 +5,8 @@ import { CryptoDisplay } from "./CryptoDisplay";
 import { AmountInput } from "./AmountInput";
 import { TradingActions } from "./TradingActions";
 import { CryptoPrice } from "@/services/crypto/types";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface TradingTabProps {
   searchQuery: string;
@@ -21,6 +23,8 @@ interface TradingTabProps {
   setShowConfirm: (show: boolean) => void;
   prices: CryptoPrice[];
   getCryptoName: (symbol: string) => string;
+  lastUpdate?: Date;
+  onRefresh?: () => void;
 }
 
 export const TradingTab: React.FC<TradingTabProps> = ({
@@ -37,7 +41,9 @@ export const TradingTab: React.FC<TradingTabProps> = ({
   setTradeType,
   setShowConfirm,
   prices,
-  getCryptoName
+  getCryptoName,
+  lastUpdate,
+  onRefresh
 }) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   
@@ -77,6 +83,23 @@ export const TradingTab: React.FC<TradingTabProps> = ({
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <div className="text-sm text-muted-foreground">
+          {lastUpdate && `Last update: ${lastUpdate.toLocaleTimeString()}`}
+        </div>
+        {onRefresh && (
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={onRefresh}
+            className="h-8 px-2"
+          >
+            <RefreshCw className="h-4 w-4 mr-1" />
+            <span className="text-xs">Refresh</span>
+          </Button>
+        )}
+      </div>
+      
       {showDropdown ? (
         <CryptoDropdown
           searchQuery={searchQuery}
@@ -88,6 +111,7 @@ export const TradingTab: React.FC<TradingTabProps> = ({
           filteredCryptos={filteredCryptos}
           onSelectCrypto={handleSelectCrypto}
           placeholder="Search for any cryptocurrency..."
+          lastUpdate={lastUpdate}
         />
       ) : (
         <CryptoDisplay 
@@ -96,6 +120,7 @@ export const TradingTab: React.FC<TradingTabProps> = ({
           prices={prices}
           placeholderText="Select a cryptocurrency"
           onChangeClick={handleChangeCrypto}
+          lastUpdate={lastUpdate}
         />
       )}
 

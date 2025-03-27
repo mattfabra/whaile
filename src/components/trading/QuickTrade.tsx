@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+
 import { Card } from "@/components/ui/card";
 import {
   Tabs,
@@ -14,6 +14,7 @@ import { TradingTab } from "./quick-trade/TradingTab";
 import { SwapTab } from "./quick-trade/SwapTab";
 import { TradeConfirmDialog } from "./quick-trade/TradeConfirmDialog";
 import { formatDate, validateTransaction, getErrorMessage } from "./quick-trade/utils";
+import { TransactionHistory, useTransactionHistory } from "./TransactionHistory";
 
 export const QuickTrade = () => {
   const [amount, setAmount] = useState("");
@@ -26,8 +27,9 @@ export const QuickTrade = () => {
   const [showDropdown, setShowDropdown] = useState(false);
   const [showTargetDropdown, setShowTargetDropdown] = useState(false);
   const { toast } = useToast();
-  const { prices, isLoading } = useCryptoPrices();
+  const { prices, isLoading, lastUpdate, refreshPrices } = useCryptoPrices();
   const { buyAsset, sellAsset, assets, balance } = useWallet();
+  const { transactions, addTransaction } = useTransactionHistory();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -65,6 +67,15 @@ export const QuickTrade = () => {
     setShowTargetDropdown(false);
   };
 
+  // Manual refresh handler
+  const handleManualRefresh = () => {
+    refreshPrices();
+    toast({
+      title: "Prices Updated",
+      description: "Cryptocurrency prices have been refreshed",
+    });
+  };
+
   // Clean, memoized trade handler
   const handleTrade = () => {
     if (!selectedCrypto || !amount) return;
@@ -87,6 +98,15 @@ export const QuickTrade = () => {
       
       buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
       
+      // Add to transaction history
+      addTransaction({
+        type: 'swap',
+        symbol: selectedCrypto,
+        targetSymbol: targetCrypto,
+        amount: numAmount,
+        price: selectedPrice
+      });
+      
       toast({
         title: "Swap Successful",
         description: `Successfully swapped ${numAmount} ${selectedCrypto} to ${amountToBuy.toFixed(6)} ${targetCrypto}`,
@@ -102,6 +122,14 @@ export const QuickTrade = () => {
         selectedPrice
       );
       
+      // Add to transaction history
+      addTransaction({
+        type: 'buy',
+        symbol: selectedCrypto,
+        amount: numAmount,
+        price: selectedPrice
+      });
+      
       toast({
         title: "Purchase Successful",
         description: `Successfully bought ${numAmount} ${selectedCrypto}`,
@@ -109,6 +137,14 @@ export const QuickTrade = () => {
     } else if (tradeType === "sell") {
       // Handle sell
       sellAsset(selectedCrypto, numAmount, selectedPrice);
+      
+      // Add to transaction history
+      addTransaction({
+        type: 'sell',
+        symbol: selectedCrypto,
+        amount: numAmount,
+        price: selectedPrice
+      });
       
       toast({
         title: "Sale Successful",
@@ -158,73 +194,81 @@ export const QuickTrade = () => {
   );
 
   return (
-    <Card className="p-4">
-      <Tabs defaultValue="trade" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-4">
-          <TabsTrigger value="trade">Quick Trade</TabsTrigger>
-          <TabsTrigger value="swap">Swap</TabsTrigger>
-        </TabsList>
+    <div className="space-y-4">
+      <Card className="p-4">
+        <Tabs defaultValue="trade" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 mb-4">
+            <TabsTrigger value="trade">Quick Trade</TabsTrigger>
+            <TabsTrigger value="swap">Swap</TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="trade">
-          <TradingTab 
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            showDropdown={showDropdown}
-            setShowDropdown={setShowDropdown}
-            filteredCryptos={filteredCryptos}
-            isLoading={isLoading}
-            selectedCrypto={selectedCrypto}
-            setSelectedCrypto={handleSelectCrypto}
-            amount={amount}
-            setAmount={setAmount}
-            setTradeType={setTradeType}
-            setShowConfirm={setShowConfirm}
-            prices={prices}
-            getCryptoName={getCryptoName}
-          />
-        </TabsContent>
+          <TabsContent value="trade">
+            <TradingTab 
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              showDropdown={showDropdown}
+              setShowDropdown={setShowDropdown}
+              filteredCryptos={filteredCryptos}
+              isLoading={isLoading}
+              selectedCrypto={selectedCrypto}
+              setSelectedCrypto={handleSelectCrypto}
+              amount={amount}
+              setAmount={setAmount}
+              setTradeType={setTradeType}
+              setShowConfirm={setShowConfirm}
+              prices={prices}
+              getCryptoName={getCryptoName}
+              lastUpdate={lastUpdate}
+              onRefresh={handleManualRefresh}
+            />
+          </TabsContent>
 
-        <TabsContent value="swap">
-          <SwapTab 
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            targetSearchQuery={targetSearchQuery}
-            setTargetSearchQuery={setTargetSearchQuery}
-            showDropdown={showDropdown}
-            setShowDropdown={setShowDropdown}
-            showTargetDropdown={showTargetDropdown}
-            setShowTargetDropdown={setShowTargetDropdown}
-            filteredCryptos={filteredCryptos}
-            filteredTargetCryptos={filteredTargetCryptos}
-            isLoading={isLoading}
-            selectedCrypto={selectedCrypto}
-            setSelectedCrypto={handleSelectCrypto}
-            targetCrypto={targetCrypto}
-            setTargetCrypto={handleSelectTargetCrypto}
-            amount={amount}
-            setAmount={setAmount}
-            handleSwapDirection={handleSwapDirection}
-            setTradeType={setTradeType}
-            setShowConfirm={setShowConfirm}
-            prices={prices}
-            getCryptoName={getCryptoName}
-          />
-        </TabsContent>
-      </Tabs>
+          <TabsContent value="swap">
+            <SwapTab 
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              targetSearchQuery={targetSearchQuery}
+              setTargetSearchQuery={setTargetSearchQuery}
+              showDropdown={showDropdown}
+              setShowDropdown={setShowDropdown}
+              showTargetDropdown={showTargetDropdown}
+              setShowTargetDropdown={setShowTargetDropdown}
+              filteredCryptos={filteredCryptos}
+              filteredTargetCryptos={filteredTargetCryptos}
+              isLoading={isLoading}
+              selectedCrypto={selectedCrypto}
+              setSelectedCrypto={handleSelectCrypto}
+              targetCrypto={targetCrypto}
+              setTargetCrypto={handleSelectTargetCrypto}
+              amount={amount}
+              setAmount={setAmount}
+              handleSwapDirection={handleSwapDirection}
+              setTradeType={setTradeType}
+              setShowConfirm={setShowConfirm}
+              prices={prices}
+              getCryptoName={getCryptoName}
+              lastUpdate={lastUpdate}
+              onRefresh={handleManualRefresh}
+            />
+          </TabsContent>
+        </Tabs>
 
-      <TradeConfirmDialog 
-        showConfirm={showConfirm}
-        setShowConfirm={setShowConfirm}
-        tradeType={tradeType}
-        selectedCrypto={selectedCrypto}
-        targetCrypto={targetCrypto}
-        amount={amount}
-        prices={prices}
-        formatDate={formatDate}
-        isValid={isValid}
-        errorMessage={errorMessage}
-        handleTrade={handleTrade}
-      />
-    </Card>
+        <TradeConfirmDialog 
+          showConfirm={showConfirm}
+          setShowConfirm={setShowConfirm}
+          tradeType={tradeType}
+          selectedCrypto={selectedCrypto}
+          targetCrypto={targetCrypto}
+          amount={amount}
+          prices={prices}
+          formatDate={formatDate}
+          isValid={isValid}
+          errorMessage={errorMessage}
+          handleTrade={handleTrade}
+        />
+      </Card>
+      
+      <TransactionHistory transactions={transactions} />
+    </div>
   );
 };

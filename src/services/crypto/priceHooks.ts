@@ -1,94 +1,104 @@
-
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { initialPrices } from './initialData';
 import { CryptoPrice } from './types';
+import { fetchCryptoData } from './coingeckoApi';
 
-// Simulate real-time price updates with more realistic market behavior
+// Config for the update frequency
+const UPDATE_INTERVAL = 60000; // 1 minute between regular updates
+const SIGNIFICANT_CHANGE_THRESHOLD = 2; // 2% threshold for significant change
+
 export const useCryptoPrices = () => {
   const [prices, setPrices] = useState<CryptoPrice[]>(initialPrices);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
 
+  // Function to fetch and update prices
+  const updatePrices = useCallback(async () => {
+    try {
+      const newPrices = await fetchCryptoData();
+      if (newPrices.length > 0) {
+        setPrices(newPrices);
+        setLastUpdate(new Date());
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch cryptocurrency data');
+      console.error('Error updating prices:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Check if there's a significant change between old and new prices
+  const hasSignificantChange = (oldPrices: CryptoPrice[], newPrices: CryptoPrice[]): boolean => {
+    for (const newPrice of newPrices) {
+      const oldPrice = oldPrices.find(p => p.symbol === newPrice.symbol);
+      if (!oldPrice) continue;
+      
+      const percentChange = Math.abs((newPrice.price - oldPrice.price) / oldPrice.price * 100);
+      if (percentChange >= SIGNIFICANT_CHANGE_THRESHOLD) {
+        return true;
+      }
+    }
+    return false;
+  };
+  
+  // Initial data fetch
   useEffect(() => {
     setIsLoading(true);
-    
-    // Simulate API loading
-    setTimeout(() => {
-      setPrices(initialPrices);
-      setIsLoading(false);
-    }, 500);
-    
-    // Real-time price simulation with market patterns
-    const interval = setInterval(() => {
-      setPrices(currentPrices => 
-        currentPrices.map(crypto => {
-          // More sophisticated price movement simulation
-          // 1. Market sentiment factor (ranging from -0.5 to 0.5)
-          const marketSentiment = Math.random() * 1 - 0.5;
+    updatePrices();
+  }, [updatePrices]);
+  
+  // Regular updates
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      try {
+        const newPrices = await fetchCryptoData();
+        if (newPrices.length > 0) {
+          // Check if there's a significant change before updating the UI
+          const shouldUpdate = hasSignificantChange(prices, newPrices);
           
-          // 2. Volatility factor based on the crypto (some are more volatile)
-          const volatilityFactors: {[key: string]: number} = {
-            'BTC': 0.5,
-            'ETH': 0.6,
-            'SOL': 0.9,
-            'AVAX': 0.8,
-            'MATIC': 0.7,
-            'AI': 1.0,
-            'QUANTUM': 0.85,
-            'META': 0.75,
-            'GREEN': 0.65,
-            'DEFI+': 0.95
-          };
-          const volatility = volatilityFactors[crypto.symbol] || 0.7;
-          
-          // 3. Random "news" impact (occasional larger movements)
-          const newsImpact = Math.random() > 0.97 ? 
-            (Math.random() * 0.08 - 0.04) * volatility : 0;
-          
-          // 4. Small random fluctuation
-          const randomFluctuation = (Math.random() * 0.006 - 0.003) * volatility;
-          
-          // Combined movement factor
-          const movementFactor = marketSentiment * volatility * 0.004 + 
-                                randomFluctuation + 
-                                newsImpact;
-          
-          // Calculate new price with a more natural feeling
-          const newPrice = Math.max(0.01, crypto.price * (1 + movementFactor));
-          
-          // Calculate new 24h change (slowly drifting)
-          const changeAdjustment = (Math.random() * 0.2 - 0.1) * volatility;
-          const newChange = Math.min(15, Math.max(-15, crypto.change24h + changeAdjustment));
-          
-          // Calculate new volume (occasional spikes)
-          const volumeChange = 1 + (Math.random() * 0.04 - 0.02) + (Math.random() > 0.98 ? 0.2 : 0);
-          const newVolume = crypto.volume24h * volumeChange;
-          
-          return {
-            ...crypto,
-            price: parseFloat(newPrice.toFixed(newPrice < 1 ? 4 : 2)),
-            change24h: parseFloat(newChange.toFixed(2)),
-            volume24h: Math.round(newVolume),
-            lastUpdated: new Date().toISOString()
-          };
-        })
-      );
-    }, 3000); // Update every 3 seconds for more real-time feel
+          if (shouldUpdate) {
+            console.log('Significant price change detected, updating UI');
+            setPrices(newPrices);
+            setLastUpdate(new Date());
+          } else {
+            // Still update prices in the background without UI refresh
+            setPrices(prev => {
+              // Keep the same references if no significant changes
+              if (JSON.stringify(prev) === JSON.stringify(newPrices)) {
+                return prev;
+              }
+              return newPrices;
+            });
+          }
+        }
+      } catch (err) {
+        console.error('Background price update error:', err);
+      }
+    }, UPDATE_INTERVAL);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [prices, updatePrices]);
 
   const getPriceBySymbol = (symbol: string): CryptoPrice | undefined => {
     return prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
   };
 
-  return { prices, isLoading, error, getPriceBySymbol };
+  return { 
+    prices, 
+    isLoading, 
+    error, 
+    getPriceBySymbol,
+    lastUpdate,
+    refreshPrices: updatePrices
+  };
 };
 
 // Hook for a single crypto price
 export const useCryptoPrice = (symbol: string) => {
-  const { prices, isLoading, error } = useCryptoPrices();
+  const { prices, isLoading, error, refreshPrices } = useCryptoPrices();
   const price = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
   
-  return { price, isLoading, error };
+  return { price, isLoading, error, refreshPrices };
 };

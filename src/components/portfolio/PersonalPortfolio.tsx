@@ -1,6 +1,5 @@
 
-import { Card } from "@/components/ui/card";
-import { TrendingUp, TrendingDown, Wallet } from "lucide-react";
+import { TrendingUp, TrendingDown, Wallet, RefreshCw } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,13 +10,15 @@ import {
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
 
 export const PersonalPortfolio = () => {
   const { assets } = useWallet();
-  const { prices } = useCryptoPrices();
+  const { prices, lastUpdate, refreshPrices } = useCryptoPrices();
   const [portfolioValue, setPortfolioValue] = useState(0);
   const [previousValue, setPreviousValue] = useState(0);
   const [portfolioChange, setPortfolioChange] = useState(0);
+  const [lastSignificantUpdate, setLastSignificantUpdate] = useState<Date | null>(null);
 
   // Calculate portfolio value based on current prices
   useEffect(() => {
@@ -41,6 +42,11 @@ export const PersonalPortfolio = () => {
         }
       });
 
+      // Check if there's a significant change (>2%)
+      if (previousTotalValue > 0 && Math.abs(portfolioValue - currentValue) / portfolioValue > 0.02) {
+        setLastSignificantUpdate(new Date());
+      }
+
       setPortfolioValue(currentValue);
       setPreviousValue(previousTotalValue);
       
@@ -51,6 +57,11 @@ export const PersonalPortfolio = () => {
       }
     }
   }, [prices, assets]);
+
+  // Manual refresh handler
+  const handleRefresh = () => {
+    refreshPrices();
+  };
 
   return (
     <Dialog>
@@ -104,11 +115,28 @@ export const PersonalPortfolio = () => {
               </div>
             )}
           </div>
+          
+          {lastSignificantUpdate && (
+            <div className="mt-2 text-xs text-right text-muted-foreground">
+              Significant update at: {lastSignificantUpdate.toLocaleTimeString()}
+            </div>
+          )}
         </div>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Portfolio Analysis</DialogTitle>
+          <DialogTitle className="flex justify-between items-center">
+            <span>Portfolio Analysis</span>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={handleRefresh}
+              className="h-8 px-2"
+            >
+              <RefreshCw className="h-4 w-4 mr-1" />
+              <span className="text-xs">Refresh</span>
+            </Button>
+          </DialogTitle>
         </DialogHeader>
         <div className="space-y-6">
           <div className="p-4 bg-muted rounded-lg">
@@ -122,6 +150,11 @@ export const PersonalPortfolio = () => {
                 {portfolioChange > 0 ? '+' : ''}{portfolioChange.toFixed(2)}%
               </span>
             </div>
+            {lastUpdate && (
+              <div className="text-xs text-right text-muted-foreground mt-2">
+                Last updated: {lastUpdate.toLocaleTimeString()}
+              </div>
+            )}
           </div>
           
           <div className="space-y-4">
@@ -129,15 +162,20 @@ export const PersonalPortfolio = () => {
             {assets.map((asset, index) => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h : 0;
+              const currentValue = priceData ? asset.amount * priceData.price : asset.value;
               
               return (
                 <div key={index} className="flex justify-between items-center">
                   <div className="flex items-center gap-2">
                     <span className="text-sm">{asset.name}</span>
+                    <span className="text-xs text-muted-foreground">{asset.amount.toFixed(4)}</span>
                   </div>
-                  <span className={`text-sm font-medium ${change >= 0 ? 'text-success' : 'text-destructive'}`}>
-                    {change > 0 ? '+' : ''}{change.toFixed(2)}% (24h)
-                  </span>
+                  <div className="text-right">
+                    <span className="text-sm font-medium">${currentValue.toLocaleString('en-US', {maximumFractionDigits: 2})}</span>
+                    <span className={`text-xs ml-2 ${change >= 0 ? 'text-success' : 'text-destructive'}`}>
+                      {change > 0 ? '+' : ''}{change.toFixed(2)}%
+                    </span>
+                  </div>
                 </div>
               );
             })}
