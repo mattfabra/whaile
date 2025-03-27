@@ -123,3 +123,37 @@ export const calculatePortfolioValue = (
     percentChange
   };
 };
+
+// Helper function to calculate asset distribution percentages
+export const calculateAssetDistribution = (
+  assets: Asset[],
+  prices: { symbol: string; price: number }[]
+): { symbol: string; percentage: number; value: number }[] => {
+  if (assets.length === 0 || prices.length === 0) {
+    return [];
+  }
+
+  // Calculate total portfolio value
+  let totalValue = 0;
+  assets.forEach(asset => {
+    const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+    if (priceData) {
+      totalValue += asset.amount * priceData.price;
+    } else {
+      totalValue += asset.value;
+    }
+  });
+
+  // Calculate percentage for each asset
+  return assets.map(asset => {
+    const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+    const value = priceData ? asset.amount * priceData.price : asset.value;
+    const percentage = (value / totalValue) * 100;
+
+    return {
+      symbol: asset.symbol,
+      percentage,
+      value
+    };
+  }).sort((a, b) => b.percentage - a.percentage); // Sort by percentage (descending)
+};

@@ -25,7 +25,7 @@ interface HistoricalDataPoint {
 }
 
 export const PortfolioSummary = () => {
-  const { assets } = useWallet();
+  const { assets, transactions } = useWallet();
   const { prices, lastUpdate, refreshPrices } = useCryptoPrices();
   const [portfolioValue, setPortfolioValue] = useState(0);
   const [portfolioChange, setPortfolioChange] = useState(0);
@@ -48,57 +48,118 @@ export const PortfolioSummary = () => {
     }
   }, [prices, assets, portfolioValue]);
 
-  // Fetch historical data for main assets in the portfolio
+  // Generate time-based portfolio data using transaction history
   useEffect(() => {
-    const fetchHistoricalData = async () => {
-      if (assets.length === 0) return;
+    const generateHistoricalData = async () => {
+      if (assets.length === 0) {
+        setChartData([]);
+        return;
+      }
       
       setIsLoadingChart(true);
       
       try {
-        // Get the dominant asset in the portfolio
-        const dominantAsset = assets.reduce((prev, current) => {
-          const prevValue = prices.find(p => p.symbol === prev.symbol)?.price * prev.amount || prev.value;
-          const currentValue = prices.find(p => p.symbol === current.symbol)?.price * current.amount || current.value;
-          return prevValue > currentValue ? prev : current;
-        });
+        // Sort transactions by date
+        const sortedTransactions = [...transactions].sort((a, b) => 
+          new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+        );
         
-        if (!dominantAsset || !SYMBOL_TO_ID[dominantAsset.symbol]) {
-          // Fallback to generating mock data
-          generateMockChartData();
-          return;
-        }
-        
-        const data = await fetchPriceHistory(dominantAsset.symbol, 30);
-        
-        if (data.prices.length > 0) {
-          const chartPoints: HistoricalDataPoint[] = data.prices.map(([timestamp, price]) => {
-            const date = new Date(timestamp);
-            return {
+        // If we have transactions, create historical data points
+        if (sortedTransactions.length > 0) {
+          // Get price history for main assets to estimate historical values
+          const assetValues = await Promise.all(
+            assets.map(async (asset) => {
+              if (SYMBOL_TO_ID[asset.symbol]) {
+                try {
+                  const data = await fetchPriceHistory(asset.symbol, 30);
+                  return { 
+                    symbol: asset.symbol, 
+                    data: data.prices 
+                  };
+                } catch (e) {
+                  console.error(`Failed to fetch history for ${asset.symbol}:`, e);
+                  return { symbol: asset.symbol, data: [] };
+                }
+              }
+              return { symbol: asset.symbol, data: [] };
+            })
+          );
+          
+          // Create data points for the last 30 days
+          const today = new Date();
+          const dataPoints: HistoricalDataPoint[] = [];
+          
+          for (let i = 30; i >= 0; i--) {
+            const date = new Date();
+            date.setDate(today.getDate() - i);
+            const timestamp = date.getTime();
+            
+            // Calculate portfolio value at this point in time
+            let portfolioValueAtTime = 0;
+            
+            // For each asset, find its closest historical price
+            assets.forEach(asset => {
+              const assetHistory = assetValues.find(av => av.symbol === asset.symbol);
+              if (assetHistory && assetHistory.data.length > 0) {
+                // Find closest price data point to the current timestamp
+                const closestPricePoint = assetHistory.data.reduce((prev, curr) => {
+                  return Math.abs(curr[0] - timestamp) < Math.abs(prev[0] - timestamp) ? curr : prev;
+                });
+                
+                // Calculate asset value at this point
+                const priceAtTime = closestPricePoint[1];
+                
+                // Calculate how much of this asset was owned at this time based on transactions
+                const relevantTransactions = sortedTransactions.filter(tx => 
+                  tx.symbol === asset.symbol && new Date(tx.timestamp).getTime() <= timestamp
+                );
+                
+                let amountAtTime = 0;
+                relevantTransactions.forEach(tx => {
+                  if (tx.type === 'buy') {
+                    amountAtTime += tx.amount;
+                  } else if (tx.type === 'sell') {
+                    amountAtTime -= tx.amount;
+                  }
+                });
+                
+                // Add this asset's value to the total
+                portfolioValueAtTime += amountAtTime * priceAtTime;
+              } else {
+                // Fallback to current value if no historical data
+                const currentPrice = prices.find(p => p.symbol === asset.symbol)?.price || 0;
+                portfolioValueAtTime += asset.amount * currentPrice;
+              }
+            });
+            
+            dataPoints.push({
               name: date.toLocaleDateString(),
               timestamp,
-              value: price
-            };
-          });
+              value: portfolioValueAtTime
+            });
+          }
           
-          // Take a subset of points to make the chart cleaner
-          const step = Math.max(1, Math.floor(chartPoints.length / 15));
-          const filteredPoints = chartPoints.filter((_, i) => i % step === 0);
-          
-          setChartData(filteredPoints);
+          // If we have at least some data points, use them
+          if (dataPoints.some(dp => dp.value > 0)) {
+            setChartData(dataPoints);
+          } else {
+            // Fallback to generating mock data based on current portfolio value
+            generateMockChartData();
+          }
         } else {
+          // No transactions, generate mock data
           generateMockChartData();
         }
       } catch (error) {
-        console.error("Error fetching historical data:", error);
+        console.error("Error generating historical portfolio data:", error);
         generateMockChartData();
       } finally {
         setIsLoadingChart(false);
       }
     };
     
-    fetchHistoricalData();
-  }, [assets, prices]);
+    generateHistoricalData();
+  }, [assets, prices, transactions]);
 
   // Generate mock chart data as a fallback
   const generateMockChartData = () => {

@@ -55,7 +55,8 @@ export const PersonalPortfolio = () => {
           <div className="space-y-1">
             {assets.map((asset, index) => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-              const change = priceData ? priceData.change24h : 0;
+              const change = priceData ? priceData.change24h || 0 : 0;
+              const currentValue = priceData ? asset.amount * priceData.price : asset.value;
               
               return (
                 <div 
@@ -67,21 +68,22 @@ export const PersonalPortfolio = () => {
                       <div>
                         <h3 className="text-xs font-medium">{asset.name}</h3>
                         <p className="text-xs text-muted-foreground">
-                          {asset.amount.toFixed(4)}
+                          {asset.amount.toFixed(4)} ({asset.symbol})
                         </p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className={`text-xs font-medium ${change >= 0 ? 'text-success' : 'text-destructive'}`}>
-                        {change > 0 ? '+' : ''}{change.toFixed(2)}%
+                      <p className="text-xs font-medium">
+                        ${currentValue.toLocaleString('en-US', {maximumFractionDigits: 2})}
                       </p>
-                      <div className="flex items-center justify-end">
+                      <p className={`text-xs ${change >= 0 ? 'text-success' : 'text-destructive'}`}>
+                        {change > 0 ? '+' : ''}{change.toFixed(2)}%
                         {change >= 0 ? (
-                          <TrendingUp className="h-3 w-3 text-success" />
+                          <TrendingUp className="h-3 w-3 text-success inline ml-1" />
                         ) : (
-                          <TrendingDown className="h-3 w-3 text-destructive" />
+                          <TrendingDown className="h-3 w-3 text-destructive inline ml-1" />
                         )}
-                      </div>
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -137,23 +139,33 @@ export const PersonalPortfolio = () => {
           </div>
           
           <div className="space-y-4">
-            <h4 className="text-sm font-semibold">Portfolio Facts</h4>
+            <h4 className="text-sm font-semibold">Portfolio Assets</h4>
             {assets.map((asset, index) => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-              const change = priceData ? priceData.change24h : 0;
+              const change = priceData ? priceData.change24h || 0 : 0;
               const currentValue = priceData ? asset.amount * priceData.price : asset.value;
+              const currentPrice = priceData ? priceData.price : 0;
               
               return (
                 <div key={index} className="flex justify-between items-center">
                   <div className="flex items-center gap-2">
                     <span className="text-sm">{asset.name}</span>
-                    <span className="text-xs text-muted-foreground">{asset.amount.toFixed(4)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {asset.amount.toFixed(6)} {asset.symbol}
+                    </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-sm font-medium">${currentValue.toLocaleString('en-US', {maximumFractionDigits: 2})}</span>
-                    <span className={`text-xs ml-2 ${change >= 0 ? 'text-success' : 'text-destructive'}`}>
-                      {change > 0 ? '+' : ''}{change.toFixed(2)}%
-                    </span>
+                    <div className="text-sm font-medium">${currentValue.toLocaleString('en-US', {maximumFractionDigits: 2})}</div>
+                    <div className="flex items-center justify-end">
+                      <span className={`text-xs ${change >= 0 ? 'text-success' : 'text-destructive'}`}>
+                        {change > 0 ? '+' : ''}{change.toFixed(2)}%
+                      </span>
+                      {currentPrice > 0 && (
+                        <span className="text-xs ml-2 text-muted-foreground">
+                          (${currentPrice.toLocaleString('en-US', {maximumFractionDigits: 2})})
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -167,13 +179,13 @@ export const PersonalPortfolio = () => {
           </div>
 
           <div className="text-sm text-muted-foreground space-y-2">
-            <h4 className="font-semibold text-foreground">Objective Market Data</h4>
+            <h4 className="font-semibold text-foreground">Portfolio Statistics</h4>
             <ul className="space-y-1">
-              <li>• Asset allocation diversity: {assets.length} different cryptocurrencies</li>
-              <li>• Portfolio volatility composition: {prices.filter(p => 
+              <li>• Asset diversity: {assets.length} different cryptocurrencies</li>
+              <li>• High volatility assets: {prices.filter(p => 
                 assets.some(a => a.symbol.toUpperCase() === p.symbol.toUpperCase()) && 
-                p.change24h > 5
-              ).length} high volatility assets</li>
+                (p.change24h || 0) > 5
+              ).length}</li>
               <li>• 24h portfolio movement: {Math.abs(portfolioChange).toFixed(2)}% {portfolioChange >= 0 ? 'increase' : 'decrease'}</li>
             </ul>
           </div>
