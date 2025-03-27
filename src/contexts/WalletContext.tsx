@@ -1,22 +1,46 @@
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect } from "react";
 import { useAssetOperations } from "./wallet/useAssetOperations";
 import { useStakingOperations } from "./wallet/useStakingOperations";
 import { useLendingOperations } from "./wallet/useLendingOperations";
 import { useBorrowingOperations } from "./wallet/useBorrowingOperations";
 import { useInterestAccrual } from "./wallet/useInterestAccrual";
-import { initialAssets, initialBalance, initialStakingPositions, initialLendingPositions, initialBorrowingPositions } from "./wallet/initialState";
+import { initialStakingPositions, initialLendingPositions, initialBorrowingPositions } from "./wallet/initialState";
 import { WalletContextType } from "@/types/wallet";
+import { 
+  loadAssets, 
+  saveAssets, 
+  loadBalance, 
+  saveBalance 
+} from "@/services/crypto/portfolioService";
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const assetOps = useAssetOperations(initialAssets, initialBalance);
+  // Load persisted assets and balance from localStorage, or use initialState if not available
+  const storedAssets = loadAssets();
+  const storedBalance = loadBalance();
+  
+  // Use the stored values if they exist, otherwise use the initial values
+  const assetOps = useAssetOperations(
+    storedAssets.length > 0 ? storedAssets : [], 
+    storedBalance || 10000 // Default to 10000 if no balance is stored
+  );
+  
   const stakingOps = useStakingOperations(initialStakingPositions, assetOps.assets, assetOps.setAssets);
   const lendingOps = useLendingOperations(initialLendingPositions, assetOps.assets, assetOps.setAssets);
   const borrowingOps = useBorrowingOperations(initialBorrowingPositions, assetOps.assets, assetOps.setAssets);
   
   useInterestAccrual(stakingOps.setStakingPositions, lendingOps.setLendingPositions, borrowingOps.setBorrowingPositions);
+  
+  // Save assets and balance to localStorage whenever they change
+  useEffect(() => {
+    saveAssets(assetOps.assets);
+  }, [assetOps.assets]);
+  
+  useEffect(() => {
+    saveBalance(assetOps.balance);
+  }, [assetOps.balance]);
   
   const value: WalletContextType = {
     balance: assetOps.balance,

@@ -11,6 +11,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 
 export const PersonalPortfolio = () => {
   const { assets } = useWallet();
@@ -20,43 +21,21 @@ export const PersonalPortfolio = () => {
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [lastSignificantUpdate, setLastSignificantUpdate] = useState<Date | null>(null);
 
-  // Calculate portfolio value based on current prices
+  // Calculate portfolio value based on current prices using shared function
   useEffect(() => {
     if (prices.length > 0 && assets.length > 0) {
-      let currentValue = 0;
-      let previousTotalValue = 0;
-
-      assets.forEach(asset => {
-        const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-        
-        if (priceData) {
-          currentValue += asset.amount * priceData.price;
-          
-          // Calculate previous value based on 24h change
-          const previousPrice = priceData.price / (1 + (priceData.change24h / 100));
-          previousTotalValue += asset.amount * previousPrice;
-        } else {
-          // Fallback to using stored value if no price data found
-          currentValue += asset.value;
-          previousTotalValue += asset.value;
-        }
-      });
+      const { currentValue, previousValue, percentChange } = calculatePortfolioValue(assets, prices);
 
       // Check if there's a significant change (>2%)
-      if (previousTotalValue > 0 && Math.abs(portfolioValue - currentValue) / portfolioValue > 0.02) {
+      if (previousValue > 0 && Math.abs(portfolioValue - currentValue) / portfolioValue > 0.02) {
         setLastSignificantUpdate(new Date());
       }
 
       setPortfolioValue(currentValue);
-      setPreviousValue(previousTotalValue);
-      
-      // Calculate percentage change
-      if (previousTotalValue > 0) {
-        const change = ((currentValue - previousTotalValue) / previousTotalValue) * 100;
-        setPortfolioChange(change);
-      }
+      setPreviousValue(previousValue);
+      setPortfolioChange(percentChange);
     }
-  }, [prices, assets]);
+  }, [prices, assets, portfolioValue]);
 
   // Manual refresh handler
   const handleRefresh = () => {

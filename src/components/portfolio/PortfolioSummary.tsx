@@ -16,6 +16,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { fetchPriceHistory, SYMBOL_TO_ID } from "@/services/crypto/coingeckoApi";
+import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 
 interface HistoricalDataPoint {
   name: string;
@@ -32,42 +33,20 @@ export const PortfolioSummary = () => {
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [lastSignificantChange, setLastSignificantChange] = useState<Date | null>(null);
 
-  // Calculate portfolio value based on current prices
+  // Calculate portfolio value based on current prices using our shared calculation function
   useEffect(() => {
     if (prices.length > 0) {
-      let currentValue = 0;
-      let previousTotalValue = 0;
-
-      assets.forEach(asset => {
-        const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-        
-        if (priceData) {
-          currentValue += asset.amount * priceData.price;
-          
-          // Calculate previous value based on 24h change
-          const previousPrice = priceData.price / (1 + (priceData.change24h / 100));
-          previousTotalValue += asset.amount * previousPrice;
-        } else {
-          // Fallback to using stored value if no price data found
-          currentValue += asset.value;
-          previousTotalValue += asset.value;
-        }
-      });
-
+      const { currentValue, percentChange, previousValue } = calculatePortfolioValue(assets, prices);
+      
       // Check if there's a significant change (>2%)
-      if (previousTotalValue > 0) {
-        const change = ((currentValue - previousTotalValue) / previousTotalValue) * 100;
-        
-        if (Math.abs(change - portfolioChange) > 2) {
-          setLastSignificantChange(new Date());
-        }
-        
-        setPortfolioChange(change);
+      if (previousValue > 0 && Math.abs(portfolioValue - currentValue) / portfolioValue > 0.02) {
+        setLastSignificantChange(new Date());
       }
       
       setPortfolioValue(currentValue);
+      setPortfolioChange(percentChange);
     }
-  }, [prices, assets]);
+  }, [prices, assets, portfolioValue]);
 
   // Fetch historical data for main assets in the portfolio
   useEffect(() => {

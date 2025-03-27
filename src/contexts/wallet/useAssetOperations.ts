@@ -1,7 +1,8 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Asset } from '@/types/wallet';
 import { useToast } from "@/hooks/use-toast";
+import { Transaction, useTransactionHistory } from '@/components/trading/TransactionHistory';
 
 export const useAssetOperations = (
   initialAssets: Asset[],
@@ -10,6 +11,7 @@ export const useAssetOperations = (
   const [assets, setAssets] = useState<Asset[]>(initialAssets);
   const [balance, setBalance] = useState(initialBalance);
   const { toast } = useToast();
+  const { transactions, addTransaction } = useTransactionHistory();
 
   const addFunds = (amount: number) => {
     setBalance(prev => prev + amount);
@@ -43,6 +45,14 @@ export const useAssetOperations = (
     }
     
     setBalance(prev => prev - totalCost);
+    
+    // Add transaction to history
+    addTransaction({
+      type: 'buy',
+      symbol,
+      amount,
+      price
+    });
     
     toast({
       title: "Compra Realizada",
@@ -87,6 +97,14 @@ export const useAssetOperations = (
     setAssets(newAssets);
     setBalance(prev => prev + totalValue);
     
+    // Add transaction to history
+    addTransaction({
+      type: 'sell',
+      symbol,
+      amount,
+      price
+    });
+    
     toast({
       title: "Venda Realizada",
       description: `Vendido ${amount} ${symbol} por $${totalValue.toLocaleString()}`,
@@ -100,6 +118,7 @@ export const useAssetOperations = (
     setBalance,
     addFunds,
     buyAsset,
-    sellAsset
+    sellAsset,
+    transactions
   };
 };

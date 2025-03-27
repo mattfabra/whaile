@@ -2,7 +2,7 @@
 import { useWallet } from "@/contexts/WalletContext";
 import { Card } from "@/components/ui/card";
 import { ArrowDown, ArrowUp, RefreshCcw } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { loadTransactions, saveTransactions } from "@/services/crypto/portfolioService";
 
 export interface Transaction {
   type: 'buy' | 'sell' | 'swap';
@@ -23,14 +24,25 @@ export interface Transaction {
 export const useTransactionHistory = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   
+  // Load transactions from localStorage on component mount
+  useEffect(() => {
+    const storedTransactions = loadTransactions();
+    if (storedTransactions.length > 0) {
+      setTransactions(storedTransactions);
+    }
+  }, []);
+  
   const addTransaction = (transaction: Omit<Transaction, 'timestamp'>) => {
-    setTransactions(prev => [
-      {
-        ...transaction,
-        timestamp: new Date(),
-      },
-      ...prev
-    ]);
+    const newTransaction = {
+      ...transaction,
+      timestamp: new Date(),
+    };
+    
+    const updatedTransactions = [newTransaction, ...transactions];
+    setTransactions(updatedTransactions);
+    
+    // Save to localStorage
+    saveTransactions(updatedTransactions);
   };
   
   return {
