@@ -98,6 +98,7 @@ export const calculatePortfolioValue = (
     const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
     
     if (priceData) {
+      // Use the actual amount of the asset and multiply by the current price
       currentValue += asset.amount * priceData.price;
       
       // Calculate previous value based on 24h change
@@ -138,6 +139,7 @@ export const calculateAssetDistribution = (
   assets.forEach(asset => {
     const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
     if (priceData) {
+      // Use actual asset amount multiplied by current price
       totalValue += asset.amount * priceData.price;
     } else {
       totalValue += asset.value;
@@ -147,6 +149,7 @@ export const calculateAssetDistribution = (
   // Calculate percentage for each asset
   return assets.map(asset => {
     const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+    // Use actual asset amount for value calculation
     const value = priceData ? asset.amount * priceData.price : asset.value;
     const percentage = (value / totalValue) * 100;
 

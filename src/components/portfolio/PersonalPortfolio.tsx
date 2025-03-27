@@ -56,7 +56,10 @@ export const PersonalPortfolio = () => {
             {assets.map((asset, index) => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
-              const currentValue = priceData ? asset.amount * priceData.price : asset.value;
+              const currentPrice = priceData ? priceData.price : 0;
+              // Display the actual amount from the asset, not recalculating based on value
+              const displayAmount = asset.amount;
+              const currentValue = currentPrice * displayAmount;
               
               return (
                 <div 
@@ -68,7 +71,7 @@ export const PersonalPortfolio = () => {
                       <div>
                         <h3 className="text-xs font-medium">{asset.name}</h3>
                         <p className="text-xs text-muted-foreground">
-                          {asset.amount.toFixed(4)} ({asset.symbol})
+                          {displayAmount.toFixed(6)} ({asset.symbol})
                         </p>
                       </div>
                     </div>
@@ -143,8 +146,9 @@ export const PersonalPortfolio = () => {
             {assets.map((asset, index) => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
-              const currentValue = priceData ? asset.amount * priceData.price : asset.value;
               const currentPrice = priceData ? priceData.price : 0;
+              // Use the actual amount from the asset
+              const currentValue = currentPrice * asset.amount;
               
               return (
                 <div key={index} className="flex justify-between items-center">

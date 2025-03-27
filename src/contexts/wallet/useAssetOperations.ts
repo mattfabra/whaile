@@ -1,124 +1,129 @@
 
-import { useState, useEffect } from 'react';
-import { Asset } from '@/types/wallet';
-import { useToast } from "@/hooks/use-toast";
-import { Transaction, useTransactionHistory } from '@/components/trading/TransactionHistory';
+import { useState, useEffect } from "react";
+import { Asset } from "@/types/wallet";
+import { Transaction } from "@/components/trading/TransactionHistory";
+import { loadTransactions, saveTransactions } from "@/services/crypto/portfolioService";
 
-export const useAssetOperations = (
-  initialAssets: Asset[],
-  initialBalance: number
-) => {
+export const useAssetOperations = (initialAssets: Asset[], initialBalance: number) => {
   const [assets, setAssets] = useState<Asset[]>(initialAssets);
-  const [balance, setBalance] = useState(initialBalance);
-  const { toast } = useToast();
-  const { transactions, addTransaction } = useTransactionHistory();
-
+  const [balance, setBalance] = useState<number>(initialBalance);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  
+  // Load transactions from localStorage on component mount
+  useEffect(() => {
+    const storedTransactions = loadTransactions();
+    if (storedTransactions.length > 0) {
+      setTransactions(storedTransactions);
+    }
+  }, []);
+  
+  // Add funds to balance
   const addFunds = (amount: number) => {
-    setBalance(prev => prev + amount);
-    toast({
-      title: "Fundos Adicionados",
-      description: `$${amount.toLocaleString()} foram adicionados à sua carteira`,
-    });
+    setBalance(prevBalance => prevBalance + amount);
   };
-
+  
+  // Buy an asset
   const buyAsset = (symbol: string, name: string, amount: number, price: number) => {
     const totalCost = amount * price;
     
-    if (totalCost > balance) {
-      toast({
-        title: "Saldo Insuficiente",
-        description: "Você não tem saldo suficiente para esta compra",
-        variant: "destructive",
-      });
-      return;
+    if (balance < totalCost) {
+      throw new Error("Insufficient balance");
     }
     
-    const existingAssetIndex = assets.findIndex(a => a.symbol === symbol);
+    // Find if asset already exists in portfolio
+    const assetIndex = assets.findIndex(a => a.symbol === symbol);
+    const newAssets = [...assets];
     
-    if (existingAssetIndex >= 0) {
-      const newAssets = [...assets];
-      newAssets[existingAssetIndex].amount += amount;
-      newAssets[existingAssetIndex].value += totalCost;
-      setAssets(newAssets);
+    if (assetIndex >= 0) {
+      // Update existing asset
+      newAssets[assetIndex] = {
+        ...newAssets[assetIndex],
+        amount: newAssets[assetIndex].amount + amount,
+        value: newAssets[assetIndex].value + totalCost
+      };
     } else {
-      setAssets([...assets, { symbol, name, amount, value: totalCost }]);
+      // Add new asset
+      newAssets.push({
+        symbol,
+        name,
+        amount,
+        value: totalCost
+      });
     }
     
-    setBalance(prev => prev - totalCost);
+    // Update balance and assets
+    setBalance(prevBalance => prevBalance - totalCost);
+    setAssets(newAssets);
     
-    // Add transaction to history
-    addTransaction({
+    // Add to transaction history
+    const newTransaction: Transaction = {
       type: 'buy',
       symbol,
       amount,
-      price
-    });
+      price,
+      timestamp: new Date()
+    };
     
-    toast({
-      title: "Compra Realizada",
-      description: `Comprado ${amount} ${symbol} por $${totalCost.toLocaleString()}`,
-    });
+    const updatedTransactions = [newTransaction, ...transactions];
+    setTransactions(updatedTransactions);
+    saveTransactions(updatedTransactions);
   };
-
+  
+  // Sell an asset
   const sellAsset = (symbol: string, amount: number, price: number) => {
     const assetIndex = assets.findIndex(a => a.symbol === symbol);
     
     if (assetIndex < 0) {
-      toast({
-        title: "Ativo não encontrado",
-        description: `Você não possui ${symbol} em sua carteira`,
-        variant: "destructive",
-      });
-      return;
+      throw new Error(`You don't own any ${symbol}`);
     }
     
     const asset = assets[assetIndex];
     
     if (asset.amount < amount) {
-      toast({
-        title: "Saldo Insuficiente",
-        description: `Você possui apenas ${asset.amount} ${symbol}`,
-        variant: "destructive",
-      });
-      return;
+      throw new Error(`Insufficient ${symbol} balance`);
     }
     
-    const totalValue = amount * price;
+    const saleValue = amount * price;
     const newAssets = [...assets];
     
-    if (asset.amount === amount) {
+    // Update asset amount
+    newAssets[assetIndex] = {
+      ...newAssets[assetIndex],
+      amount: newAssets[assetIndex].amount - amount,
+      value: newAssets[assetIndex].value - (amount / asset.amount) * asset.value
+    };
+    
+    // Remove asset if amount is 0
+    if (newAssets[assetIndex].amount === 0) {
       newAssets.splice(assetIndex, 1);
-    } else {
-      const valuePerUnit = asset.value / asset.amount;
-      newAssets[assetIndex].amount -= amount;
-      newAssets[assetIndex].value -= amount * valuePerUnit;
     }
     
+    // Update balance and assets
+    setBalance(prevBalance => prevBalance + saleValue);
     setAssets(newAssets);
-    setBalance(prev => prev + totalValue);
     
-    // Add transaction to history
-    addTransaction({
+    // Add to transaction history
+    const newTransaction: Transaction = {
       type: 'sell',
       symbol,
       amount,
-      price
-    });
+      price,
+      timestamp: new Date()
+    };
     
-    toast({
-      title: "Venda Realizada",
-      description: `Vendido ${amount} ${symbol} por $${totalValue.toLocaleString()}`,
-    });
+    const updatedTransactions = [newTransaction, ...transactions];
+    setTransactions(updatedTransactions);
+    saveTransactions(updatedTransactions);
   };
-
+  
   return {
     assets,
     setAssets,
     balance,
     setBalance,
+    transactions,
     addFunds,
     buyAsset,
-    sellAsset,
-    transactions
+    sellAsset
   };
 };
