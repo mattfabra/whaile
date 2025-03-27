@@ -81,7 +81,7 @@ export const saveBalance = (balance: number): void => {
 // Calculate portfolio value based on assets and current prices
 export const calculatePortfolioValue = (
   assets: Asset[], 
-  prices: { symbol: string; price: number }[]
+  prices: { symbol: string; price: number; change24h?: number }[]
 ): {
   currentValue: number;
   previousValue: number;
@@ -101,7 +101,9 @@ export const calculatePortfolioValue = (
       currentValue += asset.amount * priceData.price;
       
       // Calculate previous value based on 24h change
-      const previousPrice = priceData.price / (1 + (priceData.change24h / 100));
+      // Use change24h if available, otherwise assume no change
+      const change24h = priceData.change24h || 0;
+      const previousPrice = priceData.price / (1 + (change24h / 100));
       previousValue += asset.amount * previousPrice;
     } else {
       // Fallback to using stored value if no price data found
