@@ -1,9 +1,8 @@
-
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import BlockchainInsurance from "./pages/BlockchainInsurance";
@@ -74,7 +73,6 @@ const queryClient = new QueryClient({
   },
 });
 
-// Route Logger component to debug routing
 const RouteLogger = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -84,13 +82,11 @@ const RouteLogger = () => {
     console.log("Search params:", location.search);
     document.title = `WhAiLe - ${location.pathname.substring(1) || 'Home'}`;
     
-    // Handle potential broken routes
     if (location.pathname === "/index" || location.pathname === "/home") {
       console.log("Redirecting legacy route to home");
       navigate("/", { replace: true });
     }
     
-    // Check for extension or iframe context
     const isEmbedded = window.self !== window.top;
     const isExtension = window.location.protocol === "chrome-extension:" || 
                        window.location.protocol === "moz-extension:" ||
@@ -115,28 +111,21 @@ const AppContent = () => {
     console.log("Application protocol:", window.location.protocol);
     console.log("Application is in iframe:", window.self !== window.top);
     
-    // Force update if we're on a blank screen - extreme case only
     if (document.body.children.length <= 1 || document.body.innerHTML.trim() === '') {
       console.log("Empty body detected, forcing re-render");
       window.location.href = '/';
     }
     
-    // Only check for main content if we're on a page that should have it
-    // and not on the NotFound page
     const isNotFoundPage = window.location.pathname === "*" || 
                           window.location.pathname.includes("404");
     
     if (!isNotFoundPage) {
-      // Use a longer timeout and only show error for real issues
       const timer = setTimeout(() => {
         const mainContent = document.querySelector('main');
-        // Check if main exists and has actual content
         if (mainContent && mainContent.children.length > 0) {
           console.log("Main content loaded successfully");
         } else if (window.location.pathname !== "/") {
-          // Only redirect if we're not already on the home page
           console.log("No main content detected, likely a routing issue");
-          // Try to redirect to home without showing error message
           navigate("/", { replace: true });
         }
       }, 3000);
@@ -147,14 +136,11 @@ const AppContent = () => {
 
   return (
     <ErrorBoundary>
-      {/* Add route logger */}
       <RouteLogger />
       
       <Routes>
-        {/* Home route */}
         <Route path="/" element={<Index />} />
         
-        {/* Feature routes */}
         <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
         <Route path="/p2p-insurance" element={<P2PInsurance />} />
         <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
@@ -165,14 +151,11 @@ const AppContent = () => {
         <Route path="/community" element={<Community />} />
         <Route path="/staking" element={<Staking />} />
         
-        {/* Legacy routes with redirects */}
         <Route path="/index" element={<Navigate to="/" replace />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
         
-        {/* Explicitly handle empty path */}
         <Route path="" element={<Index />} />
         
-        {/* Catch all route */}
         <Route path="*" element={<NotFound />} />
       </Routes>
       
@@ -189,15 +172,13 @@ const App = () => {
   
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <TooltipProvider>
-          <WalletConnectionProvider>
-            <WalletProvider>
-              <AppContent />
-            </WalletProvider>
-          </WalletConnectionProvider>
-        </TooltipProvider>
-      </BrowserRouter>
+      <TooltipProvider>
+        <WalletConnectionProvider>
+          <WalletProvider>
+            <AppContent />
+          </WalletProvider>
+        </WalletConnectionProvider>
+      </TooltipProvider>
     </QueryClientProvider>
   );
 };

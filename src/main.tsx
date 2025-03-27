@@ -1,5 +1,6 @@
 
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
 import App from './App.tsx'
 import './index.css'
 
@@ -22,9 +23,13 @@ if (!root) {
   document.body.appendChild(errorMessage);
 } else {
   try {
-    // Create the React root and render the App
+    // Create the React root and render the App wrapped in BrowserRouter
     const reactRoot = createRoot(root);
-    reactRoot.render(<App />);
+    reactRoot.render(
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    );
     console.log("Application mounted successfully");
   } catch (error) {
     console.error("Critical Error during application rendering:", error);
