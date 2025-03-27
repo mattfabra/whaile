@@ -41,12 +41,16 @@ export interface BorrowingPosition {
   };
 }
 
+// Import the Transaction type from the TransactionHistory component
+import { Transaction } from "@/components/trading/TransactionHistory";
+
 export interface WalletContextType {
   balance: number;
   assets: Asset[];
   stakingPositions: StakingPosition[];
   lendingPositions: LendingPosition[];
   borrowingPositions: BorrowingPosition[];
+  transactions: Transaction[]; // Add this line to include transactions in the context
   addFunds: (amount: number) => void;
   buyAsset: (symbol: string, name: string, amount: number, price: number) => void;
   sellAsset: (symbol: string, amount: number, price: number) => void;

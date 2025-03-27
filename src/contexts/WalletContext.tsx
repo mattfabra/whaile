@@ -48,6 +48,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     stakingPositions: stakingOps.stakingPositions,
     lendingPositions: lendingOps.lendingPositions,
     borrowingPositions: borrowingOps.borrowingPositions,
+    transactions: assetOps.transactions, // Add transactions to the context value
     addFunds: assetOps.addFunds,
     buyAsset: assetOps.buyAsset,
     sellAsset: assetOps.sellAsset,
