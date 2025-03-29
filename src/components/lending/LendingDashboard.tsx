@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -27,7 +26,7 @@ export function LendingDashboard() {
   const [collateralAmount, setCollateralAmount] = useState("");
   const [activeTab, setActiveTab] = useState("lending");
   
-  // Calcular o LTV para mostrar ao usuário
+  // Calculate the LTV to show to the user
   const userLTV = getLoanToValue(borrowingPositions, prices);
   const riskLevel = userLTV > 75 ? "alto" : userLTV > 50 ? "médio" : "baixo";
   const riskColor = userLTV > 75 ? "text-red-500" : userLTV > 50 ? "text-orange-500" : "text-green-500";

@@ -1,4 +1,3 @@
-
 import { Asset, LendingPosition, BorrowingPosition } from "@/types/wallet";
 import { CryptoPrice } from "./types";
 
@@ -198,4 +197,27 @@ export const simulateLiquidation = (
     liquidationAmount: liquidationAmount,
     remainingCollateral: borrowingPosition.collateral.amount - liquidationAmount
   };
+};
+
+// Calculate overall loan-to-value ratio for all borrowing positions
+export const getLoanToValue = (
+  borrowingPositions: BorrowingPosition[],
+  prices: CryptoPrice[]
+): number => {
+  if (borrowingPositions.length === 0 || prices.length === 0) return 0;
+  
+  // Sum up total borrowed value and total collateral value
+  let totalBorrowedValue = 0;
+  let totalCollateralValue = 0;
+  
+  borrowingPositions.forEach(position => {
+    const borrowAssetPrice = prices.find(p => p.symbol === position.asset)?.price || 1;
+    const collateralAssetPrice = prices.find(p => p.symbol === position.collateral.asset)?.price || 1;
+    
+    totalBorrowedValue += (position.amount + position.interest) * borrowAssetPrice;
+    totalCollateralValue += position.collateral.amount * collateralAssetPrice;
+  });
+  
+  // Calculate LTV as a percentage
+  return totalCollateralValue > 0 ? (totalBorrowedValue / totalCollateralValue) * 100 : 0;
 };
