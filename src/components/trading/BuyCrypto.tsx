@@ -1,7 +1,22 @@
+
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DollarSign, TrendingUp, ChartBar, Sparkles, BookmarkIcon } from "lucide-react";
+import { 
+  DollarSign, 
+  TrendingUp, 
+  ChartBar, 
+  Sparkles, 
+  BookmarkIcon, 
+  Info
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { 
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const mainCryptos = [
   { name: "Bitcoin", price: 42000, marketCap: "825B", change24h: 2.5, symbol: "BTC" },
@@ -27,6 +42,14 @@ const marketCaps = [
   { name: "BNB", price: 310, marketCap: "48B", change24h: 0.8, symbol: "BNB" },
 ];
 
+const categoryDescriptions = {
+  main: "Principais criptomoedas por valor de mercado e adoção global",
+  hot: "Criptomoedas com maior crescimento nas últimas 24 horas",
+  meme: "Tokens populares baseados em memes com alta volatilidade",
+  watchlist: "Sua lista personalizada de criptomoedas favoritas",
+  cap: "Criptomoedas classificadas por capitalização de mercado"
+};
+
 const CryptoList = ({ cryptos }: { cryptos: typeof mainCryptos }) => {
   const navigate = useNavigate();
   
@@ -40,12 +63,13 @@ const CryptoList = ({ cryptos }: { cryptos: typeof mainCryptos }) => {
         >
           <div>
             <h3 className="font-medium">{crypto.name}</h3>
-            <p className="text-sm text-muted-foreground">Market Cap: ${crypto.marketCap}</p>
+            <p className="text-sm text-muted-foreground">Cap: ${crypto.marketCap}</p>
           </div>
           <div className="text-right">
             <p className="font-medium">${crypto.price.toLocaleString()}</p>
-            <p className={`text-sm ${crypto.change24h >= 0 ? 'text-success' : 'text-destructive'}`}>
+            <p className={`text-sm ${crypto.change24h >= 0 ? 'text-success' : 'text-destructive'} flex items-center justify-end`}>
               {crypto.change24h > 0 ? '+' : ''}{crypto.change24h}%
+              {crypto.change24h > 5 && <TrendingUp className="h-3 w-3 ml-1" />}
             </p>
           </div>
         </div>
@@ -54,43 +78,69 @@ const CryptoList = ({ cryptos }: { cryptos: typeof mainCryptos }) => {
   );
 };
 
+const CategoryDescription = ({ description }: { description: string }) => (
+  <div className="mb-3 text-sm text-muted-foreground bg-muted/30 p-2 rounded-md">
+    <p>{description}</p>
+  </div>
+);
+
 export const BuyCrypto = () => {
+  const isMobile = useIsMobile();
+  
   return (
     <Card className="p-4">
-      <h2 className="mb-4 text-2xl font-semibold">Buy Crypto</h2>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-2xl font-semibold">Crypto Trends</h2>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+            </TooltipTrigger>
+            <TooltipContent>
+              <p className="max-w-xs">Categorias diferentes de criptomoedas baseadas em capitalização de mercado, crescimento e popularidade</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </div>
+      
       <Tabs defaultValue="main" className="w-full">
         <TabsList className="w-full grid grid-cols-5 mb-4">
-          <TabsTrigger value="main" className="flex items-center gap-2">
+          <TabsTrigger value="main" className="flex items-center gap-1">
             <DollarSign className="h-4 w-4" />
-            <span className="hidden sm:inline">Main</span>
+            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Principais</span>
           </TabsTrigger>
-          <TabsTrigger value="hot" className="flex items-center gap-2">
+          <TabsTrigger value="hot" className="flex items-center gap-1">
             <TrendingUp className="h-4 w-4" />
-            <span className="hidden sm:inline">Hot</span>
+            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Em Alta</span>
           </TabsTrigger>
-          <TabsTrigger value="meme" className="flex items-center gap-2">
+          <TabsTrigger value="meme" className="flex items-center gap-1">
             <Sparkles className="h-4 w-4" />
-            <span className="hidden sm:inline">Meme</span>
+            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Memes</span>
           </TabsTrigger>
-          <TabsTrigger value="watchlist" className="flex items-center gap-2">
+          <TabsTrigger value="watchlist" className="flex items-center gap-1">
             <BookmarkIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Watchlist</span>
+            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Favoritas</span>
           </TabsTrigger>
-          <TabsTrigger value="cap" className="flex items-center gap-2">
+          <TabsTrigger value="cap" className="flex items-center gap-1">
             <ChartBar className="h-4 w-4" />
-            <span className="hidden sm:inline">Market Cap</span>
+            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Market Cap</span>
           </TabsTrigger>
         </TabsList>
+        
         <TabsContent value="main">
+          <CategoryDescription description={categoryDescriptions.main} />
           <CryptoList cryptos={mainCryptos} />
         </TabsContent>
         <TabsContent value="hot">
+          <CategoryDescription description={categoryDescriptions.hot} />
           <CryptoList cryptos={hotCryptos} />
         </TabsContent>
         <TabsContent value="meme">
+          <CategoryDescription description={categoryDescriptions.meme} />
           <CryptoList cryptos={memeCryptos} />
         </TabsContent>
         <TabsContent value="watchlist">
+          <CategoryDescription description={categoryDescriptions.watchlist} />
           <CryptoList cryptos={[
             { name: "Ethereum", price: 2800, marketCap: "340B", change24h: -1.2, symbol: "ETH" },
             { name: "Solana", price: 98, marketCap: "42B", change24h: 15.2, symbol: "SOL" },
@@ -98,6 +148,7 @@ export const BuyCrypto = () => {
           ]} />
         </TabsContent>
         <TabsContent value="cap">
+          <CategoryDescription description={categoryDescriptions.cap} />
           <CryptoList cryptos={marketCaps} />
         </TabsContent>
       </Tabs>
