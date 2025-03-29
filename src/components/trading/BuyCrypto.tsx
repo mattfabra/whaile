@@ -22,6 +22,9 @@ import { useEffect, useState } from "react";
 import { useFavorites } from "@/hooks/useFavorites";
 import { CryptoPrice } from "@/services/crypto/types";
 
+// Number of cryptocurrencies to display per category
+const ITEMS_PER_CATEGORY = 5;
+
 const categoryDescriptions = {
   main: "Principais criptomoedas por valor de mercado e adoção global",
   hot: "Criptomoedas com maior crescimento nas últimas 24 horas",
@@ -111,19 +114,19 @@ export const BuyCrypto = () => {
       // Principais por capitalização de mercado
       const mainCryptos = pricesCopy
         .sort((a, b) => b.marketCap - a.marketCap)
-        .slice(0, 5);
+        .slice(0, ITEMS_PER_CATEGORY);
       
       // Em alta (maiores valorizações)
       const hotCryptos = pricesCopy
         .sort((a, b) => b.change24h - a.change24h)
         .filter(crypto => crypto.change24h > 0)
-        .slice(0, 5);
+        .slice(0, ITEMS_PER_CATEGORY);
       
       // Memecoins
       const memeCryptos = pricesCopy
         .filter(crypto => isMemeToken(crypto.symbol))
         .sort((a, b) => b.volume24h - a.volume24h)
-        .slice(0, 5);
+        .slice(0, ITEMS_PER_CATEGORY);
       
       // Lista de favoritos
       const watchlistCryptos = pricesCopy
@@ -132,7 +135,7 @@ export const BuyCrypto = () => {
       // Por capitalização de mercado
       const capCryptos = pricesCopy
         .sort((a, b) => b.marketCap - a.marketCap)
-        .slice(0, 10);
+        .slice(0, ITEMS_PER_CATEGORY);
       
       setCategorizedCryptos({
         main: mainCryptos,
