@@ -2,6 +2,7 @@
 import React from "react";
 import { CryptoPrice } from "@/services/crypto/types";
 import { formatRelative } from "date-fns";
+import { FavoriteButton } from "./FavoriteButton";
 
 interface CryptoDisplayProps {
   selectedCrypto: string;
@@ -47,6 +48,7 @@ export const CryptoDisplay: React.FC<CryptoDisplayProps> = ({
         <div className="flex items-center gap-2">
           <span className="text-lg font-semibold">{selectedCrypto}</span>
           <span className="text-sm text-muted-foreground">{getCryptoName(selectedCrypto)}</span>
+          <FavoriteButton symbol={selectedCrypto} className="ml-1" />
         </div>
         
         <div className="text-right">

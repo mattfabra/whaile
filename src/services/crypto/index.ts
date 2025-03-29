@@ -7,3 +7,4 @@ export * from './marketNews';
 export * from './recommendations';
 export * from './coingeckoApi';
 export * from './portfolioService';
+export * from './favoritesService';
