@@ -15,15 +15,19 @@ import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 const formatCryptoAmount = (amount: number, symbol: string): string => {
   if (amount === 0) return "0";
   
+  const removeTrailingZeros = (numStr: string): string => {
+    return numStr.replace(/\.?0+$/, '');
+  };
+  
   if (symbol === "BTC") {
-    return amount.toFixed(Math.min(8, countSignificantDecimals(amount)));
+    return removeTrailingZeros(amount.toFixed(8));
   }
   
   if (symbol === "ETH" || symbol === "SOL" || symbol === "AVAX") {
-    return amount.toFixed(Math.min(6, countSignificantDecimals(amount)));
+    return removeTrailingZeros(amount.toFixed(6));
   }
   
-  return amount.toFixed(Math.min(4, countSignificantDecimals(amount)));
+  return removeTrailingZeros(amount.toFixed(4));
 };
 
 const countSignificantDecimals = (num: number): number => {
