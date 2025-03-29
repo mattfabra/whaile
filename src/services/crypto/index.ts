@@ -11,3 +11,4 @@ export * from './favoritesService';
 export * from './lendingService';
 export * from './ltvService';
 export * from './riskMitigationService';
+export * from '../insurance/p2pInsuranceService';
