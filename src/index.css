@@ -78,4 +78,49 @@
   .fixed.z-40, .fixed.z-50 {
     z-index: 9999 !important;
   }
+  
+  /* Mobile optimizations */
+  .mobile-card {
+    @apply rounded-xl overflow-hidden border-primary/20 shadow-lg;
+  }
+  
+  .mobile-section-heading {
+    @apply text-lg font-semibold mb-2;
+  }
+  
+  .mobile-stat-card {
+    @apply bg-muted/30 p-3 rounded-lg flex flex-col justify-between;
+  }
+  
+  .mobile-icon-text {
+    @apply flex items-center space-x-2 text-sm;
+  }
+  
+  .mobile-menu-item {
+    @apply flex items-center justify-between w-full p-3 rounded-lg transition-colors hover:bg-muted/30;
+  }
+  
+  /* Fluid spacing for mobile */
+  .mobile-container {
+    @apply px-4 py-3;
+  }
+  
+  /* Tooltip-style explainer */
+  .info-tooltip {
+    @apply relative inline-block;
+  }
+  
+  .info-tooltip .tooltip-text {
+    @apply invisible absolute z-50 w-48 bg-popover text-popover-foreground text-xs rounded-md p-2 
+           -translate-x-1/2 left-1/2 bottom-full mb-1 opacity-0 transition-opacity duration-200;
+  }
+  
+  .info-tooltip:hover .tooltip-text {
+    @apply visible opacity-100;
+  }
+  
+  /* Mobile-first buttons */
+  .mobile-button {
+    @apply rounded-full w-full py-3 flex justify-center items-center gap-2 text-sm font-medium;
+  }
 }
