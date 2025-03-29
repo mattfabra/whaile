@@ -13,6 +13,12 @@ import {
   loadBalance, 
   saveBalance 
 } from "@/services/crypto/portfolioService";
+import {
+  loadLendingPositions,
+  saveLendingPositions,
+  loadBorrowingPositions,
+  saveBorrowingPositions
+} from "@/services/crypto/lendingService";
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
@@ -20,6 +26,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Load persisted assets and balance from localStorage, or use initialState if not available
   const storedAssets = loadAssets();
   const storedBalance = loadBalance();
+  const storedLendingPositions = loadLendingPositions();
+  const storedBorrowingPositions = loadBorrowingPositions();
   
   // Use the stored values if they exist, otherwise use the initial values
   const assetOps = useAssetOperations(
@@ -28,8 +36,16 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
   
   const stakingOps = useStakingOperations(initialStakingPositions, assetOps.assets, assetOps.setAssets);
-  const lendingOps = useLendingOperations(initialLendingPositions, assetOps.assets, assetOps.setAssets);
-  const borrowingOps = useBorrowingOperations(initialBorrowingPositions, assetOps.assets, assetOps.setAssets);
+  const lendingOps = useLendingOperations(
+    storedLendingPositions.length > 0 ? storedLendingPositions : initialLendingPositions, 
+    assetOps.assets, 
+    assetOps.setAssets
+  );
+  const borrowingOps = useBorrowingOperations(
+    storedBorrowingPositions.length > 0 ? storedBorrowingPositions : initialBorrowingPositions, 
+    assetOps.assets, 
+    assetOps.setAssets
+  );
   
   useInterestAccrual(stakingOps.setStakingPositions, lendingOps.setLendingPositions, borrowingOps.setBorrowingPositions);
   
@@ -42,13 +58,22 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     saveBalance(assetOps.balance);
   }, [assetOps.balance]);
   
+  // Save lending and borrowing positions to localStorage whenever they change
+  useEffect(() => {
+    saveLendingPositions(lendingOps.lendingPositions);
+  }, [lendingOps.lendingPositions]);
+  
+  useEffect(() => {
+    saveBorrowingPositions(borrowingOps.borrowingPositions);
+  }, [borrowingOps.borrowingPositions]);
+  
   const value: WalletContextType = {
     balance: assetOps.balance,
     assets: assetOps.assets,
     stakingPositions: stakingOps.stakingPositions,
     lendingPositions: lendingOps.lendingPositions,
     borrowingPositions: borrowingOps.borrowingPositions,
-    transactions: assetOps.transactions, // Add transactions to the context value
+    transactions: assetOps.transactions,
     addFunds: assetOps.addFunds,
     buyAsset: assetOps.buyAsset,
     sellAsset: assetOps.sellAsset,

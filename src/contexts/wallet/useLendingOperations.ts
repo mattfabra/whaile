@@ -1,7 +1,8 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { LendingPosition, Asset } from '@/types/wallet';
 import { useToast } from "@/hooks/use-toast";
+import { saveLendingPositions } from "@/services/crypto/lendingService";
 
 export const useLendingOperations = (
   initialLendingPositions: LendingPosition[],
@@ -10,6 +11,11 @@ export const useLendingOperations = (
 ) => {
   const [lendingPositions, setLendingPositions] = useState<LendingPosition[]>(initialLendingPositions);
   const { toast } = useToast();
+
+  // Save lending positions whenever they change
+  useEffect(() => {
+    saveLendingPositions(lendingPositions);
+  }, [lendingPositions]);
 
   const createLendingPosition = (asset: string, amount: number, apy: number) => {
     const assetIndex = assets.findIndex(a => a.symbol === asset);
