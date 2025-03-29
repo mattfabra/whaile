@@ -7,6 +7,11 @@ import {
   calculateHealthFactor, 
   simulateLiquidation 
 } from '@/services/crypto/ltvService';
+import {
+  calculateLiquidationNeeded,
+  isInFlashCrash,
+  getLTVRiskLevel
+} from '@/services/crypto/riskMitigationService';
 
 export const useLiquidationMonitor = (
   borrowingPositions: BorrowingPosition[],
@@ -19,8 +24,45 @@ export const useLiquidationMonitor = (
     healthFactor: number; 
     asset: string;
     collateralAsset: string;
+    riskLevel: 'safe' | 'medium' | 'high';
   }[]>([]);
+  const [previousPrices, setPreviousPrices] = useState<CryptoPrice[]>([]);
+  const [inCooldownPeriod, setInCooldownPeriod] = useState(false);
   const { toast } = useToast();
+
+  // Store previous prices for flash crash detection
+  useEffect(() => {
+    if (prices.length > 0) {
+      setPreviousPrices(prices);
+    }
+  }, [prices]);
+
+  // Monitor for flash crashes
+  useEffect(() => {
+    if (previousPrices.length === 0 || prices.length === 0) return;
+    
+    // Check if we're in a flash crash
+    const flashCrashDetected = isInFlashCrash(prices, previousPrices);
+    
+    if (flashCrashDetected && !inCooldownPeriod) {
+      setInCooldownPeriod(true);
+      
+      toast({
+        title: "Período de Proteção Ativado",
+        description: "Detectamos uma queda brusca no mercado. Liquidações estão pausadas por 10 minutos para proteger seus ativos.",
+        variant: "warning",
+      });
+      
+      // Set cooldown period for 10 minutes
+      setTimeout(() => {
+        setInCooldownPeriod(false);
+        toast({
+          title: "Período de Proteção Finalizado",
+          description: "O mercado está sendo monitorado normalmente agora.",
+        });
+      }, 10 * 60 * 1000); // 10 minutes in milliseconds
+    }
+  }, [prices, previousPrices, inCooldownPeriod, toast]);
 
   // Monitor borrowing positions for potential liquidation
   useEffect(() => {
@@ -30,11 +72,15 @@ export const useLiquidationMonitor = (
     const warnings = borrowingPositions
       .map(position => {
         const healthFactor = calculateHealthFactor(position, prices);
+        const ltv = getLoanToValue([position], prices);
+        const riskLevel = getLTVRiskLevel(ltv);
+        
         return {
           id: position.id,
           healthFactor,
           asset: position.asset,
-          collateralAsset: position.collateral.asset
+          collateralAsset: position.collateral.asset,
+          riskLevel
         };
       })
       .filter(warning => warning.healthFactor < 1.1); // Only keep positions with dangerous health factor
@@ -55,10 +101,20 @@ export const useLiquidationMonitor = (
 
   // Simulate a liquidation for testing purposes
   const simulateForcedLiquidation = (positionId: string) => {
+    // Skip if we're in cooldown period
+    if (inCooldownPeriod) {
+      toast({
+        title: "Liquidação Pausada",
+        description: "Estamos em um período de proteção devido a volatilidade do mercado. Liquidações estão temporariamente pausadas.",
+        variant: "warning",
+      });
+      return;
+    }
+    
     const position = borrowingPositions.find(p => p.id === positionId);
     if (!position) return;
     
-    const liquidationResult = simulateLiquidation(position, prices);
+    const liquidationResult = calculateLiquidationNeeded(position, prices);
     
     if (liquidationResult.shouldLiquidate) {
       // Update borrowing position with reduced collateral
@@ -68,7 +124,7 @@ export const useLiquidationMonitor = (
             ...p,
             collateral: {
               ...p.collateral,
-              amount: liquidationResult.remainingCollateral
+              amount: p.collateral.amount - liquidationResult.liquidationAmount
             }
           };
         }
@@ -78,7 +134,7 @@ export const useLiquidationMonitor = (
       setBorrowingPositions(updatedPositions);
       
       // If full liquidation, potentially remove position
-      if (liquidationResult.remainingCollateral <= 0) {
+      if (position.collateral.amount - liquidationResult.liquidationAmount <= 0) {
         setBorrowingPositions(
           updatedPositions.filter(p => p.id !== positionId)
         );
@@ -86,7 +142,7 @@ export const useLiquidationMonitor = (
       
       toast({
         title: "Liquidação Executada",
-        description: `${liquidationResult.liquidationAmount.toFixed(6)} ${position.collateral.asset} foram liquidados para manter a saúde do empréstimo.`,
+        description: `${liquidationResult.liquidationAmount.toFixed(6)} ${position.collateral.asset} foram liquidados para manter a saúde do empréstimo. Taxa de penalidade: ${liquidationResult.liquidationPenalty.toFixed(4)} USD.`,
         variant: "destructive",
       });
     }
@@ -94,6 +150,7 @@ export const useLiquidationMonitor = (
 
   return {
     liquidationWarnings,
-    simulateForcedLiquidation
+    simulateForcedLiquidation,
+    inCooldownPeriod
   };
 };

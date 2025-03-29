@@ -7,8 +7,10 @@ import { LendingPosition, BorrowingPosition } from "@/types/wallet";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { getLoanToValue } from "@/services/crypto/ltvService";
-import { Info, ArrowUpCircle, ArrowDownCircle, AlertTriangle, Plus } from "lucide-react";
+import { getLTVRiskLevel } from "@/services/crypto/riskMitigationService";
+import { Info, ArrowUpCircle, ArrowDownCircle, AlertTriangle, Plus, ShieldAlert } from "lucide-react";
 import { MobileLendingPositionCard, MobileBorrowingPositionCard } from "./MobileLendingPositionCard";
+import { RiskMitigationRules } from "./RiskMitigationRules";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from "@/hooks/use-toast";
 
@@ -26,12 +28,10 @@ export function LendingDashboard() {
   const [collateralAmount, setCollateralAmount] = useState("");
   const [activeTab, setActiveTab] = useState("lending");
   
-  // Calculate the LTV to show to the user
   const userLTV = getLoanToValue(borrowingPositions, prices);
-  const riskLevel = userLTV > 75 ? "alto" : userLTV > 50 ? "médio" : "baixo";
-  const riskColor = userLTV > 75 ? "text-red-500" : userLTV > 50 ? "text-orange-500" : "text-green-500";
+  const riskLevel = getLTVRiskLevel(userLTV);
+  const riskColor = riskLevel === 'high' ? "text-red-500" : riskLevel === 'medium' ? "text-orange-500" : "text-green-500";
   
-  // Função para lidar com o resgate de fundos
   const handleWithdraw = (id: string) => {
     const position = lendingPositions.find(pos => pos.id === id);
     if (position) {
@@ -43,7 +43,6 @@ export function LendingDashboard() {
     }
   };
   
-  // Função para lidar com o pagamento de empréstimos
   const handleRepay = (id: string) => {
     const position = borrowingPositions.find(pos => pos.id === id);
     if (position) {
@@ -55,13 +54,11 @@ export function LendingDashboard() {
     }
   };
   
-  // Função para abrir o diálogo com a moeda pré-selecionada
   const handleCreateLending = (asset: string) => {
     setSelectedAsset(asset);
     setIsLendOpen(true);
   };
   
-  // Função para criar uma posição de empréstimo
   const submitLendingPosition = () => {
     if (!selectedAsset || !amount || isNaN(parseFloat(amount))) {
       toast({
@@ -82,7 +79,6 @@ export function LendingDashboard() {
     });
   };
   
-  // Função para criar uma posição de tomada de empréstimo
   const submitBorrowingPosition = () => {
     if (!selectedAsset || !amount || !collateralAsset || !collateralAmount || 
         isNaN(parseFloat(amount)) || isNaN(parseFloat(collateralAmount))) {
@@ -113,9 +109,13 @@ export function LendingDashboard() {
     });
   };
   
-  // Render para dispositivos móveis
   return (
     <div className="w-full">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-lg font-semibold">Mercado de Empréstimos</h2>
+        <RiskMitigationRules />
+      </div>
+      
       <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="lending">Fornecendo</TabsTrigger>
@@ -258,10 +258,12 @@ export function LendingDashboard() {
           {userLTV > 0 && (
             <div className="bg-muted/20 p-3 rounded-lg mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertTriangle className={`h-4 w-4 ${riskColor}`} />
+                <ShieldAlert className={`h-4 w-4 ${riskColor}`} />
                 <div>
                   <p className="text-xs font-medium">Loan-to-Value (LTV)</p>
-                  <p className="text-xs text-muted-foreground">Risco {riskLevel}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Risco {riskLevel === 'high' ? 'alto' : riskLevel === 'medium' ? 'médio' : 'baixo'}
+                  </p>
                 </div>
               </div>
               <div className={`text-lg font-bold ${riskColor}`}>
