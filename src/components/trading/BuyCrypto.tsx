@@ -105,25 +105,26 @@ export const BuyCrypto = () => {
       
       <Tabs defaultValue="main" className="w-full">
         <TabsList className="w-full grid grid-cols-5 mb-4">
-          <TabsTrigger value="main" className="flex items-center gap-1">
-            <DollarSign className="h-4 w-4" />
-            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Principais</span>
+          {/* Improved tab triggers with consistent spacing and better mobile display */}
+          <TabsTrigger value="main" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
+            <DollarSign className="h-4 w-4 mb-0.5" />
+            <span className="text-[10px] sm:text-xs truncate w-full text-center">Principais</span>
           </TabsTrigger>
-          <TabsTrigger value="hot" className="flex items-center gap-1">
-            <TrendingUp className="h-4 w-4" />
-            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Em Alta</span>
+          <TabsTrigger value="hot" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
+            <TrendingUp className="h-4 w-4 mb-0.5" />
+            <span className="text-[10px] sm:text-xs truncate w-full text-center">Em Alta</span>
           </TabsTrigger>
-          <TabsTrigger value="meme" className="flex items-center gap-1">
-            <Sparkles className="h-4 w-4" />
-            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Memes</span>
+          <TabsTrigger value="meme" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
+            <Sparkles className="h-4 w-4 mb-0.5" />
+            <span className="text-[10px] sm:text-xs truncate w-full text-center">Memes</span>
           </TabsTrigger>
-          <TabsTrigger value="watchlist" className="flex items-center gap-1">
-            <BookmarkIcon className="h-4 w-4" />
-            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Favoritas</span>
+          <TabsTrigger value="watchlist" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
+            <BookmarkIcon className="h-4 w-4 mb-0.5" />
+            <span className="text-[10px] sm:text-xs truncate w-full text-center">Favoritas</span>
           </TabsTrigger>
-          <TabsTrigger value="cap" className="flex items-center gap-1">
-            <ChartBar className="h-4 w-4" />
-            <span className={isMobile ? "text-xs" : "hidden sm:inline"}>Market Cap</span>
+          <TabsTrigger value="cap" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
+            <ChartBar className="h-4 w-4 mb-0.5" />
+            <span className="text-[10px] sm:text-xs truncate w-full text-center">Market Cap</span>
           </TabsTrigger>
         </TabsList>
         
