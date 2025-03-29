@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { ChevronRight, Coins, ArrowRight } from "lucide-react";
@@ -20,6 +19,7 @@ import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { LendingCard } from "@/components/lending/LendingCard";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Link, useNavigate } from "react-router-dom";
+import { StakingCard } from "@/components/staking/StakingCard";
 
 type FeatureItem = {
   id: string;
@@ -48,12 +48,12 @@ export const FeatureCarousel = () => {
       id: "staking", 
       title: "Staking 🔒", 
       description: "Faça staking dos seus ativos crypto e ganhe até 12.8% APY com nossa plataforma segura",
-      redirectPath: "/staking"
+      component: <StakingCard isInDialog={true} /> 
     },
     { 
       id: "lending", 
-      title: "Lending & Borrowing 💸", 
-      description: "Lend your crypto to earn interest or borrow assets using collateral",
+      title: "Empréstimos e Financiamentos 💸", 
+      description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
       component: <LendingCard /> 
     },
     { 

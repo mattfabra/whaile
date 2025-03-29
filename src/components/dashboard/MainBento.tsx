@@ -3,7 +3,6 @@ import { Card } from "@/components/ui/card";
 import { PortfolioSummary } from "@/components/portfolio/PortfolioSummary";
 import { PersonalPortfolio } from "@/components/portfolio/PersonalPortfolio";
 import { AssetDistribution } from "@/components/portfolio/AssetDistribution";
-import { LendingCard } from "@/components/lending/LendingCard";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 export const MainBento = () => {
@@ -21,18 +20,10 @@ export const MainBento = () => {
             <PersonalPortfolio />
           </Card>
           
-          {isMobile ? (
-            <Card className="overflow-hidden p-3">
-              <AssetDistribution />
-            </Card>
-          ) : (
-            <Card className="overflow-hidden p-3">
-              <AssetDistribution />
-            </Card>
-          )}
+          <Card className="overflow-hidden p-3">
+            <AssetDistribution />
+          </Card>
         </div>
-        
-        <LendingCard />
       </div>
     </>
   );
