@@ -1,4 +1,3 @@
-
 import { TrendingUp, TrendingDown, Wallet, RefreshCw } from "lucide-react";
 import {
   Dialog,
@@ -13,6 +12,32 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 
+const formatCryptoAmount = (amount: number, symbol: string): string => {
+  if (amount === 0) return "0";
+  
+  if (symbol === "BTC") {
+    return amount.toFixed(Math.min(8, countSignificantDecimals(amount)));
+  }
+  
+  if (symbol === "ETH" || symbol === "SOL" || symbol === "AVAX") {
+    return amount.toFixed(Math.min(6, countSignificantDecimals(amount)));
+  }
+  
+  return amount.toFixed(Math.min(4, countSignificantDecimals(amount)));
+};
+
+const countSignificantDecimals = (num: number): number => {
+  if (Number.isInteger(num)) return 0;
+  
+  const decimalStr = num.toString().split('.')[1];
+  for (let i = decimalStr.length - 1; i >= 0; i--) {
+    if (decimalStr[i] !== '0') {
+      return i + 1;
+    }
+  }
+  return 0;
+};
+
 export const PersonalPortfolio = () => {
   const { assets } = useWallet();
   const { prices, lastUpdate, refreshPrices } = useCryptoPrices();
@@ -21,12 +46,10 @@ export const PersonalPortfolio = () => {
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [lastSignificantUpdate, setLastSignificantUpdate] = useState<Date | null>(null);
 
-  // Calculate portfolio value based on current prices using shared function
   useEffect(() => {
     if (prices.length > 0 && assets.length > 0) {
       const { currentValue, previousValue, percentChange } = calculatePortfolioValue(assets, prices);
 
-      // Check if there's a significant change (>2%)
       if (previousValue > 0 && Math.abs(portfolioValue - currentValue) / portfolioValue > 0.02) {
         setLastSignificantUpdate(new Date());
       }
@@ -37,7 +60,6 @@ export const PersonalPortfolio = () => {
     }
   }, [prices, assets, portfolioValue]);
 
-  // Manual refresh handler
   const handleRefresh = () => {
     refreshPrices();
   };
@@ -51,13 +73,11 @@ export const PersonalPortfolio = () => {
             <Wallet className="h-6 w-6 text-primary ml-2" />
           </div>
           
-          {/* Compact list of cryptocurrencies */}
           <div className="space-y-1">
             {assets.map((asset, index) => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
-              // Display the actual amount from the asset, not recalculating based on value
               const displayAmount = asset.amount;
               const currentValue = currentPrice * displayAmount;
               
@@ -71,7 +91,7 @@ export const PersonalPortfolio = () => {
                       <div>
                         <h3 className="text-xs font-medium">{asset.name}</h3>
                         <p className="text-xs text-muted-foreground">
-                          {displayAmount.toFixed(6)} ({asset.symbol})
+                          {formatCryptoAmount(displayAmount, asset.symbol)} ({asset.symbol})
                         </p>
                       </div>
                     </div>
@@ -147,7 +167,6 @@ export const PersonalPortfolio = () => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
-              // Use the actual amount from the asset
               const currentValue = currentPrice * asset.amount;
               
               return (
@@ -155,7 +174,7 @@ export const PersonalPortfolio = () => {
                   <div className="flex items-center gap-2">
                     <span className="text-sm">{asset.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {asset.amount.toFixed(6)} {asset.symbol}
+                      {formatCryptoAmount(asset.amount, asset.symbol)} {asset.symbol}
                     </span>
                   </div>
                   <div className="text-right">
