@@ -5,7 +5,8 @@ import { CryptoPrice } from '@/services/crypto/types';
 import { useToast } from "@/hooks/use-toast";
 import { 
   calculateHealthFactor, 
-  simulateLiquidation 
+  simulateLiquidation,
+  getLoanToValue
 } from '@/services/crypto/ltvService';
 import {
   calculateLiquidationNeeded,
@@ -50,7 +51,7 @@ export const useLiquidationMonitor = (
       toast({
         title: "Período de Proteção Ativado",
         description: "Detectamos uma queda brusca no mercado. Liquidações estão pausadas por 10 minutos para proteger seus ativos.",
-        variant: "warning",
+        variant: "destructive", // Changed from "warning" to "destructive" since "warning" is not a valid variant
       });
       
       // Set cooldown period for 10 minutes
@@ -106,7 +107,7 @@ export const useLiquidationMonitor = (
       toast({
         title: "Liquidação Pausada",
         description: "Estamos em um período de proteção devido a volatilidade do mercado. Liquidações estão temporariamente pausadas.",
-        variant: "warning",
+        variant: "destructive", // Changed from "warning" to "destructive" since "warning" is not a valid variant
       });
       return;
     }
