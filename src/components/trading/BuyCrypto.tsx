@@ -1,4 +1,3 @@
-
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
@@ -79,7 +78,7 @@ const CryptoList = ({ cryptos }: { cryptos: typeof mainCryptos }) => {
 };
 
 const CategoryDescription = ({ description }: { description: string }) => (
-  <div className="mb-3 text-sm text-muted-foreground bg-muted/30 p-2 rounded-md">
+  <div className="mb-4 text-sm text-muted-foreground bg-muted/30 p-3 rounded-md">
     <p>{description}</p>
   </div>
 );
@@ -88,8 +87,8 @@ export const BuyCrypto = () => {
   const isMobile = useIsMobile();
   
   return (
-    <Card className="p-4">
-      <div className="flex items-center justify-between mb-4">
+    <Card className="p-5 shadow-md">
+      <div className="flex items-center justify-between mb-5">
         <h2 className="text-2xl font-semibold">Crypto Trends</h2>
         <TooltipProvider>
           <Tooltip>
@@ -104,43 +103,42 @@ export const BuyCrypto = () => {
       </div>
       
       <Tabs defaultValue="main" className="w-full">
-        <TabsList className="w-full grid grid-cols-5 mb-4">
-          {/* Improved tab triggers with consistent spacing and better mobile display */}
-          <TabsTrigger value="main" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
-            <DollarSign className="h-4 w-4 mb-0.5" />
-            <span className="text-[10px] sm:text-xs truncate w-full text-center">Principais</span>
+        <TabsList className="w-full grid grid-cols-5 mb-5 h-auto p-1.5 bg-background/80 border border-border/40 shadow-sm">
+          <TabsTrigger value="main" className="flex flex-col items-center justify-center px-2 py-2.5 h-auto space-y-1">
+            <DollarSign className="h-4 w-4" />
+            <span className="text-[11px] sm:text-xs whitespace-normal text-center font-medium">Principais</span>
           </TabsTrigger>
-          <TabsTrigger value="hot" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
-            <TrendingUp className="h-4 w-4 mb-0.5" />
-            <span className="text-[10px] sm:text-xs truncate w-full text-center">Em Alta</span>
+          <TabsTrigger value="hot" className="flex flex-col items-center justify-center px-2 py-2.5 h-auto space-y-1">
+            <TrendingUp className="h-4 w-4" />
+            <span className="text-[11px] sm:text-xs whitespace-normal text-center font-medium">Em Alta</span>
           </TabsTrigger>
-          <TabsTrigger value="meme" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
-            <Sparkles className="h-4 w-4 mb-0.5" />
-            <span className="text-[10px] sm:text-xs truncate w-full text-center">Memes</span>
+          <TabsTrigger value="meme" className="flex flex-col items-center justify-center px-2 py-2.5 h-auto space-y-1">
+            <Sparkles className="h-4 w-4" />
+            <span className="text-[11px] sm:text-xs whitespace-normal text-center font-medium">Memes</span>
           </TabsTrigger>
-          <TabsTrigger value="watchlist" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
-            <BookmarkIcon className="h-4 w-4 mb-0.5" />
-            <span className="text-[10px] sm:text-xs truncate w-full text-center">Favoritas</span>
+          <TabsTrigger value="watchlist" className="flex flex-col items-center justify-center px-2 py-2.5 h-auto space-y-1">
+            <BookmarkIcon className="h-4 w-4" />
+            <span className="text-[11px] sm:text-xs whitespace-normal text-center font-medium">Favoritas</span>
           </TabsTrigger>
-          <TabsTrigger value="cap" className="flex flex-col items-center justify-center px-1 py-1.5 h-auto">
-            <ChartBar className="h-4 w-4 mb-0.5" />
-            <span className="text-[10px] sm:text-xs truncate w-full text-center">Market Cap</span>
+          <TabsTrigger value="cap" className="flex flex-col items-center justify-center px-2 py-2.5 h-auto space-y-1">
+            <ChartBar className="h-4 w-4" />
+            <span className="text-[11px] sm:text-xs whitespace-normal text-center font-medium">Market Cap</span>
           </TabsTrigger>
         </TabsList>
         
-        <TabsContent value="main">
+        <TabsContent value="main" className="animate-fade-in">
           <CategoryDescription description={categoryDescriptions.main} />
           <CryptoList cryptos={mainCryptos} />
         </TabsContent>
-        <TabsContent value="hot">
+        <TabsContent value="hot" className="animate-fade-in">
           <CategoryDescription description={categoryDescriptions.hot} />
           <CryptoList cryptos={hotCryptos} />
         </TabsContent>
-        <TabsContent value="meme">
+        <TabsContent value="meme" className="animate-fade-in">
           <CategoryDescription description={categoryDescriptions.meme} />
           <CryptoList cryptos={memeCryptos} />
         </TabsContent>
-        <TabsContent value="watchlist">
+        <TabsContent value="watchlist" className="animate-fade-in">
           <CategoryDescription description={categoryDescriptions.watchlist} />
           <CryptoList cryptos={[
             { name: "Ethereum", price: 2800, marketCap: "340B", change24h: -1.2, symbol: "ETH" },
@@ -148,7 +146,7 @@ export const BuyCrypto = () => {
             { name: "PEPE", price: 0.000001234, marketCap: "420M", change24h: 25.5, symbol: "PEPE" },
           ]} />
         </TabsContent>
-        <TabsContent value="cap">
+        <TabsContent value="cap" className="animate-fade-in">
           <CategoryDescription description={categoryDescriptions.cap} />
           <CryptoList cryptos={marketCaps} />
         </TabsContent>
