@@ -61,4 +61,7 @@ export interface WalletContextType {
   withdrawLending: (id: string, amount: number) => void;
   repayBorrowing: (id: string, amount: number) => void;
   addAsset: (symbol: string, amount: number, value: number) => void;
+  // Add the missing properties to fix the TypeScript errors
+  setAssets: React.Dispatch<React.SetStateAction<Asset[]>>;
+  setBorrowingPositions: React.Dispatch<React.SetStateAction<BorrowingPosition[]>>;
 }

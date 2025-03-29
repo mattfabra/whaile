@@ -100,7 +100,10 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           value 
         }]);
       }
-    }
+    },
+    // Add the missing properties to fix the TypeScript errors
+    setAssets: assetOps.setAssets,
+    setBorrowingPositions: borrowingOps.setBorrowingPositions
   };
 
   return (
