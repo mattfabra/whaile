@@ -83,9 +83,12 @@ const EducationPage = () => {
           experienceLevelLabels={experienceLevelLabels}
           openExternalLink={openExternalLink}
         />
-
-        <AlfredHelpSection />
+        
+        {/* O botão flutuante do Alfred substitui a seção estática */}
       </main>
+      
+      {/* Botão flutuante do Alfred que acompanha a rolagem */}
+      <AlfredHelpSection />
     </div>
   );
 };
