@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.tsx'
 import './index.css'
+import { ThemeManager } from './components/theme/ThemeManager.tsx'
 
 // Log startup information
 console.log("=== Application Starting ===");
@@ -27,6 +28,7 @@ if (!root) {
     const reactRoot = createRoot(root);
     reactRoot.render(
       <BrowserRouter>
+        <ThemeManager />
         <App />
       </BrowserRouter>
     );

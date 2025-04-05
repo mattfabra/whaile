@@ -1,4 +1,3 @@
-
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -49,9 +48,52 @@ const applyThemeFromStorage = () => {
         document.documentElement.style.removeProperty('--accent');
         document.documentElement.style.removeProperty('--ring');
       } else if (userData.theme === "custom") {
-        document.documentElement.style.setProperty('--primary', userData.customThemeColor);
-        document.documentElement.style.setProperty('--accent', userData.customThemeColor);
-        document.documentElement.style.setProperty('--ring', userData.customThemeColor);
+        console.log("Applying custom theme color:", userData.customThemeColor);
+        const hexToHsl = (hex) => {
+          hex = hex.replace(/^#/, '');
+          let r = parseInt(hex.slice(0, 2), 16) / 255;
+          let g = parseInt(hex.slice(2, 4), 16) / 255;
+          let b = parseInt(hex.slice(4, 6), 16) / 255;
+          let max = Math.max(r, g, b);
+          let min = Math.min(r, g, b);
+          let h, s, l = (max + min) / 2;
+          
+          if (max === min) {
+            h = s = 0;
+          } else {
+            let d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            
+            switch (max) {
+              case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+              case g: h = (b - r) / d + 2; break;
+              case b: h = (r - g) / d + 4; break;
+              default: h = 0;
+            }
+            
+            h /= 6;
+          }
+          
+          h = Math.round(h * 360);
+          s = Math.round(s * 100);
+          l = Math.round(l * 100);
+          
+          return `${h} ${s}% ${l}%`;
+        };
+        
+        const hslColor = hexToHsl(userData.customThemeColor);
+        document.documentElement.style.setProperty('--primary', hslColor);
+        document.documentElement.style.setProperty('--accent', hslColor);
+        document.documentElement.style.setProperty('--ring', hslColor);
+        document.documentElement.setAttribute('data-theme', 'custom');
+        
+        if (userData.customThemeColor === "#ffffff") {
+          document.documentElement.classList.add("white-theme");
+        } else {
+          document.documentElement.classList.remove("white-theme");
+        }
+        
+        console.log("Applied custom theme color:", userData.customThemeColor, "as HSL:", hslColor);
       }
       
       if (!userData.enableAnimations) {
@@ -98,9 +140,8 @@ const RouteLogger = () => {
       console.log("Application loaded in extension or iframe context");
     }
 
-    // Ensure theme is applied after every route change
     applyThemeFromStorage();
-    console.log("Theme reapplied after route change");
+    console.log("Theme reapplied after route change for path:", location.pathname);
   }, [location, navigate]);
   
   return null;
@@ -177,11 +218,9 @@ const App = () => {
   console.log("Window location:", window.location.href);
   console.log("User agent:", navigator.userAgent);
   
-  // Apply theme on initial load
   useEffect(() => {
     applyThemeFromStorage();
     
-    // Set up event listener for when storage changes in other tabs/windows
     const handleStorageChange = (e) => {
       if (e.key === 'whAileUserData') {
         applyThemeFromStorage();

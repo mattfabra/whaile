@@ -50,6 +50,20 @@
     color-scheme: dark;
   }
   
+  /* Ensure theme color properties are applied globally with !important */
+  .theme-primary {
+    color: hsl(var(--primary)) !important;
+    border-color: hsl(var(--primary)) !important;
+  }
+  
+  .theme-bg-primary {
+    background-color: hsl(var(--primary)) !important;
+  }
+  
+  .theme-border-primary {
+    border-color: hsl(var(--primary)) !important;
+  }
+  
   .glass-effect {
     @apply bg-opacity-10 backdrop-blur-lg backdrop-filter;
     background-color: rgba(255, 255, 255, 0.05);
