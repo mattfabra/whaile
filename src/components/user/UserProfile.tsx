@@ -23,7 +23,6 @@ import { SecurityDialog } from "./dialogs/SecurityDialog";
 import { ThemeDialog } from "./dialogs/ThemeDialog";
 import { SupportDialog } from "./dialogs/SupportDialog";
 import { EditProfileDialog } from "./dialogs/EditProfileDialog";
-import { ProModeDialog } from "./dialogs/ProModeDialog";
 import { useUserProfile } from "./hooks/useUserProfile";
 
 export const UserProfile: React.FC = () => {
@@ -32,7 +31,6 @@ export const UserProfile: React.FC = () => {
     showSecurityDialog, setShowSecurityDialog,
     showThemeDialog, setShowThemeDialog,
     showProfileDialog, setShowProfileDialog,
-    showProModeDialog, setShowProModeDialog,
     showEmojiPicker, setShowEmojiPicker,
     disconnect
   } = useUserProfile();
@@ -76,11 +74,6 @@ export const UserProfile: React.FC = () => {
             <EditProfileDialog 
               open={showProfileDialog} 
               onOpenChange={setShowProfileDialog} 
-            />
-            
-            <ProModeDialog 
-              open={showProModeDialog} 
-              onOpenChange={setShowProModeDialog} 
             />
 
             {isConnected && (

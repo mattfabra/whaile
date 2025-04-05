@@ -34,6 +34,15 @@ const Community = () => {
     rankingChange: 3
   });
 
+  const getUserInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(part => part[0])
+      .join('')
+      .toUpperCase()
+      .substring(0, 2);
+  };
+
   const handleBack = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -253,6 +262,7 @@ const Community = () => {
               onLikeComment={handleLikeComment}
               onReplyToComment={handleReplyToComment}
               onReportPost={handleReportPost}
+              userInitials={getUserInitials(userProfile.name)}
             />
           </TabsContent>
           
@@ -265,6 +275,7 @@ const Community = () => {
               onLikeComment={handleLikeComment}
               onReplyToComment={handleReplyToComment}
               onReportPost={handleReportPost}
+              userInitials={getUserInitials(userProfile.name)}
             />
           </TabsContent>
         </Tabs>

@@ -10,6 +10,7 @@ import { ThumbsUp, MessageCircle, Flag, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Post, Comment } from "./types";
 import { getTierBadge } from "./utils";
+import { useUserProfile } from "@/components/user/hooks/useUserProfile";
 
 interface CommunityFeedProps {
   posts: Post[];
@@ -19,6 +20,7 @@ interface CommunityFeedProps {
   onLikeComment: (postId: number, commentId: number) => void;
   onReplyToComment: (postId: number, commentId: number, content: string) => void;
   onReportPost: (postId: number) => void;
+  userInitials?: string;
 }
 
 export const CommunityFeed: React.FC<CommunityFeedProps> = ({
@@ -28,9 +30,11 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
   onAddComment,
   onLikeComment,
   onReplyToComment,
-  onReportPost
+  onReportPost,
+  userInitials = "US"
 }) => {
   const { toast } = useToast();
+  const { userData } = useUserProfile();
   const [newPost, setNewPost] = useState("");
   const [commentInputs, setCommentInputs] = useState<{ [key: number]: string }>({});
   const [replyInputs, setReplyInputs] = useState<{ [key: string]: string }>({});
@@ -120,8 +124,13 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
       <Card className="p-4">
         <div className="space-y-4">
           <div className="flex items-start gap-3">
-            <Avatar>
-              <AvatarFallback>US</AvatarFallback>
+            <Avatar className="h-10 w-10 relative">
+              <AvatarFallback>{userInitials}</AvatarFallback>
+              {userData?.emoji && (
+                <div className="absolute bottom-0 right-0 bg-background rounded-full w-4 h-4 flex items-center justify-center text-[8px] border border-border">
+                  {userData.emoji}
+                </div>
+              )}
             </Avatar>
             <div className="flex-1">
               <Textarea
@@ -310,8 +319,13 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
               )}
               
               <div className="flex gap-2 mt-2">
-                <Avatar className="h-6 w-6">
-                  <AvatarFallback className="text-xs">US</AvatarFallback>
+                <Avatar className="h-6 w-6 relative">
+                  <AvatarFallback className="text-xs">{userInitials}</AvatarFallback>
+                  {userData?.emoji && (
+                    <div className="absolute bottom-0 right-0 bg-background rounded-full w-2.5 h-2.5 flex items-center justify-center text-[6px] border border-border">
+                      {userData.emoji}
+                    </div>
+                  )}
                 </Avatar>
                 <div className="flex-1 flex gap-2">
                   <Textarea
