@@ -19,13 +19,13 @@ import { MissionsCard } from "@/components/community/MissionsCard";
 import { TierBenefitsCard } from "@/components/community/TierBenefitsCard";
 import { HowItWorksModal } from "@/components/community/HowItWorksModal";
 import { communityPosts, communityQuestions, leaderboardUsers, currentUser, weeklyMissions, getUserTier, getNextTierInfo } from "@/components/community/data";
-import { Post, Comment, User, Mission } from "@/components/community/types";
+import { Post, Comment, User, Mission, Tier } from "@/components/community/types";
 
 const Community = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [posts, setPosts] = useState<Post[]>(communityPosts);
-  const [questions, setQuestions] = useState(communityQuestions);
+  const [questions, setQuestions] = useState<Post[]>(communityQuestions);
   const [missions, setMissions] = useState<Mission[]>(weeklyMissions);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [userProfile, setUserProfile] = useState<User>(currentUser);

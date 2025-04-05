@@ -212,7 +212,7 @@ export const communityPosts: Post[] = [
 ];
 
 // Mock questions for the questions tab
-export const communityQuestions = [
+export const communityQuestions: Post[] = [
   {
     id: 1,
     author: {
@@ -221,7 +221,7 @@ export const communityQuestions = [
       avatar: "",
       points: 105,
       contributions: 8,
-      tier: "expert"
+      tier: "expert" as Tier
     },
     title: "Como funciona o staking em proof-of-stake?",
     content: "Sou novo no mundo das criptomoedas e gostaria de entender melhor como funciona o staking em blockchains que usam proof-of-stake. Qual a diferença para mineração? Existe algum risco?",
@@ -237,7 +237,7 @@ export const communityQuestions = [
           avatar: "",
           points: 3462,
           contributions: 73,
-          tier: "oracle"
+          tier: "oracle" as Tier
         },
         content: "O staking em PoS é diferente da mineração porque você não precisa de hardware especializado. Basicamente você bloqueia seus tokens como garantia para ajudar a validar transações. Os riscos incluem slashing (perda de parte dos tokens se o validador violar regras) e período de desbloqueio (não poder acessar os tokens por um tempo). Recomendo começar com pequenas quantias em exchanges confiáveis.",
         date: "2023-04-02T10:10:00Z",
@@ -253,7 +253,7 @@ export const communityQuestions = [
       avatar: "",
       points: 78,
       contributions: 5,
-      tier: "contributor"
+      tier: "contributor" as Tier
     },
     title: "Imposto de renda sobre staking - como declarar?",
     content: "Alguém sabe como declarar no imposto de renda os ganhos de staking? São considerados rendimentos? Devo declarar mensalmente ou só quando sacar?",
@@ -269,7 +269,7 @@ export const communityQuestions = [
           avatar: "",
           points: 2955,
           contributions: 64,
-          tier: "oracle"
+          tier: "oracle" as Tier
         },
         content: "No Brasil, os rendimentos de staking são considerados rendimentos de capital e devem ser declarados. Você deve declarar os tokens recebidos como rendimento no mês em que foram creditados, usando o valor em reais na data do recebimento. Importante consultar um contador especializado para detalhes específicos do seu caso.",
         date: "2023-03-29T15:30:00Z",
