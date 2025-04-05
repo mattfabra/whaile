@@ -3,9 +3,29 @@ import { Button } from "@/components/ui/button";
 import { GraduationCap, Users, Wallet } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
+import { useEffect } from "react";
 
 export const Header = () => {
   const navigate = useNavigate();
+  
+  // Ensure theme is applied whenever Header is rendered
+  useEffect(() => {
+    try {
+      const savedData = localStorage.getItem('whAileUserData');
+      if (savedData) {
+        const userData = JSON.parse(savedData);
+        
+        if (userData.theme === "custom" && userData.customThemeColor) {
+          document.documentElement.style.setProperty('--primary', userData.customThemeColor);
+          document.documentElement.style.setProperty('--accent', userData.customThemeColor);
+          document.documentElement.style.setProperty('--ring', userData.customThemeColor);
+          console.log("Custom theme reapplied in Header");
+        }
+      }
+    } catch (error) {
+      console.error("Error reapplying theme in Header:", error);
+    }
+  }, []);
   
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">

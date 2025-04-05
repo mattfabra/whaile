@@ -97,6 +97,10 @@ const RouteLogger = () => {
     if ((isEmbedded || isExtension) && location.pathname === "/") {
       console.log("Application loaded in extension or iframe context");
     }
+
+    // Ensure theme is applied after every route change
+    applyThemeFromStorage();
+    console.log("Theme reapplied after route change");
   }, [location, navigate]);
   
   return null;
@@ -172,6 +176,22 @@ const App = () => {
   console.log("App component initializing");
   console.log("Window location:", window.location.href);
   console.log("User agent:", navigator.userAgent);
+  
+  // Apply theme on initial load
+  useEffect(() => {
+    applyThemeFromStorage();
+    
+    // Set up event listener for when storage changes in other tabs/windows
+    const handleStorageChange = (e) => {
+      if (e.key === 'whAileUserData') {
+        applyThemeFromStorage();
+        console.log("Theme reapplied due to storage change");
+      }
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
   
   return (
     <QueryClientProvider client={queryClient}>
