@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -32,7 +31,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
   onLikeComment,
   onReplyToComment,
   onReportPost,
-  userInitials = "US"
+  userInitials = "MF"
 }) => {
   const { toast } = useToast();
   const { userData } = useUserProfile();
@@ -95,13 +94,8 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
       <Card className="p-4">
         <div className="space-y-4">
           <div className="flex items-start gap-3">
-            <Avatar className="h-10 w-10 relative">
+            <Avatar className="h-10 w-10">
               <AvatarFallback>{userInitials}</AvatarFallback>
-              {userData?.emoji && (
-                <div className="absolute -bottom-1 -right-1 bg-background rounded-full p-0.5 border border-border">
-                  {userData.emoji}
-                </div>
-              )}
             </Avatar>
             <div className="flex-1">
               <Textarea
