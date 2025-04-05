@@ -1,7 +1,8 @@
-
+import { Badge } from "@/components/ui/badge";
 import { Tier } from "./types";
+import React from "react";
 
-export const getTierBadge = (tier: Tier) => {
+export const getTierBadge = (tier: Tier, size: "default" | "xs" = "default") => {
   switch (tier) {
     case 'contributor':
       return {
@@ -39,6 +40,18 @@ export const getTierBadge = (tier: Tier) => {
         color: 'green'
       };
   }
+};
+
+// Helper function to render the badge as a React component
+export const renderTierBadge = (tier: Tier, size: "default" | "xs" = "default") => {
+  const badge = getTierBadge(tier);
+  const sizeClass = size === "xs" ? "text-xs py-0 px-1" : "text-sm";
+  
+  return (
+    <span className={`inline-flex items-center rounded ${badge.className} ${sizeClass}`}>
+      <span className="px-1.5 py-0.5">{badge.label}</span>
+    </span>
+  );
 };
 
 // Format date to relative time (e.g., "2 hours ago", "Just now", etc.)

@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { Post, Comment } from "./types";
-import { getTierBadge } from "./utils";
+import { renderTierBadge } from "./utils";
 import { useUserProfile } from "@/components/user/hooks/useUserProfile";
 
 interface CommunityFeedProps {
@@ -63,10 +64,10 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
   };
 
   const handleReplyToComment = (postId: number, commentId: number) => {
-    const replyContent = replyInputs[`${post.id}-${commentId}`];
+    const replyContent = replyInputs[`${postId}-${commentId}`];
     if (replyContent?.trim()) {
       onReplyToComment(postId, commentId, replyContent);
-      setReplyInputs(prev => ({ ...prev, [`${post.id}-${commentId}`]: "" }));
+      setReplyInputs(prev => ({ ...prev, [`${postId}-${commentId}`]: "" }));
     }
   };
 
@@ -136,7 +137,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-semibold">{post.author.name}</span>
-                    {getTierBadge(post.author.tier)}
+                    {renderTierBadge(post.author.tier)}
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {format(new Date(post.date), 'PPp')}
@@ -165,7 +166,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                   variant="ghost" 
                   size="sm"
                   className="text-muted-foreground flex items-center gap-1"
-                  onClick={() => onLikePost(post.id)}
+                  onClick={() => handleLikePost(post.id)}
                 >
                   <ThumbsUp className="h-4 w-4" />
                   <span>{post.likes > 0 ? post.likes : ''}</span>
@@ -200,7 +201,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                               <div className="flex justify-between items-start">
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold text-sm">{comment.author.name}</span>
-                                  {getTierBadge(comment.author.tier, "xs")}
+                                  {renderTierBadge(comment.author.tier, "xs")}
                                 </div>
                                 <span className="text-xs text-muted-foreground">
                                   {format(new Date(comment.date), 'Pp')}
@@ -214,7 +215,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                                 variant="ghost" 
                                 size="sm"
                                 className="h-6 px-1 text-xs text-muted-foreground"
-                                onClick={() => onLikeComment(post.id, comment.id)}
+                                onClick={() => handleLikeComment(post.id, comment.id)}
                               >
                                 <ThumbsUp className="h-3 w-3 mr-1" />
                                 <span>{comment.likes > 0 ? comment.likes : ''}</span>
@@ -264,7 +265,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                                         <div className="flex justify-between items-start">
                                           <div className="flex items-center gap-1">
                                             <span className="font-semibold text-xs">{reply.author.name}</span>
-                                            {getTierBadge(reply.author.tier, "xs")}
+                                            {renderTierBadge(reply.author.tier, "xs")}
                                           </div>
                                           <span className="text-xs text-muted-foreground">
                                             {format(new Date(reply.date), 'Pp')}
