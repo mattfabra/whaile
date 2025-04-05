@@ -57,7 +57,7 @@ export const PersonalImpact: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xl font-bold">{userImpact.co2Neutralized} kg</div>
+              <div className="text-xl font-bold">{userImpact.co2Neutralized.toFixed(2)} kg</div>
               <div className="text-sm text-muted-foreground">de CO₂ neutralizado</div>
             </div>
             <Leaf className="h-8 w-8 text-green-400/50" />
@@ -65,11 +65,11 @@ export const PersonalImpact: React.FC = () => {
           
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-sm font-bold">{userImpact.treesContribution} árvores</div>
+              <div className="text-sm font-bold">{userImpact.treesContribution.toFixed(2)} árvores</div>
               <div className="text-xs text-muted-foreground">contribuição</div>
             </div>
             <div>
-              <div className="text-sm font-bold">{userImpact.energyContribution} kWh</div>
+              <div className="text-sm font-bold">{userImpact.energyContribution.toFixed(2)} kWh</div>
               <div className="text-xs text-muted-foreground">energia renovável</div>
             </div>
           </div>

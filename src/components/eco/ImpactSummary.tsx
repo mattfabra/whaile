@@ -18,9 +18,9 @@ export const ImpactSummary: React.FC = () => {
   };
 
   const formatNumber = (num: number): string => {
-    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-    return num.toString();
+    if (num >= 1000000) return `${(num / 1000000).toFixed(2)}M`;
+    if (num >= 1000) return `${(num / 1000).toFixed(2)}K`;
+    return num.toFixed(2);
   };
 
   const calculateProgress = (current: number, goal: number): number => {
@@ -101,7 +101,7 @@ export const ImpactSummary: React.FC = () => {
                 <div className="h-full bg-green-400/50 rounded-full w-full"></div>
               </div>
               <div className="text-xs text-muted-foreground mt-1">
-                <span>Crescimento semanal: +{Math.round(communityStats.impactTransactions * 0.05)}</span>
+                <span>Crescimento semanal: +{formatNumber(Math.round(communityStats.impactTransactions * 0.05))}</span>
               </div>
             </div>
           </div>
