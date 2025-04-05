@@ -1,4 +1,3 @@
-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { 
@@ -52,18 +51,15 @@ const DepositPage = () => {
   const { toast } = useToast();
   const { assets } = useWallet();
   
-  // Estado para a aba "Receive"
   const [cryptoSelected, setCryptoSelected] = useState("BTC");
   const [networkSelected, setNetworkSelected] = useState("BTC");
   const [copyState, setCopyState] = useState<{ [key: string]: boolean }>({});
 
-  // Estado para a aba "Send"
   const [recipientAddress, setRecipientAddress] = useState("");
   const [sendCryptoSelected, setSendCryptoSelected] = useState("BTC");
   const [sendAmount, setSendAmount] = useState("");
   const [gasFee, setGasFee] = useState("0.0001");
 
-  // Estado para a aba "Buy"
   const [buyFiatSelected, setBuyFiatSelected] = useState("BRL");
   const [buyCryptoSelected, setBuyCryptoSelected] = useState("BTC");
   const [buyAmount, setBuyAmount] = useState("");
@@ -130,7 +126,6 @@ const DepositPage = () => {
   };
 
   const handleSendCrypto = () => {
-    // Simulando o envio de criptomoeda
     if (!recipientAddress || !sendAmount || parseFloat(sendAmount) <= 0) {
       toast({
         title: "Dados incompletos",
@@ -145,19 +140,16 @@ const DepositPage = () => {
       description: `${sendAmount} ${sendCryptoSelected} enviado com sucesso.`,
     });
     
-    // Reset dos campos após envio
     setRecipientAddress("");
     setSendAmount("");
   };
 
   const handleBuyCrypto = () => {
-    // Simulação de integração com serviço de on-ramp
     toast({
       title: "Redirecionando para o gateway de pagamento",
       description: `Você será redirecionado para completar a compra de ${buyAmount} ${buyCryptoSelected} com ${buyFiatSelected}.`,
     });
     
-    // Reset dos campos após compra
     setBuyAmount("");
   };
 
@@ -196,7 +188,6 @@ const DepositPage = () => {
               </TabsTrigger>
             </TabsList>
             
-            {/* Aba Receber Crypto */}
             <TabsContent value="receive" className="space-y-6">
               <div className="space-y-4">
                 <div className="space-y-2">
@@ -302,7 +293,6 @@ const DepositPage = () => {
               </div>
             </TabsContent>
             
-            {/* Aba Enviar Crypto */}
             <TabsContent value="send" className="space-y-5">
               <div className="space-y-4">
                 <div className="space-y-2">
@@ -421,7 +411,6 @@ const DepositPage = () => {
               </div>
             </TabsContent>
             
-            {/* Aba Comprar com Fiat */}
             <TabsContent value="buy" className="space-y-5">
               <div className="space-y-4">
                 <div className="space-y-2">
@@ -487,7 +476,7 @@ const DepositPage = () => {
                   onClick={handleBuyCrypto}
                 >
                   <CreditCard className="h-4 w-4 mr-2" />
-                  Comprar {buyCryptoSelected}
+                  Comprar
                 </Button>
               </div>
             </TabsContent>
