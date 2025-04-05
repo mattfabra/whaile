@@ -225,7 +225,6 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                               </Button>
                             </div>
                             
-                            {/* Reply input */}
                             {replyInputs[`${post.id}-${comment.id}`] && (
                               <div className="mt-2 flex items-end gap-2">
                                 <Textarea
@@ -244,7 +243,6 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                               </div>
                             )}
                             
-                            {/* Replies */}
                             {comment.replies && comment.replies.length > 0 && (
                               <div className="ml-4 mt-2 space-y-2">
                                 {comment.replies.map((reply) => (
@@ -281,11 +279,6 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                   <div className="flex gap-2 mt-2">
                     <Avatar className="h-6 w-6 relative">
                       <AvatarFallback className="text-xs">{userInitials}</AvatarFallback>
-                      {userData?.emoji && (
-                        <div className="absolute bottom-0 right-0 text-[8px]">
-                          {userData.emoji}
-                        </div>
-                      )}
                     </Avatar>
                     <div className="flex-1 flex gap-2">
                       <Textarea

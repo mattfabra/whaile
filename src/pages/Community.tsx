@@ -25,7 +25,7 @@ const Community = () => {
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [userProfile, setUserProfile] = useState<User>({
     id: 99,
-    name: "Você",
+    name: "Matt Fabra",
     avatar: "",
     points: 126,
     contributions: 7,
@@ -262,7 +262,7 @@ const Community = () => {
               onLikeComment={handleLikeComment}
               onReplyToComment={handleReplyToComment}
               onReportPost={handleReportPost}
-              userInitials={getUserInitials(userProfile.name)}
+              userInitials="MF"
             />
           </TabsContent>
           
@@ -275,7 +275,7 @@ const Community = () => {
               onLikeComment={handleLikeComment}
               onReplyToComment={handleReplyToComment}
               onReportPost={handleReportPost}
-              userInitials={getUserInitials(userProfile.name)}
+              userInitials="MF"
             />
           </TabsContent>
         </Tabs>
