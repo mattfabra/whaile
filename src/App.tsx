@@ -1,3 +1,4 @@
+
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -11,6 +12,7 @@ import CryptoPurchase from "./pages/CryptoPurchase";
 import DepositPage from "./pages/Deposit";
 import EducationPage from "./pages/Education";
 import Community from "./pages/Community";
+import RewardsCenter from "./pages/RewardsCenter";
 import InsuranceDashboard from "./pages/InsuranceDashboard";
 import FullCoveragePack from "./pages/FullCoveragePack";
 import Staking from "./pages/Staking";
@@ -149,6 +151,7 @@ const AppContent = () => {
         <Route path="/deposit" element={<DepositPage />} />
         <Route path="/education" element={<EducationPage />} />
         <Route path="/community" element={<Community />} />
+        <Route path="/rewards" element={<RewardsCenter />} />
         <Route path="/staking" element={<Staking />} />
         
         <Route path="/index" element={<Navigate to="/" replace />} />
