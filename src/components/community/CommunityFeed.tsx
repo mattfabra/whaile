@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { Post, Comment } from "./types";
-import { renderTierBadge } from "./utils";
+import { renderTierBadge } from "./utils.tsx";
 import { useUserProfile } from "@/components/user/hooks/useUserProfile";
 
 interface CommunityFeedProps {

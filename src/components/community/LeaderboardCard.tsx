@@ -1,10 +1,12 @@
+
 import React from "react";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { User } from "./types";
-import { getTierBadge, renderTierBadge } from "./utils";
+import { getTierBadge } from "./utils";
+import { renderTierBadge } from "./utils.tsx";
 
 interface LeaderboardCardProps {
   users: User[];
@@ -43,11 +45,7 @@ export const LeaderboardCard: React.FC<LeaderboardCardProps> = ({ users, current
             <div className="flex-1">
               <div className="flex items-center gap-2">
                 <h4 className="font-medium">{user.name}</h4>
-                {user.tier && (
-                  <Badge variant="outline" className={`text-xs px-1 py-0 h-5 ${getTierBadge(user.tier).className}`}>
-                    {getTierBadge(user.tier).label}
-                  </Badge>
-                )}
+                {user.tier && renderTierBadge(user.tier, "xs")}
               </div>
               <p className="text-xs text-muted-foreground">{user.contributions} contribuições</p>
             </div>
@@ -78,11 +76,7 @@ export const LeaderboardCard: React.FC<LeaderboardCardProps> = ({ users, current
           <div className="flex-1">
             <div className="flex items-center gap-2">
               <h4 className="font-medium">Você</h4>
-              {currentUser.tier && (
-                <Badge variant="outline" className={`text-xs px-1 py-0 h-5 ${getTierBadge(currentUser.tier).className}`}>
-                  {getTierBadge(currentUser.tier).label}
-                </Badge>
-              )}
+              {currentUser.tier && renderTierBadge(currentUser.tier, "xs")}
             </div>
             <p className="text-xs text-muted-foreground">{currentUser.contributions} contribuições</p>
           </div>
