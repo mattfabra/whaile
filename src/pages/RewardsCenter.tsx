@@ -111,10 +111,17 @@ const RewardsCenter = () => {
           </div>
           
           <div className="space-y-6">
-            <LeaderboardCard 
-              users={leaderboardUsers}
-              currentUser={userProfile}
-            />
+            <Card className="p-4">
+              <div className="flex items-center gap-2 mb-4">
+                <Trophy className="h-5 w-5 text-amber-500" />
+                <h3 className="font-semibold">Comunidade em Destaque</h3>
+              </div>
+              
+              <LeaderboardCard 
+                users={leaderboardUsers}
+                currentUser={userProfile}
+              />
+            </Card>
             
             <Card className="p-4">
               <div className="flex items-center gap-2 mb-4">
