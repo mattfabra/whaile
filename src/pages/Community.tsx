@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Users, Info, Gift } from "lucide-react";
@@ -45,7 +44,6 @@ const Community = () => {
     navigate('/rewards');
   };
 
-  // Post actions
   const handleAddPost = (content: string) => {
     const newPost: Post = {
       id: posts.length + 1,
@@ -58,7 +56,6 @@ const Community = () => {
     
     setPosts([newPost, ...posts]);
     
-    // Update user points (+3 for creating a post)
     setUserProfile({
       ...userProfile,
       points: userProfile.points + 3,
@@ -74,10 +71,7 @@ const Community = () => {
   const handleLikePost = (postId: number) => {
     setPosts(posts.map(post => {
       if (post.id === postId) {
-        // Check if post author is not the current user
         if (post.author.id !== userProfile.id) {
-          // Update other user's points (+1 for receiving a like)
-          // In a real app, this would update via API
           toast({
             title: "Você deu like no post",
             description: `${post.author.name} recebeu +1 ponto pela curtida`,
@@ -100,14 +94,12 @@ const Community = () => {
           likes: 0
         };
         
-        // Update user points (+2 for commenting)
         setUserProfile({
           ...userProfile,
           points: userProfile.points + 2,
           contributions: userProfile.contributions + 1
         });
         
-        // If post author is not current user, they get +2 points for receiving a comment
         if (post.author.id !== userProfile.id) {
           toast({
             title: "Comentário adicionado",
@@ -131,7 +123,6 @@ const Community = () => {
           ...post,
           comments: post.comments?.map(comment => {
             if (comment.id === commentId) {
-              // If comment author is not current user, they get +1 point
               if (comment.author.id !== userProfile.id) {
                 toast({
                   title: "Você deu like no comentário",
@@ -155,14 +146,12 @@ const Community = () => {
           ...post,
           comments: post.comments?.map(comment => {
             if (comment.id === commentId) {
-              // Update user points (+2 for replying)
               setUserProfile({
                 ...userProfile,
                 points: userProfile.points + 2,
                 contributions: userProfile.contributions + 1
               });
               
-              // If comment author is not current user, they get +2 points for receiving a reply
               if (comment.author.id !== userProfile.id) {
                 toast({
                   title: "Resposta adicionada",
@@ -192,7 +181,6 @@ const Community = () => {
   };
   
   const handleReportPost = (postId: number) => {
-    // In a real app, this would submit a report to the backend
     toast({
       title: "Post reportado",
       description: "Obrigado por ajudar a manter a comunidade. Nossa equipe irá analisar o conteúdo.",
@@ -232,7 +220,7 @@ const Community = () => {
               className="flex items-center gap-2"
             >
               <Gift className="h-4 w-4" />
-              Seus Benefícios
+              Clube de Vantagens
             </Button>
           </div>
         </div>

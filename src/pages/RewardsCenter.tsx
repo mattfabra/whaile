@@ -70,7 +70,7 @@ const RewardsCenter = () => {
       <main className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
           <div>
-            <h1 className="text-3xl font-bold">Seus Benefícios</h1>
+            <h1 className="text-3xl font-bold">Central de Recompensas</h1>
             <p className="text-muted-foreground">Acompanhe seu progresso, missões e ranking na comunidade.</p>
           </div>
           <Button 
@@ -87,7 +87,7 @@ const RewardsCenter = () => {
           <div className="flex items-center gap-3">
             <Gift className="h-5 w-5 text-primary" />
             <div>
-              <h2 className="font-semibold">Centro de Recompensas</h2>
+              <h2 className="font-semibold">Central de Recompensas</h2>
               <p className="text-sm text-muted-foreground">
                 Acompanhe suas conquistas e desbloqueie benefícios exclusivos contribuindo com a comunidade.
               </p>
