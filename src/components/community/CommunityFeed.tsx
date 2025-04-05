@@ -98,7 +98,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
             <Avatar className="h-10 w-10 relative">
               <AvatarFallback>{userInitials}</AvatarFallback>
               {userData?.emoji && (
-                <div className="absolute bottom-0 right-0 text-[10px]">
+                <div className="absolute -bottom-1 -right-1 bg-background rounded-full p-0.5 border border-border">
                   {userData.emoji}
                 </div>
               )}
