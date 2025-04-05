@@ -1,6 +1,6 @@
 
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet } from "lucide-react";
+import { Earth, GraduationCap, Users, Wallet } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useEffect } from "react";
@@ -49,7 +49,7 @@ export const Header = () => {
           <Button 
             onClick={() => navigate('/education')}
             variant="outline"
-            className="gap-1 px-3 py-1"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/education' ? 'bg-accent text-accent-foreground' : ''}`}
             size="sm"
           >
             <GraduationCap className="h-4 w-4" />
@@ -58,16 +58,25 @@ export const Header = () => {
           <Button 
             onClick={() => navigate('/community')}
             variant="outline"
-            className="gap-1 px-3 py-1"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/community' ? 'bg-accent text-accent-foreground' : ''}`}
             size="sm"
           >
             <Users className="h-4 w-4" />
             <span className="text-xs">Community</span>
           </Button>
           <Button 
+            onClick={() => navigate('/eco')}
+            variant="outline"
+            className={`gap-1 px-3 py-1 group ${location.pathname === '/eco' ? 'bg-accent text-accent-foreground' : ''}`}
+            size="sm"
+          >
+            <Earth className="h-4 w-4 hidden xs:block group-hover:hidden" />
+            <span className="text-xs group-hover:text-green-400 transition-colors">ECO 🌍</span>
+          </Button>
+          <Button 
             onClick={() => navigate('/deposit')}
             variant="outline"
-            className="gap-1 px-3 py-1"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/deposit' ? 'bg-accent text-accent-foreground' : ''}`}
             size="sm"
           >
             <Wallet className="h-4 w-4" />

@@ -8,6 +8,7 @@ import CryptoPurchase from "../../pages/CryptoPurchase";
 import DepositPage from "../../pages/Deposit";
 import EducationPage from "../../pages/Education";
 import Community from "../../pages/Community";
+import EcoPage from "../../pages/Eco";
 import RewardsCenter from "../../pages/RewardsCenter";
 import InsuranceDashboard from "../../pages/InsuranceDashboard";
 import FullCoveragePack from "../../pages/FullCoveragePack";
@@ -26,6 +27,7 @@ export const AppRoutes = () => {
       <Route path="/deposit" element={<DepositPage />} />
       <Route path="/education" element={<EducationPage />} />
       <Route path="/community" element={<Community />} />
+      <Route path="/eco" element={<EcoPage />} />
       <Route path="/rewards" element={<RewardsCenter />} />
       <Route path="/staking" element={<Staking />} />
       
