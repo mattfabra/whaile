@@ -7,12 +7,16 @@ import { PersonalImpact } from "@/components/eco/PersonalImpact";
 import { EcoModeToggle } from "@/components/eco/EcoModeToggle";
 import { WeeklyMissions } from "@/components/eco/WeeklyMissions";
 import { TransparencySection } from "@/components/eco/TransparencySection";
+import { Button } from "@/components/ui/button";
+import { Home } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const EcoPage: React.FC = () => {
   const [isLoaded, setIsLoaded] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    document.title = "WhAiLe - ECO 🌍";
+    document.title = "WhAiLe - Eco";
     setIsLoaded(true);
   }, []);
 
@@ -22,17 +26,30 @@ const EcoPage: React.FC = () => {
 
       <main className="px-4 py-4">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-8 mt-2">
-            <h1 className="text-2xl md:text-3xl font-bold mb-3">
-              ECO <span className="text-green-400">🌍</span>
+          <div className="flex justify-between items-center mb-8 mt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex items-center gap-1"
+              onClick={() => navigate('/')}
+            >
+              <Home className="h-4 w-4" />
+              <span className="text-xs">Home</span>
+            </Button>
+            
+            <h1 className="text-2xl md:text-3xl font-bold">
+              Eco <span className="text-green-400">🌍</span>
             </h1>
-            <p className="text-lg font-medium text-center mb-1">
-              "Transforme cada transação em uma ação pelo futuro."
-            </p>
-            <p className="text-sm text-muted-foreground text-center max-w-xl mx-auto">
-              Com a WhAiLe, sua jornada no cripto também é um impacto positivo no mundo real.
-            </p>
+            
+            <div className="w-[70px]"></div> {/* Spacer for balance */}
           </div>
+          
+          <p className="text-lg font-medium text-center mb-1">
+            "Transforme cada transação em uma ação pelo futuro."
+          </p>
+          <p className="text-sm text-muted-foreground text-center max-w-xl mx-auto mb-8">
+            Com a WhAiLe, sua jornada no cripto também é um impacto positivo no mundo real.
+          </p>
 
           {/* Main Content */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

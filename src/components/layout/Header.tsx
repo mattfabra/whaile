@@ -67,11 +67,11 @@ export const Header = () => {
           <Button 
             onClick={() => navigate('/eco')}
             variant="outline"
-            className={`gap-1 px-3 py-1 group ${location.pathname === '/eco' ? 'bg-accent text-accent-foreground' : ''}`}
+            className={`gap-1 px-3 py-1 ${location.pathname === '/eco' ? 'bg-accent text-accent-foreground' : ''}`}
             size="sm"
           >
-            <Earth className="h-4 w-4 hidden xs:block group-hover:hidden" />
-            <span className="text-xs group-hover:text-green-400 transition-colors">ECO 🌍</span>
+            <Earth className="h-4 w-4" />
+            <span className="text-xs">Eco</span>
           </Button>
           <Button 
             onClick={() => navigate('/deposit')}
