@@ -1,6 +1,6 @@
+
 import { Badge } from "@/components/ui/badge";
 import { Tier } from "./types";
-import React from "react";
 
 export const getTierBadge = (tier: Tier, size: "default" | "xs" = "default") => {
   switch (tier) {
@@ -42,15 +42,15 @@ export const getTierBadge = (tier: Tier, size: "default" | "xs" = "default") => 
   }
 };
 
-// Helper function to render the badge as a React component
+// Helper function to create badge content, returns string instead of JSX
 export const renderTierBadge = (tier: Tier, size: "default" | "xs" = "default") => {
   const badge = getTierBadge(tier);
   const sizeClass = size === "xs" ? "text-xs py-0 px-1" : "text-sm";
   
   return (
-    <span className={`inline-flex items-center rounded ${badge.className} ${sizeClass}`}>
+    <div className={`inline-flex items-center rounded ${badge.className} ${sizeClass}`}>
       <span className="px-1.5 py-0.5">{badge.label}</span>
-    </span>
+    </div>
   );
 };
 
