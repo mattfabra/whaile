@@ -5,7 +5,6 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Trophy, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { User } from "./types";
-import { getTierBadge } from "./utils";
 import { renderTierBadge } from "./utils.tsx";
 
 interface LeaderboardCardProps {

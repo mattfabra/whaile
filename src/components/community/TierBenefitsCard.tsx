@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { MessageSquare, Rocket, Gift, Award } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Tier } from "./types";
-import { getTierBadge } from "./utils";
+import { getTierBadge, renderTierBadge } from "./utils.tsx";
 
 interface TierBenefitsCardProps {
   currentTier: Tier;
@@ -65,12 +65,7 @@ export const TierBenefitsCard: React.FC<TierBenefitsCardProps> = ({
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-lg">Seus Benefícios</CardTitle>
-          <Badge 
-            variant="outline" 
-            className={`${currentTierInfo.className}`}
-          >
-            {currentTierInfo.label}
-          </Badge>
+          {renderTierBadge(currentTier)}
         </div>
       </CardHeader>
       <CardContent>
