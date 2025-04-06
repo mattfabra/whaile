@@ -4,13 +4,18 @@ import { AIChat } from "@/components/chat/AIChat";
 import { Header } from "@/components/layout/Header";
 import { MainBento } from "@/components/dashboard/MainBento";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarousel";
+import { useWallet } from "@/contexts/WalletContext";
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
+  const { assets } = useWallet();
+  
+  const usdtAsset = assets.find(asset => asset.symbol === 'USDT');
 
   useEffect(() => {
     console.log("Index page mounted");
     document.title = "WhAiLe - Home";
+    console.log("USDT balance:", usdtAsset?.amount || "0");
     
     // Check if in extension context
     const isExtension = window.location.protocol === "chrome-extension:" || 
@@ -23,7 +28,7 @@ const Index = () => {
     
     // Mark as loaded
     setIsLoaded(true);
-  }, []);
+  }, [usdtAsset]);
 
   return (
     <div className="min-h-screen bg-background pb-20">

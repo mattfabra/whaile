@@ -1,4 +1,3 @@
-
 import { Asset, StakingPosition, LendingPosition, BorrowingPosition } from "@/types/wallet";
 
 export const initialBalance = 10000; // Start with $10k balance
@@ -7,6 +6,7 @@ export const initialAssets: Asset[] = [
   { symbol: 'BTC', name: 'Bitcoin', amount: 0.05, value: 2100 },
   { symbol: 'ETH', name: 'Ethereum', amount: 1.2, value: 3360 },
   { symbol: 'SOL', name: 'Solana', amount: 15, value: 1470 },
+  { symbol: 'USDT', name: 'Tether', amount: 10000, value: 10000 }, // Adding 10,000 USDT
 ];
 
 export const initialStakingPositions: StakingPosition[] = [
