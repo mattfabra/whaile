@@ -35,8 +35,8 @@ export const ImpactSummary: React.FC = () => {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="p-4 rounded-lg bg-card/50 border border-green-400/10 flex flex-col">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 rounded-lg bg-green-500/5 border border-green-400/10 flex flex-col">
             <div className="flex items-center mb-1">
               <Leaf className="h-4 w-4 text-green-400 mr-2" />
               <span className="text-sm font-medium">CO₂ Neutralizado</span>
@@ -54,7 +54,7 @@ export const ImpactSummary: React.FC = () => {
             </div>
           </div>
           
-          <div className="p-4 rounded-lg bg-card/50 border border-green-400/10 flex flex-col">
+          <div className="p-4 rounded-lg bg-green-500/5 border border-green-400/10 flex flex-col">
             <div className="flex items-center mb-1">
               <Droplets className="h-4 w-4 text-green-400 mr-2" />
               <span className="text-sm font-medium">Árvores Plantadas</span>
@@ -72,7 +72,7 @@ export const ImpactSummary: React.FC = () => {
             </div>
           </div>
           
-          <div className="p-4 rounded-lg bg-card/50 border border-green-400/10 flex flex-col">
+          <div className="p-4 rounded-lg bg-green-500/5 border border-green-400/10 flex flex-col">
             <div className="flex items-center mb-1">
               <Zap className="h-4 w-4 text-green-400 mr-2" />
               <span className="text-sm font-medium">Energia Renovável</span>
@@ -90,7 +90,7 @@ export const ImpactSummary: React.FC = () => {
             </div>
           </div>
           
-          <div className="p-4 rounded-lg bg-card/50 border border-green-400/10 flex flex-col">
+          <div className="p-4 rounded-lg bg-green-500/5 border border-green-400/10 flex flex-col">
             <div className="flex items-center mb-1">
               <ArrowRight className="h-4 w-4 text-green-400 mr-2" />
               <span className="text-sm font-medium">Transações com Impacto</span>

@@ -39,6 +39,11 @@ export const PersonalImpact: React.FC = () => {
     return () => clearTimeout(simulatedDelay);
   }, []);
 
+  // Format number to show max 2 decimal places
+  const formatNumber = (num: number): string => {
+    return num.toFixed(2);
+  };
+
   return (
     <Card className="bg-card shadow-md border-green-800/20">
       <CardHeader className="pb-2">
@@ -57,24 +62,26 @@ export const PersonalImpact: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xl font-bold">{userImpact.co2Neutralized.toFixed(2)} kg</div>
+              <div className="text-xl font-bold">{formatNumber(userImpact.co2Neutralized)} kg</div>
               <div className="text-sm text-muted-foreground">de CO₂ neutralizado</div>
             </div>
-            <Leaf className="h-8 w-8 text-green-400/50" />
+            <div className="h-14 w-14 bg-green-500/10 rounded-full flex items-center justify-center">
+              <Leaf className="h-8 w-8 text-green-400" />
+            </div>
           </div>
           
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <div className="text-sm font-bold">{userImpact.treesContribution.toFixed(2)} árvores</div>
+            <div className="p-3 bg-card/50 rounded-lg border border-border">
+              <div className="text-sm font-bold">{formatNumber(userImpact.treesContribution)} árvores</div>
               <div className="text-xs text-muted-foreground">contribuição</div>
             </div>
-            <div>
-              <div className="text-sm font-bold">{userImpact.energyContribution.toFixed(2)} kWh</div>
+            <div className="p-3 bg-card/50 rounded-lg border border-border">
+              <div className="text-sm font-bold">{formatNumber(userImpact.energyContribution)} kWh</div>
               <div className="text-xs text-muted-foreground">energia renovável</div>
             </div>
           </div>
           
-          <div className="pt-2 border-t border-border">
+          <div className="pt-3 border-t border-border">
             <div className="flex items-center gap-2">
               <Award className="h-4 w-4 text-amber-400" />
               <div className="text-sm">
