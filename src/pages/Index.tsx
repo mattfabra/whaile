@@ -15,7 +15,6 @@ const Index = () => {
   useEffect(() => {
     console.log("Index page mounted");
     document.title = "WhAiLe - Home";
-    console.log("USDT balance:", usdtAsset?.amount || "0");
     
     // Check if in extension context
     const isExtension = window.location.protocol === "chrome-extension:" || 
@@ -26,8 +25,13 @@ const Index = () => {
       console.log("Application loaded in extension context");
     }
     
-    // Mark as loaded
-    setIsLoaded(true);
+    // Mark as loaded with a slight delay to ensure smooth transitions
+    const timer = setTimeout(() => {
+      console.log("USDT balance:", usdtAsset?.amount || "0");
+      setIsLoaded(true);
+    }, 300);
+    
+    return () => clearTimeout(timer);
   }, [usdtAsset]);
 
   return (
