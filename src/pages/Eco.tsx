@@ -1,6 +1,5 @@
 
 import React, { useState, useEffect } from "react";
-import { Header } from "@/components/layout/Header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ImpactSummary } from "@/components/eco/ImpactSummary";
 import { PersonalImpact } from "@/components/eco/PersonalImpact";
@@ -39,8 +38,6 @@ const EcoPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      <Header />
-
       <main className="px-4 py-4">
         <div className="max-w-4xl mx-auto">
           <div className="flex justify-between items-center mb-6 mt-2">
