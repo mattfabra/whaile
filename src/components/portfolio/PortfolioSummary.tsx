@@ -102,7 +102,7 @@ export const PortfolioSummary = () => {
         )}
       </div>
 
-      <div className="h-[160px] w-full mt-4 relative">
+      <div className="h-[170px] w-full mt-4 relative">
         {isLoadingChart ? (
           <div className="h-full w-full flex items-center justify-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -118,15 +118,16 @@ export const PortfolioSummary = () => {
           >
             <LineChart 
               data={chartData} 
-              margin={{ top: 8, right: 8, bottom: 8, left: 0 }}
+              margin={{ top: 5, right: 10, bottom: 20, left: 10 }}
             >
               <CartesianGrid strokeDasharray="3 3" opacity={0.05} vertical={false} />
               <XAxis 
                 dataKey="name" 
                 stroke="#888888"
                 tick={{ fontSize: 10 }}
-                axisLine={false}
                 tickLine={false}
+                axisLine={{ stroke: '#888888', opacity: 0.3 }}
+                dy={10}
               />
               <ChartTooltip
                 content={
@@ -145,6 +146,11 @@ export const PortfolioSummary = () => {
                 strokeWidth={2}
                 dot={false}
                 activeDot={{ r: 4, stroke: "#38BDF8", strokeWidth: 2, fill: "#38BDF8" }}
+                // Make the line curve more rounded
+                connectNulls={true}
+                // Add smooth curve
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
             </LineChart>
           </ChartContainer>
