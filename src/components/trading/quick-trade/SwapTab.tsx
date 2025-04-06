@@ -1,10 +1,11 @@
+
 import { useState, useRef, useMemo, useEffect } from "react";
 import { CryptoDropdown } from "./CryptoDropdown";
 import { CryptoDisplay } from "./CryptoDisplay";
 import { AmountInput } from "./AmountInput";
 import { SwapAction } from "./SwapAction";
 import { CryptoPrice } from "@/services/crypto/types";
-import { RefreshCw, ArrowDownUp } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SwapTabProps {
@@ -63,6 +64,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
 
+  // Atualizar consultas de pesquisa quando os criptos selecionados mudam
   useEffect(() => {
     if (selectedCrypto) {
       setSearchQuery(selectedCrypto);
@@ -85,12 +87,15 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     setShowTargetDropdown(false);
   };
 
+  // Manipuladores para permitir a alteração das criptomoedas selecionadas
   const handleChangeCrypto = () => {
+    // Limpar a consulta de pesquisa para mostrar todas as opções
     setSearchQuery("");
     setShowDropdown(true);
   };
 
   const handleChangeTargetCrypto = () => {
+    // Limpar a consulta de pesquisa para mostrar todas as opções
     setTargetSearchQuery("");
     setShowTargetDropdown(true);
   };
@@ -123,21 +128,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     
     return value > 0 ? value.toFixed(6) : null;
   }, [selectedCrypto, targetCrypto, amount, prices]);
-
-  const swapFee = useMemo(() => {
-    if (!amount || isNaN(parseFloat(amount))) return null;
-    
-    const numAmount = parseFloat(amount);
-    const feeAmount = numAmount * 0.0025;
-    
-    return feeAmount > 0 ? feeAmount.toFixed(6) : null;
-  }, [amount]);
-
-  const handleSwap = () => {
-    if (!selectedCrypto || !targetCrypto || !amount) return;
-    setTradeType("swap");
-    setShowConfirm(true);
-  };
 
   return (
     <div className="space-y-4">
@@ -182,17 +172,17 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         />
       )}
 
-      <div className="flex justify-center">
-        <Button 
-          variant="outline" 
-          size="icon" 
-          className="rounded-full h-10 w-10 bg-muted/10 hover:bg-muted/30 border-border transition-all transform hover:scale-110"
-          onClick={handleSwapDirection}
-        >
-          <ArrowDownUp className="h-5 w-5 text-muted-foreground" />
-        </Button>
-      </div>
-      
+      <SwapAction 
+        selectedCrypto={selectedCrypto}
+        targetCrypto={targetCrypto}
+        amount={amount}
+        handleSwap={() => {
+          setTradeType("swap");
+          setShowConfirm(true);
+        }}
+        handleSwapDirection={handleSwapDirection}
+      />
+
       {showTargetDropdown ? (
         <CryptoDropdown
           searchQuery={targetSearchQuery}
@@ -221,35 +211,9 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         amount={amount}
         setAmount={setAmount}
         calculatedValue={calculatedValue}
-        placeholder="Digite quanto deseja trocar"
+        estimatedTargetAmount={estimatedTargetAmount}
+        targetCrypto={targetCrypto}
       />
-      
-      <Button 
-        className="w-full"
-        onClick={handleSwap}
-        disabled={!selectedCrypto || !targetCrypto || !amount || amount === "0"}
-      >
-        Swap Tokens
-      </Button>
-      
-      {estimatedTargetAmount && targetCrypto && (
-        <div className="text-sm text-muted-foreground bg-muted/20 p-3 rounded-md space-y-2 border border-muted-foreground/10">
-          <div className="flex justify-between">
-            <span>Você receberá aproximadamente:</span>
-            <span className="font-medium text-foreground">
-              {estimatedTargetAmount} {targetCrypto}
-            </span>
-          </div>
-          {swapFee && selectedCrypto && (
-            <div className="flex justify-between">
-              <span>Taxa de swap (0.25%):</span>
-              <span className="font-medium text-foreground">
-                {swapFee} {selectedCrypto}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 };

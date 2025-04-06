@@ -33,15 +33,15 @@ export const SwapAction: React.FC<SwapActionProps> = ({
   };
 
   return (
-    <div className="flex flex-col space-y-4">
+    <>
       <div className="flex justify-center">
         <Button 
           variant="outline" 
           size="icon" 
-          className="rounded-full h-10 w-10 bg-muted/10 hover:bg-muted/30 border-border transition-all transform hover:scale-110"
+          className="rounded-full h-10 w-10 bg-blue-100 hover:bg-blue-200 border-blue-300 transition-all transform hover:scale-110"
           onClick={handleSwapDirection}
         >
-          <ArrowDownUp className="h-5 w-5 text-muted-foreground" />
+          <ArrowDownUp className="h-5 w-5 text-blue-600" />
         </Button>
       </div>
       
@@ -51,6 +51,6 @@ export const SwapAction: React.FC<SwapActionProps> = ({
       >
         Swap Tokens
       </Button>
-    </div>
+    </>
   );
 };

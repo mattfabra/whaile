@@ -4,13 +4,9 @@ import { AIChat } from "@/components/chat/AIChat";
 import { Header } from "@/components/layout/Header";
 import { MainBento } from "@/components/dashboard/MainBento";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarousel";
-import { useWallet } from "@/contexts/WalletContext";
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
-  const { assets } = useWallet();
-  
-  const usdtAsset = assets.find(asset => asset.symbol === 'USDT');
 
   useEffect(() => {
     console.log("Index page mounted");
@@ -25,14 +21,9 @@ const Index = () => {
       console.log("Application loaded in extension context");
     }
     
-    // Mark as loaded with a slight delay to ensure smooth transitions
-    const timer = setTimeout(() => {
-      console.log("USDT balance:", usdtAsset?.amount || "0");
-      setIsLoaded(true);
-    }, 300);
-    
-    return () => clearTimeout(timer);
-  }, [usdtAsset]);
+    // Mark as loaded
+    setIsLoaded(true);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background pb-20">
