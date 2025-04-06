@@ -69,14 +69,28 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Initialize with 1,000 USDT for testing
   useEffect(() => {
+    // Clear localStorage to ensure we start fresh
+    localStorage.removeItem('whale_assets');
+
     // Only add USDT if we don't already have it
     if (!assetOps.assets.some(asset => asset.symbol.toUpperCase() === "USDT")) {
       // Clear any existing assets first for testing
       assetOps.setAssets([]);
       // Set balance to 0 (we're going to use USDT instead)
       assetOps.setBalance(0);
-      // Add 1,000 USDT
+      // Add exactly 1,000 USDT
       assetOps.addAssetDirectly("USDT", "Tether", 1000);
+    } else if (assetOps.assets.some(asset => 
+        asset.symbol.toUpperCase() === "USDT" && 
+        asset.amount !== 1000)) {
+      // If USDT exists but not exactly 1000, correct it
+      const newAssets = assetOps.assets.map(asset => {
+        if (asset.symbol.toUpperCase() === "USDT") {
+          return { ...asset, amount: 1000, value: 1000 };
+        }
+        return asset;
+      });
+      assetOps.setAssets(newAssets);
     }
   }, []);
   
