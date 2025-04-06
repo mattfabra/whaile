@@ -1,4 +1,3 @@
-
 import { useState, useRef, useMemo, useEffect } from "react";
 import { CryptoDropdown } from "./CryptoDropdown";
 import { CryptoDisplay } from "./CryptoDisplay";
@@ -64,7 +63,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Atualizar consultas de pesquisa quando os criptos selecionados mudam
   useEffect(() => {
     if (selectedCrypto) {
       setSearchQuery(selectedCrypto);
@@ -87,7 +85,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     setShowTargetDropdown(false);
   };
 
-  // Manipuladores para permitir a alteração das criptomoedas selecionadas
   const handleChangeCrypto = () => {
     setSearchQuery("");
     setShowDropdown(true);
@@ -127,12 +124,10 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     return value > 0 ? value.toFixed(6) : null;
   }, [selectedCrypto, targetCrypto, amount, prices]);
 
-  // Fee calculation - generally DEX charge 0.1% to 0.3%
   const swapFee = useMemo(() => {
     if (!amount || isNaN(parseFloat(amount))) return null;
     
     const numAmount = parseFloat(amount);
-    // Assuming 0.25% fee
     const feeAmount = numAmount * 0.0025;
     
     return feeAmount > 0 ? feeAmount.toFixed(6) : null;
@@ -163,7 +158,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         )}
       </div>
       
-      {/* From Token Selection */}
       {showDropdown ? (
         <CryptoDropdown
           searchQuery={searchQuery}
@@ -188,19 +182,17 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         />
       )}
 
-      {/* Swap Direction Button */}
       <div className="flex justify-center">
         <Button 
           variant="outline" 
           size="icon" 
-          className="rounded-full h-10 w-10 bg-blue-100 hover:bg-blue-200 border-blue-300 transition-all transform hover:scale-110"
+          className="rounded-full h-10 w-10 bg-muted/10 hover:bg-muted/30 border-border transition-all transform hover:scale-110"
           onClick={handleSwapDirection}
         >
-          <ArrowDownUp className="h-5 w-5 text-blue-600" />
+          <ArrowDownUp className="h-5 w-5 text-muted-foreground" />
         </Button>
       </div>
       
-      {/* To Token Selection */}
       {showTargetDropdown ? (
         <CryptoDropdown
           searchQuery={targetSearchQuery}
@@ -225,7 +217,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         />
       )}
 
-      {/* Amount Input */}
       <AmountInput 
         amount={amount}
         setAmount={setAmount}
@@ -233,7 +224,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         placeholder="Digite quanto deseja trocar"
       />
       
-      {/* Swap Button */}
       <Button 
         className="w-full"
         onClick={handleSwap}
@@ -242,7 +232,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         Swap Tokens
       </Button>
       
-      {/* Swap Estimation and Fee */}
       {estimatedTargetAmount && targetCrypto && (
         <div className="text-sm text-muted-foreground bg-muted/20 p-3 rounded-md space-y-2 border border-muted-foreground/10">
           <div className="flex justify-between">
