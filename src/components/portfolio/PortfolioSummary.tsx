@@ -4,11 +4,9 @@ import {
   LineChart,
   Line,
   XAxis,
-  YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  TooltipProps,
 } from "recharts";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -21,7 +19,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 
 export const PortfolioSummary = () => {
   const { assets, transactions } = useWallet();
-  const { prices, lastUpdate, refreshPrices } = useCryptoPrices();
+  const { prices, refreshPrices } = useCryptoPrices();
   const [portfolioValue, setPortfolioValue] = useState(0);
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [forceRefresh, setForceRefresh] = useState(false);
@@ -104,7 +102,7 @@ export const PortfolioSummary = () => {
         )}
       </div>
 
-      <div className="h-[180px] w-full mt-4 relative">
+      <div className="h-[160px] w-full mt-4 relative">
         {isLoadingChart ? (
           <div className="h-full w-full flex items-center justify-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -118,17 +116,17 @@ export const PortfolioSummary = () => {
               }
             }}
           >
-            <LineChart data={chartData} margin={{ top: 5, right: 5, bottom: 5, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
+            <LineChart 
+              data={chartData} 
+              margin={{ top: 8, right: 8, bottom: 8, left: 0 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" opacity={0.05} vertical={false} />
               <XAxis 
                 dataKey="name" 
                 stroke="#888888"
                 tick={{ fontSize: 10 }}
-              />
-              <YAxis 
-                stroke="#888888"
-                tick={{ fontSize: 10 }}
-                width={40}
+                axisLine={false}
+                tickLine={false}
               />
               <ChartTooltip
                 content={
@@ -146,6 +144,7 @@ export const PortfolioSummary = () => {
                 stroke="var(--color-portfolio, #38BDF8)"
                 strokeWidth={2}
                 dot={false}
+                activeDot={{ r: 4, stroke: "#38BDF8", strokeWidth: 2, fill: "#38BDF8" }}
               />
             </LineChart>
           </ChartContainer>
@@ -156,10 +155,6 @@ export const PortfolioSummary = () => {
             {updateMessage}
           </div>
         )}
-      </div>
-
-      <div className="mt-2 text-xs text-right text-muted-foreground">
-        {lastUpdate ? `Last price update: ${lastUpdate.toLocaleTimeString()}` : 'Prices not available'}
       </div>
     </div>
   );
