@@ -5,8 +5,8 @@ import { CryptoPrice } from './types';
 import { fetchCryptoData } from './coingeckoApi';
 
 // Config for the update frequency
-const UPDATE_INTERVAL = 300000; // 5 minutes between regular updates (increased from 1 min)
-const SIGNIFICANT_CHANGE_THRESHOLD = 5; // 5% threshold for significant change (increased from 2%)
+const UPDATE_INTERVAL = 300000; // 5 minutes between regular updates
+const SIGNIFICANT_CHANGE_THRESHOLD = 5; // 5% threshold for significant change
 
 export const useCryptoPrices = () => {
   const [prices, setPrices] = useState<CryptoPrice[]>(initialPrices);

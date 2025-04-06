@@ -31,7 +31,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     }
     
     // Find if asset already exists in portfolio
-    const assetIndex = assets.findIndex(a => a.symbol === symbol);
+    const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
     const newAssets = [...assets];
     
     if (assetIndex >= 0) {
@@ -78,7 +78,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
   
   // Sell an asset
   const sellAsset = (symbol: string, amount: number, price: number) => {
-    const assetIndex = assets.findIndex(a => a.symbol === symbol);
+    const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
     
     if (assetIndex < 0) {
       throw new Error(`You don't own any ${symbol}`);

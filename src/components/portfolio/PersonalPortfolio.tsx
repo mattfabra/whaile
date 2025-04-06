@@ -1,4 +1,3 @@
-
 import { TrendingUp, TrendingDown, Wallet, RefreshCw } from "lucide-react";
 import {
   Dialog,
@@ -16,11 +15,21 @@ import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 const formatCryptoAmount = (amount: number, symbol: string): string => {
   if (amount === 0) return "0";
   
-  // Always display 2 decimal places for consistency
-  return amount.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  const isFiat = ['USD', 'EUR', 'GBP', 'JPY', 'USDT', 'USDC', 'DAI'].includes(symbol.toUpperCase());
+  
+  if (isFiat) {
+    return amount.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  } else {
+    const formattedAmount = amount.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 8
+    });
+    
+    return formattedAmount;
+  }
 };
 
 export const PersonalPortfolio = () => {

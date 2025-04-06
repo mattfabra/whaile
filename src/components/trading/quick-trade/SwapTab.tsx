@@ -7,6 +7,7 @@ import { SwapAction } from "./SwapAction";
 import { CryptoPrice } from "@/services/crypto/types";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useWallet } from "@/contexts/WalletContext";
 
 interface SwapTabProps {
   searchQuery: string;
@@ -63,6 +64,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
 }) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
+  const { assets } = useWallet();
 
   // Atualizar consultas de pesquisa quando os criptos selecionados mudam
   useEffect(() => {
@@ -76,6 +78,20 @@ export const SwapTab: React.FC<SwapTabProps> = ({
       setTargetSearchQuery(targetCrypto);
     }
   }, [targetCrypto, setTargetSearchQuery]);
+
+  // Get user's balance of the selected crypto
+  const userAsset = useMemo(() => {
+    if (!selectedCrypto) return null;
+    return assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase());
+  }, [selectedCrypto, assets]);
+  
+  // Handle Max button click
+  const handleMaxClick = () => {
+    if (userAsset && userAsset.amount > 0) {
+      // Format to 8 decimal places if needed
+      setAmount(userAsset.amount.toString());
+    }
+  };
 
   const handleSelectCrypto = (symbol: string) => {
     setSelectedCrypto(symbol);
@@ -213,6 +229,8 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         calculatedValue={calculatedValue}
         estimatedTargetAmount={estimatedTargetAmount}
         targetCrypto={targetCrypto}
+        maxAmount={userAsset?.amount || 0}
+        onMaxClick={handleMaxClick}
       />
     </div>
   );
