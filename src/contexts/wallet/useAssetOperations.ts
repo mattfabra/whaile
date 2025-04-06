@@ -73,6 +73,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     // Clear chart cache to force refresh after transaction
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
+    localStorage.removeItem('portfolio_transaction_digest');
   };
   
   // Sell an asset
@@ -92,16 +93,21 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     const saleValue = amount * price;
     const newAssets = [...assets];
     
-    // Update asset amount
-    newAssets[assetIndex] = {
-      ...newAssets[assetIndex],
-      amount: newAssets[assetIndex].amount - amount,
-      value: newAssets[assetIndex].value - (amount / asset.amount) * asset.value
-    };
+    // Calculate remaining amount after sale
+    const remainingAmount = newAssets[assetIndex].amount - amount;
     
-    // Remove asset if amount is 0
-    if (newAssets[assetIndex].amount === 0) {
+    // If selling all (or virtually all, accounting for dust), remove the asset entirely
+    if (remainingAmount <= 0.000001) {
+      // Remove asset completely if amount is effectively zero
       newAssets.splice(assetIndex, 1);
+    } else {
+      // Update asset amount and value proportionally
+      const remainingRatio = remainingAmount / asset.amount;
+      newAssets[assetIndex] = {
+        ...newAssets[assetIndex],
+        amount: remainingAmount,
+        value: asset.value * remainingRatio
+      };
     }
     
     // Update balance and assets
@@ -126,6 +132,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     // Clear chart cache to force refresh after transaction
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
+    localStorage.removeItem('portfolio_transaction_digest');
   };
   
   return {

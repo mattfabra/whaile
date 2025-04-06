@@ -15,7 +15,6 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
-import { fetchPriceHistory, SYMBOL_TO_ID } from "@/services/crypto/coingeckoApi";
 import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 
 interface HistoricalDataPoint {
@@ -27,6 +26,7 @@ interface HistoricalDataPoint {
 const DAYS_TO_SHOW = 7; // Only show last 7 days
 const CHART_DATA_KEY = 'portfolio_chart_data';
 const CHART_TIMESTAMP_KEY = 'portfolio_chart_timestamp';
+const TRANSACTION_DIGEST_KEY = 'portfolio_transaction_digest';
 
 export const PortfolioSummary = () => {
   const { assets, transactions } = useWallet();
@@ -36,25 +36,20 @@ export const PortfolioSummary = () => {
   const [chartData, setChartData] = useState<HistoricalDataPoint[]>([]);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const dataFetchedRef = useRef(false);
-  const lastTransactionRef = useRef<string>("");
+  const lastTransactionDigestRef = useRef<string>("");
   
-  // Function to check if transactions have changed
-  const hasTransactionsChanged = useCallback(() => {
-    if (!transactions || transactions.length === 0) return false;
+  // Create a digest of all transactions to detect changes
+  const createTransactionDigest = useCallback(() => {
+    if (!transactions || transactions.length === 0) return "";
     
-    // Create a digest of the latest transaction for comparison
-    const latestTransaction = transactions[0];
-    const digest = `${latestTransaction.type}-${latestTransaction.symbol}-${latestTransaction.amount}-${latestTransaction.timestamp.getTime()}`;
-    
-    if (digest !== lastTransactionRef.current) {
-      lastTransactionRef.current = digest;
-      return true;
-    }
-    
-    return false;
+    // Create a digest using the latest 3 transactions (if available)
+    const transactionsToUse = transactions.slice(0, 3);
+    return transactionsToUse.map(tx => 
+      `${tx.type}-${tx.symbol}-${tx.amount}-${tx.timestamp.getTime()}`
+    ).join('|');
   }, [transactions]);
 
-  // Calculate portfolio value based on current prices using our shared calculation function
+  // Calculate portfolio value based on current prices
   useEffect(() => {
     if (prices.length > 0) {
       const { currentValue, percentChange } = calculatePortfolioValue(assets, prices);
@@ -64,21 +59,27 @@ export const PortfolioSummary = () => {
   }, [prices, assets]);
 
   // Function to retrieve cached chart data
-  const getCachedChartData = useCallback((): { data: HistoricalDataPoint[], timestamp: number } | null => {
+  const getCachedChartData = useCallback((): { 
+    data: HistoricalDataPoint[], 
+    timestamp: number,
+    transactionDigest: string 
+  } | null => {
     try {
       const cachedDataStr = localStorage.getItem(CHART_DATA_KEY);
       const cachedTimestampStr = localStorage.getItem(CHART_TIMESTAMP_KEY);
+      const cachedTransactionDigest = localStorage.getItem(TRANSACTION_DIGEST_KEY);
       
-      if (cachedDataStr && cachedTimestampStr) {
+      if (cachedDataStr && cachedTimestampStr && cachedTransactionDigest) {
         const timestamp = parseInt(cachedTimestampStr);
         const now = Date.now();
         const oneHour = 60 * 60 * 1000;
         
-        // Use cached data if it's less than 1 hour old
+        // Use cached data if it's less than 1 hour old and transactions haven't changed
         if (now - timestamp < oneHour) {
           return {
             data: JSON.parse(cachedDataStr),
-            timestamp
+            timestamp,
+            transactionDigest: cachedTransactionDigest
           };
         }
       }
@@ -89,29 +90,34 @@ export const PortfolioSummary = () => {
   }, []);
   
   // Function to cache chart data
-  const cacheChartData = useCallback((data: HistoricalDataPoint[]) => {
+  const cacheChartData = useCallback((data: HistoricalDataPoint[], transactionDigest: string) => {
     try {
       localStorage.setItem(CHART_DATA_KEY, JSON.stringify(data));
       localStorage.setItem(CHART_TIMESTAMP_KEY, Date.now().toString());
+      localStorage.setItem(TRANSACTION_DIGEST_KEY, transactionDigest);
     } catch (error) {
       console.error("Error caching chart data:", error);
     }
   }, []);
 
-  // Generate time-based portfolio data using transaction history
+  // Generate time-based portfolio data when assets or transactions change
   useEffect(() => {
     const generateHistoricalData = async () => {
-      // Don't fetch data if we've already done so and transactions haven't changed
-      if (dataFetchedRef.current && !hasTransactionsChanged()) {
+      // Get current transaction digest for comparison
+      const currentTransactionDigest = createTransactionDigest();
+      
+      // If transaction digest hasn't changed and we've already fetched data, don't update
+      if (lastTransactionDigestRef.current === currentTransactionDigest && dataFetchedRef.current) {
         return;
       }
       
       // Check for cached data first
       const cachedData = getCachedChartData();
-      if (cachedData && !hasTransactionsChanged()) {
+      if (cachedData && cachedData.transactionDigest === currentTransactionDigest) {
         console.log("Using cached chart data from:", new Date(cachedData.timestamp).toLocaleTimeString());
         setChartData(cachedData.data);
         dataFetchedRef.current = true;
+        lastTransactionDigestRef.current = currentTransactionDigest;
         return;
       }
       
@@ -138,11 +144,9 @@ export const PortfolioSummary = () => {
           date.setDate(today.getDate() - i);
           const timestamp = date.getTime();
           
-          // Get portfolio value for this day based on assets
-          // For simplicity, we'll use current values but apply a small randomization to create a more natural curve
           let portfolioValueAtTime = portfolioValue;
           
-          // Calculate a pseudo-random but consistent value for each date to create a realistic curve
+          // Calculate a consistent value for each date to create a realistic curve
           // This ensures the values don't jump randomly on each refresh but still look natural
           const daysSinceEpoch = Math.floor(timestamp / (1000 * 60 * 60 * 24));
           const pseudoRandomFactor = Math.sin(daysSinceEpoch * 0.3) * 0.05;
@@ -177,8 +181,9 @@ export const PortfolioSummary = () => {
         }
         
         setChartData(dataPoints);
-        cacheChartData(dataPoints);
+        cacheChartData(dataPoints, currentTransactionDigest);
         dataFetchedRef.current = true;
+        lastTransactionDigestRef.current = currentTransactionDigest;
       } catch (error) {
         console.error("Error generating historical portfolio data:", error);
         generateMockChartData();
@@ -188,7 +193,7 @@ export const PortfolioSummary = () => {
     };
     
     generateHistoricalData();
-  }, [assets, portfolioValue, prices, transactions, hasTransactionsChanged, getCachedChartData, cacheChartData]);
+  }, [assets, portfolioValue, transactions, createTransactionDigest, getCachedChartData, cacheChartData]);
 
   // Generate mock chart data as a fallback
   const generateMockChartData = () => {
@@ -226,6 +231,8 @@ export const PortfolioSummary = () => {
     dataFetchedRef.current = false;
     localStorage.removeItem(CHART_DATA_KEY);
     localStorage.removeItem(CHART_TIMESTAMP_KEY);
+    localStorage.removeItem(TRANSACTION_DIGEST_KEY);
+    lastTransactionDigestRef.current = "";
     refreshPrices();
   };
 

@@ -1,3 +1,4 @@
+
 import { TrendingUp, TrendingDown, Wallet, RefreshCw } from "lucide-react";
 import {
   Dialog,
@@ -15,31 +16,11 @@ import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 const formatCryptoAmount = (amount: number, symbol: string): string => {
   if (amount === 0) return "0";
   
-  const removeTrailingZeros = (numStr: string): string => {
-    return numStr.replace(/\.?0+$/, '');
-  };
-  
-  if (symbol === "BTC") {
-    return removeTrailingZeros(amount.toFixed(8));
-  }
-  
-  if (symbol === "ETH" || symbol === "SOL" || symbol === "AVAX") {
-    return removeTrailingZeros(amount.toFixed(6));
-  }
-  
-  return removeTrailingZeros(amount.toFixed(4));
-};
-
-const countSignificantDecimals = (num: number): number => {
-  if (Number.isInteger(num)) return 0;
-  
-  const decimalStr = num.toString().split('.')[1];
-  for (let i = decimalStr.length - 1; i >= 0; i--) {
-    if (decimalStr[i] !== '0') {
-      return i + 1;
-    }
-  }
-  return 0;
+  // Always display 2 decimal places for consistency
+  return amount.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 };
 
 export const PersonalPortfolio = () => {

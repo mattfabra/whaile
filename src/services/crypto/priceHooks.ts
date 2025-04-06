@@ -84,11 +84,14 @@ export const useCryptoPrices = () => {
       const isDataStale = (now - lastUpdateTimestamp) > UPDATE_INTERVAL;
       
       if (isDataStale) {
+        console.log("Initial price data is stale, refreshing...");
         refreshPrices();
       } else {
+        console.log("Using existing price data");
         setIsLoading(false);
       }
     } else {
+      console.log("No price data, fetching initial data...");
       refreshPrices();
     }
     
@@ -100,12 +103,18 @@ export const useCryptoPrices = () => {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   
-  // Less frequent background updates 
+  // Less frequent background updates - only using the interval approach for significant changes  
   useEffect(() => {
     const interval = setInterval(async () => {
-      // Skip if update already in progress
+      // Skip if update already in progress or if it's been less than UPDATE_INTERVAL since last update
       if (updateInProgressRef.current) return;
       
+      const timeSinceLastUpdate = Date.now() - lastUpdate.getTime();
+      if (timeSinceLastUpdate < UPDATE_INTERVAL) {
+        return;
+      }
+      
+      console.log("Checking for significant price changes...");
       try {
         const newPrices = await fetchCryptoData();
         if (newPrices.length > 0) {
@@ -116,6 +125,8 @@ export const useCryptoPrices = () => {
             console.log('Significant price change detected, updating UI');
             setPrices(newPrices);
             setLastUpdate(new Date());
+          } else {
+            console.log('No significant price change, skipping update');
           }
         }
       } catch (err) {
@@ -124,7 +135,7 @@ export const useCryptoPrices = () => {
     }, UPDATE_INTERVAL);
 
     return () => clearInterval(interval);
-  }, [prices, hasSignificantChange]);
+  }, [prices, hasSignificantChange, lastUpdate]);
 
   const getPriceBySymbol = useCallback((symbol: string): CryptoPrice | undefined => {
     return prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
