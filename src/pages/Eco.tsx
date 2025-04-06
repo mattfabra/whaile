@@ -8,7 +8,7 @@ import { EcoModeToggle } from "@/components/eco/EcoModeToggle";
 import { WeeklyMissions } from "@/components/eco/WeeklyMissions";
 import { TransparencySection } from "@/components/eco/TransparencySection";
 import { Button } from "@/components/ui/button";
-import { Home } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const EcoPage: React.FC = () => {
@@ -19,6 +19,12 @@ const EcoPage: React.FC = () => {
     document.title = "WhAiLe - Eco";
     setIsLoaded(true);
   }, []);
+
+  const handleBack = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    navigate('/');
+  };
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -31,10 +37,10 @@ const EcoPage: React.FC = () => {
               variant="outline"
               size="sm"
               className="flex items-center gap-1"
-              onClick={() => navigate('/')}
+              onClick={handleBack}
             >
-              <Home className="h-4 w-4" />
-              <span className="text-xs">Home</span>
+              <ArrowLeft className="h-4 w-4" />
+              <span className="text-xs">Voltar</span>
             </Button>
             
             <h1 className="text-2xl md:text-3xl font-bold">
