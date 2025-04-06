@@ -55,7 +55,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     setBalance(prevBalance => prevBalance - totalCost);
     setAssets(newAssets);
     
-    // Add to transaction history
+    // Add to transaction history with current timestamp for reliability
     const newTransaction: Transaction = {
       type: 'buy',
       symbol,
@@ -66,7 +66,13 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     
     const updatedTransactions = [newTransaction, ...transactions];
     setTransactions(updatedTransactions);
+    
+    // Ensure we save transactions immediately
     saveTransactions(updatedTransactions);
+    
+    // Clear chart cache to force refresh after transaction
+    localStorage.removeItem('portfolio_chart_data');
+    localStorage.removeItem('portfolio_chart_timestamp');
   };
   
   // Sell an asset
@@ -102,7 +108,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     setBalance(prevBalance => prevBalance + saleValue);
     setAssets(newAssets);
     
-    // Add to transaction history
+    // Add to transaction history with current timestamp
     const newTransaction: Transaction = {
       type: 'sell',
       symbol,
@@ -113,7 +119,13 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     
     const updatedTransactions = [newTransaction, ...transactions];
     setTransactions(updatedTransactions);
+    
+    // Ensure we save transactions immediately
     saveTransactions(updatedTransactions);
+    
+    // Clear chart cache to force refresh after transaction
+    localStorage.removeItem('portfolio_chart_data');
+    localStorage.removeItem('portfolio_chart_timestamp');
   };
   
   return {
