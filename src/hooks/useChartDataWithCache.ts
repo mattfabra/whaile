@@ -27,7 +27,8 @@ export function useChartDataWithCache(
   assets: Asset[],
   prices: { symbol: string; price: number }[],
   transactions: any[],
-  forceRefresh: boolean = false
+  forceRefresh: boolean = false,
+  days: number = 30 // Default to 30 days if not specified
 ) {
   const [chartData, setChartData] = useState<HistoricalDataPoint[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -35,7 +36,7 @@ export function useChartDataWithCache(
   
   // Debounced function for generating chart data
   const debouncedGenerateData = useCallback(
-    debounce(async (assets, prices, transactions, force) => {
+    debounce(async (assets, prices, transactions, force, days) => {
       setIsLoading(true);
       
       try {
@@ -55,7 +56,7 @@ export function useChartDataWithCache(
         }
         
         // Generate historical data based on transactions and prices
-        const dataPoints = await generateHistoricalData(assets, prices, transactions);
+        const dataPoints = await generateHistoricalData(assets, prices, transactions, days);
         
         // Update the cache
         chartCache.portfolio = {
@@ -83,13 +84,13 @@ export function useChartDataWithCache(
   
   // Function to manually refresh data
   const refreshData = useCallback(() => {
-    debouncedGenerateData(assets, prices, transactions, true);
-  }, [assets, prices, transactions, debouncedGenerateData]);
+    debouncedGenerateData(assets, prices, transactions, true, days);
+  }, [assets, prices, transactions, days, debouncedGenerateData]);
   
   // Generate data when assets or transactions change
   useEffect(() => {
-    debouncedGenerateData(assets, prices, transactions, forceRefresh);
-  }, [assets, transactions, forceRefresh, debouncedGenerateData]);
+    debouncedGenerateData(assets, prices, transactions, forceRefresh, days);
+  }, [assets, transactions, forceRefresh, days, debouncedGenerateData]);
   
   return { chartData, isLoading, lastUpdated, refreshData };
 }
@@ -98,7 +99,8 @@ export function useChartDataWithCache(
 async function generateHistoricalData(
   assets: Asset[], 
   prices: { symbol: string; price: number }[], 
-  transactions: any[]
+  transactions: any[],
+  days: number = 30
 ): Promise<HistoricalDataPoint[]> {
   // If no assets, return empty array
   if (assets.length === 0) {
@@ -110,11 +112,11 @@ async function generateHistoricalData(
     new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
   );
   
-  // Generate data points for the last 30 days
+  // Generate data points for the specified number of days
   const today = new Date();
   const dataPoints: HistoricalDataPoint[] = [];
   
-  for (let i = 30; i >= 0; i--) {
+  for (let i = days; i >= 0; i--) {
     const date = new Date();
     date.setDate(today.getDate() - i);
     const timestamp = date.getTime();
@@ -127,8 +129,11 @@ async function generateHistoricalData(
       timestamp
     );
     
+    // Format date as dd/MM
+    const formattedDate = `${date.getDate().toString().padStart(2, '0')}/${(date.getMonth() + 1).toString().padStart(2, '0')}`;
+    
     dataPoints.push({
-      name: date.toLocaleDateString(),
+      name: formattedDate,
       timestamp,
       value: portfolioValueAtTime
     });
