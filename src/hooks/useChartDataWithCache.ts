@@ -4,7 +4,7 @@ import { debounce } from "lodash";
 import { Asset } from "@/types/wallet";
 import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 
-// Cache expiry time in milliseconds (10 minutes)
+// Tempo de expiração do cache em milissegundos (10 minutos)
 const CACHE_EXPIRY = 10 * 60 * 1000;
 
 interface HistoricalDataPoint {
@@ -18,7 +18,7 @@ interface ChartCache {
   timestamp: number;
 }
 
-// Create a store for the chart data cache
+// Criar um armazenamento para o cache de dados do gráfico
 const chartCache: Record<string, ChartCache> = {
   portfolio: { data: [], timestamp: 0 },
 };
@@ -28,19 +28,19 @@ export function useChartDataWithCache(
   prices: { symbol: string; price: number }[],
   transactions: any[],
   forceRefresh: boolean = false,
-  days: number = 30 // Default to 30 days if not specified
+  days: number = 30 // Padrão para 30 dias se não especificado
 ) {
   const [chartData, setChartData] = useState<HistoricalDataPoint[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   
-  // Debounced function for generating chart data
+  // Função debounced para gerar dados do gráfico
   const debouncedGenerateData = useCallback(
     debounce(async (assets, prices, transactions, force, days) => {
       setIsLoading(true);
       
       try {
-        // Check if we have a valid cache and not forcing refresh
+        // Verificar se temos um cache válido e não estamos forçando a atualização
         const cache = chartCache.portfolio;
         const now = Date.now();
         
@@ -55,21 +55,21 @@ export function useChartDataWithCache(
           return;
         }
         
-        // Generate historical data based on transactions and prices
+        // Gerar dados históricos com base em transações e preços
         const dataPoints = await generateHistoricalData(assets, prices, transactions, days);
         
-        // Update the cache
+        // Atualizar o cache
         chartCache.portfolio = {
           data: dataPoints,
           timestamp: now,
         };
         
-        // Update state
+        // Atualizar estado
         setChartData(dataPoints);
         setLastUpdated(new Date());
       } catch (err) {
         console.error("Error generating chart data:", err);
-        // If error, try to use cache or fallback to empty array
+        // Se erro, tentar usar cache ou retornar para array vazio
         if (chartCache.portfolio.data.length > 0) {
           setChartData(chartCache.portfolio.data);
         } else {
@@ -82,12 +82,12 @@ export function useChartDataWithCache(
     []
   );
   
-  // Function to manually refresh data
+  // Função para atualizar manualmente os dados
   const refreshData = useCallback(() => {
     debouncedGenerateData(assets, prices, transactions, true, days);
   }, [assets, prices, transactions, days, debouncedGenerateData]);
   
-  // Generate data when assets or transactions change
+  // Gerar dados quando ativos ou transações mudam
   useEffect(() => {
     debouncedGenerateData(assets, prices, transactions, forceRefresh, days);
   }, [assets, transactions, forceRefresh, days, debouncedGenerateData]);
@@ -95,24 +95,24 @@ export function useChartDataWithCache(
   return { chartData, isLoading, lastUpdated, refreshData };
 }
 
-// Helper function to generate historical data
+// Função auxiliar para gerar dados históricos
 async function generateHistoricalData(
   assets: Asset[], 
   prices: { symbol: string; price: number }[], 
   transactions: any[],
   days: number = 30
 ): Promise<HistoricalDataPoint[]> {
-  // If no assets, return empty array
+  // Se não há ativos, retornar array vazio
   if (assets.length === 0) {
     return [];
   }
   
-  // Sort transactions by date
+  // Ordenar transações por data
   const sortedTransactions = [...transactions].sort((a, b) => 
     new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
   );
   
-  // Generate data points for the specified number of days
+  // Gerar pontos de dados para o número especificado de dias
   const today = new Date();
   const dataPoints: HistoricalDataPoint[] = [];
   
@@ -121,7 +121,7 @@ async function generateHistoricalData(
     date.setDate(today.getDate() - i);
     const timestamp = date.getTime();
     
-    // Calculate portfolio value at this point in time based on transactions
+    // Calcular valor do portfólio neste ponto do tempo com base em transações
     let portfolioValueAtTime = calculatePortfolioValueAtTimestamp(
       assets,
       prices,
@@ -129,7 +129,7 @@ async function generateHistoricalData(
       timestamp
     );
     
-    // Format date as dd/MM
+    // Formatar data como dd/MM
     const formattedDate = `${date.getDate().toString().padStart(2, '0')}/${(date.getMonth() + 1).toString().padStart(2, '0')}`;
     
     dataPoints.push({
@@ -142,28 +142,28 @@ async function generateHistoricalData(
   return dataPoints;
 }
 
-// Helper function to calculate portfolio value at a specific timestamp
+// Função auxiliar para calcular o valor do portfólio em um timestamp específico
 function calculatePortfolioValueAtTimestamp(
   currentAssets: Asset[],
   currentPrices: { symbol: string; price: number }[],
   transactions: any[],
   timestamp: number
 ): number {
-  // Filter transactions that occurred before or at the given timestamp
+  // Filtrar transações que ocorreram antes ou no timestamp dado
   const relevantTransactions = transactions.filter(
     tx => new Date(tx.timestamp).getTime() <= timestamp
   );
   
   if (relevantTransactions.length === 0) {
-    // If no transactions before this timestamp, portfolio value was 0
+    // Se não há transações antes deste timestamp, o valor do portfólio era 0
     return 0;
   }
   
-  // Calculate portfolio value based on weighted average prices
+  // Calcular o valor do portfólio com base em preços médios ponderados
   let portfolioValue = 0;
   const assetMap = new Map<string, { amount: number; weightedPrice: number }>();
   
-  // Initialize with current assets (as a starting point)
+  // Inicializar com ativos atuais (como ponto de partida)
   currentAssets.forEach(asset => {
     assetMap.set(asset.symbol, { 
       amount: asset.amount,
@@ -171,8 +171,8 @@ function calculatePortfolioValueAtTimestamp(
     });
   });
   
-  // Estimate historical values based on percentage of current value
-  // This creates a smoother, more realistic chart
+  // Estimar valores históricos com base em porcentagem do valor atual
+  // Isso cria um gráfico mais suave e realista
   const oldestTransaction = relevantTransactions[0];
   const newestTransaction = relevantTransactions[relevantTransactions.length - 1];
   const timeRange = new Date(newestTransaction.timestamp).getTime() - new Date(oldestTransaction.timestamp).getTime();
@@ -180,14 +180,14 @@ function calculatePortfolioValueAtTimestamp(
   if (timeRange > 0) {
     const timePosition = (timestamp - new Date(oldestTransaction.timestamp).getTime()) / timeRange;
     
-    // Calculate value for each asset based on weighted price
+    // Calcular valor para cada ativo com base no preço ponderado
     assetMap.forEach((data, symbol) => {
       const currentPrice = currentPrices.find(p => p.symbol === symbol)?.price || 0;
       const estimatedPrice = currentPrice * (0.7 + (0.3 * timePosition));
       portfolioValue += data.amount * estimatedPrice;
     });
   } else {
-    // Fallback to simple calculation
+    // Fallback para cálculo simples
     const { currentValue } = calculatePortfolioValue(currentAssets, currentPrices);
     portfolioValue = currentValue;
   }
