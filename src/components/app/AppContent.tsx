@@ -7,6 +7,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { RouteLogger } from "@/components/routing/RouteLogger";
 import { AppRoutes } from "@/components/routing/AppRoutes";
 import { applyThemeFromStorage } from "@/utils/themeUtils";
+import { ThemeManager } from "@/components/theme/ThemeManager";
 
 export const AppContent = () => {
   const navigate = useNavigate();
@@ -44,6 +45,7 @@ export const AppContent = () => {
 
   return (
     <ErrorBoundary>
+      <ThemeManager />
       <RouteLogger />
       <AppRoutes />
       <Toaster />
