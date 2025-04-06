@@ -33,7 +33,7 @@ export const SwapAction: React.FC<SwapActionProps> = ({
   };
 
   return (
-    <>
+    <div className="flex flex-col space-y-4">
       <div className="flex justify-center">
         <Button 
           variant="outline" 
@@ -51,6 +51,6 @@ export const SwapAction: React.FC<SwapActionProps> = ({
       >
         Swap Tokens
       </Button>
-    </>
+    </div>
   );
 };

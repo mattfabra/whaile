@@ -5,7 +5,7 @@ import { CryptoDisplay } from "./CryptoDisplay";
 import { AmountInput } from "./AmountInput";
 import { SwapAction } from "./SwapAction";
 import { CryptoPrice } from "@/services/crypto/types";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, ArrowDownUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SwapTabProps {
@@ -89,13 +89,11 @@ export const SwapTab: React.FC<SwapTabProps> = ({
 
   // Manipuladores para permitir a alteração das criptomoedas selecionadas
   const handleChangeCrypto = () => {
-    // Limpar a consulta de pesquisa para mostrar todas as opções
     setSearchQuery("");
     setShowDropdown(true);
   };
 
   const handleChangeTargetCrypto = () => {
-    // Limpar a consulta de pesquisa para mostrar todas as opções
     setTargetSearchQuery("");
     setShowTargetDropdown(true);
   };
@@ -129,6 +127,23 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     return value > 0 ? value.toFixed(6) : null;
   }, [selectedCrypto, targetCrypto, amount, prices]);
 
+  // Fee calculation - generally DEX charge 0.1% to 0.3%
+  const swapFee = useMemo(() => {
+    if (!amount || isNaN(parseFloat(amount))) return null;
+    
+    const numAmount = parseFloat(amount);
+    // Assuming 0.25% fee
+    const feeAmount = numAmount * 0.0025;
+    
+    return feeAmount > 0 ? feeAmount.toFixed(6) : null;
+  }, [amount]);
+
+  const handleSwap = () => {
+    if (!selectedCrypto || !targetCrypto || !amount) return;
+    setTradeType("swap");
+    setShowConfirm(true);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
@@ -148,6 +163,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         )}
       </div>
       
+      {/* From Token Selection */}
       {showDropdown ? (
         <CryptoDropdown
           searchQuery={searchQuery}
@@ -172,17 +188,19 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         />
       )}
 
-      <SwapAction 
-        selectedCrypto={selectedCrypto}
-        targetCrypto={targetCrypto}
-        amount={amount}
-        handleSwap={() => {
-          setTradeType("swap");
-          setShowConfirm(true);
-        }}
-        handleSwapDirection={handleSwapDirection}
-      />
-
+      {/* Swap Direction Button */}
+      <div className="flex justify-center">
+        <Button 
+          variant="outline" 
+          size="icon" 
+          className="rounded-full h-10 w-10 bg-blue-100 hover:bg-blue-200 border-blue-300 transition-all transform hover:scale-110"
+          onClick={handleSwapDirection}
+        >
+          <ArrowDownUp className="h-5 w-5 text-blue-600" />
+        </Button>
+      </div>
+      
+      {/* To Token Selection */}
       {showTargetDropdown ? (
         <CryptoDropdown
           searchQuery={targetSearchQuery}
@@ -207,13 +225,42 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         />
       )}
 
+      {/* Amount Input */}
       <AmountInput 
         amount={amount}
         setAmount={setAmount}
         calculatedValue={calculatedValue}
-        estimatedTargetAmount={estimatedTargetAmount}
-        targetCrypto={targetCrypto}
+        placeholder="Digite quanto deseja trocar"
       />
+      
+      {/* Swap Button */}
+      <Button 
+        className="w-full"
+        onClick={handleSwap}
+        disabled={!selectedCrypto || !targetCrypto || !amount || amount === "0"}
+      >
+        Swap Tokens
+      </Button>
+      
+      {/* Swap Estimation and Fee */}
+      {estimatedTargetAmount && targetCrypto && (
+        <div className="text-sm text-muted-foreground bg-muted/20 p-3 rounded-md space-y-2 border border-muted-foreground/10">
+          <div className="flex justify-between">
+            <span>Você receberá aproximadamente:</span>
+            <span className="font-medium text-foreground">
+              {estimatedTargetAmount} {targetCrypto}
+            </span>
+          </div>
+          {swapFee && selectedCrypto && (
+            <div className="flex justify-between">
+              <span>Taxa de swap (0.25%):</span>
+              <span className="font-medium text-foreground">
+                {swapFee} {selectedCrypto}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
