@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Users, Info, Gift } from "lucide-react";
+import { ArrowLeft, Users, Info, Gift, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
 import {
   Tabs,
   TabsContent,
@@ -23,6 +24,7 @@ const Community = () => {
   const [posts, setPosts] = useState<Post[]>(communityPosts);
   const [questions, setQuestions] = useState<Post[]>(communityQuestions);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [userProfile, setUserProfile] = useState<User>({
     id: 99,
     name: "Matt Fabra",
@@ -196,6 +198,22 @@ const Community = () => {
     });
   };
 
+  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+  };
+
+  const filteredPosts = posts.filter(post => 
+    post.content.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    post.author.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (post.tags && post.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase())))
+  );
+
+  const filteredQuestions = questions.filter(question => 
+    question.content.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    question.author.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (question.tags && question.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase())))
+  );
+
   return (
     <div className="container mx-auto p-4 pb-20">
       <Button
@@ -247,6 +265,16 @@ const Community = () => {
           </div>
         </Card>
         
+        <div className="relative mb-6">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={searchQuery}
+            onChange={handleSearch}
+            placeholder="Buscar por temas, hashtags ou palavras-chave..."
+            className="pl-10"
+          />
+        </div>
+        
         <Tabs defaultValue="feed" className="mb-6">
           <TabsList className="grid w-full grid-cols-2 mb-6">
             <TabsTrigger value="feed">Feed</TabsTrigger>
@@ -255,7 +283,7 @@ const Community = () => {
           
           <TabsContent value="feed">
             <CommunityFeed 
-              posts={posts}
+              posts={filteredPosts}
               onAddPost={handleAddPost}
               onLikePost={handleLikePost}
               onAddComment={handleAddComment}
@@ -268,7 +296,7 @@ const Community = () => {
           
           <TabsContent value="questions">
             <CommunityFeed 
-              posts={questions}
+              posts={filteredQuestions}
               onAddPost={handleAddPost}
               onLikePost={handleLikePost}
               onAddComment={handleAddComment}
