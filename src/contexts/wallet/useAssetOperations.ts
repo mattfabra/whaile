@@ -22,6 +22,55 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     setBalance(prevBalance => prevBalance + amount);
   };
   
+  // Add USDT or other asset to wallet
+  const addAssetDirectly = (symbol: string, name: string, amount: number) => {
+    // Find if asset already exists in portfolio
+    const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
+    const newAssets = [...assets];
+    
+    const price = 1; // Assuming 1:1 for USDT
+    const totalValue = amount * price;
+    
+    if (assetIndex >= 0) {
+      // Update existing asset
+      newAssets[assetIndex] = {
+        ...newAssets[assetIndex],
+        amount: newAssets[assetIndex].amount + amount,
+        value: newAssets[assetIndex].value + totalValue
+      };
+    } else {
+      // Add new asset
+      newAssets.push({
+        symbol,
+        name,
+        amount,
+        value: totalValue
+      });
+    }
+    
+    setAssets(newAssets);
+    
+    // Add to transaction history with current timestamp for reliability
+    const newTransaction: Transaction = {
+      type: 'buy',
+      symbol,
+      amount,
+      price,
+      timestamp: new Date()
+    };
+    
+    const updatedTransactions = [newTransaction, ...transactions];
+    setTransactions(updatedTransactions);
+    
+    // Ensure we save transactions immediately
+    saveTransactions(updatedTransactions);
+    
+    // Clear chart cache to force refresh after transaction
+    localStorage.removeItem('portfolio_chart_data');
+    localStorage.removeItem('portfolio_chart_timestamp');
+    localStorage.removeItem('portfolio_transaction_digest');
+  };
+  
   // Buy an asset
   const buyAsset = (symbol: string, name: string, amount: number, price: number) => {
     const totalCost = amount * price;
@@ -143,6 +192,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     transactions,
     addFunds,
     buyAsset,
-    sellAsset
+    sellAsset,
+    addAssetDirectly  // Expose the new function for adding assets directly
   };
 };

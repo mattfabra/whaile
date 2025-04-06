@@ -50,7 +50,7 @@ export interface WalletContextType {
   stakingPositions: StakingPosition[];
   lendingPositions: LendingPosition[];
   borrowingPositions: BorrowingPosition[];
-  transactions: Transaction[]; // Add this line to include transactions in the context
+  transactions: Transaction[]; 
   addFunds: (amount: number) => void;
   buyAsset: (symbol: string, name: string, amount: number, price: number) => void;
   sellAsset: (symbol: string, amount: number, price: number) => void;
@@ -61,7 +61,7 @@ export interface WalletContextType {
   withdrawLending: (id: string, amount: number) => void;
   repayBorrowing: (id: string, amount: number) => void;
   addAsset: (symbol: string, amount: number, value: number) => void;
-  // Add the missing properties to fix the TypeScript errors
+  addAssetDirectly: (symbol: string, name: string, amount: number) => void; // Add this new function
   setAssets: React.Dispatch<React.SetStateAction<Asset[]>>;
   setBorrowingPositions: React.Dispatch<React.SetStateAction<BorrowingPosition[]>>;
 }

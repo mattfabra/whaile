@@ -66,6 +66,19 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     saveBorrowingPositions(borrowingOps.borrowingPositions);
   }, [borrowingOps.borrowingPositions]);
+
+  // Initialize with 1,000 USDT for testing
+  useEffect(() => {
+    // Only add USDT if we don't already have it
+    if (!assetOps.assets.some(asset => asset.symbol.toUpperCase() === "USDT")) {
+      // Clear any existing assets first for testing
+      assetOps.setAssets([]);
+      // Set balance to 0 (we're going to use USDT instead)
+      assetOps.setBalance(0);
+      // Add 1,000 USDT
+      assetOps.addAssetDirectly("USDT", "Tether", 1000);
+    }
+  }, []);
   
   const value: WalletContextType = {
     balance: assetOps.balance,
@@ -101,6 +114,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }]);
       }
     },
+    addAssetDirectly: assetOps.addAssetDirectly,
     // Add the missing properties to fix the TypeScript errors
     setAssets: assetOps.setAssets,
     setBorrowingPositions: borrowingOps.setBorrowingPositions
