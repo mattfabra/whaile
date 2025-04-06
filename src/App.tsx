@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { WalletProvider } from "./contexts/WalletContext";
 import { WalletConnectionProvider } from "./contexts/WalletConnectionContext";
 import { AppContent } from "./components/app/AppContent";
+import { ThemeManager } from "./components/theme/ThemeManager";
 import { applyThemeFromStorage } from "./utils/themeUtils";
 
 const queryClient = new QueryClient({
@@ -41,6 +42,7 @@ const App = () => {
       <TooltipProvider>
         <WalletConnectionProvider>
           <WalletProvider>
+            <ThemeManager />
             <AppContent />
           </WalletProvider>
         </WalletConnectionProvider>
