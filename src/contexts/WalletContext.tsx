@@ -29,9 +29,12 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const storedLendingPositions = loadLendingPositions();
   const storedBorrowingPositions = loadBorrowingPositions();
   
+  // Filter out any assets with zero balances from stored assets
+  const filteredStoredAssets = storedAssets.filter(asset => asset.amount > 0);
+  
   // Use the stored values if they exist, otherwise use the initial values
   const assetOps = useAssetOperations(
-    storedAssets.length > 0 ? storedAssets : [], 
+    filteredStoredAssets.length > 0 ? filteredStoredAssets : [], 
     storedBalance || 10000 // Default to 10000 if no balance is stored
   );
   
@@ -50,8 +53,11 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useInterestAccrual(stakingOps.setStakingPositions, lendingOps.setLendingPositions, borrowingOps.setBorrowingPositions);
   
   // Save assets and balance to localStorage whenever they change
+  // Filter out zero balance assets before saving
   useEffect(() => {
-    saveAssets(assetOps.assets);
+    // Only save assets with non-zero balances
+    const filteredAssets = assetOps.assets.filter(asset => asset.amount > 0);
+    saveAssets(filteredAssets);
   }, [assetOps.assets]);
   
   useEffect(() => {
@@ -96,7 +102,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   
   const value: WalletContextType = {
     balance: assetOps.balance,
-    assets: assetOps.assets,
+    // Always filter out zero-balance assets when providing assets to components
+    assets: assetOps.assets.filter(asset => asset.amount > 0),
     stakingPositions: stakingOps.stakingPositions,
     lendingPositions: lendingOps.lendingPositions,
     borrowingPositions: borrowingOps.borrowingPositions,

@@ -22,6 +22,16 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     setBalance(prevBalance => prevBalance + amount);
   };
   
+  // Filter out zero balance assets whenever assets change
+  useEffect(() => {
+    if (assets.length > 0) {
+      const filteredAssets = assets.filter(asset => asset.amount > 0);
+      if (filteredAssets.length !== assets.length) {
+        setAssets(filteredAssets);
+      }
+    }
+  }, [assets]);
+  
   // Add USDT or other asset to wallet
   const addAssetDirectly = (symbol: string, name: string, amount: number) => {
     // Find if asset already exists in portfolio
@@ -66,6 +76,11 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     saveTransactions(updatedTransactions);
     
     // Clear chart cache to force refresh after transaction
+    clearChartCache();
+  };
+  
+  // Helper function to clear chart cache
+  const clearChartCache = () => {
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');
@@ -120,9 +135,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     saveTransactions(updatedTransactions);
     
     // Clear chart cache to force refresh after transaction
-    localStorage.removeItem('portfolio_chart_data');
-    localStorage.removeItem('portfolio_chart_timestamp');
-    localStorage.removeItem('portfolio_transaction_digest');
+    clearChartCache();
   };
   
   // Sell an asset
@@ -179,9 +192,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     saveTransactions(updatedTransactions);
     
     // Clear chart cache to force refresh after transaction
-    localStorage.removeItem('portfolio_chart_data');
-    localStorage.removeItem('portfolio_chart_timestamp');
-    localStorage.removeItem('portfolio_transaction_digest');
+    clearChartCache();
   };
   
   return {
@@ -193,6 +204,6 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     addFunds,
     buyAsset,
     sellAsset,
-    addAssetDirectly  // Expose the new function for adding assets directly
+    addAssetDirectly
   };
 };

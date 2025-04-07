@@ -76,6 +76,14 @@ export const QuickTrade = () => {
     });
   };
 
+  // Function to force portfolio refresh
+  const forcePortfolioRefresh = () => {
+    // Clear chart caches to force refresh
+    localStorage.removeItem('portfolio_chart_data');
+    localStorage.removeItem('portfolio_chart_timestamp');
+    localStorage.removeItem('portfolio_transaction_digest');
+  };
+
   // Clean, memoized trade handler
   const handleTrade = () => {
     if (!selectedCrypto || !amount) return;
@@ -83,77 +91,88 @@ export const QuickTrade = () => {
     const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
     const numAmount = parseFloat(amount);
     
-    if (tradeType === "swap" && targetCrypto) {
-      // Handle swap
-      const targetPrice = prices.find(c => c.symbol === targetCrypto)?.price || 0;
+    try {
+      if (tradeType === "swap" && targetCrypto) {
+        // Handle swap
+        const targetPrice = prices.find(c => c.symbol === targetCrypto)?.price || 0;
+        
+        // First sell the selected crypto
+        sellAsset(selectedCrypto, numAmount, selectedPrice);
+        
+        // Then buy the target crypto with equivalent value
+        const valueToSwap = numAmount * selectedPrice;
+        const amountToBuy = valueToSwap / targetPrice;
+        
+        const targetCryptoName = getCryptoName(targetCrypto);
+        
+        buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
+        
+        // Add to transaction history
+        addTransaction({
+          type: 'swap',
+          symbol: selectedCrypto,
+          targetSymbol: targetCrypto,
+          amount: numAmount,
+          price: selectedPrice
+        });
+        
+        toast({
+          title: "Swap Successful",
+          description: `Successfully swapped ${numAmount} ${selectedCrypto} to ${amountToBuy.toFixed(6)} ${targetCrypto}`,
+        });
+      } else if (tradeType === "buy") {
+        // Handle buy
+        const cryptoName = getCryptoName(selectedCrypto);
+        
+        buyAsset(
+          selectedCrypto, 
+          cryptoName, 
+          numAmount, 
+          selectedPrice
+        );
+        
+        // Add to transaction history
+        addTransaction({
+          type: 'buy',
+          symbol: selectedCrypto,
+          amount: numAmount,
+          price: selectedPrice
+        });
+        
+        toast({
+          title: "Purchase Successful",
+          description: `Successfully bought ${numAmount} ${selectedCrypto}`,
+        });
+      } else if (tradeType === "sell") {
+        // Handle sell
+        sellAsset(selectedCrypto, numAmount, selectedPrice);
+        
+        // Add to transaction history
+        addTransaction({
+          type: 'sell',
+          symbol: selectedCrypto,
+          amount: numAmount,
+          price: selectedPrice
+        });
+        
+        toast({
+          title: "Sale Successful",
+          description: `Successfully sold ${numAmount} ${selectedCrypto}`,
+        });
+      }
       
-      // First sell the selected crypto
-      sellAsset(selectedCrypto, numAmount, selectedPrice);
+      // Force portfolio refresh after any successful trade
+      forcePortfolioRefresh();
       
-      // Then buy the target crypto with equivalent value
-      const valueToSwap = numAmount * selectedPrice;
-      const amountToBuy = valueToSwap / targetPrice;
-      
-      const targetCryptoName = getCryptoName(targetCrypto);
-      
-      buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
-      
-      // Add to transaction history
-      addTransaction({
-        type: 'swap',
-        symbol: selectedCrypto,
-        targetSymbol: targetCrypto,
-        amount: numAmount,
-        price: selectedPrice
-      });
-      
+      setShowConfirm(false);
+      setAmount("");
+    } catch (error) {
       toast({
-        title: "Swap Successful",
-        description: `Successfully swapped ${numAmount} ${selectedCrypto} to ${amountToBuy.toFixed(6)} ${targetCrypto}`,
-      });
-    } else if (tradeType === "buy") {
-      // Handle buy
-      const cryptoName = getCryptoName(selectedCrypto);
-      
-      buyAsset(
-        selectedCrypto, 
-        cryptoName, 
-        numAmount, 
-        selectedPrice
-      );
-      
-      // Add to transaction history
-      addTransaction({
-        type: 'buy',
-        symbol: selectedCrypto,
-        amount: numAmount,
-        price: selectedPrice
-      });
-      
-      toast({
-        title: "Purchase Successful",
-        description: `Successfully bought ${numAmount} ${selectedCrypto}`,
-      });
-    } else if (tradeType === "sell") {
-      // Handle sell
-      sellAsset(selectedCrypto, numAmount, selectedPrice);
-      
-      // Add to transaction history
-      addTransaction({
-        type: 'sell',
-        symbol: selectedCrypto,
-        amount: numAmount,
-        price: selectedPrice
-      });
-      
-      toast({
-        title: "Sale Successful",
-        description: `Successfully sold ${numAmount} ${selectedCrypto}`,
+        title: "Transaction Failed",
+        description: error instanceof Error ? error.message : "Unknown error occurred",
+        variant: "destructive"
       });
     }
-    
-    setShowConfirm(false);
-    setAmount("");
   };
 
   const handleSwapDirection = () => {
