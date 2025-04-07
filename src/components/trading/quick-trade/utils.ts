@@ -28,8 +28,15 @@ export const validateTransaction = (
   const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   
   if (tradeType === "buy") {
-    // Check if user has enough balance
-    return balance >= numAmount * selectedPrice;
+    // Check if user has enough USDT (direct check for USDT asset)
+    const usdtAsset = assets.find(a => a.symbol.toUpperCase() === "USDT");
+    const usdtBalance = usdtAsset ? usdtAsset.amount : 0;
+    
+    // Calculate total cost
+    const totalCost = numAmount * selectedPrice;
+    
+    // Check if user has enough USDT balance
+    return usdtBalance >= totalCost;
   } 
   else if (tradeType === "sell") {
     // Check if user has enough of the crypto
@@ -61,8 +68,15 @@ export const getErrorMessage = (
   
   const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   
-  if (tradeType === "buy" && balance < numAmount * selectedPrice) {
-    return `Insufficient balance. You need $${(numAmount * selectedPrice).toLocaleString()} but have $${balance.toLocaleString()}`;
+  if (tradeType === "buy") {
+    // Check USDT balance directly
+    const usdtAsset = assets.find(a => a.symbol.toUpperCase() === "USDT");
+    const usdtBalance = usdtAsset ? usdtAsset.amount : 0;
+    const totalCost = numAmount * selectedPrice;
+    
+    if (usdtBalance < totalCost) {
+      return `Insufficient USDT balance. You need $${totalCost.toLocaleString()} but have $${usdtBalance.toLocaleString()}`;
+    }
   } 
   else if (tradeType === "sell") {
     const userAsset = assets.find(a => a.symbol === selectedCrypto);

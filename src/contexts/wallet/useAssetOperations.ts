@@ -75,7 +75,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     // Ensure we save transactions immediately
     saveTransactions(updatedTransactions);
     
-    // Clear chart cache to force refresh after transaction
+    // Clear chart cache to force refresh
     clearChartCache();
   };
   
@@ -86,17 +86,29 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     localStorage.removeItem('portfolio_transaction_digest');
   };
   
-  // Buy an asset
+  // Buy an asset using USDT directly from assets rather than using balance
   const buyAsset = (symbol: string, name: string, amount: number, price: number) => {
     const totalCost = amount * price;
     
-    if (balance < totalCost) {
-      throw new Error("Insufficient balance");
+    // Find USDT in assets
+    const usdtAssetIndex = assets.findIndex(a => a.symbol.toUpperCase() === "USDT");
+    
+    if (usdtAssetIndex === -1 || assets[usdtAssetIndex].amount < totalCost) {
+      throw new Error("Insufficient USDT balance");
     }
     
-    // Find if asset already exists in portfolio
-    const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
+    // Create new assets array to avoid direct mutation
     const newAssets = [...assets];
+    
+    // Deduct from USDT
+    newAssets[usdtAssetIndex] = {
+      ...newAssets[usdtAssetIndex],
+      amount: newAssets[usdtAssetIndex].amount - totalCost,
+      value: newAssets[usdtAssetIndex].value - totalCost
+    };
+    
+    // Find if target asset already exists in portfolio
+    const assetIndex = newAssets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
     
     if (assetIndex >= 0) {
       // Update existing asset
@@ -115,8 +127,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
       });
     }
     
-    // Update balance and assets
-    setBalance(prevBalance => prevBalance - totalCost);
+    // Update assets
     setAssets(newAssets);
     
     // Add to transaction history with current timestamp for reliability
@@ -138,7 +149,7 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     clearChartCache();
   };
   
-  // Sell an asset
+  // Sell an asset and increase USDT
   const sellAsset = (symbol: string, amount: number, price: number) => {
     const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
     
@@ -172,8 +183,25 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
       };
     }
     
-    // Update balance and assets
-    setBalance(prevBalance => prevBalance + saleValue);
+    // Add to USDT instead of updating balance
+    const usdtIndex = newAssets.findIndex(a => a.symbol.toUpperCase() === "USDT");
+    if (usdtIndex >= 0) {
+      newAssets[usdtIndex] = {
+        ...newAssets[usdtIndex],
+        amount: newAssets[usdtIndex].amount + saleValue,
+        value: newAssets[usdtIndex].value + saleValue
+      };
+    } else {
+      // If no USDT asset exists, create it
+      newAssets.push({
+        symbol: "USDT",
+        name: "Tether",
+        amount: saleValue,
+        value: saleValue
+      });
+    }
+    
+    // Update assets
     setAssets(newAssets);
     
     // Add to transaction history with current timestamp
