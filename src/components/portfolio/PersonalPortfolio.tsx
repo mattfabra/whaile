@@ -1,3 +1,4 @@
+
 import { TrendingUp, TrendingDown, Wallet, RefreshCw } from "lucide-react";
 import {
   Dialog,
@@ -40,9 +41,12 @@ export const PersonalPortfolio = () => {
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [lastSignificantUpdate, setLastSignificantUpdate] = useState<Date | null>(null);
 
+  // Filter assets to only include those with positive balances
+  const positiveBalanceAssets = assets.filter(asset => asset.amount > 0);
+
   useEffect(() => {
-    if (prices.length > 0 && assets.length > 0) {
-      const { currentValue, previousValue, percentChange } = calculatePortfolioValue(assets, prices);
+    if (prices.length > 0 && positiveBalanceAssets.length > 0) {
+      const { currentValue, previousValue, percentChange } = calculatePortfolioValue(positiveBalanceAssets, prices);
 
       if (previousValue > 0 && Math.abs(portfolioValue - currentValue) / portfolioValue > 0.02) {
         setLastSignificantUpdate(new Date());
@@ -51,8 +55,13 @@ export const PersonalPortfolio = () => {
       setPortfolioValue(currentValue);
       setPreviousValue(previousValue);
       setPortfolioChange(percentChange);
+    } else if (positiveBalanceAssets.length === 0) {
+      // Reset portfolio values if there are no assets
+      setPortfolioValue(0);
+      setPreviousValue(0);
+      setPortfolioChange(0);
     }
-  }, [prices, assets, portfolioValue]);
+  }, [prices, positiveBalanceAssets, portfolioValue]);
 
   const handleRefresh = () => {
     refreshPrices();
@@ -68,7 +77,7 @@ export const PersonalPortfolio = () => {
           </div>
           
           <div className="space-y-1">
-            {assets.map((asset, index) => {
+            {positiveBalanceAssets.map((asset, index) => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
@@ -107,7 +116,7 @@ export const PersonalPortfolio = () => {
               );
             })}
             
-            {assets.length === 0 && (
+            {positiveBalanceAssets.length === 0 && (
               <div className="p-2 text-center text-xs text-muted-foreground">
                 No assets in your portfolio
               </div>
@@ -157,7 +166,7 @@ export const PersonalPortfolio = () => {
           
           <div className="space-y-4">
             <h4 className="text-sm font-semibold">Portfolio Assets</h4>
-            {assets.map((asset, index) => {
+            {positiveBalanceAssets.map((asset, index) => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
@@ -188,7 +197,7 @@ export const PersonalPortfolio = () => {
               );
             })}
             
-            {assets.length === 0 && (
+            {positiveBalanceAssets.length === 0 && (
               <div className="p-2 text-center text-xs text-muted-foreground">
                 No assets in your portfolio
               </div>
@@ -198,9 +207,9 @@ export const PersonalPortfolio = () => {
           <div className="text-sm text-muted-foreground space-y-2">
             <h4 className="font-semibold text-foreground">Portfolio Statistics</h4>
             <ul className="space-y-1">
-              <li>• Asset diversity: {assets.length} different cryptocurrencies</li>
+              <li>• Asset diversity: {positiveBalanceAssets.length} different cryptocurrencies</li>
               <li>• High volatility assets: {prices.filter(p => 
-                assets.some(a => a.symbol.toUpperCase() === p.symbol.toUpperCase()) && 
+                positiveBalanceAssets.some(a => a.symbol.toUpperCase() === p.symbol.toUpperCase()) && 
                 (p.change24h || 0) > 5
               ).length}</li>
               <li>• 24h portfolio movement: {Math.abs(portfolioChange).toFixed(2)}% {portfolioChange >= 0 ? 'increase' : 'decrease'}</li>

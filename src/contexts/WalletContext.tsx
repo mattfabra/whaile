@@ -75,36 +75,30 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Initialize with 10,000 USDT for testing
   useEffect(() => {
-    // Clear all localStorage to ensure we start completely fresh
-    localStorage.removeItem('whale_assets');
-    localStorage.removeItem('whale_balance');
-    localStorage.removeItem('whale_lending_positions');
-    localStorage.removeItem('whale_borrowing_positions');
-    localStorage.removeItem('whale_transactions');
-    localStorage.removeItem('portfolio_chart_data');
-    localStorage.removeItem('portfolio_chart_timestamp');
-    localStorage.removeItem('portfolio_transaction_digest');
+    const initializeWallet = () => {
+      // Only add USDT if we don't already have it
+      if (!assetOps.assets.some(asset => asset.symbol.toUpperCase() === "USDT")) {
+        // Clear any existing assets first for testing
+        assetOps.setAssets([]);
+        // Set balance to 0 (we're going to use USDT instead)
+        assetOps.setBalance(0);
+        // Add exactly 10,000 USDT
+        assetOps.addAssetDirectly("USDT", "Tether", 10000);
+      } else if (assetOps.assets.some(asset => 
+          asset.symbol.toUpperCase() === "USDT" && 
+          asset.amount !== 10000)) {
+        // If USDT exists but not exactly 10000, correct it
+        const newAssets = assetOps.assets.map(asset => {
+          if (asset.symbol.toUpperCase() === "USDT") {
+            return { ...asset, amount: 10000, value: 10000 };
+          }
+          return asset;
+        });
+        assetOps.setAssets(newAssets);
+      }
+    };
 
-    // Only add USDT if we don't already have it
-    if (!assetOps.assets.some(asset => asset.symbol.toUpperCase() === "USDT")) {
-      // Clear any existing assets first for testing
-      assetOps.setAssets([]);
-      // Set balance to 0 (we're going to use USDT instead)
-      assetOps.setBalance(0);
-      // Add exactly 10,000 USDT
-      assetOps.addAssetDirectly("USDT", "Tether", 10000);
-    } else if (assetOps.assets.some(asset => 
-        asset.symbol.toUpperCase() === "USDT" && 
-        asset.amount !== 10000)) {
-      // If USDT exists but not exactly 10000, correct it
-      const newAssets = assetOps.assets.map(asset => {
-        if (asset.symbol.toUpperCase() === "USDT") {
-          return { ...asset, amount: 10000, value: 10000 };
-        }
-        return asset;
-      });
-      assetOps.setAssets(newAssets);
-    }
+    initializeWallet();
   }, []);
   
   const value: WalletContextType = {
