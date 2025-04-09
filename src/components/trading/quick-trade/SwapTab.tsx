@@ -4,7 +4,7 @@ import { CryptoDisplay } from "./CryptoDisplay";
 import { AmountInput } from "./AmountInput";
 import { SwapAction } from "./SwapAction";
 import { CryptoPrice } from "@/services/crypto/types";
-import { RefreshCw, ArrowDownUp } from "lucide-react";
+import { RefreshCw, ArrowDownUp, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWallet } from "@/contexts/WalletContext";
 import { Card } from "@/components/ui/card";
