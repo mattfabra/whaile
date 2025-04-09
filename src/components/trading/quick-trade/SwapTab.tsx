@@ -171,6 +171,25 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     return value > 0 ? value.toFixed(6) : null;
   }, [selectedCrypto, targetCrypto, amount, prices]);
 
+  // Calculate the USDT value of the estimated target amount
+  const estimatedTargetValue = useMemo(() => {
+    if (!targetCrypto || !estimatedTargetAmount) return null;
+    
+    const targetPrice = prices.find(c => c.symbol === targetCrypto)?.price || 0;
+    const numAmount = parseFloat(estimatedTargetAmount);
+    
+    if (isNaN(numAmount) || targetPrice === 0) return null;
+    
+    const value = numAmount * targetPrice;
+    
+    return value > 0 ? value.toLocaleString('en-US', { 
+      style: 'currency', 
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2 
+    }) : null;
+  }, [targetCrypto, estimatedTargetAmount, prices]);
+
   // Calculate swap fee and slippage
   const swapDetails = useMemo(() => {
     if (!selectedCrypto || !targetCrypto || !amount || !estimatedTargetAmount) {
@@ -322,12 +341,17 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           )}
         </div>
         
-        {/* Estimated Amount to Receive */}
+        {/* Estimated Amount to Receive with USDT value */}
         {selectedCrypto && targetCrypto && estimatedTargetAmount && (
           <div className="text-sm bg-muted/20 p-3 rounded-md">
             <div className="text-muted-foreground">Valor estimado a receber:</div>
-            <div className="font-medium text-foreground text-lg mt-1">
-              {estimatedTargetAmount} {targetCrypto}
+            <div className="font-medium text-foreground text-lg mt-1 flex justify-between items-center">
+              <span>{estimatedTargetAmount} {targetCrypto}</span>
+              {estimatedTargetValue && (
+                <span className="text-sm text-muted-foreground">
+                  ≈ {estimatedTargetValue}
+                </span>
+              )}
             </div>
           </div>
         )}
