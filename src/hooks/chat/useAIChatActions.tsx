@@ -1,10 +1,6 @@
 
 import { useState } from "react";
-import { 
-  sendMessageToAI, 
-  ChatMessage, 
-  parseActionFromResponse 
-} from "@/services/ai";
+import { ChatMessage } from "@/services/ai";
 import { useToast } from "@/hooks/use-toast";
 
 /**
@@ -30,42 +26,23 @@ export const useAIChatActions = (
       content: inputValue,
     };
     
-    // Verifica se é uma saudação simples e já existe uma mensagem de boas-vindas
-    const isGreeting = /^(olá|ola|oi|bom dia|boa tarde|boa noite|hello|hi)/i.test(inputValue.trim());
-    const hasWelcomeMessage = messages.some(msg => 
-      msg.role === "assistant" && 
-      msg.content.includes("Olá! Sou o Alfred, seu assistente na WhAiLe")
-    );
-    
-    // Adiciona a mensagem do usuário ao chat
+    // Add user message to chat
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
     
     try {
-      // Se for uma saudação simples e já tiver mensagem de boas-vindas, use uma resposta padrão
-      if (isGreeting && hasWelcomeMessage) {
+      // Simple echo response for now
+      setTimeout(() => {
         setMessages((prev) => [
           ...prev,
           { 
             role: "assistant", 
-            content: "Olá novamente! Como posso ajudar você hoje?" 
+            content: "Você disse: " + inputValue + "\n\nEste é um placeholder. A implementação real do Alfred será reconstruída do zero." 
           }
         ]);
-      } else {
-        // Caso contrário, use o serviço de IA
-        const aiResponse = await sendMessageToAI([...messages, userMessage]);
-        const { actionType, params } = parseActionFromResponse(aiResponse);
-        
-        setMessages((prev) => [
-          ...prev,
-          { role: "assistant", content: aiResponse }
-        ]);
-        
-        if (actionType) {
-          setPendingAction({ actionType, params });
-          setShowConfirmDialog(true);
-        }
-      }
+        setIsLoading(false);
+      }, 500);
+      
     } catch (error) {
       console.error("Erro ao enviar mensagem:", error);
       toast({
@@ -81,7 +58,6 @@ export const useAIChatActions = (
           content: "Desculpe, encontrei um erro. Por favor, tente novamente.",
         },
       ]);
-    } finally {
       setIsLoading(false);
     }
   };

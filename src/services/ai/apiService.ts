@@ -1,4 +1,3 @@
-
 import { toast } from "@/hooks/use-toast";
 import { ChatMessage } from "./types";
 import { sendMessageToHuggingFace } from "./huggingfaceService";

@@ -1,4 +1,3 @@
-
 // Hugging Face API configuration
 export const HF_API_KEY = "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";
 export const HF_MODEL_ID = "mistralai/Mistral-7B-Instruct-v0.2";
