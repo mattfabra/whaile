@@ -1,7 +1,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 interface AmountInputProps {
   amount: string;
@@ -34,63 +34,79 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   setUsdtSpendAmount,
   cryptoPrice = 0
 }) => {
-  // Usar um useEffect para calcular o valor equivalente apenas quando o crypto amount mudar
-  // mas não automaticamente durante a digitação
+  // Track if we're currently handling a percentage button click
+  const [isHandlingPercentage, setIsHandlingPercentage] = useState(false);
+  
+  // Calculate crypto amount from USDT value, but only when not directly editing
   useEffect(() => {
-    if (tradeType === "buy" && setUsdtSpendAmount && cryptoPrice && amount && !isNaN(parseFloat(amount))) {
+    if (tradeType === "buy" && setAmount && cryptoPrice > 0 && usdtSpendAmount && !isNaN(parseFloat(usdtSpendAmount))) {
+      // Only update if we're handling a percentage click or the amounts don't match
+      if (isHandlingPercentage) {
+        const spendAmount = parseFloat(usdtSpendAmount);
+        const cryptoAmount = (spendAmount / cryptoPrice).toString();
+        
+        if (!isNaN(parseFloat(cryptoAmount))) {
+          setAmount(cryptoAmount);
+        }
+        
+        // Reset the handling flag after processing
+        setIsHandlingPercentage(false);
+      }
+    }
+  }, [usdtSpendAmount, cryptoPrice, setAmount, tradeType, isHandlingPercentage]);
+  
+  // Calculate USDT amount from crypto value, but only when not directly editing
+  useEffect(() => {
+    if (tradeType === "buy" && setUsdtSpendAmount && cryptoPrice && amount && !isNaN(parseFloat(amount)) && !isHandlingPercentage) {
       const numAmount = parseFloat(amount);
-      const spendAmount = (numAmount * cryptoPrice).toFixed(2);
-      // Só atualizar o valor se for diferente, para evitar loop
+      const spendAmount = (numAmount * cryptoPrice).toString();
+      
+      // Only update if the values don't match to avoid loops
       if (usdtSpendAmount !== spendAmount) {
         setUsdtSpendAmount(spendAmount);
       }
     }
-  }, [amount, cryptoPrice, setUsdtSpendAmount, tradeType, usdtSpendAmount]);
-
-  // Usar um useEffect semelhante para calcular o crypto amount quando o spend amount mudar
-  // mas não durante a digitação
-  useEffect(() => {
-    if (tradeType === "buy" && setAmount && cryptoPrice > 0 && usdtSpendAmount && !isNaN(parseFloat(usdtSpendAmount))) {
-      const spendAmount = parseFloat(usdtSpendAmount);
-      const cryptoAmount = (spendAmount / cryptoPrice).toString();
-      // Só atualizar o valor se for diferente, para evitar loop
-      if (amount !== cryptoAmount && !isNaN(parseFloat(cryptoAmount))) {
-        setAmount(cryptoAmount);
-      }
-    }
-  }, [usdtSpendAmount, cryptoPrice, setAmount, tradeType, amount]);
+  }, [amount, cryptoPrice, setUsdtSpendAmount, tradeType, usdtSpendAmount, isHandlingPercentage]);
 
   // Handle percentage selections
   const handlePercentageClick = (percentage: number) => {
     if (setUsdtSpendAmount && usdtBalance) {
-      const amount = (usdtBalance * (percentage / 100)).toFixed(2);
+      // Set handling flag before updating value
+      setIsHandlingPercentage(true);
+      
+      // Calculate without formatting
+      const amount = (usdtBalance * (percentage / 100)).toString();
       setUsdtSpendAmount(amount);
     }
   };
 
   const handleMaxUsdtClick = () => {
     if (setUsdtSpendAmount && usdtBalance > 0) {
+      // Set handling flag before updating value
+      setIsHandlingPercentage(true);
+      
+      // Set without formatting
       setUsdtSpendAmount(usdtBalance.toString());
     }
   };
 
-  // Funções para lidar com mudanças de input diretamente
+  // Functions for handling direct input changes
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Permitir apenas números e pontos decimais, sem formatação automática
+    // Only allow numbers and decimals without auto-formatting
     const value = e.target.value;
     
-    // Verificar se o valor é um número válido ou string vazia
-    if (value === '' || !isNaN(Number(value))) {
+    // Verify if the value is a valid number or empty string
+    if (value === '' || (!isNaN(Number(value)) && !value.includes(','))) {
       setAmount(value);
     }
   };
 
   const handleUsdtSpendChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Permitir apenas números e pontos decimais, sem formatação automática
+    // Only allow numbers and decimals without auto-formatting
     const value = e.target.value;
     
-    // Verificar se o valor é um número válido ou string vazia
-    if (value === '' || !isNaN(Number(value))) {
+    // Verify if the value is a valid number or empty string
+    if (value === '' || (!isNaN(Number(value)) && !value.includes(','))) {
       if (setUsdtSpendAmount) {
         setUsdtSpendAmount(value);
       }
@@ -210,4 +226,3 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     </div>
   );
 };
-
