@@ -37,18 +37,14 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   // Track if we're currently handling a percentage button click
   const [isHandlingPercentage, setIsHandlingPercentage] = useState(false);
   
-  // Using refs to track previous values and avoid unnecessary updates
-  const prevAmountRef = useRef(amount);
-  const prevUsdtAmountRef = useRef(usdtSpendAmount);
-  
-  // Calculate crypto amount from USDT value only when usdtSpendAmount changes explicitly
+  // Calculate crypto amount from USDT value when usdtSpendAmount changes
   useEffect(() => {
     if (tradeType !== "buy" || !setAmount || cryptoPrice <= 0 || !usdtSpendAmount) {
       return;
     }
     
-    // Skip this effect if we're already handling a percentage or the value hasn't changed
-    if (isHandlingPercentage || usdtSpendAmount === prevUsdtAmountRef.current) {
+    // Skip this effect if we're already handling a percentage
+    if (isHandlingPercentage) {
       return;
     }
     
@@ -59,22 +55,19 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     // Calculate the equivalent crypto amount
     const cryptoAmount = (spendAmount / cryptoPrice).toString();
     
-    if (!isNaN(parseFloat(cryptoAmount)) && cryptoAmount !== amount) {
+    if (!isNaN(parseFloat(cryptoAmount))) {
       setAmount(cryptoAmount);
     }
-    
-    // Update the ref
-    prevUsdtAmountRef.current = usdtSpendAmount;
-  }, [usdtSpendAmount, cryptoPrice, setAmount, tradeType, isHandlingPercentage, amount]);
+  }, [usdtSpendAmount, cryptoPrice, setAmount, tradeType, isHandlingPercentage]);
   
-  // Calculate USDT amount from crypto value only when crypto amount changes explicitly
+  // Calculate USDT amount from crypto value when amount changes
   useEffect(() => {
     if (tradeType !== "buy" || !setUsdtSpendAmount || cryptoPrice <= 0 || !amount) {
       return;
     }
     
-    // Skip this effect if we're already handling a percentage or the value hasn't changed
-    if (isHandlingPercentage || amount === prevAmountRef.current) {
+    // Skip this effect if we're already handling a percentage
+    if (isHandlingPercentage) {
       return;
     }
     
@@ -85,13 +78,8 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     // Calculate the equivalent USDT amount
     const spendAmount = (numAmount * cryptoPrice).toString();
     
-    if (spendAmount !== usdtSpendAmount) {
-      setUsdtSpendAmount(spendAmount);
-    }
-    
-    // Update the ref
-    prevAmountRef.current = amount;
-  }, [amount, cryptoPrice, setUsdtSpendAmount, tradeType, usdtSpendAmount, isHandlingPercentage]);
+    setUsdtSpendAmount(spendAmount);
+  }, [amount, cryptoPrice, setUsdtSpendAmount, tradeType, isHandlingPercentage]);
 
   // Handle percentage selections
   const handlePercentageClick = (percentage: number) => {
@@ -113,13 +101,6 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     // Reset the flag after a delay to allow effects to complete
     setTimeout(() => {
       setIsHandlingPercentage(false);
-      
-      // Update the refs to reflect the new state
-      prevUsdtAmountRef.current = calculatedAmount;
-      if (cryptoPrice > 0) {
-        const cryptoAmount = (parseFloat(calculatedAmount) / cryptoPrice).toString();
-        prevAmountRef.current = cryptoAmount;
-      }
     }, 100);
   };
 
@@ -142,13 +123,6 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     // Reset the flag after a delay to allow effects to complete
     setTimeout(() => {
       setIsHandlingPercentage(false);
-      
-      // Update the refs to reflect the new state
-      prevUsdtAmountRef.current = fullBalance;
-      if (cryptoPrice > 0) {
-        const cryptoAmount = (usdtBalance / cryptoPrice).toString();
-        prevAmountRef.current = cryptoAmount;
-      }
     }, 100);
   };
 
@@ -156,14 +130,12 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setAmount(value);
-    prevAmountRef.current = value;
   };
 
   const handleUsdtSpendChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
     if (setUsdtSpendAmount) {
+      const value = e.target.value;
       setUsdtSpendAmount(value);
-      prevUsdtAmountRef.current = value;
     }
   };
 
