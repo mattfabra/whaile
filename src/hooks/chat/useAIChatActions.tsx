@@ -30,22 +30,41 @@ export const useAIChatActions = (
       content: inputValue,
     };
     
+    // Verifica se é uma saudação simples e já existe uma mensagem de boas-vindas
+    const isGreeting = /^(olá|ola|oi|bom dia|boa tarde|boa noite|hello|hi)/i.test(inputValue.trim());
+    const hasWelcomeMessage = messages.some(msg => 
+      msg.role === "assistant" && 
+      msg.content.includes("Olá! Sou o Alfred, seu assistente na WhAiLe")
+    );
+    
+    // Adiciona a mensagem do usuário ao chat
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
     
     try {
-      // Use Hugging Face service for AI responses
-      const aiResponse = await sendMessageToAI([...messages, userMessage]);
-      const { actionType, params } = parseActionFromResponse(aiResponse);
-      
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: aiResponse }
-      ]);
-      
-      if (actionType) {
-        setPendingAction({ actionType, params });
-        setShowConfirmDialog(true);
+      // Se for uma saudação simples e já tiver mensagem de boas-vindas, use uma resposta padrão
+      if (isGreeting && hasWelcomeMessage) {
+        setMessages((prev) => [
+          ...prev,
+          { 
+            role: "assistant", 
+            content: "Olá novamente! Como posso ajudar você hoje?" 
+          }
+        ]);
+      } else {
+        // Caso contrário, use o serviço de IA
+        const aiResponse = await sendMessageToAI([...messages, userMessage]);
+        const { actionType, params } = parseActionFromResponse(aiResponse);
+        
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: aiResponse }
+        ]);
+        
+        if (actionType) {
+          setPendingAction({ actionType, params });
+          setShowConfirmDialog(true);
+        }
       }
     } catch (error) {
       console.error("Erro ao enviar mensagem:", error);

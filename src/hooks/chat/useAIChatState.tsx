@@ -23,16 +23,16 @@ export const useAIChatState = () => {
     }
   }, [messages]);
 
-  // Initialize with welcome message
+  // Initialize with welcome message only if there are no messages
   useEffect(() => {
-    // Add initial welcome message if there are no messages
+    // Add initial welcome message if there are no messages and not already initialized
     if (messages.length === 0) {
       setMessages([{
         role: "assistant",
         content: "Olá! Sou o Alfred, seu assistente na WhAiLe. Como posso ajudar hoje? Posso executar operações de compra, venda, swap, staking, empréstimos ou fornecer informações sobre o mercado."
       }]);
     }
-  }, [messages.length]);
+  }, []); // Removido messages.length da dependência para executar apenas uma vez
 
   return {
     isOpen,
