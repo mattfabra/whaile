@@ -49,6 +49,21 @@ export const TradingTab: React.FC<TradingTabProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { assets } = useWallet();
   
+  // State for USDT spend amount
+  const [usdtSpendAmount, setUsdtSpendAmount] = useState<string>('');
+  
+  // Get the current price of the selected crypto
+  const selectedCryptoPrice = useMemo(() => {
+    if (!selectedCrypto) return 0;
+    return prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+  }, [selectedCrypto, prices]);
+  
+  // Get user's USDT balance
+  const usdtBalance = useMemo(() => {
+    const usdtAsset = assets.find(asset => asset.symbol.toUpperCase() === "USDT");
+    return usdtAsset ? usdtAsset.amount : 0;
+  }, [assets]);
+  
   // Atualizar a consulta de pesquisa quando a criptomoeda selecionada muda
   useEffect(() => {
     if (selectedCrypto) {
@@ -146,6 +161,12 @@ export const TradingTab: React.FC<TradingTabProps> = ({
         calculatedValue={calculatedValue}
         maxAmount={userAsset?.amount || 0}
         onMaxClick={handleMaxClick}
+        selectedCrypto={selectedCrypto}
+        tradeType="buy"
+        usdtBalance={usdtBalance}
+        usdtSpendAmount={usdtSpendAmount}
+        setUsdtSpendAmount={setUsdtSpendAmount}
+        cryptoPrice={selectedCryptoPrice}
       />
 
       <TradingActions 

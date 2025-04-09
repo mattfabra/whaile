@@ -65,6 +65,24 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const targetDropdownRef = useRef<HTMLDivElement>(null);
   const { assets } = useWallet();
+  
+  // State for USDT spend amount (when source crypto is USDT)
+  const [usdtSpendAmount, setUsdtSpendAmount] = useState<string>('');
+
+  // Determine if we're swapping from USDT
+  const isSwappingFromUsdt = selectedCrypto.toUpperCase() === "USDT";
+  
+  // Get the current price of the selected crypto
+  const selectedCryptoPrice = useMemo(() => {
+    if (!selectedCrypto) return 0;
+    return prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+  }, [selectedCrypto, prices]);
+  
+  // Get user's USDT balance
+  const usdtBalance = useMemo(() => {
+    const usdtAsset = assets.find(asset => asset.symbol.toUpperCase() === "USDT");
+    return usdtAsset ? usdtAsset.amount : 0;
+  }, [assets]);
 
   // Atualizar consultas de pesquisa quando os criptos selecionados mudam
   useEffect(() => {
@@ -231,6 +249,12 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         targetCrypto={targetCrypto}
         maxAmount={userAsset?.amount || 0}
         onMaxClick={handleMaxClick}
+        selectedCrypto={selectedCrypto}
+        tradeType={isSwappingFromUsdt ? "buy" : "swap"}
+        usdtBalance={isSwappingFromUsdt ? usdtBalance : undefined}
+        usdtSpendAmount={isSwappingFromUsdt ? usdtSpendAmount : undefined}
+        setUsdtSpendAmount={isSwappingFromUsdt ? setUsdtSpendAmount : undefined}
+        cryptoPrice={selectedCryptoPrice}
       />
     </div>
   );
