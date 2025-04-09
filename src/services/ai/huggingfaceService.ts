@@ -10,17 +10,20 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       ? messages 
       : [{ role: 'system', content: HF_SYSTEM_PROMPT }, ...messages];
     
-    // Format the prompt for Mistral model which expects a text string, not a messages object
+    // Format the prompt for Mistral model
     let formattedPrompt = "";
     
-    // Add system message but don't include it in the visible conversation
+    // Add system message
     const systemMessage = allMessages.find(msg => msg.role === 'system');
     if (systemMessage) {
       formattedPrompt += `<s>[INST] ${systemMessage.content} [/INST]</s>\n\n`;
     }
     
     // Add the conversation history (excluding system message)
-    for (const msg of allMessages) {
+    const userMessages = allMessages.filter(msg => msg.role !== 'system');
+    for (let i = 0; i < userMessages.length; i++) {
+      const msg = userMessages[i];
+      
       if (msg.role === 'user') {
         formattedPrompt += `<s>[INST] ${msg.content} [/INST]</s>\n\n`;
       } else if (msg.role === 'assistant') {
@@ -28,7 +31,7 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       }
     }
 
-    // Call the Hugging Face Inference API with the proper format
+    // Call the Hugging Face Inference API
     const response = await fetch(`https://api-inference.huggingface.co/models/${HF_MODEL_ID}`, {
       method: 'POST',
       headers: {
@@ -46,7 +49,7 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       })
     });
 
-    // First check if there was an error response
+    // Check for errors
     if (!response.ok) {
       let errorText;
       try {
@@ -54,7 +57,6 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
         console.error('Hugging Face API Error:', errorData);
         errorText = errorData.error || 'Unknown error';
       } catch (e) {
-        // If we can't parse the error as JSON, get it as text
         errorText = await response.text();
         console.error('Hugging Face API Error (text):', errorText);
       }
@@ -64,7 +66,7 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     // Parse the successful response
     const data = await response.json();
     
-    // Extract the generated text and clean up any formatting artifacts
+    // Extract the generated text
     let generatedText = "";
     if (typeof data === 'string') {
       generatedText = data;
@@ -74,15 +76,13 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       generatedText = data[0].generated_text;
     } else {
       console.error('Unexpected response format:', data);
-      return "I'm sorry, I received an unexpected response format. Please try again.";
+      return "Desculpe, recebi um formato de resposta inesperado. Por favor, tente novamente.";
     }
 
-    // Clean up the response by removing any system prompt or formatting artifacts
+    // Clean up the response
     generatedText = generatedText
-      .replace(/<s>\[INST\].*?\[\/INST\]<\/s>/gs, '') // Remove any instruction tags
-      .replace(HF_SYSTEM_PROMPT, '') // Remove system prompt if present
-      .replace(/^System:.*?$/gm, '') // Remove any System: prefixes
-      .replace(/You are an AI Assistant.*?2025\./gs, '') // Remove the beginning of the system prompt
+      .replace(/<s>\[INST\].*?\[\/INST\]<\/s>/gs, '') // Remove instruction tags
+      .replace(/^System:.*?$/gm, '') // Remove System: prefixes
       .replace(/The following actions are supported:.*?REPAY_BORROWING\]/gs, '') // Remove action descriptions
       .replace(/Rules for your behavior:.*?requested/gs, '') // Remove rules section
       .trim();
@@ -92,9 +92,9 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     console.error('Error calling Hugging Face API:', error);
     toast({
       title: "AI Error",
-      description: "Failed to connect to AI service. Please try again.",
+      description: "Falha ao conectar ao serviço de IA. Por favor, tente novamente.",
       variant: "destructive"
     });
-    return "I'm having trouble connecting to my AI services right now. Please try again in a moment.";
+    throw error;
   }
 }

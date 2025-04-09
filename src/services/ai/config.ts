@@ -1,6 +1,6 @@
 
-// API key for OpenAI (in a real production app, this should be stored securely on the server)
-export const API_KEY = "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";
+// System prompt for AI assistant (maintained for compatibility)
+export const API_KEY = ""; // Empty since we're not using OpenAI
 
 export const SYSTEM_PROMPT = `
 Você é o Alfred AI, assistente virtual dentro da minha corretora cripto descentralizada (DEX). Sua função é ajudar o usuário a realizar qualquer operação que a plataforma permita, em linguagem natural. Exemplos:

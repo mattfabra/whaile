@@ -34,6 +34,7 @@ export const useAIChatActions = (
     setIsLoading(true);
     
     try {
+      // Use Hugging Face service for AI responses
       const aiResponse = await sendMessageToAI([...messages, userMessage]);
       const { actionType, params } = parseActionFromResponse(aiResponse);
       
@@ -47,10 +48,10 @@ export const useAIChatActions = (
         setShowConfirmDialog(true);
       }
     } catch (error) {
-      console.error("Error sending message:", error);
+      console.error("Erro ao enviar mensagem:", error);
       toast({
-        title: "Error",
-        description: "There was a problem processing your request. Please try again.",
+        title: "Erro",
+        description: "Houve um problema ao processar sua solicitação. Por favor, tente novamente.",
         variant: "destructive"
       });
       
@@ -58,7 +59,7 @@ export const useAIChatActions = (
         ...prev,
         {
           role: "assistant",
-          content: "Sorry, I encountered an error. Please try again.",
+          content: "Desculpe, encontrei um erro. Por favor, tente novamente.",
         },
       ]);
     } finally {
