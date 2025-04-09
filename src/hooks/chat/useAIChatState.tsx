@@ -25,9 +25,14 @@ export const useAIChatState = () => {
 
   // Initialize with welcome message
   useEffect(() => {
-    // Add initial welcome message
-    console.log("AI Chat initialized");
-  }, []);
+    // Add initial welcome message if there are no messages
+    if (messages.length === 0) {
+      setMessages([{
+        role: "assistant",
+        content: "Olá! Sou o Alfred, seu assistente na WhAiLe. Como posso ajudar hoje? Posso executar operações de compra, venda, swap, staking, empréstimos ou fornecer informações sobre o mercado."
+      }]);
+    }
+  }, [messages.length]);
 
   return {
     isOpen,

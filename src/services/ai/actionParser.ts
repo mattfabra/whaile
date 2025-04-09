@@ -38,6 +38,8 @@ function validateActionParams(actionType: string, params: Record<string, string>
       return !!params.symbol && (!!params.amount || !!params.usingAmount);
     case "SELL":
       return !!params.symbol && !!params.amount;
+    case "SWAP":
+      return !!params.fromSymbol && !!params.fromAmount && !!params.toSymbol;
     case "STAKE":
       return !!params.symbol && !!params.amount;
     case "LEND":
@@ -45,11 +47,13 @@ function validateActionParams(actionType: string, params: Record<string, string>
     case "BORROW":
       return !!params.symbol && !!params.amount && !!params.collateralSymbol && !!params.collateralAmount;
     case "WITHDRAW_STAKE":
-      return !!params.id && !!params.amount;  // Changed to use id instead of symbol
+      return !!params.symbol && !!params.amount;
     case "WITHDRAW_LENDING":
       return !!params.symbol && !!params.amount;
     case "REPAY_BORROWING":
       return !!params.symbol && !!params.amount;
+    case "TRANSFER":
+      return !!params.symbol && !!params.amount && !!params.toAddress && !!params.network;
     default:
       return false;
   }
