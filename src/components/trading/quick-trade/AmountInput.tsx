@@ -37,27 +37,22 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   // Track if we're currently handling a percentage button click
   const [isHandlingPercentage, setIsHandlingPercentage] = useState(false);
   
-  // Calculate crypto amount from USDT value, but only when not directly editing
+  // Calculate crypto amount from USDT value when usdtSpendAmount changes
   useEffect(() => {
     if (tradeType === "buy" && setAmount && cryptoPrice > 0 && usdtSpendAmount && !isNaN(parseFloat(usdtSpendAmount))) {
-      // Only update if we're handling a percentage click or the amounts don't match
-      if (isHandlingPercentage) {
-        const spendAmount = parseFloat(usdtSpendAmount);
-        const cryptoAmount = (spendAmount / cryptoPrice).toString();
-        
-        if (!isNaN(parseFloat(cryptoAmount))) {
-          setAmount(cryptoAmount);
-        }
-        
-        // Reset the handling flag after processing
-        setIsHandlingPercentage(false);
+      // Only update if the USDT spend amount has actually changed
+      const spendAmount = parseFloat(usdtSpendAmount);
+      const cryptoAmount = (spendAmount / cryptoPrice).toString();
+      
+      if (!isNaN(parseFloat(cryptoAmount))) {
+        setAmount(cryptoAmount);
       }
     }
-  }, [usdtSpendAmount, cryptoPrice, setAmount, tradeType, isHandlingPercentage]);
+  }, [usdtSpendAmount, cryptoPrice, setAmount, tradeType]);
   
-  // Calculate USDT amount from crypto value, but only when not directly editing
+  // Calculate USDT amount from crypto value, but only when crypto amount changes directly
   useEffect(() => {
-    if (tradeType === "buy" && setUsdtSpendAmount && cryptoPrice && amount && !isNaN(parseFloat(amount)) && !isHandlingPercentage) {
+    if (tradeType === "buy" && setUsdtSpendAmount && cryptoPrice > 0 && amount && !isNaN(parseFloat(amount)) && !isHandlingPercentage) {
       const numAmount = parseFloat(amount);
       const spendAmount = (numAmount * cryptoPrice).toString();
       
@@ -74,9 +69,14 @@ export const AmountInput: React.FC<AmountInputProps> = ({
       // Set handling flag before updating value
       setIsHandlingPercentage(true);
       
-      // Calculate without formatting
+      // Calculate amount
       const amount = (usdtBalance * (percentage / 100)).toString();
       setUsdtSpendAmount(amount);
+      
+      // Reset the flag after a short delay to allow the effect to complete
+      setTimeout(() => {
+        setIsHandlingPercentage(false);
+      }, 50);
     }
   };
 
@@ -85,8 +85,13 @@ export const AmountInput: React.FC<AmountInputProps> = ({
       // Set handling flag before updating value
       setIsHandlingPercentage(true);
       
-      // Set without formatting
+      // Set full balance
       setUsdtSpendAmount(usdtBalance.toString());
+      
+      // Reset the flag after a short delay
+      setTimeout(() => {
+        setIsHandlingPercentage(false);
+      }, 50);
     }
   };
 
