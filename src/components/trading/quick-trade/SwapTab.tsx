@@ -5,9 +5,10 @@ import { CryptoDisplay } from "./CryptoDisplay";
 import { AmountInput } from "./AmountInput";
 import { SwapAction } from "./SwapAction";
 import { CryptoPrice } from "@/services/crypto/types";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useWallet } from "@/contexts/WalletContext";
+import { Card } from "@/components/ui/card";
 
 interface SwapTabProps {
   searchQuery: string;
@@ -68,6 +69,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   
   // State for USDT spend amount (when source crypto is USDT)
   const [usdtSpendAmount, setUsdtSpendAmount] = useState<string>('');
+  const [slippage, setSlippage] = useState<number>(1.0); // Default 1% slippage
 
   // Determine if we're swapping from USDT
   const isSwappingFromUsdt = selectedCrypto.toUpperCase() === "USDT";
@@ -78,13 +80,19 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     return prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   }, [selectedCrypto, prices]);
   
+  // Get the current price of the target crypto
+  const targetCryptoPrice = useMemo(() => {
+    if (!targetCrypto) return 0;
+    return prices.find(c => c.symbol === targetCrypto)?.price || 0;
+  }, [targetCrypto, prices]);
+  
   // Get user's USDT balance
   const usdtBalance = useMemo(() => {
     const usdtAsset = assets.find(asset => asset.symbol.toUpperCase() === "USDT");
     return usdtAsset ? usdtAsset.amount : 0;
   }, [assets]);
 
-  // Atualizar consultas de pesquisa quando os criptos selecionados mudam
+  // Update search queries when selected cryptos change
   useEffect(() => {
     if (selectedCrypto) {
       setSearchQuery(selectedCrypto);
@@ -120,15 +128,15 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     setShowTargetDropdown(false);
   };
 
-  // Manipuladores para permitir a alteração das criptomoedas selecionadas
+  // Handlers for changing the selected cryptocurrencies
   const handleChangeCrypto = () => {
-    // Limpar a consulta de pesquisa para mostrar todas as opções
+    // Clear the search query to show all options
     setSearchQuery("");
     setShowDropdown(true);
   };
 
   const handleChangeTargetCrypto = () => {
-    // Limpar a consulta de pesquisa para mostrar todas as opções
+    // Clear the search query to show all options
     setTargetSearchQuery("");
     setShowTargetDropdown(true);
   };
@@ -159,8 +167,50 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     const numAmount = parseFloat(amount);
     const value = numAmount * sourcePrice / targetPrice;
     
+    // Format with more precision for crypto amounts
     return value > 0 ? value.toFixed(6) : null;
   }, [selectedCrypto, targetCrypto, amount, prices]);
+
+  // Calculate swap fee and slippage
+  const swapDetails = useMemo(() => {
+    if (!selectedCrypto || !targetCrypto || !amount || !estimatedTargetAmount) {
+      return { fee: 0, slippageAmount: 0, netAmount: 0 };
+    }
+    
+    const numAmount = parseFloat(amount);
+    const estimatedAmount = parseFloat(estimatedTargetAmount);
+    
+    if (isNaN(numAmount) || isNaN(estimatedAmount)) {
+      return { fee: 0, slippageAmount: 0, netAmount: 0 };
+    }
+    
+    // Calculate fee (0.5% swap fee as an example)
+    const fee = 0.005 * estimatedAmount;
+    
+    // Calculate slippage
+    const slippageAmount = (slippage / 100) * estimatedAmount;
+    
+    // Calculate net amount
+    const netAmount = estimatedAmount - fee - slippageAmount;
+    
+    return {
+      fee: fee,
+      slippageAmount: slippageAmount,
+      netAmount: netAmount
+    };
+  }, [selectedCrypto, targetCrypto, amount, estimatedTargetAmount, slippage]);
+
+  // Check if user has sufficient balance
+  const hasSufficientBalance = useMemo(() => {
+    if (!selectedCrypto || !amount) return false;
+    
+    const numAmount = parseFloat(amount);
+    if (isNaN(numAmount) || numAmount <= 0) return false;
+    
+    if (!userAsset) return false;
+    
+    return userAsset.amount >= numAmount;
+  }, [selectedCrypto, amount, userAsset]);
 
   return (
     <div className="space-y-4">
@@ -181,30 +231,141 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         )}
       </div>
       
-      {showDropdown ? (
-        <CryptoDropdown
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          showDropdown={showDropdown}
-          setShowDropdown={setShowDropdown}
-          dropdownRef={dropdownRef}
-          isLoading={isLoading}
-          filteredCryptos={filteredCryptos}
-          onSelectCrypto={handleSelectCrypto}
-          placeholder="From (Token)"
-          lastUpdate={lastUpdate}
-        />
-      ) : (
-        <CryptoDisplay 
-          selectedCrypto={selectedCrypto}
-          getCryptoName={getCryptoName}
-          prices={prices}
-          placeholderText="Select from token"
-          onChangeClick={handleChangeCrypto}
-          lastUpdate={lastUpdate}
-        />
-      )}
-
+      <div className="space-y-3 p-2 rounded-md">
+        {/* From Token Section */}
+        <div className="space-y-2">
+          <div className="text-sm font-medium">From:</div>
+          {showDropdown ? (
+            <CryptoDropdown
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              showDropdown={showDropdown}
+              setShowDropdown={setShowDropdown}
+              dropdownRef={dropdownRef}
+              isLoading={isLoading}
+              filteredCryptos={filteredCryptos}
+              onSelectCrypto={handleSelectCrypto}
+              placeholder="Select from token"
+              lastUpdate={lastUpdate}
+            />
+          ) : (
+            <CryptoDisplay 
+              selectedCrypto={selectedCrypto}
+              getCryptoName={getCryptoName}
+              prices={prices}
+              placeholderText="Select from token"
+              onChangeClick={handleChangeCrypto}
+              lastUpdate={lastUpdate}
+            />
+          )}
+        </div>
+        
+        {/* Amount Input Section */}
+        {selectedCrypto && (
+          <AmountInput 
+            amount={amount}
+            setAmount={setAmount}
+            calculatedValue={calculatedValue}
+            maxAmount={userAsset?.amount || 0}
+            onMaxClick={handleMaxClick}
+            selectedCrypto={selectedCrypto}
+            tradeType={isSwappingFromUsdt ? "buy" : "swap"}
+            usdtBalance={isSwappingFromUsdt ? usdtBalance : undefined}
+            usdtSpendAmount={isSwappingFromUsdt ? usdtSpendAmount : undefined}
+            setUsdtSpendAmount={isSwappingFromUsdt ? setUsdtSpendAmount : undefined}
+            cryptoPrice={selectedCryptoPrice}
+          />
+        )}
+        
+        {/* Swap Direction Button */}
+        <div className="flex justify-center my-2">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={handleSwapDirection}
+            className="rounded-full h-10 w-10 border-dashed border-2"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M7 10v12" />
+              <path d="M15 4.5v19.5" />
+              <path d="m17 7-2-2.5-2 2.5" />
+              <path d="m9 17-2 2.5-2-2.5" />
+            </svg>
+          </Button>
+        </div>
+        
+        {/* To Token Section */}
+        <div className="space-y-2">
+          <div className="text-sm font-medium">To:</div>
+          {showTargetDropdown ? (
+            <CryptoDropdown
+              searchQuery={targetSearchQuery}
+              setSearchQuery={setTargetSearchQuery}
+              showDropdown={showTargetDropdown}
+              setShowDropdown={setShowTargetDropdown}
+              dropdownRef={targetDropdownRef}
+              isLoading={isLoading}
+              filteredCryptos={filteredTargetCryptos}
+              onSelectCrypto={handleSelectTargetCrypto}
+              placeholder="Select to token"
+              lastUpdate={lastUpdate}
+            />
+          ) : (
+            <CryptoDisplay 
+              selectedCrypto={targetCrypto}
+              getCryptoName={getCryptoName}
+              prices={prices}
+              placeholderText="Select to token"
+              onChangeClick={handleChangeTargetCrypto}
+              lastUpdate={lastUpdate}
+            />
+          )}
+        </div>
+        
+        {/* Estimated Amount to Receive */}
+        {selectedCrypto && targetCrypto && estimatedTargetAmount && (
+          <div className="text-sm bg-muted/20 p-3 rounded-md">
+            <div className="text-muted-foreground">Valor estimado a receber:</div>
+            <div className="font-medium text-foreground text-lg mt-1">
+              {estimatedTargetAmount} {targetCrypto}
+            </div>
+          </div>
+        )}
+        
+        {/* Swap Preview Card */}
+        {selectedCrypto && targetCrypto && amount && estimatedTargetAmount && (
+          <Card className="p-3 mt-4 bg-muted/10">
+            <h3 className="text-sm font-semibold mb-2">Swap Preview</h3>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Taxa de Swap (0.5%):</span>
+                <span>{swapDetails.fee.toFixed(6)} {targetCrypto}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Slippage ({slippage}%):</span>
+                <span>{swapDetails.slippageAmount.toFixed(6)} {targetCrypto}</span>
+              </div>
+              <div className="flex justify-between font-medium">
+                <span>Valor líquido após taxas:</span>
+                <span>{swapDetails.netAmount.toFixed(6)} {targetCrypto}</span>
+              </div>
+              <div className="pt-2 text-xs border-t border-border mt-2">
+                Você está trocando {amount} {selectedCrypto} por aproximadamente {swapDetails.netAmount.toFixed(6)} {targetCrypto}
+              </div>
+            </div>
+          </Card>
+        )}
+        
+        {/* Error message if insufficient balance */}
+        {!hasSufficientBalance && amount && selectedCrypto && (
+          <div className="text-destructive text-sm flex items-center gap-2 mt-2">
+            <AlertCircle className="h-4 w-4" />
+            <span>Saldo insuficiente de {selectedCrypto}</span>
+          </div>
+        )}
+      </div>
+      
+      {/* Swap Action Button */}
       <SwapAction 
         selectedCrypto={selectedCrypto}
         targetCrypto={targetCrypto}
@@ -214,46 +375,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           setShowConfirm(true);
         }}
         handleSwapDirection={handleSwapDirection}
-      />
-
-      {showTargetDropdown ? (
-        <CryptoDropdown
-          searchQuery={targetSearchQuery}
-          setSearchQuery={setTargetSearchQuery}
-          showDropdown={showTargetDropdown}
-          setShowDropdown={setShowTargetDropdown}
-          dropdownRef={targetDropdownRef}
-          isLoading={isLoading}
-          filteredCryptos={filteredTargetCryptos}
-          onSelectCrypto={handleSelectTargetCrypto}
-          placeholder="To (Token)"
-          lastUpdate={lastUpdate}
-        />
-      ) : (
-        <CryptoDisplay 
-          selectedCrypto={targetCrypto}
-          getCryptoName={getCryptoName}
-          prices={prices}
-          placeholderText="Select to token"
-          onChangeClick={handleChangeTargetCrypto}
-          lastUpdate={lastUpdate}
-        />
-      )}
-
-      <AmountInput 
-        amount={amount}
-        setAmount={setAmount}
-        calculatedValue={calculatedValue}
-        estimatedTargetAmount={estimatedTargetAmount}
-        targetCrypto={targetCrypto}
-        maxAmount={userAsset?.amount || 0}
-        onMaxClick={handleMaxClick}
-        selectedCrypto={selectedCrypto}
-        tradeType={isSwappingFromUsdt ? "buy" : "swap"}
-        usdtBalance={isSwappingFromUsdt ? usdtBalance : undefined}
-        usdtSpendAmount={isSwappingFromUsdt ? usdtSpendAmount : undefined}
-        setUsdtSpendAmount={isSwappingFromUsdt ? setUsdtSpendAmount : undefined}
-        cryptoPrice={selectedCryptoPrice}
+        disabled={!hasSufficientBalance || !amount || !selectedCrypto || !targetCrypto}
       />
     </div>
   );

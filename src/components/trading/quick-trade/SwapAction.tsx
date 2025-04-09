@@ -1,7 +1,6 @@
 
 import { Button } from "@/components/ui/button";
 import { ArrowDownUp } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
 
 interface SwapActionProps {
   selectedCrypto: string;
@@ -9,48 +8,44 @@ interface SwapActionProps {
   amount: string;
   handleSwap: () => void;
   handleSwapDirection: () => void;
+  disabled?: boolean;
 }
 
-export const SwapAction: React.FC<SwapActionProps> = ({
+export const SwapAction = ({
   selectedCrypto,
   targetCrypto,
   amount,
   handleSwap,
-  handleSwapDirection
-}) => {
-  const { toast } = useToast();
-
-  const handleAction = () => {
-    if (!selectedCrypto || !targetCrypto || !amount) {
-      toast({
-        title: "Error",
-        description: "Please select tokens and enter an amount",
-        variant: "destructive",
-      });
-      return;
+  handleSwapDirection,
+  disabled = false
+}: SwapActionProps) => {
+  const isSwapDisabled = !selectedCrypto || !targetCrypto || !amount || parseFloat(amount) <= 0 || disabled;
+  
+  const getSwapButtonText = () => {
+    if (!selectedCrypto || !targetCrypto) {
+      return "Selecione as moedas";
     }
-    handleSwap();
+    
+    if (!amount || parseFloat(amount) <= 0) {
+      return "Insira uma quantidade";
+    }
+    
+    if (disabled) {
+      return "Saldo insuficiente";
+    }
+    
+    return `Swap ${selectedCrypto} para ${targetCrypto}`;
   };
-
+  
   return (
-    <>
-      <div className="flex justify-center">
-        <Button 
-          variant="outline" 
-          size="icon" 
-          className="rounded-full h-10 w-10 bg-blue-100 hover:bg-blue-200 border-blue-300 transition-all transform hover:scale-110"
-          onClick={handleSwapDirection}
-        >
-          <ArrowDownUp className="h-5 w-5 text-blue-600" />
-        </Button>
-      </div>
-      
-      <Button 
-        className="w-full mt-4"
-        onClick={handleAction}
+    <div className="mt-4">
+      <Button
+        onClick={handleSwap}
+        disabled={isSwapDisabled}
+        className="w-full py-6 text-base font-medium"
       >
-        Swap Tokens
+        {getSwapButtonText()}
       </Button>
-    </>
+    </div>
   );
 };
