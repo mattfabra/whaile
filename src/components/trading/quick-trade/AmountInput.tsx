@@ -34,27 +34,31 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   setUsdtSpendAmount,
   cryptoPrice = 0
 }) => {
-  // Calculate spend amount when crypto amount changes
+  // Usar um useEffect para calcular o valor equivalente apenas quando o crypto amount mudar
+  // mas não automaticamente durante a digitação
   useEffect(() => {
-    if (tradeType === "buy" && setUsdtSpendAmount && cryptoPrice && amount) {
+    if (tradeType === "buy" && setUsdtSpendAmount && cryptoPrice && amount && !isNaN(parseFloat(amount))) {
       const numAmount = parseFloat(amount);
-      if (!isNaN(numAmount)) {
-        const spendAmount = (numAmount * cryptoPrice).toFixed(2);
+      const spendAmount = (numAmount * cryptoPrice).toFixed(2);
+      // Só atualizar o valor se for diferente, para evitar loop
+      if (usdtSpendAmount !== spendAmount) {
         setUsdtSpendAmount(spendAmount);
       }
     }
-  }, [amount, cryptoPrice, setUsdtSpendAmount, tradeType]);
+  }, [amount, cryptoPrice, setUsdtSpendAmount, tradeType, usdtSpendAmount]);
 
-  // Calculate crypto amount when spend amount changes
+  // Usar um useEffect semelhante para calcular o crypto amount quando o spend amount mudar
+  // mas não durante a digitação
   useEffect(() => {
-    if (tradeType === "buy" && setUsdtSpendAmount && cryptoPrice && usdtSpendAmount) {
+    if (tradeType === "buy" && setAmount && cryptoPrice > 0 && usdtSpendAmount && !isNaN(parseFloat(usdtSpendAmount))) {
       const spendAmount = parseFloat(usdtSpendAmount);
-      if (!isNaN(spendAmount) && cryptoPrice > 0) {
-        const cryptoAmount = (spendAmount / cryptoPrice).toString();
+      const cryptoAmount = (spendAmount / cryptoPrice).toString();
+      // Só atualizar o valor se for diferente, para evitar loop
+      if (amount !== cryptoAmount && !isNaN(parseFloat(cryptoAmount))) {
         setAmount(cryptoAmount);
       }
     }
-  }, [usdtSpendAmount, cryptoPrice, setAmount, tradeType, setUsdtSpendAmount]);
+  }, [usdtSpendAmount, cryptoPrice, setAmount, tradeType, amount]);
 
   // Handle percentage selections
   const handlePercentageClick = (percentage: number) => {
@@ -70,16 +74,39 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     }
   };
 
+  // Funções para lidar com mudanças de input diretamente
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Permitir apenas números e pontos decimais, sem formatação automática
+    const value = e.target.value;
+    
+    // Verificar se o valor é um número válido ou string vazia
+    if (value === '' || !isNaN(Number(value))) {
+      setAmount(value);
+    }
+  };
+
+  const handleUsdtSpendChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Permitir apenas números e pontos decimais, sem formatação automática
+    const value = e.target.value;
+    
+    // Verificar se o valor é um número válido ou string vazia
+    if (value === '' || !isNaN(Number(value))) {
+      if (setUsdtSpendAmount) {
+        setUsdtSpendAmount(value);
+      }
+    }
+  };
+
   return (
     <div className="space-y-3">
-      {/* Original crypto amount input */}
+      {/* Input de quantidade de criptomoeda */}
       <div className="flex items-center gap-2">
         <Input 
-          type="number" 
+          type="text" 
           placeholder="Amount" 
           className="flex-1"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={handleAmountChange}
         />
         
         {maxAmount !== undefined && maxAmount > 0 && onMaxClick && tradeType !== "buy" && (
@@ -95,7 +122,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         )}
       </div>
       
-      {/* USDT spend amount input for buy operations */}
+      {/* Input de valor em USDT para operações de compra */}
       {tradeType === "buy" && setUsdtSpendAmount && (
         <div className="space-y-2 bg-muted/30 p-3 rounded-md">
           <div className="text-sm text-muted-foreground mb-2">
@@ -107,11 +134,11 @@ export const AmountInput: React.FC<AmountInputProps> = ({
           
           <div className="flex items-center gap-2">
             <Input 
-              type="number" 
+              type="text" 
               placeholder="Valor em USDT" 
               className="flex-1"
               value={usdtSpendAmount}
-              onChange={(e) => setUsdtSpendAmount(e.target.value)}
+              onChange={handleUsdtSpendChange}
             />
             
             <Button 
@@ -166,6 +193,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         </div>
       )}
       
+      {/* Exibição de valores estimados */}
       {calculatedValue && (
         <div className="text-sm text-muted-foreground bg-muted/30 p-2 rounded-md flex justify-between">
           <span>Valor estimado:</span>
@@ -182,3 +210,4 @@ export const AmountInput: React.FC<AmountInputProps> = ({
     </div>
   );
 };
+

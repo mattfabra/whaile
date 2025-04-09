@@ -49,16 +49,16 @@ export const TradingTab: React.FC<TradingTabProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { assets } = useWallet();
   
-  // State for USDT spend amount
+  // State para o valor em USDT que o usuário deseja gastar
   const [usdtSpendAmount, setUsdtSpendAmount] = useState<string>('');
   
-  // Get the current price of the selected crypto
+  // Obter o preço atual da criptomoeda selecionada
   const selectedCryptoPrice = useMemo(() => {
     if (!selectedCrypto) return 0;
     return prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   }, [selectedCrypto, prices]);
   
-  // Get user's USDT balance
+  // Obter o saldo de USDT do usuário
   const usdtBalance = useMemo(() => {
     const usdtAsset = assets.find(asset => asset.symbol.toUpperCase() === "USDT");
     return usdtAsset ? usdtAsset.amount : 0;
@@ -76,20 +76,20 @@ export const TradingTab: React.FC<TradingTabProps> = ({
     setShowDropdown(false);
   };
   
-  // Get user's balance of the selected crypto
+  // Obter o saldo da criptomoeda selecionada do usuário
   const userAsset = useMemo(() => {
     if (!selectedCrypto) return null;
     return assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase());
   }, [selectedCrypto, assets]);
   
-  // Handle Max button click
+  // Lidar com o clique no botão Max
   const handleMaxClick = () => {
     if (userAsset && userAsset.amount > 0) {
-      // Format to 8 decimal places if needed
       setAmount(userAsset.amount.toString());
     }
   };
   
+  // Calcular o valor estimado com base no preço atual
   const calculatedValue = useMemo(() => {
     if (!selectedCrypto || !amount || isNaN(parseFloat(amount))) return null;
     

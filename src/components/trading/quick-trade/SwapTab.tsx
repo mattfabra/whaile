@@ -106,7 +106,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   // Handle Max button click
   const handleMaxClick = () => {
     if (userAsset && userAsset.amount > 0) {
-      // Format to 8 decimal places if needed
       setAmount(userAsset.amount.toString());
     }
   };
