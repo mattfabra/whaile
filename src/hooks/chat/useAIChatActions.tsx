@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { ChatMessage } from "@/services/ai";
+import { ChatMessage, ChatRole } from "@/services/ai";
 import { useToast } from "@/hooks/use-toast";
 import { sendMessageToAI } from "@/services/ai";
 
@@ -62,8 +62,8 @@ export const useAIChatActions = (
 
           // Limpar a tag de ação da resposta
           const cleanResponse = response.replace(/\[ACTION:[^\]]+\].*?($|\[ACTION:)/, '').trim();
-          const assistantMessage = { 
-            role: "assistant", 
+          const assistantMessage: ChatMessage = { 
+            role: "assistant" as ChatRole, 
             content: cleanResponse || response 
           };
           
