@@ -1,3 +1,4 @@
+
 import { ChatMessage } from "./types";
 import { HF_API_KEY, HF_MODEL_ID, HF_SYSTEM_PROMPT } from "./huggingface-config";
 
@@ -36,7 +37,12 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     const isConfirmationResponse = /Confirma esta ação\?/.test(lastAssistantMessage);
     const isUserConfirming = /\b(sim|confirmo|confirmar|confirma|pode|confirmado|claro|ok|yes)\b/i.test(lastUserMessage);
     
-    // If user is confirming and the previous message was asking for confirmation, return action with parameters
+    // Log para debug
+    console.log("isConfirmationResponse:", isConfirmationResponse);
+    console.log("isUserConfirming:", isUserConfirming);
+    console.log("actionMatch:", actionMatch);
+    
+    // Se o usuário está confirmando e a mensagem anterior pedia confirmação, retornar ação com parâmetros
     if (isConfirmationResponse && isUserConfirming && actionMatch) {
       console.log("User confirmed action, returning action tag:", actionMatch[0]);
       return `Processando sua solicitação...\n\n${actionMatch[0]}`;

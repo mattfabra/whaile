@@ -36,6 +36,9 @@ export const useAIChatActions = (
       const allMessages = [...messages, userMessage];
       const response = await sendMessageToAI(allMessages);
       
+      // Log para debug
+      console.log("Resposta da API:", response);
+      
       // Analisar resposta para verificar se contém uma ação
       if (response.includes("[ACTION:")) {
         // Extrair informações da ação
@@ -54,7 +57,7 @@ export const useAIChatActions = (
             }
           });
           
-          // Configurar ação pendente e mostrar diálogo de confirmação
+          // Configurar ação pendente
           setPendingAction({
             actionType,
             params
@@ -70,10 +73,9 @@ export const useAIChatActions = (
           // Adicionar a mensagem do assistente ao chat
           setMessages((prev) => [...prev, assistantMessage]);
           
-          // Se a resposta inclui "Processando sua solicitação...", então o usuário já confirmou 
-          // e podemos mostrar o diálogo de confirmação
-          if (cleanResponse.includes("Processando sua solicitação...")) {
-            console.log("User confirmed, showing action dialog");
+          // Se a resposta inclui "Processando sua solicitação...", então mostrar o diálogo de confirmação
+          if (cleanResponse.includes("Processando sua solicitação")) {
+            console.log("Mostrando diálogo de confirmação para a ação:", actionType);
             setShowConfirmDialog(true);
           }
         } else {
