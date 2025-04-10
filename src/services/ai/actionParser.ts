@@ -37,7 +37,7 @@ function validateActionParams(actionType: string, params: Record<string, string>
     case "BUY":
       return !!params.symbol && (!!params.amount || !!params.usingAmount);
     case "SELL":
-      return !!params.symbol && !!params.amount;
+      return !!params.symbol && (!!params.amount || params.amount === 'all');
     case "SWAP":
       return !!params.fromSymbol && !!params.fromAmount && !!params.toSymbol;
     case "STAKE":
@@ -54,6 +54,14 @@ function validateActionParams(actionType: string, params: Record<string, string>
       return !!params.symbol && !!params.amount;
     case "TRANSFER":
       return !!params.symbol && !!params.amount && !!params.toAddress && !!params.network;
+    case "SHOW_PORTFOLIO":
+      return true; // No parameters needed
+    case "CHECK_BALANCE":
+      return !!params.symbol;
+    case "ACTIVATE_INSURANCE":
+      return !!params.type;
+    case "POST_COMMUNITY":
+      return !!params.content;
     default:
       return false;
   }
