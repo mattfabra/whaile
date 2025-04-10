@@ -26,6 +26,11 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     // Mock implementation - in production this would call the Hugging Face API
     // We're using a pattern matching approach for demonstration
     
+    // Check for educational questions first
+    if (isEducationalQuestion(lastUserMessage)) {
+      return handleEducationalQuestion(lastUserMessage);
+    }
+    
     // Detect command type and generate appropriate response
     if (isGreeting(lastUserMessage)) {
       return "Olá! Sou o Alfred, seu assistente na plataforma. Como posso ajudar hoje?";
@@ -186,6 +191,58 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     console.error("Error in Hugging Face service:", error);
     throw error;
   }
+}
+
+// Function to determine if the message is an educational question
+function isEducationalQuestion(message: string): boolean {
+  const questionPatterns = [
+    /o que é|como funciona|que tipo|qual o risco|explique|me explique|qual a diferença|pra que serve|para que serve/i,
+    /staking|stake|lending|empréstimo|seguro|comunidade|portfólio|carteira|token|moeda|crypto|cripto|blockchain|defi/i
+  ];
+  
+  // Message must contain a question-type phrase AND a crypto-related term
+  return questionPatterns[0].test(message) && questionPatterns[1].test(message);
+}
+
+// Function to handle educational questions
+function handleEducationalQuestion(message: string): string {
+  // Staking related questions
+  if (/o que é|como funciona|explique|me explique/.test(message) && /staking|stake/.test(message)) {
+    return "Staking é quando você bloqueia seus tokens por um período e recebe recompensas por isso. É como um depósito a prazo do mundo cripto. Deseja fazer staking agora?";
+  }
+  
+  // Lending/borrowing related questions
+  if (/o que é|como funciona|explique|me explique/.test(message) && /lending|emprestar|empréstimo/.test(message)) {
+    return "Lending (empréstimo) permite emprestar seus tokens e receber juros, ou tomar empréstimos usando seus tokens como garantia. Deseja emprestar ou tomar emprestado agora?";
+  }
+  
+  // Insurance related questions
+  if (/como funciona|qual o risco|explique|me explique/.test(message) && /seguro/.test(message)) {
+    return "Os seguros P2P protegem contra riscos específicos como cancelamento de voo ou perda de bagagem, usando smart contracts para automatizar o processo. Deseja ativar um seguro agora?";
+  }
+  
+  // Community related questions
+  if (/como funciona|explique|me explique/.test(message) && /comunidade|social|post/.test(message)) {
+    return "A aba comunidade é um espaço social onde você pode compartilhar insights, seguir outros usuários e ganhar pontos por participação. Deseja acessar a comunidade agora?";
+  }
+  
+  // Portfolio related questions
+  if (/como funciona|explique|me explique/.test(message) && /portfólio|carteira|saldo/.test(message)) {
+    return "Seu portfólio mostra todos os seus ativos, distribuição, rendimentos de staking e empréstimos em tempo real. Deseja visualizar seu portfólio agora?";
+  }
+  
+  // Blockchain/crypto basics
+  if (/o que é|como funciona|explique|me explique/.test(message) && /blockchain|cripto|crypto|token|moeda|bitcoin|ethereum/.test(message)) {
+    return "Blockchain é uma tecnologia de registro distribuído que permite transações seguras e transparentes sem intermediários. Criptomoedas são ativos digitais que funcionam nessas redes. Deseja comprar alguma criptomoeda agora?";
+  }
+  
+  // DeFi related questions
+  if (/o que é|como funciona|explique|me explique/.test(message) && /defi|finanças descentralizadas|yield|apy/.test(message)) {
+    return "DeFi (Finanças Descentralizadas) são serviços financeiros que funcionam em blockchain sem intermediários, permitindo empréstimos, staking e trocas de forma transparente. Deseja explorar opções de DeFi agora?";
+  }
+  
+  // Fallback for other educational questions
+  return "Essa é uma excelente pergunta sobre o mundo cripto. Posso ajudar com informações específicas ou executar operações na plataforma. Deseja fazer alguma operação relacionada a isso agora?";
 }
 
 // Helper functions
