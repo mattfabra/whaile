@@ -28,6 +28,9 @@ export function parseActionFromResponse(response: string): ActionParams {
     return { actionType: null, params: {} };
   }
   
+  // Add equivalentValue based on action type
+  enrichActionParams(actionType, params);
+  
   return { actionType, params };
 }
 
@@ -64,6 +67,85 @@ function validateActionParams(actionType: string, params: Record<string, string>
       return !!params.content;
     default:
       return false;
+  }
+}
+
+// Function to enrich action params with additional data
+function enrichActionParams(actionType: string, params: Record<string, string>): void {
+  // Mock price data for demonstration - in production this would come from a price service
+  const mockPrices: Record<string, number> = {
+    'BTC': 68000,
+    'ETH': 3500,
+    'SOL': 150,
+    'AVAX': 35,
+    'ADA': 0.5,
+    'MATIC': 0.8,
+    'USDT': 1,
+    'DAI': 1
+  };
+
+  // Calculate equivalent value based on action type
+  switch (actionType) {
+    case "BUY":
+      if (params.symbol && params.amount) {
+        const tokenPrice = mockPrices[params.symbol] || 0;
+        params.equivalentValue = (parseFloat(params.amount) * tokenPrice).toString();
+        params.paymentCurrency = params.usingSymbol || 'USDT';
+      } else if (params.symbol && params.usingAmount && params.usingSymbol) {
+        const tokenPrice = mockPrices[params.symbol] || 0;
+        const paymentPrice = mockPrices[params.usingSymbol] || 0;
+        if (tokenPrice > 0) {
+          const amount = (parseFloat(params.usingAmount) * paymentPrice / tokenPrice).toString();
+          params.amount = amount;
+          params.equivalentValue = params.usingAmount;
+          params.paymentCurrency = params.usingSymbol;
+        }
+      }
+      break;
+    case "SELL":
+      if (params.symbol && params.amount && params.amount !== 'all') {
+        const tokenPrice = mockPrices[params.symbol] || 0;
+        params.equivalentValue = (parseFloat(params.amount) * tokenPrice).toString();
+        params.paymentCurrency = 'USDT';
+      }
+      break;
+    case "SWAP":
+      if (params.fromSymbol && params.fromAmount && params.toSymbol) {
+        const fromPrice = mockPrices[params.fromSymbol] || 0;
+        const toPrice = mockPrices[params.toSymbol] || 0;
+        if (toPrice > 0) {
+          const equivalentAmount = (parseFloat(params.fromAmount) * fromPrice / toPrice).toString();
+          params.toAmount = equivalentAmount;
+          params.equivalentValue = (parseFloat(params.fromAmount) * fromPrice).toString();
+          params.paymentCurrency = params.fromSymbol;
+        }
+      }
+      break;
+    case "STAKE":
+    case "LEND":
+    case "WITHDRAW_STAKE":
+    case "WITHDRAW_LENDING":
+    case "REPAY_BORROWING":
+      if (params.symbol && params.amount) {
+        const tokenPrice = mockPrices[params.symbol] || 0;
+        params.equivalentValue = (parseFloat(params.amount) * tokenPrice).toString();
+        params.paymentCurrency = params.symbol;
+      }
+      break;
+    case "TRANSFER":
+      if (params.symbol && params.amount) {
+        const tokenPrice = mockPrices[params.symbol] || 0;
+        params.equivalentValue = (parseFloat(params.amount) * tokenPrice).toString();
+        params.paymentCurrency = params.symbol;
+      }
+      break;
+    case "BORROW":
+      if (params.symbol && params.amount) {
+        const tokenPrice = mockPrices[params.symbol] || 0;
+        params.equivalentValue = (parseFloat(params.amount) * tokenPrice).toString();
+        params.paymentCurrency = params.collateralSymbol;
+      }
+      break;
   }
 }
 

@@ -1,15 +1,16 @@
 
 import React from "react";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Check, X, AlertTriangle, ExternalLink, ShoppingCart, ArrowRightLeft, Wallet } from "lucide-react";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Check, AlertTriangle } from "lucide-react";
 
 interface ActionConfirmDialogProps {
   open: boolean;
@@ -26,233 +27,217 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
   params,
   onConfirm,
 }) => {
-  const getActionTitle = () => {
-    switch (actionType) {
+  // Format action title
+  const formatActionTitle = (action: string): string => {
+    switch (action) {
       case "BUY":
-        return "🛒 Confirmação de Compra";
+        return "Comprar";
       case "SELL":
-        return "💰 Confirmação de Venda";
+        return "Vender";
       case "SWAP":
-        return "🔄 Confirmação de Swap";
+        return "Trocar";
       case "STAKE":
-        return "🔐 Confirmação de Staking";
+        return "Fazer Staking";
       case "LEND":
-        return "📈 Confirmação de Empréstimo";
+        return "Emprestar";
       case "BORROW":
-        return "💸 Confirmação de Empréstimo";
+        return "Tomar Empréstimo";
       case "WITHDRAW_STAKE":
-        return "🔓 Confirmação de Saque (Staking)";
+        return "Retirar de Staking";
       case "WITHDRAW_LENDING":
-        return "💹 Confirmação de Retirada (Lending)";
+        return "Retirar Empréstimo";
       case "REPAY_BORROWING":
-        return "💳 Confirmação de Pagamento";
+        return "Pagar Empréstimo";
       case "TRANSFER":
-        return "🚨 Confirmação de Envio Externo";
+        return "Transferir";
+      case "ACTIVATE_INSURANCE":
+        return "Ativar Seguro";
+      case "POST_COMMUNITY":
+        return "Postar na Comunidade";
+      case "SHOW_PORTFOLIO":
+        return "Visualizar Portfólio";
+      case "CHECK_BALANCE":
+        return "Verificar Saldo";
       default:
-        return "Confirmar Ação";
+        return action;
     }
   };
 
-  const getActionIcon = () => {
-    switch (actionType) {
-      case "BUY":
-        return <ShoppingCart className="h-5 w-5 text-primary" />;
-      case "SELL":
-        return <Wallet className="h-5 w-5 text-amber-500" />;
-      case "SWAP":
-        return <ArrowRightLeft className="h-5 w-5 text-emerald-500" />;
-      case "TRANSFER":
-        return <ExternalLink className="h-5 w-5 text-red-500" />;
+  // Format insurance type
+  const formatInsuranceType = (type: string): string => {
+    switch (type) {
+      case "flight":
+        return "Seguro de Cancelamento de Voo";
+      case "travel":
+        return "Seguro de Viagem";
+      case "health":
+        return "Seguro de Saúde";
       default:
-        return <AlertTriangle className="h-5 w-5 text-amber-500" />;
+        return `Seguro (${type})`;
     }
   };
 
-  const renderActionDetails = () => {
+  // Format amount to 2 decimal places
+  const formatAmount = (amount: string): string => {
+    if (amount === "all") return "todo o saldo";
+    try {
+      const value = parseFloat(amount);
+      return value.toFixed(2);
+    } catch {
+      return amount;
+    }
+  };
+
+  // Format USD value
+  const formatUsdValue = (value: string): string => {
+    try {
+      const numValue = parseFloat(value);
+      return `$${numValue.toFixed(2)}`;
+    } catch {
+      return value;
+    }
+  };
+
+  // Generate action description
+  const getActionDescription = (): string => {
     switch (actionType) {
       case "BUY":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a comprar:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount || params.usingAmount} {params.symbol}</li>
-              <li>Usando: {params.usingAmount || "—"} {params.usingSymbol || "USDT"}</li>
-              <li>Taxa estimada: 0.0003 {params.symbol}</li>
-            </ul>
-          </div>
-        );
-      
+        return `Comprar ${params.amount || formatAmount(String(parseFloat(params.usingAmount || "0") / 10000))} ${params.symbol} com ${params.usingAmount} ${params.usingSymbol || "USDT"}`;
       case "SELL":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a vender:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount} {params.symbol}</li>
-              <li>Valor: ~{parseFloat(params.amount) * 40000} USDT</li>
-              <li>Taxa estimada: 0.0002 {params.symbol}</li>
-            </ul>
-          </div>
-        );
-        
+        return `Vender ${params.amount === "all" ? "toda a posição de" : formatAmount(params.amount || "0")} ${params.symbol}`;
       case "SWAP":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a trocar:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.fromAmount} {params.fromSymbol}</li>
-              <li>Para receber: ~{parseFloat(params.fromAmount) * 15} {params.toSymbol}</li>
-              <li>Taxa de swap: 0.3%</li>
-            </ul>
-          </div>
-        );
-        
+        return `Trocar ${formatAmount(params.fromAmount || "0")} ${params.fromSymbol} por ${params.toAmount ? formatAmount(params.toAmount) : "~"} ${params.toSymbol}`;
       case "STAKE":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a fazer stake de:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount} {params.symbol}</li>
-              <li>APY estimado: 5.2%</li>
-              <li>Período mínimo: 7 dias</li>
-            </ul>
-          </div>
-        );
-        
+        return `Fazer staking de ${formatAmount(params.amount || "0")} ${params.symbol}`;
       case "LEND":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a emprestar:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount} {params.symbol}</li>
-              <li>APY estimado: 3.8%</li>
-              <li>Taxa: 0.1%</li>
-            </ul>
-          </div>
-        );
-        
+        return `Emprestar ${formatAmount(params.amount || "0")} ${params.symbol}`;
       case "BORROW":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a tomar emprestado:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount} {params.symbol}</li>
-              <li>Colateral: {params.collateralAmount} {params.collateralSymbol}</li>
-              <li>Taxa de juros: 7.2% APR</li>
-              <li>LTV: 75%</li>
-            </ul>
-          </div>
-        );
-        
+        return `Tomar empréstimo de ${formatAmount(params.amount || "0")} ${params.symbol} usando ${formatAmount(params.collateralAmount || "0")} ${params.collateralSymbol} como colateral`;
       case "WITHDRAW_STAKE":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a sacar do staking:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount} {params.symbol}</li>
-              <li>Recompensas acumuladas: ~0.002 {params.symbol}</li>
-            </ul>
-          </div>
-        );
-        
+        return `Retirar ${formatAmount(params.amount || "0")} ${params.symbol} de staking`;
       case "WITHDRAW_LENDING":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a retirar do empréstimo:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount} {params.symbol}</li>
-              <li>Juros acumulados: ~{parseFloat(params.amount) * 0.03} {params.symbol}</li>
-            </ul>
-          </div>
-        );
-        
+        return `Retirar ${formatAmount(params.amount || "0")} ${params.symbol} emprestado`;
       case "REPAY_BORROWING":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a pagar do empréstimo:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount} {params.symbol}</li>
-              <li>Dívida restante: ~{parseFloat(params.amount) * 1.2} {params.symbol}</li>
-            </ul>
-          </div>
-        );
-        
+        return `Pagar ${formatAmount(params.amount || "0")} ${params.symbol} emprestado`;
       case "TRANSFER":
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a ENVIAR:</p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>{params.amount} {params.symbol}</li>
-              <li>Para: {params.toAddress}</li>
-              <li>Rede: {params.network}</li>
-              <li>Taxa estimada: 0.0001 {params.symbol}</li>
-            </ul>
-            <div className="mt-4 p-3 bg-red-100 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-md">
-              <p className="text-sm font-medium flex items-center">
-                <AlertTriangle className="h-4 w-4 mr-2" />
-                Essa ação é irreversível.
-              </p>
-            </div>
-          </div>
-        );
-        
+        return `Transferir ${formatAmount(params.amount || "0")} ${params.symbol} para ${params.toAddress.slice(0, 6)}...${params.toAddress.slice(-4)} pela rede ${params.network}`;
+      case "ACTIVATE_INSURANCE":
+        return `Ativar ${formatInsuranceType(params.type)}`;
+      case "POST_COMMUNITY":
+        return `Postar na comunidade: "${decodeURIComponent(params.content || "")}"`;
+      case "SHOW_PORTFOLIO":
+        return "Visualizar seu portfólio completo";
+      case "CHECK_BALANCE":
+        return `Verificar seu saldo de ${params.symbol}`;
       default:
-        return (
-          <div className="space-y-2">
-            <p>Você está prestes a executar esta ação:</p>
-            <div className="grid grid-cols-2 gap-2 rounded-md border p-4">
-              {Object.entries(params).map(([key, value]) => (
-                <div key={key} className="contents">
-                  <div className="text-sm font-medium text-muted-foreground capitalize">{key}:</div>
-                  <div className="text-sm">{value}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
+        return "Você deseja confirmar esta ação?";
     }
   };
 
-  const isHighRiskAction = actionType === "TRANSFER";
+  // Check if this is a high-risk transaction
+  const isHighRisk = (): boolean => {
+    return (
+      actionType === "TRANSFER" ||
+      (actionType === "SELL" && params.amount === "all") ||
+      (actionType === "SWAP" && parseFloat(params.fromAmount || "0") > 1000)
+    );
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {getActionIcon()}
-            {getActionTitle()}
-          </DialogTitle>
-          <DialogDescription>
-            Por favor confirme os detalhes da sua transação.
-          </DialogDescription>
-        </DialogHeader>
-        
-        <div className="py-4">
-          {renderActionDetails()}
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2">
+            {isHighRisk() ? (
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+            ) : (
+              <Check className="h-5 w-5 text-primary" />
+            )}
+            {formatActionTitle(actionType)}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {getActionDescription()}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+
+        <div className="flex flex-col gap-3 py-4">
+          {/* Additional transaction details */}
+          {params.symbol && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Token:</span>
+              <span className="font-medium">{params.symbol}</span>
+            </div>
+          )}
+
+          {params.amount && params.amount !== "all" && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Quantidade:</span>
+              <span className="font-medium">{formatAmount(params.amount)} {params.symbol}</span>
+            </div>
+          )}
+
+          {params.fromAmount && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">De:</span>
+              <span className="font-medium">{formatAmount(params.fromAmount)} {params.fromSymbol}</span>
+            </div>
+          )}
+
+          {params.toSymbol && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Para:</span>
+              <span className="font-medium">{params.toAmount ? formatAmount(params.toAmount) : "~"} {params.toSymbol}</span>
+            </div>
+          )}
+
+          {params.equivalentValue && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Valor Equivalente:</span>
+              <span className="font-medium">{formatUsdValue(params.equivalentValue)}</span>
+            </div>
+          )}
+
+          {params.paymentCurrency && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Moeda de Pagamento:</span>
+              <span className="font-medium">{params.paymentCurrency}</span>
+            </div>
+          )}
+
+          {params.toAddress && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Endereço:</span>
+              <span className="font-medium text-xs overflow-hidden text-ellipsis">{params.toAddress}</span>
+            </div>
+          )}
+
+          {params.network && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Rede:</span>
+              <span className="font-medium">{params.network}</span>
+            </div>
+          )}
+
+          {isHighRisk() && (
+            <div className="mt-4 p-3 bg-destructive/10 rounded-lg">
+              <p className="text-sm text-destructive">
+                Esta é uma transação de alto risco. Por favor, verifique todos os detalhes cuidadosamente antes de confirmar.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-2 p-3 bg-muted rounded-lg">
+            <p className="text-sm text-muted-foreground">
+              Esta ação será processada pelo sistema. Verifique os detalhes antes de confirmar.
+            </p>
+          </div>
         </div>
-        
-        <DialogFooter className="sm:justify-between">
-          <Button
-            type="button"
-            variant="outline"
-            className="gap-1"
-            onClick={() => onOpenChange(false)}
-          >
-            <X className="h-4 w-4" /> Cancelar
-          </Button>
-          <Button
-            type="button"
-            variant={isHighRiskAction ? "destructive" : "default"}
-            className="gap-1"
-            onClick={() => {
-              onConfirm();
-              onOpenChange(false);
-            }}
-          >
-            <Check className="h-4 w-4" /> Confirmar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Confirmar</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };

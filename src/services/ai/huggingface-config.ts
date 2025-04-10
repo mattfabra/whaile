@@ -1,6 +1,6 @@
 
 // Hugging Face API configuration
-export const HF_API_KEY = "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";
+export const HF_API_KEY = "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";
 export const HF_MODEL_ID = "mistralai/Mistral-7B-Instruct-v0.2";
 
 export const HF_SYSTEM_PROMPT = `
@@ -52,3 +52,4 @@ Quando o usuário enviar saudações como "Olá", "Oi", "Bom dia", responda:
 
 Responda sempre em português, de forma direta, clara e objetiva.
 `;
+

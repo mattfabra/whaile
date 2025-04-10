@@ -23,13 +23,16 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       }
     }
     
+    // Mock implementation - in production this would call the Hugging Face API
+    // We're using a pattern matching approach for demonstration
+    
     // Detect command type and generate appropriate response
     if (isGreeting(lastUserMessage)) {
       return "Olá! Sou o Alfred, seu assistente na plataforma. Como posso ajudar hoje?";
     }
     
     // Buy command patterns
-    if (/compr[ae].*[0-9]+(.[0-9]+)?\s*(usdt|usd)?.*\s*(de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon)/i.test(lastUserMessage)) {
+    if (/compr[ae].*([0-9]+(?:\.[0-9]+)?)\s*(usdt|usd)?.*\s*(de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon)/i.test(lastUserMessage)) {
       const matches = lastUserMessage.match(/([0-9]+(?:\.[0-9]+)?)\s*(usdt|usd)?.*\s*(?:de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon)/i);
       if (matches) {
         const amount = matches[1];
@@ -57,8 +60,8 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     
     // Swap/Trade command patterns
     if (/troc[ae]|troque|convert[ae]|converta/i.test(lastUserMessage)) {
-      const fromMatches = lastUserMessage.match(/([0-9]+(?:\.[0-9]+)?)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|usdt)/i);
-      const toMatches = lastUserMessage.match(/(?:por|para|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|usdt)/i);
+      const fromMatches = lastUserMessage.match(/([0-9]+(?:\.[0-9]+)?)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|usdt|dai)/i);
+      const toMatches = lastUserMessage.match(/(?:por|para|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|usdt|dai)/i);
       
       if (fromMatches && toMatches) {
         const fromAmount = fromMatches[1];
