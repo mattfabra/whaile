@@ -79,14 +79,14 @@ export const useAIChatActions = (
         } else {
           setMessages((prev) => [
             ...prev,
-            { role: "assistant", content: response }
+            { role: "assistant", content: response } as ChatMessage
           ]);
         }
       } else {
         // Resposta normal sem ação
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", content: response }
+          { role: "assistant", content: response } as ChatMessage
         ]);
       }
       
@@ -103,7 +103,7 @@ export const useAIChatActions = (
         {
           role: "assistant",
           content: "Desculpe, encontrei um erro. Por favor, tente novamente.",
-        },
+        } as ChatMessage,
       ]);
     } finally {
       setIsLoading(false);

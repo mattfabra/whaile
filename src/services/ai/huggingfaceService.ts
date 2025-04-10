@@ -32,19 +32,14 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     }
     
     // Check if the last assistant message was asking for confirmation
+    const actionMatch = lastAssistantMessage.match(/\[ACTION:([^\]]+)\](.*?)($|\[ACTION:)/);
     const isConfirmationResponse = /Confirma esta ação\?/.test(lastAssistantMessage);
     const isUserConfirming = /\b(sim|confirmo|confirmar|confirma|pode|confirmado|claro|ok|yes)\b/i.test(lastUserMessage);
     
     // If user is confirming and the previous message was asking for confirmation, return action with parameters
-    if (isConfirmationResponse && isUserConfirming) {
-      // Extract the action tag from the previous message
-      const actionMatch = lastAssistantMessage.match(/\[ACTION:([^\]]+)\](.*?)($|\[ACTION:)/);
-      if (actionMatch) {
-        // Return the action tag as is - this will trigger the confirmation dialog
-        const fullAction = actionMatch[0];
-        console.log("User confirmed action, returning action tag:", fullAction);
-        return `Processando sua solicitação...\n\n${fullAction}`;
-      }
+    if (isConfirmationResponse && isUserConfirming && actionMatch) {
+      console.log("User confirmed action, returning action tag:", actionMatch[0]);
+      return `Processando sua solicitação...\n\n${actionMatch[0]}`;
     }
     
     // Mock implementation - in production this would call the Hugging Face API
