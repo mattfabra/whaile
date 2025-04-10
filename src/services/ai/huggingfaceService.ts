@@ -16,7 +16,14 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     // Em produção, isso se conectaria à API do Hugging Face
     
     // Simulamos uma resposta baseada no último input do usuário
-    const lastUserMessage = messages.findLast(msg => msg.role === 'user')?.content || '';
+    // Find the last user message by iterating from the end
+    let lastUserMessage = "";
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'user') {
+        lastUserMessage = messages[i].content;
+        break;
+      }
+    }
     
     // Verifica se é uma saudação
     if (/^(olá|oi|bom dia|boa tarde|boa noite|hey|hello)/i.test(lastUserMessage)) {

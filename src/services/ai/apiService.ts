@@ -1,6 +1,6 @@
 
 import { toast } from "@/hooks/use-toast";
-import { ChatMessage } from "./types";
+import { ChatMessage, ChatRole } from "./types";
 import { sendMessageToHuggingFace } from "./huggingfaceService";
 import { SYSTEM_PROMPT } from "./config";
 
@@ -11,7 +11,7 @@ export async function sendMessageToAI(messages: ChatMessage[]): Promise<string> 
     
     const messagesWithSystem = hasSystemMessage 
       ? messages 
-      : [{ role: 'system', content: SYSTEM_PROMPT }, ...messages];
+      : [{ role: 'system' as ChatRole, content: SYSTEM_PROMPT }, ...messages];
     
     // Use apenas o Hugging Face para processamento de IA
     return await sendMessageToHuggingFace(messagesWithSystem);
