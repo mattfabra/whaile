@@ -13,7 +13,7 @@ export interface PendingActionParams {
   params: Record<string, string>;
 }
 
-// Add the ActionParams interface that was missing
+// Export the ActionParams interface
 export interface ActionParams {
   actionType: string | null;
   params: Record<string, string>;
