@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ChatMessage } from "@/services/ai";
 import { useToast } from "@/hooks/use-toast";
+import { sendMessageToAI } from "@/services/ai";
 
 /**
  * Hook to handle AI chat message sending and response processing
@@ -31,17 +32,55 @@ export const useAIChatActions = (
     setIsLoading(true);
     
     try {
-      // Simple echo response for now
-      setTimeout(() => {
+      // Enviar mensagens para a API
+      const allMessages = [...messages, userMessage];
+      const response = await sendMessageToAI(allMessages);
+      
+      // Analisar resposta para verificar se contém uma ação
+      if (response.includes("[ACTION:")) {
+        // Extrair informações da ação
+        const actionMatch = response.match(/\[ACTION:([^\]]+)\](.*?)($|\[ACTION:)/);
+        
+        if (actionMatch) {
+          const actionType = actionMatch[1];
+          const paramsText = actionMatch[2].trim();
+          
+          // Converter parâmetros para um objeto
+          const params: Record<string, string> = {};
+          paramsText.split(' ').forEach(param => {
+            const [key, value] = param.split('=');
+            if (key && value) {
+              params[key] = value;
+            }
+          });
+          
+          // Configurar ação pendente e mostrar diálogo de confirmação
+          setPendingAction({
+            actionType,
+            params
+          });
+          setShowConfirmDialog(true);
+          
+          // Limpar a tag de ação da resposta
+          const cleanResponse = response.replace(/\[ACTION:[^\]]+\].*?($|\[ACTION:)/, '').trim();
+          
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: cleanResponse || response }
+          ]);
+        } else {
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: response }
+          ]);
+        }
+      } else {
+        // Resposta normal sem ação
         setMessages((prev) => [
           ...prev,
-          { 
-            role: "assistant", 
-            content: "Você disse: " + inputValue + "\n\nEste é um placeholder. A implementação real do Alfred será reconstruída do zero." 
-          }
+          { role: "assistant", content: response }
         ]);
-        setIsLoading(false);
-      }, 500);
+      }
       
     } catch (error) {
       console.error("Erro ao enviar mensagem:", error);
@@ -58,6 +97,7 @@ export const useAIChatActions = (
           content: "Desculpe, encontrei um erro. Por favor, tente novamente.",
         },
       ]);
+    } finally {
       setIsLoading(false);
     }
   };

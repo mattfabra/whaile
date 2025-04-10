@@ -6,9 +6,9 @@ import { ChatMessage } from "@/services/ai";
  * Hook to manage the AI chat UI state
  */
 export const useAIChatState = () => {
-  const [isOpen, setIsOpen] = useState(true); // Always open by default
-  const [isMinimized, setIsMinimized] = useState(true); // Start minimized
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isOpen, setIsOpen] = useState(true); // Sempre aberto por padrão
+  const [isMinimized, setIsMinimized] = useState(true); // Iniciar minimizado
+  const [messages, setMessages] = useState<ChatMessage[]>([]); // Sem mensagens iniciais
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
