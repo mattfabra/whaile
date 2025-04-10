@@ -1,4 +1,3 @@
-
 import { ChatMessage } from "./types";
 import { HF_API_KEY, HF_MODEL_ID, HF_SYSTEM_PROMPT } from "./huggingface-config";
 
@@ -20,6 +19,31 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       if (messages[i].role === 'user') {
         lastUserMessage = messages[i].content;
         break;
+      }
+    }
+    
+    // Find the last assistant message
+    let lastAssistantMessage = "";
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant') {
+        lastAssistantMessage = messages[i].content;
+        break;
+      }
+    }
+    
+    // Check if the last assistant message was asking for confirmation
+    const isConfirmationResponse = /Confirma esta ação\?/.test(lastAssistantMessage);
+    const isUserConfirming = /\b(sim|confirmo|confirmar|confirma|pode|confirmado|claro|ok|yes)\b/i.test(lastUserMessage);
+    
+    // If user is confirming and the previous message was asking for confirmation, return action with parameters
+    if (isConfirmationResponse && isUserConfirming) {
+      // Extract the action tag from the previous message
+      const actionMatch = lastAssistantMessage.match(/\[ACTION:([^\]]+)\](.*?)($|\[ACTION:)/);
+      if (actionMatch) {
+        // Return the action tag as is - this will trigger the confirmation dialog
+        const fullAction = actionMatch[0];
+        console.log("User confirmed action, returning action tag:", fullAction);
+        return `Processando sua solicitação...\n\n${fullAction}`;
       }
     }
     

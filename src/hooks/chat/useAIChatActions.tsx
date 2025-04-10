@@ -59,15 +59,23 @@ export const useAIChatActions = (
             actionType,
             params
           });
-          setShowConfirmDialog(true);
-          
+
           // Limpar a tag de ação da resposta
           const cleanResponse = response.replace(/\[ACTION:[^\]]+\].*?($|\[ACTION:)/, '').trim();
+          const assistantMessage = { 
+            role: "assistant", 
+            content: cleanResponse || response 
+          };
           
-          setMessages((prev) => [
-            ...prev,
-            { role: "assistant", content: cleanResponse || response }
-          ]);
+          // Adicionar a mensagem do assistente ao chat
+          setMessages((prev) => [...prev, assistantMessage]);
+          
+          // Se a resposta inclui "Processando sua solicitação...", então o usuário já confirmou 
+          // e podemos mostrar o diálogo de confirmação
+          if (cleanResponse.includes("Processando sua solicitação...")) {
+            console.log("User confirmed, showing action dialog");
+            setShowConfirmDialog(true);
+          }
         } else {
           setMessages((prev) => [
             ...prev,
