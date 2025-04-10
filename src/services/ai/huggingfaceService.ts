@@ -6,11 +6,13 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
   try {
     console.log("Sending to Hugging Face API with model:", HF_MODEL_ID);
     
-    // Prepare messages by adding system prompt as the first message
-    const formattedMessages = [
-      { role: "system" as const, content: HF_SYSTEM_PROMPT },
-      ...messages
-    ];
+    // Check if the array already contains a system message
+    const hasSystemMessage = messages.some(msg => msg.role === 'system');
+    
+    // Only add the system message if it doesn't already exist
+    const formattedMessages = hasSystemMessage
+      ? messages
+      : [{ role: "system", content: HF_SYSTEM_PROMPT }, ...messages];
     
     // Para desenvolvimento, retornamos uma resposta simples
     // Em produção, isso se conectaria à API do Hugging Face
