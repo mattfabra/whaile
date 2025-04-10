@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { sendMessageToAI } from "@/services/ai";
 
 /**
- * Hook to handle AI chat message sending and response processing
+ * Hook para lidar com o envio de mensagens do chat AI e processamento de respostas
  */
 export const useAIChatActions = (
   messages: ChatMessage[],

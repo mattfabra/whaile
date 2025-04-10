@@ -8,13 +8,40 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     
     // Prepare messages by adding system prompt as the first message
     const formattedMessages = [
-      { role: "system", content: HF_SYSTEM_PROMPT },
+      { role: "system" as const, content: HF_SYSTEM_PROMPT },
       ...messages
     ];
     
-    // For now, return a simple response
-    // In a real implementation, this would connect to the Hugging Face API
-    return "Olá! Sou o Alfred, seu assistente na plataforma. Como posso ajudar hoje?";
+    // Para desenvolvimento, retornamos uma resposta simples
+    // Em produção, isso se conectaria à API do Hugging Face
+    
+    // Simulamos uma resposta baseada no último input do usuário
+    const lastUserMessage = messages.findLast(msg => msg.role === 'user')?.content || '';
+    
+    // Verifica se é uma saudação
+    if (/^(olá|oi|bom dia|boa tarde|boa noite|hey|hello)/i.test(lastUserMessage)) {
+      return "Olá! Sou o Alfred, seu assistente na plataforma. Como posso ajudar hoje?";
+    }
+    
+    // Verifica se parece ser um comando para comprar/vender/trocar cripto
+    if (/compr[ae]|vend[ae]|troc[ae]|envi[ae]|transfer/i.test(lastUserMessage)) {
+      // Verifica se o comando está incompleto
+      if (!(/quanto|valor|[0-9]/.test(lastUserMessage))) {
+        return "Por favor, especifique a quantidade que deseja operar. Quanto você gostaria de processar?";
+      } else {
+        // Simula um comando completo com ação que requer confirmação
+        if (/compr[ae]|adquir[ae]/i.test(lastUserMessage) && /btc|bitcoin/i.test(lastUserMessage)) {
+          return "Você quer comprar Bitcoin. Confirma esta ação?\n\n[ACTION:BUY] symbol=BTC amount=0.1 usingSymbol=USDT usingAmount=1000";
+        } else if (/vend[ae]/i.test(lastUserMessage) && /eth|ethereum/i.test(lastUserMessage)) {
+          return "Você quer vender Ethereum. Confirma esta ação?\n\n[ACTION:SELL] symbol=ETH amount=0.5";
+        } else if (/troc[ae]/i.test(lastUserMessage)) {
+          return "Você quer trocar criptomoedas. Confirma esta ação?\n\n[ACTION:SWAP] fromSymbol=BTC fromAmount=0.1 toSymbol=ETH";
+        }
+      }
+    }
+    
+    // Resposta padrão
+    return "Estou aqui para ajudar com suas operações de cripto. Como posso ajudar hoje?";
     
   } catch (error) {
     console.error("Error in Hugging Face service:", error);

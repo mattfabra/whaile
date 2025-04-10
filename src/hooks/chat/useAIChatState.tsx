@@ -3,7 +3,7 @@ import { useState, useRef } from "react";
 import { ChatMessage } from "@/services/ai";
 
 /**
- * Hook to manage the AI chat UI state
+ * Hook para gerenciar o estado da UI do chat AI
  */
 export const useAIChatState = () => {
   const [isOpen, setIsOpen] = useState(true); // Sempre aberto por padrão

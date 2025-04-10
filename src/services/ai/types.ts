@@ -1,10 +1,14 @@
 
+// Tipos para as mensagens do chat
+export type ChatRole = "system" | "user" | "assistant";
+
 export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: ChatRole;
   content: string;
 }
 
-export interface ActionParams {
+// Tipos para ações que requerem confirmação
+export interface PendingActionParams {
   actionType: string | null;
   params: Record<string, string>;
 }
