@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback } from "react";
 import { ActionConfirmDialog } from "./ActionConfirmDialog";
 import { ChatHeader } from "./ChatHeader";

@@ -29,19 +29,18 @@ export const useAIChat = () => {
     setPendingAction,
     showConfirmDialog,
     setShowConfirmDialog,
-    handleSendMessage: sendMessage,
-    handleKeyPress: keyPress
-  } = useAIChatActions(messages, setMessages, setIsLoading);
-
-  // Get transaction handlers
-  const { executeAction } = useAIChatTransactions(pendingAction, setMessages);
+    handlePendingAction,
+    handleSendMessage,
+    handleKeyPress,
+    executeAction
+  } = useAIChatActions(setMessages, setIsLoading);
 
   // Setup auto-scrolling
   useScrollToBottom(messages, scrollAreaRef);
 
   // Wrap the handlers to include the current input value
-  const handleSendMessage = () => sendMessage(inputValue);
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => keyPress(e, inputValue);
+  const handleSubmit = () => handleSendMessage(inputValue);
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => handleKeyPress(e, inputValue);
 
   return {
     // UI state
@@ -63,8 +62,9 @@ export const useAIChat = () => {
     
     // Handlers
     executeAction,
-    handleSendMessage,
-    handleKeyPress,
+    handlePendingAction,
+    handleSendMessage: handleSubmit,
+    handleKeyPress: handleKeyDown,
     
     // Refs
     scrollAreaRef
