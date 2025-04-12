@@ -1,12 +1,11 @@
 
 import { useWallet } from "@/contexts/WalletContext";
 import { useToast } from "@/hooks/use-toast";
-import { ChatMessage } from "@/services/ai";
+import { ChatMessage, ActionParams } from "@/services/ai";
 import { executeAction } from "./actions";
-import { PendingAction } from "@/services/ai/types";
 
 export const useAIChatTransactions = (
-  pendingAction: PendingAction,
+  pendingAction: ActionParams,
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>
 ) => {
   const wallet = useWallet();

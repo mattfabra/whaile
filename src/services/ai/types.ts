@@ -18,3 +18,6 @@ export interface ActionParams {
   actionType: string | null;
   params: Record<string, string>;
 }
+
+// Add this alias for backward compatibility if needed
+export type PendingAction = ActionParams;
