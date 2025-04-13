@@ -49,12 +49,16 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
     
     if (setIsLoading) setIsLoading(true);
     
-    // Add user message to the chat
-    setMessages(prevMsgs => [...prevMsgs, { role: "user", content: inputValue }]);
+    // Get current messages before adding the new one
+    let currentMessages: ChatMessage[] = [];
+    setMessages(prev => {
+      currentMessages = [...prev];
+      return [...prev, { role: "user", content: inputValue }];
+    });
     
     try {
       // Process the message with the Hugging Face AI service
-      sendMessageToHuggingFace([...prevMsgs, { role: "user", content: inputValue }])
+      sendMessageToHuggingFace([...currentMessages, { role: "user", content: inputValue }])
         .then((response) => {
           // Check if the response contains an action tag
           const actionMatch = parseActionFromResponse(response);
