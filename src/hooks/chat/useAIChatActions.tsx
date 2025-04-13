@@ -50,11 +50,11 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
     if (setIsLoading) setIsLoading(true);
     
     // Add user message to the chat
-    setMessages(prev => [...prev, { role: "user", content: inputValue }]);
+    setMessages(prevMsgs => [...prevMsgs, { role: "user", content: inputValue }]);
     
     try {
       // Process the message with the Hugging Face AI service
-      sendMessageToHuggingFace([...prev, { role: "user", content: inputValue }])
+      sendMessageToHuggingFace([...prevMsgs, { role: "user", content: inputValue }])
         .then((response) => {
           // Check if the response contains an action tag
           const actionMatch = parseActionFromResponse(response);
