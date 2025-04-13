@@ -70,7 +70,7 @@ export function TradeConfirmDialog({
   const buyAmount = useMemo(() => {
     if (tradeType === "buy" && sourcePrice > 0 && numericAmount > 0) {
       // For buying, we're spending USDT to get the crypto
-      // Amount is in USDT, so divide by the crypto price
+      // USDT amount (numericAmount) / crypto price = amount of crypto
       const calculatedAmount = numericAmount / sourcePrice;
       return calculatedAmount.toFixed(8);
     }

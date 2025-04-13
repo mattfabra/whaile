@@ -64,6 +64,8 @@ export const SwapTab: React.FC<SwapTabProps> = ({
 }) => {
   const { assets } = useWallet();
   const [slippage, setSlippage] = useState<number>(1.0);
+  const fromDropdownRef = useRef<HTMLDivElement>(null);
+  const toDropdownRef = useRef<HTMLDivElement>(null);
 
   // Find user's asset for the selected crypto
   const userAsset = useMemo(() => {
@@ -229,27 +231,29 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         )}
       </div>
       
-      {/* Swap interface */}
-      <div className="space-y-4 transform-none">
+      {/* Swap interface - Redesigned for better UX */}
+      <div className="space-y-6">
         {/* "You send" section */}
-        <div className="p-4 border border-border rounded-lg bg-card shadow-sm">
+        <div className="p-4 border border-border rounded-lg bg-card shadow-sm relative">
           <div className="mb-2 text-sm font-medium text-muted-foreground">Você envia</div>
           
           <div className="flex items-center justify-between mb-2">
             <div className="w-3/4">
               {showDropdown ? (
-                <CryptoDropdown
-                  searchQuery={searchQuery}
-                  setSearchQuery={setSearchQuery}
-                  showDropdown={showDropdown}
-                  setShowDropdown={setShowDropdown}
-                  dropdownRef={useRef<HTMLDivElement>(null)}
-                  isLoading={isLoading}
-                  filteredCryptos={filteredCryptos}
-                  onSelectCrypto={handleSelectCrypto}
-                  placeholder="Selecione a moeda"
-                  lastUpdate={lastUpdate}
-                />
+                <div className="relative z-50">
+                  <CryptoDropdown
+                    searchQuery={searchQuery}
+                    setSearchQuery={setSearchQuery}
+                    showDropdown={showDropdown}
+                    setShowDropdown={setShowDropdown}
+                    dropdownRef={fromDropdownRef}
+                    isLoading={isLoading}
+                    filteredCryptos={filteredCryptos}
+                    onSelectCrypto={handleSelectCrypto}
+                    placeholder="Selecione a moeda"
+                    lastUpdate={lastUpdate}
+                  />
+                </div>
               ) : (
                 <CryptoDisplay 
                   selectedCrypto={selectedCrypto}
@@ -293,36 +297,38 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         </div>
         
         {/* Swap direction button */}
-        <div className="flex justify-center my-3">
+        <div className="flex justify-center relative z-10">
           <Button
             variant="outline"
             size="icon"
             onClick={handleSwapDirection}
-            className="relative overflow-hidden rounded-full h-10 w-10 border border-primary/40 bg-background hover:bg-accent shadow-md transition-all duration-300"
+            className="relative h-10 w-10 rounded-full border border-primary/40 bg-background hover:bg-accent shadow-md transition-all duration-300"
           >
             <ArrowDownUp className="h-5 w-5 text-primary" />
           </Button>
         </div>
         
         {/* "You receive" section */}
-        <div className="p-4 border border-border rounded-lg bg-card shadow-sm">
+        <div className="p-4 border border-border rounded-lg bg-card shadow-sm relative">
           <div className="mb-2 text-sm font-medium text-muted-foreground">Você recebe</div>
           
           <div className="flex items-center justify-between mb-2">
             <div className="w-full">
               {showTargetDropdown ? (
-                <CryptoDropdown
-                  searchQuery={targetSearchQuery}
-                  setSearchQuery={setTargetSearchQuery}
-                  showDropdown={showTargetDropdown}
-                  setShowDropdown={setShowTargetDropdown}
-                  dropdownRef={useRef<HTMLDivElement>(null)}
-                  isLoading={isLoading}
-                  filteredCryptos={filteredTargetCryptos}
-                  onSelectCrypto={handleSelectTargetCrypto}
-                  placeholder="Selecione a moeda"
-                  lastUpdate={lastUpdate}
-                />
+                <div className="relative z-40">
+                  <CryptoDropdown
+                    searchQuery={targetSearchQuery}
+                    setSearchQuery={setTargetSearchQuery}
+                    showDropdown={showTargetDropdown}
+                    setShowDropdown={setShowTargetDropdown}
+                    dropdownRef={toDropdownRef}
+                    isLoading={isLoading}
+                    filteredCryptos={filteredTargetCryptos}
+                    onSelectCrypto={handleSelectTargetCrypto}
+                    placeholder="Selecione a moeda"
+                    lastUpdate={lastUpdate}
+                  />
+                </div>
               ) : (
                 <CryptoDisplay 
                   selectedCrypto={targetCrypto}
@@ -367,7 +373,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
                 <span>Valor líquido após taxas:</span>
                 <span>{swapDetails.netAmount.toFixed(6)} {targetCrypto}</span>
               </div>
-              <div className="pt-2 text-xs border-t border-border mt-2">
+              <div className="pt-2 border-t border-border mt-2 text-xs">
                 Você está trocando {amount} {selectedCrypto} por aproximadamente {swapDetails.netAmount.toFixed(6)} {targetCrypto}
               </div>
             </div>
@@ -383,18 +389,20 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         )}
       </div>
       
-      {/* Swap button */}
-      <SwapAction 
-        selectedCrypto={selectedCrypto}
-        targetCrypto={targetCrypto}
-        amount={amount}
-        handleSwap={() => {
-          setTradeType("swap");
-          setShowConfirm(true);
-        }}
-        handleSwapDirection={handleSwapDirection}
-        disabled={!hasSufficientBalance || !amount || !selectedCrypto || !targetCrypto}
-      />
+      {/* Swap button - Positioned at a fixed distance from the form */}
+      <div className="pt-4 mt-2">
+        <SwapAction 
+          selectedCrypto={selectedCrypto}
+          targetCrypto={targetCrypto}
+          amount={amount}
+          handleSwap={() => {
+            setTradeType("swap");
+            setShowConfirm(true);
+          }}
+          handleSwapDirection={handleSwapDirection}
+          disabled={!hasSufficientBalance || !amount || !selectedCrypto || !targetCrypto}
+        />
+      </div>
     </div>
   );
 }
