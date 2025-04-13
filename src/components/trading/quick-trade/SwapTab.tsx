@@ -1,3 +1,4 @@
+
 import { useState, useRef, useMemo, useEffect } from "react";
 import { CryptoDropdown } from "./CryptoDropdown";
 import { CryptoDisplay } from "./CryptoDisplay";
@@ -231,22 +232,25 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         )}
       </div>
       
-      <div className="space-y-3 p-2 rounded-md">
+      {/* Fix for blurry rendering - add a containing div with specific rendering properties */}
+      <div className="space-y-3 p-2 rounded-md will-change-transform transform-gpu backdrop-filter-none">
         <div className="space-y-2">
           <div className="text-sm font-medium">From:</div>
           {showDropdown ? (
-            <CryptoDropdown
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              showDropdown={showDropdown}
-              setShowDropdown={setShowDropdown}
-              dropdownRef={dropdownRef}
-              isLoading={isLoading}
-              filteredCryptos={filteredCryptos}
-              onSelectCrypto={handleSelectCrypto}
-              placeholder="Select from token"
-              lastUpdate={lastUpdate}
-            />
+            <div className="backdrop-filter-none">
+              <CryptoDropdown
+                searchQuery={searchQuery}
+                setSearchQuery={setSearchQuery}
+                showDropdown={showDropdown}
+                setShowDropdown={setShowDropdown}
+                dropdownRef={dropdownRef}
+                isLoading={isLoading}
+                filteredCryptos={filteredCryptos}
+                onSelectCrypto={handleSelectCrypto}
+                placeholder="Select from token"
+                lastUpdate={lastUpdate}
+              />
+            </div>
           ) : (
             <CryptoDisplay 
               selectedCrypto={selectedCrypto}
@@ -287,18 +291,20 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         <div className="space-y-2">
           <div className="text-sm font-medium">To:</div>
           {showTargetDropdown ? (
-            <CryptoDropdown
-              searchQuery={targetSearchQuery}
-              setSearchQuery={setTargetSearchQuery}
-              showDropdown={showTargetDropdown}
-              setShowDropdown={setShowTargetDropdown}
-              dropdownRef={targetDropdownRef}
-              isLoading={isLoading}
-              filteredCryptos={filteredTargetCryptos}
-              onSelectCrypto={handleSelectTargetCrypto}
-              placeholder="Select to token"
-              lastUpdate={lastUpdate}
-            />
+            <div className="backdrop-filter-none">
+              <CryptoDropdown
+                searchQuery={targetSearchQuery}
+                setSearchQuery={setTargetSearchQuery}
+                showDropdown={showTargetDropdown}
+                setShowDropdown={setShowTargetDropdown}
+                dropdownRef={targetDropdownRef}
+                isLoading={isLoading}
+                filteredCryptos={filteredTargetCryptos}
+                onSelectCrypto={handleSelectTargetCrypto}
+                placeholder="Select to token"
+                lastUpdate={lastUpdate}
+              />
+            </div>
           ) : (
             <CryptoDisplay 
               selectedCrypto={targetCrypto}

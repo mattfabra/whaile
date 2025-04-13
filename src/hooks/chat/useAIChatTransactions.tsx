@@ -3,6 +3,8 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useToast } from "@/hooks/use-toast";
 import { ChatMessage, ActionParams } from "@/services/ai";
 import { executeAction } from "./actions";
+import { useEffect } from "react";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 export const useAIChatTransactions = (
   pendingAction: ActionParams,
@@ -10,6 +12,18 @@ export const useAIChatTransactions = (
 ) => {
   const wallet = useWallet();
   const { toast } = useToast();
+  const { refreshPrices } = useCryptoPrices();
+
+  // Force refresh portfolio data after any transaction
+  const forcePortfolioRefresh = () => {
+    // Clear chart caches to force refresh
+    localStorage.removeItem('portfolio_chart_data');
+    localStorage.removeItem('portfolio_chart_timestamp');
+    localStorage.removeItem('portfolio_transaction_digest');
+    
+    // Refresh crypto prices to ensure latest values
+    refreshPrices();
+  };
 
   const handleExecuteAction = () => {
     const { actionType, params } = pendingAction;
@@ -22,7 +36,8 @@ export const useAIChatTransactions = (
       const executionContext = {
         setMessages,
         toast,
-        formattedTime
+        formattedTime,
+        refreshPortfolio: forcePortfolioRefresh
       };
       
       const result = executeAction(actionType, params, wallet, executionContext);
@@ -33,12 +48,33 @@ export const useAIChatTransactions = (
           title: `${actionType.replace("_", " ")} bem-sucedido`,
           description: `Sua transação de ${actionType.toLowerCase().replace("_", " ")} foi concluída.`,
         });
+        
+        // Force immediate portfolio refresh
+        forcePortfolioRefresh();
+        
+        // Add transaction confirmation message
+        setMessages(prev => [
+          ...prev,
+          {
+            role: "assistant",
+            content: `✅ Ação concluída: ${actionType}\n${result.message}`
+          }
+        ]);
       } else {
         toast({
           title: `${actionType.replace("_", " ")} falhou`,
           description: result.errorMessage || "Erro desconhecido",
           variant: "destructive"
         });
+        
+        // Add error message
+        setMessages(prev => [
+          ...prev,
+          {
+            role: "assistant",
+            content: `❌ Ação falhou: ${result.errorMessage || "Erro desconhecido"}`
+          }
+        ]);
       }
     } catch (error) {
       console.error("Erro ao executar ação:", error);
@@ -47,7 +83,7 @@ export const useAIChatTransactions = (
         ...prev,
         {
           role: "assistant",
-          content: "Desculpe, ocorreu um erro ao processar sua transação. Por favor, tente novamente."
+          content: "❌ Ação falhou: Ocorreu um erro ao processar sua transação. Por favor, tente novamente."
         }
       ]);
       

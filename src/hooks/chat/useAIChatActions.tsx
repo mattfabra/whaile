@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { ActionParams } from "@/services/ai";
+import { ActionParams, parseActionFromResponse, isActionComplete, getMissingParameters, formatMissingParamsQuestion } from "@/services/ai";
 import { useAIChatTransactions } from "./useAIChatTransactions";
 import { ChatMessage } from "@/services/ai/types";
 import { sendMessageToHuggingFace } from "@/services/ai/huggingfaceService";
@@ -25,7 +25,22 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
       params: actionParams
     });
     
-    setShowConfirmDialog(true);
+    // Check if the action is complete before showing the confirmation dialog
+    if (isActionComplete(actionType, actionParams)) {
+      setShowConfirmDialog(true);
+    } else {
+      // If action is incomplete, ask for missing info
+      const missingParams = getMissingParameters(actionType, actionParams);
+      const question = formatMissingParamsQuestion(actionType, missingParams);
+      
+      // Add question to chat
+      setMessages(prevMsgs => [...prevMsgs, { 
+        role: "assistant", 
+        content: question 
+      }]);
+      
+      if (setIsLoading) setIsLoading(false);
+    }
   };
   
   // Function to handle sending a message
@@ -38,49 +53,29 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
     setMessages(prev => [...prev, { role: "user", content: inputValue }]);
     
     try {
-      // Get all previous messages to maintain context
-      const allMessages = await setMessages(prev => {
-        // Process the message with the Hugging Face AI service
-        sendMessageToHuggingFace(prev.concat({ role: "user", content: inputValue }))
-          .then((response) => {
-            // Check if the response contains an action tag
-            const actionMatch = response.match(/\[ACTION:([^\]]+)\](.*?)($|\[ACTION:)/);
-            
-            if (actionMatch) {
-              // Parse the action and params from the response
-              const actionType = actionMatch[1];
-              const actionParamsStr = actionMatch[2].trim();
-              
-              // Parse params from key=value pairs
-              const params: Record<string, string> = {};
-              actionParamsStr.split(/\s+/).forEach(pair => {
-                const [key, value] = pair.split('=');
-                if (key && value) {
-                  params[key] = value;
-                }
-              });
-              
-              // Prepare for confirmation
-              if (actionType && Object.keys(params).length > 0) {
-                handlePendingAction(actionType, params);
-              }
-            }
-            
-            // Add AI response to the chat
-            setMessages(prevMsgs => [...prevMsgs, { role: "assistant", content: response }]);
-            if (setIsLoading) setIsLoading(false);
-          })
-          .catch(error => {
-            console.error("Error getting AI response:", error);
-            setMessages(prevMsgs => [...prevMsgs, { 
-              role: "assistant", 
-              content: "Desculpe, tive um problema ao processar sua solicitação. Poderia tentar novamente?" 
-            }]);
-            if (setIsLoading) setIsLoading(false);
-          });
+      // Process the message with the Hugging Face AI service
+      sendMessageToHuggingFace([...prev, { role: "user", content: inputValue }])
+        .then((response) => {
+          // Check if the response contains an action tag
+          const actionMatch = parseActionFromResponse(response);
           
-        return prev;
-      });
+          if (actionMatch && actionMatch.actionType) {
+            // Prepare for confirmation
+            handlePendingAction(actionMatch.actionType, actionMatch.params);
+          }
+          
+          // Add AI response to the chat
+          setMessages(prevMsgs => [...prevMsgs, { role: "assistant", content: response }]);
+          if (setIsLoading) setIsLoading(false);
+        })
+        .catch(error => {
+          console.error("Error getting AI response:", error);
+          setMessages(prevMsgs => [...prevMsgs, { 
+            role: "assistant", 
+            content: "Desculpe, tive um problema ao processar sua solicitação. Poderia tentar novamente?" 
+          }]);
+          if (setIsLoading) setIsLoading(false);
+        });
     } catch (error) {
       console.error("Error in handleSendMessage:", error);
       if (setIsLoading) setIsLoading(false);

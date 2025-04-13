@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Check, AlertTriangle } from "lucide-react";
+import { Check, AlertTriangle, Info } from "lucide-react";
 
 interface ActionConfirmDialogProps {
   open: boolean;
@@ -143,6 +143,16 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
     );
   };
 
+  // Calculate estimated impact on portfolio
+  const getPortfolioImpact = (): string => {
+    // This would ideally use actual portfolio data to calculate impact
+    // For now, returning a placeholder message
+    if (actionType === "BUY" || actionType === "SELL" || actionType === "SWAP") {
+      return "Esta operação modificará seu portfólio. Os valores serão atualizados automaticamente após a confirmação.";
+    }
+    return "";
+  };
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -218,10 +228,21 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
             </div>
           )}
 
+          {/* Portfolio impact notice */}
+          {getPortfolioImpact() && (
+            <div className="mt-3 p-3 bg-primary/10 rounded-lg">
+              <div className="flex items-start gap-2">
+                <Info className="h-4 w-4 text-primary mt-0.5" />
+                <p className="text-xs">{getPortfolioImpact()}</p>
+              </div>
+            </div>
+          )}
+
           {isHighRisk() && (
-            <div className="mt-4 p-3 bg-destructive/10 rounded-lg">
-              <p className="text-sm text-destructive">
-                Esta é uma transação de alto risco. Por favor, verifique todos os detalhes cuidadosamente antes de confirmar.
+            <div className="mt-2 p-3 bg-destructive/10 rounded-lg">
+              <p className="text-sm text-destructive flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                <span>Esta é uma transação de alto risco. Por favor, verifique todos os detalhes cuidadosamente antes de confirmar.</span>
               </p>
             </div>
           )}
@@ -235,7 +256,9 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
 
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>Confirmar</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm} className="bg-primary hover:bg-primary/90">
+            Confirmar
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

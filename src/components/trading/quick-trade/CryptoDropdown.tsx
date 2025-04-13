@@ -1,10 +1,8 @@
 
-import React, { useRef, useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Loader2, Search } from "lucide-react";
 import { CryptoPrice } from "@/services/crypto/types";
-import { SearchIcon } from "lucide-react";
-import { FavoriteButton } from "./FavoriteButton";
 
 interface CryptoDropdownProps {
   searchQuery: string;
@@ -28,19 +26,19 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   isLoading,
   filteredCryptos,
   onSelectCrypto,
-  placeholder = "Search for any cryptocurrency...",
+  placeholder = "Search",
   lastUpdate
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focar no input quando o dropdown é exibido
+  // Focus input on dropdown open
   useEffect(() => {
     if (showDropdown && inputRef.current) {
       inputRef.current.focus();
     }
   }, [showDropdown]);
 
-  // Fechar dropdown ao clicar fora
+  // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -52,57 +50,79 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [dropdownRef, setShowDropdown]);
+  }, [setShowDropdown, dropdownRef]);
 
   return (
-    <div ref={dropdownRef} className="relative w-full">
-      <div className="relative">
-        <SearchIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+    <div
+      ref={dropdownRef}
+      className="relative backdrop-filter-none"
+      style={{ 
+        transform: 'translateZ(0)',
+        willChange: 'transform',
+        backfaceVisibility: 'hidden'
+      }}
+    >
+      <div className="flex items-center relative">
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           ref={inputRef}
           type="text"
           placeholder={placeholder}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-9 pr-4 h-10"
+          className="pl-9 pr-4 py-2 w-full bg-background"
+          style={{ WebkitFontSmoothing: 'antialiased' }}
         />
       </div>
 
-      <div className="mt-2 border rounded-md p-1 bg-background">
-        <ScrollArea className="h-52">
+      {showDropdown && (
+        <div 
+          className="absolute z-50 w-full mt-1 bg-background border border-border rounded-md shadow-lg max-h-[250px] overflow-y-auto"
+          style={{ 
+            WebkitFontSmoothing: 'antialiased',
+            transform: 'translateZ(0)'
+          }}
+        >
           {isLoading ? (
-            <div className="p-4 text-center text-muted-foreground">
-              Loading cryptocurrencies...
+            <div className="flex items-center justify-center p-4">
+              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-muted-foreground text-sm">Loading...</span>
             </div>
-          ) : filteredCryptos.length === 0 ? (
-            <div className="p-4 text-center text-muted-foreground">
-              No cryptocurrencies found
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {filteredCryptos.map((crypto) => (
-                <div
-                  key={crypto.symbol}
-                  className="flex items-center justify-between p-2 hover:bg-muted rounded cursor-pointer"
-                  onClick={() => onSelectCrypto(crypto.symbol)}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{crypto.symbol}</span>
-                    <span className="text-sm text-muted-foreground">{crypto.name}</span>
-                    <FavoriteButton symbol={crypto.symbol} />
+          ) : filteredCryptos.length > 0 ? (
+            filteredCryptos.map((crypto, index) => (
+              <div
+                key={index}
+                className="p-2 hover:bg-muted/50 cursor-pointer border-b border-border last:border-b-0"
+                onClick={() => onSelectCrypto(crypto.symbol)}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center">
+                    <div className="ml-2">
+                      <div className="text-sm font-medium">{crypto.name || crypto.symbol}</div>
+                      <div className="text-xs text-muted-foreground">{crypto.symbol}</div>
+                    </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-medium">${crypto.price.toLocaleString()}</div>
-                    <div className={`text-xs ${crypto.change24h >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                      {crypto.change24h >= 0 ? '+' : ''}{crypto.change24h.toFixed(2)}%
+                    <div className="text-sm">${crypto.price.toLocaleString()}</div>
+                    <div
+                      className={`text-xs ${
+                        (crypto.change24h || 0) >= 0 ? "text-green-500" : "text-red-500"
+                      }`}
+                    >
+                      {(crypto.change24h || 0) >= 0 ? "+" : ""}
+                      {(crypto.change24h || 0).toFixed(2)}%
                     </div>
                   </div>
                 </div>
-              ))}
+              </div>
+            ))
+          ) : (
+            <div className="p-4 text-center text-muted-foreground text-sm">
+              No cryptocurrencies found
             </div>
           )}
-        </ScrollArea>
-      </div>
+        </div>
+      )}
     </div>
   );
 };

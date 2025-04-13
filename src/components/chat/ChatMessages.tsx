@@ -3,7 +3,7 @@ import React from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMessage, stripActionTags } from "@/services/ai";
-import { Check } from "lucide-react";
+import { Check, AlertCircle } from "lucide-react";
 
 interface ChatMessagesProps {
   messages: ChatMessage[];
@@ -43,6 +43,63 @@ export const ChatMessages: React.FC<ChatMessagesProps> = ({
               </li>
             ))}
           </ul>
+        </div>
+      );
+    }
+    
+    // Format transaction confirmations
+    if (role === "assistant" && cleanedContent.includes("✅ Ação concluída")) {
+      const lines = cleanedContent.split("\n");
+      return (
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 font-medium text-green-600 dark:text-green-500">
+            <Check className="h-4 w-4" />
+            {lines[0]}
+          </div>
+          <ul className="pl-5 space-y-0.5 text-sm">
+            {lines.slice(1).map((line, i) => (
+              <li key={i} className={line.trim() === "" ? "h-2" : ""}>
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+    
+    // Format error messages
+    if (role === "assistant" && cleanedContent.includes("❌ Ação falhou")) {
+      const lines = cleanedContent.split("\n");
+      return (
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 font-medium text-destructive">
+            <AlertCircle className="h-4 w-4" />
+            {lines[0]}
+          </div>
+          <ul className="pl-5 space-y-0.5 text-sm">
+            {lines.slice(1).map((line, i) => (
+              <li key={i} className={line.trim() === "" ? "h-2" : ""}>
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+    
+    // Handle question formatting (for incomplete actions)
+    if (role === "assistant" && 
+        (cleanedContent.includes("Qual") || 
+         cleanedContent.includes("Quanto") || 
+         cleanedContent.includes("Por qual") ||
+         cleanedContent.includes("Como") ||
+         cleanedContent.includes("Poderia")) &&
+        cleanedContent.length < 100) {
+      return (
+        <div className="space-y-1">
+          <div className="font-medium">
+            {cleanedContent}
+          </div>
         </div>
       );
     }
