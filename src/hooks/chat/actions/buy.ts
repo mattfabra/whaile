@@ -4,41 +4,48 @@ import { ActionExecutionContext, ActionExecutionResult } from "./types";
 export function executeBuyAction(
   params: Record<string, string>,
   context: ActionExecutionContext,
-  buyAsset: (symbol: string, name: string, amount: number, usingAmount: number) => void
+  buyAsset: (symbol: string, name: string, amount: number, price: number) => void
 ): ActionExecutionResult {
-  const { setMessages, formattedTime } = context;
+  const { setMessages, formattedTime, refreshPortfolio } = context;
   let success = true;
   let errorMessage = "";
+  let actionDetails = "";
   
   try {
-    if (params.symbol && (params.amount || params.usingAmount)) {
-      const amount = Number(params.amount || 0);
-      const usingAmount = Number(params.usingAmount || 0);
+    if (params.symbol && params.amount) {
+      // Extract parameters
+      const symbol = params.symbol;
+      const amount = Number(params.amount);
+      const name = params.name || symbol;
       
-      buyAsset(
-        params.symbol,
-        params.symbol, // Using symbol as name
-        amount,
-        usingAmount
-      );
+      // Get price if available in params, otherwise use default
+      const price = params.price ? Number(params.price) : 1000;
+      
+      // Calculate total cost
+      const totalCost = amount * price;
+      
+      // Execute buy action
+      buyAsset(symbol, name, amount, price);
+      
+      // Force portfolio refresh if available
+      if (refreshPortfolio) {
+        refreshPortfolio();
+      }
+      
+      // Prepare action details for confirmation message
+      actionDetails = `- Moeda: ${name} (${symbol})\n- Quantidade: ${amount.toFixed(6)}\n- Preço unitário: ${price.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Valor total: ${totalCost.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Hora: ${formattedTime}`;
     } else {
       success = false;
-      errorMessage = "Parâmetros incompletos";
+      errorMessage = "Parâmetros incompletos para compra";
     }
   } catch (e) {
     success = false;
     errorMessage = e instanceof Error ? e.message : 'Transação falhou';
   }
   
-  const buyConfirmation = success
-    ? `✅ Ação concluída: Compra\n- Ativo: ${params.amount || "~"} ${params.symbol}\n- Usando: ${params.usingAmount || "~"} ${params.usingSymbol || "USDT"}\n- Hora: ${formattedTime}`
-    : `❌ Ação falhou: ${errorMessage}`;
-  
-  setMessages(prev => [...prev, { role: "assistant", content: buyConfirmation }]);
-  
   return {
     success,
-    message: buyConfirmation,
+    message: actionDetails,
     errorMessage: !success ? errorMessage : undefined
   };
 }

@@ -67,7 +67,6 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   const targetDropdownRef = useRef<HTMLDivElement>(null);
   const { assets } = useWallet();
   
-  const [usdtSpendAmount, setUsdtSpendAmount] = useState<string>('');
   const [slippage, setSlippage] = useState<number>(1.0);
 
   const isSwappingFromUsdt = selectedCrypto.toUpperCase() === "USDT";
@@ -232,108 +231,126 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         )}
       </div>
       
-      {/* Fix for blurry rendering - add a containing div with specific rendering properties */}
-      <div className="space-y-3 p-2 rounded-md will-change-transform transform-gpu backdrop-filter-none">
-        <div className="space-y-2">
-          <div className="text-sm font-medium">From:</div>
-          {showDropdown ? (
-            <div className="backdrop-filter-none">
-              <CryptoDropdown
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                showDropdown={showDropdown}
-                setShowDropdown={setShowDropdown}
-                dropdownRef={dropdownRef}
-                isLoading={isLoading}
-                filteredCryptos={filteredCryptos}
-                onSelectCrypto={handleSelectCrypto}
-                placeholder="Select from token"
-                lastUpdate={lastUpdate}
-              />
+      <div className="space-y-4 rounded-md transform-none">
+        <div className="p-4 border border-border rounded-lg bg-background/50 shadow-sm">
+          <div className="mb-2 text-sm font-medium text-muted-foreground">Você envia</div>
+          
+          <div className="flex items-center justify-between mb-2">
+            <div className="w-3/4">
+              {showDropdown ? (
+                <CryptoDropdown
+                  searchQuery={searchQuery}
+                  setSearchQuery={setSearchQuery}
+                  showDropdown={showDropdown}
+                  setShowDropdown={setShowDropdown}
+                  dropdownRef={dropdownRef}
+                  isLoading={isLoading}
+                  filteredCryptos={filteredCryptos}
+                  onSelectCrypto={handleSelectCrypto}
+                  placeholder="Selecione a moeda"
+                  lastUpdate={lastUpdate}
+                />
+              ) : (
+                <CryptoDisplay 
+                  selectedCrypto={selectedCrypto}
+                  getCryptoName={getCryptoName}
+                  prices={prices}
+                  placeholderText="Selecione a moeda"
+                  onChangeClick={handleChangeCrypto}
+                  lastUpdate={lastUpdate}
+                />
+              )}
             </div>
-          ) : (
-            <CryptoDisplay 
-              selectedCrypto={selectedCrypto}
-              getCryptoName={getCryptoName}
-              prices={prices}
-              placeholderText="Select from token"
-              onChangeClick={handleChangeCrypto}
-              lastUpdate={lastUpdate}
+            
+            {userAsset && userAsset.amount > 0 && (
+              <Button 
+                onClick={handleMaxClick}
+                variant="outline" 
+                size="sm"
+                className="h-8 px-2 ml-2 text-xs"
+              >
+                MAX
+              </Button>
+            )}
+          </div>
+          
+          <div className="relative mt-2">
+            <input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-full p-2 text-xl font-medium bg-background border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-primary/20"
+              placeholder="0.00"
+              min="0"
+              step="any"
             />
-          )}
+            {calculatedValue && (
+              <div className="text-xs text-muted-foreground mt-1 text-right">
+                ≈ {calculatedValue}
+              </div>
+            )}
+          </div>
         </div>
         
-        <AmountInput 
-          amount={amount}
-          setAmount={setAmount}
-          calculatedValue={calculatedValue}
-          maxAmount={userAsset?.amount || 0}
-          onMaxClick={handleMaxClick}
-          selectedCrypto={selectedCrypto}
-          tradeType={isSwappingFromUsdt ? "buy" : "swap"}
-          usdtBalance={isSwappingFromUsdt ? usdtBalance : undefined}
-          usdtSpendAmount={isSwappingFromUsdt ? usdtSpendAmount : undefined}
-          setUsdtSpendAmount={isSwappingFromUsdt ? setUsdtSpendAmount : undefined}
-          cryptoPrice={selectedCryptoPrice}
-        />
-        
-        <div className="flex justify-center my-2">
+        <div className="flex justify-center my-3">
           <Button
             variant="outline"
             size="icon"
             onClick={handleSwapDirection}
-            className="relative overflow-hidden rounded-full h-12 w-12 border border-primary/40 bg-gradient-to-r from-primary/10 to-primary/20 hover:from-primary/20 hover:to-primary/30 shadow-md transition-all duration-300 hover:scale-110"
+            className="relative overflow-hidden rounded-full h-10 w-10 border border-primary/40 bg-gradient-to-r from-primary/10 to-primary/20 hover:from-primary/20 hover:to-primary/30 shadow-md transition-all duration-300 hover:scale-110"
           >
-            <ArrowDownUp className="h-5 w-5 text-primary animate-pulse" />
+            <ArrowDownUp className="h-5 w-5 text-primary" />
           </Button>
         </div>
         
-        <div className="space-y-2">
-          <div className="text-sm font-medium">To:</div>
-          {showTargetDropdown ? (
-            <div className="backdrop-filter-none">
-              <CryptoDropdown
-                searchQuery={targetSearchQuery}
-                setSearchQuery={setTargetSearchQuery}
-                showDropdown={showTargetDropdown}
-                setShowDropdown={setShowTargetDropdown}
-                dropdownRef={targetDropdownRef}
-                isLoading={isLoading}
-                filteredCryptos={filteredTargetCryptos}
-                onSelectCrypto={handleSelectTargetCrypto}
-                placeholder="Select to token"
-                lastUpdate={lastUpdate}
-              />
-            </div>
-          ) : (
-            <CryptoDisplay 
-              selectedCrypto={targetCrypto}
-              getCryptoName={getCryptoName}
-              prices={prices}
-              placeholderText="Select to token"
-              onChangeClick={handleChangeTargetCrypto}
-              lastUpdate={lastUpdate}
-            />
-          )}
-        </div>
-        
-        {selectedCrypto && targetCrypto && estimatedTargetAmount && (
-          <div className="text-sm bg-muted/20 p-3 rounded-md">
-            <div className="text-muted-foreground">Valor estimado a receber:</div>
-            <div className="font-medium text-foreground text-lg mt-1 flex justify-between items-center">
-              <span>{estimatedTargetAmount} {targetCrypto}</span>
-              {estimatedTargetValue && (
-                <span className="text-sm text-muted-foreground">
-                  ≈ {estimatedTargetValue}
-                </span>
+        <div className="p-4 border border-border rounded-lg bg-background/50 shadow-sm">
+          <div className="mb-2 text-sm font-medium text-muted-foreground">Você recebe</div>
+          
+          <div className="flex items-center justify-between mb-2">
+            <div className="w-full">
+              {showTargetDropdown ? (
+                <CryptoDropdown
+                  searchQuery={targetSearchQuery}
+                  setSearchQuery={setTargetSearchQuery}
+                  showDropdown={showTargetDropdown}
+                  setShowDropdown={setShowTargetDropdown}
+                  dropdownRef={targetDropdownRef}
+                  isLoading={isLoading}
+                  filteredCryptos={filteredTargetCryptos}
+                  onSelectCrypto={handleSelectTargetCrypto}
+                  placeholder="Selecione a moeda"
+                  lastUpdate={lastUpdate}
+                />
+              ) : (
+                <CryptoDisplay 
+                  selectedCrypto={targetCrypto}
+                  getCryptoName={getCryptoName}
+                  prices={prices}
+                  placeholderText="Selecione a moeda"
+                  onChangeClick={handleChangeTargetCrypto}
+                  lastUpdate={lastUpdate}
+                />
               )}
             </div>
           </div>
-        )}
+          
+          {selectedCrypto && targetCrypto && estimatedTargetAmount && (
+            <div className="mt-2 p-3 bg-muted/20 rounded-md">
+              <div className="text-xl font-medium text-foreground">
+                {estimatedTargetAmount} {targetCrypto}
+              </div>
+              {estimatedTargetValue && (
+                <div className="text-xs text-muted-foreground mt-1 text-right">
+                  ≈ {estimatedTargetValue}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         
         {selectedCrypto && targetCrypto && amount && estimatedTargetAmount && (
           <Card className="p-3 mt-4 bg-muted/10">
-            <h3 className="text-sm font-semibold mb-2">Swap Preview</h3>
+            <h3 className="text-sm font-semibold mb-2">Detalhes da operação</h3>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Taxa de Swap (0.5%):</span>

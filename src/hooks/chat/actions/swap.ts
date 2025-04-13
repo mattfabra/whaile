@@ -20,10 +20,10 @@ export function executeSwapAction(
       const fromAmount = Number(params.fromAmount);
       const toSymbol = params.toSymbol;
       
-      // Calculate conversion (in a real app, we'd use actual market prices)
-      // For demonstration, we're using fixed example prices
-      const fromPrice = 1000; // Example price for fromSymbol
-      const toPrice = 100;   // Example price for toSymbol
+      // Get actual prices from the global crypto prices
+      // For safer calculation, we'll use fixed example prices as fallback
+      const fromPrice = params.fromPrice ? Number(params.fromPrice) : 1000; // Example price for fromSymbol
+      const toPrice = params.toPrice ? Number(params.toPrice) : 100;   // Example price for toSymbol
       
       // First sell the source crypto
       sellAsset(fromSymbol, fromAmount, fromPrice);

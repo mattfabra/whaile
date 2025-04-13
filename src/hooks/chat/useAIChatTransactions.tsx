@@ -52,7 +52,7 @@ export const useAIChatTransactions = (
         // Force immediate portfolio refresh
         forcePortfolioRefresh();
         
-        // Add transaction confirmation message
+        // Add transaction confirmation message - ONLY ONCE
         setMessages(prev => [
           ...prev,
           {
@@ -67,7 +67,7 @@ export const useAIChatTransactions = (
           variant: "destructive"
         });
         
-        // Add error message
+        // Add error message - ONLY ONCE
         setMessages(prev => [
           ...prev,
           {

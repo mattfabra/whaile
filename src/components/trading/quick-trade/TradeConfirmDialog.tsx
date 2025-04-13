@@ -2,13 +2,15 @@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { AlertCircle } from "lucide-react";
 import { CryptoPrice } from "@/services/crypto/types";
+import { useMemo } from "react";
 
 interface TradeConfirmDialogProps {
   showConfirm: boolean;
@@ -24,7 +26,7 @@ interface TradeConfirmDialogProps {
   handleTrade: () => void;
 }
 
-export const TradeConfirmDialog: React.FC<TradeConfirmDialogProps> = ({
+export function TradeConfirmDialog({
   showConfirm,
   setShowConfirm,
   tradeType,
@@ -36,113 +38,136 @@ export const TradeConfirmDialog: React.FC<TradeConfirmDialogProps> = ({
   isValid,
   errorMessage,
   handleTrade
-}) => {
+}: TradeConfirmDialogProps) {
+  const numericAmount = parseFloat(amount);
+  const currentDate = new Date();
+  
+  // Calculate trade values
+  const sourcePrice = useMemo(() => {
+    return prices.find(p => p.symbol === selectedCrypto)?.price || 0;
+  }, [prices, selectedCrypto]);
+  
+  const targetPrice = useMemo(() => {
+    return prices.find(p => p.symbol === targetCrypto)?.price || 0;
+  }, [prices, targetCrypto]);
+  
+  const totalValue = numericAmount * sourcePrice;
+  
+  // Calculate swap amount
+  const swapAmount = useMemo(() => {
+    if (tradeType === "swap" && targetPrice > 0) {
+      return (totalValue / targetPrice).toFixed(6);
+    }
+    return "0.00";
+  }, [tradeType, totalValue, targetPrice]);
+
   return (
     <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>
-            {tradeType === "swap" ? "Confirm Swap" : `Confirm ${tradeType === "buy" ? "Purchase" : "Sale"}`}
+            {tradeType === "buy"
+              ? `Confirmar compra de ${selectedCrypto}`
+              : tradeType === "sell"
+              ? `Confirmar venda de ${selectedCrypto}`
+              : `Confirmar swap de ${selectedCrypto} para ${targetCrypto}`}
           </DialogTitle>
           <DialogDescription>
-            Please review the details of your transaction before confirming.
+            Verifique os detalhes da transação abaixo antes de confirmar.
           </DialogDescription>
         </DialogHeader>
+
         <div className="py-4 space-y-4">
-          <div className="space-y-2">
+          <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Operation:</span>
-              <span className="font-medium">
-                {tradeType === "swap" ? "Token Swap" : tradeType === "buy" ? "Buy" : "Sell"}
+              <span className="text-muted-foreground">
+                {tradeType === "buy"
+                  ? "Compra:"
+                  : tradeType === "sell"
+                  ? "Venda:"
+                  : "De:"}
               </span>
-            </div>
-            
-            {tradeType === "swap" ? (
-              <>
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">From Token:</span>
-                  <span className="font-medium">{selectedCrypto}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">To Token:</span>
-                  <span className="font-medium">{targetCrypto}</span>
-                </div>
-              </>
-            ) : (
-              <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">Token:</span>
-                <span className="font-medium">{selectedCrypto}</span>
-              </div>
-            )}
-            
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Amount:</span>
-              <span className="font-medium">{amount} {selectedCrypto}</span>
+              <span className="font-medium">
+                {numericAmount.toFixed(6)} {selectedCrypto}
+              </span>
             </div>
             
             {tradeType === "buy" && (
               <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">Total Cost:</span>
+                <span className="text-muted-foreground">Custo Total:</span>
                 <span className="font-medium">
-                  ${(parseFloat(amount) * (prices.find(c => c.symbol === selectedCrypto)?.price || 0)).toLocaleString()}
+                  ${totalValue.toLocaleString('en-US', {maximumFractionDigits: 2})} USDT
                 </span>
               </div>
             )}
             
             {tradeType === "sell" && (
               <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">Total Received:</span>
+                <span className="text-muted-foreground">Valor a receber:</span>
                 <span className="font-medium">
-                  ${(parseFloat(amount) * (prices.find(c => c.symbol === selectedCrypto)?.price || 0)).toLocaleString()}
+                  ${totalValue.toLocaleString('en-US', {maximumFractionDigits: 2})} USDT
                 </span>
               </div>
             )}
             
             {tradeType === "swap" && (
               <div className="flex justify-between">
-                <span className="text-sm text-muted-foreground">Estimated Receive:</span>
+                <span className="text-muted-foreground">Para:</span>
                 <span className="font-medium">
-                  {targetCrypto && (
-                    (parseFloat(amount) * 
-                    (prices.find(c => c.symbol === selectedCrypto)?.price || 0) / 
-                    (prices.find(c => c.symbol === targetCrypto)?.price || 1)).toFixed(6)
-                  )} {targetCrypto}
+                  {swapAmount} {targetCrypto}
                 </span>
               </div>
             )}
             
             <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Timestamp:</span>
-              <span className="font-medium">{formatDate(new Date())}</span>
+              <span className="text-muted-foreground">Preço:</span>
+              <span className="font-medium">
+                ${sourcePrice.toLocaleString('en-US', {maximumFractionDigits: 2})} por {selectedCrypto}
+              </span>
             </div>
-
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Network Fee:</span>
-              <span className="font-medium">0.001 ETH</span>
-            </div>
-
-            {!isValid && (
-              <div className="mt-4 p-3 bg-destructive/10 rounded-lg text-destructive">
-                <p className="text-sm">{errorMessage}</p>
+            
+            {tradeType === "swap" && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Preço de destino:</span>
+                <span className="font-medium">
+                  ${targetPrice.toLocaleString('en-US', {maximumFractionDigits: 2})} por {targetCrypto}
+                </span>
               </div>
             )}
-
-            <div className="mt-4 p-3 bg-muted rounded-lg">
-              <p className="text-sm text-muted-foreground">
-                Please verify all details carefully. This transaction cannot be reversed once confirmed.
-              </p>
+            
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Data e hora:</span>
+              <span className="font-medium">{formatDate(currentDate)}</span>
+            </div>
+            
+            <div className="pt-3 border-t border-border mt-3">
+              <div className="text-primary text-xs">
+                <p>Para fins de simulação, esta transação será processada imediatamente sem um período de espera.</p>
+              </div>
             </div>
           </div>
+          
+          {!isValid && (
+            <div className="flex items-center p-3 gap-2 text-destructive bg-destructive/10 rounded-md">
+              <AlertCircle className="h-5 w-5 flex-shrink-0" />
+              <div className="text-sm font-medium">{errorMessage}</div>
+            </div>
+          )}
         </div>
+
         <DialogFooter>
           <Button variant="outline" onClick={() => setShowConfirm(false)}>
-            Cancel
+            Cancelar
           </Button>
-          <Button onClick={handleTrade} disabled={!isValid}>
-            Confirm
+          <Button 
+            onClick={handleTrade} 
+            disabled={!isValid}
+            className={!isValid ? "bg-primary-500/50" : ""}
+          >
+            Confirmar
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
-};
+}
