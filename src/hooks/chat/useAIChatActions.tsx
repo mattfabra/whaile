@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useCallback, useRef } from "react";
 import { ActionParams, parseActionFromResponse, isActionComplete, getMissingParameters, formatMissingParamsQuestion } from "@/services/ai";
 import { useAIChatTransactions } from "./useAIChatTransactions";
 import { ChatMessage } from "@/services/ai/types";
@@ -18,8 +18,11 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
   // Hook for handling transactions
   const { executeAction } = useAIChatTransactions(pendingAction, setMessages);
   
+  // Prevent duplicate messages by tracking the last action processed
+  const lastActionRef = useRef<string | null>(null);
+  
   // Function to prepare and show the action confirmation dialog
-  const handlePendingAction = (actionType: string, actionParams: Record<string, string>) => {
+  const handlePendingAction = useCallback((actionType: string, actionParams: Record<string, string>) => {
     setPendingAction({
       actionType,
       params: actionParams
@@ -41,10 +44,10 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
       
       if (setIsLoading) setIsLoading(false);
     }
-  };
+  }, [setMessages, setIsLoading]);
   
   // Function to handle sending a message
-  const handleSendMessage = async (inputValue: string) => {
+  const handleSendMessage = useCallback(async (inputValue: string) => {
     if (!inputValue.trim()) return;
     
     if (setIsLoading) setIsLoading(true);
@@ -64,12 +67,33 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
           const actionMatch = parseActionFromResponse(response);
           
           if (actionMatch && actionMatch.actionType) {
-            // Prepare for confirmation
-            handlePendingAction(actionMatch.actionType, actionMatch.params);
+            // Generate a unique action identifier to prevent duplicates
+            const actionId = `${actionMatch.actionType}-${Date.now()}`;
+            
+            // Only process if this is not a duplicate of the immediately preceding action
+            if (actionId !== lastActionRef.current) {
+              lastActionRef.current = actionId;
+              
+              // Strip the action tag from the visible response
+              const cleanResponse = response.replace(/\[ACTION:[^\]]+\].*$/, '').trim();
+              
+              // Only add the response without action tag to chat
+              setMessages(prevMsgs => [...prevMsgs, { 
+                role: "assistant", 
+                content: cleanResponse
+              }]);
+              
+              // Prepare for confirmation
+              handlePendingAction(actionMatch.actionType, actionMatch.params);
+            }
+          } else {
+            // Regular response without action - add to chat
+            setMessages(prevMsgs => [...prevMsgs, { 
+              role: "assistant", 
+              content: response 
+            }]);
           }
           
-          // Add AI response to the chat
-          setMessages(prevMsgs => [...prevMsgs, { role: "assistant", content: response }]);
           if (setIsLoading) setIsLoading(false);
         })
         .catch(error => {
@@ -84,15 +108,15 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
       console.error("Error in handleSendMessage:", error);
       if (setIsLoading) setIsLoading(false);
     }
-  };
+  }, [setMessages, setIsLoading, handlePendingAction]);
   
   // Function to handle key press events
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>, inputValue: string) => {
+  const handleKeyPress = useCallback((e: React.KeyboardEvent<HTMLInputElement>, inputValue: string) => {
     if (e.key === "Enter" && !e.shiftKey && inputValue.trim()) {
       e.preventDefault();
       handleSendMessage(inputValue);
     }
-  };
+  }, [handleSendMessage]);
   
   return {
     pendingAction,

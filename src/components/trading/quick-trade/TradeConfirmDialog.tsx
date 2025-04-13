@@ -42,24 +42,40 @@ export function TradeConfirmDialog({
   const numericAmount = parseFloat(amount);
   const currentDate = new Date();
   
-  // Calculate trade values
+  // Calculate trade values with improved error handling
   const sourcePrice = useMemo(() => {
-    return prices.find(p => p.symbol === selectedCrypto)?.price || 0;
+    const price = prices.find(p => p.symbol === selectedCrypto)?.price;
+    return price && !isNaN(price) ? price : 0;
   }, [prices, selectedCrypto]);
   
   const targetPrice = useMemo(() => {
-    return prices.find(p => p.symbol === targetCrypto)?.price || 0;
+    const price = prices.find(p => p.symbol === targetCrypto)?.price;
+    return price && !isNaN(price) ? price : 0;
   }, [prices, targetCrypto]);
   
-  const totalValue = numericAmount * sourcePrice;
+  const totalValue = useMemo(() => {
+    return numericAmount && !isNaN(numericAmount) && sourcePrice ? numericAmount * sourcePrice : 0;
+  }, [numericAmount, sourcePrice]);
   
-  // Calculate swap amount
+  // Calculate swap amount with improved precision
   const swapAmount = useMemo(() => {
-    if (tradeType === "swap" && targetPrice > 0) {
-      return (totalValue / targetPrice).toFixed(6);
+    if (tradeType === "swap" && targetPrice > 0 && totalValue > 0) {
+      const calculatedAmount = totalValue / targetPrice;
+      return calculatedAmount.toFixed(6);
     }
-    return "0.00";
+    return "0.000000";
   }, [tradeType, totalValue, targetPrice]);
+
+  // Calculate buy amount with correct precision
+  const buyAmount = useMemo(() => {
+    if (tradeType === "buy" && sourcePrice > 0 && numericAmount > 0) {
+      // For buying, we're spending USDT to get the crypto
+      // Amount is in USDT, so divide by the crypto price
+      const calculatedAmount = numericAmount / sourcePrice;
+      return calculatedAmount.toFixed(8);
+    }
+    return "0.00000000";
+  }, [tradeType, sourcePrice, numericAmount]);
 
   return (
     <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
@@ -79,24 +95,56 @@ export function TradeConfirmDialog({
 
         <div className="py-4 space-y-4">
           <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">
-                {tradeType === "buy"
-                  ? "Compra:"
-                  : tradeType === "sell"
-                  ? "Venda:"
-                  : "De:"}
-              </span>
-              <span className="font-medium">
-                {numericAmount.toFixed(6)} {selectedCrypto}
-              </span>
-            </div>
+            {tradeType === "buy" && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Pagamento:</span>
+                  <span className="font-medium">
+                    {numericAmount.toFixed(2)} USDT
+                  </span>
+                </div>
+                
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Você receberá:</span>
+                  <span className="font-medium">
+                    {buyAmount} {selectedCrypto}
+                  </span>
+                </div>
+              </>
+            )}
+            
+            {tradeType === "sell" && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Venda:</span>
+                <span className="font-medium">
+                  {numericAmount.toFixed(6)} {selectedCrypto}
+                </span>
+              </div>
+            )}
+            
+            {tradeType === "swap" && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">De:</span>
+                  <span className="font-medium">
+                    {numericAmount.toFixed(6)} {selectedCrypto}
+                  </span>
+                </div>
+                
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Para:</span>
+                  <span className="font-medium">
+                    {swapAmount} {targetCrypto}
+                  </span>
+                </div>
+              </>
+            )}
             
             {tradeType === "buy" && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Custo Total:</span>
                 <span className="font-medium">
-                  ${totalValue.toLocaleString('en-US', {maximumFractionDigits: 2})} USDT
+                  ${numericAmount.toLocaleString('en-US', {maximumFractionDigits: 2})}
                 </span>
               </div>
             )}
@@ -106,15 +154,6 @@ export function TradeConfirmDialog({
                 <span className="text-muted-foreground">Valor a receber:</span>
                 <span className="font-medium">
                   ${totalValue.toLocaleString('en-US', {maximumFractionDigits: 2})} USDT
-                </span>
-              </div>
-            )}
-            
-            {tradeType === "swap" && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Para:</span>
-                <span className="font-medium">
-                  {swapAmount} {targetCrypto}
                 </span>
               </div>
             )}

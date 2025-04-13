@@ -2,7 +2,6 @@
 import { useState, useRef, useMemo, useEffect } from "react";
 import { CryptoDropdown } from "./CryptoDropdown";
 import { CryptoDisplay } from "./CryptoDisplay";
-import { AmountInput } from "./AmountInput";
 import { SwapAction } from "./SwapAction";
 import { CryptoPrice } from "@/services/crypto/types";
 import { RefreshCw, ArrowDownUp, AlertCircle } from "lucide-react";
@@ -63,29 +62,29 @@ export const SwapTab: React.FC<SwapTabProps> = ({
   lastUpdate,
   onRefresh
 }) => {
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const targetDropdownRef = useRef<HTMLDivElement>(null);
   const { assets } = useWallet();
-  
   const [slippage, setSlippage] = useState<number>(1.0);
 
-  const isSwappingFromUsdt = selectedCrypto.toUpperCase() === "USDT";
+  // Find user's asset for the selected crypto
+  const userAsset = useMemo(() => {
+    if (!selectedCrypto) return null;
+    return assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase());
+  }, [selectedCrypto, assets]);
   
+  // Calculate prices
   const selectedCryptoPrice = useMemo(() => {
     if (!selectedCrypto) return 0;
-    return prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+    const price = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
+    return price;
   }, [selectedCrypto, prices]);
   
   const targetCryptoPrice = useMemo(() => {
     if (!targetCrypto) return 0;
-    return prices.find(c => c.symbol === targetCrypto)?.price || 0;
+    const price = prices.find(c => c.symbol === targetCrypto)?.price || 0;
+    return price;
   }, [targetCrypto, prices]);
-  
-  const usdtBalance = useMemo(() => {
-    const usdtAsset = assets.find(asset => asset.symbol.toUpperCase() === "USDT");
-    return usdtAsset ? usdtAsset.amount : 0;
-  }, [assets]);
 
+  // Sync crypto selection with search queries
   useEffect(() => {
     if (selectedCrypto) {
       setSearchQuery(selectedCrypto);
@@ -98,17 +97,14 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     }
   }, [targetCrypto, setTargetSearchQuery]);
 
-  const userAsset = useMemo(() => {
-    if (!selectedCrypto) return null;
-    return assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase());
-  }, [selectedCrypto, assets]);
-  
+  // Handler for MAX button
   const handleMaxClick = () => {
     if (userAsset && userAsset.amount > 0) {
       setAmount(userAsset.amount.toString());
     }
   };
 
+  // Handlers for crypto selection
   const handleSelectCrypto = (symbol: string) => {
     setSelectedCrypto(symbol);
     setShowDropdown(false);
@@ -129,12 +125,14 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     setShowTargetDropdown(true);
   };
 
+  // Calculate values for display
   const calculatedValue = useMemo(() => {
     if (!selectedCrypto || !amount || isNaN(parseFloat(amount))) return null;
     
-    const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
     const numAmount = parseFloat(amount);
-    const value = numAmount * selectedPrice;
+    if (isNaN(numAmount) || numAmount <= 0) return null;
+    
+    const value = numAmount * selectedCryptoPrice;
     
     return value > 0 ? value.toLocaleString('en-US', { 
       style: 'currency', 
@@ -142,31 +140,30 @@ export const SwapTab: React.FC<SwapTabProps> = ({
       minimumFractionDigits: 2,
       maximumFractionDigits: 2 
     }) : null;
-  }, [selectedCrypto, amount, prices]);
+  }, [selectedCrypto, amount, selectedCryptoPrice]);
 
+  // Calculate estimated target amount
   const estimatedTargetAmount = useMemo(() => {
     if (!selectedCrypto || !targetCrypto || !amount || isNaN(parseFloat(amount))) return null;
     
-    const sourcePrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
-    const targetPrice = prices.find(c => c.symbol === targetCrypto)?.price || 0;
-    
-    if (targetPrice === 0) return null;
+    if (targetCryptoPrice === 0) return null;
     
     const numAmount = parseFloat(amount);
-    const value = numAmount * sourcePrice / targetPrice;
+    if (isNaN(numAmount) || numAmount <= 0) return null;
+    
+    const value = numAmount * selectedCryptoPrice / targetCryptoPrice;
     
     return value > 0 ? value.toFixed(6) : null;
-  }, [selectedCrypto, targetCrypto, amount, prices]);
+  }, [selectedCrypto, targetCrypto, amount, selectedCryptoPrice, targetCryptoPrice]);
 
+  // Calculate estimated value in USD
   const estimatedTargetValue = useMemo(() => {
     if (!targetCrypto || !estimatedTargetAmount) return null;
     
-    const targetPrice = prices.find(c => c.symbol === targetCrypto)?.price || 0;
     const numAmount = parseFloat(estimatedTargetAmount);
+    if (isNaN(numAmount) || targetCryptoPrice === 0) return null;
     
-    if (isNaN(numAmount) || targetPrice === 0) return null;
-    
-    const value = numAmount * targetPrice;
+    const value = numAmount * targetCryptoPrice;
     
     return value > 0 ? value.toLocaleString('en-US', { 
       style: 'currency', 
@@ -174,8 +171,9 @@ export const SwapTab: React.FC<SwapTabProps> = ({
       minimumFractionDigits: 2,
       maximumFractionDigits: 2 
     }) : null;
-  }, [targetCrypto, estimatedTargetAmount, prices]);
+  }, [targetCrypto, estimatedTargetAmount, targetCryptoPrice]);
 
+  // Calculate swap details
   const swapDetails = useMemo(() => {
     if (!selectedCrypto || !targetCrypto || !amount || !estimatedTargetAmount) {
       return { fee: 0, slippageAmount: 0, netAmount: 0 };
@@ -188,10 +186,8 @@ export const SwapTab: React.FC<SwapTabProps> = ({
       return { fee: 0, slippageAmount: 0, netAmount: 0 };
     }
     
-    const fee = 0.005 * estimatedAmount;
-    
+    const fee = 0.005 * estimatedAmount; // 0.5% fee
     const slippageAmount = (slippage / 100) * estimatedAmount;
-    
     const netAmount = estimatedAmount - fee - slippageAmount;
     
     return {
@@ -201,6 +197,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
     };
   }, [selectedCrypto, targetCrypto, amount, estimatedTargetAmount, slippage]);
 
+  // Check if user has sufficient balance
   const hasSufficientBalance = useMemo(() => {
     if (!selectedCrypto || !amount) return false;
     
@@ -214,9 +211,10 @@ export const SwapTab: React.FC<SwapTabProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Header with refresh button */}
       <div className="flex justify-between items-center">
         <div className="text-sm text-muted-foreground">
-          {lastUpdate && `Last update: ${lastUpdate.toLocaleTimeString()}`}
+          {lastUpdate && `Última atualização: ${lastUpdate.toLocaleTimeString()}`}
         </div>
         {onRefresh && (
           <Button 
@@ -226,13 +224,15 @@ export const SwapTab: React.FC<SwapTabProps> = ({
             className="h-8 px-2"
           >
             <RefreshCw className="h-4 w-4 mr-1" />
-            <span className="text-xs">Refresh</span>
+            <span className="text-xs">Atualizar</span>
           </Button>
         )}
       </div>
       
-      <div className="space-y-4 rounded-md transform-none">
-        <div className="p-4 border border-border rounded-lg bg-background/50 shadow-sm">
+      {/* Swap interface */}
+      <div className="space-y-4 transform-none">
+        {/* "You send" section */}
+        <div className="p-4 border border-border rounded-lg bg-card shadow-sm">
           <div className="mb-2 text-sm font-medium text-muted-foreground">Você envia</div>
           
           <div className="flex items-center justify-between mb-2">
@@ -243,7 +243,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
                   setSearchQuery={setSearchQuery}
                   showDropdown={showDropdown}
                   setShowDropdown={setShowDropdown}
-                  dropdownRef={dropdownRef}
+                  dropdownRef={useRef<HTMLDivElement>(null)}
                   isLoading={isLoading}
                   filteredCryptos={filteredCryptos}
                   onSelectCrypto={handleSelectCrypto}
@@ -292,18 +292,20 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           </div>
         </div>
         
+        {/* Swap direction button */}
         <div className="flex justify-center my-3">
           <Button
             variant="outline"
             size="icon"
             onClick={handleSwapDirection}
-            className="relative overflow-hidden rounded-full h-10 w-10 border border-primary/40 bg-gradient-to-r from-primary/10 to-primary/20 hover:from-primary/20 hover:to-primary/30 shadow-md transition-all duration-300 hover:scale-110"
+            className="relative overflow-hidden rounded-full h-10 w-10 border border-primary/40 bg-background hover:bg-accent shadow-md transition-all duration-300"
           >
             <ArrowDownUp className="h-5 w-5 text-primary" />
           </Button>
         </div>
         
-        <div className="p-4 border border-border rounded-lg bg-background/50 shadow-sm">
+        {/* "You receive" section */}
+        <div className="p-4 border border-border rounded-lg bg-card shadow-sm">
           <div className="mb-2 text-sm font-medium text-muted-foreground">Você recebe</div>
           
           <div className="flex items-center justify-between mb-2">
@@ -314,7 +316,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
                   setSearchQuery={setTargetSearchQuery}
                   showDropdown={showTargetDropdown}
                   setShowDropdown={setShowTargetDropdown}
-                  dropdownRef={targetDropdownRef}
+                  dropdownRef={useRef<HTMLDivElement>(null)}
                   isLoading={isLoading}
                   filteredCryptos={filteredTargetCryptos}
                   onSelectCrypto={handleSelectTargetCrypto}
@@ -335,7 +337,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           </div>
           
           {selectedCrypto && targetCrypto && estimatedTargetAmount && (
-            <div className="mt-2 p-3 bg-muted/20 rounded-md">
+            <div className="mt-2 p-3 bg-accent/20 rounded-md">
               <div className="text-xl font-medium text-foreground">
                 {estimatedTargetAmount} {targetCrypto}
               </div>
@@ -348,8 +350,9 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           )}
         </div>
         
+        {/* Swap details */}
         {selectedCrypto && targetCrypto && amount && estimatedTargetAmount && (
-          <Card className="p-3 mt-4 bg-muted/10">
+          <Card className="p-3 mt-2 bg-muted/5 border border-border">
             <h3 className="text-sm font-semibold mb-2">Detalhes da operação</h3>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -371,6 +374,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
           </Card>
         )}
         
+        {/* Error message */}
         {!hasSufficientBalance && amount && selectedCrypto && (
           <div className="text-destructive text-sm flex items-center gap-2 mt-2">
             <AlertCircle className="h-4 w-4" />
@@ -379,6 +383,7 @@ export const SwapTab: React.FC<SwapTabProps> = ({
         )}
       </div>
       
+      {/* Swap button */}
       <SwapAction 
         selectedCrypto={selectedCrypto}
         targetCrypto={targetCrypto}
@@ -392,4 +397,4 @@ export const SwapTab: React.FC<SwapTabProps> = ({
       />
     </div>
   );
-};
+}

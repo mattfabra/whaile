@@ -3,7 +3,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useToast } from "@/hooks/use-toast";
 import { ChatMessage, ActionParams } from "@/services/ai";
 import { executeAction } from "./actions";
-import { useEffect } from "react";
+import { useEffect, useCallback } from "react";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 export const useAIChatTransactions = (
@@ -15,7 +15,7 @@ export const useAIChatTransactions = (
   const { refreshPrices } = useCryptoPrices();
 
   // Force refresh portfolio data after any transaction
-  const forcePortfolioRefresh = () => {
+  const forcePortfolioRefresh = useCallback(() => {
     // Clear chart caches to force refresh
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
@@ -23,9 +23,15 @@ export const useAIChatTransactions = (
     
     // Refresh crypto prices to ensure latest values
     refreshPrices();
-  };
+    
+    // Dispatch a custom event that other components can listen for
+    const refreshEvent = new CustomEvent('portfolio-updated', { 
+      detail: { timestamp: Date.now() } 
+    });
+    window.dispatchEvent(refreshEvent);
+  }, [refreshPrices]);
 
-  const handleExecuteAction = () => {
+  const handleExecuteAction = useCallback(() => {
     const { actionType, params } = pendingAction;
     
     if (!actionType) return;
@@ -52,7 +58,7 @@ export const useAIChatTransactions = (
         // Force immediate portfolio refresh
         forcePortfolioRefresh();
         
-        // Add transaction confirmation message - ONLY ONCE
+        // Add a SINGLE transaction confirmation message - with action details
         setMessages(prev => [
           ...prev,
           {
@@ -67,7 +73,7 @@ export const useAIChatTransactions = (
           variant: "destructive"
         });
         
-        // Add error message - ONLY ONCE
+        // Add error message
         setMessages(prev => [
           ...prev,
           {
@@ -93,7 +99,22 @@ export const useAIChatTransactions = (
         variant: "destructive"
       });
     }
-  };
+  }, [pendingAction, setMessages, toast, wallet, forcePortfolioRefresh]);
+
+  // Add a portfolio refresh listener
+  useEffect(() => {
+    // Listen for manual refreshes from other parts of the app
+    const handleExternalRefresh = () => {
+      // Only refresh if needed (prevent infinite loops)
+      setTimeout(forcePortfolioRefresh, 100);
+    };
+    
+    window.addEventListener('refresh-portfolio', handleExternalRefresh);
+    
+    return () => {
+      window.removeEventListener('refresh-portfolio', handleExternalRefresh);
+    };
+  }, [forcePortfolioRefresh]);
 
   return {
     executeAction: handleExecuteAction

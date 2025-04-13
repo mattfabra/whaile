@@ -20,10 +20,39 @@ export function executeSwapAction(
       const fromAmount = Number(params.fromAmount);
       const toSymbol = params.toSymbol;
       
-      // Get actual prices from the global crypto prices
-      // For safer calculation, we'll use fixed example prices as fallback
-      const fromPrice = params.fromPrice ? Number(params.fromPrice) : 1000; // Example price for fromSymbol
-      const toPrice = params.toPrice ? Number(params.toPrice) : 100;   // Example price for toSymbol
+      // Get actual prices - for safer calculation
+      // Try to fetch the actual prices from the global crypto prices service
+      let fromPrice = 0;
+      let toPrice = 0;
+      
+      // Use direct price fetch
+      try {
+        const prices = document.querySelectorAll('[data-crypto-price]');
+        for (const element of prices) {
+          const symbol = element.getAttribute('data-crypto-symbol');
+          const price = element.getAttribute('data-crypto-price');
+          
+          if (symbol === fromSymbol && price) {
+            fromPrice = Number(price);
+          }
+          if (symbol === toSymbol && price) {
+            toPrice = Number(price);
+          }
+        }
+      } catch (e) {
+        console.error("Error fetching prices from DOM:", e);
+      }
+      
+      // Fallback to params or default values
+      if (fromPrice <= 0) {
+        fromPrice = params.fromPrice ? Number(params.fromPrice) : 1000;
+      }
+      
+      if (toPrice <= 0) {
+        toPrice = params.toPrice ? Number(params.toPrice) : 100;
+      }
+      
+      console.log(`Swap prices - ${fromSymbol}: $${fromPrice}, ${toSymbol}: $${toPrice}`);
       
       // First sell the source crypto
       sellAsset(fromSymbol, fromAmount, fromPrice);
@@ -41,7 +70,7 @@ export function executeSwapAction(
       }
       
       // Prepare action details for confirmation message
-      actionDetails = `- De: ${fromAmount.toFixed(2)} ${fromSymbol} (${valueToSwap.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- Para: ${toAmount.toFixed(6)} ${toSymbol}\n- Hora: ${formattedTime}`;
+      actionDetails = `- De: ${fromAmount.toFixed(6)} ${fromSymbol} (${valueToSwap.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- Para: ${toAmount.toFixed(6)} ${toSymbol}\n- Taxa de câmbio: 1 ${fromSymbol} = ${(toPrice/fromPrice).toFixed(6)} ${toSymbol}\n- Hora: ${formattedTime}`;
     } else {
       success = false;
       errorMessage = "Parâmetros incompletos para swap";
