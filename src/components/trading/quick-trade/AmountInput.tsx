@@ -46,7 +46,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 relative z-10">
       {/* USDT Input with MAX button */}
       <div className="relative">
         <label className="text-sm text-muted-foreground mb-2 block">

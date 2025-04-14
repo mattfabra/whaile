@@ -54,7 +54,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
     <div
       ref={dropdownRef}
       className="relative"
-      style={{ isolation: 'isolate' }}
+      style={{ isolation: 'isolate', position: 'relative' }}
     >
       <div className="flex items-center relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -75,7 +75,8 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
             position: 'absolute',
             left: 0,
             right: 0,
-            zIndex: 9999, // Very high z-index to ensure it stays above everything
+            top: '100%',
+            zIndex: 50000, // Valor extremamente alto para garantir que fique acima de tudo
             backgroundColor: 'hsl(var(--background))',
             borderColor: 'hsl(var(--border))',
           }}
