@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -73,7 +74,7 @@ export const PersonalPortfolio: React.FC = () => {
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-lg flex items-center">
-            Seu Impacto
+            Personal Portfolio
           </CardTitle>
           {userImpact.hasEcoMode && (
             <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30">

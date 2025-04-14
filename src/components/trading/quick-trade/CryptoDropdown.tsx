@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search } from "lucide-react";
@@ -69,11 +70,12 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
 
       {showDropdown && (
         <div 
-          className="absolute z-[100] w-full mt-1 bg-background border border-border rounded-md shadow-lg max-h-[250px] overflow-y-auto"
+          className="absolute w-full mt-1 bg-background border border-border rounded-md shadow-lg max-h-[250px] overflow-y-auto"
           style={{
             position: 'absolute',
             left: 0,
             right: 0,
+            zIndex: 9999, // Very high z-index to ensure it stays above everything
             backgroundColor: 'hsl(var(--background))',
             borderColor: 'hsl(var(--border))',
           }}

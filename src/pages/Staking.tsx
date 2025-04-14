@@ -1,7 +1,6 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
@@ -19,12 +18,6 @@ const Staking = () => {
     navigate(-1);
   };
 
-  const handleStake = (symbol: string) => {
-    setSelectedAsset(symbol);
-    // Adicione aqui qualquer lógica adicional necessária para staking
-    console.log(`Staking ${symbol}`);
-  };
-
   return (
     <div className="container mx-auto p-4 pb-20">
       <Button
@@ -38,19 +31,13 @@ const Staking = () => {
       </Button>
 
       <main className="grid gap-6">
-        <StakingNetworkAlert />
-        
         <div className="grid gap-6 md:grid-cols-12">
           <div className="md:col-span-9 space-y-6">
-            <StakingCard showAlert={false} />
+            <StakingCard showAlert={true} />
           </div>
           
           <div className="md:col-span-3">
-            <Card className="p-4 border border-border">
-              <h3 className="text-lg font-medium mb-2">Testar em Testnet</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Configure a testnet para testar staking sem usar tokens reais
-              </p>
+            <div className="space-y-4">
               <Button 
                 variant="outline" 
                 size="sm"
@@ -63,7 +50,10 @@ const Staking = () => {
               >
                 Configurar Testnet
               </Button>
-            </Card>
+              <p className="text-sm text-muted-foreground">
+                Configure a testnet para testar staking sem usar tokens reais
+              </p>
+            </div>
           </div>
         </div>
       </main>

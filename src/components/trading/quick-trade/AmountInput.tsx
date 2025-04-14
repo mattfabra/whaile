@@ -80,7 +80,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         </div>
       </div>
 
-      {/* Crypto Input (read-only for buy operations) */}
+      {/* Crypto Input (without MAX button for better UI) */}
       <div className="relative">
         <label className="text-sm text-muted-foreground mb-2 block">
           {tradeType === "buy" ? "You will receive" : "Amount in"} {selectedCrypto}

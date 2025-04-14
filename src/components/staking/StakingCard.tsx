@@ -29,41 +29,7 @@ export const StakingCard = ({
   const [selectedAsset, setSelectedAsset] = useState("");
   const { stakingPositions } = useWallet();
 
-  // Renderiza uma versão compacta para o carrossel
-  if (isInDialog) {
-    return (
-      <div className="space-y-4">
-        {showAlert && <StakingNetworkAlert />}
-        
-        <div className="grid gap-4">
-          <StakingPools 
-            onStake={(symbol) => {
-              setSelectedAsset(symbol);
-              setShowStakeDialog(true);
-            }} 
-            isCompact={true}
-          />
-        </div>
-        
-        <div className="mt-4 pt-4 border-t">
-          <Link to="/staking">
-            <Button variant="outline" className="w-full">
-              Ver Plataforma Completa de Staking
-            </Button>
-          </Link>
-        </div>
-        
-        <StakeTokensDialog
-          open={showStakeDialog}
-          onOpenChange={setShowStakeDialog}
-          selectedAsset={selectedAsset}
-          setSelectedAsset={setSelectedAsset}
-        />
-      </div>
-    );
-  }
-
-  // Renderiza a versão completa para a página de staking
+  // Always render the full version, even in dialog mode
   return (
     <Card className="p-4">
       {showAlert && <StakingNetworkAlert />}
