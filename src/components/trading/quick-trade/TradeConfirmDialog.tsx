@@ -1,4 +1,3 @@
-
 import {
   Dialog,
   DialogContent,
@@ -42,7 +41,6 @@ export function TradeConfirmDialog({
   const numericAmount = parseFloat(amount);
   const currentDate = new Date();
   
-  // Calculate trade values with improved error handling
   const sourcePrice = useMemo(() => {
     const price = prices.find(p => p.symbol === selectedCrypto)?.price;
     return price && !isNaN(price) ? price : 0;
@@ -57,7 +55,6 @@ export function TradeConfirmDialog({
     return numericAmount && !isNaN(numericAmount) && sourcePrice ? numericAmount * sourcePrice : 0;
   }, [numericAmount, sourcePrice]);
   
-  // Calculate swap amount with improved precision
   const swapAmount = useMemo(() => {
     if (tradeType === "swap" && targetPrice > 0 && totalValue > 0) {
       const calculatedAmount = totalValue / targetPrice;
@@ -66,11 +63,8 @@ export function TradeConfirmDialog({
     return "0.000000";
   }, [tradeType, totalValue, targetPrice]);
 
-  // Calculate buy amount with correct precision
   const buyAmount = useMemo(() => {
     if (tradeType === "buy" && sourcePrice > 0 && numericAmount > 0) {
-      // For buying, we're spending USDT to get the crypto
-      // USDT amount (numericAmount) / crypto price = amount of crypto
       const calculatedAmount = numericAmount / sourcePrice;
       return calculatedAmount.toFixed(8);
     }
@@ -79,7 +73,7 @@ export function TradeConfirmDialog({
 
   return (
     <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[425px] z-40">
         <DialogHeader>
           <DialogTitle>
             {tradeType === "buy"

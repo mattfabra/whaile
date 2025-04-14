@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search } from "lucide-react";
@@ -31,14 +30,12 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input on dropdown open
   useEffect(() => {
     if (showDropdown && inputRef.current) {
       inputRef.current.focus();
     }
   }, [showDropdown]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -55,12 +52,8 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   return (
     <div
       ref={dropdownRef}
-      className="relative backdrop-filter-none"
-      style={{ 
-        transform: 'translateZ(0)',
-        willChange: 'transform',
-        backfaceVisibility: 'hidden'
-      }}
+      className="relative"
+      style={{ isolation: 'isolate' }}
     >
       <div className="flex items-center relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -70,18 +63,13 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
           placeholder={placeholder}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-9 pr-4 py-2 w-full bg-background"
-          style={{ WebkitFontSmoothing: 'antialiased' }}
+          className="pl-9 pr-4 py-2 w-full bg-background border-input"
         />
       </div>
 
       {showDropdown && (
         <div 
           className="absolute z-50 w-full mt-1 bg-background border border-border rounded-md shadow-lg max-h-[250px] overflow-y-auto"
-          style={{ 
-            WebkitFontSmoothing: 'antialiased',
-            transform: 'translateZ(0)'
-          }}
         >
           {isLoading ? (
             <div className="flex items-center justify-center p-4">
