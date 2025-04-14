@@ -69,7 +69,14 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
 
       {showDropdown && (
         <div 
-          className="absolute z-50 w-full mt-1 bg-background border border-border rounded-md shadow-lg max-h-[250px] overflow-y-auto"
+          className="absolute z-[100] w-full mt-1 bg-background border border-border rounded-md shadow-lg max-h-[250px] overflow-y-auto"
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            backgroundColor: 'hsl(var(--background))',
+            borderColor: 'hsl(var(--border))',
+          }}
         >
           {isLoading ? (
             <div className="flex items-center justify-center p-4">

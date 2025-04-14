@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -29,8 +29,6 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   setUsdtSpendAmount,
   cryptoPrice,
 }) => {
-  const [localIsUSDT, setLocalIsUSDT] = useState(true);
-
   const handleUSDTChange = (value: string) => {
     setUsdtSpendAmount(value);
     if (cryptoPrice > 0) {
@@ -49,59 +47,64 @@ export const AmountInput: React.FC<AmountInputProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* USDT Input */}
+      {/* USDT Input with MAX button */}
       <div className="relative">
         <label className="text-sm text-muted-foreground mb-2 block">
           Amount in USDT
         </label>
-        <Input
-          type="number"
-          value={usdtSpendAmount}
-          onChange={(e) => handleUSDTChange(e.target.value)}
-          className="pr-16"
-          placeholder="0.00"
-          min="0"
-          step="0.01"
-        />
-        <span className="absolute right-3 top-[38px] text-sm text-muted-foreground">
-          USDT
-        </span>
-      </div>
-
-      {/* Crypto Input */}
-      <div className="relative">
-        <label className="text-sm text-muted-foreground mb-2 block">
-          {tradeType === "buy" ? "You will receive" : "Amount in"} {selectedCrypto}
-        </label>
         <div className="flex items-center gap-2">
-          <Input
-            type="number"
-            value={amount}
-            onChange={(e) => handleCryptoChange(e.target.value)}
-            className="pr-24"
-            placeholder="0.00000000"
-            min="0"
-            step="0.00000001"
-          />
+          <div className="relative flex-1">
+            <Input
+              type="number"
+              value={usdtSpendAmount}
+              onChange={(e) => handleUSDTChange(e.target.value)}
+              className="pr-16"
+              placeholder="0.00"
+              min="0"
+              step="0.01"
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+              USDT
+            </span>
+          </div>
           {maxAmount > 0 && (
             <Button
               onClick={onMaxClick}
               variant="outline"
               size="sm"
-              className="h-10 px-3"
+              className="shrink-0"
             >
               MAX
             </Button>
           )}
         </div>
-        <span className="absolute right-3 top-[38px] text-sm text-muted-foreground">
-          {selectedCrypto}
-        </span>
+      </div>
+
+      {/* Crypto Input (read-only for buy operations) */}
+      <div className="relative">
+        <label className="text-sm text-muted-foreground mb-2 block">
+          {tradeType === "buy" ? "You will receive" : "Amount in"} {selectedCrypto}
+        </label>
+        <div className="relative">
+          <Input
+            type="number"
+            value={amount}
+            onChange={(e) => handleCryptoChange(e.target.value)}
+            className="pr-16"
+            placeholder="0.00000000"
+            min="0"
+            step="0.00000001"
+            readOnly={tradeType === "buy"}
+          />
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+            {selectedCrypto}
+          </span>
+        </div>
       </div>
 
       {/* Current Price Display */}
       {selectedCrypto && cryptoPrice > 0 && (
-        <div className="text-sm text-muted-foreground mt-2">
+        <div className="text-sm text-muted-foreground">
           Current price: 1 {selectedCrypto} = ${cryptoPrice.toLocaleString()} USDT
         </div>
       )}
