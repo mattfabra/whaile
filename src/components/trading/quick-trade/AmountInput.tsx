@@ -46,7 +46,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   };
 
   return (
-    <div className="space-y-4 relative z-10">
+    <div className="space-y-4 relative">
       {/* USDT Input with MAX button */}
       <div className="relative">
         <label className="text-sm text-muted-foreground mb-2 block">
@@ -72,7 +72,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
               onClick={onMaxClick}
               variant="outline"
               size="sm"
-              className="shrink-0"
+              className="shrink-0 h-10 px-3"
             >
               MAX
             </Button>
@@ -80,8 +80,8 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         </div>
       </div>
 
-      {/* Crypto Input (without MAX button for better UI) */}
-      <div className="relative">
+      {/* Crypto Input */}
+      <div className="relative mt-6">
         <label className="text-sm text-muted-foreground mb-2 block">
           {tradeType === "buy" ? "You will receive" : "Amount in"} {selectedCrypto}
         </label>
@@ -104,7 +104,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
 
       {/* Current Price Display */}
       {selectedCrypto && cryptoPrice > 0 && (
-        <div className="text-sm text-muted-foreground">
+        <div className="text-sm text-muted-foreground mt-2">
           Current price: 1 {selectedCrypto} = ${cryptoPrice.toLocaleString()} USDT
         </div>
       )}

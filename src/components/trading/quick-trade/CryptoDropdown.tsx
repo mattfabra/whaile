@@ -76,7 +76,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
             left: 0,
             right: 0,
             top: '100%',
-            zIndex: 50000, // Valor extremamente alto para garantir que fique acima de tudo
+            zIndex: 50000, // Extremely high z-index to ensure it's above everything
             backgroundColor: 'hsl(var(--background))',
             borderColor: 'hsl(var(--border))',
           }}
