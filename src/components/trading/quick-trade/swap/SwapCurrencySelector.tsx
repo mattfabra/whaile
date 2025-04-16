@@ -36,9 +36,15 @@ export const SwapCurrencySelector = ({
   lastUpdate
 }: SwapCurrencySelectorProps) => {
   return (
-    <div className="w-3/4">
+    <div className="w-3/4 relative">
       {showDropdown ? (
-        <div className="relative z-50">
+        <div 
+          className="relative" 
+          style={{ 
+            zIndex: 9999,
+            position: 'relative' 
+          }}
+        >
           <CryptoDropdown
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}

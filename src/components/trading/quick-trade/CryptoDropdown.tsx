@@ -53,7 +53,11 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   return (
     <div
       ref={dropdownRef}
-      className="relative z-[9999]" // Increased z-index to ensure it's above other elements
+      className="relative" 
+      style={{ 
+        zIndex: 10000,
+        position: 'relative'
+      }}
     >
       <div className="flex items-center relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -69,15 +73,16 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
 
       {showDropdown && (
         <div 
-          className="absolute w-full mt-1 bg-background border border-border rounded-md shadow-lg max-h-[250px] overflow-y-auto z-[9999]"
+          className="absolute w-full mt-1 bg-background border border-border rounded-md shadow-lg max-h-[250px] overflow-y-auto"
           style={{
             position: 'absolute',
             left: 0,
             right: 0,
             top: '100%',
-            zIndex: 9999, // High z-index to ensure it's above everything
+            zIndex: 10000,
             backgroundColor: 'hsl(var(--background))',
             borderColor: 'hsl(var(--border))',
+            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)'
           }}
         >
           {isLoading ? (

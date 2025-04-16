@@ -78,6 +78,7 @@ export const SwapInput = ({
         showMaxButton={showMaxButton}
         onMaxClick={onMaxClick}
         readOnly={readOnly}
+        selectedCrypto={selectedCrypto}
       />
     </div>
   );

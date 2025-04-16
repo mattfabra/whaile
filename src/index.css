@@ -98,6 +98,25 @@
     z-index: 9999 !important;
   }
   
+  /* Melhorias para dropdowns */
+  .dropdown-container {
+    position: relative;
+    z-index: 10000;
+  }
+  
+  .dropdown-content {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 10000;
+    width: 100%;
+    background-color: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+  }
+  
   /* Mobile optimizations */
   .mobile-card {
     @apply rounded-xl overflow-hidden border-primary/20 shadow-lg;
