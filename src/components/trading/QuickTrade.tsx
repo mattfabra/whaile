@@ -5,5 +5,5 @@ import { useTransactionHistory } from "./TransactionHistory";
 export const QuickTrade = () => {
   const { transactions } = useTransactionHistory();
   
-  return <QuickTradeContent />;
+  return <QuickTradeContent transactions={transactions} />;
 };

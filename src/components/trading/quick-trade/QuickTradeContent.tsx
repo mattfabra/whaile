@@ -9,13 +9,17 @@ import {
 import { TradingTab } from "./TradingTab";
 import { SwapTab } from "./SwapTab";
 import { TradeConfirmDialog } from "./TradeConfirmDialog";
-import { TransactionHistory } from "../TransactionHistory";
+import { TransactionHistory, Transaction } from "../TransactionHistory";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useTradeState } from "@/hooks/trade/useTradeState";
 import { useTradeActions } from "@/hooks/trade/useTradeActions";
 import { formatDate } from "./utils";
 
-export const QuickTradeContent = () => {
+interface QuickTradeContentProps {
+  transactions: Transaction[];
+}
+
+export const QuickTradeContent: React.FC<QuickTradeContentProps> = ({ transactions }) => {
   const {
     amount,
     setAmount,
