@@ -1,10 +1,8 @@
 
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { CryptoDropdown } from "../CryptoDropdown";
-import { CryptoDisplay } from "../CryptoDisplay";
-import { CryptoPrice } from "@/services/crypto/types";
-import { RefObject } from "react";
+import { SwapAmountInput } from "./SwapAmountInput";
+import { SwapCurrencySelector } from "./SwapCurrencySelector";
+import type { CryptoPrice } from "@/services/crypto/types";
+import type { RefObject } from "react";
 
 interface SwapInputProps {
   label: string;
@@ -56,63 +54,31 @@ export const SwapInput = ({
       <div className="mb-2 text-sm font-medium text-muted-foreground">{label}</div>
       
       <div className="flex items-center justify-between mb-2">
-        <div className="w-3/4">
-          {showDropdown ? (
-            <div className="relative z-50">
-              <CryptoDropdown
-                searchQuery={searchQuery}
-                setSearchQuery={setSearchQuery}
-                showDropdown={showDropdown}
-                setShowDropdown={setShowDropdown}
-                dropdownRef={dropdownRef}
-                isLoading={isLoading}
-                filteredCryptos={filteredCryptos}
-                onSelectCrypto={onSelectCrypto}
-                placeholder="Select currency"
-                lastUpdate={lastUpdate}
-              />
-            </div>
-          ) : (
-            <CryptoDisplay 
-              selectedCrypto={selectedCrypto}
-              getCryptoName={getCryptoName}
-              prices={prices}
-              placeholderText="Select currency"
-              onChangeClick={onChangeClick}
-              lastUpdate={lastUpdate}
-            />
-          )}
-        </div>
-        
-        {showMaxButton && onMaxClick && (
-          <Button 
-            onClick={onMaxClick}
-            variant="outline" 
-            size="sm"
-            className="h-8 px-2 ml-2 text-xs"
-          >
-            MAX
-          </Button>
-        )}
+        <SwapCurrencySelector
+          showDropdown={showDropdown}
+          setShowDropdown={setShowDropdown}
+          dropdownRef={dropdownRef}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          isLoading={isLoading}
+          filteredCryptos={filteredCryptos}
+          selectedCrypto={selectedCrypto}
+          getCryptoName={getCryptoName}
+          prices={prices}
+          onSelectCrypto={onSelectCrypto}
+          onChangeClick={onChangeClick}
+          lastUpdate={lastUpdate}
+        />
       </div>
       
-      <div className="relative mt-2">
-        <Input
-          type="number"
-          value={amount}
-          onChange={(e) => onAmountChange(e.target.value)}
-          className="w-full p-2 text-xl font-medium bg-background border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-primary/20"
-          placeholder="0.00"
-          min="0"
-          step="any"
-          readOnly={readOnly}
-        />
-        {calculatedValue && (
-          <div className="text-xs text-muted-foreground mt-1 text-right">
-            ≈ {calculatedValue}
-          </div>
-        )}
-      </div>
+      <SwapAmountInput
+        amount={amount}
+        onAmountChange={onAmountChange}
+        calculatedValue={calculatedValue}
+        showMaxButton={showMaxButton}
+        onMaxClick={onMaxClick}
+        readOnly={readOnly}
+      />
     </div>
   );
 };
