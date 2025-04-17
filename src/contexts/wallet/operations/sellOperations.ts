@@ -23,7 +23,8 @@ export const useSellOperations = (
     
     const asset = assets[assetIndex];
     
-    if (asset.amount < amount) {
+    // Add a tiny buffer (0.000001) to account for potential floating point comparison issues
+    if (asset.amount + 0.000001 < amount) {
       console.error(`Insufficient balance: ${asset.amount} < ${amount}`);
       throw new Error(`Insufficient ${symbol} balance`);
     }
@@ -37,6 +38,7 @@ export const useSellOperations = (
     // If selling all (or virtually all, accounting for dust), remove the asset entirely
     if (remainingAmount <= 0.000001) {
       // Remove asset completely if amount is effectively zero
+      console.log(`Removing ${symbol} completely as balance is effectively zero: ${remainingAmount}`);
       newAssets.splice(assetIndex, 1);
     } else {
       // Update asset amount and value proportionally

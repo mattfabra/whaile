@@ -63,19 +63,20 @@ export function executeSwapAction(
       // Determine target crypto name from params or use symbol as fallback
       const toName = params.toName || toSymbol;
       
-      // Then buy the target crypto
-      buyAsset(toSymbol, toName, toAmount, toPrice);
+      // Small delay to ensure sell transaction is processed
+      setTimeout(() => {
+        // Then buy the target crypto
+        buyAsset(toSymbol, toName, toAmount, toPrice);
+        
+        // Force portfolio refresh to update UI
+        if (refreshPortfolio) {
+          console.log("Forcing portfolio refresh after swap");
+          refreshPortfolio();
+        }
+      }, 50);
       
       // Clear chart cache to ensure portfolio is updated
       clearChartCache();
-      
-      // Force portfolio refresh to update UI
-      if (refreshPortfolio) {
-        console.log("Forcing portfolio refresh after swap");
-        setTimeout(() => {
-          refreshPortfolio();
-        }, 100); // Small delay to ensure transaction processing completes
-      }
       
       // Prepare action details for confirmation message
       actionDetails = `- From: ${fromAmount.toFixed(6)} ${fromSymbol} (${valueToSwap.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- To: ${toAmount.toFixed(6)} ${toSymbol}\n- Exchange rate: 1 ${fromSymbol} = ${(toPrice/fromPrice).toFixed(6)} ${toSymbol}\n- Time: ${formattedTime}`;

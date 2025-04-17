@@ -74,7 +74,8 @@ export const useBuyOperations = (
       throw new Error("Insufficient USDT balance");
     }
     
-    if (assets[usdtAssetIndex].amount < totalCost) {
+    // Add a tiny buffer (0.000001) to account for potential floating point comparison issues
+    if (assets[usdtAssetIndex].amount + 0.000001 < totalCost) {
       console.error(`USDT balance too low: ${assets[usdtAssetIndex].amount} < ${totalCost}`);
       throw new Error("Insufficient USDT balance");
     }

@@ -29,14 +29,14 @@ export const validateTransaction = (
   const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   
   if (tradeType === "buy") {
-    // Find the USDT asset directly
+    // Use USDT directly from assets
     const usdtAsset = assets.find(a => a.symbol.toUpperCase() === "USDT");
     if (!usdtAsset) return false;
     
     // Calculate total cost with high precision to avoid floating point issues
     const totalCost = parseFloat((numAmount * selectedPrice).toFixed(8));
     
-    // Use >= instead of > to allow exact balance purchases
+    // Use >= to allow exact balance purchases (fixed here!)
     return usdtAsset.amount >= totalCost;
   } 
   else if (tradeType === "sell") {
@@ -72,11 +72,11 @@ export const getErrorMessage = (
   const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   
   if (tradeType === "buy") {
-    // Get USDT balance directly
+    // Use USDT from assets directly
     const usdtAsset = assets.find(a => a.symbol.toUpperCase() === "USDT");
     const usdtBalance = usdtAsset ? usdtAsset.amount : 0;
     
-    // Calculate total cost with high precision to avoid floating point errors
+    // Calculate total cost with high precision
     const totalCost = parseFloat((numAmount * selectedPrice).toFixed(8));
     
     // Add a tiny buffer (0.000001) to account for potential floating point comparison issues

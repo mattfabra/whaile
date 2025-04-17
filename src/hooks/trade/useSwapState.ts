@@ -53,7 +53,7 @@ export const useSwapState = (
     if (isNaN(numAmount) || numAmount <= 0) return null;
     
     const value = numAmount * selectedCryptoPrice / targetCryptoPrice;
-    return value > 0 ? value.toFixed(6) : null;
+    return value > 0 ? value.toFixed(8) : null;
   }, [selectedCrypto, targetCrypto, amount, selectedCryptoPrice, targetCryptoPrice]);
 
   const estimatedTargetValue = useMemo(() => {
@@ -99,7 +99,8 @@ export const useSwapState = (
     
     if (!userAsset) return false;
     
-    return userAsset.amount >= numAmount;
+    // Use >= to allow exact amount swaps with a tiny buffer for floating point errors
+    return userAsset.amount >= numAmount - 0.000001;
   }, [selectedCrypto, amount, userAsset]);
 
   return {

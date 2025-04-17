@@ -45,43 +45,49 @@ export const useTradeActions = () => {
       });
 
       if (tradeType === "swap" && targetCrypto) {
-        // Handle swap logic
-        const targetPrice = price;
+        // Get target price
+        const targetPrice = price; // We already have this from the UI
+        
+        // Calculate value in USD
         const valueToSwap = amount * price;
+        
+        // Calculate amount to buy based on value
+        const amountToBuy = valueToSwap / targetPrice;
+        
+        // Get target crypto name
         const targetCryptoName = getCryptoName(targetCrypto);
+        
+        console.log(`SWAP: ${amount} ${selectedCrypto} (${valueToSwap} USD) -> ${amountToBuy} ${targetCrypto}`);
         
         // First sell the source crypto
         sellAsset(selectedCrypto, amount, price);
-        console.log(`Sold ${amount} ${selectedCrypto} at $${price}`);
         
-        // Calculate amount to buy
-        const amountToBuy = valueToSwap / targetPrice;
-        
-        // Then buy the target crypto
-        buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
-        console.log(`Bought ${amountToBuy} ${targetCrypto} at $${targetPrice}`);
-        
-        // Add to transaction history
-        addTransaction({
-          type: 'swap',
-          symbol: selectedCrypto,
-          targetSymbol: targetCrypto,
-          amount: amount,
-          price: price
-        });
-        
-        toast({
-          title: "Swap Successful",
-          description: `Successfully swapped ${amount} ${selectedCrypto} to ${amountToBuy.toFixed(6)} ${targetCrypto}`,
-        });
+        // Short delay to ensure sell transaction is processed
+        setTimeout(() => {
+          // Then buy the target crypto
+          buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
+          
+          // Add transaction to history
+          addTransaction({
+            type: 'swap',
+            symbol: selectedCrypto,
+            targetSymbol: targetCrypto,
+            amount: amount,
+            price: price
+          });
+          
+          toast({
+            title: "Swap Successful",
+            description: `Successfully swapped ${amount} ${selectedCrypto} to ${amountToBuy.toFixed(6)} ${targetCrypto}`,
+          });
+        }, 50);
       } else if (tradeType === "buy") {
         const cryptoName = getCryptoName(selectedCrypto);
         
         // Execute buy
         buyAsset(selectedCrypto, cryptoName, amount, price);
-        console.log(`Bought ${amount} ${selectedCrypto} at $${price}`);
         
-        // Add to transaction history
+        // Add transaction to history
         addTransaction({
           type: 'buy',
           symbol: selectedCrypto,
@@ -96,9 +102,8 @@ export const useTradeActions = () => {
       } else if (tradeType === "sell") {
         // Execute sell
         sellAsset(selectedCrypto, amount, price);
-        console.log(`Sold ${amount} ${selectedCrypto} at $${price}`);
         
-        // Add to transaction history
+        // Add transaction to history
         addTransaction({
           type: 'sell',
           symbol: selectedCrypto,

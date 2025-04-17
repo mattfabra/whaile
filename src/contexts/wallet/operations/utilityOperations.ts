@@ -32,6 +32,7 @@ export const useUtilityOperations = (initialAssets: Asset[], initialBalance: num
   // Filter out zero balance assets whenever assets change
   useEffect(() => {
     if (assets.length > 0) {
+      // Use a smaller threshold (0.000001) to handle floating point precision issues
       const filteredAssets = assets.filter(asset => asset.amount > 0.000001);
       if (filteredAssets.length !== assets.length) {
         console.log("Filtered out zero balance assets:", 
