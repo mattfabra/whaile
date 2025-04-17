@@ -50,18 +50,18 @@ export const useTradeActions = () => {
         const valueToSwap = amount * price;
         const targetCryptoName = getCryptoName(targetCrypto);
         
-        // Primeiro venda o crypto de origem
+        // First sell the source crypto
         sellAsset(selectedCrypto, amount, price);
         console.log(`Sold ${amount} ${selectedCrypto} at $${price}`);
         
-        // Calcule a quantidade a comprar
+        // Calculate amount to buy
         const amountToBuy = valueToSwap / targetPrice;
         
-        // Em seguida, compre o crypto de destino
+        // Then buy the target crypto
         buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
         console.log(`Bought ${amountToBuy} ${targetCrypto} at $${targetPrice}`);
         
-        // Adicione à história de transações
+        // Add to transaction history
         addTransaction({
           type: 'swap',
           symbol: selectedCrypto,
@@ -77,11 +77,11 @@ export const useTradeActions = () => {
       } else if (tradeType === "buy") {
         const cryptoName = getCryptoName(selectedCrypto);
         
-        // Execute a compra
+        // Execute buy
         buyAsset(selectedCrypto, cryptoName, amount, price);
         console.log(`Bought ${amount} ${selectedCrypto} at $${price}`);
         
-        // Adicione à história de transações
+        // Add to transaction history
         addTransaction({
           type: 'buy',
           symbol: selectedCrypto,
@@ -94,11 +94,11 @@ export const useTradeActions = () => {
           description: `Successfully bought ${amount} ${selectedCrypto}`,
         });
       } else if (tradeType === "sell") {
-        // Execute a venda
+        // Execute sell
         sellAsset(selectedCrypto, amount, price);
         console.log(`Sold ${amount} ${selectedCrypto} at $${price}`);
         
-        // Adicione à história de transações
+        // Add to transaction history
         addTransaction({
           type: 'sell',
           symbol: selectedCrypto,
@@ -111,6 +111,11 @@ export const useTradeActions = () => {
           description: `Successfully sold ${amount} ${selectedCrypto}`,
         });
       }
+      
+      // Force clear cache to ensure portfolio is refreshed
+      localStorage.removeItem('portfolio_chart_data');
+      localStorage.removeItem('portfolio_chart_timestamp');
+      localStorage.removeItem('portfolio_transaction_digest');
       
       return true;
     } catch (error) {

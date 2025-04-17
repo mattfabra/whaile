@@ -50,7 +50,10 @@ export function executeSellAction(
       
       // Force portfolio refresh to update UI
       if (refreshPortfolio) {
-        refreshPortfolio();
+        console.log("Forcing portfolio refresh after sell");
+        setTimeout(() => {
+          refreshPortfolio();
+        }, 100); // Small delay to ensure transaction processing completes
       }
       
       // Prepare action details for confirmation message

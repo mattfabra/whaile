@@ -2,9 +2,10 @@
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Leaf, Award, TrendingUp, TrendingDown } from "lucide-react";
+import { Leaf, Award, TrendingUp, TrendingDown, RefreshCw } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { Button } from "@/components/ui/button";
 
 const formatCryptoAmount = (amount: number, symbol: string): string => {
   if (amount === 0) return "0";
@@ -27,7 +28,7 @@ const formatCryptoAmount = (amount: number, symbol: string): string => {
 };
 
 export const PersonalPortfolio: React.FC = () => {
-  const { assets } = useWallet();
+  const { assets, setAssets } = useWallet();
   const { prices } = useCryptoPrices();
   const [userImpact, setUserImpact] = useState({
     co2Neutralized: 1.2, // kg
@@ -38,7 +39,8 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  const positiveBalanceAssets = assets.filter(asset => asset.amount > 0);
+  // Filter out assets with zero or very small balances (dust)
+  const positiveBalanceAssets = assets.filter(asset => asset.amount > 0.000001);
 
   // Simulate fetching user data
   useEffect(() => {
@@ -69,6 +71,26 @@ export const PersonalPortfolio: React.FC = () => {
     return num.toFixed(2);
   };
 
+  // Handler to force refresh portfolio
+  const handleRefreshPortfolio = () => {
+    console.log("Manually refreshing portfolio display");
+    
+    // Force clear portfolio chart cache
+    localStorage.removeItem('portfolio_chart_data');
+    localStorage.removeItem('portfolio_chart_timestamp');
+    localStorage.removeItem('portfolio_transaction_digest');
+    
+    // Remove dust (very small balance assets)
+    if (assets.length > 0) {
+      const filteredAssets = assets.filter(asset => asset.amount > 0.000001);
+      if (filteredAssets.length !== assets.length) {
+        console.log("Filtered out dust assets:", 
+          assets.filter(asset => asset.amount <= 0.000001).map(a => a.symbol));
+        setAssets(filteredAssets);
+      }
+    }
+  };
+
   return (
     <Card className="bg-card shadow-md border-green-800/20">
       <CardHeader className="pb-2">
@@ -76,17 +98,28 @@ export const PersonalPortfolio: React.FC = () => {
           <CardTitle className="text-lg flex items-center">
             Personal Portfolio
           </CardTitle>
-          {userImpact.hasEcoMode && (
-            <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30">
-              <Leaf className="h-3 w-3 mr-1" /> WhAiLe Verde
-            </Badge>
-          )}
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={handleRefreshPortfolio}
+              className="h-7 px-2"
+            >
+              <RefreshCw className="h-3 w-3 mr-1" />
+              <span className="text-xs">Refresh</span>
+            </Button>
+            {userImpact.hasEcoMode && (
+              <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30">
+                <Leaf className="h-3 w-3 mr-1" /> WhAiLe Verde
+              </Badge>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
           {/* Filter out zero balance assets */}
-          {positiveBalanceAssets.filter(asset => asset.amount > 0).map((asset, index) => {
+          {positiveBalanceAssets.map((asset, index) => {
             const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
             const change = priceData ? priceData.change24h || 0 : 0;
             const currentPrice = priceData ? priceData.price : 0;
@@ -96,6 +129,9 @@ export const PersonalPortfolio: React.FC = () => {
               <div 
                 key={index} 
                 className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-border hover:bg-accent/5 transition-colors"
+                data-crypto-symbol={asset.symbol}
+                data-crypto-amount={asset.amount}
+                data-crypto-value={currentValue}
               >
                 <div className="flex items-center gap-3">
                   <div className="flex flex-col">
