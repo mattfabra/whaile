@@ -6,26 +6,69 @@ export function executeSellAction(
   context: ActionExecutionContext,
   sellAsset: (symbol: string, amount: number, price: number) => void
 ): ActionExecutionResult {
-  const { setMessages, formattedTime } = context;
+  const { setMessages, formattedTime, refreshPortfolio } = context;
   let success = true;
   let errorMessage = "";
+  let actionDetails = "";
   
   try {
     if (params.symbol && params.amount) {
-      const price = 0; // Default price
-      sellAsset(params.symbol, Number(params.amount), price);
+      // Extract parameters
+      const symbol = params.symbol;
+      const amount = Number(params.amount);
+      
+      // Try to get price from DOM first
+      let price = 0;
+      
+      try {
+        const priceElements = document.querySelectorAll('[data-crypto-price]');
+        for (const element of priceElements) {
+          const elSymbol = element.getAttribute('data-crypto-symbol');
+          const elPrice = element.getAttribute('data-crypto-price');
+          
+          if (elSymbol === symbol && elPrice) {
+            price = Number(elPrice);
+            break;
+          }
+        }
+      } catch (e) {
+        console.error("Error fetching price from DOM:", e);
+      }
+      
+      // Fallback to params or default
+      if (price <= 0) {
+        price = params.price ? Number(params.price) : 1000;
+      }
+      
+      console.log(`Selling ${amount} ${symbol} at price $${price}`);
+      
+      // Calculate total value
+      const totalValue = amount * price;
+      
+      // Execute sell action
+      sellAsset(symbol, amount, price);
+      
+      // Force portfolio refresh to update UI
+      if (refreshPortfolio) {
+        refreshPortfolio();
+      }
+      
+      // Prepare action details for confirmation message
+      actionDetails = `- Currency: ${symbol}\n- Amount sold: ${amount.toFixed(6)}\n- Unit price: ${price.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Total value: ${totalValue.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Time: ${formattedTime}`;
     } else {
       success = false;
-      errorMessage = "Parâmetros incompletos";
+      errorMessage = "Incomplete parameters";
     }
   } catch (e) {
+    console.error("Sell action error:", e);
     success = false;
-    errorMessage = e instanceof Error ? e.message : 'Transação falhou';
+    errorMessage = e instanceof Error ? e.message : 'Transaction failed';
   }
   
+  // Construct sell confirmation
   const sellConfirmation = success
-    ? `✅ Ação concluída: Venda\n- Ativo: ${params.amount} ${params.symbol}\n- Hora: ${formattedTime}`
-    : `❌ Ação falhou: ${errorMessage}`;
+    ? actionDetails
+    : `❌ Action failed: ${errorMessage}`;
   
   setMessages(prev => [...prev, { role: "assistant", content: sellConfirmation }]);
   

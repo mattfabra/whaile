@@ -18,8 +18,31 @@ export function executeBuyAction(
       const amount = Number(params.amount);
       const name = params.name || symbol;
       
-      // Get price if available in params, otherwise use default
-      const price = params.price ? Number(params.price) : 1000;
+      // Get price if available in params, otherwise use default or fetch from DOM
+      let price = 0;
+      
+      // Try to get price from DOM
+      try {
+        const priceElements = document.querySelectorAll('[data-crypto-price]');
+        for (const element of priceElements) {
+          const elSymbol = element.getAttribute('data-crypto-symbol');
+          const elPrice = element.getAttribute('data-crypto-price');
+          
+          if (elSymbol === symbol && elPrice) {
+            price = Number(elPrice);
+            break;
+          }
+        }
+      } catch (e) {
+        console.error("Error fetching price from DOM:", e);
+      }
+      
+      // Fallback to params or default
+      if (price <= 0) {
+        price = params.price ? Number(params.price) : 1000;
+      }
+      
+      console.log(`Buying ${amount} ${symbol} at price $${price}`);
       
       // Calculate total cost
       const totalCost = amount * price;
@@ -27,20 +50,21 @@ export function executeBuyAction(
       // Execute buy action
       buyAsset(symbol, name, amount, price);
       
-      // Force portfolio refresh if available
+      // Force portfolio refresh to update UI
       if (refreshPortfolio) {
         refreshPortfolio();
       }
       
       // Prepare action details for confirmation message
-      actionDetails = `- Moeda: ${name} (${symbol})\n- Quantidade: ${amount.toFixed(6)}\n- Preço unitário: ${price.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Valor total: ${totalCost.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Hora: ${formattedTime}`;
+      actionDetails = `- Currency: ${name} (${symbol})\n- Amount: ${amount.toFixed(6)}\n- Unit price: ${price.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Total value: ${totalCost.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Time: ${formattedTime}`;
     } else {
       success = false;
-      errorMessage = "Parâmetros incompletos para compra";
+      errorMessage = "Incomplete parameters for purchase";
     }
   } catch (e) {
+    console.error("Buy action error:", e);
     success = false;
-    errorMessage = e instanceof Error ? e.message : 'Transação falhou';
+    errorMessage = e instanceof Error ? e.message : 'Transaction failed';
   }
   
   return {

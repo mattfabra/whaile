@@ -37,22 +37,38 @@ export const useTradeActions = () => {
     getCryptoName: (symbol: string) => string,
   ) => {
     try {
+      console.log(`Executing ${tradeType} trade:`, { 
+        selectedCrypto, 
+        targetCrypto, 
+        amount, 
+        price 
+      });
+
       if (tradeType === "swap" && targetCrypto) {
         // Handle swap logic
         const targetPrice = price;
-        sellAsset(selectedCrypto, amount, price);
         const valueToSwap = amount * price;
-        const amountToBuy = valueToSwap / targetPrice;
         const targetCryptoName = getCryptoName(targetCrypto);
         
-        buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
+        // Primeiro venda o crypto de origem
+        sellAsset(selectedCrypto, amount, price);
+        console.log(`Sold ${amount} ${selectedCrypto} at $${price}`);
         
+        // Calcule a quantidade a comprar
+        const amountToBuy = valueToSwap / targetPrice;
+        
+        // Em seguida, compre o crypto de destino
+        buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
+        console.log(`Bought ${amountToBuy} ${targetCrypto} at $${targetPrice}`);
+        
+        // Adicione à história de transações
         addTransaction({
           type: 'swap',
           symbol: selectedCrypto,
           targetSymbol: targetCrypto,
           amount: amount,
-          price: price
+          price: price,
+          timestamp: new Date()
         });
         
         toast({
@@ -61,13 +77,18 @@ export const useTradeActions = () => {
         });
       } else if (tradeType === "buy") {
         const cryptoName = getCryptoName(selectedCrypto);
-        buyAsset(selectedCrypto, cryptoName, amount, price);
         
+        // Execute a compra
+        buyAsset(selectedCrypto, cryptoName, amount, price);
+        console.log(`Bought ${amount} ${selectedCrypto} at $${price}`);
+        
+        // Adicione à história de transações
         addTransaction({
           type: 'buy',
           symbol: selectedCrypto,
           amount: amount,
-          price: price
+          price: price,
+          timestamp: new Date()
         });
         
         toast({
@@ -75,13 +96,17 @@ export const useTradeActions = () => {
           description: `Successfully bought ${amount} ${selectedCrypto}`,
         });
       } else if (tradeType === "sell") {
+        // Execute a venda
         sellAsset(selectedCrypto, amount, price);
+        console.log(`Sold ${amount} ${selectedCrypto} at $${price}`);
         
+        // Adicione à história de transações
         addTransaction({
           type: 'sell',
           symbol: selectedCrypto,
           amount: amount,
-          price: price
+          price: price,
+          timestamp: new Date()
         });
         
         toast({
@@ -92,6 +117,8 @@ export const useTradeActions = () => {
       
       return true;
     } catch (error) {
+      console.error("Trade execution error:", error);
+      
       toast({
         title: "Transaction Failed",
         description: error instanceof Error ? error.message : "Unknown error occurred",

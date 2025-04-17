@@ -11,6 +11,7 @@ export const formatDate = (date: Date) => {
   });
 };
 
+// Função aprimorada para validação de transações
 export const validateTransaction = (
   selectedCrypto: string,
   amount: string,
@@ -28,25 +29,27 @@ export const validateTransaction = (
   const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   
   if (tradeType === "buy") {
-    // Check if user has enough USDT (direct check for USDT asset)
+    // Encontre o asset USDT diretamente
     const usdtAsset = assets.find(a => a.symbol.toUpperCase() === "USDT");
-    const usdtBalance = usdtAsset ? usdtAsset.amount : 0;
+    if (!usdtAsset) return false;
     
-    // Calculate total cost
-    const totalCost = numAmount * selectedPrice;
+    // Calcule o custo total considerando até 8 casas decimais para evitar erros de arredondamento
+    const totalCost = parseFloat((numAmount * selectedPrice).toFixed(8));
     
-    // Check if user has enough USDT balance
-    return usdtBalance >= totalCost;
+    // Verifique se o usuário tem saldo USDT suficiente (com uma pequena margem para evitar problemas com números flutuantes)
+    return usdtAsset.amount >= totalCost - 0.000001;
   } 
   else if (tradeType === "sell") {
-    // Check if user has enough of the crypto
+    // Verifique se o usuário tem o crypto suficiente para vender
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
-    return userAsset ? userAsset.amount >= numAmount : false;
+    // Aplique uma pequena margem para evitar problemas com números flutuantes
+    return userAsset ? userAsset.amount >= numAmount - 0.000001 : false;
   }
   else if (tradeType === "swap" && targetCrypto) {
-    // Check if user has enough of the source crypto
+    // Verifique se o usuário tem o crypto de origem suficiente
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
-    return userAsset ? userAsset.amount >= numAmount : false;
+    // Aplique uma pequena margem para evitar problemas com números flutuantes
+    return userAsset ? userAsset.amount >= numAmount - 0.000001 : false;
   }
   
   return false;
@@ -69,26 +72,26 @@ export const getErrorMessage = (
   const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   
   if (tradeType === "buy") {
-    // Check USDT balance directly
+    // Verificar o saldo USDT diretamente
     const usdtAsset = assets.find(a => a.symbol.toUpperCase() === "USDT");
     const usdtBalance = usdtAsset ? usdtAsset.amount : 0;
-    const totalCost = numAmount * selectedPrice;
+    const totalCost = parseFloat((numAmount * selectedPrice).toFixed(8));
     
     if (usdtBalance < totalCost) {
-      return `Insufficient USDT balance. You need $${totalCost.toLocaleString()} but have $${usdtBalance.toLocaleString()}`;
+      return `Insufficient USDT balance. You need $${totalCost.toFixed(2)} but have $${usdtBalance.toFixed(2)}`;
     }
   } 
   else if (tradeType === "sell") {
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
     if (!userAsset || userAsset.amount < numAmount) {
-      const available = userAsset ? userAsset.amount : 0;
+      const available = userAsset ? userAsset.amount.toFixed(8) : 0;
       return `Insufficient ${selectedCrypto}. You have ${available} but want to sell ${numAmount}`;
     }
   }
   else if (tradeType === "swap") {
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
     if (!userAsset || userAsset.amount < numAmount) {
-      const available = userAsset ? userAsset.amount : 0;
+      const available = userAsset ? userAsset.amount.toFixed(8) : 0;
       return `Insufficient ${selectedCrypto}. You have ${available} but want to swap ${numAmount}`;
     }
     if (!targetCrypto) {

@@ -1,6 +1,5 @@
 
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
-import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 export function executeSwapAction(
   params: Record<string, string>,
@@ -21,7 +20,6 @@ export function executeSwapAction(
       const toSymbol = params.toSymbol;
       
       // Get actual prices - for safer calculation
-      // Try to fetch the actual prices from the global crypto prices service
       let fromPrice = 0;
       let toPrice = 0;
       
@@ -61,8 +59,11 @@ export function executeSwapAction(
       const valueToSwap = fromAmount * fromPrice;
       const toAmount = valueToSwap / toPrice;
       
+      // Determine target crypto name from params or use symbol as fallback
+      const toName = params.toName || toSymbol;
+      
       // Then buy the target crypto
-      buyAsset(toSymbol, toSymbol, toAmount, toPrice);
+      buyAsset(toSymbol, toName, toAmount, toPrice);
       
       // Force portfolio refresh to update UI
       if (refreshPortfolio) {
@@ -70,14 +71,15 @@ export function executeSwapAction(
       }
       
       // Prepare action details for confirmation message
-      actionDetails = `- De: ${fromAmount.toFixed(6)} ${fromSymbol} (${valueToSwap.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- Para: ${toAmount.toFixed(6)} ${toSymbol}\n- Taxa de câmbio: 1 ${fromSymbol} = ${(toPrice/fromPrice).toFixed(6)} ${toSymbol}\n- Hora: ${formattedTime}`;
+      actionDetails = `- From: ${fromAmount.toFixed(6)} ${fromSymbol} (${valueToSwap.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- To: ${toAmount.toFixed(6)} ${toSymbol}\n- Exchange rate: 1 ${fromSymbol} = ${(toPrice/fromPrice).toFixed(6)} ${toSymbol}\n- Time: ${formattedTime}`;
     } else {
       success = false;
-      errorMessage = "Parâmetros incompletos para swap";
+      errorMessage = "Incomplete parameters for swap";
     }
   } catch (e) {
     success = false;
-    errorMessage = e instanceof Error ? e.message : 'Transação falhou';
+    errorMessage = e instanceof Error ? e.message : 'Transaction failed';
+    console.error("Swap action error:", e);
   }
   
   return {
