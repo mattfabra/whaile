@@ -67,8 +67,7 @@ export const useTradeActions = () => {
           symbol: selectedCrypto,
           targetSymbol: targetCrypto,
           amount: amount,
-          price: price,
-          timestamp: new Date()
+          price: price
         });
         
         toast({
@@ -87,8 +86,7 @@ export const useTradeActions = () => {
           type: 'buy',
           symbol: selectedCrypto,
           amount: amount,
-          price: price,
-          timestamp: new Date()
+          price: price
         });
         
         toast({
@@ -105,8 +103,7 @@ export const useTradeActions = () => {
           type: 'sell',
           symbol: selectedCrypto,
           amount: amount,
-          price: price,
-          timestamp: new Date()
+          price: price
         });
         
         toast({
