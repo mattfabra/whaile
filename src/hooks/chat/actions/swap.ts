@@ -1,5 +1,6 @@
 
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
+import { clearChartCache } from "@/contexts/wallet/operations";
 
 export function executeSwapAction(
   params: Record<string, string>,
@@ -64,6 +65,9 @@ export function executeSwapAction(
       
       // Then buy the target crypto
       buyAsset(toSymbol, toName, toAmount, toPrice);
+      
+      // Clear chart cache to ensure portfolio is updated
+      clearChartCache();
       
       // Force portfolio refresh to update UI
       if (refreshPortfolio) {

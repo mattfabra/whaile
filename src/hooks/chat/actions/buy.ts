@@ -1,5 +1,6 @@
 
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
+import { clearChartCache } from "@/contexts/wallet/operations";
 
 export function executeBuyAction(
   params: Record<string, string>,
@@ -49,6 +50,9 @@ export function executeBuyAction(
       
       // Execute buy action
       buyAsset(symbol, name, amount, price);
+      
+      // Clear chart cache to ensure portfolio is updated
+      clearChartCache();
       
       // Force portfolio refresh to update UI
       if (refreshPortfolio) {
