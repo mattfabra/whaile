@@ -29,19 +29,51 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   setUsdtSpendAmount,
   cryptoPrice,
 }) => {
+  // Fixed handler for USDT input with proper precision
   const handleUSDTChange = (value: string) => {
-    setUsdtSpendAmount(value);
-    if (cryptoPrice > 0) {
-      const cryptoAmount = parseFloat(value) / cryptoPrice;
+    const parsedValue = value === '' ? '' : parseFloat(value).toString();
+    setUsdtSpendAmount(parsedValue);
+    
+    if (cryptoPrice > 0 && parsedValue !== '') {
+      // Calculate crypto amount with high precision
+      const numValue = parseFloat(parsedValue);
+      const cryptoAmount = numValue / cryptoPrice;
+      
+      // Use 8 decimal places for crypto amounts
       setAmount(cryptoAmount.toFixed(8));
+      
+      console.log("USDT input changed:", {
+        usdtAmount: numValue,
+        cryptoPrice,
+        calculatedCryptoAmount: cryptoAmount,
+        formattedAmount: cryptoAmount.toFixed(8)
+      });
+    } else {
+      setAmount('');
     }
   };
 
+  // Fixed handler for crypto input with proper precision
   const handleCryptoChange = (value: string) => {
-    setAmount(value);
-    if (cryptoPrice > 0) {
-      const usdtAmount = parseFloat(value) * cryptoPrice;
+    const parsedValue = value === '' ? '' : parseFloat(value).toString();
+    setAmount(parsedValue);
+    
+    if (cryptoPrice > 0 && parsedValue !== '') {
+      // Calculate USDT amount with proper precision
+      const numValue = parseFloat(parsedValue);
+      const usdtAmount = numValue * cryptoPrice;
+      
+      // Use 2 decimal places for USDT
       setUsdtSpendAmount(usdtAmount.toFixed(2));
+      
+      console.log("Crypto input changed:", {
+        cryptoAmount: numValue,
+        cryptoPrice,
+        calculatedUsdtAmount: usdtAmount,
+        formattedAmount: usdtAmount.toFixed(2)
+      });
+    } else {
+      setUsdtSpendAmount('');
     }
   };
 
@@ -72,9 +104,14 @@ export const AmountInput: React.FC<AmountInputProps> = ({
             variant="outline"
             size="sm"
             className="shrink-0 h-10 px-3"
+            type="button" // Ensure it doesn't submit forms
           >
             MAX
           </Button>
+        </div>
+        {/* Display USDT balance for reference */}
+        <div className="text-xs text-muted-foreground mt-1">
+          Balance: {usdtBalance.toFixed(2)} USDT
         </div>
       </div>
 

@@ -82,22 +82,41 @@ export const TradingTab: React.FC<TradingTabProps> = ({
     return assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase());
   }, [selectedCrypto, assets]);
   
-  // Handle MAX button click
+  // Handle MAX button click - FIXED to handle exact balance properly
   const handleMaxClick = () => {
     if (selectedCrypto && selectedCryptoPrice > 0) {
-      // For "buy" trade type, use max USDT balance
+      // For "buy" trade type, use max USDT balance but ensure precision doesn't exceed balance
       if (usdtBalance > 0) {
-        setUsdtSpendAmount(usdtBalance.toString());
-        const cryptoAmount = usdtBalance / selectedCryptoPrice;
+        // First set the USDT amount with 2 decimal places to avoid precision issues
+        const formattedUsdtAmount = parseFloat(usdtBalance.toFixed(6));
+        setUsdtSpendAmount(formattedUsdtAmount.toString());
+        
+        // Calculate crypto amount with fixed precision to avoid floating point errors
+        const cryptoAmount = formattedUsdtAmount / selectedCryptoPrice;
         setAmount(cryptoAmount.toFixed(8));
+        
+        console.log("MAX button clicked:", {
+          usdtBalance,
+          formattedUsdtAmount,
+          cryptoAmount,
+          selectedCryptoPrice
+        });
       }
     } else if (userAsset && userAsset.amount > 0) {
-      // For "sell" or "swap" trade type, use max crypto balance
-      setAmount(userAsset.amount.toString());
+      // For "sell" or "swap" trade type, use max crypto balance with fixed precision
+      const formattedAmount = parseFloat(userAsset.amount.toFixed(8));
+      setAmount(formattedAmount.toString());
+      
       if (selectedCryptoPrice > 0) {
-        const usdtAmount = userAsset.amount * selectedCryptoPrice;
+        const usdtAmount = formattedAmount * selectedCryptoPrice;
         setUsdtSpendAmount(usdtAmount.toFixed(2));
       }
+      
+      console.log("MAX button clicked (sell/swap):", {
+        assetAmount: userAsset.amount,
+        formattedAmount,
+        selectedCryptoPrice
+      });
     }
   };
   

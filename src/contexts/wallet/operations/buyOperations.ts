@@ -64,7 +64,20 @@ export const useBuyOperations = (
   const buyAsset = (symbol: string, name: string, amount: number, price: number) => {
     console.log(`Buying ${amount} ${symbol} at $${price}`);
     
-    const totalCost = parseFloat((amount * price).toFixed(8));
+    // Format amount and price to fixed precision to avoid floating point issues
+    const formattedAmount = parseFloat(amount.toFixed(8));
+    const formattedPrice = parseFloat(price.toFixed(8));
+    
+    // Calculate total cost with high precision
+    const totalCost = parseFloat((formattedAmount * formattedPrice).toFixed(8));
+    
+    console.log("Buy calculation:", {
+      amount,
+      formattedAmount,
+      price,
+      formattedPrice,
+      totalCost
+    });
     
     // Find USDT in assets
     const usdtAssetIndex = assets.findIndex(a => a.symbol.toUpperCase() === "USDT");
@@ -74,21 +87,22 @@ export const useBuyOperations = (
       throw new Error("Insufficient USDT balance");
     }
     
-    // Improved verification with tolerance to allow purchases with exact balance
+    // Format USDT balance to fixed precision for comparison
     const usdtBalance = assets[usdtAssetIndex].amount;
-    console.log(`USDT balance: ${usdtBalance}, Total cost: ${totalCost}, Difference: ${usdtBalance - totalCost}`);
+    const formattedUsdtBalance = parseFloat(usdtBalance.toFixed(8));
     
-    // Add a small tolerance (0.000001) to handle floating point precision issues
-    // Use >= instead of > to allow exact balance matches
-    if (usdtBalance + 0.000001 < totalCost) {
-      console.error(`USDT balance too low: ${usdtBalance} < ${totalCost}`);
-      throw new Error("Insufficient USDT balance");
+    console.log(`USDT comparison: ${formattedUsdtBalance} >= ${totalCost}, Difference: ${formattedUsdtBalance - totalCost}`);
+    
+    // Compare formatted values to ensure exact balance purchases work
+    if (formattedUsdtBalance < totalCost) {
+      console.error(`USDT balance too low: ${formattedUsdtBalance} < ${totalCost}`);
+      throw new Error(`Insufficient USDT balance. Need $${totalCost.toFixed(2)} but have $${usdtBalance.toFixed(2)}`);
     }
     
     // Create new assets array to avoid direct mutation
     const newAssets = [...assets];
     
-    // Deduct from USDT
+    // Deduct from USDT with consistent precision
     newAssets[usdtAssetIndex] = {
       ...newAssets[usdtAssetIndex],
       amount: parseFloat((newAssets[usdtAssetIndex].amount - totalCost).toFixed(8)),
@@ -99,19 +113,19 @@ export const useBuyOperations = (
     const assetIndex = newAssets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
     
     if (assetIndex >= 0) {
-      // Update existing asset
+      // Update existing asset with precise calculations
       newAssets[assetIndex] = {
         ...newAssets[assetIndex],
-        amount: parseFloat((newAssets[assetIndex].amount + amount).toFixed(8)),
+        amount: parseFloat((newAssets[assetIndex].amount + formattedAmount).toFixed(8)),
         value: parseFloat((newAssets[assetIndex].value + totalCost).toFixed(8))
       };
     } else {
-      // Add new asset
+      // Add new asset with precise values
       newAssets.push({
         symbol,
         name,
-        amount: parseFloat(amount.toFixed(8)),
-        value: parseFloat(totalCost.toFixed(8))
+        amount: formattedAmount,
+        value: totalCost
       });
     }
     
@@ -124,8 +138,8 @@ export const useBuyOperations = (
     const newTransaction: Transaction = {
       type: 'buy',
       symbol,
-      amount,
-      price,
+      amount: formattedAmount,
+      price: formattedPrice,
       timestamp: new Date()
     };
     
