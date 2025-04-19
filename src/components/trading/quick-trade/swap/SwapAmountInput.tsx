@@ -9,7 +9,7 @@ interface SwapAmountInputProps {
   showMaxButton?: boolean;
   onMaxClick?: () => void;
   readOnly?: boolean;
-  selectedCrypto?: string;  // Adicionado para mostrar o símbolo da moeda
+  selectedCrypto?: string;  // Added to show currency symbol
 }
 
 export const SwapAmountInput = ({

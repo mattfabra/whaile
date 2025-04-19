@@ -1,6 +1,5 @@
-
 import { useRef } from "react";
-import { AlertCircle, ArrowDownUp } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SwapAction } from "./SwapAction";
 import { useSwapState } from "@/hooks/trade/useSwapState";
