@@ -8,9 +8,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { AlertCircle } from "lucide-react";
 import { CryptoPrice } from "@/services/crypto/types";
 import { useMemo } from "react";
+import { TradeDetails } from "./confirm-dialog/TradeDetails";
+import { ValidationError } from "./confirm-dialog/ValidationError";
 
 interface TradeConfirmDialogProps {
   showConfirm: boolean;
@@ -89,104 +90,30 @@ export function TradeConfirmDialog({
         </DialogHeader>
 
         <div className="py-4 space-y-4">
-          <div className="space-y-2 text-sm">
-            {tradeType === "buy" && (
-              <>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Pagamento:</span>
-                  <span className="font-medium">
-                    {numericAmount.toFixed(2)} USDT
-                  </span>
-                </div>
-                
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Você receberá:</span>
-                  <span className="font-medium">
-                    {buyAmount} {selectedCrypto}
-                  </span>
-                </div>
-              </>
-            )}
-            
-            {tradeType === "sell" && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Venda:</span>
-                <span className="font-medium">
-                  {numericAmount.toFixed(6)} {selectedCrypto}
-                </span>
-              </div>
-            )}
-            
-            {tradeType === "swap" && (
-              <>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">De:</span>
-                  <span className="font-medium">
-                    {numericAmount.toFixed(6)} {selectedCrypto}
-                  </span>
-                </div>
-                
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Para:</span>
-                  <span className="font-medium">
-                    {swapAmount} {targetCrypto}
-                  </span>
-                </div>
-              </>
-            )}
-            
-            {tradeType === "buy" && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Custo Total:</span>
-                <span className="font-medium">
-                  ${numericAmount.toLocaleString('en-US', {maximumFractionDigits: 2})}
-                </span>
-              </div>
-            )}
-            
-            {tradeType === "sell" && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Valor a receber:</span>
-                <span className="font-medium">
-                  ${totalValue.toLocaleString('en-US', {maximumFractionDigits: 2})} USDT
-                </span>
-              </div>
-            )}
-            
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Preço:</span>
-              <span className="font-medium">
-                ${sourcePrice.toLocaleString('en-US', {maximumFractionDigits: 2})} por {selectedCrypto}
-              </span>
-            </div>
-            
-            {tradeType === "swap" && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Preço de destino:</span>
-                <span className="font-medium">
-                  ${targetPrice.toLocaleString('en-US', {maximumFractionDigits: 2})} por {targetCrypto}
-                </span>
-              </div>
-            )}
-            
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Data e hora:</span>
-              <span className="font-medium">{formatDate(currentDate)}</span>
-            </div>
-            
-            <div className="pt-3 border-t border-border mt-3">
-              <div className="text-primary text-xs">
-                <p>Para fins de simulação, esta transação será processada imediatamente sem um período de espera.</p>
-              </div>
+          <TradeDetails
+            tradeType={tradeType}
+            selectedCrypto={selectedCrypto}
+            targetCrypto={targetCrypto}
+            numericAmount={numericAmount}
+            totalValue={totalValue}
+            sourcePrice={sourcePrice}
+            targetPrice={targetPrice}
+            buyAmount={buyAmount}
+            swapAmount={swapAmount}
+          />
+          
+          <div className="flex justify-between">
+            <span className="text-muted-foreground text-sm">Data e hora:</span>
+            <span className="font-medium text-sm">{formatDate(currentDate)}</span>
+          </div>
+          
+          <div className="pt-3 border-t border-border mt-3">
+            <div className="text-primary text-xs">
+              <p>Para fins de simulação, esta transação será processada imediatamente sem um período de espera.</p>
             </div>
           </div>
           
-          {!isValid && (
-            <div className="flex items-center p-3 gap-2 text-destructive bg-destructive/10 rounded-md">
-              <AlertCircle className="h-5 w-5 flex-shrink-0" />
-              <div className="text-sm font-medium">{errorMessage || "Ocorreu um erro ao validar a transação. Verifique seu saldo."}</div>
-            </div>
-          )}
+          <ValidationError isValid={isValid} errorMessage={errorMessage} />
         </div>
 
         <DialogFooter>
