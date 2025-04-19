@@ -74,12 +74,13 @@ export const useBuyOperations = (
       throw new Error("Insufficient USDT balance");
     }
     
-    // Verificação melhorada com tolerância para permitir compras com saldo exato
+    // Improved verification with tolerance to allow purchases with exact balance
     const usdtBalance = assets[usdtAssetIndex].amount;
     console.log(`USDT balance: ${usdtBalance}, Total cost: ${totalCost}, Difference: ${usdtBalance - totalCost}`);
     
-    // Usando uma tolerância de 0.000001 para lidar com imprecisões de ponto flutuante
-    if (usdtBalance < totalCost - 0.000001) {
+    // Add a small tolerance (0.000001) to handle floating point precision issues
+    // Use >= instead of > to allow exact balance matches
+    if (usdtBalance + 0.000001 < totalCost) {
       console.error(`USDT balance too low: ${usdtBalance} < ${totalCost}`);
       throw new Error("Insufficient USDT balance");
     }

@@ -36,20 +36,21 @@ export const validateTransaction = (
     // Calculate total cost with high precision to avoid floating point issues
     const totalCost = parseFloat((numAmount * selectedPrice).toFixed(8));
     
-    // IMPORTANTE: Use >= para permitir compras com saldo exato!
-    return usdtAsset.amount >= totalCost - 0.000001; // Adicionando uma tolerância minima
+    // Use >= with a very small tolerance for exact balance comparisons
+    // Increased tolerance slightly to ensure exact matches work properly
+    return usdtAsset.amount + 0.000001 >= totalCost;
   } 
   else if (tradeType === "sell") {
     // Check if user has enough crypto to sell
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
-    // Use >= com tolerância para permitir vendas com quantidade exata
-    return userAsset ? userAsset.amount >= numAmount - 0.000001 : false;
+    // Use >= with tolerance for exact amount sales
+    return userAsset ? userAsset.amount + 0.000001 >= numAmount : false;
   }
   else if (tradeType === "swap" && targetCrypto) {
     // Check if user has enough of the source crypto
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
-    // Use >= com tolerância para permitir swaps com quantidade exata
-    return userAsset ? userAsset.amount >= numAmount - 0.000001 : false;
+    // Use >= with tolerance for exact amount swaps
+    return userAsset ? userAsset.amount + 0.000001 >= numAmount : false;
   }
   
   return false;
@@ -79,23 +80,23 @@ export const getErrorMessage = (
     // Calculate total cost with high precision
     const totalCost = parseFloat((numAmount * selectedPrice).toFixed(8));
     
-    // Add tolerance buffer for comparison (0.000001) to handle floating point issues
-    if (usdtBalance + 0.000001 < totalCost - 0.000001) {
+    // Improve comparison logic with increased tolerance for exact matches
+    if (usdtBalance + 0.000001 < totalCost) {
       return `Insufficient USDT balance. You need $${totalCost.toFixed(2)} but have $${usdtBalance.toFixed(2)}`;
     }
   } 
   else if (tradeType === "sell") {
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
-    // Add tolerance buffer for comparison
-    if (!userAsset || userAsset.amount + 0.000001 < numAmount - 0.000001) {
+    // Improve comparison logic with proper tolerance
+    if (!userAsset || userAsset.amount + 0.000001 < numAmount) {
       const available = userAsset ? userAsset.amount.toFixed(8) : 0;
       return `Insufficient ${selectedCrypto}. You have ${available} but want to sell ${numAmount}`;
     }
   }
   else if (tradeType === "swap") {
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
-    // Add tolerance buffer for comparison
-    if (!userAsset || userAsset.amount + 0.000001 < numAmount - 0.000001) {
+    // Improve comparison logic with proper tolerance
+    if (!userAsset || userAsset.amount + 0.000001 < numAmount) {
       const available = userAsset ? userAsset.amount.toFixed(8) : 0;
       return `Insufficient ${selectedCrypto}. You have ${available} but want to swap ${numAmount}`;
     }
