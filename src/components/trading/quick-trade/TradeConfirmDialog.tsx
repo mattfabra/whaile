@@ -1,3 +1,4 @@
+
 import {
   Dialog,
   DialogContent,
@@ -183,7 +184,7 @@ export function TradeConfirmDialog({
           {!isValid && (
             <div className="flex items-center p-3 gap-2 text-destructive bg-destructive/10 rounded-md">
               <AlertCircle className="h-5 w-5 flex-shrink-0" />
-              <div className="text-sm font-medium">{errorMessage}</div>
+              <div className="text-sm font-medium">{errorMessage || "Ocorreu um erro ao validar a transação. Verifique seu saldo."}</div>
             </div>
           )}
         </div>
