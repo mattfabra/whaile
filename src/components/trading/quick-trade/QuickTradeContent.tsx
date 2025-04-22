@@ -14,12 +14,14 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useTradeState } from "@/hooks/trade/useTradeState";
 import { useTradeActions } from "@/hooks/trade/useTradeActions";
 import { formatDate } from "./utils";
+import { Asset } from "@/types/wallet";
 
 interface QuickTradeContentProps {
   transactions: Transaction[];
+  assets: Asset[]; // Added assets prop to the interface
 }
 
-export const QuickTradeContent: React.FC<QuickTradeContentProps> = ({ transactions }) => {
+export const QuickTradeContent: React.FC<QuickTradeContentProps> = ({ transactions, assets }) => {
   const {
     amount,
     setAmount,

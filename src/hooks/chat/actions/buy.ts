@@ -2,11 +2,11 @@
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
 import { clearChartCache } from "@/contexts/wallet/operations";
 
-export function executeBuyAction(
+export async function executeBuyAction(
   params: Record<string, string>,
   context: ActionExecutionContext,
   buyAsset: (symbol: string, name: string, amount: number, price: number) => void
-): ActionExecutionResult {
+): Promise<ActionExecutionResult> {
   const { setMessages, formattedTime, refreshPortfolio } = context;
   let success = true;
   let errorMessage = "";
