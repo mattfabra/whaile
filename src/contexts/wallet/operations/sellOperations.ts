@@ -30,7 +30,7 @@ export const useSellOperations = (
     }
     
     const saleValue = parseFloat((amount * price).toFixed(8));
-    const newAssets = [...assets];
+    let newAssets = [...assets];
     
     // Calculate remaining amount after sale
     const remainingAmount = parseFloat((newAssets[assetIndex].amount - amount).toFixed(8));
