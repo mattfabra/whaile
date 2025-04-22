@@ -18,29 +18,39 @@ export const PortfolioSummary = () => {
 
   // Calculate current value and 24h change with more accuracy
   useEffect(() => {
-    if (prices.length > 0 && assets.length > 0) {
+    if (prices.length > 0) {
       console.log("Recalculating portfolio value with assets:", assets);
       
       let totalValue = 0;
       let previousTotalValue = 0;
       
-      assets.forEach(asset => {
-        // Skip assets with zero or nearly zero balance
-        if (asset.amount <= 0.000001) return;
-        
+      // Filter out assets with zero or nearly zero balance first
+      const nonZeroAssets = assets.filter(asset => asset.amount > 0.000001);
+      
+      nonZeroAssets.forEach(asset => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         if (priceData) {
           const currentPrice = priceData.price;
-          totalValue += asset.amount * currentPrice;
+          // Calculate asset value based on current amount and price
+          const assetValue = asset.amount * currentPrice;
+          totalValue += assetValue;
+          
+          // Calculate previous value using 24h change
           const change24h = priceData.change24h || 0;
           const previousPrice = currentPrice / (1 + (change24h / 100));
           previousTotalValue += asset.amount * previousPrice;
+          
+          console.log(`Asset ${asset.symbol}: ${asset.amount} * $${currentPrice} = $${assetValue}`);
         } else if (asset.symbol.toUpperCase() === "USDT") {
+          // USDT is always valued at 1:1
           totalValue += asset.amount;
           previousTotalValue += asset.amount;
+          console.log(`USDT: ${asset.amount} = $${asset.amount}`);
         } else {
+          // Fallback to stored value
           totalValue += asset.value;
           previousTotalValue += asset.value;
+          console.log(`No price data for ${asset.symbol}, using stored value: $${asset.value}`);
         }
       });
       
@@ -49,6 +59,7 @@ export const PortfolioSummary = () => {
         : 0;
         
       console.log("Portfolio calculation complete:", {
+        nonZeroAssets: nonZeroAssets.length,
         totalValue,
         previousTotalValue,
         percentChange

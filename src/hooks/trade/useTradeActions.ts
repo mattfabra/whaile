@@ -54,18 +54,26 @@ export const useTradeActions = () => {
 
       if (tradeType === "swap" && targetCrypto) {
         // Get target price with consistent precision
-        const targetPrice = formattedPrice;
+        const targetPriceObj = prices => prices.find(p => p.symbol === targetCrypto);
+        const targetPriceEl = document.querySelector(`[data-crypto-symbol="${targetCrypto}"][data-crypto-price]`);
         
-        // Calculate value in USD with consistent precision
+        // Get target price from DOM or use provided price as fallback
+        let targetPrice = formattedPrice;
+        if (targetPriceEl && targetPriceEl.getAttribute('data-crypto-price')) {
+          targetPrice = parseFloat(targetPriceEl.getAttribute('data-crypto-price') || '0');
+        }
+        targetPrice = parseFloat(targetPrice.toFixed(8));
+        
+        // Calculate USD value from source asset
         const valueToSwap = parseFloat((formattedAmount * formattedPrice).toFixed(8));
         
-        // Calculate amount to buy based on value with consistent precision
+        // Calculate target amount with precise USD value
         const amountToBuy = parseFloat((valueToSwap / targetPrice).toFixed(8));
         
         // Get target crypto name
         const targetCryptoName = getCryptoName(targetCrypto);
         
-        console.log(`SWAP DETAILS: ${formattedAmount} ${selectedCrypto} (${valueToSwap} USD) -> ${amountToBuy} ${targetCrypto}`);
+        console.log(`SWAP DETAILS: ${formattedAmount} ${selectedCrypto} ($${valueToSwap}) -> ${amountToBuy} ${targetCrypto} (rate: ${targetPrice})`);
         
         // First sell the source crypto with formatted values
         let sellSuccess = false;
@@ -85,7 +93,10 @@ export const useTradeActions = () => {
         
         // Only proceed with buy if sell was successful
         if (sellSuccess) {
-          // Then buy the target crypto with formatted values
+          // Add a small delay to ensure the state is updated
+          await new Promise(resolve => setTimeout(resolve, 50));
+          
+          // Then buy the target crypto with calculated values
           buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
           console.log(`Successfully bought ${amountToBuy} ${targetCrypto}`);
           

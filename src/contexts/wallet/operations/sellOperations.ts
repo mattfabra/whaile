@@ -24,7 +24,7 @@ export const useSellOperations = (
     const asset = assets[assetIndex];
     
     // Add a tiny buffer (0.000001) to account for potential floating point comparison issues
-    if (asset.amount + 0.000001 < amount) {
+    if (asset.amount < amount - 0.000001) {
       console.error(`Insufficient balance: ${asset.amount} < ${amount}`);
       throw new Error(`Insufficient ${symbol} balance`);
     }

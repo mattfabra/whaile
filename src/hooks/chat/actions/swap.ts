@@ -56,29 +56,38 @@ export async function executeSwapAction(
       
       console.log(`Swap prices - ${fromSymbol}: $${fromPrice}, ${toSymbol}: $${toPrice}`);
       
+      // Format values to avoid floating point issues
+      const formattedFromAmount = parseFloat(fromAmount.toFixed(8));
+      const formattedFromPrice = parseFloat(fromPrice.toFixed(8));
+      const formattedToPrice = parseFloat(toPrice.toFixed(8));
+      
+      // Calculate USD value of source asset
+      const usdValue = parseFloat((formattedFromAmount * formattedFromPrice).toFixed(8));
+      console.log(`USD value of swap: ${formattedFromAmount} ${fromSymbol} = $${usdValue}`);
+      
       // First sell the source crypto and check success
-      const sellSuccess = sellAsset(fromSymbol, fromAmount, fromPrice);
+      const sellSuccess = sellAsset(fromSymbol, formattedFromAmount, formattedFromPrice);
       
       if (!sellSuccess) {
-        console.error(`Failed to sell ${fromAmount} ${fromSymbol}`);
+        console.error(`Failed to sell ${formattedFromAmount} ${fromSymbol}`);
         return {
           success: false,
-          message: `Failed to sell ${fromAmount} ${fromSymbol}`,
-          errorMessage: `Failed to sell ${fromAmount} ${fromSymbol}`
+          message: `Failed to sell ${formattedFromAmount} ${fromSymbol}`,
+          errorMessage: `Failed to sell ${formattedFromAmount} ${fromSymbol}`
         };
       }
       
-      console.log(`Successfully sold ${fromAmount} ${fromSymbol}`);
+      console.log(`Successfully sold ${formattedFromAmount} ${fromSymbol}`);
       
-      // Calculate equivalent value and amount to buy
-      const valueToSwap = fromAmount * fromPrice;
-      const toAmount = valueToSwap / toPrice;
+      // Calculate target amount from USD value
+      const toAmount = parseFloat((usdValue / formattedToPrice).toFixed(8));
+      console.log(`Calculated target amount: $${usdValue} / $${formattedToPrice} = ${toAmount} ${toSymbol}`);
       
       // Determine target crypto name from params or use symbol as fallback
       const toName = params.toName || toSymbol;
       
       // Then buy the target crypto
-      buyAsset(toSymbol, toName, toAmount, toPrice);
+      buyAsset(toSymbol, toName, toAmount, formattedToPrice);
       console.log(`Successfully bought ${toAmount} ${toSymbol}`);
       
       // Force portfolio refresh to update UI
@@ -94,7 +103,7 @@ export async function executeSwapAction(
       console.log("Chart cache cleared after AI chat swap");
       
       // Prepare action details for confirmation message
-      actionDetails = `- From: ${fromAmount.toFixed(6)} ${fromSymbol} (${valueToSwap.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- To: ${toAmount.toFixed(6)} ${toSymbol}\n- Exchange rate: 1 ${fromSymbol} = ${(toPrice/fromPrice).toFixed(6)} ${toSymbol}\n- Time: ${formattedTime}`;
+      actionDetails = `- From: ${formattedFromAmount.toFixed(6)} ${fromSymbol} (${usdValue.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- To: ${toAmount.toFixed(6)} ${toSymbol}\n- Exchange rate: 1 ${fromSymbol} = ${(formattedToPrice/formattedFromPrice).toFixed(6)} ${toSymbol}\n- Time: ${formattedTime}`;
       
       console.log("== AI CHAT SWAP EXECUTION COMPLETE ==");
     } else {

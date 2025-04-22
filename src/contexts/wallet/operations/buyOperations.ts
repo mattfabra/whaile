@@ -93,8 +93,8 @@ export const useBuyOperations = (
     
     console.log(`USDT comparison: ${formattedUsdtBalance} >= ${totalCost}, Difference: ${formattedUsdtBalance - totalCost}`);
     
-    // Compare formatted values to ensure exact balance purchases work
-    if (formattedUsdtBalance < totalCost) {
+    // Add a small buffer (0.000001) to avoid floating point comparison issues
+    if (formattedUsdtBalance < totalCost - 0.000001) {
       console.error(`USDT balance too low: ${formattedUsdtBalance} < ${totalCost}`);
       throw new Error(`Insufficient USDT balance. Need $${totalCost.toFixed(2)} but have $${usdtBalance.toFixed(2)}`);
     }
@@ -108,6 +108,12 @@ export const useBuyOperations = (
       amount: parseFloat((newAssets[usdtAssetIndex].amount - totalCost).toFixed(8)),
       value: parseFloat((newAssets[usdtAssetIndex].value - totalCost).toFixed(8))
     };
+    
+    // Remove USDT completely if balance becomes effectively zero
+    if (newAssets[usdtAssetIndex].amount <= 0.000001) {
+      console.log("Removing USDT completely as balance is effectively zero");
+      newAssets.splice(usdtAssetIndex, 1);
+    }
     
     // Find if target asset already exists in portfolio
     const assetIndex = newAssets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());

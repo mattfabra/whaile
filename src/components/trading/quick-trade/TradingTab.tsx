@@ -82,29 +82,35 @@ export const TradingTab: React.FC<TradingTabProps> = ({
     return assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase());
   }, [selectedCrypto, assets]);
   
-  // Handle MAX button click - FIXED to handle exact balance properly
+  // Handle MAX button click - FIXED to handle exact balance properly with safety buffer
   const handleMaxClick = () => {
     if (selectedCrypto && selectedCryptoPrice > 0) {
-      // For "buy" trade type, use max USDT balance but ensure precision doesn't exceed balance
+      // For "buy" trade type, use slightly less than max USDT balance to avoid precision errors
       if (usdtBalance > 0) {
-        // First set the USDT amount with 2 decimal places to avoid precision issues
-        const formattedUsdtAmount = parseFloat(usdtBalance.toFixed(6));
+        // Add small safety margin (0.01) to avoid floating point errors
+        const safetyMargin = 0.01;
+        const safeUsdtAmount = Math.max(0, usdtBalance - safetyMargin);
+        const formattedUsdtAmount = parseFloat(safeUsdtAmount.toFixed(6));
         setUsdtSpendAmount(formattedUsdtAmount.toString());
         
-        // Calculate crypto amount with fixed precision to avoid floating point errors
+        // Calculate crypto amount with safety margin
         const cryptoAmount = formattedUsdtAmount / selectedCryptoPrice;
         setAmount(cryptoAmount.toFixed(8));
         
         console.log("MAX button clicked:", {
           usdtBalance,
+          safetyMargin,
+          safeUsdtAmount,
           formattedUsdtAmount,
           cryptoAmount,
           selectedCryptoPrice
         });
       }
     } else if (userAsset && userAsset.amount > 0) {
-      // For "sell" or "swap" trade type, use max crypto balance with fixed precision
-      const formattedAmount = parseFloat(userAsset.amount.toFixed(8));
+      // For "sell" or "swap" trade type, use slightly less than max asset balance
+      const safetyMargin = 0.000001;
+      const safeAmount = Math.max(0, userAsset.amount - safetyMargin);
+      const formattedAmount = parseFloat(safeAmount.toFixed(8));
       setAmount(formattedAmount.toString());
       
       if (selectedCryptoPrice > 0) {
@@ -114,6 +120,8 @@ export const TradingTab: React.FC<TradingTabProps> = ({
       
       console.log("MAX button clicked (sell/swap):", {
         assetAmount: userAsset.amount,
+        safetyMargin,
+        safeAmount,
         formattedAmount,
         selectedCryptoPrice
       });

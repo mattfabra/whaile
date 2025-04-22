@@ -29,7 +29,7 @@ const formatCryptoAmount = (amount: number, symbol: string): string => {
 
 export const PersonalPortfolio: React.FC = () => {
   const { assets, setAssets } = useWallet();
-  const { prices } = useCryptoPrices();
+  const { prices, refreshPrices } = useCryptoPrices();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [userImpact, setUserImpact] = useState({
     co2Neutralized: 1.2, // kg
@@ -40,8 +40,9 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  // Filter out assets with zero or very small balances (dust) - enforced to avoid display issues
-  const DUST_THRESHOLD = 0.000001;
+  // Explicitly filter out assets with zero or very small balances (dust)
+  // Increased threshold to 0.00001 to be more aggressive with dust removal
+  const DUST_THRESHOLD = 0.00001;
   const positiveBalanceAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
   
   // Check for and remove dust assets from the wallet state
@@ -92,6 +93,9 @@ export const PersonalPortfolio: React.FC = () => {
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');
     
+    // Refresh crypto prices
+    refreshPrices();
+    
     // Trigger refresh
     setRefreshTrigger(prev => prev + 1);
     
@@ -102,6 +106,12 @@ export const PersonalPortfolio: React.FC = () => {
         assets.filter(asset => asset.amount <= DUST_THRESHOLD).map(a => a.symbol));
       setAssets(cleanedAssets);
     }
+    
+    // Dispatch refresh event
+    const refreshEvent = new CustomEvent('portfolio-updated', { 
+      detail: { timestamp: Date.now() } 
+    });
+    window.dispatchEvent(refreshEvent);
   };
 
   return (
@@ -136,7 +146,10 @@ export const PersonalPortfolio: React.FC = () => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
-              const currentValue = currentPrice * asset.amount;
+              // Calculate correct current value based on amount and price
+              const currentValue = asset.symbol.toUpperCase() === "USDT" 
+                ? asset.amount  // USDT is always 1:1
+                : currentPrice * asset.amount;
               
               return (
                 <div 

@@ -47,20 +47,22 @@ export const useSwapState = (
 
   const estimatedTargetAmount = useMemo(() => {
     if (!selectedCrypto || !targetCrypto || !amount || isNaN(parseFloat(amount))) return null;
-    if (targetCryptoPrice === 0) return null;
+    if (targetCryptoPrice <= 0) return null;
     
     const numAmount = parseFloat(amount);
     if (isNaN(numAmount) || numAmount <= 0) return null;
     
-    const value = numAmount * selectedCryptoPrice / targetCryptoPrice;
-    return value > 0 ? value.toFixed(8) : null;
+    // Get accurate USD value then divide by target price
+    const usdValue = numAmount * selectedCryptoPrice;
+    const targetAmount = usdValue / targetCryptoPrice;
+    return targetAmount > 0 ? targetAmount.toFixed(8) : null;
   }, [selectedCrypto, targetCrypto, amount, selectedCryptoPrice, targetCryptoPrice]);
 
   const estimatedTargetValue = useMemo(() => {
     if (!targetCrypto || !estimatedTargetAmount) return null;
     
     const numAmount = parseFloat(estimatedTargetAmount);
-    if (isNaN(numAmount) || targetCryptoPrice === 0) return null;
+    if (isNaN(numAmount) || targetCryptoPrice <= 0) return null;
     
     const value = numAmount * targetCryptoPrice;
     
@@ -77,10 +79,9 @@ export const useSwapState = (
       return { fee: 0, slippageAmount: 0, netAmount: 0 };
     }
     
-    const numAmount = parseFloat(amount);
     const estimatedAmount = parseFloat(estimatedTargetAmount);
     
-    if (isNaN(numAmount) || isNaN(estimatedAmount)) {
+    if (isNaN(estimatedAmount)) {
       return { fee: 0, slippageAmount: 0, netAmount: 0 };
     }
     
@@ -99,7 +100,7 @@ export const useSwapState = (
     
     if (!userAsset) return false;
     
-    // Use >= to allow exact amount swaps with a tiny buffer for floating point errors
+    // Add a small buffer (0.000001) to account for floating point errors
     return userAsset.amount >= numAmount - 0.000001;
   }, [selectedCrypto, amount, userAsset]);
 
