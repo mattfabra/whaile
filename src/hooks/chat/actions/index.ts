@@ -32,7 +32,7 @@ export async function executeAction(
         return await executeSellAction(params, executionContext, walletContext.sellAsset);
         
       case "SWAP":
-        // Create a wrapper function that conforms to the expected boolean return type
+        // Create a wrapper function that properly returns a boolean
         const sellAssetWrapper = (symbol: string, amount: number, price: number): boolean => {
           try {
             walletContext.sellAsset(symbol, amount, price);

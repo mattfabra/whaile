@@ -7,18 +7,28 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 
+// Helper for Brazilian number formatting
+const formatBrazilianCurrency = (value: number): string => {
+  return value.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).replace('R$', '$');
+};
+
 const formatCryptoAmount = (amount: number, symbol: string): string => {
   if (amount === 0) return "0";
   
   const isFiat = ['USD', 'EUR', 'GBP', 'JPY', 'USDT', 'USDC', 'DAI'].includes(symbol.toUpperCase());
   
   if (isFiat) {
-    return amount.toLocaleString('en-US', {
+    return amount.toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     });
   } else {
-    const formattedAmount = amount.toLocaleString('en-US', {
+    const formattedAmount = amount.toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 8
     });
@@ -40,7 +50,7 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  // FIXED: Using a smaller dust threshold to better handle cleanup
+  // Using a smaller dust threshold to better handle cleanup
   const DUST_THRESHOLD = 0.0000001;
   const positiveBalanceAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
   
@@ -78,9 +88,12 @@ export const PersonalPortfolio: React.FC = () => {
     return () => clearTimeout(simulatedDelay);
   }, []);
 
-  // Format number to show max 2 decimal places
+  // Format number to show with Brazilian formatting
   const formatNumber = (num: number): string => {
-    return num.toFixed(2);
+    return num.toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
   };
 
   // Handler to force refresh portfolio
@@ -146,7 +159,7 @@ export const PersonalPortfolio: React.FC = () => {
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
               
-              // FIXED: Calculate correct current value based on amount and price
+              // Calculate correct current value based on amount and price
               // For USDT and stablecoins, use 1:1 value
               const currentValue = asset.symbol.toUpperCase() === "USDT" 
                 ? asset.amount  // USDT is always 1:1
@@ -171,7 +184,7 @@ export const PersonalPortfolio: React.FC = () => {
                   </div>
                   <div className="text-right">
                     <div className="font-medium">
-                      ${currentValue.toLocaleString('en-US', {maximumFractionDigits: 2})}
+                      {formatBrazilianCurrency(currentValue)}
                     </div>
                     <div className={`text-sm flex items-center justify-end gap-1 ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                       {change > 0 ? '+' : ''}{change.toFixed(2)}%

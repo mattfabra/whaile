@@ -13,6 +13,25 @@ interface TradeDetailsProps {
   swapAmount: string;
 }
 
+// Helper function for Brazilian number formatting
+const formatBrazilianCurrency = (value: number): string => {
+  return value.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).replace('R$', '$');
+};
+
+// Helper for formatting crypto amounts
+const formatCryptoAmount = (amount: number | string): string => {
+  const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  return numAmount.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 8
+  });
+};
+
 export function TradeDetails({
   tradeType,
   selectedCrypto,
@@ -31,26 +50,35 @@ export function TradeDetails({
           <div className="flex justify-between">
             <span className="text-muted-foreground">Pagamento:</span>
             <span className="font-medium">
-              {numericAmount.toFixed(2)} USDT
+              {formatCryptoAmount(numericAmount)} USDT
             </span>
           </div>
           
           <div className="flex justify-between">
             <span className="text-muted-foreground">Você receberá:</span>
             <span className="font-medium">
-              {buyAmount} {selectedCrypto}
+              {formatCryptoAmount(buyAmount)} {selectedCrypto}
             </span>
           </div>
         </>
       )}
       
       {tradeType === "sell" && (
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">Venda:</span>
-          <span className="font-medium">
-            {numericAmount.toFixed(6)} {selectedCrypto}
-          </span>
-        </div>
+        <>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Venda:</span>
+            <span className="font-medium">
+              {formatCryptoAmount(numericAmount)} {selectedCrypto}
+            </span>
+          </div>
+          
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Você receberá:</span>
+            <span className="font-medium">
+              {formatBrazilianCurrency(totalValue)} USDT
+            </span>
+          </div>
+        </>
       )}
       
       {tradeType === "swap" && (
@@ -58,14 +86,14 @@ export function TradeDetails({
           <div className="flex justify-between">
             <span className="text-muted-foreground">De:</span>
             <span className="font-medium">
-              {numericAmount.toFixed(6)} {selectedCrypto}
+              {formatCryptoAmount(numericAmount)} {selectedCrypto}
             </span>
           </div>
           
           <div className="flex justify-between">
             <span className="text-muted-foreground">Para:</span>
             <span className="font-medium">
-              {swapAmount} {targetCrypto}
+              {formatCryptoAmount(swapAmount)} {targetCrypto}
             </span>
           </div>
         </>
@@ -75,7 +103,7 @@ export function TradeDetails({
         <div className="flex justify-between">
           <span className="text-muted-foreground">Custo Total:</span>
           <span className="font-medium">
-            ${numericAmount.toLocaleString('en-US', {maximumFractionDigits: 2})}
+            {formatBrazilianCurrency(numericAmount)}
           </span>
         </div>
       )}
@@ -84,7 +112,7 @@ export function TradeDetails({
         <div className="flex justify-between">
           <span className="text-muted-foreground">Valor a receber:</span>
           <span className="font-medium">
-            ${totalValue.toLocaleString('en-US', {maximumFractionDigits: 2})} USDT
+            {formatBrazilianCurrency(totalValue)}
           </span>
         </div>
       )}
@@ -92,7 +120,7 @@ export function TradeDetails({
       <div className="flex justify-between">
         <span className="text-muted-foreground">Preço:</span>
         <span className="font-medium">
-          ${sourcePrice.toLocaleString('en-US', {maximumFractionDigits: 2})} por {selectedCrypto}
+          {formatBrazilianCurrency(sourcePrice)} por {selectedCrypto}
         </span>
       </div>
       
@@ -100,7 +128,7 @@ export function TradeDetails({
         <div className="flex justify-between">
           <span className="text-muted-foreground">Preço de destino:</span>
           <span className="font-medium">
-            ${targetPrice.toLocaleString('en-US', {maximumFractionDigits: 2})} por {targetCrypto}
+            {formatBrazilianCurrency(targetPrice)} por {targetCrypto}
           </span>
         </div>
       )}

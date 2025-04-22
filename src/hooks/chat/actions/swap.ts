@@ -2,6 +2,16 @@
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
 import { clearChartCache } from "@/contexts/wallet/operations";
 
+// Helper for Brazilian number formatting
+const formatBrazilianCurrency = (value: number): string => {
+  return value.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).replace('R$', '$');
+};
+
 export async function executeSwapAction(
   params: Record<string, string>,
   context: ActionExecutionContext,
@@ -72,8 +82,8 @@ export async function executeSwapAction(
         console.error(`Failed to sell ${formattedFromAmount} ${fromSymbol}`);
         return {
           success: false,
-          message: `Failed to sell ${formattedFromAmount} ${fromSymbol}`,
-          errorMessage: `Failed to sell ${formattedFromAmount} ${fromSymbol}`
+          message: `Falha ao vender ${formattedFromAmount} ${fromSymbol}`,
+          errorMessage: `Falha ao vender ${formattedFromAmount} ${fromSymbol}`
         };
       }
       
@@ -102,17 +112,32 @@ export async function executeSwapAction(
       await clearChartCache();
       console.log("Chart cache cleared after AI chat swap");
       
+      // Format values for display using Brazilian number format
+      const formattedUsdValue = formatBrazilianCurrency(usdValue);
+      const formattedFromAmountDisplay = fromAmount.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 6
+      });
+      const formattedToAmountDisplay = toAmount.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 6
+      });
+      const exchangeRate = (formattedToPrice/formattedFromPrice).toLocaleString('pt-BR', {
+        minimumFractionDigits: 6,
+        maximumFractionDigits: 6
+      });
+      
       // Prepare action details for confirmation message
-      actionDetails = `- From: ${formattedFromAmount.toFixed(6)} ${fromSymbol} (${usdValue.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- To: ${toAmount.toFixed(6)} ${toSymbol}\n- Exchange rate: 1 ${fromSymbol} = ${(formattedToPrice/formattedFromPrice).toFixed(6)} ${toSymbol}\n- Time: ${formattedTime}`;
+      actionDetails = `- De: ${formattedFromAmountDisplay} ${fromSymbol} (${formattedUsdValue})\n- Para: ${formattedToAmountDisplay} ${toSymbol}\n- Taxa de câmbio: 1 ${fromSymbol} = ${exchangeRate} ${toSymbol}\n- Horário: ${formattedTime}`;
       
       console.log("== AI CHAT SWAP EXECUTION COMPLETE ==");
     } else {
       success = false;
-      errorMessage = "Incomplete parameters for swap";
+      errorMessage = "Parâmetros incompletos para swap";
     }
   } catch (e) {
     success = false;
-    errorMessage = e instanceof Error ? e.message : 'Transaction failed';
+    errorMessage = e instanceof Error ? e.message : 'Transação falhou';
     console.error("Swap action error:", e);
   }
   

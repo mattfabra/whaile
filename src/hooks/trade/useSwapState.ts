@@ -3,6 +3,16 @@ import { useState, useMemo } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { CryptoPrice } from "@/services/crypto/types";
 
+// Helper for Brazilian number formatting
+const formatBrazilianCurrency = (value: number): string => {
+  return value.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).replace('R$', '$');
+};
+
 export const useSwapState = (
   selectedCrypto: string,
   targetCrypto: string,
@@ -37,12 +47,7 @@ export const useSwapState = (
     
     const value = numAmount * selectedCryptoPrice;
     
-    return value > 0 ? value.toLocaleString('en-US', { 
-      style: 'currency', 
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2 
-    }) : null;
+    return formatBrazilianCurrency(value);
   }, [selectedCrypto, amount, selectedCryptoPrice]);
 
   const estimatedTargetAmount = useMemo(() => {
@@ -66,12 +71,7 @@ export const useSwapState = (
     
     const value = numAmount * targetCryptoPrice;
     
-    return value > 0 ? value.toLocaleString('en-US', { 
-      style: 'currency', 
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2 
-    }) : null;
+    return formatBrazilianCurrency(value);
   }, [targetCrypto, estimatedTargetAmount, targetCryptoPrice]);
 
   const swapDetails = useMemo(() => {

@@ -29,6 +29,24 @@ export const useTradeActions = () => {
     setTargetSearchQuery(tempQuery);
   }, []);
 
+  // Helper for Brazilian number formatting
+  const formatBrazilianCurrency = (value: number): string => {
+    return value.toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).replace('R$', '$');
+  };
+
+  // Helper for formatting crypto amounts
+  const formatCryptoAmount = (amount: number): string => {
+    return amount.toLocaleString('pt-BR', {
+      minimumFractionDigits: 6,
+      maximumFractionDigits: 8
+    });
+  };
+
   const executeTrade = useCallback(async (
     tradeType: 'buy' | 'sell' | 'swap',
     selectedCrypto: string,
@@ -53,9 +71,9 @@ export const useTradeActions = () => {
       const formattedPrice = parseFloat(price.toFixed(8));
 
       if (tradeType === "swap" && targetCrypto) {
-        // FIXED: Improved swap implementation that properly removes the source asset
+        // Improved direct swap implementation
         
-        // Get target price with consistent precision
+        // Get target price with consistent precision from the DOM or API
         const targetPriceEl = document.querySelector(`[data-crypto-symbol="${targetCrypto}"][data-crypto-price]`);
         
         // Get target price from DOM or use provided price as fallback
@@ -89,8 +107,8 @@ export const useTradeActions = () => {
         } catch (error) {
           console.error("Error selling asset:", error);
           toast({
-            title: "Swap Failed",
-            description: error instanceof Error ? error.message : "Error selling asset",
+            title: "Swap Falhou",
+            description: error instanceof Error ? error.message : "Erro ao vender ativo",
             variant: "destructive"
           });
           return false;
@@ -115,8 +133,8 @@ export const useTradeActions = () => {
           });
           
           toast({
-            title: "Swap Successful",
-            description: `Successfully swapped ${formattedAmount} ${selectedCrypto} to ${amountToBuy.toFixed(6)} ${targetCrypto}`,
+            title: "Swap realizado com sucesso",
+            description: `Trocou ${formatCryptoAmount(formattedAmount)} ${selectedCrypto} por ${formatCryptoAmount(amountToBuy)} ${targetCrypto}`,
           });
           
           // Force clear cache to ensure portfolio is refreshed immediately
@@ -147,8 +165,8 @@ export const useTradeActions = () => {
         });
         
         toast({
-          title: "Purchase Successful",
-          description: `Successfully bought ${formattedAmount} ${selectedCrypto}`,
+          title: "Compra realizada com sucesso",
+          description: `Comprou ${formatCryptoAmount(formattedAmount)} ${selectedCrypto}`,
         });
       } else if (tradeType === "sell") {
         console.log(`SELL: ${formattedAmount} ${selectedCrypto} at ${formattedPrice}`);
@@ -166,8 +184,8 @@ export const useTradeActions = () => {
         });
         
         toast({
-          title: "Sale Successful",
-          description: `Successfully sold ${formattedAmount} ${selectedCrypto}`,
+          title: "Venda realizada com sucesso",
+          description: `Vendeu ${formatCryptoAmount(formattedAmount)} ${selectedCrypto}`,
         });
       }
       
@@ -183,8 +201,8 @@ export const useTradeActions = () => {
       console.error("Trade execution error:", error);
       
       toast({
-        title: "Transaction Failed",
-        description: error instanceof Error ? error.message : "Unknown error occurred",
+        title: "Transação Falhou",
+        description: error instanceof Error ? error.message : "Ocorreu um erro desconhecido",
         variant: "destructive"
       });
       return false;

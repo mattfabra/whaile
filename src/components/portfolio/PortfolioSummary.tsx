@@ -8,6 +8,16 @@ import { useTransactionHistory } from "@/components/trading/TransactionHistory";
 import { usePortfolioChartData } from "./hooks/usePortfolioChartData";
 import { DAYS_TO_SHOW } from '@/utils/portfolio/constants';
 
+// Helper for Brazilian number formatting
+const formatBrazilianCurrency = (value: number): string => {
+  return value.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).replace('R$', '$');
+};
+
 export const PortfolioSummary = () => {
   const { assets } = useWallet();
   const { prices, refreshPrices } = useCryptoPrices();
@@ -16,7 +26,7 @@ export const PortfolioSummary = () => {
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // FIXED: Improved calculation for portfolio value and 24h change
+  // Improved calculation for portfolio value and 24h change
   useEffect(() => {
     if (prices.length > 0) {
       console.log("Recalculating portfolio value with assets:", assets);
@@ -25,12 +35,12 @@ export const PortfolioSummary = () => {
       let previousTotalValue = 0;
       
       // Filter out assets with zero or nearly zero balance first
-      // FIXED: Use a smaller threshold for dust calculation
+      // Use a smaller threshold for dust calculation
       const DUST_THRESHOLD = 0.0000001;
       const nonZeroAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
       
       nonZeroAssets.forEach(asset => {
-        // FIXED: Handle USDT separately with 1:1 value
+        // Handle USDT separately with 1:1 value
         if (asset.symbol.toUpperCase() === "USDT") {
           totalValue += asset.amount;
           previousTotalValue += asset.amount;
@@ -94,6 +104,9 @@ export const PortfolioSummary = () => {
     setRefreshTrigger(prev => prev + 1);
   }, [refreshChartData, refreshPrices]);
 
+  // Format the portfolio value to Brazilian number format
+  const formattedPortfolioValue = formatBrazilianCurrency(portfolioValue);
+
   return (
     <div>
       <PortfolioValueHeader
@@ -101,6 +114,7 @@ export const PortfolioSummary = () => {
         portfolioChange={portfolioChange}
         onRefresh={handleRefresh}
         isLoading={isLoadingChart}
+        formattedPortfolioValue={formattedPortfolioValue}
       />
       <PortfolioChartSection data={chartData} isLoading={isLoadingChart} />
     </div>
