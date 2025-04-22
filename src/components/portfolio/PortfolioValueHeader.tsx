@@ -7,13 +7,15 @@ interface PortfolioValueHeaderProps {
   portfolioChange: number;
   onRefresh: () => void;
   isLoading: boolean;
+  formattedPortfolioValue?: string; // Added optional prop
 }
 
 export const PortfolioValueHeader = ({
   portfolioValue,
   portfolioChange,
   onRefresh,
-  isLoading
+  isLoading,
+  formattedPortfolioValue
 }: PortfolioValueHeaderProps) => (
   <div>
     <div className="flex justify-between items-center mb-2">
@@ -29,7 +31,10 @@ export const PortfolioValueHeader = ({
         <span className="text-xs">Refresh</span>
       </Button>
     </div>
-    <p className="text-2xl font-bold text-primary">${portfolioValue.toLocaleString('en-US', {maximumFractionDigits: 2})}</p>
+    <p className="text-2xl font-bold text-primary">
+      {formattedPortfolioValue || 
+       `$${portfolioValue.toLocaleString('en-US', {maximumFractionDigits: 2})}`}
+    </p>
     <div className="flex items-center gap-2">
       <p className={`text-xs ${portfolioChange >= 0 ? 'text-success' : 'text-destructive'}`}>
         {portfolioChange >= 0 ? '🔼 +' : '🔽 '}{portfolioChange.toFixed(2)}% (24h)
