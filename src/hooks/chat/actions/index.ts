@@ -35,7 +35,7 @@ export async function executeAction(
         // Create a wrapper function that conforms to the expected boolean return type
         const sellAssetWrapper = (symbol: string, amount: number, price: number): boolean => {
           try {
-            const result = walletContext.sellAsset(symbol, amount, price);
+            walletContext.sellAsset(symbol, amount, price);
             return true;
           } catch (error) {
             console.error("Error in sellAsset wrapper:", error);

@@ -40,9 +40,8 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  // Explicitly filter out assets with zero or very small balances (dust)
-  // Increased threshold to 0.00001 to be more aggressive with dust removal
-  const DUST_THRESHOLD = 0.00001;
+  // FIXED: Using a smaller dust threshold to better handle cleanup
+  const DUST_THRESHOLD = 0.0000001;
   const positiveBalanceAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
   
   // Check for and remove dust assets from the wallet state
@@ -146,7 +145,9 @@ export const PersonalPortfolio: React.FC = () => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
-              // Calculate correct current value based on amount and price
+              
+              // FIXED: Calculate correct current value based on amount and price
+              // For USDT and stablecoins, use 1:1 value
               const currentValue = asset.symbol.toUpperCase() === "USDT" 
                 ? asset.amount  // USDT is always 1:1
                 : currentPrice * asset.amount;

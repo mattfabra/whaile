@@ -27,7 +27,7 @@ export async function executeSwapAction(
       let fromPrice = 0;
       let toPrice = 0;
       
-      // Use direct price fetch
+      // Try to get prices from DOM first for more accuracy
       try {
         const prices = document.querySelectorAll('[data-crypto-price]');
         for (const element of prices) {

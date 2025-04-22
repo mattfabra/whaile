@@ -11,7 +11,7 @@ export const formatDate = (date: Date) => {
   });
 };
 
-// Improved function for transaction validation with proper handling of exact balances
+// FIXED: Improved validation function that correctly handles exact balances
 export const validateTransaction = (
   selectedCrypto: string,
   amount: string,
@@ -49,11 +49,11 @@ export const validateTransaction = (
       totalCost,
       formattedTotalCost,
       diff: formattedUsdtBalance - formattedTotalCost,
-      isValid: formattedUsdtBalance >= formattedTotalCost
+      isValid: formattedUsdtBalance >= formattedTotalCost - 0.000001 // Added tiny buffer for comparison
     });
     
-    // Use >= to allow exact balance purchases, with both values properly formatted
-    return formattedUsdtBalance >= formattedTotalCost;
+    // FIXED: Use a tiny buffer (0.000001) to account for floating point comparison issues
+    return formattedUsdtBalance >= formattedTotalCost - 0.000001;
   } 
   else if (tradeType === "sell") {
     // Check if user has enough crypto to sell
@@ -71,10 +71,11 @@ export const validateTransaction = (
       numAmount,
       formattedNumAmount,
       diff: formattedAssetAmount - formattedNumAmount,
-      isValid: formattedAssetAmount >= formattedNumAmount
+      isValid: formattedAssetAmount >= formattedNumAmount - 0.000001 // Added tiny buffer for comparison
     });
     
-    return formattedAssetAmount >= formattedNumAmount;
+    // FIXED: Use a tiny buffer (0.000001) to account for floating point comparison issues
+    return formattedAssetAmount >= formattedNumAmount - 0.000001;
   }
   else if (tradeType === "swap" && targetCrypto) {
     // Check if user has enough of the source crypto
@@ -92,10 +93,11 @@ export const validateTransaction = (
       numAmount,
       formattedNumAmount,
       diff: formattedAssetAmount - formattedNumAmount,
-      isValid: formattedAssetAmount >= formattedNumAmount
+      isValid: formattedAssetAmount >= formattedNumAmount - 0.000001 // Added tiny buffer for comparison
     });
     
-    return formattedAssetAmount >= formattedNumAmount;
+    // FIXED: Use a tiny buffer (0.000001) to account for floating point comparison issues
+    return formattedAssetAmount >= formattedNumAmount - 0.000001;
   }
   
   return false;
@@ -130,6 +132,9 @@ export const getErrorMessage = (
     const formattedUsdtBalance = parseFloat(usdtBalance.toFixed(8));
     const formattedTotalCost = parseFloat(totalCost.toFixed(8));
     
+    // FIXED: Use a tiny buffer (0.000001) to account for floating point comparison issues
+    const hasEnoughBalance = formattedUsdtBalance >= formattedTotalCost - 0.000001;
+    
     // Debug log for error checks
     console.log("Error check:", {
       usdtBalance,
@@ -137,10 +142,10 @@ export const getErrorMessage = (
       totalCost,
       formattedTotalCost,
       diff: formattedUsdtBalance - formattedTotalCost,
-      isValid: formattedUsdtBalance >= formattedTotalCost
+      hasEnoughBalance
     });
     
-    if (formattedUsdtBalance < formattedTotalCost) {
+    if (!hasEnoughBalance) {
       // Format the error message with minimal decimal places to avoid confusion
       return `Insufficient USDT balance. You need $${totalCost.toFixed(2)} but have $${usdtBalance.toFixed(2)}`;
     }
@@ -154,27 +159,29 @@ export const getErrorMessage = (
     const formattedAssetAmount = parseFloat(userAsset.amount.toFixed(8));
     const formattedNumAmount = parseFloat(numAmount.toFixed(8));
     
-    if (formattedAssetAmount < formattedNumAmount) {
+    // FIXED: Use a tiny buffer (0.000001) to account for floating point comparison issues
+    const hasEnoughBalance = formattedAssetAmount >= formattedNumAmount - 0.000001;
+    
+    if (!hasEnoughBalance) {
       // Use displayable format to avoid confusing users with too many decimals
       const available = userAsset.amount.toFixed(8);
       return `Insufficient ${selectedCrypto}. You have ${available} but want to sell ${numAmount}`;
     }
   }
-  else if (tradeType === "swap") {
+  else if (tradeType === "swap" && targetCrypto) {
     const userAsset = assets.find(a => a.symbol === selectedCrypto);
     
-    // Format both values to same precision before comparison
     if (!userAsset) return `You don't have any ${selectedCrypto}`;
     
     const formattedAssetAmount = parseFloat(userAsset.amount.toFixed(8));
     const formattedNumAmount = parseFloat(numAmount.toFixed(8));
     
-    if (formattedAssetAmount < formattedNumAmount) {
+    // FIXED: Use a tiny buffer (0.000001) to account for floating point comparison issues
+    const hasEnoughBalance = formattedAssetAmount >= formattedNumAmount - 0.000001;
+    
+    if (!hasEnoughBalance) {
       const available = userAsset.amount.toFixed(8);
       return `Insufficient ${selectedCrypto}. You have ${available} but want to swap ${numAmount}`;
-    }
-    if (!targetCrypto) {
-      return "Please select a target cryptocurrency";
     }
   }
   

@@ -53,8 +53,9 @@ export const useTradeActions = () => {
       const formattedPrice = parseFloat(price.toFixed(8));
 
       if (tradeType === "swap" && targetCrypto) {
+        // FIXED: Improved swap implementation that properly removes the source asset
+        
         // Get target price with consistent precision
-        const targetPriceObj = prices => prices.find(p => p.symbol === targetCrypto);
         const targetPriceEl = document.querySelector(`[data-crypto-symbol="${targetCrypto}"][data-crypto-price]`);
         
         // Get target price from DOM or use provided price as fallback
@@ -81,6 +82,10 @@ export const useTradeActions = () => {
           sellAsset(selectedCrypto, formattedAmount, formattedPrice);
           sellSuccess = true;
           console.log(`Successfully sold ${formattedAmount} ${selectedCrypto}`);
+          
+          // Force clear cache to ensure asset is removed from state
+          await clearChartCache();
+          
         } catch (error) {
           console.error("Error selling asset:", error);
           toast({
@@ -94,7 +99,7 @@ export const useTradeActions = () => {
         // Only proceed with buy if sell was successful
         if (sellSuccess) {
           // Add a small delay to ensure the state is updated
-          await new Promise(resolve => setTimeout(resolve, 50));
+          await new Promise(resolve => setTimeout(resolve, 100));
           
           // Then buy the target crypto with calculated values
           buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);

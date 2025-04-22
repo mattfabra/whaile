@@ -41,8 +41,11 @@ export const useSellOperations = (
     
     console.log(`Sell calculation: ${asset.amount} - ${formattedAmount} = ${remainingAmount} remaining`);
     
+    // FIXED: Use a smaller threshold (0.0000001) to handle dust amounts
+    const DUST_THRESHOLD = 0.0000001;
+    
     // If selling all (or virtually all, accounting for dust), remove the asset entirely
-    if (remainingAmount <= 0.000001) {
+    if (remainingAmount <= DUST_THRESHOLD) {
       // Remove asset completely if amount is effectively zero
       console.log(`Removing ${symbol} completely as balance is effectively zero: ${remainingAmount}`);
       newAssets = newAssets.filter(a => a.symbol.toLowerCase() !== symbol.toLowerCase());

@@ -16,7 +16,7 @@ export const PortfolioSummary = () => {
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Calculate current value and 24h change with more accuracy
+  // FIXED: Improved calculation for portfolio value and 24h change
   useEffect(() => {
     if (prices.length > 0) {
       console.log("Recalculating portfolio value with assets:", assets);
@@ -25,9 +25,19 @@ export const PortfolioSummary = () => {
       let previousTotalValue = 0;
       
       // Filter out assets with zero or nearly zero balance first
-      const nonZeroAssets = assets.filter(asset => asset.amount > 0.000001);
+      // FIXED: Use a smaller threshold for dust calculation
+      const DUST_THRESHOLD = 0.0000001;
+      const nonZeroAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
       
       nonZeroAssets.forEach(asset => {
+        // FIXED: Handle USDT separately with 1:1 value
+        if (asset.symbol.toUpperCase() === "USDT") {
+          totalValue += asset.amount;
+          previousTotalValue += asset.amount;
+          console.log(`USDT: ${asset.amount} = $${asset.amount}`);
+          return;
+        }
+        
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         if (priceData) {
           const currentPrice = priceData.price;
@@ -41,11 +51,6 @@ export const PortfolioSummary = () => {
           previousTotalValue += asset.amount * previousPrice;
           
           console.log(`Asset ${asset.symbol}: ${asset.amount} * $${currentPrice} = $${assetValue}`);
-        } else if (asset.symbol.toUpperCase() === "USDT") {
-          // USDT is always valued at 1:1
-          totalValue += asset.amount;
-          previousTotalValue += asset.amount;
-          console.log(`USDT: ${asset.amount} = $${asset.amount}`);
         } else {
           // Fallback to stored value
           totalValue += asset.value;
