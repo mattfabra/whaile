@@ -1,3 +1,4 @@
+
 import { Card } from "@/components/ui/card";
 import {
   LineChart,
@@ -15,6 +16,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
+import { useTransactionHistory } from "@/components/trading/TransactionHistory";
 
 interface HistoricalDataPoint {
   name: string;
@@ -30,6 +32,7 @@ const TRANSACTION_DIGEST_KEY = 'portfolio_transaction_digest';
 export const PortfolioSummary = () => {
   const { assets } = useWallet();
   const { prices, refreshPrices } = useCryptoPrices();
+  const { transactions } = useTransactionHistory(); // Added this import to access transactions
   const [portfolioValue, setPortfolioValue] = useState(0);
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [chartData, setChartData] = useState<HistoricalDataPoint[]>([]);

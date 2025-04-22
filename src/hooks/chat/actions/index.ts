@@ -32,10 +32,21 @@ export function executeAction(
         return executeSellAction(params, executionContext, walletContext.sellAsset);
         
       case "SWAP":
+        // Create a wrapper function that conforms to the expected boolean return type
+        const sellAssetWrapper = (symbol: string, amount: number, price: number): boolean => {
+          try {
+            walletContext.sellAsset(symbol, amount, price);
+            return true;
+          } catch (error) {
+            console.error("Error in sellAsset wrapper:", error);
+            return false;
+          }
+        };
+        
         return executeSwapAction(
           params, 
           executionContext, 
-          walletContext.sellAsset, 
+          sellAssetWrapper, 
           walletContext.buyAsset
         );
         

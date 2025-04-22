@@ -59,6 +59,7 @@ export function executeSwapAction(
       if (!sellSuccess) {
         return {
           success: false,
+          message: `Failed to sell ${fromAmount} ${fromSymbol}`,
           errorMessage: `Failed to sell ${fromAmount} ${fromSymbol}`
         };
       }

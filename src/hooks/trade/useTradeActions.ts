@@ -1,3 +1,4 @@
+
 import { useCallback } from 'react';
 import { useWallet } from '@/contexts/WalletContext';
 import { useToast } from '@/hooks/use-toast';
@@ -64,11 +65,23 @@ export const useTradeActions = () => {
         
         console.log(`SWAP: ${formattedAmount} ${selectedCrypto} (${valueToSwap} USD) -> ${amountToBuy} ${targetCrypto}`);
         
-        // First sell the source crypto with formatted values - THIS IS THE CRITICAL PART THAT WASN'T WORKING
-        const sellResult = sellAsset(selectedCrypto, formattedAmount, formattedPrice);
+        // First sell the source crypto with formatted values
+        let sellSuccess = false;
+        try {
+          sellAsset(selectedCrypto, formattedAmount, formattedPrice);
+          sellSuccess = true;
+        } catch (error) {
+          console.error("Error selling asset:", error);
+          toast({
+            title: "Swap Failed",
+            description: error instanceof Error ? error.message : "Error selling asset",
+            variant: "destructive"
+          });
+          return false;
+        }
         
         // Only proceed with buy if sell was successful
-        if (sellResult) {
+        if (sellSuccess) {
           // Then buy the target crypto with formatted values
           buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
           
