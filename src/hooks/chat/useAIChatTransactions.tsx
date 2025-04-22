@@ -31,7 +31,7 @@ export const useAIChatTransactions = (
     window.dispatchEvent(refreshEvent);
   }, [refreshPrices]);
 
-  const handleExecuteAction = useCallback(() => {
+  const handleExecuteAction = useCallback(async () => {
     const { actionType, params } = pendingAction;
     
     if (!actionType) return;
@@ -46,7 +46,7 @@ export const useAIChatTransactions = (
         refreshPortfolio: forcePortfolioRefresh
       };
       
-      const result = executeAction(actionType, params, wallet, executionContext);
+      const result = await executeAction(actionType, params, wallet, executionContext);
       
       // Show toast notification
       if (result.success) {

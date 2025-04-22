@@ -10,12 +10,12 @@ import { executeBorrowAction, executeRepayBorrowingAction } from "./borrowing";
 import { executeTransferAction } from "./transfer";
 import { WalletContextType } from "@/types/wallet";
 
-export function executeAction(
+export async function executeAction(
   actionType: string | null,
   params: Record<string, string>,
   walletContext: WalletContextType,
   executionContext: ActionExecutionContext
-): ActionExecutionResult {
+): Promise<ActionExecutionResult> {
   if (!actionType) {
     return {
       success: false,
@@ -26,10 +26,10 @@ export function executeAction(
   try {
     switch (actionType) {
       case "BUY":
-        return executeBuyAction(params, executionContext, walletContext.buyAsset);
+        return await executeBuyAction(params, executionContext, walletContext.buyAsset);
         
       case "SELL":
-        return executeSellAction(params, executionContext, walletContext.sellAsset);
+        return await executeSellAction(params, executionContext, walletContext.sellAsset);
         
       case "SWAP":
         // Create a wrapper function that conforms to the expected boolean return type
@@ -43,7 +43,7 @@ export function executeAction(
           }
         };
         
-        return executeSwapAction(
+        return await executeSwapAction(
           params, 
           executionContext, 
           sellAssetWrapper, 
