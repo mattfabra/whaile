@@ -1,3 +1,4 @@
+
 import { useRef } from "react";
 import { AlertCircle, ArrowDownUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -89,6 +90,20 @@ export const SwapTab = ({
     setShowTargetDropdown(true);
   };
 
+  // Function to handle swap confirmation
+  const handleSwapConfirm = () => {
+    // Set trade type to swap
+    setTradeType("swap");
+    
+    // Remove old confirmation data if any exists
+    localStorage.removeItem('portfolio_chart_data');
+    localStorage.removeItem('portfolio_chart_timestamp');
+    localStorage.removeItem('portfolio_transaction_digest');
+    
+    // Open the confirmation dialog
+    setShowConfirm(true);
+  };
+
   return (
     <div className="space-y-4">
       <SwapHeader lastUpdate={lastUpdate} onRefresh={onRefresh} />
@@ -172,10 +187,7 @@ export const SwapTab = ({
           selectedCrypto={selectedCrypto}
           targetCrypto={targetCrypto}
           amount={amount}
-          handleSwap={() => {
-            setTradeType("swap");
-            setShowConfirm(true);
-          }}
+          handleSwap={handleSwapConfirm}
           handleSwapDirection={handleSwapDirection}
           disabled={!hasSufficientBalance || !amount || !selectedCrypto || !targetCrypto}
         />

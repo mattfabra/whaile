@@ -1,4 +1,3 @@
-
 import { Card } from "@/components/ui/card";
 import {
   LineChart,
@@ -29,7 +28,7 @@ const CHART_TIMESTAMP_KEY = 'portfolio_chart_timestamp';
 const TRANSACTION_DIGEST_KEY = 'portfolio_transaction_digest';
 
 export const PortfolioSummary = () => {
-  const { assets, transactions } = useWallet();
+  const { assets } = useWallet();
   const { prices, refreshPrices } = useCryptoPrices();
   const [portfolioValue, setPortfolioValue] = useState(0);
   const [portfolioChange, setPortfolioChange] = useState(0);
@@ -37,6 +36,59 @@ export const PortfolioSummary = () => {
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const dataFetchedRef = useRef(false);
   const lastTransactionDigestRef = useRef<string>("");
+
+  // Calculate portfolio value based on current prices - FIXED TO INCLUDE ALL ASSETS
+  useEffect(() => {
+    if (prices.length > 0 && assets.length > 0) {
+      // Make sure we're calculating the total for ALL assets including USDT
+      let totalValue = 0;
+      let previousTotalValue = 0;
+      
+      // Process each asset
+      assets.forEach(asset => {
+        const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+        
+        if (priceData) {
+          // For crypto with price data
+          const currentPrice = priceData.price;
+          totalValue += asset.amount * currentPrice;
+          
+          // Calculate previous value based on 24h change
+          const change24h = priceData.change24h || 0;
+          const previousPrice = currentPrice / (1 + (change24h / 100));
+          previousTotalValue += asset.amount * previousPrice;
+        } else if (asset.symbol.toUpperCase() === "USDT") {
+          // Special case for USDT - treat as $1
+          totalValue += asset.amount;
+          previousTotalValue += asset.amount;
+        } else {
+          // For other assets without price data, use stored value
+          totalValue += asset.value;
+          previousTotalValue += asset.value;
+        }
+      });
+      
+      // Calculate percent change
+      const percentChange = previousTotalValue > 0 
+        ? ((totalValue - previousTotalValue) / previousTotalValue) * 100 
+        : 0;
+      
+      console.log("Portfolio calculation:", {
+        assets: assets.length,
+        prices: prices.length,
+        totalValue,
+        previousTotalValue,
+        percentChange
+      });
+      
+      setPortfolioValue(totalValue);
+      setPortfolioChange(percentChange);
+    } else if (assets.length === 0) {
+      // Reset to zero if no assets
+      setPortfolioValue(0);
+      setPortfolioChange(0);
+    }
+  }, [prices, assets]);
   
   // Create a digest of all transactions to detect changes
   const createTransactionDigest = useCallback(() => {
@@ -48,15 +100,6 @@ export const PortfolioSummary = () => {
       `${tx.type}-${tx.symbol}-${tx.amount}-${tx.timestamp.getTime()}`
     ).join('|');
   }, [transactions]);
-
-  // Calculate portfolio value based on current prices
-  useEffect(() => {
-    if (prices.length > 0) {
-      const { currentValue, percentChange } = calculatePortfolioValue(assets, prices);
-      setPortfolioValue(currentValue);
-      setPortfolioChange(percentChange);
-    }
-  }, [prices, assets]);
 
   // Function to retrieve cached chart data
   const getCachedChartData = useCallback((): { 

@@ -11,7 +11,7 @@ export const useSellOperations = (
   setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>
 ) => {
   // Sell an asset and increase USDT
-  const sellAsset = (symbol: string, amount: number, price: number) => {
+  const sellAsset = (symbol: string, amount: number, price: number): boolean => {
     console.log(`Selling ${amount} ${symbol} at $${price}`);
     
     const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
@@ -90,6 +90,8 @@ export const useSellOperations = (
     
     // Clear chart cache to force refresh after transaction
     clearChartCache();
+    
+    return true;
   };
   
   return {

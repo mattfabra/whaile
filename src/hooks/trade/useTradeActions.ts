@@ -1,4 +1,3 @@
-
 import { useCallback } from 'react';
 import { useWallet } from '@/contexts/WalletContext';
 import { useToast } from '@/hooks/use-toast';
@@ -65,11 +64,11 @@ export const useTradeActions = () => {
         
         console.log(`SWAP: ${formattedAmount} ${selectedCrypto} (${valueToSwap} USD) -> ${amountToBuy} ${targetCrypto}`);
         
-        // First sell the source crypto with formatted values
-        sellAsset(selectedCrypto, formattedAmount, formattedPrice);
+        // First sell the source crypto with formatted values - THIS IS THE CRITICAL PART THAT WASN'T WORKING
+        const sellResult = sellAsset(selectedCrypto, formattedAmount, formattedPrice);
         
-        // Short delay to ensure sell transaction is processed
-        setTimeout(() => {
+        // Only proceed with buy if sell was successful
+        if (sellResult) {
           // Then buy the target crypto with formatted values
           buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
           
@@ -86,7 +85,15 @@ export const useTradeActions = () => {
             title: "Swap Successful",
             description: `Successfully swapped ${formattedAmount} ${selectedCrypto} to ${amountToBuy.toFixed(6)} ${targetCrypto}`,
           });
-        }, 50);
+          
+          // Force clear cache to ensure portfolio is refreshed immediately
+          localStorage.removeItem('portfolio_chart_data');
+          localStorage.removeItem('portfolio_chart_timestamp');
+          localStorage.removeItem('portfolio_transaction_digest');
+          
+          return true;
+        }
+        return false;
       } else if (tradeType === "buy") {
         const cryptoName = getCryptoName(selectedCrypto);
         
@@ -142,24 +149,7 @@ export const useTradeActions = () => {
   }, [addTransaction, buyAsset, sellAsset, toast]);
 
   return {
-    handleSwapDirection: useCallback((
-      setSelectedCrypto: (crypto: string) => void,
-      setTargetCrypto: (crypto: string) => void,
-      setSearchQuery: (query: string) => void,
-      setTargetSearchQuery: (query: string) => void,
-      selectedCrypto: string,
-      targetCrypto: string,
-      searchQuery: string,
-      targetSearchQuery: string,
-    ) => {
-      const tempCrypto = selectedCrypto;
-      setSelectedCrypto(targetCrypto);
-      setTargetCrypto(tempCrypto);
-      
-      const tempQuery = searchQuery;
-      setSearchQuery(targetSearchQuery);
-      setTargetSearchQuery(tempQuery);
-    }, []),
+    handleSwapDirection,
     executeTrade
   };
 };

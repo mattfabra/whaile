@@ -5,7 +5,7 @@ import { clearChartCache } from "@/contexts/wallet/operations";
 export function executeSwapAction(
   params: Record<string, string>,
   context: ActionExecutionContext,
-  sellAsset: (symbol: string, amount: number, price: number) => void,
+  sellAsset: (symbol: string, amount: number, price: number) => boolean,
   buyAsset: (symbol: string, name: string, amount: number, price: number) => void
 ): ActionExecutionResult {
   const { setMessages, formattedTime, refreshPortfolio } = context;
@@ -53,8 +53,15 @@ export function executeSwapAction(
       
       console.log(`Swap prices - ${fromSymbol}: $${fromPrice}, ${toSymbol}: $${toPrice}`);
       
-      // First sell the source crypto
-      sellAsset(fromSymbol, fromAmount, fromPrice);
+      // First sell the source crypto and check success
+      const sellSuccess = sellAsset(fromSymbol, fromAmount, fromPrice);
+      
+      if (!sellSuccess) {
+        return {
+          success: false,
+          errorMessage: `Failed to sell ${fromAmount} ${fromSymbol}`
+        };
+      }
       
       // Calculate equivalent value and amount to buy
       const valueToSwap = fromAmount * fromPrice;
@@ -63,17 +70,14 @@ export function executeSwapAction(
       // Determine target crypto name from params or use symbol as fallback
       const toName = params.toName || toSymbol;
       
-      // Small delay to ensure sell transaction is processed
-      setTimeout(() => {
-        // Then buy the target crypto
-        buyAsset(toSymbol, toName, toAmount, toPrice);
-        
-        // Force portfolio refresh to update UI
-        if (refreshPortfolio) {
-          console.log("Forcing portfolio refresh after swap");
-          refreshPortfolio();
-        }
-      }, 50);
+      // Then buy the target crypto
+      buyAsset(toSymbol, toName, toAmount, toPrice);
+      
+      // Force portfolio refresh to update UI
+      if (refreshPortfolio) {
+        console.log("Forcing portfolio refresh after swap");
+        refreshPortfolio();
+      }
       
       // Clear chart cache to ensure portfolio is updated
       clearChartCache();
