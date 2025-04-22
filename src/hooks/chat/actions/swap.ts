@@ -14,6 +14,9 @@ export function executeSwapAction(
   let actionDetails = "";
   
   try {
+    console.log("== AI CHAT SWAP EXECUTION START ==");
+    console.log("Swap params:", params);
+    
     if (params.fromSymbol && params.fromAmount && params.toSymbol) {
       // Extract parameters
       const fromSymbol = params.fromSymbol;
@@ -57,12 +60,15 @@ export function executeSwapAction(
       const sellSuccess = sellAsset(fromSymbol, fromAmount, fromPrice);
       
       if (!sellSuccess) {
+        console.error(`Failed to sell ${fromAmount} ${fromSymbol}`);
         return {
           success: false,
           message: `Failed to sell ${fromAmount} ${fromSymbol}`,
           errorMessage: `Failed to sell ${fromAmount} ${fromSymbol}`
         };
       }
+      
+      console.log(`Successfully sold ${fromAmount} ${fromSymbol}`);
       
       // Calculate equivalent value and amount to buy
       const valueToSwap = fromAmount * fromPrice;
@@ -73,18 +79,24 @@ export function executeSwapAction(
       
       // Then buy the target crypto
       buyAsset(toSymbol, toName, toAmount, toPrice);
+      console.log(`Successfully bought ${toAmount} ${toSymbol}`);
       
       // Force portfolio refresh to update UI
       if (refreshPortfolio) {
         console.log("Forcing portfolio refresh after swap");
-        refreshPortfolio();
+        setTimeout(() => {
+          refreshPortfolio();
+        }, 100);
       }
       
       // Clear chart cache to ensure portfolio is updated
-      clearChartCache();
+      await clearChartCache();
+      console.log("Chart cache cleared after AI chat swap");
       
       // Prepare action details for confirmation message
       actionDetails = `- From: ${fromAmount.toFixed(6)} ${fromSymbol} (${valueToSwap.toLocaleString('en-US', {style: 'currency', currency: 'USD'})})\n- To: ${toAmount.toFixed(6)} ${toSymbol}\n- Exchange rate: 1 ${fromSymbol} = ${(toPrice/fromPrice).toFixed(6)} ${toSymbol}\n- Time: ${formattedTime}`;
+      
+      console.log("== AI CHAT SWAP EXECUTION COMPLETE ==");
     } else {
       success = false;
       errorMessage = "Incomplete parameters for swap";

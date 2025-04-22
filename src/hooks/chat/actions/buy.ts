@@ -13,6 +13,9 @@ export function executeBuyAction(
   let actionDetails = "";
   
   try {
+    console.log("== AI CHAT BUY EXECUTION START ==");
+    console.log("Buy params:", params);
+    
     if (params.symbol && params.amount) {
       // Extract parameters
       const symbol = params.symbol;
@@ -50,20 +53,24 @@ export function executeBuyAction(
       
       // Execute buy action
       buyAsset(symbol, name, amount, price);
+      console.log(`Successfully bought ${amount} ${symbol}`);
       
       // Clear chart cache to ensure portfolio is updated
-      clearChartCache();
+      await clearChartCache();
+      console.log("Chart cache cleared after AI chat buy");
       
       // Force portfolio refresh to update UI
       if (refreshPortfolio) {
         console.log("Forcing portfolio refresh after buy");
         setTimeout(() => {
           refreshPortfolio(); 
-        }, 100); // Small delay to ensure transaction processing completes
+        }, 100);
       }
       
       // Prepare action details for confirmation message
       actionDetails = `- Currency: ${name} (${symbol})\n- Amount: ${amount.toFixed(6)}\n- Unit price: ${price.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Total value: ${totalCost.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Time: ${formattedTime}`;
+      
+      console.log("== AI CHAT BUY EXECUTION COMPLETE ==");
     } else {
       success = false;
       errorMessage = "Incomplete parameters for purchase";

@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
@@ -6,9 +5,17 @@ import { loadTransactions, saveTransactions } from "@/services/crypto/portfolioS
 
 // Helper function to clear chart cache
 export const clearChartCache = () => {
+  // Clear all portfolio-related cache keys
   localStorage.removeItem('portfolio_chart_data');
   localStorage.removeItem('portfolio_chart_timestamp');
   localStorage.removeItem('portfolio_transaction_digest');
+  
+  // Force a delay to ensure DOM updates before any potential rerenders
+  return new Promise<void>(resolve => {
+    setTimeout(() => {
+      resolve();
+    }, 50);
+  });
 };
 
 export const useUtilityOperations = (initialAssets: Asset[], initialBalance: number) => {

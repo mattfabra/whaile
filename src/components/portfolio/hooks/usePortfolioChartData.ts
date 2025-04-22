@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import { DAYS_TO_SHOW } from '@/utils/portfolio/constants';
 
@@ -20,6 +21,7 @@ const TRANSACTION_DIGEST_KEY = 'portfolio_transaction_digest';
 export function usePortfolioChartData({ assets, transactions, portfolioValue }: UsePortfolioChartDataParams) {
   const [chartData, setChartData] = useState<HistoricalDataPoint[]>([]);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
+  const [refreshCounter, setRefreshCounter] = useState(0);
 
   const dataFetchedRef = useRef(false);
   const lastTransactionDigestRef = useRef<string>("");
@@ -92,22 +94,32 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
 
   useEffect(() => {
     const generateHistoricalData = async () => {
+      // Skip if no assets
+      if (assets.length === 0) {
+        setChartData([]);
+        return;
+      }
+
       const currentTransactionDigest = createTransactionDigest();
+      
+      // Skip if data is already fetched and transaction digest hasn't changed
       if (lastTransactionDigestRef.current === currentTransactionDigest && dataFetchedRef.current) {
         return;
       }
+      
+      // Check cache first
       const cachedData = getCachedChartData();
       if (cachedData && cachedData.transactionDigest === currentTransactionDigest) {
+        console.log("Using cached chart data");
         setChartData(cachedData.data);
         dataFetchedRef.current = true;
         lastTransactionDigestRef.current = currentTransactionDigest;
         return;
       }
-      if (assets.length === 0) {
-        setChartData([]);
-        return;
-      }
+      
       setIsLoadingChart(true);
+      console.log("Generating new chart data, portfolio value:", portfolioValue);
+      
       try {
         const sortedTransactions = [...transactions].sort((a, b) => 
           new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
@@ -137,19 +149,24 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
             value: Number(portfolioValueAtTime.toFixed(2))
           });
         }
+        
+        // Always ensure the last point shows current value
         if (dataPoints.length > 0) {
           dataPoints[dataPoints.length - 1].value = Number(portfolioValue.toFixed(2));
         }
+        
         setChartData(dataPoints);
         cacheChartData(dataPoints, currentTransactionDigest);
         dataFetchedRef.current = true;
         lastTransactionDigestRef.current = currentTransactionDigest;
       } catch (error) {
+        console.error("Error generating chart data:", error);
         generateMockChartData();
       } finally {
         setIsLoadingChart(false);
       }
     };
+    
     generateHistoricalData();
   }, [
     assets, 
@@ -157,16 +174,19 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
     transactions, 
     createTransactionDigest, 
     getCachedChartData, 
-    cacheChartData
+    cacheChartData,
+    refreshCounter
   ]);
 
-  const refreshChartData = () => {
+  const refreshChartData = useCallback(() => {
+    console.log("Forcing chart data refresh");
     dataFetchedRef.current = false;
     localStorage.removeItem(CHART_DATA_KEY);
     localStorage.removeItem(CHART_TIMESTAMP_KEY);
     localStorage.removeItem(TRANSACTION_DIGEST_KEY);
     lastTransactionDigestRef.current = "";
-  };
+    setRefreshCounter(prev => prev + 1);
+  }, []);
 
   return { chartData, isLoadingChart, refreshChartData, generateMockChartData };
 }

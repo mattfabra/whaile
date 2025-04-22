@@ -29,35 +29,60 @@ export const useSellOperations = (
       throw new Error(`Insufficient ${symbol} balance`);
     }
     
-    const saleValue = parseFloat((amount * price).toFixed(8));
+    // Format the values to avoid floating point issues
+    const formattedAmount = parseFloat(amount.toFixed(8));
+    const formattedPrice = parseFloat(price.toFixed(8));
+    const saleValue = parseFloat((formattedAmount * formattedPrice).toFixed(8));
+    
     let newAssets = [...assets];
     
-    // Calculate remaining amount after sale
-    const remainingAmount = parseFloat((newAssets[assetIndex].amount - amount).toFixed(8));
+    // Calculate remaining amount after sale with fixed precision
+    const remainingAmount = parseFloat((asset.amount - formattedAmount).toFixed(8));
+    
+    console.log(`Sell calculation: ${asset.amount} - ${formattedAmount} = ${remainingAmount} remaining`);
     
     // If selling all (or virtually all, accounting for dust), remove the asset entirely
     if (remainingAmount <= 0.000001) {
       // Remove asset completely if amount is effectively zero
       console.log(`Removing ${symbol} completely as balance is effectively zero: ${remainingAmount}`);
-      newAssets.splice(assetIndex, 1);
+      newAssets = newAssets.filter(a => a.symbol.toLowerCase() !== symbol.toLowerCase());
     } else {
       // Update asset amount and value proportionally
       const remainingRatio = remainingAmount / asset.amount;
-      newAssets[assetIndex] = {
-        ...newAssets[assetIndex],
-        amount: remainingAmount,
-        value: parseFloat((asset.value * remainingRatio).toFixed(8))
-      };
+      const newAssetValue = parseFloat((asset.value * remainingRatio).toFixed(8));
+      
+      newAssets = newAssets.map(a => {
+        if (a.symbol.toLowerCase() === symbol.toLowerCase()) {
+          return {
+            ...a,
+            amount: remainingAmount,
+            value: newAssetValue
+          };
+        }
+        return a;
+      });
+      
+      console.log(`Updated ${symbol} to ${remainingAmount} (value: ${newAssetValue})`);
     }
     
     // Add to USDT instead of updating balance
     const usdtIndex = newAssets.findIndex(a => a.symbol.toUpperCase() === "USDT");
     if (usdtIndex >= 0) {
-      newAssets[usdtIndex] = {
-        ...newAssets[usdtIndex],
-        amount: parseFloat((newAssets[usdtIndex].amount + saleValue).toFixed(8)),
-        value: parseFloat((newAssets[usdtIndex].value + saleValue).toFixed(8))
-      };
+      const newUsdtAmount = parseFloat((newAssets[usdtIndex].amount + saleValue).toFixed(8));
+      const newUsdtValue = parseFloat((newAssets[usdtIndex].value + saleValue).toFixed(8));
+      
+      newAssets = newAssets.map((a, index) => {
+        if (index === usdtIndex) {
+          return {
+            ...a,
+            amount: newUsdtAmount,
+            value: newUsdtValue
+          };
+        }
+        return a;
+      });
+      
+      console.log(`Updated USDT balance to ${newUsdtAmount}`);
     } else {
       // If no USDT asset exists, create it
       newAssets.push({
@@ -66,6 +91,7 @@ export const useSellOperations = (
         amount: parseFloat(saleValue.toFixed(8)),
         value: parseFloat(saleValue.toFixed(8))
       });
+      console.log(`Created new USDT asset with amount ${saleValue}`);
     }
     
     console.log("Updated assets after sellAsset:", newAssets);
@@ -77,8 +103,8 @@ export const useSellOperations = (
     const newTransaction: Transaction = {
       type: 'sell',
       symbol,
-      amount,
-      price,
+      amount: formattedAmount,
+      price: formattedPrice,
       timestamp: new Date()
     };
     

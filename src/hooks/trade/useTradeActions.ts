@@ -3,9 +3,10 @@ import { useCallback } from 'react';
 import { useWallet } from '@/contexts/WalletContext';
 import { useToast } from '@/hooks/use-toast';
 import { useTransactionHistory } from '@/components/trading/TransactionHistory';
+import { clearChartCache } from '@/contexts/wallet/operations';
 
 export const useTradeActions = () => {
-  const { buyAsset, sellAsset } = useWallet();
+  const { buyAsset, sellAsset, assets } = useWallet();
   const { toast } = useToast();
   const { addTransaction } = useTransactionHistory();
 
@@ -28,7 +29,7 @@ export const useTradeActions = () => {
     setTargetSearchQuery(tempQuery);
   }, []);
 
-  const executeTrade = useCallback((
+  const executeTrade = useCallback(async (
     tradeType: 'buy' | 'sell' | 'swap',
     selectedCrypto: string,
     targetCrypto: string,
@@ -37,18 +38,19 @@ export const useTradeActions = () => {
     getCryptoName: (symbol: string) => string,
   ) => {
     try {
-      // Format amount and price to avoid floating point precision issues
-      const formattedAmount = parseFloat(amount.toFixed(8));
-      const formattedPrice = parseFloat(price.toFixed(8));
-      
+      // Log debug information before transaction
+      console.log("== TRADE EXECUTION START ==");
       console.log(`Executing ${tradeType} trade:`, { 
         selectedCrypto, 
         targetCrypto, 
         amount,
-        formattedAmount,
         price,
-        formattedPrice
+        assetsBefore: JSON.parse(JSON.stringify(assets))
       });
+
+      // Format amount and price to avoid floating point precision issues
+      const formattedAmount = parseFloat(amount.toFixed(8));
+      const formattedPrice = parseFloat(price.toFixed(8));
 
       if (tradeType === "swap" && targetCrypto) {
         // Get target price with consistent precision
@@ -63,13 +65,14 @@ export const useTradeActions = () => {
         // Get target crypto name
         const targetCryptoName = getCryptoName(targetCrypto);
         
-        console.log(`SWAP: ${formattedAmount} ${selectedCrypto} (${valueToSwap} USD) -> ${amountToBuy} ${targetCrypto}`);
+        console.log(`SWAP DETAILS: ${formattedAmount} ${selectedCrypto} (${valueToSwap} USD) -> ${amountToBuy} ${targetCrypto}`);
         
         // First sell the source crypto with formatted values
         let sellSuccess = false;
         try {
           sellAsset(selectedCrypto, formattedAmount, formattedPrice);
           sellSuccess = true;
+          console.log(`Successfully sold ${formattedAmount} ${selectedCrypto}`);
         } catch (error) {
           console.error("Error selling asset:", error);
           toast({
@@ -84,6 +87,7 @@ export const useTradeActions = () => {
         if (sellSuccess) {
           // Then buy the target crypto with formatted values
           buyAsset(targetCrypto, targetCryptoName, amountToBuy, targetPrice);
+          console.log(`Successfully bought ${amountToBuy} ${targetCrypto}`);
           
           // Add transaction to history
           addTransaction({
@@ -100,9 +104,11 @@ export const useTradeActions = () => {
           });
           
           // Force clear cache to ensure portfolio is refreshed immediately
-          localStorage.removeItem('portfolio_chart_data');
-          localStorage.removeItem('portfolio_chart_timestamp');
-          localStorage.removeItem('portfolio_transaction_digest');
+          await clearChartCache();
+          console.log("Chart cache cleared after swap");
+          
+          console.log("== TRADE EXECUTION COMPLETE ==");
+          console.log("Assets after swap:", JSON.parse(JSON.stringify(assets)));
           
           return true;
         }
@@ -110,8 +116,11 @@ export const useTradeActions = () => {
       } else if (tradeType === "buy") {
         const cryptoName = getCryptoName(selectedCrypto);
         
+        console.log(`BUY: ${formattedAmount} ${selectedCrypto} at ${formattedPrice}`);
+        
         // Execute buy with formatted values
         buyAsset(selectedCrypto, cryptoName, formattedAmount, formattedPrice);
+        console.log(`Successfully bought ${formattedAmount} ${selectedCrypto}`);
         
         // Add transaction to history
         addTransaction({
@@ -126,8 +135,11 @@ export const useTradeActions = () => {
           description: `Successfully bought ${formattedAmount} ${selectedCrypto}`,
         });
       } else if (tradeType === "sell") {
+        console.log(`SELL: ${formattedAmount} ${selectedCrypto} at ${formattedPrice}`);
+        
         // Execute sell with formatted values
         sellAsset(selectedCrypto, formattedAmount, formattedPrice);
+        console.log(`Successfully sold ${formattedAmount} ${selectedCrypto}`);
         
         // Add transaction to history
         addTransaction({
@@ -144,9 +156,11 @@ export const useTradeActions = () => {
       }
       
       // Force clear cache to ensure portfolio is refreshed
-      localStorage.removeItem('portfolio_chart_data');
-      localStorage.removeItem('portfolio_chart_timestamp');
-      localStorage.removeItem('portfolio_transaction_digest');
+      await clearChartCache();
+      console.log("Chart cache cleared after transaction");
+      
+      console.log("== TRADE EXECUTION COMPLETE ==");
+      console.log("Assets after transaction:", JSON.parse(JSON.stringify(assets)));
       
       return true;
     } catch (error) {
@@ -159,7 +173,7 @@ export const useTradeActions = () => {
       });
       return false;
     }
-  }, [addTransaction, buyAsset, sellAsset, toast]);
+  }, [addTransaction, buyAsset, sellAsset, toast, assets]);
 
   return {
     handleSwapDirection,

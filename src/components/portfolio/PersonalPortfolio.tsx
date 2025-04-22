@@ -30,6 +30,7 @@ const formatCryptoAmount = (amount: number, symbol: string): string => {
 export const PersonalPortfolio: React.FC = () => {
   const { assets, setAssets } = useWallet();
   const { prices } = useCryptoPrices();
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [userImpact, setUserImpact] = useState({
     co2Neutralized: 1.2, // kg
     treesContribution: 0.05,
@@ -39,8 +40,19 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  // Filter out assets with zero or very small balances (dust)
-  const positiveBalanceAssets = assets.filter(asset => asset.amount > 0.000001);
+  // Filter out assets with zero or very small balances (dust) - enforced to avoid display issues
+  const DUST_THRESHOLD = 0.000001;
+  const positiveBalanceAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+  
+  // Check for and remove dust assets from the wallet state
+  useEffect(() => {
+    const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
+    if (dustAssets.length > 0) {
+      console.log("Cleaning up dust assets:", dustAssets.map(a => a.symbol));
+      const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD || asset.amount === 0);
+      setAssets(cleanedAssets);
+    }
+  }, [assets, setAssets, refreshTrigger]);
 
   // Simulate fetching user data
   useEffect(() => {
@@ -80,14 +92,15 @@ export const PersonalPortfolio: React.FC = () => {
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');
     
-    // Remove dust (very small balance assets)
-    if (assets.length > 0) {
-      const filteredAssets = assets.filter(asset => asset.amount > 0.000001);
-      if (filteredAssets.length !== assets.length) {
-        console.log("Filtered out dust assets:", 
-          assets.filter(asset => asset.amount <= 0.000001).map(a => a.symbol));
-        setAssets(filteredAssets);
-      }
+    // Trigger refresh
+    setRefreshTrigger(prev => prev + 1);
+    
+    // Force an immediate cleanup of dust assets
+    const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+    if (cleanedAssets.length !== assets.length) {
+      console.log("Filtered out dust assets:", 
+        assets.filter(asset => asset.amount <= DUST_THRESHOLD).map(a => a.symbol));
+      setAssets(cleanedAssets);
     }
   };
 
@@ -118,47 +131,47 @@ export const PersonalPortfolio: React.FC = () => {
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          {/* Filter out zero balance assets */}
-          {positiveBalanceAssets.map((asset, index) => {
-            const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-            const change = priceData ? priceData.change24h || 0 : 0;
-            const currentPrice = priceData ? priceData.price : 0;
-            const currentValue = currentPrice * asset.amount;
-            
-            return (
-              <div 
-                key={index} 
-                className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-border hover:bg-accent/5 transition-colors"
-                data-crypto-symbol={asset.symbol}
-                data-crypto-amount={asset.amount}
-                data-crypto-value={currentValue}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex flex-col">
-                    <span className="font-medium">{asset.name}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {formatCryptoAmount(asset.amount, asset.symbol)} {asset.symbol}
-                    </span>
+          {positiveBalanceAssets.length > 0 ? (
+            positiveBalanceAssets.map((asset, index) => {
+              const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+              const change = priceData ? priceData.change24h || 0 : 0;
+              const currentPrice = priceData ? priceData.price : 0;
+              const currentValue = currentPrice * asset.amount;
+              
+              return (
+                <div 
+                  key={index} 
+                  className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-border hover:bg-accent/5 transition-colors"
+                  data-crypto-symbol={asset.symbol}
+                  data-crypto-amount={asset.amount}
+                  data-crypto-value={currentValue}
+                  data-crypto-price={currentPrice}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex flex-col">
+                      <span className="font-medium">{asset.name}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {formatCryptoAmount(asset.amount, asset.symbol)} {asset.symbol}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-medium">
+                      ${currentValue.toLocaleString('en-US', {maximumFractionDigits: 2})}
+                    </div>
+                    <div className={`text-sm flex items-center justify-end gap-1 ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                      {change > 0 ? '+' : ''}{change.toFixed(2)}%
+                      {change >= 0 ? (
+                        <TrendingUp className="h-3 w-3" />
+                      ) : (
+                        <TrendingDown className="h-3 w-3" />
+                      )}
+                    </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="font-medium">
-                    ${currentValue.toLocaleString('en-US', {maximumFractionDigits: 2})}
-                  </div>
-                  <div className={`text-sm flex items-center justify-end gap-1 ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    {change > 0 ? '+' : ''}{change.toFixed(2)}%
-                    {change >= 0 ? (
-                      <TrendingUp className="h-3 w-3" />
-                    ) : (
-                      <TrendingDown className="h-3 w-3" />
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {positiveBalanceAssets.length === 0 && (
+              );
+            })
+          ) : (
             <div className="text-center text-muted-foreground py-4">
               No assets in your portfolio
             </div>

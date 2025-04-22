@@ -13,6 +13,9 @@ export function executeSellAction(
   let actionDetails = "";
   
   try {
+    console.log("== AI CHAT SELL EXECUTION START ==");
+    console.log("Sell params:", params);
+    
     if (params.symbol && params.amount) {
       // Extract parameters
       const symbol = params.symbol;
@@ -48,20 +51,23 @@ export function executeSellAction(
       
       // Execute sell action
       sellAsset(symbol, amount, price);
+      console.log(`Successfully sold ${amount} ${symbol}`);
       
       // Clear chart cache to ensure portfolio is updated
-      clearChartCache();
+      await clearChartCache();
+      console.log("Chart cache cleared after AI chat sell");
       
       // Force portfolio refresh to update UI
       if (refreshPortfolio) {
         console.log("Forcing portfolio refresh after sell");
         setTimeout(() => {
           refreshPortfolio();
-        }, 100); // Small delay to ensure transaction processing completes
+        }, 100);
       }
       
       // Prepare action details for confirmation message
       actionDetails = `- Currency: ${symbol}\n- Amount sold: ${amount.toFixed(6)}\n- Unit price: ${price.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Total value: ${totalValue.toLocaleString('en-US', {style: 'currency', currency: 'USD'})}\n- Time: ${formattedTime}`;
+      console.log("== AI CHAT SELL EXECUTION COMPLETE ==");
     } else {
       success = false;
       errorMessage = "Incomplete parameters";
@@ -76,8 +82,6 @@ export function executeSellAction(
   const sellConfirmation = success
     ? actionDetails
     : `❌ Action failed: ${errorMessage}`;
-  
-  setMessages(prev => [...prev, { role: "assistant", content: sellConfirmation }]);
   
   return {
     success,
