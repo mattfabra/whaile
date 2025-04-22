@@ -1,4 +1,3 @@
-
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useState, useEffect } from "react";
@@ -6,8 +5,7 @@ import { PortfolioValueHeader } from "./PortfolioValueHeader";
 import { PortfolioChartSection } from "./PortfolioChartSection";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
 import { usePortfolioChartData } from "./hooks/usePortfolioChartData";
-
-const DAYS_TO_SHOW = 7;
+import { DAYS_TO_SHOW } from '@/utils/portfolio/constants';
 
 export const PortfolioSummary = () => {
   const { assets } = useWallet();

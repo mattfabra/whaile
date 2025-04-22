@@ -1,6 +1,5 @@
-
 import { useState, useEffect, useRef, useCallback } from "react";
-import { DAYS_TO_SHOW } from "../PortfolioSummary"; // Import or set this locally if needed
+import { DAYS_TO_SHOW } from '@/utils/portfolio/constants';
 
 interface HistoricalDataPoint {
   name: string;
@@ -25,7 +24,6 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
   const dataFetchedRef = useRef(false);
   const lastTransactionDigestRef = useRef<string>("");
 
-  // Transaction digest for cache invalidation
   const createTransactionDigest = useCallback(() => {
     if (!transactions || transactions.length === 0) return "";
     const transactionsToUse = transactions.slice(0, 3);
@@ -61,7 +59,6 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
     return null;
   }, []);
   
-  // cache
   const cacheChartData = useCallback((data: HistoricalDataPoint[], transactionDigest: string) => {
     try {
       localStorage.setItem(CHART_DATA_KEY, JSON.stringify(data));
@@ -93,7 +90,6 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
     setChartData(data);
   };
 
-  // Generate the chart data
   useEffect(() => {
     const generateHistoricalData = async () => {
       const currentTransactionDigest = createTransactionDigest();
@@ -164,7 +160,6 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
     cacheChartData
   ]);
 
-  // Chart data refresh handler
   const refreshChartData = () => {
     dataFetchedRef.current = false;
     localStorage.removeItem(CHART_DATA_KEY);
