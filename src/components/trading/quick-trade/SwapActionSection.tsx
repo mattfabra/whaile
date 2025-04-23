@@ -13,6 +13,7 @@ interface SwapActionSectionProps {
   toCryptoPrice: number;
   prices: CryptoPrice[];
   onConfirm: () => void;
+  isLoading?: boolean;
 }
 
 export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
@@ -24,6 +25,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
   toCryptoPrice,
   prices,
   onConfirm,
+  isLoading = false
 }) => (
   <>
     {parsedAmount > 0 && (
@@ -33,6 +35,7 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         amount={parsedAmount}
         prices={prices}
         type="SWAP"
+        isLoading={isLoading}
       />
     )}
     <SwapSubmitButton
@@ -40,12 +43,14 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         parsedAmount <= 0 ||
         !isSufficientBalance ||
         fromCryptoPrice <= 0 ||
-        toCryptoPrice <= 0
+        toCryptoPrice <= 0 ||
+        isLoading
       }
       isSufficientBalance={isSufficientBalance}
       fromCrypto={fromCrypto}
       toCrypto={toCrypto}
       onClick={onConfirm}
+      isLoading={isLoading}
     />
   </>
 );

@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -7,6 +7,7 @@ import { TradeFormProps, TradeType } from "../types";
 import { parseFormattedNumber, formatCurrency } from "../utils/formatters";
 import { BuySellInputs } from "./BuySellInputs";
 import { BuySellActionSection } from "./BuySellActionSection";
+import debounce from 'lodash/debounce';
 
 export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   const [isBuying, setIsBuying] = useState(true);
@@ -14,41 +15,72 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   const [amount, setAmount] = useState<string>("");
   const [parsedAmount, setParsedAmount] = useState<number>(0);
   const [isSufficientBalance, setIsSufficientBalance] = useState(true);
+  const [isCalculating, setIsCalculating] = useState(false);
 
   const { assets } = useWallet();
-  const { prices } = useCryptoPrices();
+  const { prices, isLoading: isPricesLoading, refreshPrices } = useCryptoPrices();
 
-  const usdtAsset = assets.find(asset => asset.symbol.toUpperCase() === "USDT");
-  const usdtBalance = usdtAsset?.amount || 0;
-
-  const selectedAsset = assets.find(asset => 
-    asset.symbol.toUpperCase() === selectedCrypto.toUpperCase()
+  // Memoize these values to prevent unnecessary recalculations
+  const usdtAsset = useMemo(() => 
+    assets.find(asset => asset.symbol.toUpperCase() === "USDT"), 
+    [assets]
   );
+  
+  const selectedAsset = useMemo(() => 
+    assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase()),
+    [assets, selectedCrypto]
+  );
+
+  const usdtBalance = usdtAsset?.amount || 0;
   const selectedCryptoBalance = selectedAsset?.amount || 0;
 
-  const selectedPrice = prices.find(p => 
-    p.symbol.toUpperCase() === selectedCrypto.toUpperCase()
+  const selectedPrice = useMemo(() => 
+    prices.find(p => p.symbol.toUpperCase() === selectedCrypto.toUpperCase()),
+    [prices, selectedCrypto]
   );
+  
   const cryptoPrice = selectedPrice?.price || 0;
+  
+  // Create a debounced version of the amount change handler
+  const debouncedAmountChange = useCallback(
+    debounce((value: string) => {
+      if (value === "") {
+        setParsedAmount(0);
+        setIsCalculating(false);
+        return;
+      }
+      
+      if (!/^[0-9.,]*$/.test(value)) {
+        setIsCalculating(false);
+        return;
+      }
+      
+      const parsedValue = parseFormattedNumber(value);
+      setParsedAmount(parsedValue);
+      setIsCalculating(false);
+    }, 300),
+    []
+  );
 
-  // Handle amount change with Brazilian format
-  const handleAmountChange = (value: string) => {
-    if (value === "") {
-      setAmount("");
-      setParsedAmount(0);
-      return;
-    }
-    if (!/^[0-9.,]*$/.test(value)) return;
+  // Handle amount change with debounce
+  const handleAmountChange = useCallback((value: string) => {
     setAmount(value);
-    const parsedValue = parseFormattedNumber(value);
-    setParsedAmount(parsedValue);
-  };
+    setIsCalculating(true);
+    debouncedAmountChange(value);
+  }, [debouncedAmountChange]);
 
+  // When crypto selection changes, refresh prices to ensure we have the latest data
+  useEffect(() => {
+    refreshPrices();
+  }, [selectedCrypto, refreshPrices]);
+
+  // Check if user has sufficient balance
   useEffect(() => {
     if (parsedAmount <= 0) {
       setIsSufficientBalance(true);
       return;
     }
+    
     if (isBuying) {
       const costInUsdt = parsedAmount * cryptoPrice;
       setIsSufficientBalance(usdtBalance >= costInUsdt);
@@ -57,7 +89,7 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
     }
   }, [parsedAmount, isBuying, usdtBalance, selectedCryptoBalance, cryptoPrice]);
 
-  const handleMaxClick = () => {
+  const handleMaxClick = useCallback(() => {
     if (isBuying && usdtBalance > 0 && cryptoPrice > 0) {
       const maxCryptoAmount = usdtBalance / cryptoPrice;
       setAmount(formatCurrency(maxCryptoAmount, 8));
@@ -66,10 +98,11 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
       setAmount(formatCurrency(selectedCryptoBalance, 8));
       setParsedAmount(selectedCryptoBalance);
     }
-  };
+  }, [isBuying, usdtBalance, cryptoPrice, selectedCryptoBalance]);
 
-  const handleConfirm = () => {
+  const handleConfirm = useCallback(() => {
     if (parsedAmount <= 0 || !isSufficientBalance || cryptoPrice <= 0) return;
+    
     const tradeType: TradeType = isBuying ? "BUY" : "SELL";
     const fromCrypto = isBuying ? "USDT" : selectedCrypto;
     const toCrypto = isBuying ? selectedCrypto : "USDT";
@@ -92,7 +125,20 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
       fromCryptoName,
       toCryptoName
     });
-  };
+  }, [
+    parsedAmount,
+    isSufficientBalance,
+    cryptoPrice,
+    isBuying,
+    selectedCrypto,
+    usdtBalance,
+    selectedCryptoBalance,
+    selectedAsset,
+    prices,
+    onConfirm
+  ]);
+
+  const isLoading = isPricesLoading || isCalculating;
 
   return (
     <Card>
@@ -132,6 +178,7 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
           cryptoPrice={cryptoPrice}
           prices={prices}
           onConfirm={handleConfirm}
+          isLoading={isLoading}
         />
       </CardContent>
     </Card>

@@ -3,6 +3,7 @@ import React from "react";
 import { PriceInfo } from "./PriceInfo";
 import { Button } from "@/components/ui/button";
 import { CryptoPrice } from "@/services/crypto/types";
+import { Loader2 } from "lucide-react";
 
 interface BuySellActionSectionProps {
   parsedAmount: number;
@@ -12,6 +13,7 @@ interface BuySellActionSectionProps {
   cryptoPrice: number;
   prices: CryptoPrice[];
   onConfirm: () => void;
+  isLoading?: boolean;
 }
 
 export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
@@ -21,7 +23,8 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
   isSufficientBalance,
   cryptoPrice,
   prices,
-  onConfirm
+  onConfirm,
+  isLoading = false
 }) => (
   <>
     {parsedAmount > 0 && (
@@ -31,14 +34,20 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
         amount={parsedAmount}
         prices={prices}
         type={isBuying ? "BUY" : "SELL"}
+        isLoading={isLoading}
       />
     )}
     <Button
       className="w-full"
-      disabled={parsedAmount <= 0 || !isSufficientBalance || cryptoPrice <= 0}
+      disabled={parsedAmount <= 0 || !isSufficientBalance || cryptoPrice <= 0 || isLoading}
       onClick={onConfirm}
     >
-      {!isSufficientBalance 
+      {isLoading ? (
+        <>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Carregando...
+        </>
+      ) : !isSufficientBalance 
         ? "Saldo insuficiente"
         : isBuying 
           ? `Comprar ${selectedCrypto}` 

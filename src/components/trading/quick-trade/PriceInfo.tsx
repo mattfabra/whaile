@@ -2,13 +2,15 @@
 import React, { useMemo } from "react";
 import { PriceInfoProps } from "../types";
 import { formatCurrency } from "../utils/formatters";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const PriceInfo: React.FC<PriceInfoProps> = ({ 
   fromCrypto, 
   toCrypto, 
   amount, 
   prices,
-  type
+  type,
+  isLoading = false
 }) => {
   const calculationResult = useMemo(() => {
     // Find prices for both cryptocurrencies
@@ -75,6 +77,29 @@ export const PriceInfo: React.FC<PriceInfoProps> = ({
   const getDecimalPrecision = (symbol: string) => {
     return ["USDT", "USDC", "DAI", "BUSD"].includes(symbol.toUpperCase()) ? 2 : 8;
   };
+  
+  if (isLoading) {
+    return (
+      <div className="space-y-2 p-3 rounded-md bg-muted/50">
+        <div className="flex justify-between">
+          <Skeleton className="w-24 h-5" />
+          <Skeleton className="w-32 h-5" />
+        </div>
+        <div className="flex justify-between">
+          <Skeleton className="w-24 h-5" />
+          <Skeleton className="w-32 h-5" />
+        </div>
+        <div className="flex justify-between">
+          <Skeleton className="w-24 h-5" />
+          <Skeleton className="w-40 h-5" />
+        </div>
+        <div className="flex justify-between">
+          <Skeleton className="w-16 h-5" />
+          <Skeleton className="w-24 h-5" />
+        </div>
+      </div>
+    );
+  }
   
   return (
     <div className="space-y-2 p-3 rounded-md bg-muted/50">

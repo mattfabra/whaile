@@ -32,6 +32,7 @@ export interface PriceInfoProps {
   amount: number;
   prices: CryptoPrice[];
   type: TradeType;
+  isLoading?: boolean;
 }
 
 export interface CryptoBalanceInfo {

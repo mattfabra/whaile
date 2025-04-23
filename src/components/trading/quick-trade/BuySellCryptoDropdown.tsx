@@ -1,5 +1,5 @@
 
-import React from "react";
+import React, { useMemo } from "react";
 import { CryptoDropdown } from "./CryptoDropdown";
 
 interface BuySellCryptoDropdownProps {
@@ -17,14 +17,16 @@ export const BuySellCryptoDropdown: React.FC<BuySellCryptoDropdownProps> = ({
   setSelectedCrypto,
   excludeSymbols = [],
 }) => {
-  // Remover da lista os excluidos e garantir ordem preferencial das principais
-  const whitelist = MAIN_CRYPTOS.filter((s) => !excludeSymbols.includes(s));
+  // Memoize the whitelist to prevent unnecessary recalculations
+  const whitelist = useMemo(() => {
+    return MAIN_CRYPTOS.filter((s) => !excludeSymbols.includes(s));
+  }, [excludeSymbols]);
+  
   return (
     <CryptoDropdown
       value={selectedCrypto}
       onChange={setSelectedCrypto}
       excludeSymbols={excludeSymbols.length > 0 ? excludeSymbols : ["USDT"]}
-      // O CryptoDropdown já faz o filtro e ordenação via busca, mas a MAIN_CRYPTOS força preferência
       whitelist={whitelist}
     />
   );
