@@ -13,6 +13,7 @@ import RewardsCenter from "../../pages/RewardsCenter";
 import InsuranceDashboard from "../../pages/InsuranceDashboard";
 import FullCoveragePack from "../../pages/FullCoveragePack";
 import Staking from "../../pages/Staking";
+import P2PInsuranceDashboardPage from "../../pages/P2PInsuranceDashboard";
 
 export const AppRoutes = () => {
   return (
@@ -21,6 +22,7 @@ export const AppRoutes = () => {
       
       <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
       <Route path="/p2p-insurance" element={<P2PInsurance />} />
+      <Route path="/p2p-insurance-dashboard" element={<P2PInsuranceDashboardPage />} />
       <Route path="/insurance-dashboard" element={<InsuranceDashboard />} />
       <Route path="/full-coverage-pack" element={<FullCoveragePack />} />
       <Route path="/buy/:symbol" element={<CryptoPurchase />} />

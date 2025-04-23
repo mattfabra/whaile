@@ -1,6 +1,6 @@
 
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -11,6 +11,7 @@ import { ThemeManager } from "@/components/theme/ThemeManager";
 
 export const AppContent = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   
   useEffect(() => {
     applyThemeFromStorage();
@@ -33,7 +34,7 @@ export const AppContent = () => {
         const mainContent = document.querySelector('main');
         if (mainContent && mainContent.children.length > 0) {
           console.log("Main content loaded successfully");
-        } else if (window.location.pathname !== "/") {
+        } else if (location.pathname !== "/") {
           console.log("No main content detected, likely a routing issue");
           navigate("/", { replace: true });
         }
@@ -41,7 +42,7 @@ export const AppContent = () => {
       
       return () => clearTimeout(timer);
     }
-  }, [navigate]);
+  }, [navigate, location]);
 
   return (
     <ErrorBoundary>
