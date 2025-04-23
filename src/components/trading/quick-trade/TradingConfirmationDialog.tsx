@@ -13,6 +13,7 @@ import { TradeDetails } from "../types";
 import { useTradeActions } from "../hooks/useTradeActions";
 import { Loader2 } from "lucide-react";
 import { formatCurrency } from "../utils/formatters";
+import { toast } from "sonner";
 
 interface ConfirmationDialogProps {
   open: boolean;
@@ -55,14 +56,17 @@ export const TradingConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
       const result = await executeTrade(tradeDetails);
       
       if (result.success) {
+        toast.success("Operação realizada com sucesso!");
         onTradeComplete();
       } else {
         setError(result.message || "Ocorreu um erro ao processar a transação");
+        toast.error(result.message || "Falha na operação");
+        setIsProcessing(false);
       }
     } catch (err) {
       console.error("Trade execution error:", err);
       setError("Erro ao executar a transação");
-    } finally {
+      toast.error("Erro ao executar a transação");
       setIsProcessing(false);
     }
   };

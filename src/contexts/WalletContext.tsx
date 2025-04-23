@@ -23,23 +23,17 @@ import {
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Load persisted assets and balance from localStorage, or use initialState if not available
+  // Use a higher threshold to properly filter out dust assets
+  const DUST_THRESHOLD = 0.00001;
+  
+  // Load persisted assets and balance from localStorage (we'll reset these later)
   const storedAssets = loadAssets();
   const storedBalance = loadBalance();
   const storedLendingPositions = loadLendingPositions();
   const storedBorrowingPositions = loadBorrowingPositions();
   
-  // Use a higher threshold to properly filter out dust assets
-  const DUST_THRESHOLD = 0.00001;
-  
-  // Filter out any assets with zero balances from stored assets
-  const filteredStoredAssets = storedAssets.filter(asset => asset.amount > DUST_THRESHOLD);
-  
-  // Use the stored values if they exist, otherwise use the initial values
-  const assetOps = useAssetOperations(
-    filteredStoredAssets.length > 0 ? filteredStoredAssets : [], 
-    storedBalance || 10000 // Default to 10000 if no balance is stored
-  );
+  // Initialize with empty arrays since we'll reset everything
+  const assetOps = useAssetOperations([], 0);
   
   const stakingOps = useStakingOperations(initialStakingPositions, assetOps.assets, assetOps.setAssets);
   const lendingOps = useLendingOperations(
@@ -76,32 +70,52 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     saveBorrowingPositions(borrowingOps.borrowingPositions);
   }, [borrowingOps.borrowingPositions]);
 
-  // Initialize with 10,000 USDT for testing
+  // Initialize with ONLY 10,000 USDT for testing - HARD RESET
   useEffect(() => {
-    const initializeWallet = () => {
-      // Only add USDT if we don't already have it
-      if (!assetOps.assets.some(asset => asset.symbol.toUpperCase() === "USDT")) {
-        // Clear any existing assets first for testing
-        assetOps.setAssets([]);
-        // Set balance to 0 (we're going to use USDT instead)
-        assetOps.setBalance(0);
-        // Add exactly 10,000 USDT
-        assetOps.addAssetDirectly("USDT", "Tether", 10000);
-      } else if (assetOps.assets.some(asset => 
-          asset.symbol.toUpperCase() === "USDT" && 
-          asset.amount !== 10000)) {
-        // If USDT exists but not exactly 10000, correct it
-        const newAssets = assetOps.assets.map(asset => {
-          if (asset.symbol.toUpperCase() === "USDT") {
-            return { ...asset, amount: 10000, value: 10000 };
-          }
-          return asset;
-        });
-        assetOps.setAssets(newAssets);
-      }
+    // Define a function to reset wallet to initial state
+    const resetWalletToInitialState = () => {
+      console.log("=== PERFORMING FULL WALLET RESET ===");
+      
+      // Clear localStorage of all portfolio-related data
+      localStorage.removeItem('whale_assets');
+      localStorage.removeItem('whale_transactions');
+      localStorage.removeItem('whale_balance');
+      localStorage.removeItem('portfolio_chart_data');
+      localStorage.removeItem('portfolio_chart_timestamp');
+      localStorage.removeItem('portfolio_transaction_digest');
+      
+      // Clear assets first (removes all existing assets)
+      assetOps.setAssets([]);
+      
+      // Set balance to 0 (we'll use USDT instead)
+      assetOps.setBalance(0);
+      
+      // Add exactly 10,000 USDT using the direct method
+      assetOps.addAssetDirectly("USDT", "Tether", 10000);
+      
+      console.log("Wallet reset complete - only 10,000 USDT remaining");
     };
 
-    initializeWallet();
+    // Execute reset once on component mount
+    resetWalletToInitialState();
+    
+    // Re-apply the reset if somehow other assets get added
+    const checkInterval = setInterval(() => {
+      const currentAssets = assetOps.assets;
+      const hasOnlyUsdt = 
+        currentAssets.length === 1 && 
+        currentAssets[0].symbol.toUpperCase() === "USDT" && 
+        Math.abs(currentAssets[0].amount - 10000) < 0.01;
+      
+      // If we have more than one asset, or the USDT amount is not 10,000
+      // something went wrong, so reset again
+      if (!hasOnlyUsdt && window.location.pathname === "/") {
+        console.log("Assets got changed unexpectedly, resetting wallet again");
+        resetWalletToInitialState();
+      }
+    }, 5000);
+    
+    return () => clearInterval(checkInterval);
   }, []);
   
   const value: WalletContextType = {

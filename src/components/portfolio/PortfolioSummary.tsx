@@ -105,6 +105,20 @@ export const PortfolioSummary = () => {
   // Format the portfolio value to Brazilian number format
   const formattedPortfolioValue = formatBrazilianCurrency(portfolioValue);
 
+  // Listen for portfolio updates from other components
+  useEffect(() => {
+    const handlePortfolioUpdated = () => {
+      console.log("Portfolio update event received, refreshing data");
+      handleRefresh();
+    };
+    
+    window.addEventListener('portfolio-updated', handlePortfolioUpdated);
+    
+    return () => {
+      window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+    };
+  }, [handleRefresh]);
+
   return (
     <div>
       <PortfolioValueHeader

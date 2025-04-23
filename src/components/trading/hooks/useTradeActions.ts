@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { TradeDetails, TradeResult } from "../types";
+import { toast } from "sonner";
 
 export const useTradeActions = () => {
   const { 
@@ -12,28 +13,6 @@ export const useTradeActions = () => {
     addAssetDirectly 
   } = useWallet();
   const { prices } = useCryptoPrices();
-  
-  // Wrapper function for buyAsset that returns a boolean result
-  const buyAssetWrapper = (symbol: string, name: string, amount: number, price: number): boolean => {
-    try {
-      buyAsset(symbol, name, amount, price);
-      return true;
-    } catch (error) {
-      console.error("Error buying asset:", error);
-      return false;
-    }
-  };
-  
-  // Wrapper function for sellAsset that returns a boolean result
-  const sellAssetWrapper = (symbol: string, amount: number, price: number): boolean => {
-    try {
-      sellAsset(symbol, amount, price);
-      return true;
-    } catch (error) {
-      console.error("Error selling asset:", error);
-      return false;
-    }
-  };
   
   // Execute trade based on trade type
   const executeTrade = async (tradeDetails: TradeDetails): Promise<TradeResult> => {
@@ -72,20 +51,64 @@ export const useTradeActions = () => {
       
       if (type === "BUY") {
         // BUY - pay in USDT, receive the target crypto
-        success = buyAssetWrapper(toCrypto, toCryptoName, toAmount, price);
-      } else if (type === "SELL") {
-        // SELL - pay in the source crypto, receive USDT
-        success = sellAssetWrapper(fromCrypto, fromAmount, price);
-      } else if (type === "SWAP") {
-        // SWAP - first sell the source crypto for its equivalent in USDT
-        const sellSuccess = sellAssetWrapper(fromCrypto, fromAmount, 
-          prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase())?.price || 0);
-        
-        // Then buy the target crypto with the USDT value
-        if (sellSuccess) {
-          success = buyAssetWrapper(toCrypto, toCryptoName, toAmount, 
-            prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase())?.price || 0);
+        if (fromCrypto.toUpperCase() !== "USDT") {
+          return {
+            success: false,
+            message: "Compras só podem ser realizadas com USDT",
+          };
         }
+        
+        success = buyAsset(toCrypto, toCryptoName, toAmount, price);
+      } 
+      else if (type === "SELL") {
+        // SELL - pay in the source crypto, receive USDT
+        if (toCrypto.toUpperCase() !== "USDT") {
+          return {
+            success: false,
+            message: "Vendas só podem ser convertidas para USDT",
+          };
+        }
+        
+        success = sellAsset(fromCrypto, fromAmount, price);
+      } 
+      else if (type === "SWAP") {
+        // SWAP - first sell the source crypto for its equivalent in USDT
+        const fromPrice = prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase())?.price || 0;
+        
+        if (fromPrice <= 0) {
+          return {
+            success: false,
+            message: `Não foi possível obter o preço de ${fromCrypto}`,
+          };
+        }
+        
+        // Convert from asset to USDT
+        const sellSuccess = sellAsset(fromCrypto, fromAmount, fromPrice);
+        
+        if (!sellSuccess) {
+          return {
+            success: false,
+            message: `Falha ao converter ${fromCrypto} para USDT`,
+          };
+        }
+        
+        // Then use the USDT to buy the target asset
+        const toPrice = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase())?.price || 0;
+        
+        if (toPrice <= 0) {
+          return {
+            success: false,
+            message: `Não foi possível obter o preço de ${toCrypto}`,
+          };
+        }
+        
+        // Calculate how much of the target asset to buy
+        // We use the original value in USDT to maintain accuracy
+        const usdtValue = fromAmount * fromPrice;
+        const amountToBuy = usdtValue / toPrice;
+        
+        // Buy the target asset with the USDT
+        success = buyAsset(toCrypto, toCryptoName, amountToBuy, toPrice);
       }
       
       if (success) {

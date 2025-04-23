@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Leaf, Award, TrendingUp, TrendingDown, RefreshCw } from "lucide-react";
@@ -51,10 +51,14 @@ export const PersonalPortfolio: React.FC = () => {
 
   // Use a higher threshold to properly filter out dust assets
   const DUST_THRESHOLD = 0.00001;
-  const positiveBalanceAssets = assets.filter(
-    asset => asset.amount > DUST_THRESHOLD
+  
+  // Memoize the filtered assets to prevent unnecessary re-renders
+  const positiveBalanceAssets = useMemo(() => 
+    assets.filter(asset => asset.amount > DUST_THRESHOLD),
+    [assets]
   );
 
+  // Clean up dust assets
   useEffect(() => {
     const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
     if (dustAssets.length > 0) {
@@ -64,6 +68,7 @@ export const PersonalPortfolio: React.FC = () => {
     }
   }, [assets, setAssets, refreshTrigger]);
 
+  // Load user eco data
   useEffect(() => {
     const simulatedDelay = setTimeout(() => {
       const savedData = localStorage.getItem('whAileUserData');
@@ -85,24 +90,22 @@ export const PersonalPortfolio: React.FC = () => {
     return () => clearTimeout(simulatedDelay);
   }, []);
 
-  const formatNumber = (num: number): string => {
-    return num.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-  };
-
+  // Handle manual portfolio refresh
   const handleRefreshPortfolio = () => {
     console.log("Manually refreshing portfolio display");
     
+    // Clear cached chart data to force recalculation
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');
     
+    // Refresh crypto prices
     refreshPrices();
     
+    // Update refresh trigger to force component update
     setRefreshTrigger(prev => prev + 1);
     
+    // Clean up dust assets on refresh
     const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
     if (cleanedAssets.length !== assets.length) {
       console.log("Filtered out dust assets:", 
@@ -110,6 +113,7 @@ export const PersonalPortfolio: React.FC = () => {
       setAssets(cleanedAssets);
     }
     
+    // Dispatch event for other components to update
     const refreshEvent = new CustomEvent('portfolio-updated', { 
       detail: { timestamp: Date.now() } 
     });
@@ -173,8 +177,10 @@ export const PersonalPortfolio: React.FC = () => {
                     <div className="font-medium">
                       {formatBrazilianCurrency(currentValue)}
                     </div>
-                    <div className="text-sm flex items-center justify-end gap-1 text-green-500">
-                      {change > 0 ? "+" : ""}{change.toFixed(2)}%
+                    <div className="text-sm flex items-center justify-end gap-1">
+                      <span className={change >= 0 ? "text-green-500" : "text-red-500"}>
+                        {change > 0 ? "+" : ""}{change.toFixed(2)}%
+                      </span>
                     </div>
                   </div>
                 </div>

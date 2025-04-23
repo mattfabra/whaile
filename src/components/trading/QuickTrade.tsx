@@ -1,5 +1,5 @@
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BuySellPanel } from "./quick-trade/BuySellPanel";
@@ -17,8 +17,21 @@ export const QuickTrade = () => {
   const { prices, refreshPrices } = useCryptoPrices();
   const { assets } = useWallet();
   
+  // Refresh prices on initial load
+  useEffect(() => {
+    refreshPrices();
+  }, [refreshPrices]);
+  
   // Function to open confirmation dialog with trade details
   const handleConfirmTrade = (details: TradeDetails) => {
+    // Validate again before showing dialog
+    const fromAsset = assets.find(a => a.symbol.toUpperCase() === details.fromCrypto.toUpperCase());
+    
+    if (!fromAsset || fromAsset.amount < details.fromAmount) {
+      toast.error(`Saldo insuficiente de ${details.fromCrypto}`);
+      return;
+    }
+    
     setTradeDetails(details);
     setIsConfirmDialogOpen(true);
   };
@@ -31,10 +44,15 @@ export const QuickTrade = () => {
   // Function that will be executed when trade is completed successfully
   const handleTradeComplete = () => {
     setIsConfirmDialogOpen(false);
-    toast.success("Operação realizada com sucesso!");
     
     // Refresh crypto prices to reflect changes
     refreshPrices();
+    
+    // Emit event to tell other components to refresh
+    const refreshEvent = new CustomEvent('portfolio-updated', { 
+      detail: { timestamp: Date.now() } 
+    });
+    window.dispatchEvent(refreshEvent);
     
     // Add a small delay to make sure UI updates
     setTimeout(() => {
