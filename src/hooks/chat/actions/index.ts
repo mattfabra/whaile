@@ -26,12 +26,11 @@ export async function executeAction(
     switch (actionType) {
       case "BUY":
         return await executeBuyAction(params, executionContext, walletContext.buyAsset);
-        
+
       case "SELL":
         return await executeSellAction(params, executionContext, walletContext.sellAsset);
-        
+
       case "SWAP":
-        // Corrige o wrapper: agora retorna boolean conforme esperado
         const sellAssetWrapper = (symbol: string, amount: number, price: number): boolean => {
           try {
             walletContext.sellAsset(symbol, amount, price);
@@ -41,40 +40,40 @@ export async function executeAction(
             return false;
           }
         };
-        
+
         return await executeSwapAction(
-          params, 
-          executionContext, 
-          sellAssetWrapper, 
+          params,
+          executionContext,
+          sellAssetWrapper,
           walletContext.buyAsset
         );
-        
+
       case "STAKE":
         return executeStakeAction(params, executionContext, walletContext.createStakingPosition);
-        
+
       case "WITHDRAW_STAKE":
         return executeWithdrawStakeAction(
-          params, 
-          executionContext, 
-          walletContext.withdrawStaking, 
+          params,
+          executionContext,
+          walletContext.withdrawStaking,
           walletContext.stakingPositions
         );
-        
+
       case "LEND":
         return executeLendAction(params, executionContext, walletContext.createLendingPosition);
-        
+
       case "WITHDRAW_LENDING":
         return executeWithdrawLendingAction(params, executionContext, walletContext.withdrawLending);
-        
+
       case "BORROW":
         return executeBorrowAction(params, executionContext, walletContext.createBorrowingPosition);
-        
+
       case "REPAY_BORROWING":
         return executeRepayBorrowingAction(params, executionContext, walletContext.repayBorrowing);
-        
+
       case "TRANSFER":
         return executeTransferAction(params, executionContext, walletContext.assets);
-        
+
       default:
         return {
           success: false,
@@ -83,7 +82,7 @@ export async function executeAction(
     }
   } catch (error) {
     console.error("Erro ao executar ação:", error);
-    
+
     return {
       success: false,
       message: "Ocorreu um erro ao processar sua transação",

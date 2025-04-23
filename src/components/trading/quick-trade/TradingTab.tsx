@@ -47,23 +47,20 @@ export const TradingTab: React.FC<TradingTabProps> = ({
 }) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { assets } = useWallet();
-  
-  // State for USDT spend amount
-  const [usdtSpendAmount, setUsdtSpendAmount] = useState<string>('');
-  
-  // Get current price of selected cryptocurrency
+
+  // Obter preço atual da cripto selecionada
   const selectedCryptoPrice = useMemo(() => {
     if (!selectedCrypto) return 0;
     return prices.find(c => c.symbol === selectedCrypto)?.price || 0;
   }, [selectedCrypto, prices]);
-  
-  // Get user's USDT balance
-  const usdtBalance = useMemo(() => {
-    const usdtAsset = assets.find(asset => asset.symbol.toUpperCase() === "USDT");
-    return usdtAsset ? usdtAsset.amount : 0;
-  }, [assets]);
-  
-  // Update search query when selected cryptocurrency changes
+
+  // Obter saldo da cripto selecionada
+  const userAsset = useMemo(() => {
+    if (!selectedCrypto) return null;
+    return assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase());
+  }, [selectedCrypto, assets]);
+
+  // Atualiza search query ao trocar crypto selecionada
   useEffect(() => {
     if (selectedCrypto) {
       setSearchQuery(selectedCrypto);
@@ -74,79 +71,33 @@ export const TradingTab: React.FC<TradingTabProps> = ({
     setSelectedCrypto(symbol);
     setShowDropdown(false);
   };
-  
-  // Get selected cryptocurrency asset from user's wallet
-  const userAsset = useMemo(() => {
-    if (!selectedCrypto) return null;
-    return assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase());
-  }, [selectedCrypto, assets]);
-  
-  // FIXED: Handle MAX button click with proper safety buffer logic
+
+  // Novo handler para botão MAX
   const handleMaxClick = () => {
-    if (selectedCrypto && selectedCryptoPrice > 0) {
-      // For "buy" trade type, use slightly less than max USDT balance to avoid precision errors
-      if (usdtBalance > 0) {
-        // Increase safety margin to 0.1 (10 cents) to ensure transaction succeeds
-        const safetyMargin = 0.1;
-        const safeUsdtAmount = Math.max(0, usdtBalance - safetyMargin);
-        const formattedUsdtAmount = parseFloat(safeUsdtAmount.toFixed(6));
-        setUsdtSpendAmount(formattedUsdtAmount.toString());
-        
-        // Calculate crypto amount with safety margin
-        const cryptoAmount = formattedUsdtAmount / selectedCryptoPrice;
-        setAmount(cryptoAmount.toFixed(8));
-        
-        console.log("MAX button clicked:", {
-          usdtBalance,
-          safetyMargin,
-          safeUsdtAmount,
-          formattedUsdtAmount,
-          cryptoAmount,
-          selectedCryptoPrice
-        });
-      }
-    } else if (userAsset && userAsset.amount > 0) {
-      // For "sell" or "swap" trade type, use slightly less than max asset balance
-      // Increase safety margin to ensure transaction succeeds
-      const safetyMargin = 0.00001; // Higher safety margin
+    if (userAsset && userAsset.amount > 0) {
+      // Aplique margem para segurança mínima (evita problemas de precisão)
+      const safetyMargin = 0.000001;
       const safeAmount = Math.max(0, userAsset.amount - safetyMargin);
       const formattedAmount = parseFloat(safeAmount.toFixed(8));
       setAmount(formattedAmount.toString());
-      
-      if (selectedCryptoPrice > 0) {
-        const usdtAmount = formattedAmount * selectedCryptoPrice;
-        setUsdtSpendAmount(usdtAmount.toFixed(2));
-      }
-      
-      console.log("MAX button clicked (sell/swap):", {
-        assetAmount: userAsset.amount,
-        safetyMargin,
-        safeAmount,
-        formattedAmount,
-        selectedCryptoPrice
-      });
     }
   };
-  
-  // Calculate estimated value based on current price
+
+  // Calcula o valor estimado em USDT
   const calculatedValue = useMemo(() => {
     if (!selectedCrypto || !amount || isNaN(parseFloat(amount))) return null;
-    
     const selectedPrice = prices.find(c => c.symbol === selectedCrypto)?.price || 0;
     const numAmount = parseFloat(amount);
     const value = numAmount * selectedPrice;
-    
-    return value > 0 ? value.toLocaleString('en-US', { 
-      style: 'currency', 
+    return value > 0 ? value.toLocaleString('en-US', {
+      style: 'currency',
       currency: 'USD',
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2 
+      maximumFractionDigits: 2
     }) : null;
   }, [selectedCrypto, amount, prices]);
 
-  // Handler to allow changing selected cryptocurrency
   const handleChangeCrypto = () => {
-    // Clear search query to show all options
     setSearchQuery("");
     setShowDropdown(true);
   };
@@ -158,9 +109,9 @@ export const TradingTab: React.FC<TradingTabProps> = ({
           {lastUpdate && `Last update: ${lastUpdate.toLocaleTimeString()}`}
         </div>
         {onRefresh && (
-          <Button 
-            variant="ghost" 
-            size="sm" 
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onRefresh}
             className="h-8 px-2"
           >
@@ -169,7 +120,7 @@ export const TradingTab: React.FC<TradingTabProps> = ({
           </Button>
         )}
       </div>
-      
+
       <div className="relative z-[100]">
         {showDropdown ? (
           <CryptoDropdown
@@ -185,7 +136,7 @@ export const TradingTab: React.FC<TradingTabProps> = ({
             lastUpdate={lastUpdate}
           />
         ) : (
-          <CryptoDisplay 
+          <CryptoDisplay
             selectedCrypto={selectedCrypto}
             getCryptoName={getCryptoName}
             prices={prices}
@@ -197,23 +148,24 @@ export const TradingTab: React.FC<TradingTabProps> = ({
       </div>
 
       <div className="mt-6 relative z-[1]">
-        <AmountInput 
+        <AmountInput
           amount={amount}
           setAmount={setAmount}
           calculatedValue={calculatedValue}
           maxAmount={userAsset?.amount || 0}
           onMaxClick={handleMaxClick}
           selectedCrypto={selectedCrypto}
-          tradeType="buy"
-          usdtBalance={usdtBalance}
-          usdtSpendAmount={usdtSpendAmount}
-          setUsdtSpendAmount={setUsdtSpendAmount}
+          tradeType="buy" // ou "sell" - para QuickTrade, tradeType é manipulada no context/ações
+          usdtBalance={0} // NÃO usado mais
+          usdtSpendAmount={""} // NÃO usado mais
+          setUsdtSpendAmount={() => {}} // NÃO usado mais
           cryptoPrice={selectedCryptoPrice}
+          userBalance={userAsset?.amount || 0}
         />
       </div>
 
       <div className="mt-6">
-        <TradingActions 
+        <TradingActions
           selectedCrypto={selectedCrypto}
           amount={amount}
           onBuy={() => {
