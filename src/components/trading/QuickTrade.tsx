@@ -1,16 +1,83 @@
 
-import React from "react";
-import { Card } from "@/components/ui/card";
+import React, { useState, useRef } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BuySellPanel } from "./quick-trade/BuySellPanel";
+import { SwapPanel } from "./quick-trade/SwapPanel";
+import { TradingConfirmationDialog } from "./quick-trade/TradingConfirmationDialog";
+import { TradeDetails } from "./types";
+import { useWallet } from "@/contexts/WalletContext";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { toast } from "sonner";
 
 export const QuickTrade = () => {
+  const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"buy-sell" | "swap">("buy-sell");
+  const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
+  const { prices, refreshPrices } = useCryptoPrices();
+  const { assets } = useWallet();
+  
+  // Function to open confirmation dialog with trade details
+  const handleConfirmTrade = (details: TradeDetails) => {
+    setTradeDetails(details);
+    setIsConfirmDialogOpen(true);
+  };
+
+  // Function to reset and close the dialog
+  const handleCloseDialog = () => {
+    setIsConfirmDialogOpen(false);
+  };
+
+  // Function that will be executed when trade is completed successfully
+  const handleTradeComplete = () => {
+    setIsConfirmDialogOpen(false);
+    toast.success("Operação realizada com sucesso!");
+    
+    // Refresh crypto prices to reflect changes
+    refreshPrices();
+    
+    // Add a small delay to make sure UI updates
+    setTimeout(() => {
+      // Reset trade details
+      setTradeDetails(null);
+    }, 300);
+  };
+
   return (
-    <Card className="p-4">
-      <div className="text-center py-10">
-        <h2 className="text-2xl font-bold mb-2">Quick Trade</h2>
-        <p className="text-muted-foreground">
-          This module has been temporarily removed and will be rebuilt from scratch.
-        </p>
-      </div>
+    <Card className="w-full">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-xl font-bold">Quick Trade</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Tabs
+          defaultValue="buy-sell"
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as "buy-sell" | "swap")}
+          className="w-full"
+        >
+          <TabsList className="grid w-full grid-cols-2 mb-4">
+            <TabsTrigger value="buy-sell">Comprar / Vender</TabsTrigger>
+            <TabsTrigger value="swap">Swap</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="buy-sell" className="space-y-4">
+            <BuySellPanel onConfirm={handleConfirmTrade} />
+          </TabsContent>
+          
+          <TabsContent value="swap" className="space-y-4">
+            <SwapPanel onConfirm={handleConfirmTrade} />
+          </TabsContent>
+        </Tabs>
+      </CardContent>
+
+      {tradeDetails && (
+        <TradingConfirmationDialog 
+          open={isConfirmDialogOpen}
+          onClose={handleCloseDialog}
+          tradeDetails={tradeDetails}
+          onTradeComplete={handleTradeComplete}
+        />
+      )}
     </Card>
   );
 };
