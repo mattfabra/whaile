@@ -1,6 +1,6 @@
 
 import React from "react";
-import { CryptoSelector } from "./CryptoSelector";
+import { BuySellCryptoDropdown } from "./BuySellCryptoDropdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,10 +30,10 @@ export const BuySellInputs: React.FC<BuySellInputsProps> = ({
       <Label htmlFor="crypto-selector">
         {isBuying ? "Quero comprar:" : "Quero vender:"}
       </Label>
-      <CryptoSelector
+      <BuySellCryptoDropdown
         selectedCrypto={selectedCrypto}
-        onSelectCrypto={setSelectedCrypto}
-        excludeSymbols={["USDT"]} // Exclude USDT from options
+        setSelectedCrypto={setSelectedCrypto}
+        excludeSymbols={["USDT"]}
       />
     </div>
     <div>

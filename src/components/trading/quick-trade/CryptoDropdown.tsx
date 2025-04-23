@@ -1,4 +1,3 @@
-
 import React, { useState, useRef, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { ChevronDown } from "lucide-react";
@@ -8,27 +7,42 @@ interface CryptoDropdownProps {
   value: string;
   onChange: (symbol: string) => void;
   excludeSymbols?: string[];
+  whitelist?: string[];
 }
 
-export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
+export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string[] }> = ({
   value,
   onChange,
   excludeSymbols = [],
+  whitelist,
 }) => {
   const { prices } = useCryptoPrices();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Ensure prices is an array before filtering
-  const safeFilteredPrices = Array.isArray(prices) ? prices.filter(
+  // Garante mostrar no topo as moedas da whitelist
+  let sortedPrices = Array.isArray(prices) ? [...prices] : [];
+  if (whitelist && whitelist.length > 0) {
+    sortedPrices.sort((a, b) => {
+      const aP = whitelist.indexOf(a.symbol.toUpperCase());
+      const bP = whitelist.indexOf(b.symbol.toUpperCase());
+      if (aP === -1 && bP === -1) return 0;
+      if (aP === -1) return 1;
+      if (bP === -1) return -1;
+      return aP - bP;
+    });
+  }
+
+  // Apply filters (excludeSymbols and search)
+  const safeFilteredPrices = sortedPrices.filter(
     (crypto) =>
       !excludeSymbols.includes(crypto.symbol.toUpperCase()) &&
       (
         crypto.symbol.toLowerCase().includes(search.toLowerCase()) ||
         crypto.name.toLowerCase().includes(search.toLowerCase())
       )
-  ) : [];
+  );
 
   // Fechar dropdown no clique fora
   useEffect(() => {
