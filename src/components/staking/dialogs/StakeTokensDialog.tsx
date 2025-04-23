@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useWallet } from "@/contexts/WalletContext";
-import { CryptoDropdown } from "@/components/trading/quick-trade/CryptoDropdown";
-import { CryptoDisplay } from "@/components/trading/quick-trade/CryptoDisplay";
+import { CryptoDropdown } from "@/components/staking/components/CryptoDropdown";
+import { CryptoDisplay } from "@/components/staking/components/CryptoDisplay";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 interface StakeTokensDialogProps {
