@@ -36,7 +36,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Input universal */}
+      {/* Input universal - quantia da moeda selecionada */}
       <div className="relative">
         <label className="text-sm text-muted-foreground mb-2 block">
           Quantidade a negociar
