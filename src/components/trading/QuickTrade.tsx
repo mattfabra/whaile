@@ -1,19 +1,16 @@
 
-import { QuickTradeContent } from "./quick-trade/QuickTradeContent";
-import { useTransactionHistory } from "./TransactionHistory";
-import ErrorBoundary from "../ErrorBoundary";
-import { useWallet } from "@/contexts/WalletContext";
+import React from "react";
+import { Card } from "@/components/ui/card";
 
 export const QuickTrade = () => {
-  const { transactions } = useTransactionHistory();
-  const { assets } = useWallet();
-  
   return (
-    <ErrorBoundary>
-      <QuickTradeContent 
-        transactions={transactions}
-        assets={assets} // Pass assets for better synchronization
-      />
-    </ErrorBoundary>
+    <Card className="p-4">
+      <div className="text-center py-10">
+        <h2 className="text-2xl font-bold mb-2">Quick Trade</h2>
+        <p className="text-muted-foreground">
+          This module has been temporarily removed and will be rebuilt from scratch.
+        </p>
+      </div>
+    </Card>
   );
 };

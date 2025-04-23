@@ -1,8 +1,5 @@
 
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
-import { executeBuyAction } from "./buy";
-import { executeSellAction } from "./sell";
-import { executeSwapAction } from "./swap";
 import { executeStakeAction } from "./stake";
 import { executeWithdrawStakeAction } from "./withdraw-stake";
 import { executeLendAction, executeWithdrawLendingAction } from "./lending";
@@ -26,38 +23,12 @@ export async function executeAction(
   try {
     switch (actionType) {
       case "BUY":
-        return await executeBuyAction(params, executionContext, walletContext.buyAsset);
-
       case "SELL":
-        // Ajuste: sellAsset precisa retornar boolean
-        const sellAssetWrapper = (symbol: string, amount: number, price: number): boolean => {
-          try {
-            walletContext.sellAsset(symbol, amount, price);
-            return true;
-          } catch (error) {
-            console.error("Error in sellAsset wrapper:", error);
-            return false;
-          }
-        };
-        return await executeSellAction(params, executionContext, sellAssetWrapper);
-
       case "SWAP":
-        // SWAP já usava o wrapper corretamente
-        const swapSellAssetWrapper = (symbol: string, amount: number, price: number): boolean => {
-          try {
-            walletContext.sellAsset(symbol, amount, price);
-            return true;
-          } catch (error) {
-            console.error("Error in sellAsset wrapper:", error);
-            return false;
-          }
+        return {
+          success: false,
+          message: "Funcionalidade de trading temporariamente indisponível.",
         };
-        return await executeSwapAction(
-          params,
-          executionContext,
-          swapSellAssetWrapper,
-          walletContext.buyAsset
-        );
 
       case "STAKE":
         return executeStakeAction(params, executionContext, walletContext.createStakingPosition);
