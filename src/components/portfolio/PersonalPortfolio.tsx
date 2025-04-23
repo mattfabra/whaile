@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -48,9 +49,10 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  const DUST_THRESHOLD = 0.0000001;
+  // Use a higher threshold to properly filter out dust assets
+  const DUST_THRESHOLD = 0.00001;
   const positiveBalanceAssets = assets.filter(
-    asset => asset.amount > DUST_THRESHOLD && asset.symbol.toUpperCase() === "USDT"
+    asset => asset.amount > DUST_THRESHOLD
   );
 
   useEffect(() => {
@@ -146,7 +148,9 @@ export const PersonalPortfolio: React.FC = () => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
-              const currentValue = asset.amount; // USDT é 1:1
+              const currentValue = asset.symbol.toUpperCase() === "USDT" ? 
+                asset.amount : 
+                asset.amount * currentPrice;
 
               return (
                 <div 
@@ -170,7 +174,7 @@ export const PersonalPortfolio: React.FC = () => {
                       {formatBrazilianCurrency(currentValue)}
                     </div>
                     <div className="text-sm flex items-center justify-end gap-1 text-green-500">
-                      0.00%
+                      {change > 0 ? "+" : ""}{change.toFixed(2)}%
                     </div>
                   </div>
                 </div>

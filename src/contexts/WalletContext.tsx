@@ -29,8 +29,11 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const storedLendingPositions = loadLendingPositions();
   const storedBorrowingPositions = loadBorrowingPositions();
   
+  // Use a higher threshold to properly filter out dust assets
+  const DUST_THRESHOLD = 0.00001;
+  
   // Filter out any assets with zero balances from stored assets
-  const filteredStoredAssets = storedAssets.filter(asset => asset.amount > 0);
+  const filteredStoredAssets = storedAssets.filter(asset => asset.amount > DUST_THRESHOLD);
   
   // Use the stored values if they exist, otherwise use the initial values
   const assetOps = useAssetOperations(
@@ -56,7 +59,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Filter out zero balance assets before saving
   useEffect(() => {
     // Only save assets with non-zero balances
-    const filteredAssets = assetOps.assets.filter(asset => asset.amount > 0);
+    const filteredAssets = assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD);
     saveAssets(filteredAssets);
   }, [assetOps.assets]);
   
@@ -104,7 +107,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const value: WalletContextType = {
     balance: assetOps.balance,
     // Always filter out zero-balance assets when providing assets to components
-    assets: assetOps.assets.filter(asset => asset.amount > 0),
+    assets: assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD),
     stakingPositions: stakingOps.stakingPositions,
     lendingPositions: lendingOps.lendingPositions,
     borrowingPositions: borrowingOps.borrowingPositions,

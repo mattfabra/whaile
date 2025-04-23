@@ -28,7 +28,7 @@ export const PortfolioSummary = () => {
 
   // Improved calculation for portfolio value and 24h change
   useEffect(() => {
-    if (prices.length > 0) {
+    if (Array.isArray(prices) && prices.length > 0) {
       console.log("Recalculating portfolio value with assets:", assets);
       
       let totalValue = 0;
@@ -36,7 +36,7 @@ export const PortfolioSummary = () => {
       
       // Filter out assets with zero or nearly zero balance first
       // Use a smaller threshold for dust calculation
-      const DUST_THRESHOLD = 0.0000001;
+      const DUST_THRESHOLD = 0.00001;
       const nonZeroAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
       
       nonZeroAssets.forEach(asset => {
@@ -62,10 +62,7 @@ export const PortfolioSummary = () => {
           
           console.log(`Asset ${asset.symbol}: ${asset.amount} * $${currentPrice} = $${assetValue}`);
         } else {
-          // Fallback to stored value
-          totalValue += asset.value;
-          previousTotalValue += asset.value;
-          console.log(`No price data for ${asset.symbol}, using stored value: $${asset.value}`);
+          console.log(`No price data for ${asset.symbol}, using a placeholder value.`);
         }
       });
       

@@ -1,7 +1,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { Input } from "@/components/ui/input";
-import { ChevronDown, ArrowDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 interface CryptoDropdownProps {
@@ -20,22 +20,22 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   const [search, setSearch] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Filtrar criptos excluídas e por busca
-  const filtered = prices.filter(
+  // Ensure prices is an array before filtering
+  const safeFilteredPrices = Array.isArray(prices) ? prices.filter(
     (crypto) =>
       !excludeSymbols.includes(crypto.symbol.toUpperCase()) &&
       (
         crypto.symbol.toLowerCase().includes(search.toLowerCase()) ||
         crypto.name.toLowerCase().includes(search.toLowerCase())
       )
-  );
+  ) : [];
 
   // Fechar dropdown no clique fora
   useEffect(() => {
-    const handleClickOutside = (event: any) => {
+    const handleClickOutside = (event: MouseEvent) => {
       if (
         dropdownRef.current &&
-        !dropdownRef.current.contains(event.target)
+        !dropdownRef.current.contains(event.target as Node)
       ) {
         setOpen(false);
       }
@@ -64,12 +64,12 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
               className="mb-2"
             />
           </div>
-          {filtered.length === 0 ? (
+          {safeFilteredPrices.length === 0 ? (
             <div className="p-2 text-center text-muted-foreground text-sm">
               Nenhuma cripto encontrada
             </div>
           ) : (
-            filtered.map((crypto) => (
+            safeFilteredPrices.map((crypto) => (
               <div
                 key={crypto.symbol}
                 className="flex items-center px-4 py-2 hover:bg-accent cursor-pointer"
