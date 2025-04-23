@@ -70,6 +70,7 @@ export const fetchCryptoData = async (): Promise<CryptoPrice[]> => {
       volume24h: coin.total_volume,
       marketCap: coin.market_cap,
       lastUpdated: new Date().toISOString(),
+      image: coin.image, // Add the image URL from the API response
     }));
   } catch (error) {
     console.error('Error fetching cryptocurrency data:', error);

@@ -1,12 +1,12 @@
-
 export interface CryptoPrice {
   symbol: string;
-  name: string;  // Added this property
+  name: string;
   price: number;
   change24h: number;
   volume24h: number;
   marketCap: number;
   lastUpdated: string;
+  image?: string;
 }
 
 export interface MarketNews {

@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Swap } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react"; // Change to available icons
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { CryptoSelector } from "./CryptoSelector";
@@ -166,7 +166,10 @@ export const SwapPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
               className="relative bg-background z-10 rounded-full"
               onClick={handleSwapCryptos}
             >
-              <Swap className="h-4 w-4" />
+              <div className="flex flex-col">
+                <ArrowUp className="h-3 w-3" />
+                <ArrowDown className="h-3 w-3" />
+              </div>
             </Button>
           </div>
           
