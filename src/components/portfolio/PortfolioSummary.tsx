@@ -55,7 +55,8 @@ export const PortfolioSummary = () => {
           const assetValue = asset.amount * currentPrice;
           totalValue += assetValue;
           
-          // Calculate previous value using 24h change
+          // Calculate previous value based on 24h change
+          // Use change24h if available, otherwise assume no change
           const change24h = priceData.change24h || 0;
           const previousPrice = currentPrice / (1 + (change24h / 100));
           previousTotalValue += asset.amount * previousPrice;
