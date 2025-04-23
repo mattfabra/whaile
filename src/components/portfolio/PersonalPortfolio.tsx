@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +6,6 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 
-// Helper for Brazilian number formatting
 const formatBrazilianCurrency = (value: number): string => {
   return value.toLocaleString('pt-BR', {
     style: 'currency',
@@ -50,11 +48,11 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  // Using a smaller dust threshold to better handle cleanup
   const DUST_THRESHOLD = 0.0000001;
-  const positiveBalanceAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
-  
-  // Check for and remove dust assets from the wallet state
+  const positiveBalanceAssets = assets.filter(
+    asset => asset.amount > DUST_THRESHOLD && asset.symbol.toUpperCase() === "USDT"
+  );
+
   useEffect(() => {
     const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
     if (dustAssets.length > 0) {
@@ -64,11 +62,8 @@ export const PersonalPortfolio: React.FC = () => {
     }
   }, [assets, setAssets, refreshTrigger]);
 
-  // Simulate fetching user data
   useEffect(() => {
-    // This would be an API call in a real app
     const simulatedDelay = setTimeout(() => {
-      // Check if eco mode was enabled in localStorage
       const savedData = localStorage.getItem('whAileUserData');
       if (savedData) {
         const userData = JSON.parse(savedData);
@@ -88,7 +83,6 @@ export const PersonalPortfolio: React.FC = () => {
     return () => clearTimeout(simulatedDelay);
   }, []);
 
-  // Format number to show with Brazilian formatting
   const formatNumber = (num: number): string => {
     return num.toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
@@ -96,22 +90,17 @@ export const PersonalPortfolio: React.FC = () => {
     });
   };
 
-  // Handler to force refresh portfolio
   const handleRefreshPortfolio = () => {
     console.log("Manually refreshing portfolio display");
     
-    // Force clear portfolio chart cache
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');
     
-    // Refresh crypto prices
     refreshPrices();
     
-    // Trigger refresh
     setRefreshTrigger(prev => prev + 1);
     
-    // Force an immediate cleanup of dust assets
     const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
     if (cleanedAssets.length !== assets.length) {
       console.log("Filtered out dust assets:", 
@@ -119,7 +108,6 @@ export const PersonalPortfolio: React.FC = () => {
       setAssets(cleanedAssets);
     }
     
-    // Dispatch refresh event
     const refreshEvent = new CustomEvent('portfolio-updated', { 
       detail: { timestamp: Date.now() } 
     });
@@ -158,13 +146,8 @@ export const PersonalPortfolio: React.FC = () => {
               const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
               const change = priceData ? priceData.change24h || 0 : 0;
               const currentPrice = priceData ? priceData.price : 0;
-              
-              // Calculate correct current value based on amount and price
-              // For USDT and stablecoins, use 1:1 value
-              const currentValue = asset.symbol.toUpperCase() === "USDT" 
-                ? asset.amount  // USDT is always 1:1
-                : currentPrice * asset.amount;
-              
+              const currentValue = asset.amount; // USDT é 1:1
+
               return (
                 <div 
                   key={index} 
@@ -186,13 +169,8 @@ export const PersonalPortfolio: React.FC = () => {
                     <div className="font-medium">
                       {formatBrazilianCurrency(currentValue)}
                     </div>
-                    <div className={`text-sm flex items-center justify-end gap-1 ${change >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                      {change > 0 ? '+' : ''}{change.toFixed(2)}%
-                      {change >= 0 ? (
-                        <TrendingUp className="h-3 w-3" />
-                      ) : (
-                        <TrendingDown className="h-3 w-3" />
-                      )}
+                    <div className="text-sm flex items-center justify-end gap-1 text-green-500">
+                      0.00%
                     </div>
                   </div>
                 </div>

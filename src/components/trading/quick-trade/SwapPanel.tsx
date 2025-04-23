@@ -4,10 +4,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowDown, ArrowUp } from "lucide-react"; // Change to available icons
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { CryptoSelector } from "./CryptoSelector";
+// Substitui import do antigo selector:
+import { CryptoDropdown } from "./CryptoDropdown";
 import { PriceInfo } from "./PriceInfo";
 import { TradeFormProps } from "../types";
 import { formatCurrency, parseFormattedNumber } from "../utils/formatters";
@@ -22,7 +23,6 @@ export const SwapPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   const { assets } = useWallet();
   const { prices } = useCryptoPrices();
   
-  // Get balances and prices
   const fromAsset = assets.find(asset => 
     asset.symbol.toUpperCase() === fromCrypto.toUpperCase()
   );
@@ -38,48 +38,33 @@ export const SwapPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   );
   const toCryptoPrice = toPrice?.price || 0;
   
-  // Handle amount change with Brazilian format
   const handleAmountChange = (value: string) => {
-    // Allow empty string
     if (value === "") {
       setAmount("");
       setParsedAmount(0);
       return;
     }
-    
-    // Only allow numbers, comma and period
     if (!/^[0-9.,]*$/.test(value)) return;
-    
     setAmount(value);
-    
-    // Parse the input value to a number
     const parsedValue = parseFormattedNumber(value);
     setParsedAmount(parsedValue);
   };
   
-  // Check if balance is sufficient
   useEffect(() => {
     if (parsedAmount <= 0) {
       setIsSufficientBalance(true);
       return;
     }
-    
     setIsSufficientBalance(fromCryptoBalance >= parsedAmount);
   }, [parsedAmount, fromCryptoBalance]);
   
-  // Handle swap button click
   const handleSwapCryptos = () => {
-    // Swap the selected cryptocurrencies
-    const temp = fromCrypto;
     setFromCrypto(toCrypto);
-    setToCrypto(temp);
-    
-    // Reset the amount input
+    setToCrypto(fromCrypto);
     setAmount("");
     setParsedAmount(0);
   };
   
-  // Handle max button click
   const handleMaxClick = () => {
     if (fromCryptoBalance > 0) {
       setAmount(formatCurrency(fromCryptoBalance, 8));
@@ -87,18 +72,20 @@ export const SwapPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
     }
   };
   
-  // Handle confirm button click
   const handleConfirm = () => {
-    if (parsedAmount <= 0 || !isSufficientBalance || 
-        fromCryptoPrice <= 0 || toCryptoPrice <= 0) return;
-    
-    // Calculate the total value in USD and the amount to receive
+    if (
+      parsedAmount <= 0 ||
+      !isSufficientBalance ||
+      fromCryptoPrice <= 0 ||
+      toCryptoPrice <= 0
+    )
+      return;
     const totalValueInUsd = parsedAmount * fromCryptoPrice;
     const amountToReceive = totalValueInUsd / toCryptoPrice;
-    
-    // Get names for display
     const fromCryptoName = fromAsset?.name || fromCrypto;
-    const toCryptoInfo = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase());
+    const toCryptoInfo = prices.find(
+      p => p.symbol.toUpperCase() === toCrypto.toUpperCase()
+    );
     const toCryptoName = toCryptoInfo?.name || toCrypto;
     
     onConfirm({
@@ -107,8 +94,8 @@ export const SwapPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
       toCrypto,
       fromAmount: parsedAmount,
       toAmount: amountToReceive,
-      price: fromCryptoPrice / toCryptoPrice, // Relative price
-      fee: 0, // No fee for now
+      price: fromCryptoPrice / toCryptoPrice,
+      fee: 0,
       availableBalance: fromCryptoBalance,
       fromCryptoName,
       toCryptoName
@@ -121,10 +108,10 @@ export const SwapPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
         <div className="space-y-4">
           <div>
             <Label htmlFor="from-crypto">De:</Label>
-            <CryptoSelector
-              selectedCrypto={fromCrypto}
-              onSelectCrypto={setFromCrypto}
-              excludeSymbols={[toCrypto]} // Exclude the "to" crypto
+            <CryptoDropdown
+              value={fromCrypto}
+              onChange={setFromCrypto}
+              excludeSymbols={[toCrypto]}
             />
           </div>
           
@@ -175,10 +162,10 @@ export const SwapPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
           
           <div>
             <Label htmlFor="to-crypto">Para:</Label>
-            <CryptoSelector
-              selectedCrypto={toCrypto}
-              onSelectCrypto={setToCrypto}
-              excludeSymbols={[fromCrypto]} // Exclude the "from" crypto
+            <CryptoDropdown
+              value={toCrypto}
+              onChange={setToCrypto}
+              excludeSymbols={[fromCrypto]}
             />
           </div>
           
