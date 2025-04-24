@@ -24,11 +24,13 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
   
+  // Filter assets with positive balances on every refresh trigger change
   const positiveBalanceAssets = React.useMemo(() => 
     assets.filter(asset => asset.amount > DUST_THRESHOLD),
-    [assets, refreshTrigger]
+    [assets, refreshTrigger, forceRender] // Add forceRender to dependencies
   );
 
+  // Clean up dust assets after operations
   useEffect(() => {
     const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
     if (dustAssets.length > 0) {
@@ -38,23 +40,50 @@ export const PersonalPortfolio: React.FC = () => {
     }
   }, [assets, setAssets, refreshTrigger]);
 
+  // Enhanced portfolio update listener with more aggressive refresh
   useEffect(() => {
     const handlePortfolioUpdated = (event: Event) => {
       console.log("Portfolio update received in PersonalPortfolio");
-      refreshPrices();
-      setForceRender(prev => prev + 1);
-      setRefreshTrigger(prev => prev + 1);
       
-      setTimeout(() => {
+      // Check if this was a swap operation
+      if (event instanceof CustomEvent && event.detail?.source === 'swap-operation') {
+        console.log("Swap operation detected, performing extra refresh steps");
+        console.log("Swap details:", event.detail);
+        
+        // Immediate refresh
+        refreshPrices();
+        setForceRender(prev => prev + 1);
+        
+        // Force two refreshes with a small delay between them
+        setTimeout(() => {
+          setRefreshTrigger(prev => prev + 1);
+          console.log("First delayed refresh triggered after swap");
+          
+          // Another refresh after a slightly longer delay
+          setTimeout(() => {
+            setRefreshTrigger(prev => prev + 2);
+            setForceRender(prev => prev + 1);
+            console.log("Second delayed refresh triggered after swap");
+          }, 300);
+        }, 100);
+      } else {
+        // Standard refresh for other operations
+        refreshPrices();
+        setForceRender(prev => prev + 1);
         setRefreshTrigger(prev => prev + 1);
-        console.log("Delayed portfolio refresh triggered");
-      }, 500);
+        
+        setTimeout(() => {
+          setRefreshTrigger(prev => prev + 1);
+          console.log("Delayed portfolio refresh triggered");
+        }, 500);
+      }
     };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
     return () => window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
   }, [refreshPrices]);
 
+  // User impact data loading
   useEffect(() => {
     const simulatedDelay = setTimeout(() => {
       const savedData = localStorage.getItem('whAileUserData');
@@ -76,13 +105,19 @@ export const PersonalPortfolio: React.FC = () => {
     return () => clearTimeout(simulatedDelay);
   }, []);
 
+  // Manual refresh handler with enhanced asset cleanup
   const handleRefreshPortfolio = () => {
     console.log("Manually refreshing portfolio display");
+    
+    // Clear cached chart data to force recalculation
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');
+    
+    // Trigger immediate refresh
     setRefreshTrigger(prev => prev + 1);
     
+    // Clean up dust assets more aggressively on manual refresh
     const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
     if (cleanedAssets.length !== assets.length) {
       console.log("Filtered out dust assets:", 
@@ -90,8 +125,9 @@ export const PersonalPortfolio: React.FC = () => {
       setAssets(cleanedAssets);
     }
     
+    // Broadcast portfolio update event
     const refreshEvent = new CustomEvent('portfolio-updated', { 
-      detail: { timestamp: Date.now() } 
+      detail: { timestamp: Date.now(), source: 'manual-refresh' } 
     });
     window.dispatchEvent(refreshEvent);
   };

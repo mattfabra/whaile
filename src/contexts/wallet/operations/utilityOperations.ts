@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
@@ -36,15 +37,30 @@ export const useUtilityOperations = (initialAssets: Asset[], initialBalance: num
     setBalance(prevBalance => prevBalance + amount);
   };
   
-  // Filter out zero balance assets whenever assets change
+  // Filter out zero balance assets whenever assets change - using smaller threshold
   useEffect(() => {
     if (assets.length > 0) {
       // Use a smaller threshold (0.000001) to handle floating point precision issues
-      const filteredAssets = assets.filter(asset => asset.amount > 0.000001);
-      if (filteredAssets.length !== assets.length) {
-        console.log("Filtered out zero balance assets:", 
-          assets.filter(asset => asset.amount <= 0.000001).map(a => a.symbol));
+      const ULTRA_SMALL_DUST = 0.000001;
+      
+      // Find assets with dust amounts
+      const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= ULTRA_SMALL_DUST);
+      
+      // Only update if we found dust to clean
+      if (dustAssets.length > 0) {
+        console.log("Auto-cleaning ultra-small dust assets:", dustAssets.map(a => a.symbol));
+        const filteredAssets = assets.filter(asset => asset.amount > ULTRA_SMALL_DUST || asset.amount === 0);
+        
+        // Add logging for better debugging
+        console.log(`Removed ${assets.length - filteredAssets.length} dust assets`);
+        
         setAssets(filteredAssets);
+        
+        // Trigger portfolio update
+        const event = new CustomEvent('portfolio-updated', {
+          detail: { source: 'dust-cleanup', timestamp: Date.now() }
+        });
+        window.dispatchEvent(event);
       }
     }
   }, [assets]);

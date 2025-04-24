@@ -1,8 +1,10 @@
 
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
-import { saveTransactions } from "@/services/crypto/portfolioService";
-import { clearChartCache } from "./utilityOperations";
+import { clearChartCache } from ".";
+
+// Explicitly defining the DUST_THRESHOLD to be consistent across all files
+const DUST_THRESHOLD = 0.00001;
 
 export const useSellOperations = (
   assets: Asset[],
@@ -10,88 +12,122 @@ export const useSellOperations = (
   transactions: Transaction[],
   setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>
 ) => {
-  // Sell an asset from the user's wallet
+  // Enhanced sell asset function with explicit asset removal when balance becomes zero
   const sellAsset = (symbol: string, amount: number, price: number): boolean => {
-    console.log(`Selling ${amount} ${symbol} at price $${price}`);
-    
     try {
-      // Find if asset exists in portfolio
-      const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
-      
-      // Asset doesn't exist in portfolio
+      if (!symbol || amount <= 0 || price <= 0) {
+        console.error("Invalid sell parameters:", { symbol, amount, price });
+        return false;
+      }
+
+      console.log(`Selling ${amount} ${symbol} at price ${price}`);
+
+      // Find the asset in the portfolio
+      const assetIndex = assets.findIndex(
+        (a) => a.symbol.toUpperCase() === symbol.toUpperCase()
+      );
+
       if (assetIndex === -1) {
-        console.error(`Cannot sell ${symbol} - asset not found in portfolio`);
+        console.error(`Asset ${symbol} not found in portfolio`);
         return false;
       }
-      
-      // User doesn't have enough of the asset
+
+      // Check if there's enough balance
       if (assets[assetIndex].amount < amount) {
-        console.error(`Cannot sell ${amount} ${symbol} - insufficient balance (${assets[assetIndex].amount})`);
+        console.error(
+          `Insufficient balance: Has ${assets[assetIndex].amount} ${symbol}, trying to sell ${amount}`
+        );
         return false;
       }
-      
-      // Calculate the sale value in USDT
-      const saleValue = amount * price;
-      
-      // Create a new assets array to update
-      const newAssets = [...assets];
-      
-      // Reduce the amount of the sold asset
-      newAssets[assetIndex] = {
-        ...newAssets[assetIndex],
-        amount: newAssets[assetIndex].amount - amount,
-        value: newAssets[assetIndex].value - saleValue
+
+      // Calculate USDT equivalent
+      const usdtAmount = amount * price;
+      console.log(`Equivalent in USDT: ${usdtAmount}`);
+
+      // Find USDT in portfolio or create it
+      const usdtIndex = assets.findIndex(
+        (a) => a.symbol.toUpperCase() === "USDT"
+      );
+
+      // Create a new transaction for history
+      const newTransaction: Transaction = {
+        id: `sell-${symbol}-${Date.now()}`,
+        type: "SELL",
+        crypto: symbol,
+        amount: amount,
+        price: price,
+        timestamp: new Date(),
+        value: usdtAmount,
       };
+
+      // Update assets array with new balances
+      const updatedAssets = [...assets];
+
+      // Subtract from source asset
+      const newAmount = updatedAssets[assetIndex].amount - amount;
       
-      // Find USDT in the assets
-      const usdtIndex = newAssets.findIndex(a => a.symbol.toLowerCase() === "usdt");
-      
+      // Check if we need to remove the asset or just update it
+      if (newAmount <= DUST_THRESHOLD) {
+        // Asset amount is zero or dust - remove it completely
+        console.log(`Removing ${symbol} from portfolio (balance ≈ 0)`);
+        // Remove the asset from the array
+        updatedAssets.splice(assetIndex, 1);
+      } else {
+        // Just update the amount
+        updatedAssets[assetIndex] = {
+          ...updatedAssets[assetIndex],
+          amount: newAmount
+        };
+      }
+
+      // Add to USDT balance
       if (usdtIndex >= 0) {
-        // Add the sale value to USDT balance
-        newAssets[usdtIndex] = {
-          ...newAssets[usdtIndex],
-          amount: newAssets[usdtIndex].amount + saleValue,
-          value: newAssets[usdtIndex].value + saleValue
+        updatedAssets[usdtIndex] = {
+          ...updatedAssets[usdtIndex],
+          amount: updatedAssets[usdtIndex].amount + usdtAmount,
+          value: updatedAssets[usdtIndex].value + usdtAmount,
         };
       } else {
-        // If USDT doesn't exist, add it
-        newAssets.push({
+        // Create USDT entry if it doesn't exist
+        updatedAssets.push({
           symbol: "USDT",
           name: "Tether",
-          amount: saleValue,
-          value: saleValue
+          amount: usdtAmount,
+          value: usdtAmount,
         });
       }
-      
-      console.log("Updated assets after sell:", newAssets);
-      setAssets(newAssets);
-      
-      // Add transaction to history
-      const newTransaction: Transaction = {
-        type: 'sell',
-        symbol,
-        amount,
-        price,
-        timestamp: new Date()
-      };
-      
-      const updatedTransactions = [newTransaction, ...transactions];
-      setTransactions(updatedTransactions);
-      
-      // Ensure we save transactions immediately
-      saveTransactions(updatedTransactions);
-      
-      // Clear chart cache to force refresh
-      clearChartCache();
-      
+
+      // Update state
+      setAssets(updatedAssets);
+      setTransactions([...transactions, newTransaction]);
+
+      // Clear chart cache after sell operation
+      clearChartCache()
+        .then(() => {
+          console.log("Chart cache cleared after sell operation");
+        })
+        .catch((error) => {
+          console.error("Failed to clear chart cache:", error);
+        });
+
+      // Dispatch custom event for other components to react
+      const event = new CustomEvent("portfolio-updated", {
+        detail: {
+          source: "sell-operation",
+          symbol,
+          amount,
+          usdtAmount,
+          timestamp: Date.now(),
+        },
+      });
+      window.dispatchEvent(event);
+
       return true;
     } catch (error) {
-      console.error("Error during sell operation:", error);
+      console.error("Error in sellAsset:", error);
       return false;
     }
   };
-  
-  return {
-    sellAsset
-  };
+
+  return { sellAsset };
 };

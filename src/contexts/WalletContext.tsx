@@ -56,7 +56,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Filter out zero balance assets before saving
   useEffect(() => {
     if (initialized) {
-      // Only save assets with non-zero balances
+      // Only save assets with non-zero balances that exceed dust threshold
       const filteredAssets = assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD);
       console.log("Saving filtered assets to localStorage:", filteredAssets);
       saveAssets(filteredAssets);
@@ -112,7 +112,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     
     // Add a portfolio update event listener
     const handlePortfolioUpdated = () => {
-      console.log("Portfolio update event received");
+      console.log("Portfolio update event received in WalletContext");
     };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
@@ -126,9 +126,19 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const handleExternalPortfolioUpdate = (event: Event) => {
       if (event instanceof CustomEvent && event.type === 'portfolio-updated') {
-        // Force update of portfolio
+        // Force update of portfolio with dust asset cleanup
         const filteredAssets = assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD);
-        assetOps.setAssets([...filteredAssets]);
+        
+        // Only update if there's a difference
+        if (JSON.stringify(filteredAssets) !== JSON.stringify(assetOps.assets)) {
+          console.log("WalletContext: Updating assets after portfolio update event");
+          assetOps.setAssets([...filteredAssets]);
+        }
+        
+        // If this was a swap operation, log detailed info
+        if (event instanceof CustomEvent && event.detail?.source === 'swap-operation') {
+          console.log("WalletContext: Processing swap operation:", event.detail);
+        }
       }
     };
     

@@ -53,7 +53,7 @@ export const QuickTrade = () => {
     setIsConfirmDialogOpen(false);
   };
 
-  // Function that will be executed when trade is completed successfully
+  // Enhanced function for after trade completion with more aggressive refresh
   const handleTradeComplete = () => {
     setIsConfirmDialogOpen(false);
     
@@ -63,13 +63,22 @@ export const QuickTrade = () => {
     // Force refresh of the BuySellPanel or SwapPanel components
     setRefreshKey(prev => prev + 1);
     
-    // Emit event to tell other components to refresh
+    // Create a detailed event based on the trade type
+    const tradeType = tradeDetails?.type || 'UNKNOWN';
     const refreshEvent = new CustomEvent('portfolio-updated', { 
-      detail: { timestamp: Date.now() } 
+      detail: { 
+        timestamp: Date.now(),
+        source: `${tradeType.toLowerCase()}-complete`,
+        fromCrypto: tradeDetails?.fromCrypto,
+        toCrypto: tradeDetails?.toCrypto,
+        tradeDetails: tradeDetails
+      } 
     });
     window.dispatchEvent(refreshEvent);
     
-    // Add a small delay to make sure UI updates
+    console.log(`${tradeType} operation completed, portfolio update dispatched`);
+    
+    // Add multiple refresh stages with delays to ensure UI updates
     setTimeout(() => {
       // Reset trade details
       setTradeDetails(null);
@@ -77,11 +86,20 @@ export const QuickTrade = () => {
       // Force another refresh of components after a brief delay
       setRefreshKey(prev => prev + 1);
       
-      // Dispatch another portfolio update event after a delay
+      // Dispatch another portfolio update event after initial delay
       const delayedRefreshEvent = new CustomEvent('portfolio-updated', { 
         detail: { timestamp: Date.now(), source: 'delayed-refresh' } 
       });
       window.dispatchEvent(delayedRefreshEvent);
+      
+      // Add one more refresh with longer delay for slower components
+      setTimeout(() => {
+        refreshPrices();
+        const finalRefreshEvent = new CustomEvent('portfolio-updated', { 
+          detail: { timestamp: Date.now(), source: 'final-refresh' } 
+        });
+        window.dispatchEvent(finalRefreshEvent);
+      }, 500);
     }, 300);
   };
 

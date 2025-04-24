@@ -111,8 +111,8 @@ export const useTradeActions = () => {
         const targetAmount = usdValue / toCryptoPrice;
         console.log(`Target amount of ${toCrypto}: ${targetAmount}`);
         
-        // FIX: Modified swap implementation to directly handle target asset
-        // First, sell the source asset
+        // FIX: Directly reduce the source asset first to ensure it's properly debited
+        // First, sell the source asset (this explicitly removes it from the balance)
         const sellSuccess = Boolean(sellAsset(fromCrypto, fromAmount, fromCryptoPrice));
         
         if (!sellSuccess) {
@@ -128,6 +128,7 @@ export const useTradeActions = () => {
         
         if (!buySuccess) {
           // If direct purchase fails, try to restore the original asset
+          // This is a rollback mechanism
           addAssetDirectly(fromCrypto, fromCryptoName, fromAmount);
           
           return {
@@ -135,6 +136,21 @@ export const useTradeActions = () => {
             message: `Falha ao adquirir ${toCrypto}`,
           };
         }
+        
+        // Force portfolio update after successful swap
+        const portfolioUpdateEvent = new CustomEvent('portfolio-updated', {
+          detail: { 
+            timestamp: Date.now(),
+            source: 'swap-operation',
+            fromCrypto,
+            toCrypto,
+            fromAmount,
+            toAmount: targetAmount
+          }
+        });
+        
+        // Dispatch the event to notify other components
+        window.dispatchEvent(portfolioUpdateEvent);
         
         success = true;
         console.log(`Swap completed successfully: ${fromAmount} ${fromCrypto} → ${targetAmount} ${toCrypto}`);
