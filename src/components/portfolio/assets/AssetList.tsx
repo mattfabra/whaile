@@ -2,11 +2,11 @@
 import React from "react";
 import { Asset } from "@/types/wallet";
 import { AssetListItem } from "./AssetListItem";
-import { Price } from "@/services/crypto/types";
+import { CryptoPrice } from "@/services/crypto/types";
 
 interface AssetListProps {
   assets: Asset[];
-  prices: Price[];
+  prices: CryptoPrice[];
 }
 
 export const AssetList = ({ assets, prices }: AssetListProps) => {
