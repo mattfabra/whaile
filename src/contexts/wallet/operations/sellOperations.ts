@@ -49,15 +49,14 @@ export const useSellOperations = (
         (a) => a.symbol.toUpperCase() === "USDT"
       );
 
-      // Create a new transaction for history
+      // Create a new transaction for history - Note the lowercase 'sell'
       const newTransaction: Transaction = {
         id: `sell-${symbol}-${Date.now()}`,
-        type: "SELL",
-        crypto: symbol,
+        type: "sell", // Changed from "SELL" to "sell"
+        symbol,
         amount: amount,
         price: price,
         timestamp: new Date(),
-        value: usdtAmount,
       };
 
       // Update assets array with new balances
