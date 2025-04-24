@@ -25,6 +25,17 @@ export const QuickTrade = () => {
   
   // Function to open confirmation dialog with trade details
   const handleConfirmTrade = (details: TradeDetails) => {
+    // Enhanced debugging for swap operations
+    if (details.type === "SWAP") {
+      console.log("SWAP confirmation details:", {
+        from: `${details.fromAmount} ${details.fromCrypto}`,
+        to: `${details.toAmount} ${details.toCrypto}`,
+        price: details.price,
+        fromName: details.fromCryptoName,
+        toName: details.toCryptoName
+      });
+    }
+    
     // Validate again before showing dialog
     const fromAsset = assets.find(a => a.symbol.toUpperCase() === details.fromCrypto.toUpperCase());
     
@@ -32,9 +43,6 @@ export const QuickTrade = () => {
       toast.error(`Saldo insuficiente de ${details.fromCrypto}`);
       return;
     }
-    
-    // Log trade details for debugging
-    console.log("Trade confirmation details:", details);
     
     setTradeDetails(details);
     setIsConfirmDialogOpen(true);
@@ -68,6 +76,12 @@ export const QuickTrade = () => {
       
       // Force another refresh of components after a brief delay
       setRefreshKey(prev => prev + 1);
+      
+      // Dispatch another portfolio update event after a delay
+      const delayedRefreshEvent = new CustomEvent('portfolio-updated', { 
+        detail: { timestamp: Date.now(), source: 'delayed-refresh' } 
+      });
+      window.dispatchEvent(delayedRefreshEvent);
     }, 300);
   };
 

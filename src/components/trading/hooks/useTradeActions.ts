@@ -111,7 +111,7 @@ export const useTradeActions = () => {
         const targetAmount = usdValue / toCryptoPrice;
         console.log(`Target amount of ${toCrypto}: ${targetAmount}`);
         
-        // Direct swap implementation (without intermediate USDT step)
+        // FIX: Modified swap implementation to directly handle target asset
         // First, sell the source asset
         const sellSuccess = Boolean(sellAsset(fromCrypto, fromAmount, fromCryptoPrice));
         
@@ -123,12 +123,12 @@ export const useTradeActions = () => {
         }
         
         // Then buy the target asset with the equivalent value
-        const buySuccess = Boolean(buyAsset(toCrypto, toCryptoName, targetAmount, toCryptoPrice));
+        // IMPORTANT: We directly use addAssetDirectly instead of buyAsset to avoid USDT requirement
+        const buySuccess = Boolean(addAssetDirectly(toCrypto, toCryptoName, targetAmount));
         
         if (!buySuccess) {
-          // If buy failed, we need to refund the sold crypto
-          // Attempt to restore the original position
-          buyAsset(fromCrypto, fromCryptoName, fromAmount, fromCryptoPrice);
+          // If direct purchase fails, try to restore the original asset
+          addAssetDirectly(fromCrypto, fromCryptoName, fromAmount);
           
           return {
             success: false,

@@ -1,4 +1,3 @@
-
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
 import { saveTransactions } from "@/services/crypto/portfolioService";
@@ -10,56 +9,80 @@ export const useBuyOperations = (
   transactions: Transaction[],
   setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>
 ) => {
-  // Add USDT or other asset to wallet directly (for testing)
+  // Add any asset to wallet directly (for swaps and testing)
   const addAssetDirectly = (symbol: string, name: string, amount: number): boolean => {
-    console.log(`Adding ${amount} ${symbol} directly to wallet`);
-    
-    // Find if asset already exists in portfolio
-    const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
-    const newAssets = [...assets];
-    
-    const price = 1; // Assuming 1:1 for USDT
-    const totalValue = amount * price;
-    
-    if (assetIndex >= 0) {
-      // Update existing asset
-      newAssets[assetIndex] = {
-        ...newAssets[assetIndex],
-        amount: newAssets[assetIndex].amount + amount,
-        value: newAssets[assetIndex].value + totalValue
-      };
-    } else {
-      // Add new asset
-      newAssets.push({
-        symbol,
-        name,
-        amount,
-        value: totalValue
-      });
+    if (!symbol || amount <= 0) {
+      console.error(`Invalid asset details: symbol=${symbol}, amount=${amount}`);
+      return false;
     }
     
-    console.log("Updated assets after addAssetDirectly:", newAssets);
-    setAssets(newAssets);
+    console.log(`Adding ${amount} ${symbol} (${name}) directly to wallet`);
     
-    // Add to transaction history with current timestamp for reliability
-    const newTransaction: Transaction = {
-      type: 'buy',
-      symbol,
-      amount,
-      price,
-      timestamp: new Date()
-    };
-    
-    const updatedTransactions = [newTransaction, ...transactions];
-    setTransactions(updatedTransactions);
-    
-    // Ensure we save transactions immediately
-    saveTransactions(updatedTransactions);
-    
-    // Clear chart cache to force refresh
-    clearChartCache();
-    
-    return true; // Return true to indicate success
+    try {
+      // Find if asset already exists in portfolio
+      const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
+      const newAssets = [...assets];
+      
+      // Use the asset's current price if available, or default to 1:1 for USDT
+      const price = symbol.toUpperCase() === "USDT" ? 1 : null;
+      let totalValue = 0;
+      
+      if (price) {
+        // Direct price available (e.g., USDT)
+        totalValue = amount * price;
+      } else {
+        // For other assets, we'll get the value from previous asset if it exists
+        // otherwise we'll set a placeholder value that will be updated later
+        totalValue = assetIndex >= 0 
+          ? (amount / newAssets[assetIndex].amount) * newAssets[assetIndex].value 
+          : amount; // This is a placeholder, will be updated by portfolio value calculator
+      }
+      
+      if (assetIndex >= 0) {
+        // Update existing asset
+        newAssets[assetIndex] = {
+          ...newAssets[assetIndex],
+          amount: newAssets[assetIndex].amount + amount,
+          value: newAssets[assetIndex].value + totalValue
+        };
+        console.log(`Updated existing ${symbol}: new amount=${newAssets[assetIndex].amount}, value=${newAssets[assetIndex].value}`);
+      } else {
+        // Add new asset
+        newAssets.push({
+          symbol,
+          name: name || symbol, // Use name if provided, otherwise use symbol
+          amount,
+          value: totalValue
+        });
+        console.log(`Added new asset ${symbol}: amount=${amount}, value=${totalValue}`);
+      }
+      
+      console.log("Updated assets after addAssetDirectly:", newAssets);
+      setAssets(newAssets);
+      
+      // Add to transaction history with current timestamp for reliability
+      const newTransaction: Transaction = {
+        type: 'buy',
+        symbol,
+        amount,
+        price: price || 1, // Use 1 as placeholder if no price available
+        timestamp: new Date()
+      };
+      
+      const updatedTransactions = [newTransaction, ...transactions];
+      setTransactions(updatedTransactions);
+      
+      // Ensure we save transactions immediately
+      saveTransactions(updatedTransactions);
+      
+      // Clear chart cache to force refresh
+      clearChartCache();
+      
+      return true; // Return true to indicate success
+    } catch (error) {
+      console.error("Error in addAssetDirectly:", error);
+      return false;
+    }
   };
   
   // Buy an asset using USDT

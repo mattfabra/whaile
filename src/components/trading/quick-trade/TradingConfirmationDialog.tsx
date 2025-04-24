@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -65,6 +64,10 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     try {
       console.log("Executing trade with details:", tradeDetails);
       
+      if (tradeDetails.type === "SWAP") {
+        console.log(`SWAP confirmation - From: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} To: ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
+      }
+      
       const result = await executeTrade(tradeDetails);
       console.log("Trade execution result:", result);
       
@@ -73,12 +76,6 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         
         // Important: Call onTradeComplete to refresh the UI and update all components
         onTradeComplete();
-        
-        // Dispatch an event to other components to refresh their data
-        const refreshEvent = new CustomEvent('portfolio-updated', { 
-          detail: { timestamp: Date.now() } 
-        });
-        window.dispatchEvent(refreshEvent);
         
         // Close dialog on success
         onClose();
