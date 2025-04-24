@@ -26,6 +26,8 @@ export const useTradeActions = () => {
         price 
       } = tradeDetails;
       
+      console.log(`Executing ${type} trade:`, tradeDetails);
+      
       // Validate if the user has enough balance
       const fromAsset = assets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
       
@@ -60,6 +62,13 @@ export const useTradeActions = () => {
         
         // Call buyAsset and store the result
         success = Boolean(buyAsset(toCrypto, toCryptoName, toAmount, price));
+        
+        if (!success) {
+          return {
+            success: false,
+            message: `Falha ao comprar ${toCrypto}`,
+          };
+        }
       } 
       else if (type === "SELL") {
         // SELL - pay in the source crypto, receive USDT
@@ -72,45 +81,63 @@ export const useTradeActions = () => {
         
         // Call sellAsset and store the result
         success = Boolean(sellAsset(fromCrypto, fromAmount, price));
-      } 
-      else if (type === "SWAP") {
-        // SWAP - first sell the source crypto for its equivalent in USDT
-        const fromPrice = prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase())?.price || 0;
         
-        if (fromPrice <= 0) {
+        if (!success) {
           return {
             success: false,
-            message: `Não foi possível obter o preço de ${fromCrypto}`,
+            message: `Falha ao vender ${fromCrypto}`,
+          };
+        }
+      } 
+      else if (type === "SWAP") {
+        console.log(`SWAP operation: ${fromAmount} ${fromCrypto} → ${toAmount} ${toCrypto}`);
+        
+        // Get current prices for both assets
+        const fromCryptoPrice = prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase())?.price || 0;
+        const toCryptoPrice = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase())?.price || 0;
+        
+        if (fromCryptoPrice <= 0 || toCryptoPrice <= 0) {
+          return {
+            success: false,
+            message: `Não foi possível obter os preços atualizados para ${fromCrypto} ou ${toCrypto}`,
           };
         }
         
-        // Convert from asset to USDT with explicit boolean conversion
-        const sellSuccess = Boolean(sellAsset(fromCrypto, fromAmount, fromPrice));
+        // Calculate USD equivalent value
+        const usdValue = fromAmount * fromCryptoPrice;
+        console.log(`Value in USD: ${usdValue}`);
+        
+        // Calculate amount of target crypto to receive
+        const targetAmount = usdValue / toCryptoPrice;
+        console.log(`Target amount of ${toCrypto}: ${targetAmount}`);
+        
+        // Direct swap implementation (without intermediate USDT step)
+        // First, sell the source asset
+        const sellSuccess = Boolean(sellAsset(fromCrypto, fromAmount, fromCryptoPrice));
         
         if (!sellSuccess) {
           return {
             success: false,
-            message: `Falha ao converter ${fromCrypto} para USDT`,
+            message: `Falha ao converter ${fromCrypto}`,
           };
         }
         
-        // Then use the USDT to buy the target asset
-        const toPrice = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase())?.price || 0;
+        // Then buy the target asset with the equivalent value
+        const buySuccess = Boolean(buyAsset(toCrypto, toCryptoName, targetAmount, toCryptoPrice));
         
-        if (toPrice <= 0) {
+        if (!buySuccess) {
+          // If buy failed, we need to refund the sold crypto
+          // Attempt to restore the original position
+          buyAsset(fromCrypto, fromCryptoName, fromAmount, fromCryptoPrice);
+          
           return {
             success: false,
-            message: `Não foi possível obter o preço de ${toCrypto}`,
+            message: `Falha ao adquirir ${toCrypto}`,
           };
         }
         
-        // Calculate how much of the target asset to buy
-        // We use the original value in USDT to maintain accuracy
-        const usdtValue = fromAmount * fromPrice;
-        const amountToBuy = usdtValue / toPrice;
-        
-        // Buy the target asset with the USDT with explicit boolean conversion
-        success = Boolean(buyAsset(toCrypto, toCryptoName, amountToBuy, toPrice));
+        success = true;
+        console.log(`Swap completed successfully: ${fromAmount} ${fromCrypto} → ${targetAmount} ${toCrypto}`);
       }
       
       if (success) {

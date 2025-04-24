@@ -1,8 +1,9 @@
+
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { TradeDetails } from "../types";
-import { CircleDollarSign } from "lucide-react";
+import { CircleDollarSign, Loader2 } from "lucide-react";
 import { useTradeActions } from "../hooks/useTradeActions";
 import { formatCurrency } from "../utils/formatters";
 import { toast } from "sonner";
@@ -65,6 +66,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       console.log("Executing trade with details:", tradeDetails);
       
       const result = await executeTrade(tradeDetails);
+      console.log("Trade execution result:", result);
       
       if (result.success) {
         toast.success(result.message || "Operação realizada com sucesso");
@@ -77,6 +79,9 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           detail: { timestamp: Date.now() } 
         });
         window.dispatchEvent(refreshEvent);
+        
+        // Close dialog on success
+        onClose();
       } else {
         toast.error(result.message || "Falha ao executar a operação");
         // We keep the dialog open on errors so the user can see what went wrong
@@ -86,11 +91,6 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       toast.error("Erro ao executar a transação");
     } finally {
       setIsExecuting(false);
-      
-      // Only close the dialog if there wasn't an error
-      if (!isExecuting) {
-        onClose();
-      }
     }
   };
 
@@ -144,7 +144,12 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
             disabled={isExecuting}
             className="flex-1"
           >
-            {isExecuting ? "Processando..." : getTradeActionLabel()}
+            {isExecuting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Processando...
+              </>
+            ) : getTradeActionLabel()}
           </Button>
         </DialogFooter>
       </DialogContent>

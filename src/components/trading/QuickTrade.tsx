@@ -1,5 +1,5 @@
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BuySellPanel } from "./quick-trade/BuySellPanel";
@@ -18,10 +18,10 @@ export const QuickTrade = () => {
   const { prices, refreshPrices } = useCryptoPrices();
   const { assets } = useWallet();
   
-  // Refresh prices on initial load
+  // Refresh prices on initial load and tab change
   useEffect(() => {
     refreshPrices();
-  }, [refreshPrices]);
+  }, [refreshPrices, activeTab]);
   
   // Function to open confirmation dialog with trade details
   const handleConfirmTrade = (details: TradeDetails) => {
@@ -32,6 +32,9 @@ export const QuickTrade = () => {
       toast.error(`Saldo insuficiente de ${details.fromCrypto}`);
       return;
     }
+    
+    // Log trade details for debugging
+    console.log("Trade confirmation details:", details);
     
     setTradeDetails(details);
     setIsConfirmDialogOpen(true);
@@ -62,7 +65,10 @@ export const QuickTrade = () => {
     setTimeout(() => {
       // Reset trade details
       setTradeDetails(null);
-    }, 100);
+      
+      // Force another refresh of components after a brief delay
+      setRefreshKey(prev => prev + 1);
+    }, 300);
   };
 
   return (

@@ -11,7 +11,7 @@ export const useBuyOperations = (
   setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>
 ) => {
   // Add USDT or other asset to wallet directly (for testing)
-  const addAssetDirectly = (symbol: string, name: string, amount: number) => {
+  const addAssetDirectly = (symbol: string, name: string, amount: number): boolean => {
     console.log(`Adding ${amount} ${symbol} directly to wallet`);
     
     // Find if asset already exists in portfolio

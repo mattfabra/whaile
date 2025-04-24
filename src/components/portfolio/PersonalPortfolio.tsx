@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -50,16 +49,13 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  // Use a higher threshold to properly filter out dust assets
   const DUST_THRESHOLD = 0.00001;
   
-  // Memoize the filtered assets to prevent unnecessary re-renders
   const positiveBalanceAssets = useMemo(() => 
     assets.filter(asset => asset.amount > DUST_THRESHOLD),
-    [assets]
+    [assets, refreshTrigger]
   );
 
-  // Clean up dust assets
   useEffect(() => {
     const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
     if (dustAssets.length > 0) {
@@ -69,18 +65,20 @@ export const PersonalPortfolio: React.FC = () => {
     }
   }, [assets, setAssets, refreshTrigger]);
 
-  // Force re-render on portfolio update event
   useEffect(() => {
-    const handlePortfolioUpdated = () => {
+    const handlePortfolioUpdated = (event: Event) => {
       console.log("Portfolio update received in PersonalPortfolio");
-      // Force refresh prices
+      
       refreshPrices();
-      // Force re-render of component
+      
       setForceRender(prev => prev + 1);
-      // Update refresh trigger after a small delay
+      
+      setRefreshTrigger(prev => prev + 1);
+      
       setTimeout(() => {
         setRefreshTrigger(prev => prev + 1);
-      }, 100);
+        console.log("Delayed portfolio refresh triggered");
+      }, 500);
     };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
@@ -90,7 +88,6 @@ export const PersonalPortfolio: React.FC = () => {
     };
   }, [refreshPrices]);
 
-  // Load user eco data
   useEffect(() => {
     const simulatedDelay = setTimeout(() => {
       const savedData = localStorage.getItem('whAileUserData');
@@ -112,22 +109,17 @@ export const PersonalPortfolio: React.FC = () => {
     return () => clearTimeout(simulatedDelay);
   }, []);
 
-  // Handle manual portfolio refresh
   const handleRefreshPortfolio = () => {
     console.log("Manually refreshing portfolio display");
     
-    // Clear cached chart data to force recalculation
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');
     
-    // Refresh crypto prices
     refreshPrices();
     
-    // Update refresh trigger to force component update
     setRefreshTrigger(prev => prev + 1);
     
-    // Clean up dust assets on refresh
     const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
     if (cleanedAssets.length !== assets.length) {
       console.log("Filtered out dust assets:", 
@@ -135,14 +127,12 @@ export const PersonalPortfolio: React.FC = () => {
       setAssets(cleanedAssets);
     }
     
-    // Dispatch event for other components to update
     const refreshEvent = new CustomEvent('portfolio-updated', { 
       detail: { timestamp: Date.now() } 
     });
     window.dispatchEvent(refreshEvent);
   };
 
-  // Debug output to console
   useEffect(() => {
     console.log("Current portfolio assets:", positiveBalanceAssets);
   }, [positiveBalanceAssets, forceRender]);
