@@ -40,6 +40,7 @@ export const PersonalPortfolio: React.FC = () => {
   const { assets, setAssets } = useWallet();
   const { prices, refreshPrices } = useCryptoPrices();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [forceRender, setForceRender] = useState(0);
   const [userImpact, setUserImpact] = useState({
     co2Neutralized: 1.2, // kg
     treesContribution: 0.05,
@@ -67,6 +68,27 @@ export const PersonalPortfolio: React.FC = () => {
       setAssets(cleanedAssets);
     }
   }, [assets, setAssets, refreshTrigger]);
+
+  // Force re-render on portfolio update event
+  useEffect(() => {
+    const handlePortfolioUpdated = () => {
+      console.log("Portfolio update received in PersonalPortfolio");
+      // Force refresh prices
+      refreshPrices();
+      // Force re-render of component
+      setForceRender(prev => prev + 1);
+      // Update refresh trigger after a small delay
+      setTimeout(() => {
+        setRefreshTrigger(prev => prev + 1);
+      }, 100);
+    };
+    
+    window.addEventListener('portfolio-updated', handlePortfolioUpdated);
+    
+    return () => {
+      window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+    };
+  }, [refreshPrices]);
 
   // Load user eco data
   useEffect(() => {
@@ -120,6 +142,11 @@ export const PersonalPortfolio: React.FC = () => {
     window.dispatchEvent(refreshEvent);
   };
 
+  // Debug output to console
+  useEffect(() => {
+    console.log("Current portfolio assets:", positiveBalanceAssets);
+  }, [positiveBalanceAssets, forceRender]);
+
   return (
     <Card className="bg-card shadow-md border-green-800/20">
       <CardHeader className="pb-2">
@@ -158,7 +185,7 @@ export const PersonalPortfolio: React.FC = () => {
 
               return (
                 <div 
-                  key={index} 
+                  key={`${asset.symbol}-${index}-${forceRender}`} 
                   className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-border hover:bg-accent/5 transition-colors"
                   data-crypto-symbol={asset.symbol}
                   data-crypto-amount={asset.amount}

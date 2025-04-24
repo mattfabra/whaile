@@ -1,5 +1,5 @@
 
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useAssetOperations } from "./wallet/useAssetOperations";
 import { useStakingOperations } from "./wallet/useStakingOperations";
 import { useLendingOperations } from "./wallet/useLendingOperations";
@@ -26,7 +26,10 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Use a higher threshold to properly filter out dust assets
   const DUST_THRESHOLD = 0.00001;
   
-  // Load persisted assets and balance from localStorage (we'll reset these later)
+  // Track whether we've initialized the wallet
+  const [initialized, setInitialized] = useState(false);
+  
+  // Load persisted assets and balance from localStorage
   const storedAssets = loadAssets();
   const storedBalance = loadBalance();
   const storedLendingPositions = loadLendingPositions();
@@ -52,14 +55,19 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Save assets and balance to localStorage whenever they change
   // Filter out zero balance assets before saving
   useEffect(() => {
-    // Only save assets with non-zero balances
-    const filteredAssets = assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD);
-    saveAssets(filteredAssets);
-  }, [assetOps.assets]);
+    if (initialized) {
+      // Only save assets with non-zero balances
+      const filteredAssets = assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD);
+      console.log("Saving filtered assets to localStorage:", filteredAssets);
+      saveAssets(filteredAssets);
+    }
+  }, [assetOps.assets, initialized]);
   
   useEffect(() => {
-    saveBalance(assetOps.balance);
-  }, [assetOps.balance]);
+    if (initialized) {
+      saveBalance(assetOps.balance);
+    }
+  }, [assetOps.balance, initialized]);
   
   // Save lending and borrowing positions to localStorage whenever they change
   useEffect(() => {
@@ -94,29 +102,42 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       assetOps.addAssetDirectly("USDT", "Tether", 10000);
       
       console.log("Wallet reset complete - only 10,000 USDT remaining");
+      
+      // Mark as initialized
+      setInitialized(true);
     };
 
     // Execute reset once on component mount
     resetWalletToInitialState();
     
-    // Re-apply the reset if somehow other assets get added
-    const checkInterval = setInterval(() => {
-      const currentAssets = assetOps.assets;
-      const hasOnlyUsdt = 
-        currentAssets.length === 1 && 
-        currentAssets[0].symbol.toUpperCase() === "USDT" && 
-        Math.abs(currentAssets[0].amount - 10000) < 0.01;
-      
-      // If we have more than one asset, or the USDT amount is not 10,000
-      // something went wrong, so reset again
-      if (!hasOnlyUsdt && window.location.pathname === "/") {
-        console.log("Assets got changed unexpectedly, resetting wallet again");
-        resetWalletToInitialState();
-      }
-    }, 5000);
+    // Add a portfolio update event listener
+    const handlePortfolioUpdated = () => {
+      console.log("Portfolio update event received");
+    };
     
-    return () => clearInterval(checkInterval);
+    window.addEventListener('portfolio-updated', handlePortfolioUpdated);
+    
+    return () => {
+      window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+    };
   }, []);
+  
+  // Register a listener to handle portfolio-updated events
+  useEffect(() => {
+    const handleExternalPortfolioUpdate = (event: Event) => {
+      if (event instanceof CustomEvent && event.type === 'portfolio-updated') {
+        // Force update of portfolio
+        const filteredAssets = assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD);
+        assetOps.setAssets([...filteredAssets]);
+      }
+    };
+    
+    window.addEventListener('portfolio-updated', handleExternalPortfolioUpdate);
+    
+    return () => {
+      window.removeEventListener('portfolio-updated', handleExternalPortfolioUpdate);
+    };
+  }, [assetOps.assets, assetOps.setAssets]);
   
   const value: WalletContextType = {
     balance: assetOps.balance,

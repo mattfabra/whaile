@@ -1,154 +1,150 @@
-
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { TradeDetails } from "../types";
+import { CircleDollarSign } from "lucide-react";
 import { useTradeActions } from "../hooks/useTradeActions";
-import { Loader2 } from "lucide-react";
 import { formatCurrency } from "../utils/formatters";
 import { toast } from "sonner";
 
-interface ConfirmationDialogProps {
+interface TradingConfirmationDialogProps {
   open: boolean;
   onClose: () => void;
   tradeDetails: TradeDetails;
   onTradeComplete: () => void;
 }
 
-export const TradingConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
+export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps> = ({
   open,
   onClose,
   tradeDetails,
-  onTradeComplete
+  onTradeComplete,
 }) => {
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [isExecuting, setIsExecuting] = useState(false);
   const { executeTrade } = useTradeActions();
+
+  // Format for display
+  const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
+  const formattedToAmount = formatCurrency(tradeDetails.toAmount, 8);
+  const formattedPrice = formatCurrency(tradeDetails.price, 6);
+  const formattedFee = formatCurrency(tradeDetails.fee || 0, 4);
   
-  // Get the correct type text
-  const getTypeText = () => {
+  // Define labels based on trade type
+  const getTradeActionLabel = () => {
     switch (tradeDetails.type) {
-      case "BUY": return "COMPRA";
-      case "SELL": return "VENDA";
-      case "SWAP": return "SWAP";
-      default: return "";
+      case "BUY": return "Comprar";
+      case "SELL": return "Vender";
+      case "SWAP": return "Trocar";
+      default: return "Executar";
     }
   };
-  
-  // Format decimal precision based on currency type
-  const getDecimalPrecision = (symbol: string) => {
-    return ["USDT", "USDC", "DAI", "BUSD"].includes(symbol.toUpperCase()) ? 2 : 8;
+
+  const getPaymentLabel = () => {
+    switch (tradeDetails.type) {
+      case "BUY": return "Pagando";
+      case "SELL": return "Vendendo";
+      case "SWAP": return "Enviando";
+      default: return "Enviando";
+    }
   };
-  
-  // Handle confirm button click
+
+  const getReceiveLabel = () => {
+    switch (tradeDetails.type) {
+      case "BUY": return "Recebendo";
+      case "SELL": return "Recebendo";
+      case "SWAP": return "Recebendo";
+      default: return "Recebendo";
+    }
+  };
+
+  // Handle confirm action
   const handleConfirm = async () => {
-    setIsProcessing(true);
-    setError(null);
+    setIsExecuting(true);
     
     try {
+      console.log("Executing trade with details:", tradeDetails);
+      
       const result = await executeTrade(tradeDetails);
       
       if (result.success) {
-        toast.success("Operação realizada com sucesso!");
+        toast.success(result.message || "Operação realizada com sucesso");
+        
+        // Important: Call onTradeComplete to refresh the UI and update all components
         onTradeComplete();
+        
+        // Dispatch an event to other components to refresh their data
+        const refreshEvent = new CustomEvent('portfolio-updated', { 
+          detail: { timestamp: Date.now() } 
+        });
+        window.dispatchEvent(refreshEvent);
       } else {
-        setError(result.message || "Ocorreu um erro ao processar a transação");
-        toast.error(result.message || "Falha na operação");
-        setIsProcessing(false);
+        toast.error(result.message || "Falha ao executar a operação");
+        // We keep the dialog open on errors so the user can see what went wrong
       }
-    } catch (err) {
-      console.error("Trade execution error:", err);
-      setError("Erro ao executar a transação");
+    } catch (error) {
+      console.error("Error executing trade:", error);
       toast.error("Erro ao executar a transação");
-      setIsProcessing(false);
+    } finally {
+      setIsExecuting(false);
+      
+      // Only close the dialog if there wasn't an error
+      if (!isExecuting) {
+        onClose();
+      }
     }
   };
-  
+
+  // Render the confirmation dialog
   return (
-    <Dialog open={open} onOpenChange={(open) => !isProcessing && !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Confirmar Operação</DialogTitle>
-          <DialogDescription>
-            {getTypeText()}
-          </DialogDescription>
+          <DialogTitle className="text-center text-xl flex items-center justify-center gap-2">
+            <CircleDollarSign className="h-5 w-5" />
+            Confirmar {getTradeActionLabel()}
+          </DialogTitle>
         </DialogHeader>
         
-        <div className="space-y-3 py-3">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Você está pagando:</span>
-            <span className="font-medium">
-              {formatCurrency(tradeDetails.fromAmount, getDecimalPrecision(tradeDetails.fromCrypto))} {tradeDetails.fromCrypto}
-            </span>
+        <div className="py-4 space-y-4">
+          <div className="bg-accent/30 p-4 rounded-md space-y-2">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{getPaymentLabel()}</span>
+              <span className="font-medium">{formattedFromAmount} {tradeDetails.fromCrypto}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{getReceiveLabel()}</span>
+              <span className="font-medium">{formattedToAmount} {tradeDetails.toCrypto}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Taxa de câmbio</span>
+              <span className="font-medium">
+                1 {tradeDetails.toCrypto} = {formattedPrice} {tradeDetails.fromCrypto}
+              </span>
+            </div>
+            {tradeDetails.fee > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Taxa</span>
+                <span className="font-medium">{formattedFee} {tradeDetails.fromCrypto}</span>
+              </div>
+            )}
           </div>
-          
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Você irá receber:</span>
-            <span className="font-medium">
-              {formatCurrency(tradeDetails.toAmount, getDecimalPrecision(tradeDetails.toCrypto))} {tradeDetails.toCrypto}
-            </span>
-          </div>
-          
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Preço por unidade:</span>
-            <span>
-              {tradeDetails.type === "SWAP" 
-                ? `${formatCurrency(tradeDetails.price, 6)} ${tradeDetails.fromCrypto}/${tradeDetails.toCrypto}`
-                : `${formatCurrency(tradeDetails.price, 2)} USDT/${tradeDetails.type === "BUY" ? tradeDetails.toCrypto : tradeDetails.fromCrypto}`
-              }
-            </span>
-          </div>
-          
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Saldo disponível:</span>
-            <span>
-              {formatCurrency(tradeDetails.availableBalance, getDecimalPrecision(tradeDetails.fromCrypto))} {tradeDetails.fromCrypto}
-            </span>
-          </div>
-          
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Taxa:</span>
-            <span>
-              {formatCurrency(tradeDetails.fee, getDecimalPrecision(tradeDetails.fromCrypto))} {tradeDetails.fromCrypto}
-            </span>
-          </div>
-          
-          <div className="w-full border-t border-border my-2"></div>
         </div>
         
-        {error && (
-          <div className="text-destructive text-sm mb-2">
-            {error}
-          </div>
-        )}
-        
-        <DialogFooter className="flex gap-2 sm:gap-0">
+        <DialogFooter>
           <Button
             variant="outline"
             onClick={onClose}
-            disabled={isProcessing}
+            disabled={isExecuting}
+            className="flex-1"
           >
             Cancelar
           </Button>
-          <Button 
+          <Button
             onClick={handleConfirm}
-            disabled={isProcessing}
+            disabled={isExecuting}
+            className="flex-1"
           >
-            {isProcessing ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Processando...
-              </>
-            ) : (
-              "Confirmar"
-            )}
+            {isExecuting ? "Processando..." : getTradeActionLabel()}
           </Button>
         </DialogFooter>
       </DialogContent>

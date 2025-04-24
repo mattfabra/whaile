@@ -14,6 +14,7 @@ export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"buy-sell" | "swap">("buy-sell");
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0); // Add this to force refresh of child components
   const { prices, refreshPrices } = useCryptoPrices();
   const { assets } = useWallet();
   
@@ -48,6 +49,9 @@ export const QuickTrade = () => {
     // Refresh crypto prices to reflect changes
     refreshPrices();
     
+    // Force refresh of the BuySellPanel or SwapPanel components
+    setRefreshKey(prev => prev + 1);
+    
     // Emit event to tell other components to refresh
     const refreshEvent = new CustomEvent('portfolio-updated', { 
       detail: { timestamp: Date.now() } 
@@ -58,7 +62,7 @@ export const QuickTrade = () => {
     setTimeout(() => {
       // Reset trade details
       setTradeDetails(null);
-    }, 300);
+    }, 100);
   };
 
   return (
@@ -79,11 +83,11 @@ export const QuickTrade = () => {
           </TabsList>
           
           <TabsContent value="buy-sell" className="space-y-4">
-            <BuySellPanel onConfirm={handleConfirmTrade} />
+            <BuySellPanel key={`buy-sell-${refreshKey}`} onConfirm={handleConfirmTrade} />
           </TabsContent>
           
           <TabsContent value="swap" className="space-y-4">
-            <SwapPanel onConfirm={handleConfirmTrade} />
+            <SwapPanel key={`swap-${refreshKey}`} onConfirm={handleConfirmTrade} />
           </TabsContent>
         </Tabs>
       </CardContent>

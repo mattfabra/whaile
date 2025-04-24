@@ -58,6 +58,8 @@ export const useBuyOperations = (
     
     // Clear chart cache to force refresh
     clearChartCache();
+    
+    return true; // Return true to indicate success
   };
   
   // Buy an asset using USDT
