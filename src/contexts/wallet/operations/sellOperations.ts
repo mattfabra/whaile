@@ -51,7 +51,6 @@ export const useSellOperations = (
 
       // Create a new transaction for history - Note the lowercase 'sell'
       const newTransaction: Transaction = {
-        id: `sell-${symbol}-${Date.now()}`,
         type: "sell", // Changed from "SELL" to "sell"
         symbol,
         amount: amount,
