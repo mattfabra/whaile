@@ -1,39 +1,14 @@
-import React, { useState, useEffect, useMemo } from "react";
+
+import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Leaf, Award, TrendingUp, TrendingDown, RefreshCw } from "lucide-react";
+import { Leaf, RefreshCw } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
+import { AssetList } from "./assets/AssetList";
 
-const formatBrazilianCurrency = (value: number): string => {
-  return value.toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).replace('R$', '$');
-};
-
-const formatCryptoAmount = (amount: number, symbol: string): string => {
-  if (amount === 0) return "0";
-  
-  const isFiat = ['USD', 'EUR', 'GBP', 'JPY', 'USDT', 'USDC', 'DAI'].includes(symbol.toUpperCase());
-  
-  if (isFiat) {
-    return amount.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-  } else {
-    const formattedAmount = amount.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 8
-    });
-    
-    return formattedAmount;
-  }
-};
+const DUST_THRESHOLD = 0.00001;
 
 export const PersonalPortfolio: React.FC = () => {
   const { assets, setAssets } = useWallet();
@@ -41,17 +16,15 @@ export const PersonalPortfolio: React.FC = () => {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [forceRender, setForceRender] = useState(0);
   const [userImpact, setUserImpact] = useState({
-    co2Neutralized: 1.2, // kg
+    co2Neutralized: 1.2,
     treesContribution: 0.05,
-    energyContribution: 3.5, // kWh
+    energyContribution: 3.5,
     hasEcoMode: false,
     rank: 246,
     totalUsers: 1240
   });
-
-  const DUST_THRESHOLD = 0.00001;
   
-  const positiveBalanceAssets = useMemo(() => 
+  const positiveBalanceAssets = React.useMemo(() => 
     assets.filter(asset => asset.amount > DUST_THRESHOLD),
     [assets, refreshTrigger]
   );
@@ -68,11 +41,8 @@ export const PersonalPortfolio: React.FC = () => {
   useEffect(() => {
     const handlePortfolioUpdated = (event: Event) => {
       console.log("Portfolio update received in PersonalPortfolio");
-      
       refreshPrices();
-      
       setForceRender(prev => prev + 1);
-      
       setRefreshTrigger(prev => prev + 1);
       
       setTimeout(() => {
@@ -82,10 +52,7 @@ export const PersonalPortfolio: React.FC = () => {
     };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
-    
-    return () => {
-      window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
-    };
+    return () => window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
   }, [refreshPrices]);
 
   useEffect(() => {
@@ -111,13 +78,9 @@ export const PersonalPortfolio: React.FC = () => {
 
   const handleRefreshPortfolio = () => {
     console.log("Manually refreshing portfolio display");
-    
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');
-    
-    refreshPrices();
-    
     setRefreshTrigger(prev => prev + 1);
     
     const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
@@ -132,10 +95,6 @@ export const PersonalPortfolio: React.FC = () => {
     });
     window.dispatchEvent(refreshEvent);
   };
-
-  useEffect(() => {
-    console.log("Current portfolio assets:", positiveBalanceAssets);
-  }, [positiveBalanceAssets, forceRender]);
 
   return (
     <Card className="bg-card shadow-md border-green-800/20">
@@ -163,52 +122,7 @@ export const PersonalPortfolio: React.FC = () => {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
-          {positiveBalanceAssets.length > 0 ? (
-            positiveBalanceAssets.map((asset, index) => {
-              const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-              const change = priceData ? priceData.change24h || 0 : 0;
-              const currentPrice = priceData ? priceData.price : 0;
-              const currentValue = asset.symbol.toUpperCase() === "USDT" ? 
-                asset.amount : 
-                asset.amount * currentPrice;
-
-              return (
-                <div 
-                  key={`${asset.symbol}-${index}-${forceRender}`} 
-                  className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-border hover:bg-accent/5 transition-colors"
-                  data-crypto-symbol={asset.symbol}
-                  data-crypto-amount={asset.amount}
-                  data-crypto-value={currentValue}
-                  data-crypto-price={currentPrice}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex flex-col">
-                      <span className="font-medium">{asset.name}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {formatCryptoAmount(asset.amount, asset.symbol)} {asset.symbol}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-medium">
-                      {formatBrazilianCurrency(currentValue)}
-                    </div>
-                    <div className="text-sm flex items-center justify-end gap-1">
-                      <span className={change >= 0 ? "text-green-500" : "text-red-500"}>
-                        {change > 0 ? "+" : ""}{change.toFixed(2)}%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <div className="text-center text-muted-foreground py-4">
-              No assets in your portfolio
-            </div>
-          )}
-        </div>
+        <AssetList assets={positiveBalanceAssets} prices={prices} />
       </CardContent>
     </Card>
   );
