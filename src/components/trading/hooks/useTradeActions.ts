@@ -58,7 +58,8 @@ export const useTradeActions = () => {
           };
         }
         
-        success = buyAsset(toCrypto, toCryptoName, toAmount, price);
+        // Call buyAsset and store the result
+        success = Boolean(buyAsset(toCrypto, toCryptoName, toAmount, price));
       } 
       else if (type === "SELL") {
         // SELL - pay in the source crypto, receive USDT
@@ -69,7 +70,8 @@ export const useTradeActions = () => {
           };
         }
         
-        success = sellAsset(fromCrypto, fromAmount, price);
+        // Call sellAsset and store the result
+        success = Boolean(sellAsset(fromCrypto, fromAmount, price));
       } 
       else if (type === "SWAP") {
         // SWAP - first sell the source crypto for its equivalent in USDT
@@ -82,8 +84,8 @@ export const useTradeActions = () => {
           };
         }
         
-        // Convert from asset to USDT
-        const sellSuccess = sellAsset(fromCrypto, fromAmount, fromPrice);
+        // Convert from asset to USDT with explicit boolean conversion
+        const sellSuccess = Boolean(sellAsset(fromCrypto, fromAmount, fromPrice));
         
         if (!sellSuccess) {
           return {
@@ -107,8 +109,8 @@ export const useTradeActions = () => {
         const usdtValue = fromAmount * fromPrice;
         const amountToBuy = usdtValue / toPrice;
         
-        // Buy the target asset with the USDT
-        success = buyAsset(toCrypto, toCryptoName, amountToBuy, toPrice);
+        // Buy the target asset with the USDT with explicit boolean conversion
+        success = Boolean(buyAsset(toCrypto, toCryptoName, amountToBuy, toPrice));
       }
       
       if (success) {
