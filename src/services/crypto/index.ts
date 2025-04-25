@@ -6,7 +6,18 @@ export * from './priceHooks';
 export * from './marketNews';
 export * from './recommendations';
 export * from './coingeckoApi';
-export * from './portfolioService';
+export { 
+  loadTransactions, 
+  saveTransactions, 
+  loadAssets, 
+  saveAssets, 
+  loadBalance, 
+  saveBalance, 
+  calculatePortfolioValue, 
+  calculateAssetDistribution,
+  saveLendingPositions,
+  saveBorrowingPositions
+} from './portfolioService';
 export * from './favoritesService';
 export * from './lendingService';
 export * from './ltvService';
