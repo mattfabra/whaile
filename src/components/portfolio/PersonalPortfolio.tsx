@@ -7,6 +7,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
+import { toast } from "sonner";
 
 const DUST_THRESHOLD = 0.00001;
 
@@ -40,21 +41,28 @@ export const PersonalPortfolio: React.FC = () => {
     }
   }, [assets, setAssets, refreshTrigger]);
 
-  // Enhanced portfolio update listener with more aggressive refresh
+  // Enhanced portfolio update listener with more aggressive refresh for swap operations
   useEffect(() => {
     const handlePortfolioUpdated = (event: Event) => {
       console.log("Portfolio update received in PersonalPortfolio");
       
       // Check if this was a swap operation
-      if (event instanceof CustomEvent && event.detail?.source === 'swap-operation') {
+      if (event instanceof CustomEvent && 
+          (event.detail?.source === 'swap-operation' || 
+           event.detail?.source === 'swap-operation-complete')) {
         console.log("Swap operation detected, performing extra refresh steps");
         console.log("Swap details:", event.detail);
+        
+        // Show toast notification for successful swap
+        toast.success(`Swap concluído: ${event.detail?.fromAmount} ${event.detail?.fromCrypto} → ${event.detail?.toCrypto}`, {
+          duration: 3000,
+        });
         
         // Immediate refresh
         refreshPrices();
         setForceRender(prev => prev + 1);
         
-        // Force two refreshes with a small delay between them
+        // Force multiple refreshes with increasing delays
         setTimeout(() => {
           setRefreshTrigger(prev => prev + 1);
           console.log("First delayed refresh triggered after swap");
@@ -64,6 +72,13 @@ export const PersonalPortfolio: React.FC = () => {
             setRefreshTrigger(prev => prev + 2);
             setForceRender(prev => prev + 1);
             console.log("Second delayed refresh triggered after swap");
+            
+            // Final refresh to ensure UI is fully updated
+            setTimeout(() => {
+              console.log("Final refresh after swap operation");
+              setRefreshTrigger(prev => prev + 3);
+              refreshPrices();
+            }, 500);
           }, 300);
         }, 100);
       } else {

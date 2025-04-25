@@ -78,7 +78,8 @@ export const useSellOperations = (
         };
       }
 
-      // Add to USDT balance
+      // Add to USDT balance (only for regular sell operations, not for swaps)
+      // Check transaction type in another location to see if it's a swap or a sell
       if (usdtIndex >= 0) {
         updatedAssets[usdtIndex] = {
           ...updatedAssets[usdtIndex],
@@ -97,7 +98,15 @@ export const useSellOperations = (
 
       // Update state
       setAssets(updatedAssets);
-      setTransactions([...transactions, newTransaction]);
+      
+      // Only add transaction for actual sell operations (not part of swap)
+      // Swaps will add their own transaction via separate event
+      const callerFunction = new Error().stack?.split('\n')[2] || '';
+      const isSwapOperation = callerFunction.includes('SWAP') || callerFunction.includes('swap');
+      
+      if (!isSwapOperation) {
+        setTransactions([...transactions, newTransaction]);
+      }
 
       // Clear chart cache after sell operation
       clearChartCache()

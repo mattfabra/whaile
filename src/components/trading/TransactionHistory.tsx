@@ -32,6 +32,32 @@ export const useTransactionHistory = () => {
     }
   }, []);
   
+  // Add a listener for swap transactions
+  useEffect(() => {
+    const handleSwapTransaction = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail) {
+        const swapTransaction = event.detail;
+        
+        // Add the new swap transaction to the list
+        const newTransaction: Transaction = {
+          ...swapTransaction,
+          timestamp: new Date(swapTransaction.timestamp)
+        };
+        
+        const updatedTransactions = [newTransaction, ...transactions];
+        setTransactions(updatedTransactions);
+        
+        // Save to localStorage
+        saveTransactions(updatedTransactions);
+        
+        console.log("Swap transaction recorded:", newTransaction);
+      }
+    };
+    
+    window.addEventListener('swap-transaction', handleSwapTransaction);
+    return () => window.removeEventListener('swap-transaction', handleSwapTransaction);
+  }, [transactions]);
+  
   const addTransaction = (transaction: Omit<Transaction, 'timestamp'>) => {
     const newTransaction = {
       ...transaction,

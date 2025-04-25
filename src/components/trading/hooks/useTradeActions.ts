@@ -111,41 +111,55 @@ export const useTradeActions = () => {
         const targetAmount = usdValue / toCryptoPrice;
         console.log(`Target amount of ${toCrypto}: ${targetAmount}`);
         
-        // FIX: Directly reduce the source asset first to ensure it's properly debited
-        // First, sell the source asset (this explicitly removes it from the balance)
+        // CRITICAL FIX: First, sell the source asset to ensure it's properly debited
+        // This will remove the source asset from the user's portfolio
         const sellSuccess = Boolean(sellAsset(fromCrypto, fromAmount, fromCryptoPrice));
         
         if (!sellSuccess) {
           return {
             success: false,
-            message: `Falha ao converter ${fromCrypto}`,
+            message: `Falha ao debitar ${fromCrypto} da sua carteira`,
           };
         }
         
-        // Then buy the target asset with the equivalent value
-        // IMPORTANT: We directly use addAssetDirectly instead of buyAsset to avoid USDT requirement
+        // Then add the target asset
         const buySuccess = Boolean(addAssetDirectly(toCrypto, toCryptoName, targetAmount));
         
         if (!buySuccess) {
-          // If direct purchase fails, try to restore the original asset
+          // If adding target asset fails, try to restore the original asset
           // This is a rollback mechanism
           addAssetDirectly(fromCrypto, fromCryptoName, fromAmount);
           
           return {
             success: false,
-            message: `Falha ao adquirir ${toCrypto}`,
+            message: `Falha ao adicionar ${toCrypto} à sua carteira`,
           };
         }
+        
+        // Create a swap transaction record in the transaction history
+        // We'll dispatch this with a custom event for proper tracking
+        const swapEvent = new CustomEvent('swap-transaction', {
+          detail: { 
+            type: "swap",
+            symbol: fromCrypto,
+            targetSymbol: toCrypto,
+            amount: fromAmount,
+            price: fromCryptoPrice,
+            timestamp: new Date()
+          }
+        });
+        window.dispatchEvent(swapEvent);
         
         // Force portfolio update after successful swap
         const portfolioUpdateEvent = new CustomEvent('portfolio-updated', {
           detail: { 
             timestamp: Date.now(),
-            source: 'swap-operation',
+            source: 'swap-operation-complete',
             fromCrypto,
             toCrypto,
             fromAmount,
-            toAmount: targetAmount
+            toAmount: targetAmount,
+            usdValue
           }
         });
         
