@@ -10,6 +10,7 @@ interface CryptoDropdownProps {
   onChange: (symbol: string) => void;
   excludeSymbols?: string[];
   whitelist?: string[];
+  placeholder?: string; // Add placeholder prop
 }
 
 export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string[] }> = ({
@@ -17,6 +18,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
   onChange,
   excludeSymbols = [],
   whitelist,
+  placeholder = "Select a cryptocurrency", // Add default value
 }) => {
   const { prices, isLoading } = useCryptoPrices();
   const [open, setOpen] = useState(false);
@@ -116,7 +118,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
           ) : (
             <div className="w-5 h-5 mr-2 bg-muted rounded-full" />
           )}
-          <span>{value}</span>
+          <span>{value || placeholder}</span>
         </div>
         <ChevronDown className="h-4 w-4 ml-2" />
       </button>
@@ -195,3 +197,4 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
     </div>
   );
 };
+
