@@ -11,8 +11,9 @@ export const useWalletInitialization = (
   const hasInitialized = useRef(false);
 
   useEffect(() => {
-    // Only initialize once
+    // CRITICAL FIX: Only initialize once
     if (hasInitialized.current) {
+      console.log("Wallet already initialized, skipping initialization");
       return;
     }
 
@@ -25,7 +26,17 @@ export const useWalletInitialization = (
       
       if (storedAssets && storedAssets.length > 0) {
         console.log("Loaded stored assets:", storedAssets);
-        assetOps.setAssets(storedAssets);
+        
+        // CRITICAL FIX: Filter out any potential dust assets during initialization
+        const DUST_THRESHOLD = 0.00001;
+        const validAssets = storedAssets.filter(asset => asset.amount > DUST_THRESHOLD);
+        
+        if (validAssets.length !== storedAssets.length) {
+          console.log("Filtered out dust assets during initialization:", 
+            storedAssets.filter(a => a.amount <= DUST_THRESHOLD).map(a => a.symbol));
+        }
+        
+        assetOps.setAssets(validAssets);
       } else {
         // Initialize with 10,000 USDT only if no assets are found
         console.log("No stored assets found, initializing with 10,000 USDT");
@@ -42,5 +53,11 @@ export const useWalletInitialization = (
     // Execute initialization once
     initializeWallet();
     hasInitialized.current = true;
+    
+    // CRITICAL FIX: Broadcast an event that initialization is complete
+    const initEvent = new CustomEvent('wallet-initialized', { 
+      detail: { timestamp: Date.now() } 
+    });
+    window.dispatchEvent(initEvent);
   }, [assetOps]);
 };

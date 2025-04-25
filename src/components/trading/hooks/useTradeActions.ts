@@ -10,7 +10,8 @@ export const useTradeActions = () => {
     assets, 
     buyAsset, 
     sellAsset, 
-    addAssetDirectly 
+    addAssetDirectly,
+    setAssets // CRITICAL FIX: Expose setAssets for direct portfolio management
   } = useWallet();
   const { prices } = useCryptoPrices();
   
@@ -111,49 +112,79 @@ export const useTradeActions = () => {
         const targetAmount = usdValue / toCryptoPrice;
         console.log(`Target amount of ${toCrypto}: ${targetAmount}`);
         
-        // FIXED SWAP SEQUENCE: First ensure the sell operation completely removes/debits the asset
-        console.log(`SWAP STEP 1: Selling ${fromAmount} ${fromCrypto} at price ${fromCryptoPrice}`);
-        
-        // Get initial asset list for debugging
+        // CRITICAL FIX: Record the initial state of assets for debugging
         const initialAssets = [...assets];
-        console.log("Assets before swap:", initialAssets.map(a => `${a.symbol}: ${a.amount}`));
+        console.log("SWAP CRITICAL: Assets before swap:", initialAssets.map(a => `${a.symbol}: ${a.amount}`));
         
-        // Execute sell operation with EXPLICIT amounts
-        const sellSuccess = Boolean(sellAsset(fromCrypto, fromAmount, fromCryptoPrice));
+        // CRITICAL FIX: IMPROVED SWAP SEQUENCE
+        // 1. Remove source asset completely if selling entire balance
+        const DUST_THRESHOLD = 0.00001;
         
-        if (!sellSuccess) {
-          console.error(`Failed to sell ${fromAmount} ${fromCrypto}`);
+        // Find the asset to sell
+        const sourceAssetIndex = assets.findIndex(
+          a => a.symbol.toUpperCase() === fromCrypto.toUpperCase()
+        );
+        
+        if (sourceAssetIndex === -1) {
+          console.error(`Source asset ${fromCrypto} not found`);
           return {
             success: false,
-            message: `Falha ao debitar ${fromCrypto} da sua carteira`,
+            message: `Erro ao encontrar ${fromCrypto} na carteira`,
           };
         }
+        
+        // Check if we're selling the entire balance (or very close to it)
+        const currentAmount = assets[sourceAssetIndex].amount;
+        const isSellingAll = Math.abs(currentAmount - fromAmount) < DUST_THRESHOLD;
+        
+        console.log(`SWAP SOURCE: ${fromCrypto}, Amount: ${fromAmount}, Current: ${currentAmount}, Selling All: ${isSellingAll}`);
+        
+        // Create a new assets array to avoid mutation issues
+        let updatedAssets = [...assets];
+        
+        // CRITICAL FIX: Direct asset removal for complete swaps
+        if (isSellingAll) {
+          console.log(`CRITICAL FIX: Removing ${fromCrypto} completely from portfolio`);
+          updatedAssets = updatedAssets.filter((_, index) => index !== sourceAssetIndex);
+        } else {
+          // Partial swap - just reduce the amount
+          updatedAssets[sourceAssetIndex] = {
+            ...updatedAssets[sourceAssetIndex],
+            amount: currentAmount - fromAmount
+          };
+          console.log(`Reduced ${fromCrypto} balance to: ${updatedAssets[sourceAssetIndex].amount}`);
+        }
+        
+        // 2. Add the target asset
+        const targetAssetIndex = updatedAssets.findIndex(
+          a => a.symbol.toUpperCase() === toCrypto.toUpperCase()
+        );
+        
+        if (targetAssetIndex >= 0) {
+          // Update existing asset
+          updatedAssets[targetAssetIndex] = {
+            ...updatedAssets[targetAssetIndex],
+            amount: updatedAssets[targetAssetIndex].amount + targetAmount
+          };
+          console.log(`Updated ${toCrypto} balance to: ${updatedAssets[targetAssetIndex].amount}`);
+        } else {
+          // Add new asset
+          updatedAssets.push({
+            symbol: toCrypto,
+            name: toCryptoName,
+            amount: targetAmount,
+            value: usdValue
+          });
+          console.log(`Added new asset ${toCrypto} with amount: ${targetAmount}`);
+        }
+        
+        // CRITICAL FIX: Update the wallet state directly with the new assets array
+        console.log("CRITICAL: Setting new assets array directly");
+        console.log("Updated assets:", updatedAssets.map(a => `${a.symbol}: ${a.amount}`));
+        setAssets(updatedAssets);
         
         // Force a small delay to ensure state update completes
         await new Promise(resolve => setTimeout(resolve, 50));
-        
-        // Verify the asset was actually debited
-        const assetsAfterSell = [...assets];
-        console.log("Assets after sell step:", assetsAfterSell.map(a => `${a.symbol}: ${a.amount}`));
-        
-        // Then add the target asset
-        console.log(`SWAP STEP 2: Adding ${targetAmount} ${toCrypto}`);
-        const buySuccess = Boolean(addAssetDirectly(toCrypto, toCryptoName, targetAmount));
-        
-        if (!buySuccess) {
-          console.error(`Failed to add ${targetAmount} ${toCrypto}`);
-          // If adding target asset fails, try to restore the original asset
-          // This is a rollback mechanism
-          addAssetDirectly(fromCrypto, fromCryptoName, fromAmount);
-          
-          return {
-            success: false,
-            message: `Falha ao adicionar ${toCrypto} à sua carteira`,
-          };
-        }
-        
-        // Verify final state after both operations
-        console.log("Final assets after swap:", assets.map(a => `${a.symbol}: ${a.amount}`));
         
         // Dispatch comprehensive swap completion event
         const portfolioUpdateEvent = new CustomEvent('portfolio-updated', {
@@ -167,7 +198,7 @@ export const useTradeActions = () => {
             usdValue,
             fromCryptoPrice,
             toCryptoPrice,
-            fullSwap: true 
+            fullSwap: isSellingAll
           }
         });
         
@@ -185,6 +216,16 @@ export const useTradeActions = () => {
             }
           });
           window.dispatchEvent(finalRefreshEvent);
+          
+          // CRITICAL FIX: Second verification cleanup to ensure no dust remains
+          const currentAssets = [...assets];
+          const dustAssets = currentAssets.filter(a => a.amount <= DUST_THRESHOLD && a.amount > 0);
+          
+          if (dustAssets.length > 0) {
+            console.log("CRITICAL: Second-pass dust cleanup:", dustAssets.map(a => a.symbol));
+            const cleanedAssets = currentAssets.filter(a => a.amount > DUST_THRESHOLD || a.amount === 0);
+            setAssets(cleanedAssets);
+          }
         }, 300);
         
         success = true;

@@ -16,7 +16,7 @@ export const QuickTrade = () => {
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
   const [refreshKey, setRefreshKey] = useState(0); // Add this to force refresh of child components
   const { prices, refreshPrices } = useCryptoPrices();
-  const { assets } = useWallet();
+  const { assets, setAssets } = useWallet();
   
   // Refresh prices on initial load and tab change
   useEffect(() => {
@@ -57,6 +57,17 @@ export const QuickTrade = () => {
   const handleTradeComplete = () => {
     setIsConfirmDialogOpen(false);
     
+    // CRITICAL FIX: First clean any dust assets that might remain
+    const DUST_THRESHOLD = 0.00001;
+    const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
+    
+    if (dustAssets.length > 0) {
+      console.log("CRITICAL: Removing dust assets after trade:", 
+        dustAssets.map(a => `${a.symbol}: ${a.amount}`));
+      const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD || asset.amount === 0);
+      setAssets(cleanedAssets);
+    }
+    
     // Refresh crypto prices to reflect changes
     refreshPrices();
     
@@ -65,6 +76,26 @@ export const QuickTrade = () => {
     
     // Create a detailed event based on the trade type
     const tradeType = tradeDetails?.type || 'UNKNOWN';
+    
+    // CRITICAL FIX: For SWAP operations, verify the source asset was removed if needed
+    if (tradeType === 'SWAP' && tradeDetails) {
+      const { fromCrypto, fromAmount } = tradeDetails;
+      const fromAsset = assets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
+      
+      // If we're swapping the entire balance, ensure the asset is gone
+      if (fromAsset && Math.abs(fromAsset.amount - fromAmount) < DUST_THRESHOLD) {
+        console.log(`CRITICAL: Verifying ${fromCrypto} is removed after full swap`);
+        const updatedAssets = assets.filter(a => 
+          a.symbol.toUpperCase() !== fromCrypto.toUpperCase() || a.amount > DUST_THRESHOLD
+        );
+        
+        if (updatedAssets.length !== assets.length) {
+          console.log(`CRITICAL: Force removing ${fromCrypto} after swap completion`);
+          setAssets(updatedAssets);
+        }
+      }
+    }
+    
     const refreshEvent = new CustomEvent('portfolio-updated', { 
       detail: { 
         timestamp: Date.now(),

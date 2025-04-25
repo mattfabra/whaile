@@ -65,17 +65,20 @@ export const useSellOperations = (
       const newAmount = updatedAssets[assetIndex].amount - amount;
       
       // CRITICAL FIX: More aggressive asset removal with stricter threshold check
+      // If we're selling the entire balance (or very close to it), remove the asset
       if (newAmount <= DUST_THRESHOLD) {
         // Asset amount is zero or dust - remove it completely
-        console.log(`Removing ${symbol} from portfolio (balance ≈ 0)`);
-        // Remove the asset from the array COMPLETELY
+        console.log(`CRITICAL: Removing ${symbol} from portfolio completely (balance ≈ 0)`);
+        // Remove the asset from the array COMPLETELY - this is the critical fix
         updatedAssets = updatedAssets.filter((_, index) => index !== assetIndex);
+        console.log(`After removal, asset still exists: ${updatedAssets.some(a => a.symbol === symbol)}`);
       } else {
-        // Just update the amount
+        // Just update the amount if it's a partial sell
         updatedAssets[assetIndex] = {
           ...updatedAssets[assetIndex],
           amount: newAmount
         };
+        console.log(`Updated ${symbol} balance to: ${newAmount}`);
       }
 
       // Add to USDT balance (only for regular sell operations, not for swaps)
@@ -95,7 +98,10 @@ export const useSellOperations = (
         });
       }
 
-      // Update state with the new assets array
+      // CRITICAL FIX: Update state with the new assets array and log the result
+      console.log("CRITICAL: Setting new assets array with length:", updatedAssets.length);
+      console.log("Assets before update:", assets.map(a => `${a.symbol}: ${a.amount}`));
+      console.log("Assets after update:", updatedAssets.map(a => `${a.symbol}: ${a.amount}`));
       setAssets(updatedAssets);
       
       // Only add transaction for actual sell operations (not part of swap)

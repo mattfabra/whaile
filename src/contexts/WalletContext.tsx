@@ -32,6 +32,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   
   const value: WalletContextType = {
     balance: assetOps.balance,
+    // CRITICAL FIX: Ensure we only expose assets with actual balances
     assets: assetOps.assets.filter(asset => asset.amount > 0.00001),
     stakingPositions: portfolioState.stakingPositions,
     lendingPositions: portfolioState.lendingPositions,
