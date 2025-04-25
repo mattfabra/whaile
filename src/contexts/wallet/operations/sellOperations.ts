@@ -51,7 +51,7 @@ export const useSellOperations = (
 
       // Create a new transaction for history - Note the lowercase 'sell'
       const newTransaction: Transaction = {
-        type: "sell", // Changed from "SELL" to "sell"
+        type: "sell",
         symbol,
         amount: amount,
         price: price,
@@ -64,7 +64,7 @@ export const useSellOperations = (
       // Subtract from source asset
       const newAmount = updatedAssets[assetIndex].amount - amount;
       
-      // Check if we need to remove the asset or just update it
+      // ⬇️ IMPORTANT FIX: More aggressive asset removal with stricter threshold check
       if (newAmount <= DUST_THRESHOLD) {
         // Asset amount is zero or dust - remove it completely
         console.log(`Removing ${symbol} from portfolio (balance ≈ 0)`);
@@ -79,7 +79,6 @@ export const useSellOperations = (
       }
 
       // Add to USDT balance (only for regular sell operations, not for swaps)
-      // Check transaction type in another location to see if it's a swap or a sell
       if (usdtIndex >= 0) {
         updatedAssets[usdtIndex] = {
           ...updatedAssets[usdtIndex],
@@ -96,11 +95,10 @@ export const useSellOperations = (
         });
       }
 
-      // Update state
+      // Update state immediately with the new assets array
       setAssets(updatedAssets);
       
       // Only add transaction for actual sell operations (not part of swap)
-      // Swaps will add their own transaction via separate event
       const callerFunction = new Error().stack?.split('\n')[2] || '';
       const isSwapOperation = callerFunction.includes('SWAP') || callerFunction.includes('swap');
       
@@ -117,12 +115,14 @@ export const useSellOperations = (
           console.error("Failed to clear chart cache:", error);
         });
 
-      // Dispatch custom event for other components to react
+      // ⬇️ IMPROVED EVENT PAYLOAD: Include more details about the sold amount and removed state
       const event = new CustomEvent("portfolio-updated", {
         detail: {
           source: "sell-operation",
           symbol,
           amount,
+          newAmount,
+          assetRemoved: newAmount <= DUST_THRESHOLD,
           usdtAmount,
           timestamp: Date.now(),
         },

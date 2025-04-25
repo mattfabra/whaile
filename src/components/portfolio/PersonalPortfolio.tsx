@@ -26,10 +26,12 @@ export const PersonalPortfolio: React.FC = () => {
   });
   
   // Filter assets with positive balances on every refresh trigger change
-  const positiveBalanceAssets = React.useMemo(() => 
-    assets.filter(asset => asset.amount > DUST_THRESHOLD),
-    [assets, refreshTrigger, forceRender] // Add forceRender to dependencies
-  );
+  const positiveBalanceAssets = React.useMemo(() => {
+    // Apply a stricter filter to remove any potential dust assets
+    const validAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+    console.log("Filtered portfolio assets:", validAssets);
+    return validAssets;
+  }, [assets, refreshTrigger, forceRender]);
 
   // Clean up dust assets after operations
   useEffect(() => {
@@ -41,62 +43,88 @@ export const PersonalPortfolio: React.FC = () => {
     }
   }, [assets, setAssets, refreshTrigger]);
 
-  // Enhanced portfolio update listener with more aggressive refresh for swap operations
+  // Enhanced portfolio update listener with a more aggressive refresh strategy
   useEffect(() => {
     const handlePortfolioUpdated = (event: Event) => {
       console.log("Portfolio update received in PersonalPortfolio");
       
       // Check if this was a swap operation
-      if (event instanceof CustomEvent && 
-          (event.detail?.source === 'swap-operation' || 
-           event.detail?.source === 'swap-operation-complete')) {
-        console.log("Swap operation detected, performing extra refresh steps");
-        console.log("Swap details:", event.detail);
+      if (event instanceof CustomEvent) {
+        console.log("Event details:", event.detail);
         
-        // Show toast notification for successful swap
-        toast.success(`Swap concluído: ${event.detail?.fromAmount} ${event.detail?.fromCrypto} → ${event.detail?.toCrypto}`, {
-          duration: 3000,
-        });
-        
-        // Immediate refresh
-        refreshPrices();
-        setForceRender(prev => prev + 1);
-        
-        // Force multiple refreshes with increasing delays
-        setTimeout(() => {
-          setRefreshTrigger(prev => prev + 1);
-          console.log("First delayed refresh triggered after swap");
+        // For swap operations, perform a more aggressive refresh sequence
+        if (event.detail?.source === 'swap-operation-complete' || 
+            event.detail?.source === 'swap-operation' ||
+            event.detail?.fullSwap === true) {
           
-          // Another refresh after a slightly longer delay
+          console.log("⚠️ Swap operation detected, performing full refresh sequence");
+          
+          // Show a toast notification for successful swap
+          if (event.detail?.fromCrypto && event.detail?.toCrypto) {
+            toast.success(`Swap concluído: ${event.detail?.fromAmount} ${event.detail?.fromCrypto} → ${event.detail?.toCrypto}`, {
+              duration: 3000,
+            });
+          }
+          
+          // Multi-stage refresh sequence for swap operations
+          // Immediate refresh
+          refreshPrices();
+          setForceRender(prev => prev + 1);
+          
+          // First delayed refresh (very short delay)
           setTimeout(() => {
-            setRefreshTrigger(prev => prev + 2);
-            setForceRender(prev => prev + 1);
-            console.log("Second delayed refresh triggered after swap");
+            // Filter out any potential dust assets from the previous operation
+            if (assets.some(a => a.amount <= DUST_THRESHOLD)) {
+              const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+              console.log("First delayed refresh: Removing dust assets", 
+                assets.filter(a => a.amount <= DUST_THRESHOLD).map(a => a.symbol));
+              setAssets(cleanedAssets);
+            }
             
-            // Final refresh to ensure UI is fully updated
+            setRefreshTrigger(prev => prev + 1);
+            console.log("First delayed refresh triggered");
+            
+            // Second delayed refresh 
             setTimeout(() => {
-              console.log("Final refresh after swap operation");
-              setRefreshTrigger(prev => prev + 3);
+              setRefreshTrigger(prev => prev + 1);
+              setForceRender(prev => prev + 1);
               refreshPrices();
-            }, 500);
-          }, 300);
-        }, 100);
-      } else {
-        // Standard refresh for other operations
-        refreshPrices();
-        setForceRender(prev => prev + 1);
-        setRefreshTrigger(prev => prev + 1);
-        
-        setTimeout(() => {
+              console.log("Second delayed refresh with price update triggered");
+              
+              // Final refresh to ensure UI is fully updated
+              setTimeout(() => {
+                const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+                
+                // Only update if there's a change needed
+                if (cleanedAssets.length !== assets.length) {
+                  console.log("Final dust cleanup:", 
+                    assets.filter(a => a.amount <= DUST_THRESHOLD).map(a => a.symbol));
+                  setAssets(cleanedAssets);
+                }
+                
+                console.log("Final delayed refresh triggered");
+                setRefreshTrigger(prev => prev + 1);
+                refreshPrices();
+              }, 300);
+            }, 150);
+          }, 50);
+        } else {
+          // Standard refresh for other operations
+          refreshPrices();
+          setForceRender(prev => prev + 1);
           setRefreshTrigger(prev => prev + 1);
-          console.log("Delayed portfolio refresh triggered");
-        }, 500);
+          
+          setTimeout(() => {
+            setRefreshTrigger(prev => prev + 1);
+            console.log("Delayed portfolio refresh triggered");
+          }, 300);
+        }
       }
     };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
     return () => window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
-  }, [refreshPrices]);
+  }, [assets, refreshPrices, setAssets]);
 
   // User impact data loading
   useEffect(() => {

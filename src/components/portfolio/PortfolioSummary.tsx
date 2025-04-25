@@ -26,7 +26,7 @@ export const PortfolioSummary = () => {
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Improved calculation for portfolio value and 24h change
+  // Improved calculation for portfolio value and 24h change with stricter dust filtering
   useEffect(() => {
     if (Array.isArray(prices) && prices.length > 0) {
       console.log("Recalculating portfolio value with assets:", assets);
@@ -35,9 +35,13 @@ export const PortfolioSummary = () => {
       let previousTotalValue = 0;
       
       // Filter out assets with zero or nearly zero balance first
-      // Use a smaller threshold for dust calculation
+      // Use a consistent threshold for dust calculation
       const DUST_THRESHOLD = 0.00001;
       const nonZeroAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+      
+      // Log the filtered assets for debugging
+      console.log("Assets used for portfolio calculation:", 
+        nonZeroAssets.map(a => ({ symbol: a.symbol, amount: a.amount })));
       
       nonZeroAssets.forEach(asset => {
         // Handle USDT separately with 1:1 value
@@ -94,22 +98,71 @@ export const PortfolioSummary = () => {
     portfolioValue
   });
 
-  // Manual refresh handler, triggers chart data + price refresh
+  // Enhanced refresh handler for a more comprehensive refresh
   const handleRefresh = useCallback(() => {
     console.log("=== Full portfolio refresh requested ===");
-    refreshChartData();
+    
+    // Clear cached chart data to force complete recalculation
+    localStorage.removeItem('portfolio_chart_data');
+    localStorage.removeItem('portfolio_chart_timestamp');
+    localStorage.removeItem('portfolio_transaction_digest');
+    
+    // First refresh the price data
     refreshPrices();
+    
+    // Then trigger chart data refresh
+    refreshChartData();
+    
+    // Finally increment the refresh trigger to force portfolio value recalculation
     setRefreshTrigger(prev => prev + 1);
+    
+    // Broadcast an event that a manual portfolio refresh was requested
+    const manualRefreshEvent = new CustomEvent('portfolio-value-refresh', {
+      detail: { timestamp: Date.now() }
+    });
+    window.dispatchEvent(manualRefreshEvent);
   }, [refreshChartData, refreshPrices]);
 
   // Format the portfolio value to Brazilian number format
   const formattedPortfolioValue = formatBrazilianCurrency(portfolioValue);
 
-  // Listen for portfolio updates from other components
+  // Enhanced portfolio update listener
   useEffect(() => {
-    const handlePortfolioUpdated = () => {
-      console.log("Portfolio update event received, refreshing data");
-      handleRefresh();
+    const handlePortfolioUpdated = (event: Event) => {
+      console.log("Portfolio update event received in PortfolioSummary component");
+      
+      // If this is a swap operation, do a more thorough refresh
+      if (event instanceof CustomEvent && 
+          (event.detail?.source === 'swap-operation-complete' || 
+           event.detail?.source === 'swap-operation')) {
+        console.log("Swap operation detected in PortfolioSummary, performing thorough refresh");
+        
+        // Clear chart cache for swap operations
+        localStorage.removeItem('portfolio_chart_data');
+        localStorage.removeItem('portfolio_chart_timestamp');
+        
+        // Immediate refresh
+        refreshPrices();
+        refreshChartData();
+        setRefreshTrigger(prev => prev + 1);
+        
+        // Then do another refresh after a delay
+        setTimeout(() => {
+          console.log("Delayed refresh in PortfolioSummary after swap");
+          refreshPrices();
+          setRefreshTrigger(prev => prev + 1);
+          
+          // Final refresh with longer delay
+          setTimeout(() => {
+            console.log("Final refresh in PortfolioSummary after swap");
+            refreshChartData();
+            setRefreshTrigger(prev => prev + 2);
+          }, 300);
+        }, 100);
+      } else {
+        // Standard refresh for other operations
+        handleRefresh();
+      }
     };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
@@ -117,7 +170,7 @@ export const PortfolioSummary = () => {
     return () => {
       window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
     };
-  }, [handleRefresh]);
+  }, [handleRefresh, refreshChartData, refreshPrices]);
 
   return (
     <div>

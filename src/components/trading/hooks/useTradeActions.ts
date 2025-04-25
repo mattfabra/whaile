@@ -111,8 +111,8 @@ export const useTradeActions = () => {
         const targetAmount = usdValue / toCryptoPrice;
         console.log(`Target amount of ${toCrypto}: ${targetAmount}`);
         
-        // CRITICAL FIX: First, sell the source asset to ensure it's properly debited
-        // This will remove the source asset from the user's portfolio
+        // ⬇️ IMPROVED SWAP SEQUENCE: First, sell the source asset to ensure it's properly debited
+        console.log(`SWAP STEP 1: Selling ${fromAmount} ${fromCrypto} at price ${fromCryptoPrice}`);
         const sellSuccess = Boolean(sellAsset(fromCrypto, fromAmount, fromCryptoPrice));
         
         if (!sellSuccess) {
@@ -122,7 +122,11 @@ export const useTradeActions = () => {
           };
         }
         
+        // Force a small delay to ensure sellAsset completes fully
+        await new Promise(resolve => setTimeout(resolve, 50));
+        
         // Then add the target asset
+        console.log(`SWAP STEP 2: Adding ${targetAmount} ${toCrypto}`);
         const buySuccess = Boolean(addAssetDirectly(toCrypto, toCryptoName, targetAmount));
         
         if (!buySuccess) {
@@ -136,8 +140,7 @@ export const useTradeActions = () => {
           };
         }
         
-        // Create a swap transaction record in the transaction history
-        // We'll dispatch this with a custom event for proper tracking
+        // Create a detailed swap transaction record
         const swapEvent = new CustomEvent('swap-transaction', {
           detail: { 
             type: "swap",
@@ -150,7 +153,7 @@ export const useTradeActions = () => {
         });
         window.dispatchEvent(swapEvent);
         
-        // Force portfolio update after successful swap
+        // ⬇️ IMPROVED PORTFOLIO UPDATE EVENT: Force portfolio update with more details
         const portfolioUpdateEvent = new CustomEvent('portfolio-updated', {
           detail: { 
             timestamp: Date.now(),
@@ -159,12 +162,28 @@ export const useTradeActions = () => {
             toCrypto,
             fromAmount,
             toAmount: targetAmount,
-            usdValue
+            usdValue,
+            fromCryptoPrice,
+            toCryptoPrice,
+            fullSwap: true // Flag indicating this was a complete swap operation
           }
         });
         
         // Dispatch the event to notify other components
         window.dispatchEvent(portfolioUpdateEvent);
+        
+        // Add a second forced refresh after a short delay
+        setTimeout(() => {
+          const secondUpdateEvent = new CustomEvent('portfolio-updated', {
+            detail: { 
+              timestamp: Date.now(),
+              source: 'swap-operation-delayed-refresh',
+              fromCrypto,
+              toCrypto
+            }
+          });
+          window.dispatchEvent(secondUpdateEvent);
+        }, 200);
         
         success = true;
         console.log(`Swap completed successfully: ${fromAmount} ${fromCrypto} → ${targetAmount} ${toCrypto}`);
