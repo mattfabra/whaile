@@ -14,6 +14,7 @@ interface BuySellActionSectionProps {
   prices: CryptoPrice[];
   onConfirm: () => void;
   isLoading?: boolean;
+  canCalculate?: boolean; // Add this prop
 }
 
 export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
@@ -24,10 +25,12 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
   cryptoPrice,
   prices,
   onConfirm,
-  isLoading = false
+  isLoading = false,
+  canCalculate = false
 }) => (
   <>
-    {parsedAmount > 0 && (
+    {/* Only show price info when all required data is available */}
+    {canCalculate && parsedAmount > 0 && selectedCrypto && (
       <PriceInfo 
         fromCrypto={isBuying ? "USDT" : selectedCrypto}
         toCrypto={isBuying ? selectedCrypto : "USDT"}
@@ -39,7 +42,7 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
     )}
     <Button
       className="w-full"
-      disabled={parsedAmount <= 0 || !isSufficientBalance || cryptoPrice <= 0 || isLoading}
+      disabled={!selectedCrypto || parsedAmount <= 0 || !isSufficientBalance || cryptoPrice <= 0 || isLoading}
       onClick={onConfirm}
     >
       {isLoading ? (
@@ -47,11 +50,13 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           Carregando...
         </>
-      ) : !isSufficientBalance 
-        ? "Saldo insuficiente"
-        : isBuying 
-          ? `Comprar ${selectedCrypto}` 
-          : `Vender ${selectedCrypto}`}
+      ) : !selectedCrypto
+        ? `Selecione uma criptomoeda`
+        : !isSufficientBalance 
+          ? "Saldo insuficiente"
+          : isBuying 
+            ? `Comprar ${selectedCrypto}` 
+            : `Vender ${selectedCrypto}`}
     </Button>
   </>
 );

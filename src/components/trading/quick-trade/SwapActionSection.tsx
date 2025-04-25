@@ -14,6 +14,7 @@ interface SwapActionSectionProps {
   prices: CryptoPrice[];
   onConfirm: () => void;
   isLoading?: boolean;
+  canCalculate?: boolean; // Add this prop
 }
 
 export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
@@ -25,10 +26,12 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
   toCryptoPrice,
   prices,
   onConfirm,
-  isLoading = false
+  isLoading = false,
+  canCalculate = false
 }) => (
   <>
-    {parsedAmount > 0 && (
+    {/* Only show price info when all required data is available */}
+    {canCalculate && parsedAmount > 0 && fromCrypto && toCrypto && (
       <PriceInfo
         fromCrypto={fromCrypto}
         toCrypto={toCrypto}
@@ -40,6 +43,8 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
     )}
     <SwapSubmitButton
       disabled={
+        !fromCrypto ||
+        !toCrypto ||
         parsedAmount <= 0 ||
         !isSufficientBalance ||
         fromCryptoPrice <= 0 ||

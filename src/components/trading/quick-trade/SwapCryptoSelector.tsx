@@ -18,6 +18,11 @@ export const SwapCryptoSelector: React.FC<SwapCryptoSelectorProps> = ({
 }) => (
   <div>
     <Label>{label}</Label>
-    <CryptoDropdown value={value} onChange={onChange} excludeSymbols={excludeSymbols} />
+    <CryptoDropdown 
+      value={value} 
+      onChange={onChange} 
+      excludeSymbols={excludeSymbols} 
+      placeholder={label === "De:" ? "Selecione moeda para vender" : "Selecione moeda para receber"}
+    />
   </div>
 );

@@ -7,8 +7,9 @@ import { TradeFormProps } from "../types";
 import debounce from 'lodash/debounce';
 
 export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
-  const [fromCrypto, setFromCrypto] = useState<string>("ETH");
-  const [toCrypto, setToCrypto] = useState<string>("BTC");
+  // REMOVED preset selections - use empty strings instead
+  const [fromCrypto, setFromCrypto] = useState<string>("");
+  const [toCrypto, setToCrypto] = useState<string>("");
   const [amount, setAmount] = useState<string>("");
   const [parsedAmount, setParsedAmount] = useState<number>(0);
   const [isSufficientBalance, setIsSufficientBalance] = useState(true);
@@ -19,19 +20,19 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
 
   // Memoize these values to prevent unnecessary recalculations
   const fromAsset = useMemo(() => 
-    assets.find(asset => asset.symbol.toUpperCase() === fromCrypto.toUpperCase()),
+    fromCrypto ? assets.find(asset => asset.symbol.toUpperCase() === fromCrypto.toUpperCase()) : undefined,
     [assets, fromCrypto]
   );
   
   const fromCryptoBalance = fromAsset?.amount || 0;
 
   const fromPrice = useMemo(() => 
-    prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase()),
+    fromCrypto ? prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase()) : undefined,
     [prices, fromCrypto]
   );
   
   const toPrice = useMemo(() => 
-    prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase()),
+    toCrypto ? prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase()) : undefined,
     [prices, toCrypto]
   );
   
@@ -66,36 +67,42 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
     debouncedAmountChange(value);
   }, [debouncedAmountChange]);
 
-  // When crypto selection changes, refresh prices to ensure we have the latest data
+  // Only refresh prices when both cryptos are selected
   useEffect(() => {
-    refreshPrices();
+    if (fromCrypto && toCrypto) {
+      refreshPrices();
+    }
   }, [fromCrypto, toCrypto, refreshPrices]);
 
-  // Check if user has sufficient balance
+  // Check if user has sufficient balance - only if all fields are provided
   useEffect(() => {
-    if (parsedAmount <= 0) {
+    if (!fromCrypto || parsedAmount <= 0) {
       setIsSufficientBalance(true);
       return;
     }
     setIsSufficientBalance(fromCryptoBalance >= parsedAmount);
-  }, [parsedAmount, fromCryptoBalance]);
+  }, [parsedAmount, fromCryptoBalance, fromCrypto]);
 
   const handleSwapCryptos = useCallback(() => {
-    setFromCrypto(toCrypto);
-    setToCrypto(fromCrypto);
-    setAmount("");
-    setParsedAmount(0);
+    if (fromCrypto && toCrypto) {
+      setFromCrypto(toCrypto);
+      setToCrypto(fromCrypto);
+      setAmount("");
+      setParsedAmount(0);
+    }
   }, [fromCrypto, toCrypto]);
 
   const handleMaxClick = useCallback(() => {
-    if (fromCryptoBalance > 0) {
+    if (fromCrypto && fromCryptoBalance > 0) {
       setAmount(formatCurrency(fromCryptoBalance, 8));
       setParsedAmount(fromCryptoBalance);
     }
-  }, [fromCryptoBalance]);
+  }, [fromCryptoBalance, fromCrypto]);
 
   const handleConfirm = useCallback(() => {
     if (
+      !fromCrypto ||
+      !toCrypto ||
       parsedAmount <= 0 ||
       !isSufficientBalance ||
       fromCryptoPrice <= 0 ||
@@ -137,6 +144,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
   ]);
 
   const isLoading = isPricesLoading || isCalculating;
+  const canCalculate = Boolean(fromCrypto && toCrypto && parsedAmount > 0);
 
   return {
     fromCrypto, setFromCrypto,
@@ -152,6 +160,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
     handleConfirm,
     fromCryptoPrice,
     toCryptoPrice,
-    isLoading
+    isLoading,
+    canCalculate
   };
 };

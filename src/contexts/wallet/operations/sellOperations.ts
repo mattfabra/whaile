@@ -58,18 +58,18 @@ export const useSellOperations = (
         timestamp: new Date(),
       };
 
-      // Update assets array with new balances
-      const updatedAssets = [...assets];
+      // Create a new array instead of mutating the existing one
+      let updatedAssets = [...assets];
 
       // Subtract from source asset
       const newAmount = updatedAssets[assetIndex].amount - amount;
       
-      // ⬇️ IMPORTANT FIX: More aggressive asset removal with stricter threshold check
+      // CRITICAL FIX: More aggressive asset removal with stricter threshold check
       if (newAmount <= DUST_THRESHOLD) {
         // Asset amount is zero or dust - remove it completely
         console.log(`Removing ${symbol} from portfolio (balance ≈ 0)`);
-        // Remove the asset from the array
-        updatedAssets.splice(assetIndex, 1);
+        // Remove the asset from the array COMPLETELY
+        updatedAssets = updatedAssets.filter((_, index) => index !== assetIndex);
       } else {
         // Just update the amount
         updatedAssets[assetIndex] = {
@@ -95,7 +95,7 @@ export const useSellOperations = (
         });
       }
 
-      // Update state immediately with the new assets array
+      // Update state with the new assets array
       setAssets(updatedAssets);
       
       // Only add transaction for actual sell operations (not part of swap)
@@ -115,7 +115,7 @@ export const useSellOperations = (
           console.error("Failed to clear chart cache:", error);
         });
 
-      // ⬇️ IMPROVED EVENT PAYLOAD: Include more details about the sold amount and removed state
+      // Broadcast the change with detailed info
       const event = new CustomEvent("portfolio-updated", {
         detail: {
           source: "sell-operation",

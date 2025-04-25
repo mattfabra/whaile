@@ -11,7 +11,8 @@ import debounce from 'lodash/debounce';
 
 export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   const [isBuying, setIsBuying] = useState(true);
-  const [selectedCrypto, setSelectedCrypto] = useState<string>("BTC");
+  // REMOVED preset selection - use empty string instead
+  const [selectedCrypto, setSelectedCrypto] = useState<string>("");
   const [amount, setAmount] = useState<string>("");
   const [parsedAmount, setParsedAmount] = useState<number>(0);
   const [isSufficientBalance, setIsSufficientBalance] = useState(true);
@@ -27,7 +28,7 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   );
   
   const selectedAsset = useMemo(() => 
-    assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase()),
+    selectedCrypto ? assets.find(asset => asset.symbol.toUpperCase() === selectedCrypto.toUpperCase()) : undefined,
     [assets, selectedCrypto]
   );
 
@@ -35,7 +36,7 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   const selectedCryptoBalance = selectedAsset?.amount || 0;
 
   const selectedPrice = useMemo(() => 
-    prices.find(p => p.symbol.toUpperCase() === selectedCrypto.toUpperCase()),
+    selectedCrypto ? prices.find(p => p.symbol.toUpperCase() === selectedCrypto.toUpperCase()) : undefined,
     [prices, selectedCrypto]
   );
   
@@ -69,14 +70,16 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
     debouncedAmountChange(value);
   }, [debouncedAmountChange]);
 
-  // When crypto selection changes, refresh prices to ensure we have the latest data
+  // Only refresh prices when crypto is selected
   useEffect(() => {
-    refreshPrices();
+    if (selectedCrypto) {
+      refreshPrices();
+    }
   }, [selectedCrypto, refreshPrices]);
 
-  // Check if user has sufficient balance
+  // Check if user has sufficient balance - only when necessary values are present
   useEffect(() => {
-    if (parsedAmount <= 0) {
+    if (parsedAmount <= 0 || !selectedCrypto) {
       setIsSufficientBalance(true);
       return;
     }
@@ -87,21 +90,21 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
     } else {
       setIsSufficientBalance(selectedCryptoBalance >= parsedAmount);
     }
-  }, [parsedAmount, isBuying, usdtBalance, selectedCryptoBalance, cryptoPrice]);
+  }, [parsedAmount, isBuying, usdtBalance, selectedCryptoBalance, cryptoPrice, selectedCrypto]);
 
   const handleMaxClick = useCallback(() => {
-    if (isBuying && usdtBalance > 0 && cryptoPrice > 0) {
+    if (isBuying && usdtBalance > 0 && cryptoPrice > 0 && selectedCrypto) {
       const maxCryptoAmount = usdtBalance / cryptoPrice;
       setAmount(formatCurrency(maxCryptoAmount, 8));
       setParsedAmount(maxCryptoAmount);
-    } else if (!isBuying && selectedCryptoBalance > 0) {
+    } else if (!isBuying && selectedCryptoBalance > 0 && selectedCrypto) {
       setAmount(formatCurrency(selectedCryptoBalance, 8));
       setParsedAmount(selectedCryptoBalance);
     }
-  }, [isBuying, usdtBalance, cryptoPrice, selectedCryptoBalance]);
+  }, [isBuying, usdtBalance, cryptoPrice, selectedCryptoBalance, selectedCrypto]);
 
   const handleConfirm = useCallback(() => {
-    if (parsedAmount <= 0 || !isSufficientBalance || cryptoPrice <= 0) return;
+    if (!selectedCrypto || parsedAmount <= 0 || !isSufficientBalance || cryptoPrice <= 0) return;
     
     const tradeType: TradeType = isBuying ? "BUY" : "SELL";
     const fromCrypto = isBuying ? "USDT" : selectedCrypto;
@@ -139,6 +142,7 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   ]);
 
   const isLoading = isPricesLoading || isCalculating;
+  const canCalculate = Boolean(selectedCrypto && parsedAmount > 0);
 
   return (
     <Card>
@@ -179,6 +183,7 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
           prices={prices}
           onConfirm={handleConfirm}
           isLoading={isLoading}
+          canCalculate={canCalculate}
         />
       </CardContent>
     </Card>

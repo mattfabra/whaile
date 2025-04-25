@@ -33,6 +33,7 @@ export const SwapPanelContainer: React.FC<TradeFormProps> = ({ onConfirm }) => {
           prices={swapState.prices}
           onConfirm={swapState.handleConfirm}
           isLoading={swapState.isLoading}
+          canCalculate={swapState.canCalculate}
         />
       </CardContent>
     </Card>

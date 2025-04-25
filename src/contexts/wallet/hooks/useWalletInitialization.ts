@@ -1,37 +1,46 @@
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Asset } from "@/types/wallet";
 import { useAssetOperations } from "../operations";
+import { loadAssets } from "@/services/crypto/portfolioService";
 
 export const useWalletInitialization = (
   assetOps: ReturnType<typeof useAssetOperations>
 ) => {
+  // Add ref to track if initialization has been done
+  const hasInitialized = useRef(false);
+
   useEffect(() => {
-    // Define a function to reset wallet to initial state
-    const resetWalletToInitialState = () => {
-      console.log("=== PERFORMING FULL WALLET RESET ===");
+    // Only initialize once
+    if (hasInitialized.current) {
+      return;
+    }
+
+    // Define a function to initialize wallet
+    const initializeWallet = () => {
+      console.log("=== INITIALIZING WALLET STATE ===");
       
-      // Clear localStorage of all portfolio-related data
-      localStorage.removeItem('whale_assets');
-      localStorage.removeItem('whale_transactions');
-      localStorage.removeItem('whale_balance');
-      localStorage.removeItem('portfolio_chart_data');
-      localStorage.removeItem('portfolio_chart_timestamp');
-      localStorage.removeItem('portfolio_transaction_digest');
+      // Load assets from localStorage or use defaults
+      const storedAssets = loadAssets();
       
-      // Clear assets first (removes all existing assets)
-      assetOps.setAssets([]);
+      if (storedAssets && storedAssets.length > 0) {
+        console.log("Loaded stored assets:", storedAssets);
+        assetOps.setAssets(storedAssets);
+      } else {
+        // Initialize with 10,000 USDT only if no assets are found
+        console.log("No stored assets found, initializing with 10,000 USDT");
+        assetOps.setAssets([]);  // Clear first to avoid duplicates
+        assetOps.addAssetDirectly("USDT", "Tether", 10000);
+      }
       
-      // Set balance to 0 (we'll use USDT instead)
+      // Set balance to 0 (we'll use USDT asset instead)
       assetOps.setBalance(0);
       
-      // Add exactly 10,000 USDT using the direct method
-      assetOps.addAssetDirectly("USDT", "Tether", 10000);
-      
-      console.log("Wallet reset complete - only 10,000 USDT remaining");
+      console.log("Wallet initialization complete");
     };
 
-    // Execute reset once on component mount
-    resetWalletToInitialState();
+    // Execute initialization once
+    initializeWallet();
+    hasInitialized.current = true;
   }, [assetOps]);
 };
