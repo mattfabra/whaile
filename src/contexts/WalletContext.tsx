@@ -1,12 +1,9 @@
 
-import { createContext, useContext, useState } from "react";
-import { useAssetOperations } from "./wallet/operations";
-import { useStakingOperations } from "./wallet/useStakingOperations";
-import { useLendingOperations } from "./wallet/useLendingOperations";
-import { useBorrowingOperations } from "./wallet/useBorrowingOperations";
-import { useInterestAccrual } from "./wallet/useInterestAccrual";
-import { initialStakingPositions, initialLendingPositions, initialBorrowingPositions } from "./wallet/initialState";
+import { createContext, useContext } from "react";
 import { WalletContextType } from "@/types/wallet";
+import { usePortfolioState } from "./wallet/hooks/usePortfolioState";
+import { useWalletOperations } from "./wallet/hooks/useWalletOperations";
+import { useInterestAccrual } from "./wallet/useInterestAccrual";
 import { useWalletInitialization } from "./wallet/hooks/useWalletInitialization";
 import { usePortfolioUpdates } from "./wallet/hooks/usePortfolioUpdates";
 import { useWalletPersistence } from "./wallet/hooks/useWalletPersistence";
@@ -14,39 +11,31 @@ import { useWalletPersistence } from "./wallet/hooks/useWalletPersistence";
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [initialized, setInitialized] = useState(false);
+  const portfolioState = usePortfolioState();
+  const { assetOps, stakingOps, lendingOps, borrowingOps } = useWalletOperations();
   
-  const assetOps = useAssetOperations([], 0);
-  
-  const stakingOps = useStakingOperations(initialStakingPositions, assetOps.assets, assetOps.setAssets);
-  const lendingOps = useLendingOperations(
-    initialLendingPositions, 
-    assetOps.assets, 
-    assetOps.setAssets
-  );
-  const borrowingOps = useBorrowingOperations(
-    initialBorrowingPositions, 
-    assetOps.assets, 
-    assetOps.setAssets
+  useInterestAccrual(
+    portfolioState.setStakingPositions,
+    portfolioState.setLendingPositions,
+    portfolioState.setBorrowingPositions
   );
   
-  useInterestAccrual(stakingOps.setStakingPositions, lendingOps.setLendingPositions, borrowingOps.setBorrowingPositions);
   useWalletInitialization(assetOps);
   usePortfolioUpdates(assetOps.assets, assetOps.setAssets);
   useWalletPersistence(
     assetOps.assets,
     assetOps.balance,
-    initialized,
-    lendingOps.lendingPositions,
-    borrowingOps.borrowingPositions
+    portfolioState.initialized,
+    portfolioState.lendingPositions,
+    portfolioState.borrowingPositions
   );
   
   const value: WalletContextType = {
     balance: assetOps.balance,
-    assets: assetOps.assets.filter(asset => asset.amount > 0.00001), // Use DUST_THRESHOLD
-    stakingPositions: stakingOps.stakingPositions,
-    lendingPositions: lendingOps.lendingPositions,
-    borrowingPositions: borrowingOps.borrowingPositions,
+    assets: assetOps.assets.filter(asset => asset.amount > 0.00001),
+    stakingPositions: portfolioState.stakingPositions,
+    lendingPositions: portfolioState.lendingPositions,
+    borrowingPositions: portfolioState.borrowingPositions,
     transactions: assetOps.transactions,
     addFunds: assetOps.addFunds,
     buyAsset: assetOps.buyAsset,
@@ -76,7 +65,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     addAssetDirectly: assetOps.addAssetDirectly,
     setAssets: assetOps.setAssets,
-    setBorrowingPositions: borrowingOps.setBorrowingPositions
+    setBorrowingPositions: portfolioState.setBorrowingPositions
   };
 
   return (

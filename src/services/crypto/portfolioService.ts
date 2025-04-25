@@ -1,4 +1,3 @@
-
 import { Transaction } from "@/components/trading/TransactionHistory";
 import { Asset } from "@/types/wallet";
 
@@ -159,4 +158,22 @@ export const calculateAssetDistribution = (
       value
     };
   }).sort((a, b) => b.percentage - a.percentage); // Sort by percentage (descending)
+};
+
+// Save lending positions to localStorage
+export const saveLendingPositions = (positions: any[]): void => {
+  try {
+    localStorage.setItem('whale_lending_positions', JSON.stringify(positions));
+  } catch (error) {
+    console.error("Error saving lending positions:", error);
+  }
+};
+
+// Save borrowing positions to localStorage
+export const saveBorrowingPositions = (positions: any[]): void => {
+  try {
+    localStorage.setItem('whale_borrowing_positions', JSON.stringify(positions));
+  } catch (error) {
+    console.error("Error saving borrowing positions:", error);
+  }
 };
