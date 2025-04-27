@@ -7,7 +7,7 @@ import { validateTradeBalance } from "./utils/tradeValidation";
 import { toast } from "sonner";
 
 export const useSwapExecution = () => {
-  const { assets, setAssets } = useWallet();
+  const { assets, setAssets, addAssetDirectly } = useWallet();
   const { prices } = useCryptoPrices();
   
   const executeSwap = useCallback(async ({
@@ -65,29 +65,53 @@ export const useSwapExecution = () => {
         };
       }
       
-      // Add or update target asset
+      // CRITICAL FIX: Properly add or update target asset
       const targetAssetIndex = updatedAssets.findIndex(
         a => a.symbol.toUpperCase() === toCrypto.toUpperCase()
       );
       
-      const fromCryptoPrice = prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase())?.price || 0;
-      const usdValue = fromAmount * fromCryptoPrice;
+      // Get accurate pricing information for proper valuation
+      const toCryptoInfo = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase());
+      const toCryptoPrice = toCryptoInfo?.price || 0;
+      const usdValue = toAmount * toCryptoPrice;
+      
+      console.log(`SWAP TARGET: ${toCrypto}, Amount: ${toAmount}, USD Value: ${usdValue}`);
       
       if (targetAssetIndex >= 0) {
+        // Update existing asset
         updatedAssets[targetAssetIndex] = {
           ...updatedAssets[targetAssetIndex],
-          amount: updatedAssets[targetAssetIndex].amount + toAmount
+          amount: updatedAssets[targetAssetIndex].amount + toAmount,
+          // Update value based on current price for accurate portfolio valuation
+          value: updatedAssets[targetAssetIndex].value + usdValue
         };
+        console.log(`Updated existing ${toCrypto}: new amount=${updatedAssets[targetAssetIndex].amount}`);
       } else {
+        // Add new asset with proper name and value
         updatedAssets.push({
           symbol: toCrypto,
           name: toCryptoName || toCrypto,
           amount: toAmount,
           value: usdValue
         });
+        console.log(`Added new asset ${toCrypto}: amount=${toAmount}, value=${usdValue}`);
       }
       
-      // Update wallet state
+      // Verify target asset was added
+      const verifyTargetExists = updatedAssets.some(a => a.symbol.toUpperCase() === toCrypto.toUpperCase());
+      if (!verifyTargetExists) {
+        console.error(`CRITICAL ERROR: Target asset ${toCrypto} not found after swap operation`);
+        // Fallback: use addAssetDirectly if the normal approach failed
+        const directAddSuccess = addAssetDirectly(toCrypto, toCryptoName || toCrypto, toAmount);
+        if (!directAddSuccess) {
+          console.error(`Failed to add ${toCrypto} using direct method`);
+          return false;
+        }
+        console.log(`Used fallback method to add ${toCrypto}`);
+        return true;
+      }
+      
+      // Update wallet state with the updated assets array
       console.log("Updated assets:", updatedAssets.map(a => `${a.symbol}: ${a.amount}`));
       setAssets(updatedAssets);
       
@@ -100,17 +124,33 @@ export const useSwapExecution = () => {
           fromAmount,
           toAmount,
           usdValue,
-          fullSwap: isSellingAll
+          fullSwap: isSellingAll,
+          timestamp: Date.now()
         }
       });
       window.dispatchEvent(portfolioUpdateEvent);
+      
+      // Double-check the portfolio after a short delay to ensure the update was applied
+      setTimeout(() => {
+        const currentPortfolio = assets;
+        const targetNowExists = currentPortfolio.some(a => a.symbol.toUpperCase() === toCrypto.toUpperCase());
+        
+        if (!targetNowExists) {
+          console.warn(`Target asset ${toCrypto} still not found after swap. Attempting additional refresh.`);
+          // Dispatch another event to force refresh
+          const forcedUpdateEvent = new CustomEvent('portfolio-updated', {
+            detail: { source: 'swap-recovery-attempt', timestamp: Date.now() }
+          });
+          window.dispatchEvent(forcedUpdateEvent);
+        }
+      }, 100);
       
       return true;
     } catch (error) {
       console.error("Swap execution error:", error);
       return false;
     }
-  }, [assets, setAssets, prices]);
+  }, [assets, setAssets, prices, addAssetDirectly]);
   
   return { executeSwap };
 };

@@ -27,10 +27,23 @@ export const usePortfolioEvents = (
           
           console.log("⚠️ Swap operation detected, performing full refresh sequence");
           
-          if (event.detail?.fromCrypto && event.detail?.toCrypto) {
-            toast.success(`Swap concluído: ${event.detail?.fromAmount} ${event.detail?.fromCrypto} → ${event.detail?.toCrypto}`, {
-              duration: 3000,
-            });
+          // Custom swap completion toast with more details
+          if (event.detail?.fromCrypto && event.detail?.toCrypto && event.detail?.toAmount) {
+            toast.success(
+              `Swap concluído: ${event.detail.fromAmount} ${event.detail.fromCrypto} → ${Number(event.detail.toAmount).toFixed(6)} ${event.detail.toCrypto}`, 
+              { duration: 3000 }
+            );
+          }
+          
+          // Verify the destination asset was created
+          if (event.detail?.toCrypto) {
+            const targetAsset = assets.find(
+              a => a.symbol.toUpperCase() === event.detail.toCrypto.toUpperCase()
+            );
+            
+            if (!targetAsset && event.detail?.toAmount > 0) {
+              console.warn(`Target asset ${event.detail.toCrypto} missing after swap operation`);
+            }
           }
           
           // Multi-stage refresh sequence for swap operations
@@ -62,10 +75,35 @@ export const usePortfolioEvents = (
             }, 150);
           }, 50);
         }
+        
+        // Handle emergency recovery events
+        else if (event.detail?.source === 'swap-recovery' || 
+                 event.detail?.source === 'asset-direct-add') {
+          console.log("⚠️ Recovery operation detected, performing extra refresh");
+          
+          // Immediately refresh everything
+          refreshPrices();
+          setForceRender(prev => prev + 1);
+          setRefreshTrigger(prev => prev + 1);
+          
+          // Then do additional refreshes after a delay
+          setTimeout(() => {
+            refreshPrices();
+            setForceRender(prev => prev + 1);
+            setRefreshTrigger(prev => prev + 1);
+          }, 200);
+        }
       }
     };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
-    return () => window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+    
+    // Also handle emergency update events
+    window.addEventListener('portfolio-emergency-update', handlePortfolioUpdated);
+    
+    return () => {
+      window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+      window.removeEventListener('portfolio-emergency-update', handlePortfolioUpdated);
+    };
   }, [assets, refreshPrices, setAssets, setForceRender, setRefreshTrigger]);
 };

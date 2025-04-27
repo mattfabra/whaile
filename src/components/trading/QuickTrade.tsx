@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -77,22 +76,57 @@ export const QuickTrade = () => {
     // Create a detailed event based on the trade type
     const tradeType = tradeDetails?.type || 'UNKNOWN';
     
-    // CRITICAL FIX: For SWAP operations, verify the source asset was removed if needed
+    // CRITICAL FIX: For SWAP operations, verify both that source asset was removed and target asset was added
     if (tradeType === 'SWAP' && tradeDetails) {
-      const { fromCrypto, fromAmount } = tradeDetails;
-      const fromAsset = assets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
+      const { fromCrypto, fromAmount, toCrypto, toAmount } = tradeDetails;
       
-      // If we're swapping the entire balance, ensure the asset is gone
-      if (fromAsset && Math.abs(fromAsset.amount - fromAmount) < DUST_THRESHOLD) {
-        console.log(`CRITICAL: Verifying ${fromCrypto} is removed after full swap`);
-        const updatedAssets = assets.filter(a => 
-          a.symbol.toUpperCase() !== fromCrypto.toUpperCase() || a.amount > DUST_THRESHOLD
-        );
+      // Check if source asset was properly removed/updated
+      const fromAsset = assets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
+      const toAsset = assets.find(a => a.symbol.toUpperCase() === toCrypto.toUpperCase());
+      
+      console.log("SWAP VERIFICATION CHECK:", {
+        fromAssetExists: !!fromAsset,
+        fromAmount: fromAsset?.amount,
+        toAssetExists: !!toAsset,
+        toAmount: toAsset?.amount,
+        expectedToAmount: toAmount
+      });
+      
+      // If destination asset is missing, attempt emergency addition
+      if (!toAsset && tradeDetails.toCryptoName) {
+        console.log(`CRITICAL RECOVERY: Destination asset ${toCrypto} missing! Attempting emergency addition`);
         
-        if (updatedAssets.length !== assets.length) {
-          console.log(`CRITICAL: Force removing ${fromCrypto} after swap completion`);
-          setAssets(updatedAssets);
-        }
+        // Get the most updated asset list
+        const currentAssets = [...assets];
+        
+        // Attempt to get price info for proper valuation
+        const toCryptoInfo = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase());
+        const toCryptoPrice = toCryptoInfo?.price || 1;
+        const usdValue = toAmount * toCryptoPrice;
+        
+        // Add the missing asset
+        currentAssets.push({
+          symbol: toCrypto,
+          name: tradeDetails.toCryptoName,
+          amount: toAmount,
+          value: usdValue
+        });
+        
+        // Update the assets list with the recovery fix
+        setAssets(currentAssets);
+        
+        console.log(`CRITICAL RECOVERY: Added missing ${toCrypto} with amount ${toAmount}`);
+        
+        // Dispatch recovery event
+        const recoveryEvent = new CustomEvent('portfolio-emergency-update', {
+          detail: {
+            source: 'swap-recovery',
+            symbol: toCrypto,
+            amount: toAmount,
+            timestamp: Date.now()
+          }
+        });
+        window.dispatchEvent(recoveryEvent);
       }
     }
     

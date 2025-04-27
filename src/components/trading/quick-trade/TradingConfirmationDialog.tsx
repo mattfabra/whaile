@@ -18,18 +18,17 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   open,
   onClose,
   tradeDetails,
-  onTradeComplete,
+  onTradeComplete
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
+  const [result, setResult] = useState<TradeResult | null>(null);
   const { executeTrade } = useTradeActions();
 
-  // Format for display
   const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
   const formattedToAmount = formatCurrency(tradeDetails.toAmount, 8);
   const formattedPrice = formatCurrency(tradeDetails.price, 6);
   const formattedFee = formatCurrency(tradeDetails.fee || 0, 4);
   
-  // Define labels based on trade type
   const getTradeActionLabel = () => {
     switch (tradeDetails.type) {
       case "BUY": return "Comprar";
@@ -57,41 +56,46 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     }
   };
 
-  // Handle confirm action
-  const handleConfirm = async () => {
-    setIsExecuting(true);
-    
+  const handleConfirmTrade = async () => {
     try {
       console.log("Executing trade with details:", tradeDetails);
+      setIsExecuting(true);
       
       if (tradeDetails.type === "SWAP") {
-        console.log(`SWAP confirmation - From: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} To: ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
+        console.log(`SWAP CONFIRMATION: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} → ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
       }
+
+      const tradeResult = await executeTrade(tradeDetails);
+      setResult(tradeResult);
       
-      const result = await executeTrade(tradeDetails);
-      console.log("Trade execution result:", result);
-      
-      if (result.success) {
-        toast.success(result.message || "Operação realizada com sucesso");
-        
-        // Important: Call onTradeComplete to refresh the UI and update all components
-        onTradeComplete();
-        
-        // Close dialog on success
-        onClose();
+      if (tradeResult.success) {
+        setTimeout(() => {
+          console.log("Trade executed successfully, calling onTradeComplete");
+          onTradeComplete();
+          
+          const operationType = tradeDetails.type === "BUY" 
+            ? "Compra" 
+            : tradeDetails.type === "SELL" 
+              ? "Venda" 
+              : "Swap";
+              
+          toast.success(`${operationType} concluído com sucesso`);
+        }, 300);
       } else {
-        toast.error(result.message || "Falha ao executar a operação");
-        // We keep the dialog open on errors so the user can see what went wrong
+        toast.error(tradeResult.message);
       }
     } catch (error) {
-      console.error("Error executing trade:", error);
-      toast.error("Erro ao executar a transação");
+      console.error("Trade execution error:", error);
+      setResult({
+        success: false,
+        message: "Ocorreu um erro ao processar sua transação"
+      });
+      toast.error("Falha na operação. Tente novamente.");
     } finally {
       setIsExecuting(false);
     }
   };
 
-  // Render the confirmation dialog
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
@@ -137,7 +141,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
             Cancelar
           </Button>
           <Button
-            onClick={handleConfirm}
+            onClick={handleConfirmTrade}
             disabled={isExecuting}
             className="flex-1"
           >
