@@ -50,8 +50,8 @@ export const useSwapExecution = () => {
       let updatedAssets = cleanupSourceAsset(
         assets,
         fromCrypto,
-        isSellingAll,
-        currentAmount,
+        isSellingAll!,
+        currentAmount!,
         fromAmount
       );
       
@@ -75,7 +75,7 @@ export const useSwapExecution = () => {
         fromAmount,
         toAmount,
         usdValue: toAmount * toCryptoPrice,
-        fullSwap: isSellingAll
+        fullSwap: isSellingAll!
       });
       
       return true;
