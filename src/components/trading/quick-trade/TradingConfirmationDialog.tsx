@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { TradeDetails, TradeResult } from "../types";
+import { TradeDetails } from "../types";
 import { CircleDollarSign, Loader2 } from "lucide-react";
 import { useTradeActions } from "../hooks/useTradeActions";
 import { formatCurrency } from "../utils/formatters";
@@ -18,17 +18,18 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   open,
   onClose,
   tradeDetails,
-  onTradeComplete
+  onTradeComplete,
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
-  const [result, setResult] = useState<TradeResult | null>(null);
   const { executeTrade } = useTradeActions();
 
+  // Format for display
   const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
   const formattedToAmount = formatCurrency(tradeDetails.toAmount, 8);
   const formattedPrice = formatCurrency(tradeDetails.price, 6);
   const formattedFee = formatCurrency(tradeDetails.fee || 0, 4);
   
+  // Define labels based on trade type
   const getTradeActionLabel = () => {
     switch (tradeDetails.type) {
       case "BUY": return "Comprar";
@@ -56,46 +57,41 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     }
   };
 
-  const handleConfirmTrade = async () => {
+  // Handle confirm action
+  const handleConfirm = async () => {
+    setIsExecuting(true);
+    
     try {
       console.log("Executing trade with details:", tradeDetails);
-      setIsExecuting(true);
       
       if (tradeDetails.type === "SWAP") {
-        console.log(`SWAP CONFIRMATION: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} → ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
+        console.log(`SWAP confirmation - From: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} To: ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
       }
-
-      const tradeResult = await executeTrade(tradeDetails);
-      setResult(tradeResult);
       
-      if (tradeResult.success) {
-        setTimeout(() => {
-          console.log("Trade executed successfully, calling onTradeComplete");
-          onTradeComplete();
-          
-          const operationType = tradeDetails.type === "BUY" 
-            ? "Compra" 
-            : tradeDetails.type === "SELL" 
-              ? "Venda" 
-              : "Swap";
-              
-          toast.success(`${operationType} concluído com sucesso`);
-        }, 300);
+      const result = await executeTrade(tradeDetails);
+      console.log("Trade execution result:", result);
+      
+      if (result.success) {
+        toast.success(result.message || "Operação realizada com sucesso");
+        
+        // Important: Call onTradeComplete to refresh the UI and update all components
+        onTradeComplete();
+        
+        // Close dialog on success
+        onClose();
       } else {
-        toast.error(tradeResult.message);
+        toast.error(result.message || "Falha ao executar a operação");
+        // We keep the dialog open on errors so the user can see what went wrong
       }
     } catch (error) {
-      console.error("Trade execution error:", error);
-      setResult({
-        success: false,
-        message: "Ocorreu um erro ao processar sua transação"
-      });
-      toast.error("Falha na operação. Tente novamente.");
+      console.error("Error executing trade:", error);
+      toast.error("Erro ao executar a transação");
     } finally {
       setIsExecuting(false);
     }
   };
 
+  // Render the confirmation dialog
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
@@ -141,7 +137,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
             Cancelar
           </Button>
           <Button
-            onClick={handleConfirmTrade}
+            onClick={handleConfirm}
             disabled={isExecuting}
             className="flex-1"
           >

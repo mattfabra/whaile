@@ -2,7 +2,9 @@
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
 import { clearChartCache } from ".";
-import { DUST_THRESHOLD } from "@/constants/wallet";
+
+// Explicitly defining the DUST_THRESHOLD to be consistent across all files
+const DUST_THRESHOLD = 0.00001;
 
 export const useSellOperations = (
   assets: Asset[],

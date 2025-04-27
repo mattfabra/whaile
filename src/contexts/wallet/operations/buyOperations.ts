@@ -60,17 +60,6 @@ export const useBuyOperations = (
       console.log("Updated assets after addAssetDirectly:", newAssets);
       setAssets(newAssets);
       
-      // Dispatch event to notify portfolio components
-      const portfolioUpdateEvent = new CustomEvent('portfolio-updated', {
-        detail: { 
-          source: 'asset-direct-add',
-          symbol,
-          amount,
-          timestamp: Date.now() 
-        }
-      });
-      window.dispatchEvent(portfolioUpdateEvent);
-      
       // Add to transaction history with current timestamp for reliability
       const newTransaction: Transaction = {
         type: 'buy',

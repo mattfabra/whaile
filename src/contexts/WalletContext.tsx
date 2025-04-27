@@ -7,7 +7,6 @@ import { useInterestAccrual } from "./wallet/useInterestAccrual";
 import { useWalletInitialization } from "./wallet/hooks/useWalletInitialization";
 import { usePortfolioUpdates } from "./wallet/hooks/usePortfolioUpdates";
 import { useWalletPersistence } from "./wallet/hooks/useWalletPersistence";
-import { DUST_THRESHOLD } from "@/constants/wallet";
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
@@ -24,8 +23,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useWalletInitialization(assetOps);
   usePortfolioUpdates(assetOps.assets, assetOps.setAssets);
   useWalletPersistence(
-    // CRITICAL FIX: Only persist assets with non-dust balances
-    assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD),
+    assetOps.assets,
     assetOps.balance,
     portfolioState.initialized,
     portfolioState.lendingPositions,
@@ -35,7 +33,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const value: WalletContextType = {
     balance: assetOps.balance,
     // CRITICAL FIX: Ensure we only expose assets with actual balances
-    assets: assetOps.assets.filter(asset => asset.amount > DUST_THRESHOLD),
+    assets: assetOps.assets.filter(asset => asset.amount > 0.00001),
     stakingPositions: portfolioState.stakingPositions,
     lendingPositions: portfolioState.lendingPositions,
     borrowingPositions: portfolioState.borrowingPositions,
@@ -50,15 +48,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     withdrawLending: lendingOps.withdrawLending,
     repayBorrowing: borrowingOps.repayBorrowing,
     addAsset: (symbol: string, amount: number, value: number) => {
-      // CRITICAL FIX: Don't add assets with dust amounts
-      if (amount <= DUST_THRESHOLD) {
-        console.log(`Skipping addition of ${symbol} with dust amount ${amount}`);
-        return;
-      }
-      
-      const existingAssetIndex = assetOps.assets.findIndex(a => 
-        a.symbol.toUpperCase() === symbol.toUpperCase()
-      );
+      const existingAssetIndex = assetOps.assets.findIndex(a => a.symbol === symbol);
       
       if (existingAssetIndex >= 0) {
         const newAssets = [...assetOps.assets];

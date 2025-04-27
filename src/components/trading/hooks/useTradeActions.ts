@@ -1,16 +1,22 @@
 
-import { useCallback } from "react";
+import { useState } from "react";
 import { useWallet } from "@/contexts/WalletContext";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { TradeDetails, TradeResult } from "../types";
-import { useSwapExecution } from "./useSwapExecution";
-import { validateTradeParameters, validateTradeBalance } from "./utils/tradeValidation";
 import { toast } from "sonner";
 
 export const useTradeActions = () => {
-  const { buyAsset, sellAsset } = useWallet();
-  const { executeSwap } = useSwapExecution();
+  const { 
+    assets, 
+    buyAsset, 
+    sellAsset, 
+    addAssetDirectly,
+    setAssets // CRITICAL FIX: Expose setAssets for direct portfolio management
+  } = useWallet();
+  const { prices } = useCryptoPrices();
   
-  const executeTrade = useCallback(async (tradeDetails: TradeDetails): Promise<TradeResult> => {
+  // Execute trade based on trade type
+  const executeTrade = async (tradeDetails: TradeDetails): Promise<TradeResult> => {
     try {
       const { 
         type, 
@@ -23,18 +29,31 @@ export const useTradeActions = () => {
       
       console.log(`Executing ${type} trade:`, tradeDetails);
       
-      // Validate trade parameters
-      const paramValidation = validateTradeParameters(fromCrypto, fromAmount, price);
-      if (!paramValidation.isValid) {
+      // Validate if the user has enough balance
+      const fromAsset = assets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
+      
+      if (!fromAsset || fromAsset.amount < fromAmount) {
         return {
           success: false,
-          message: paramValidation.message || "Invalid trade parameters",
+          message: `Saldo insuficiente de ${fromCrypto}`,
         };
       }
       
+      // Get crypto names if not provided
+      const fromCryptoName = tradeDetails.fromCryptoName || 
+        fromAsset.name || 
+        fromCrypto;
+      
+      const toCryptoInfo = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase());
+      const toCryptoName = tradeDetails.toCryptoName || 
+        toCryptoInfo?.name || 
+        toCrypto;
+      
+      // Execute trade based on type
       let success = false;
       
       if (type === "BUY") {
+        // BUY - pay in USDT, receive the target crypto
         if (fromCrypto.toUpperCase() !== "USDT") {
           return {
             success: false,
@@ -42,9 +61,18 @@ export const useTradeActions = () => {
           };
         }
         
-        success = Boolean(buyAsset(toCrypto, tradeDetails.toCryptoName || toCrypto, toAmount, price));
+        // Call buyAsset and store the result
+        success = Boolean(buyAsset(toCrypto, toCryptoName, toAmount, price));
+        
+        if (!success) {
+          return {
+            success: false,
+            message: `Falha ao comprar ${toCrypto}`,
+          };
+        }
       } 
       else if (type === "SELL") {
+        // SELL - pay in the source crypto, receive USDT
         if (toCrypto.toUpperCase() !== "USDT") {
           return {
             success: false,
@@ -52,18 +80,156 @@ export const useTradeActions = () => {
           };
         }
         
+        // Call sellAsset and store the result
         success = Boolean(sellAsset(fromCrypto, fromAmount, price));
+        
+        if (!success) {
+          return {
+            success: false,
+            message: `Falha ao vender ${fromCrypto}`,
+          };
+        }
       } 
       else if (type === "SWAP") {
-        success = await executeSwap({
-          fromCrypto,
-          toCrypto,
-          fromAmount,
-          toAmount,
-          price,
-          fromCryptoName: tradeDetails.fromCryptoName,
-          toCryptoName: tradeDetails.toCryptoName
+        console.log(`SWAP operation: ${fromAmount} ${fromCrypto} → ${toAmount} ${toCrypto}`);
+        
+        // Get current prices for both assets
+        const fromCryptoPrice = prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase())?.price || 0;
+        const toCryptoPrice = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase())?.price || 0;
+        
+        if (fromCryptoPrice <= 0 || toCryptoPrice <= 0) {
+          return {
+            success: false,
+            message: `Não foi possível obter os preços atualizados para ${fromCrypto} ou ${toCrypto}`,
+          };
+        }
+        
+        // Calculate USD equivalent value
+        const usdValue = fromAmount * fromCryptoPrice;
+        console.log(`Value in USD: ${usdValue}`);
+        
+        // Calculate amount of target crypto to receive
+        const targetAmount = usdValue / toCryptoPrice;
+        console.log(`Target amount of ${toCrypto}: ${targetAmount}`);
+        
+        // CRITICAL FIX: Record the initial state of assets for debugging
+        const initialAssets = [...assets];
+        console.log("SWAP CRITICAL: Assets before swap:", initialAssets.map(a => `${a.symbol}: ${a.amount}`));
+        
+        // CRITICAL FIX: IMPROVED SWAP SEQUENCE
+        // 1. Remove source asset completely if selling entire balance
+        const DUST_THRESHOLD = 0.00001;
+        
+        // Find the asset to sell
+        const sourceAssetIndex = assets.findIndex(
+          a => a.symbol.toUpperCase() === fromCrypto.toUpperCase()
+        );
+        
+        if (sourceAssetIndex === -1) {
+          console.error(`Source asset ${fromCrypto} not found`);
+          return {
+            success: false,
+            message: `Erro ao encontrar ${fromCrypto} na carteira`,
+          };
+        }
+        
+        // Check if we're selling the entire balance (or very close to it)
+        const currentAmount = assets[sourceAssetIndex].amount;
+        const isSellingAll = Math.abs(currentAmount - fromAmount) < DUST_THRESHOLD;
+        
+        console.log(`SWAP SOURCE: ${fromCrypto}, Amount: ${fromAmount}, Current: ${currentAmount}, Selling All: ${isSellingAll}`);
+        
+        // Create a new assets array to avoid mutation issues
+        let updatedAssets = [...assets];
+        
+        // CRITICAL FIX: Direct asset removal for complete swaps
+        if (isSellingAll) {
+          console.log(`CRITICAL FIX: Removing ${fromCrypto} completely from portfolio`);
+          updatedAssets = updatedAssets.filter((_, index) => index !== sourceAssetIndex);
+        } else {
+          // Partial swap - just reduce the amount
+          updatedAssets[sourceAssetIndex] = {
+            ...updatedAssets[sourceAssetIndex],
+            amount: currentAmount - fromAmount
+          };
+          console.log(`Reduced ${fromCrypto} balance to: ${updatedAssets[sourceAssetIndex].amount}`);
+        }
+        
+        // 2. Add the target asset
+        const targetAssetIndex = updatedAssets.findIndex(
+          a => a.symbol.toUpperCase() === toCrypto.toUpperCase()
+        );
+        
+        if (targetAssetIndex >= 0) {
+          // Update existing asset
+          updatedAssets[targetAssetIndex] = {
+            ...updatedAssets[targetAssetIndex],
+            amount: updatedAssets[targetAssetIndex].amount + targetAmount
+          };
+          console.log(`Updated ${toCrypto} balance to: ${updatedAssets[targetAssetIndex].amount}`);
+        } else {
+          // Add new asset
+          updatedAssets.push({
+            symbol: toCrypto,
+            name: toCryptoName,
+            amount: targetAmount,
+            value: usdValue
+          });
+          console.log(`Added new asset ${toCrypto} with amount: ${targetAmount}`);
+        }
+        
+        // CRITICAL FIX: Update the wallet state directly with the new assets array
+        console.log("CRITICAL: Setting new assets array directly");
+        console.log("Updated assets:", updatedAssets.map(a => `${a.symbol}: ${a.amount}`));
+        setAssets(updatedAssets);
+        
+        // Force a small delay to ensure state update completes
+        await new Promise(resolve => setTimeout(resolve, 50));
+        
+        // Dispatch comprehensive swap completion event
+        const portfolioUpdateEvent = new CustomEvent('portfolio-updated', {
+          detail: { 
+            timestamp: Date.now(),
+            source: 'swap-operation-complete',
+            fromCrypto,
+            toCrypto,
+            fromAmount,
+            toAmount: targetAmount,
+            usdValue,
+            fromCryptoPrice,
+            toCryptoPrice,
+            fullSwap: isSellingAll
+          }
         });
+        
+        // Dispatch the event to notify other components
+        window.dispatchEvent(portfolioUpdateEvent);
+        
+        // Add a delayed final refresh to ensure UI updates
+        setTimeout(() => {
+          const finalRefreshEvent = new CustomEvent('portfolio-updated', {
+            detail: { 
+              timestamp: Date.now(),
+              source: 'swap-final-refresh',
+              operation: 'swap',
+              forceCleanup: true
+            }
+          });
+          window.dispatchEvent(finalRefreshEvent);
+          
+          // CRITICAL FIX: Second verification cleanup to ensure no dust remains
+          const currentAssets = [...assets];
+          const dustAssets = currentAssets.filter(a => a.amount <= DUST_THRESHOLD && a.amount > 0);
+          
+          if (dustAssets.length > 0) {
+            console.log("CRITICAL: Second-pass dust cleanup:", dustAssets.map(a => a.symbol));
+            const cleanedAssets = currentAssets.filter(a => a.amount > DUST_THRESHOLD || a.amount === 0);
+            setAssets(cleanedAssets);
+          }
+        }, 300);
+        
+        success = true;
+        console.log(`Swap completed successfully: ${fromAmount} ${fromCrypto} → ${targetAmount} ${toCrypto}`);
       }
       
       if (success) {
@@ -71,13 +237,12 @@ export const useTradeActions = () => {
           success: true,
           message: "Operação realizada com sucesso",
         };
+      } else {
+        return {
+          success: false,
+          message: "Falha ao processar a operação. Tente novamente.",
+        };
       }
-      
-      return {
-        success: false,
-        message: "Falha ao processar a operação. Tente novamente.",
-      };
-      
     } catch (error) {
       console.error("Trade execution error:", error);
       return {
@@ -86,7 +251,7 @@ export const useTradeActions = () => {
         errorDetails: error instanceof Error ? error.message : "Erro desconhecido",
       };
     }
-  }, [buyAsset, sellAsset, executeSwap]);
+  };
   
   return { executeTrade };
 };

@@ -2,8 +2,7 @@
 // Re-export all crypto service features from a single entry point
 export * from './types';
 export * from './initialData';
-export * from './hooks/useCryptoPrices';
-export * from './hooks/useSingleCryptoPrice';
+export * from './priceHooks';
 export * from './marketNews';
 export * from './recommendations';
 export * from './coingeckoApi';
