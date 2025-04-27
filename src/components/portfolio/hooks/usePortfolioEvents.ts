@@ -2,7 +2,6 @@
 import { useEffect, useCallback } from 'react';
 import { Asset } from '@/types/wallet';
 import { toast } from 'sonner';
-import { refreshPrices } from '@/services/crypto';
 
 const DUST_THRESHOLD = 0.00001;
 
