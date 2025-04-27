@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { TradeDetails } from "../types";
+import { TradeDetails, TradeResult } from "../types";
 import { CircleDollarSign, Loader2 } from "lucide-react";
 import { useTradeActions } from "../hooks/useTradeActions";
 import { formatCurrency } from "../utils/formatters";
