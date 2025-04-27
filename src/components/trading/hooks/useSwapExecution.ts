@@ -1,10 +1,12 @@
-
 import { useCallback } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { TradeExecutionProps } from "./types/tradeTypes";
 import { validateTradeBalance } from "./utils/tradeValidation";
 import { toast } from "sonner";
+
+// Define a consistent dust threshold across the application
+const DUST_THRESHOLD = 0.00001;
 
 export const useSwapExecution = () => {
   const { assets, setAssets, addAssetDirectly } = useWallet();
@@ -33,8 +35,6 @@ export const useSwapExecution = () => {
     console.log("SWAP CRITICAL: Assets before swap:", initialAssets.map(a => `${a.symbol}: ${a.amount}`));
     
     try {
-      const DUST_THRESHOLD = 0.00001;
-      
       // Find source asset
       const sourceAssetIndex = assets.findIndex(
         a => a.symbol.toUpperCase() === fromCrypto.toUpperCase()
@@ -51,18 +51,38 @@ export const useSwapExecution = () => {
       
       console.log(`SWAP SOURCE: ${fromCrypto}, Amount: ${fromAmount}, Current: ${currentAmount}, Selling All: ${isSellingAll}`);
       
-      // Create new assets array
+      // Create new assets array - IMPORTANT: Don't reference the original array
       let updatedAssets = [...assets];
       
-      // Remove source asset if selling all
-      if (isSellingAll) {
+      // CRITICAL FIX: Always remove source asset completely if selling all or if remaining amount would be dust
+      if (isSellingAll || (currentAmount - fromAmount) <= DUST_THRESHOLD) {
         console.log(`CRITICAL FIX: Removing ${fromCrypto} completely from portfolio`);
-        updatedAssets = updatedAssets.filter((_, index) => index !== sourceAssetIndex);
+        updatedAssets = updatedAssets.filter(asset => 
+          asset.symbol.toUpperCase() !== fromCrypto.toUpperCase()
+        );
+        
+        // Verify removal was successful
+        const stillExists = updatedAssets.some(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
+        console.log(`Source asset removal verification - Still exists: ${stillExists}`);
+        
+        if (stillExists) {
+          console.error(`CRITICAL ERROR: Failed to remove ${fromCrypto} despite attempt`);
+          // Force removal again with more direct approach
+          updatedAssets = updatedAssets.filter(asset => 
+            asset.symbol.toUpperCase() !== fromCrypto.toUpperCase()
+          );
+        }
       } else {
-        updatedAssets[sourceAssetIndex] = {
-          ...updatedAssets[sourceAssetIndex],
-          amount: currentAmount - fromAmount
-        };
+        // Only update the amount if not selling all
+        updatedAssets = updatedAssets.map(asset => {
+          if (asset.symbol.toUpperCase() === fromCrypto.toUpperCase()) {
+            return {
+              ...asset,
+              amount: asset.amount - fromAmount
+            };
+          }
+          return asset;
+        });
       }
       
       // CRITICAL FIX: Properly add or update target asset
@@ -109,8 +129,20 @@ export const useSwapExecution = () => {
         return true;
       }
       
+      // CRITICAL FIX: Final verification and cleanup of any dust amounts
+      updatedAssets = updatedAssets.filter(asset => {
+        // Keep assets with zero balance (might be needed elsewhere) but remove dust
+        if (asset.amount > 0 && asset.amount <= DUST_THRESHOLD) {
+          console.log(`Removing dust balance for ${asset.symbol}: ${asset.amount}`);
+          return false;
+        }
+        return true;
+      });
+      
+      // CRITICAL FIX: Log the exact state we're setting to help debug
+      console.log("CRITICAL: Setting final assets array:", updatedAssets.map(a => `${a.symbol}: ${a.amount}`));
+      
       // Update wallet state with the updated assets array
-      console.log("Updated assets:", updatedAssets.map(a => `${a.symbol}: ${a.amount}`));
       setAssets(updatedAssets);
       
       // Dispatch events
@@ -130,10 +162,40 @@ export const useSwapExecution = () => {
       
       // Double-check the portfolio after a short delay to ensure the update was applied
       setTimeout(() => {
-        const currentPortfolio = assets;
-        const targetNowExists = currentPortfolio.some(a => a.symbol.toUpperCase() === toCrypto.toUpperCase());
+        // CRITICAL FIX: Get the most up-to-date assets reference
+        const currentPortfolio = [...assets];
+        console.log("Double-check portfolio state:", currentPortfolio.map(a => `${a.symbol}: ${a.amount}`));
         
-        if (!targetNowExists) {
+        // Check if source asset is still present when it should be removed
+        if (isSellingAll) {
+          const sourceStillExists = currentPortfolio.some(
+            a => a.symbol.toUpperCase() === fromCrypto.toUpperCase() && a.amount > 0
+          );
+          
+          if (sourceStillExists) {
+            console.error(`CRITICAL ERROR: ${fromCrypto} still exists after full swap! Forcing removal...`);
+            // Force a second removal attempt - sometimes state updates don't apply immediately
+            const forcedCleanAssets = currentPortfolio.filter(asset => 
+              asset.symbol.toUpperCase() !== fromCrypto.toUpperCase()
+            );
+            setAssets(forcedCleanAssets);
+            
+            // Dispatch an emergency cleanup event
+            const forcedCleanupEvent = new CustomEvent('portfolio-emergency-update', {
+              detail: { 
+                source: 'swap-forced-cleanup',
+                removedAsset: fromCrypto,
+                timestamp: Date.now()
+              }
+            });
+            window.dispatchEvent(forcedCleanupEvent);
+          }
+        }
+        
+        // Verify target asset exists
+        const targetExists = currentPortfolio.some(a => a.symbol.toUpperCase() === toCrypto.toUpperCase());
+        
+        if (!targetExists) {
           console.warn(`Target asset ${toCrypto} still not found after swap. Attempting additional refresh.`);
           // Dispatch another event to force refresh
           const forcedUpdateEvent = new CustomEvent('portfolio-updated', {
