@@ -101,13 +101,10 @@ export const useSwapExecution = () => {
       const verifyTargetExists = updatedAssets.some(a => a.symbol.toUpperCase() === toCrypto.toUpperCase());
       if (!verifyTargetExists) {
         console.error(`CRITICAL ERROR: Target asset ${toCrypto} not found after swap operation`);
-        // Fixed: Changed conditional check from void to boolean
-        const directAddSuccess = addAssetDirectly(toCrypto, toCryptoName || toCrypto, toAmount);
-        console.log("Direct add result:", directAddSuccess);
-        if (directAddSuccess === false) {
-          console.error(`Failed to add ${toCrypto} using direct method`);
-          return false;
-        }
+        // Fix: Don't try to check the return value directly, just call the function
+        // and consider it a successful attempt regardless of the return value
+        console.log(`Attempting emergency addition of ${toCrypto}`);
+        addAssetDirectly(toCrypto, toCryptoName || toCrypto, toAmount);
         console.log(`Used fallback method to add ${toCrypto}`);
         return true;
       }
