@@ -7,6 +7,7 @@ import { PortfolioChartSection } from "./PortfolioChartSection";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
 import { usePortfolioChartData } from "./hooks/usePortfolioChartData";
 import { DAYS_TO_SHOW } from '@/utils/portfolio/constants';
+import { DUST_THRESHOLD } from "@/constants/wallet";
 
 // Helper for Brazilian number formatting
 const formatBrazilianCurrency = (value: number): string => {
@@ -35,8 +36,7 @@ export const PortfolioSummary = () => {
       let previousTotalValue = 0;
       
       // Filter out assets with zero or nearly zero balance first
-      // Use a consistent threshold for dust calculation
-      const DUST_THRESHOLD = 0.00001;
+      // Use centralized constant for dust calculation
       const nonZeroAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
       
       // Log the filtered assets for debugging
@@ -134,7 +134,8 @@ export const PortfolioSummary = () => {
       // If this is a swap operation, do a more thorough refresh
       if (event instanceof CustomEvent && 
           (event.detail?.source === 'swap-operation-complete' || 
-           event.detail?.source === 'swap-operation')) {
+           event.detail?.source === 'swap-operation' ||
+           event.detail?.source === 'swap-forced-removal')) {
         console.log("Swap operation detected in PortfolioSummary, performing thorough refresh");
         
         // Clear chart cache for swap operations
@@ -166,9 +167,11 @@ export const PortfolioSummary = () => {
     };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
+    window.addEventListener('portfolio-emergency-update', handlePortfolioUpdated);
     
     return () => {
       window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+      window.removeEventListener('portfolio-emergency-update', handlePortfolioUpdated);
     };
   }, [handleRefresh, refreshChartData, refreshPrices]);
 

@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
 import { loadTransactions, saveTransactions } from "@/services/crypto/portfolioService";
+import { ULTRA_SMALL_DUST } from "@/constants/wallet";
 
 // Helper function to clear chart cache
 export const clearChartCache = () => {
@@ -40,9 +41,6 @@ export const useUtilityOperations = (initialAssets: Asset[], initialBalance: num
   // Filter out zero balance assets whenever assets change - using smaller threshold
   useEffect(() => {
     if (assets.length > 0) {
-      // Use a smaller threshold (0.000001) to handle floating point precision issues
-      const ULTRA_SMALL_DUST = 0.000001;
-      
       // Find assets with dust amounts
       const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= ULTRA_SMALL_DUST);
       

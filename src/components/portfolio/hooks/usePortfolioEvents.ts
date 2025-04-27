@@ -2,8 +2,7 @@
 import { useEffect, useCallback } from 'react';
 import { Asset } from '@/types/wallet';
 import { toast } from 'sonner';
-
-const DUST_THRESHOLD = 0.00001;
+import { DUST_THRESHOLD } from '@/constants/wallet';
 
 export const usePortfolioEvents = (
   assets: Asset[],
@@ -46,6 +45,25 @@ export const usePortfolioEvents = (
             }
           }
           
+          // CRITICAL ENHANCEMENT: Explicitly remove the source asset if this was a full swap
+          if (event.detail?.fullSwap === true && event.detail?.fromCrypto) {
+            const sourceAssetExists = assets.some(asset => 
+              asset.symbol.toUpperCase() === event.detail.fromCrypto.toUpperCase()
+            );
+            
+            if (sourceAssetExists) {
+              console.log(`CRITICAL: Force removing source asset ${event.detail.fromCrypto} after full swap`);
+              
+              // Get fresh assets array copy
+              const updatedAssets = assets.filter(asset => 
+                asset.symbol.toUpperCase() !== event.detail.fromCrypto.toUpperCase()
+              );
+              
+              // Update the assets state
+              setAssets(updatedAssets);
+            }
+          }
+          
           // Multi-stage refresh sequence for swap operations
           refreshPrices();
           setForceRender(prev => prev + 1);
@@ -78,8 +96,29 @@ export const usePortfolioEvents = (
         
         // Handle emergency recovery events
         else if (event.detail?.source === 'swap-recovery' || 
-                 event.detail?.source === 'asset-direct-add') {
+                 event.detail?.source === 'asset-direct-add' ||
+                 event.detail?.source === 'swap-forced-removal') {
           console.log("⚠️ Recovery operation detected, performing extra refresh");
+          
+          // For forced removals, ensure the asset is gone
+          if (event.detail?.source === 'swap-forced-removal' && event.detail?.removedAsset) {
+            const assetToRemove = event.detail.removedAsset;
+            console.log(`Emergency removal of ${assetToRemove} requested`);
+            
+            // Check if the asset still exists in the portfolio
+            const assetStillExists = assets.some(a => 
+              a.symbol.toUpperCase() === assetToRemove.toUpperCase()
+            );
+            
+            if (assetStillExists) {
+              // Force remove the asset
+              const cleanedAssets = assets.filter(a => 
+                a.symbol.toUpperCase() !== assetToRemove.toUpperCase()
+              );
+              setAssets(cleanedAssets);
+              console.log(`Emergency cleanup completed: Removed ${assetToRemove}`);
+            }
+          }
           
           // Immediately refresh everything
           refreshPrices();

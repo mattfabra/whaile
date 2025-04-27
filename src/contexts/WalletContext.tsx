@@ -7,9 +7,7 @@ import { useInterestAccrual } from "./wallet/useInterestAccrual";
 import { useWalletInitialization } from "./wallet/hooks/useWalletInitialization";
 import { usePortfolioUpdates } from "./wallet/hooks/usePortfolioUpdates";
 import { useWalletPersistence } from "./wallet/hooks/useWalletPersistence";
-
-// Define consistent dust threshold across app
-const DUST_THRESHOLD = 0.00001;
+import { DUST_THRESHOLD } from "@/constants/wallet";
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 

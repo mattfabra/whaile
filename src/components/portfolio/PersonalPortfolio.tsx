@@ -7,8 +7,7 @@ import { AssetList } from "./assets/AssetList";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
 import { useUserImpact } from "./hooks/useUserImpact";
 import { PortfolioHeader } from "./PortfolioHeader";
-
-const DUST_THRESHOLD = 0.00001;
+import { DUST_THRESHOLD } from "@/constants/wallet";
 
 export const PersonalPortfolio: React.FC = () => {
   const { assets, setAssets } = useWallet();

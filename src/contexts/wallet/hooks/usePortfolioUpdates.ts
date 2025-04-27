@@ -1,7 +1,7 @@
+
 import { useEffect } from 'react';
 import { Asset } from "@/types/wallet";
-
-const DUST_THRESHOLD = 0.00001;
+import { DUST_THRESHOLD } from "@/constants/wallet";
 
 export const usePortfolioUpdates = (
   assets: Asset[],

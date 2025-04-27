@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,6 +9,7 @@ import { TradeDetails } from "./types";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { toast } from "sonner";
+import { DUST_THRESHOLD } from "@/constants/wallet";
 
 export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
@@ -57,7 +59,6 @@ export const QuickTrade = () => {
     setIsConfirmDialogOpen(false);
     
     // CRITICAL FIX: First clean any dust assets that might remain
-    const DUST_THRESHOLD = 0.00001;
     const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
     
     if (dustAssets.length > 0) {
@@ -91,6 +92,28 @@ export const QuickTrade = () => {
         toAmount: toAsset?.amount,
         expectedToAmount: toAmount
       });
+      
+      // If source asset shouldn't exist but still does, remove it
+      if (Math.abs(fromAmount - (fromAsset?.amount || 0)) < DUST_THRESHOLD && fromAsset) {
+        console.log(`CRITICAL: Removing ${fromCrypto} completely as it should be fully swapped`);
+        
+        // Remove the source asset completely
+        const filteredAssets = assets.filter(
+          a => a.symbol.toUpperCase() !== fromCrypto.toUpperCase()
+        );
+        
+        setAssets(filteredAssets);
+        
+        // Dispatch an event to ensure portfolio updates
+        const removalEvent = new CustomEvent('portfolio-emergency-update', {
+          detail: { 
+            source: 'swap-forced-removal',
+            removedAsset: fromCrypto,
+            timestamp: Date.now()
+          }
+        });
+        window.dispatchEvent(removalEvent);
+      }
       
       // If destination asset is missing, attempt emergency addition
       if (!toAsset && tradeDetails.toCryptoName) {

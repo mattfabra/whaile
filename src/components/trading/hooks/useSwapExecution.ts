@@ -4,9 +4,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { TradeExecutionProps } from "./types/tradeTypes";
 import { validateTradeBalance } from "./utils/tradeValidation";
 import { toast } from "sonner";
-
-// Define a consistent dust threshold across the application
-const DUST_THRESHOLD = 0.00001;
+import { DUST_THRESHOLD } from "@/constants/wallet";
 
 export const useSwapExecution = () => {
   const { assets, setAssets, addAssetDirectly } = useWallet();
@@ -121,8 +119,7 @@ export const useSwapExecution = () => {
       const verifyTargetExists = updatedAssets.some(a => a.symbol.toUpperCase() === toCrypto.toUpperCase());
       if (!verifyTargetExists) {
         console.error(`CRITICAL ERROR: Target asset ${toCrypto} not found after swap operation`);
-        // Fix: Don't try to check the return value directly, just call the function
-        // and consider it a successful attempt regardless of the return value
+        // Fix: Don't check the return value, just call the function
         console.log(`Attempting emergency addition of ${toCrypto}`);
         addAssetDirectly(toCrypto, toCryptoName || toCrypto, toAmount);
         console.log(`Used fallback method to add ${toCrypto}`);
