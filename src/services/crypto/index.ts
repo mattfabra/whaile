@@ -3,6 +3,7 @@
 export * from './types';
 export * from './initialData';
 export * from './hooks/useCryptoPrices';
+export * from './hooks/useSingleCryptoPrice';
 export * from './marketNews';
 export * from './recommendations';
 export * from './coingeckoApi';
