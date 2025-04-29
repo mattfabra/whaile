@@ -1,16 +1,13 @@
 
 import React, { useMemo, useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { stakingConfig } from "./config";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { Badge } from "@/components/ui/badge";
-import { Search } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
-import { Input } from "@/components/ui/input";
-import { CryptoPrice } from "@/services/crypto/types";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { formatCurrency } from "@/components/trading/utils/formatters";
+import { StakingPoolList } from "./components/StakingPoolList";
+import { StakingPoolSearch } from "./components/StakingPoolSearch";
 
 interface StakingPoolsProps {
   onStake: (symbol: string) => void;
@@ -106,11 +103,6 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
     };
   }, []);
 
-  // Format asset amount for display
-  const formatAssetAmount = (amount: number) => {
-    return formatCurrency(amount, amount < 1 ? 4 : 3);
-  };
-
   return (
     <Card className={`p-4 bg-muted/50 ${isCompact ? 'max-h-[300px] overflow-y-auto' : ''}`}>
       <div className="flex justify-between items-center mb-4">
@@ -133,93 +125,24 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
       </div>
       
       {!isCompact && (
-        <div className="mb-4 relative" ref={dropdownRef}>
-          <div className="relative">
-            <Input
-              placeholder="Search for other staking options..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={() => setShowDropdown(true)}
-              className="pr-10"
-            />
-            <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          </div>
-          
-          {showDropdown && filteredPools.length > 0 && (
-            <div className="absolute z-10 mt-1 w-full bg-background border rounded-md shadow-lg max-h-60 overflow-auto">
-              {filteredPools.map((pool, i) => (
-                <div 
-                  key={i} 
-                  className="flex items-center justify-between p-3 hover:bg-muted cursor-pointer"
-                  onClick={() => {
-                    onStake(pool.symbol);
-                    setShowDropdown(false);
-                    setSearchQuery("");
-                  }}
-                >
-                  <div className="flex items-center">
-                    {prices?.find(p => p.symbol === pool.symbol)?.image && (
-                      <img 
-                        src={prices.find(p => p.symbol === pool.symbol)?.image} 
-                        alt={pool.symbol} 
-                        className="w-6 h-6 mr-2 rounded-full" 
-                      />
-                    )}
-                    <div>
-                      <span className="font-medium">{pool.symbol}</span>
-                      <span className="text-muted-foreground text-sm ml-2">{pool.name}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-success">{pool.apy}</span>
-                    {pool.isHeld && (
-                      <Badge variant="outline" className="text-xs">
-                        {formatAssetAmount(pool.userAmount)}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <StakingPoolSearch
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          showDropdown={showDropdown}
+          setShowDropdown={setShowDropdown}
+          dropdownRef={dropdownRef}
+          filteredPools={filteredPools}
+          onStake={onStake}
+          prices={prices}
+        />
       )}
       
-      <div className="space-y-4">
-        {poolsToDisplay.map((pool, i) => (
-          <div 
-            key={i} 
-            className={`flex items-center justify-between p-3 rounded-lg 
-              ${pool.isHeld ? 'bg-green-500/10 border border-green-500/20' : 'bg-background'} 
-              ${isCompact ? 'p-3' : ''}`}
-          >
-            <div>
-              <div className="flex items-center gap-2">
-                {prices?.find(p => p.symbol === pool.symbol)?.image && (
-                  <img 
-                    src={prices.find(p => p.symbol === pool.symbol)?.image} 
-                    alt={pool.symbol} 
-                    className="w-6 h-6 mr-2 rounded-full" 
-                  />
-                )}
-                <p className="font-medium">{pool.symbol}</p>
-              </div>
-              <p className="text-sm text-muted-foreground">Available: {pool.isHeld ? formatAssetAmount(pool.userAmount) : '0'} {pool.symbol}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-success font-medium">{pool.apy}</p>
-              <Button 
-                size="sm" 
-                variant={pool.isHeld ? "default" : "outline"}
-                className={`mt-1 ${pool.isHeld ? 'bg-green-600 hover:bg-green-700' : ''}`}
-                onClick={() => onStake(pool.symbol)}
-              >
-                Stake
-              </Button>
-            </div>
-          </div>
-        ))}
-      </div>
+      <StakingPoolList 
+        pools={poolsToDisplay}
+        onStake={onStake}
+        prices={prices}
+        isCompact={isCompact}
+      />
     </Card>
   );
 };
