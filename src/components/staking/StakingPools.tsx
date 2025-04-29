@@ -1,11 +1,12 @@
 
-import React from "react";
+import React, { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { stakingConfig } from "./config";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { Badge } from "@/components/ui/badge";
 import { Wallet } from "lucide-react";
+import { useWallet } from "@/contexts/WalletContext";
 
 interface StakingPoolsProps {
   onStake: (symbol: string) => void;
@@ -17,6 +18,7 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   isCompact = false 
 }) => {
   const { isConnected, chainId } = useWalletConnection();
+  const { assets } = useWallet();
   
   // Check if connected to a supported network
   const isNetworkSupported = chainId ? 
@@ -28,10 +30,39 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
     stakingConfig.supportedNetworks.find(network => network.id === chainId)?.name || "Unknown Network" :
     null;
   
-  // Se for compacto, mostrar apenas os primeiros 2 pools
+  // Generate a memoized list of staking pools with availability flags
+  const enhancedPools = useMemo(() => {
+    return stakingConfig.stakingPools.map(pool => {
+      // Check if user has this asset in their wallet
+      const userHasAsset = assets.some(
+        asset => asset.symbol.toUpperCase() === pool.symbol.toUpperCase() && asset.amount > 0.001
+      );
+      
+      // Get actual amount if user has the asset
+      const userAmount = userHasAsset 
+        ? assets.find(asset => asset.symbol.toUpperCase() === pool.symbol.toUpperCase())?.amount || 0
+        : 0;
+      
+      // Add isHeld and userAmount properties to the pool
+      return {
+        ...pool,
+        isHeld: userHasAsset,
+        userAmount
+      };
+    }).sort((a, b) => {
+      // Sort by user-held assets first, then by featured status
+      if (a.isHeld && !b.isHeld) return -1;
+      if (!a.isHeld && b.isHeld) return 1;
+      if (a.featured && !b.featured) return -1;
+      if (!a.featured && b.featured) return 1;
+      return 0;
+    });
+  }, [assets]);
+  
+  // For compact view, limit the number of pools shown
   const poolsToDisplay = isCompact 
-    ? stakingConfig.stakingPools.slice(0, 2) 
-    : stakingConfig.stakingPools;
+    ? enhancedPools.slice(0, 2) 
+    : enhancedPools;
 
   return (
     <Card className={`p-4 bg-muted/50 ${isCompact ? 'max-h-[300px] overflow-y-auto' : ''}`}>
@@ -57,17 +88,30 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
       
       <div className="space-y-4">
         {poolsToDisplay.map((pool, i) => (
-          <div key={i} className={`flex items-center justify-between p-2 bg-background rounded-lg ${isCompact ? 'p-3' : ''}`}>
+          <div 
+            key={i} 
+            className={`flex items-center justify-between p-2 rounded-lg 
+              ${pool.isHeld ? 'bg-green-500/10 border border-green-500/20' : 'bg-background'} 
+              ${isCompact ? 'p-3' : ''}`}
+          >
             <div>
-              <p className="font-medium">{pool.name}</p>
+              <div className="flex items-center gap-2">
+                <p className="font-medium">{pool.name}</p>
+                {pool.featured && <Badge variant="outline" className="text-xs">Popular</Badge>}
+                {pool.isHeld && (
+                  <Badge variant="success" className="text-xs bg-green-600">
+                    {pool.userAmount.toFixed(4)} {pool.symbol}
+                  </Badge>
+                )}
+              </div>
               <p className="text-sm text-muted-foreground">TVL: {pool.tvl}</p>
             </div>
             <div className="text-right">
               <p className="text-success font-medium">{pool.apy} APY</p>
               <Button 
                 size="sm" 
-                variant={isCompact ? "default" : "outline"}
-                className="mt-1"
+                variant={pool.isHeld ? "default" : "outline"}
+                className={`mt-1 ${pool.isHeld ? 'bg-green-600 hover:bg-green-700' : ''}`}
                 onClick={() => onStake(pool.symbol)}
               >
                 Stake

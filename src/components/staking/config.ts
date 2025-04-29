@@ -6,6 +6,9 @@ export const stakingConfig = {
     'ETH': '0x1234567890123456789012345678901234567890', // placeholder
     'BTC': '0x2345678901234567890123456789012345678901', // placeholder
     'SOL': '0x3456789012345678901234567890123456789012', // placeholder
+    'ADA': '0x4567890123456789012345678901234567890123', // placeholder
+    'DOT': '0x5678901234567890123456789012345678901234', // placeholder
+    'AVAX': '0x6789012345678901234567890123456789012345', // placeholder
   },
   
   // Contratos em redes de teste
@@ -13,13 +16,20 @@ export const stakingConfig = {
     'ETH': '0xabcdef1234567890abcdef1234567890abcdef12', // contrato de teste
     'BTC': '0xbcdef1234567890abcdef1234567890abcdef123', // contrato de teste
     'SOL': '0xcdef1234567890abcdef1234567890abcdef1234', // contrato de teste
+    'ADA': '0xdef1234567890abcdef1234567890abcdef12345', // contrato de teste
+    'DOT': '0xef1234567890abcdef1234567890abcdef123456', // contrato de teste
+    'AVAX': '0xf1234567890abcdef1234567890abcdef1234567', // contrato de teste
   },
   
   // Pools de staking disponíveis
   stakingPools: [
-    { name: "ETH Staking", symbol: "ETH", apy: "8.5%", tvl: "$4.5M" },
-    { name: "BTC Staking", symbol: "BTC", apy: "5.2%", tvl: "$12.1M" },
-    { name: "SOL Staking", symbol: "SOL", apy: "12.8%", tvl: "$2.2M" },
+    { name: "ETH Staking", symbol: "ETH", apy: "8.5%", tvl: "$4.5M", featured: true },
+    { name: "BTC Staking", symbol: "BTC", apy: "5.2%", tvl: "$12.1M", featured: true },
+    { name: "SOL Staking", symbol: "SOL", apy: "12.8%", tvl: "$2.2M", featured: true },
+    { name: "ADA Staking", symbol: "ADA", apy: "10.5%", tvl: "$1.8M", featured: true },
+    { name: "DOT Staking", symbol: "DOT", apy: "15.1%", tvl: "$950K" },
+    { name: "AVAX Staking", symbol: "AVAX", apy: "11.3%", tvl: "$1.2M" },
+    { name: "MATIC Staking", symbol: "MATIC", apy: "9.7%", tvl: "$780K" },
   ],
   
   // Limitações de staking
@@ -47,4 +57,3 @@ export const stakingConfig = {
   // Taxa de juros para modo de demonstração
   demoInterestRate: 0.00019, // ~7% APY daily compound rate
 };
-

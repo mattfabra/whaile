@@ -1,5 +1,5 @@
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Asset } from "@/types/wallet";
 import { AssetListItem } from "./AssetListItem";
 import { CryptoPrice } from "@/services/crypto/types";
@@ -10,6 +10,20 @@ interface AssetListProps {
 }
 
 export const AssetList = ({ assets, prices }: AssetListProps) => {
+  const [refreshKey, setRefreshKey] = useState(0);
+  
+  // Listen for portfolio updates to refresh the list
+  useEffect(() => {
+    const handlePortfolioUpdate = () => {
+      setRefreshKey(prev => prev + 1);
+    };
+    
+    window.addEventListener('portfolio-updated', handlePortfolioUpdate);
+    return () => {
+      window.removeEventListener('portfolio-updated', handlePortfolioUpdate);
+    };
+  }, []);
+
   if (assets.length === 0) {
     return (
       <div className="text-center text-muted-foreground py-4">
@@ -18,9 +32,20 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
     );
   }
 
+  // Sort assets by value (descending)
+  const sortedAssets = [...assets].sort((a, b) => {
+    const priceA = prices.find(p => p.symbol.toUpperCase() === a.symbol.toUpperCase())?.price || 0;
+    const priceB = prices.find(p => p.symbol.toUpperCase() === b.symbol.toUpperCase())?.price || 0;
+    
+    const valueA = a.symbol.toUpperCase() === "USDT" ? a.amount : a.amount * priceA;
+    const valueB = b.symbol.toUpperCase() === "USDT" ? b.amount : b.amount * priceB;
+    
+    return valueB - valueA;
+  });
+
   return (
-    <div className="space-y-4">
-      {assets.map((asset, index) => {
+    <div className="space-y-4" key={refreshKey}>
+      {sortedAssets.map((asset, index) => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         const change = priceData ? priceData.change24h || 0 : 0;
         const currentPrice = priceData ? priceData.price : 0;
@@ -30,7 +55,7 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
 
         return (
           <AssetListItem
-            key={`${asset.symbol}-${index}`}
+            key={`${asset.symbol}-${index}-${asset.amount.toFixed(4)}`}
             asset={asset}
             currentPrice={currentPrice}
             change={change}

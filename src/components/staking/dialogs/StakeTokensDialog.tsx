@@ -8,6 +8,8 @@ import { useWallet } from "@/contexts/WalletContext";
 import { CryptoDropdown } from "@/components/staking/components/CryptoDropdown";
 import { CryptoDisplay } from "@/components/staking/components/CryptoDisplay";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { stakingConfig } from "../config";
+import { Wallet } from "lucide-react";
 
 interface StakeTokensDialogProps {
   open: boolean;
@@ -15,13 +17,6 @@ interface StakeTokensDialogProps {
   selectedAsset: string;
   setSelectedAsset: (asset: string) => void;
 }
-
-// Stake pools with APY rates
-const stakingPools = [
-  { name: "ETH Staking", symbol: "ETH", apy: "8.5%", tvl: "$4.5M" },
-  { name: "BTC Staking", symbol: "BTC", apy: "5.2%", tvl: "$12.1M" },
-  { name: "SOL Staking", symbol: "SOL", apy: "12.8%", tvl: "$2.2M" },
-];
 
 export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
   open,
@@ -37,7 +32,12 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
   const { assets, createStakingPosition } = useWallet();
   const { prices, isLoading } = useCryptoPrices();
 
-  // Filter available cryptocurrencies
+  // Get the maximum available amount for the selected asset
+  const maxAvailableAmount = selectedAsset 
+    ? assets.find(asset => asset.symbol.toUpperCase() === selectedAsset.toUpperCase())?.amount || 0
+    : 0;
+
+  // Filter available cryptocurrencies - show only assets user has in wallet
   const filteredCryptos = prices
     ? prices
         .filter(crypto => 
@@ -45,27 +45,38 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
           crypto.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
           (crypto.name && crypto.name.toLowerCase().includes(searchQuery.toLowerCase()))
         )
+        // Only show assets that user has AND are in staking pools
         .filter(crypto => 
-          assets.some(asset => asset.symbol === crypto.symbol && asset.amount > 0)
+          assets.some(asset => asset.symbol.toUpperCase() === crypto.symbol.toUpperCase() && asset.amount > 0) &&
+          stakingConfig.stakingPools.some(pool => pool.symbol.toUpperCase() === crypto.symbol.toUpperCase())
         )
     : [];
 
   const handleSelectCrypto = (symbol: string) => {
     setSelectedAsset(symbol);
     setShowDropdown(false);
+    // Reset amount when changing asset
+    setAmount("");
   };
 
   // Reset dropdown state when dialog opens/closes
   useEffect(() => {
-    if (open && selectedAsset) {
-      setSearchQuery(selectedAsset);
-    } else if (!open) {
+    if (open) {
+      if (selectedAsset) {
+        setSearchQuery(selectedAsset);
+      } else if (filteredCryptos.length > 0) {
+        // Auto-select first available asset
+        setSelectedAsset(filteredCryptos[0].symbol);
+        setSearchQuery(filteredCryptos[0].symbol);
+      }
+    } else {
       setSearchQuery("");
       setShowDropdown(false);
+      setAmount("");
     }
-  }, [open, selectedAsset]);
+  }, [open, selectedAsset, filteredCryptos]);
 
-  const handleStake = () => {
+  const handleStake = async () => {
     if (!amount || !selectedAsset) {
       toast({
         title: "Error",
@@ -85,12 +96,28 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
       return;
     }
     
+    if (numAmount > maxAvailableAmount) {
+      toast({
+        title: "Error",
+        description: `You only have ${maxAvailableAmount} ${selectedAsset} available`,
+        variant: "destructive",
+      });
+      return;
+    }
+    
     // Find the APY for the selected asset
-    const pool = stakingPools.find(p => p.symbol === selectedAsset);
+    const pool = stakingConfig.stakingPools.find(p => p.symbol.toUpperCase() === selectedAsset.toUpperCase());
     const apy = pool ? parseFloat(pool.apy.replace('%', '')) : 5.0; // Default APY if not found
     
     try {
-      createStakingPosition(selectedAsset, numAmount, apy);
+      // Create staking position - this will also deduct from wallet
+      await createStakingPosition(selectedAsset, numAmount, apy);
+      
+      // Trigger portfolio update
+      const event = new CustomEvent('portfolio-updated', {
+        detail: { source: 'staking-created', timestamp: Date.now() }
+      });
+      window.dispatchEvent(event);
       
       toast({
         title: "Success",
@@ -112,7 +139,7 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
 
   // Function to change selected asset
   const handleChangeAsset = () => {
-    // Limpar a consulta de pesquisa para mostrar todas as opções
+    // Clear the search query to show all options
     setSearchQuery("");
     setShowDropdown(true);
   };
@@ -120,6 +147,13 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
   // Helper function to get crypto name
   const getCryptoName = (symbol: string) => {
     return prices.find(p => p.symbol === symbol)?.name || symbol;
+  };
+  
+  // Function to set max amount
+  const handleSetMaxAmount = () => {
+    if (maxAvailableAmount > 0) {
+      setAmount(maxAvailableAmount.toString());
+    }
   };
 
   return (
@@ -158,19 +192,45 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
               )}
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Amount to Stake</label>
-              <Input
-                type="number"
-                placeholder="Enter amount"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
+              <div className="flex justify-between items-center">
+                <label className="text-sm font-medium">Amount to Stake</label>
+                {selectedAsset && (
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Wallet className="h-3 w-3" /> Available: {maxAvailableAmount.toFixed(6)} {selectedAsset}
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  placeholder="Enter amount"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="flex-1"
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="sm" 
+                  className="whitespace-nowrap"
+                  onClick={handleSetMaxAmount}
+                >
+                  Max
+                </Button>
+              </div>
             </div>
             {selectedAsset && (
               <div className="bg-muted p-3 rounded-lg">
                 <p className="text-sm">
-                  Estimated APY: {stakingPools.find(p => p.symbol === selectedAsset)?.apy || "5.0%"}
+                  Estimated APY: {stakingConfig.stakingPools.find(p => p.symbol.toUpperCase() === selectedAsset.toUpperCase())?.apy || "5.0%"}
                 </p>
+                {parseFloat(amount) > 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Annual reward: ~{(parseFloat(amount) * 
+                      (parseFloat(stakingConfig.stakingPools.find(p => p.symbol.toUpperCase() === selectedAsset.toUpperCase())?.apy.replace('%', '') || "5") / 100)
+                    ).toFixed(6)} {selectedAsset}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -179,7 +239,10 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleStake}>
+          <Button 
+            onClick={handleStake} 
+            disabled={!selectedAsset || !amount || parseFloat(amount) <= 0 || parseFloat(amount) > maxAvailableAmount}
+          >
             Confirm Stake
           </Button>
         </DialogFooter>

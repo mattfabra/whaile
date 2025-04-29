@@ -1,16 +1,18 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Wallet } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { TestnetConfig } from "@/components/staking/TestnetConfig";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 
 const Staking = () => {
   const navigate = useNavigate();
   const [showTestnetConfig, setShowTestnetConfig] = useState(false);
-  const [selectedAsset, setSelectedAsset] = useState("");
+  const { isConnected } = useWalletConnection();
 
   const handleBack = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -38,21 +40,38 @@ const Staking = () => {
           
           <div className="md:col-span-3">
             <div className="space-y-4">
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setShowTestnetConfig(true);
-                }}
-                className="w-full"
-              >
-                Configurar Testnet
-              </Button>
-              <p className="text-sm text-muted-foreground">
-                Configure a testnet para testar staking sem usar tokens reais
-              </p>
+              <div className="bg-muted rounded-lg p-4">
+                <h3 className="font-medium mb-2">Wallet Connection</h3>
+                {isConnected ? (
+                  <div className="text-sm text-muted-foreground mb-3">
+                    Your wallet is connected. You can stake your tokens directly from your wallet balance.
+                  </div>
+                ) : (
+                  <div className="text-sm text-muted-foreground mb-3">
+                    Connect your wallet to stake tokens from your external wallet.
+                  </div>
+                )}
+                <WalletConnectButton variant="default" />
+              </div>
+              
+              <div className="bg-muted rounded-lg p-4">
+                <h3 className="font-medium mb-2">Testing Mode</h3>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Configure testnet to test staking without using real tokens
+                </p>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowTestnetConfig(true);
+                  }}
+                  className="w-full"
+                >
+                  Configurar Testnet
+                </Button>
+              </div>
             </div>
           </div>
         </div>

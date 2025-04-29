@@ -17,14 +17,14 @@ export const useStakingOperations = (
 
   const createStakingPosition = async (asset: string, amount: number, apy: number) => {
     // Check if the user has enough of the asset
-    const assetIndex = assets.findIndex(a => a.symbol === asset);
+    const assetIndex = assets.findIndex(a => a.symbol.toUpperCase() === asset.toUpperCase());
     
     if (assetIndex < 0 || assets[assetIndex].amount < amount) {
       throw new Error(`Insufficient ${asset} balance for staking`);
     }
     
     try {
-      // Call blockchain staking function
+      // Call blockchain staking function if connected
       let blockchainSuccess = true;
       
       if (isConnected && account) {
@@ -35,7 +35,7 @@ export const useStakingOperations = (
         throw new Error(`Failed to stake ${asset} on blockchain`);
       }
       
-      // Reduce asset amount
+      // Reduce asset amount immediately
       const newAssets = [...assets];
       newAssets[assetIndex].amount -= amount;
       setAssets(newAssets);
@@ -51,6 +51,12 @@ export const useStakingOperations = (
       };
       
       setStakingPositions(prev => [...prev, newPosition]);
+      
+      // Trigger portfolio update event for real-time UI updates
+      const event = new CustomEvent('portfolio-updated', {
+        detail: { source: 'staking', timestamp: Date.now() }
+      });
+      window.dispatchEvent(event);
       
       toast({
         title: "Staking Successful",
@@ -84,7 +90,7 @@ export const useStakingOperations = (
         throw new Error(`You only have ${position.amount} ${position.asset} staked`);
       }
       
-      // Call blockchain withdraw function
+      // Call blockchain withdraw function if connected
       let blockchainSuccess = true;
       
       if (isConnected && account) {
@@ -95,34 +101,54 @@ export const useStakingOperations = (
         throw new Error(`Failed to withdraw ${position.asset} from blockchain`);
       }
       
-      // Return the staked asset to the wallet
-      const assetIndex = assets.findIndex(a => a.symbol === position.asset);
+      // Return the staked asset to the wallet immediately
+      const assetIndex = assets.findIndex(a => a.symbol.toUpperCase() === position.asset.toUpperCase());
       const newAssets = [...assets];
       
       if (assetIndex >= 0) {
         // Add staked amount + rewards
-        newAssets[assetIndex].amount += amount + position.rewards;
+        newAssets[assetIndex].amount += amount + (position.rewards || 0);
       } else {
         // If the user doesn't have this asset anymore, create it
         newAssets.push({
           symbol: position.asset,
           name: position.asset, // Simplified, ideally would use actual name
-          amount: amount + position.rewards,
-          value: (amount + position.rewards) * 100 // Simplified price calculation
+          amount: amount + (position.rewards || 0),
+          value: (amount + (position.rewards || 0)) * 100 // Simplified price calculation
         });
       }
       
       setAssets(newAssets);
       
-      // Remove the staking position
+      // Update or remove the staking position
       const newPositions = [...stakingPositions];
-      newPositions.splice(positionIndex, 1);
+      
+      if (amount >= position.amount) {
+        // Full withdrawal - remove position
+        newPositions.splice(positionIndex, 1);
+      } else {
+        // Partial withdrawal - update position
+        newPositions[positionIndex] = {
+          ...position,
+          amount: position.amount - amount,
+          rewards: 0 // Reset rewards after claiming
+        };
+      }
+      
       setStakingPositions(newPositions);
+      
+      // Trigger portfolio update event for real-time UI updates
+      const event = new CustomEvent('portfolio-updated', {
+        detail: { source: 'staking-withdrawal', timestamp: Date.now() }
+      });
+      window.dispatchEvent(event);
       
       toast({
         title: "Withdrawal Successful",
-        description: `${amount} ${position.asset} and ${position.rewards.toFixed(6)} in rewards have been returned to your wallet`,
+        description: `${amount} ${position.asset} and ${position.rewards?.toFixed(6) || "0"} in rewards have been returned to your wallet`,
       });
+      
+      return true;
     } catch (error) {
       console.error("Error in withdrawStaking:", error);
       toast({
