@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { Asset } from "@/types/wallet";
 import { useAssetOperations } from "../operations";
-import { loadAssets } from "@/services/crypto/portfolioService";
+import { loadAssets, loadStakingPositions } from "@/services/crypto/portfolioService";
 
 export const useWalletInitialization = (
   assetOps: ReturnType<typeof useAssetOperations>

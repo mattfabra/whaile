@@ -15,8 +15,12 @@ export {
   saveBalance, 
   calculatePortfolioValue, 
   calculateAssetDistribution,
+  saveStakingPositions,
+  loadStakingPositions,
   saveLendingPositions,
-  saveBorrowingPositions
+  loadLendingPositions,
+  saveBorrowingPositions,
+  loadBorrowingPositions
 } from './portfolioService';
 export * from './favoritesService';
 export * from './lendingService';
