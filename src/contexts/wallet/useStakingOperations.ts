@@ -40,7 +40,7 @@ export const useStakingOperations = (
       newAssets[assetIndex].amount -= amount;
       setAssets(newAssets);
       
-      // Create staking position
+      // Create staking position with unique ID using timestamp
       const newPosition: StakingPosition = {
         id: Date.now().toString(),
         asset,
@@ -57,6 +57,18 @@ export const useStakingOperations = (
         detail: { source: 'staking', action: 'create', timestamp: Date.now() }
       });
       window.dispatchEvent(event);
+      
+      // Also dispatch staking-specific event for UI updates
+      const stakingEvent = new CustomEvent('staking-position-created', {
+        detail: { 
+          id: newPosition.id,
+          asset,
+          amount,
+          apy,
+          timestamp: Date.now()
+        }
+      });
+      window.dispatchEvent(stakingEvent);
       
       toast({
         title: "Staking Successful",

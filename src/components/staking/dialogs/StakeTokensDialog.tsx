@@ -136,9 +136,14 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
       // Create staking position - this will also deduct from wallet
       await createStakingPosition(selectedAsset, numAmount, apy);
       
-      // Trigger portfolio update
-      const event = new CustomEvent('portfolio-updated', {
-        detail: { source: 'staking-created', timestamp: Date.now() }
+      // Immediately update positions dialog to show new position
+      const event = new CustomEvent('staking-position-created', {
+        detail: { 
+          symbol: selectedAsset, 
+          amount: numAmount, 
+          apy: apy,
+          timestamp: Date.now() 
+        }
       });
       window.dispatchEvent(event);
       

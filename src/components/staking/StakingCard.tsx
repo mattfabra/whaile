@@ -1,7 +1,7 @@
 
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Coins } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { StakingPosition } from "@/types/wallet";
@@ -28,6 +28,23 @@ export const StakingCard = ({
   const [selectedAsset, setSelectedAsset] = useState("");
   const { stakingPositions, assets } = useWallet();
   const { isConnected } = useWalletConnection();
+
+  // Listen for new staking position creation events and show the positions dialog
+  useEffect(() => {
+    const handleNewPosition = () => {
+      // Short delay to ensure state is updated before showing dialog
+      setTimeout(() => {
+        setShowStakeDialog(false);
+        setShowPositionsDialog(true);
+      }, 300);
+    };
+
+    window.addEventListener('staking-position-created', handleNewPosition);
+    
+    return () => {
+      window.removeEventListener('staking-position-created', handleNewPosition);
+    };
+  }, []);
 
   return (
     <Card className="p-4">

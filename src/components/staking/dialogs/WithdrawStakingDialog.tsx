@@ -28,6 +28,15 @@ export const WithdrawStakingDialog: React.FC<WithdrawStakingDialogProps> = ({
     try {
       withdrawStaking(selectedPosition.id, selectedPosition.amount);
       
+      // Trigger event to update UI
+      const event = new CustomEvent('staking-position-withdrawn', {
+        detail: { 
+          id: selectedPosition.id,
+          timestamp: Date.now() 
+        }
+      });
+      window.dispatchEvent(event);
+      
       toast({
         title: "Success",
         description: `Successfully withdrawn ${selectedPosition.amount} ${selectedPosition.asset} from staking`,
