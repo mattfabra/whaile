@@ -7,7 +7,6 @@ import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { TestnetConfig } from "@/components/staking/TestnetConfig";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
-import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 import { useWallet } from "@/contexts/WalletContext";
 
 const Staking = () => {
@@ -58,7 +57,6 @@ const Staking = () => {
                     Connect your wallet to stake tokens from your external wallet.
                   </div>
                 )}
-                <WalletConnectButton variant="default" className="w-full" />
               </div>
               
               {stakingAssets.length > 0 && (

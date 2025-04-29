@@ -2,7 +2,7 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { Coins, Wallet } from "lucide-react";
+import { Coins } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { StakingPosition } from "@/types/wallet";
 import { StakingPools } from "./StakingPools";
@@ -10,7 +10,6 @@ import { StakeTokensDialog } from "./dialogs/StakeTokensDialog";
 import { StakingPositionsDialog } from "./dialogs/StakingPositionsDialog";
 import { WithdrawStakingDialog } from "./dialogs/WithdrawStakingDialog";
 import { StakingNetworkAlert } from "./StakingNetworkAlert";
-import { WalletConnectButton } from "../blockchain/WalletConnectButton";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 
 interface StakingCardProps {
@@ -41,7 +40,6 @@ export const StakingCard = ({
             <Coins className="h-4 w-4 mr-2" />
             Minhas Posições
           </Button>
-          <WalletConnectButton variant="outline" size="sm" />
         </div>
       </div>
 

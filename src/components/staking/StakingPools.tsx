@@ -72,10 +72,6 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
       if (a.isHeld && !b.isHeld) return -1;
       if (!a.isHeld && b.isHeld) return 1;
       
-      // Finally, sort by featured status
-      if (a.featured && !b.featured) return -1;
-      if (!a.featured && b.featured) return 1;
-      
       return 0;
     });
   }, [assets, fixedCoins]);
@@ -202,7 +198,6 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
                   />
                 )}
                 <p className="font-medium">{pool.symbol}</p>
-                {pool.featured && <Badge variant="outline" className="text-xs">Popular</Badge>}
                 {pool.isHeld && (
                   <Badge variant="success" className="text-xs bg-green-600">
                     {pool.userAmount.toFixed(4)}
@@ -224,21 +219,6 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
             </div>
           </div>
         ))}
-        
-        {!isCompact && enhancedPools.filter(pool => !pool.isFixedCoin && !pool.isHeld).length > 0 && (
-          <div className="text-center text-sm text-muted-foreground mt-2">
-            <Button 
-              variant="ghost" 
-              className="text-sm"
-              onClick={() => {
-                setShowDropdown(true);
-                setSearchQuery("");
-              }}
-            >
-              View {enhancedPools.filter(pool => !pool.isFixedCoin && !pool.isHeld).length} more staking options
-            </Button>
-          </div>
-        )}
       </div>
     </Card>
   );
