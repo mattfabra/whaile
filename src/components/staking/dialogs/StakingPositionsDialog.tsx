@@ -7,6 +7,7 @@ import { StakingPosition } from "@/types/wallet";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Coins } from "lucide-react";
+import { formatStakingNumber, updateAllStakingRewards } from "@/services/crypto/stakingYieldService";
 
 interface StakingPositionsDialogProps {
   open: boolean;
@@ -25,6 +26,24 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
   const { prices, isLoading } = useCryptoPrices();
   const [imageLoading, setImageLoading] = useState<Record<string, boolean>>({});
   const [lastAddedId, setLastAddedId] = useState<string | null>(null);
+  const [updatedPositions, setUpdatedPositions] = useState<StakingPosition[]>([]);
+
+  // Update rewards calculation every minute
+  useEffect(() => {
+    if (!open || !stakingPositions || stakingPositions.length === 0) {
+      return;
+    }
+    
+    // Initial calculation
+    setUpdatedPositions(updateAllStakingRewards(stakingPositions));
+    
+    // Set up interval for regular updates
+    const intervalId = setInterval(() => {
+      setUpdatedPositions(updateAllStakingRewards(stakingPositions));
+    }, 60000); // Update every minute
+    
+    return () => clearInterval(intervalId);
+  }, [open, stakingPositions]);
 
   // Highlight newly added positions
   useEffect(() => {
@@ -74,6 +93,12 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
     return priceData ? amount * priceData.price : 0;
   };
 
+  // Find the updated position with calculated rewards
+  const getUpdatedPosition = (id: string) => {
+    return updatedPositions.find(p => p.id === id) || 
+           stakingPositions.find(p => p.id === id);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -83,60 +108,66 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
         <div className="py-4">
           <div className="space-y-4">
             {stakingPositions && stakingPositions.length > 0 ? (
-              stakingPositions.map((position) => (
-                <div 
-                  key={position.id} 
-                  className={`p-4 ${lastAddedId === position.id ? 'bg-primary/10 border border-primary/30' : 'bg-muted'} rounded-lg transition-all duration-300`}
-                >
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 relative">
-                        {(!getTokenImage(position.asset) || imageLoading[position.asset] !== false) && (
-                          <div className="absolute inset-0">
-                            <Skeleton className="w-8 h-8 rounded-full" />
+              stakingPositions.map((position) => {
+                // Get position with updated rewards
+                const updatedPosition = getUpdatedPosition(position.id);
+                const rewards = updatedPosition?.rewards || position.rewards;
+                
+                return (
+                  <div 
+                    key={position.id} 
+                    className={`p-4 ${lastAddedId === position.id ? 'bg-primary/10 border border-primary/30' : 'bg-muted'} rounded-lg transition-all duration-300`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 relative">
+                          {(!getTokenImage(position.asset) || imageLoading[position.asset] !== false) && (
+                            <div className="absolute inset-0">
+                              <Skeleton className="w-8 h-8 rounded-full" />
+                            </div>
+                          )}
+                          {getTokenImage(position.asset) && (
+                            <img
+                              src={getTokenImage(position.asset)}
+                              alt={position.asset}
+                              className="w-8 h-8 rounded-full object-contain"
+                              style={{ opacity: imageLoading[position.asset] === false ? 1 : 0 }}
+                              onLoad={() => handleImageLoad(position.asset)}
+                              onError={() => handleImageError(position.asset)}
+                            />
+                          )}
+                        </div>
+                        <div>
+                          <h3 className="font-medium">{position.asset}</h3>
+                          <div className="text-xs text-muted-foreground">
+                            ${formatStakingNumber(calculateUsdValue(position.asset, position.amount), 2)} USD
                           </div>
-                        )}
-                        {getTokenImage(position.asset) && (
-                          <img
-                            src={getTokenImage(position.asset)}
-                            alt={position.asset}
-                            className="w-8 h-8 rounded-full object-contain"
-                            style={{ opacity: imageLoading[position.asset] === false ? 1 : 0 }}
-                            onLoad={() => handleImageLoad(position.asset)}
-                            onError={() => handleImageError(position.asset)}
-                          />
-                        )}
-                      </div>
-                      <div>
-                        <h3 className="font-medium">{position.asset}</h3>
-                        <div className="text-xs text-muted-foreground">
-                          ${calculateUsdValue(position.asset, position.amount).toFixed(2)} USD
                         </div>
                       </div>
+                      <span className="text-success">{formatStakingNumber(position.apy, 2)}% APY</span>
                     </div>
-                    <span className="text-success">{position.apy}% APY</span>
-                  </div>
-                  <div className="mt-2 flex justify-between text-sm text-muted-foreground">
-                    <span>Staked: {position.amount.toFixed(6)} {position.asset}</span>
-                    <span>Rewards: {position.rewards.toFixed(6)} {position.asset}</span>
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <Button 
-                      size="sm" 
-                      variant="outline" 
-                      className="w-full"
-                      onClick={() => onWithdraw(position)}
-                    >
-                      Withdraw & Claim
-                    </Button>
-                  </div>
-                  {lastAddedId === position.id && (
-                    <div className="mt-2 text-xs text-center text-primary">
-                      Position just created
+                    <div className="mt-2 flex justify-between text-sm text-muted-foreground">
+                      <span>Staked: {formatStakingNumber(position.amount, 6)} {position.asset}</span>
+                      <span>Rewards: {formatStakingNumber(rewards, 6)} {position.asset}</span>
                     </div>
-                  )}
-                </div>
-              ))
+                    <div className="mt-3 flex gap-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="w-full"
+                        onClick={() => onWithdraw(position)}
+                      >
+                        Withdraw & Claim
+                      </Button>
+                    </div>
+                    {lastAddedId === position.id && (
+                      <div className="mt-2 text-xs text-center text-primary">
+                        Position just created
+                      </div>
+                    )}
+                  </div>
+                );
+              })
             ) : (
               <div className="text-center p-4">
                 <div className="flex justify-center mb-3">

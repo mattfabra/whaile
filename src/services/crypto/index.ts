@@ -6,6 +6,7 @@ export * from './priceHooks';
 export * from './marketNews';
 export * from './recommendations';
 export * from './coingeckoApi';
+export * from './stakingYieldService';
 export { 
   loadTransactions, 
   saveTransactions, 

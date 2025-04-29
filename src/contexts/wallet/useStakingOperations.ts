@@ -1,9 +1,10 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { StakingPosition, Asset } from '@/types/wallet';
 import { useToast } from "@/hooks/use-toast";
 import { useBlockchainStaking } from '@/components/staking/hooks/useBlockchainStaking';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
+import { updateAllStakingRewards } from '@/services/crypto/stakingYieldService';
 
 export const useStakingOperations = (
   initialStakingPositions: StakingPosition[],
@@ -14,6 +15,23 @@ export const useStakingOperations = (
   const { toast } = useToast();
   const { stakeTokens, withdrawTokens } = useBlockchainStaking();
   const { account, isConnected } = useWalletConnection();
+
+  // Update rewards periodically
+  useEffect(() => {
+    // Initial update
+    if (stakingPositions.length > 0) {
+      setStakingPositions(updateAllStakingRewards(stakingPositions));
+    }
+    
+    // Set up interval to update rewards (every 5 minutes)
+    const intervalId = setInterval(() => {
+      if (stakingPositions.length > 0) {
+        setStakingPositions(prev => updateAllStakingRewards(prev));
+      }
+    }, 5 * 60 * 1000); // 5 minutes
+    
+    return () => clearInterval(intervalId);
+  }, [stakingPositions.length]);
 
   const createStakingPosition = async (asset: string, amount: number, apy: number) => {
     // Check if the user has enough of the asset
@@ -113,20 +131,29 @@ export const useStakingOperations = (
         throw new Error(`Failed to withdraw ${position.asset} from blockchain`);
       }
       
+      // Update the position to get the latest rewards calculation
+      const updatedPosition = updateAllStakingRewards([position])[0];
+      const currentRewards = updatedPosition.rewards || 0;
+      
       // Return the staked asset to the wallet immediately
       const assetIndex = assets.findIndex(a => a.symbol.toUpperCase() === position.asset.toUpperCase());
       const newAssets = [...assets];
       
+      // Calculate rewards based on proportion withdrawn
+      const rewardsToReturn = amount >= position.amount 
+        ? currentRewards // Full withdrawal gets all rewards
+        : 0;             // Partial withdrawal gets no rewards
+      
       if (assetIndex >= 0) {
         // Add staked amount + rewards
-        newAssets[assetIndex].amount += amount + (position.rewards || 0);
+        newAssets[assetIndex].amount += amount + rewardsToReturn;
       } else {
         // If the user doesn't have this asset anymore, create it
         newAssets.push({
           symbol: position.asset,
           name: position.asset, // Simplified, ideally would use actual name
-          amount: amount + (position.rewards || 0),
-          value: (amount + (position.rewards || 0)) * 100 // Simplified price calculation
+          amount: amount + rewardsToReturn,
+          value: (amount + rewardsToReturn) * 100 // Simplified price calculation
         });
       }
       
@@ -157,7 +184,7 @@ export const useStakingOperations = (
       
       toast({
         title: "Withdrawal Successful",
-        description: `${amount} ${position.asset} and ${position.rewards?.toFixed(6) || "0"} in rewards have been returned to your wallet`,
+        description: `${amount} ${position.asset} and ${rewardsToReturn.toFixed(6)} in rewards have been returned to your wallet`,
       });
       
       return true;

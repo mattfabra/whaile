@@ -1,21 +1,24 @@
 
-import React, { useState, useRef, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import React, { useState, useEffect } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
+import { Label } from "@/components/ui/label";
 import { useWallet } from "@/contexts/WalletContext";
-import { CryptoDropdown } from "../components/CryptoDropdown";
-import { CryptoDisplay } from "../components/CryptoDisplay";
-import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { stakingConfig } from "../config";
-import { Wallet } from "lucide-react";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { Slider } from "@/components/ui/slider";
+import { 
+  formatStakingNumber, 
+  calculateProjectedEarnings, 
+  getDynamicApy 
+} from "@/services/crypto/stakingYieldService";
 
 interface StakeTokensDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedAsset: string;
-  setSelectedAsset: (asset: string) => void;
+  setSelectedAsset: React.Dispatch<React.SetStateAction<string>>;
 }
 
 export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
@@ -24,253 +27,198 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
   selectedAsset,
   setSelectedAsset
 }) => {
-  const [amount, setAmount] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showDropdown, setShowDropdown] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const { toast } = useToast();
   const { assets, createStakingPosition } = useWallet();
-  const { prices, isLoading } = useCryptoPrices();
-
-  // Get the maximum available amount for the selected asset
-  const maxAvailableAmount = selectedAsset 
-    ? assets.find(asset => asset.symbol.toUpperCase() === selectedAsset.toUpperCase())?.amount || 0
-    : 0;
-
-  // Filter available cryptocurrencies based on staking config
-  const filteredCryptos = prices
-    ? prices
-        .filter(crypto => 
-          stakingConfig.stakingPools.some(pool => pool.symbol.toUpperCase() === crypto.symbol.toUpperCase())
-        )
-        .filter(crypto => 
-          searchQuery === "" || 
-          crypto.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          (crypto.name && crypto.name.toLowerCase().includes(searchQuery.toLowerCase()))
-        )
-    : [];
-
-  const handleSelectCrypto = (symbol: string) => {
-    setSelectedAsset(symbol);
-    setShowDropdown(false);
-    // Reset amount when changing asset
-    setAmount("");
-  };
-
-  // Reset dropdown state when dialog opens/closes
+  const { prices } = useCryptoPrices();
+  
+  const [amount, setAmount] = useState<string>("");
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [percentage, setPercentage] = useState<number>(100);
+  const [lockPeriod, setLockPeriod] = useState<number>(30); // Default 30 days lock
+  const [dynamicApy, setDynamicApy] = useState<number>(5); // Default APY
+  
+  const asset = assets.find(a => a.symbol === selectedAsset);
+  const maxAmount = asset?.amount || 0;
+  const calculatedAmount = (maxAmount * percentage) / 100;
+  
+  // Get dynamic APY based on selected asset and amount
   useEffect(() => {
-    if (open) {
-      if (selectedAsset) {
-        setSearchQuery(selectedAsset);
-      } else {
-        // Auto-select first available asset that user has
-        const userAsset = assets.find(asset => 
-          stakingConfig.stakingPools.some(pool => pool.symbol.toUpperCase() === asset.symbol.toUpperCase()) &&
-          asset.amount > 0
-        );
-        
-        if (userAsset) {
-          setSelectedAsset(userAsset.symbol);
-          setSearchQuery(userAsset.symbol);
-        } else if (stakingConfig.stakingPools.length > 0) {
-          // Default to first staking pool if user has no eligible assets
-          setSelectedAsset(stakingConfig.stakingPools[0].symbol);
-          setSearchQuery(stakingConfig.stakingPools[0].symbol);
-        }
-      }
-    } else {
-      setSearchQuery("");
-      setShowDropdown(false);
-      setAmount("");
+    if (selectedAsset && open) {
+      const numAmount = parseFloat(amount) || calculatedAmount;
+      const apy = getDynamicApy(selectedAsset, numAmount);
+      setDynamicApy(apy);
     }
-  }, [open, selectedAsset, assets]);
-
-  // Handle clicks outside the dropdown to close it
+  }, [selectedAsset, amount, calculatedAmount, open]);
+  
+  // Update amount when percentage changes
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowDropdown(false);
-      }
+    if (maxAmount > 0) {
+      setAmount(calculatedAmount.toString());
     }
-    
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
-
+  }, [percentage, maxAmount]);
+  
   const handleStake = async () => {
-    if (!amount || !selectedAsset) {
-      toast({
-        title: "Error",
-        description: "Please select an asset and enter an amount to stake",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    const numAmount = parseFloat(amount);
-    if (isNaN(numAmount) || numAmount <= 0) {
-      toast({
-        title: "Error",
-        description: "Please enter a valid positive amount",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    if (numAmount > maxAvailableAmount) {
-      toast({
-        title: "Error",
-        description: `You only have ${maxAvailableAmount} ${selectedAsset} available`,
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    // Find the APY for the selected asset
-    const pool = stakingConfig.stakingPools.find(p => p.symbol.toUpperCase() === selectedAsset.toUpperCase());
-    const apy = pool ? parseFloat(pool.apy.replace('%', '')) : 5.0; // Default APY if not found
+    if (!selectedAsset || !amount) return;
     
     try {
-      // Create staking position - this will also deduct from wallet
-      await createStakingPosition(selectedAsset, numAmount, apy);
-      
-      // Immediately update positions dialog to show new position
-      const event = new CustomEvent('staking-position-created', {
-        detail: { 
-          symbol: selectedAsset, 
-          amount: numAmount, 
-          apy: apy,
-          timestamp: Date.now() 
-        }
-      });
-      window.dispatchEvent(event);
-      
-      toast({
-        title: "Success",
-        description: `Successfully staked ${numAmount} ${selectedAsset} at ${apy}% APY`,
-      });
-      
-      setAmount("");
+      setIsSubmitting(true);
+      await createStakingPosition(selectedAsset, parseFloat(amount), dynamicApy);
       onOpenChange(false);
     } catch (error) {
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to stake. Please try again.",
-        variant: "destructive",
-      });
+      console.error("Error creating staking position:", error);
+    } finally {
+      setIsSubmitting(false);
     }
-  };
-
-  // Function to change selected asset
-  const handleChangeAsset = () => {
-    setShowDropdown(true);
-  };
-
-  // Helper function to get crypto name
-  const getCryptoName = (symbol: string) => {
-    const pool = stakingConfig.stakingPools.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
-    return pool?.name || symbol;
   };
   
-  // Function to set max amount
-  const handleSetMaxAmount = () => {
-    if (maxAvailableAmount > 0) {
-      setAmount(maxAvailableAmount.toString());
-    }
+  // Calculate projected earnings
+  const projectedEarnings = calculateProjectedEarnings(
+    parseFloat(amount) || 0,
+    dynamicApy,
+    lockPeriod
+  );
+  
+  // Get token price
+  const getTokenPrice = () => {
+    const priceData = prices?.find(p => p.symbol === selectedAsset);
+    return priceData?.price || 0;
+  };
+  
+  // Calculate USD value
+  const calculateUsdValue = (tokenAmount: number) => {
+    return tokenAmount * getTokenPrice();
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Stake Tokens</DialogTitle>
-          <DialogDescription>
-            Enter the amount of tokens you want to stake to earn rewards.
-          </DialogDescription>
+          <DialogTitle>Stake {selectedAsset}</DialogTitle>
         </DialogHeader>
-        <div className="py-4">
-          <div className="space-y-4">
-            <div className="space-y-2" ref={dropdownRef}>
-              <label className="text-sm font-medium">Select Asset</label>
-              {showDropdown ? (
-                <CryptoDropdown
-                  searchQuery={searchQuery}
-                  setSearchQuery={setSearchQuery}
-                  showDropdown={showDropdown}
-                  setShowDropdown={setShowDropdown}
-                  dropdownRef={dropdownRef}
-                  isLoading={isLoading}
-                  filteredCryptos={filteredCryptos}
-                  onSelectCrypto={handleSelectCrypto}
-                  placeholder="Select an asset to stake"
-                />
-              ) : (
-                <CryptoDisplay
-                  selectedCrypto={selectedAsset}
-                  getCryptoName={getCryptoName}
-                  prices={prices || []}
-                  placeholderText="Select an asset to stake"
-                  onChangeClick={handleChangeAsset}
-                />
-              )}
+        <div className="py-4 space-y-5">
+          <div>
+            <div className="flex justify-between mb-2">
+              <Label htmlFor="stake-amount">Amount to Stake</Label>
+              <span className="text-sm text-muted-foreground">
+                Available: {formatStakingNumber(maxAmount)} {selectedAsset}
+              </span>
             </div>
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <label className="text-sm font-medium">Amount to Stake</label>
-                {selectedAsset && (
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Wallet className="h-3 w-3" /> Available: {maxAvailableAmount.toFixed(6)} {selectedAsset}
-                  </span>
-                )}
+            
+            <div className="flex gap-2">
+              <Input
+                id="stake-amount"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="flex-1"
+              />
+              <Button variant="outline" disabled>
+                {selectedAsset}
+              </Button>
+            </div>
+            
+            {parseFloat(amount) > 0 && (
+              <div className="text-xs text-muted-foreground mt-1">
+                ≈ ${formatStakingNumber(calculateUsdValue(parseFloat(amount) || 0), 2)} USD
               </div>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  placeholder="Enter amount"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="flex-1"
-                />
+            )}
+            
+            <div className="mt-4">
+              <div className="flex justify-between mb-2">
+                <span className="text-sm">{percentage}%</span>
+              </div>
+              
+              <Slider
+                value={[percentage]}
+                onValueChange={(values) => setPercentage(values[0])}
+                min={1}
+                max={100}
+                step={1}
+                className="my-4"
+              />
+              
+              <div className="flex justify-between">
                 <Button 
-                  type="button" 
-                  variant="outline" 
-                  size="sm" 
-                  className="whitespace-nowrap"
-                  onClick={handleSetMaxAmount}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPercentage(25)}
+                >
+                  25%
+                </Button>
+                <Button 
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPercentage(50)}
+                >
+                  50%
+                </Button>
+                <Button 
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPercentage(75)}
+                >
+                  75%
+                </Button>
+                <Button 
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPercentage(100)}
                 >
                   Max
                 </Button>
               </div>
             </div>
-            {selectedAsset && (
-              <div className="bg-muted p-3 rounded-lg">
-                <p className="text-sm">
-                  Estimated APY: {stakingConfig.stakingPools.find(p => p.symbol.toUpperCase() === selectedAsset.toUpperCase())?.apy || "5.0%"}
-                </p>
-                {parseFloat(amount) > 0 && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Annual reward: ~{(parseFloat(amount) * 
-                      (parseFloat(stakingConfig.stakingPools.find(p => p.symbol.toUpperCase() === selectedAsset.toUpperCase())?.apy.replace('%', '') || "5") / 100)
-                    ).toFixed(6)} {selectedAsset}
-                  </p>
-                )}
-              </div>
-            )}
           </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button 
-            onClick={handleStake} 
-            disabled={!selectedAsset || !amount || parseFloat(amount) <= 0 || parseFloat(amount) > maxAvailableAmount}
+          
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="lock-period">Lock Period (Days)</Label>
+              <div className="flex items-center mt-2">
+                <Slider
+                  id="lock-period"
+                  value={[lockPeriod]}
+                  onValueChange={(values) => setLockPeriod(values[0])}
+                  min={1}
+                  max={365}
+                  step={1}
+                  className="flex-1 mr-4"
+                />
+                <span className="w-12 text-right">{lockPeriod}</span>
+              </div>
+            </div>
+            
+            <div className="p-4 bg-muted rounded-lg space-y-3">
+              <div className="flex justify-between">
+                <span className="text-sm">Annual Percentage Yield</span>
+                <span className="font-semibold text-success">{formatStakingNumber(dynamicApy, 2)}%</span>
+              </div>
+              
+              <div className="flex justify-between">
+                <span className="text-sm">Projected Earnings ({lockPeriod} days)</span>
+                <span className="font-semibold">
+                  {formatStakingNumber(projectedEarnings, 6)} {selectedAsset}
+                </span>
+              </div>
+              
+              <div className="text-xs text-muted-foreground">
+                Projected earnings are estimates and may vary based on market conditions
+              </div>
+            </div>
+          </div>
+          
+          <Button
+            onClick={handleStake}
+            className="w-full"
+            disabled={isSubmitting || parseFloat(amount) <= 0 || !selectedAsset || parseFloat(amount) > maxAmount}
           >
-            Confirm Stake
+            {isSubmitting ? "Processing..." : `Stake ${selectedAsset}`}
           </Button>
-        </DialogFooter>
+          
+          {parseFloat(amount) > maxAmount && (
+            <div className="text-center text-destructive text-sm">
+              Insufficient {selectedAsset} balance
+            </div>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
