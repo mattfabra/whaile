@@ -1,4 +1,3 @@
-
 import React, { useMemo, useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -203,11 +202,6 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
                   />
                 )}
                 <p className="font-medium">{pool.symbol}</p>
-                {pool.isHeld && (
-                  <Badge variant="success" className="text-xs bg-green-600">
-                    {formatAssetAmount(pool.userAmount)}
-                  </Badge>
-                )}
               </div>
               <p className="text-sm text-muted-foreground">Available: {pool.isHeld ? formatAssetAmount(pool.userAmount) : '0'} {pool.symbol}</p>
             </div>
