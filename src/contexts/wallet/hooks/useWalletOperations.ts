@@ -3,24 +3,29 @@ import { useAssetOperations } from "../operations";
 import { useStakingOperations } from "../useStakingOperations";
 import { useLendingOperations } from "../useLendingOperations";
 import { useBorrowingOperations } from "../useBorrowingOperations";
+import { StakingPosition } from "@/types/wallet";
 
-export const useWalletOperations = (initialAssets: any[] = [], initialBalance: number = 0) => {
+export const useWalletOperations = (
+  initialAssets: any[] = [], 
+  initialBalance: number = 0,
+  initialStakingPositions: StakingPosition[] = []
+) => {
   const assetOps = useAssetOperations(initialAssets, initialBalance);
   
   const stakingOps = useStakingOperations(
-    initialAssets, 
+    initialStakingPositions, 
     assetOps.assets, 
     assetOps.setAssets
   );
   
   const lendingOps = useLendingOperations(
-    initialAssets, 
+    [], 
     assetOps.assets, 
     assetOps.setAssets
   );
   
   const borrowingOps = useBorrowingOperations(
-    initialAssets,
+    [],
     assetOps.assets,
     assetOps.setAssets
   );

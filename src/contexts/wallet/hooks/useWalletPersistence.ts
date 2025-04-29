@@ -1,7 +1,7 @@
 
 import { useEffect } from 'react';
-import { Asset } from "@/types/wallet";
-import { saveAssets, saveBalance, saveLendingPositions, saveBorrowingPositions } from "@/services/crypto/portfolioService";
+import { Asset, StakingPosition } from "@/types/wallet";
+import { saveAssets, saveBalance, saveLendingPositions, saveBorrowingPositions, saveStakingPositions } from "@/services/crypto/portfolioService";
 
 const DUST_THRESHOLD = 0.00001;
 
@@ -10,7 +10,8 @@ export const useWalletPersistence = (
   balance: number,
   initialized: boolean,
   lendingPositions: any[],
-  borrowingPositions: any[]
+  borrowingPositions: any[],
+  stakingPositions: StakingPosition[] = []
 ) => {
   // Save assets and balance to localStorage whenever they change
   useEffect(() => {
@@ -27,6 +28,14 @@ export const useWalletPersistence = (
       saveBalance(balance);
     }
   }, [balance, initialized]);
+  
+  // Save staking positions to localStorage whenever they change
+  useEffect(() => {
+    if (stakingPositions && stakingPositions.length > 0) {
+      console.log("Saving staking positions to localStorage:", stakingPositions);
+      saveStakingPositions(stakingPositions);
+    }
+  }, [stakingPositions]);
   
   // Save lending and borrowing positions to localStorage whenever they change
   useEffect(() => {

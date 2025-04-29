@@ -12,10 +12,14 @@ const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const portfolioState = usePortfolioState();
-  const { assetOps, stakingOps, lendingOps, borrowingOps } = useWalletOperations();
+  const { assetOps, stakingOps, lendingOps, borrowingOps } = useWalletOperations(
+    [], // Initial assets
+    0, // Initial balance
+    portfolioState.stakingPositions // Pass existing staking positions to operations
+  );
   
   useInterestAccrual(
-    portfolioState.setStakingPositions,
+    stakingOps.setStakingPositions,
     portfolioState.setLendingPositions,
     portfolioState.setBorrowingPositions
   );
@@ -27,14 +31,15 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     assetOps.balance,
     portfolioState.initialized,
     portfolioState.lendingPositions,
-    portfolioState.borrowingPositions
+    portfolioState.borrowingPositions,
+    stakingOps.stakingPositions // Pass staking positions to wallet persistence
   );
   
   const value: WalletContextType = {
     balance: assetOps.balance,
     // CRITICAL FIX: Ensure we only expose assets with actual balances
     assets: assetOps.assets.filter(asset => asset.amount > 0.00001),
-    stakingPositions: portfolioState.stakingPositions,
+    stakingPositions: stakingOps.stakingPositions,
     lendingPositions: portfolioState.lendingPositions,
     borrowingPositions: portfolioState.borrowingPositions,
     transactions: assetOps.transactions,

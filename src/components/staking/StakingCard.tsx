@@ -29,9 +29,12 @@ export const StakingCard = ({
   const { stakingPositions, assets } = useWallet();
   const { isConnected } = useWalletConnection();
 
+  console.log("Current staking positions:", stakingPositions);
+
   // Listen for new staking position creation events and show the positions dialog
   useEffect(() => {
     const handleNewPosition = () => {
+      console.log("New staking position created event received");
       // Short delay to ensure state is updated before showing dialog
       setTimeout(() => {
         setShowStakeDialog(false);
@@ -46,6 +49,24 @@ export const StakingCard = ({
     };
   }, []);
 
+  // Listen for position withdrawal events
+  useEffect(() => {
+    const handlePositionWithdrawn = () => {
+      console.log("Staking position withdrawn event received");
+      // Close the withdraw dialog and show positions dialog after a withdrawal
+      setShowClaimDialog(false);
+      setTimeout(() => {
+        setShowPositionsDialog(true);
+      }, 300);
+    };
+
+    window.addEventListener('staking-position-withdrawn', handlePositionWithdrawn);
+    
+    return () => {
+      window.removeEventListener('staking-position-withdrawn', handlePositionWithdrawn);
+    };
+  }, []);
+
   return (
     <Card className="p-4">
       {showAlert && <StakingNetworkAlert />}
@@ -53,9 +74,16 @@ export const StakingCard = ({
       <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
         <h2 className="text-xl md:text-2xl font-semibold">Staking & Farming</h2>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowPositionsDialog(true)}>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => setShowPositionsDialog(true)}
+            className="flex items-center"
+          >
             <Coins className="h-4 w-4 mr-2" />
-            Minhas Posições
+            {stakingPositions && stakingPositions.length > 0 
+              ? `My Positions (${stakingPositions.length})` 
+              : "My Positions"}
           </Button>
         </div>
       </div>
