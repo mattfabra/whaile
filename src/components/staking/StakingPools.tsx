@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { stakingConfig } from "./config";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { Badge } from "@/components/ui/badge";
-import { Search, Wallet } from "lucide-react";
+import { Search } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { Input } from "@/components/ui/input";
 import { CryptoPrice } from "@/services/crypto/types";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { formatCurrency } from "@/components/trading/utils/formatters";
 
 interface StakingPoolsProps {
   onStake: (symbol: string) => void;
@@ -105,6 +106,11 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
     };
   }, []);
 
+  // Format asset amount for display
+  const formatAssetAmount = (amount: number) => {
+    return formatCurrency(amount, amount < 1 ? 4 : 3);
+  };
+
   return (
     <Card className={`p-4 bg-muted/50 ${isCompact ? 'max-h-[300px] overflow-y-auto' : ''}`}>
       <div className="flex justify-between items-center mb-4">
@@ -117,7 +123,6 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
             variant={isConnected ? (isNetworkSupported ? "success" : "destructive") : "outline"}
             className="flex items-center gap-1.5"
           >
-            <Wallet className="h-3 w-3" />
             {isConnected 
               ? (isNetworkSupported 
                 ? networkName 
@@ -169,7 +174,7 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
                     <span className="text-success">{pool.apy} APY</span>
                     {pool.isHeld && (
                       <Badge variant="outline" className="text-xs">
-                        {pool.userAmount.toFixed(4)}
+                        {formatAssetAmount(pool.userAmount)}
                       </Badge>
                     )}
                   </div>
@@ -200,11 +205,11 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
                 <p className="font-medium">{pool.symbol}</p>
                 {pool.isHeld && (
                   <Badge variant="success" className="text-xs bg-green-600">
-                    {pool.userAmount.toFixed(4)}
+                    {formatAssetAmount(pool.userAmount)}
                   </Badge>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground">Available: {pool.isHeld ? pool.userAmount.toFixed(4) : '0.0000'} {pool.symbol}</p>
+              <p className="text-sm text-muted-foreground">Available: {pool.isHeld ? formatAssetAmount(pool.userAmount) : '0'} {pool.symbol}</p>
             </div>
             <div className="text-right">
               <p className="text-success font-medium">{pool.apy} APY</p>
