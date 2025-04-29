@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useWallet } from "@/contexts/WalletContext";
-import { CryptoDropdown } from "@/components/staking/components/CryptoDropdown";
-import { CryptoDisplay } from "@/components/staking/components/CryptoDisplay";
+import { CryptoDropdown } from "../components/CryptoDropdown";
+import { CryptoDisplay } from "../components/CryptoDisplay";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { stakingConfig } from "../config";
 import { Wallet } from "lucide-react";
@@ -37,18 +37,16 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
     ? assets.find(asset => asset.symbol.toUpperCase() === selectedAsset.toUpperCase())?.amount || 0
     : 0;
 
-  // Filter available cryptocurrencies - show only assets user has in wallet
+  // Filter available cryptocurrencies based on staking config
   const filteredCryptos = prices
     ? prices
+        .filter(crypto => 
+          stakingConfig.stakingPools.some(pool => pool.symbol.toUpperCase() === crypto.symbol.toUpperCase())
+        )
         .filter(crypto => 
           searchQuery === "" || 
           crypto.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
           (crypto.name && crypto.name.toLowerCase().includes(searchQuery.toLowerCase()))
-        )
-        // Only show assets that user has AND are in staking pools
-        .filter(crypto => 
-          assets.some(asset => asset.symbol.toUpperCase() === crypto.symbol.toUpperCase() && asset.amount > 0) &&
-          stakingConfig.stakingPools.some(pool => pool.symbol.toUpperCase() === crypto.symbol.toUpperCase())
         )
     : [];
 
@@ -64,17 +62,42 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
     if (open) {
       if (selectedAsset) {
         setSearchQuery(selectedAsset);
-      } else if (filteredCryptos.length > 0) {
-        // Auto-select first available asset
-        setSelectedAsset(filteredCryptos[0].symbol);
-        setSearchQuery(filteredCryptos[0].symbol);
+      } else {
+        // Auto-select first available asset that user has
+        const userAsset = assets.find(asset => 
+          stakingConfig.stakingPools.some(pool => pool.symbol.toUpperCase() === asset.symbol.toUpperCase()) &&
+          asset.amount > 0
+        );
+        
+        if (userAsset) {
+          setSelectedAsset(userAsset.symbol);
+          setSearchQuery(userAsset.symbol);
+        } else if (stakingConfig.stakingPools.length > 0) {
+          // Default to first staking pool if user has no eligible assets
+          setSelectedAsset(stakingConfig.stakingPools[0].symbol);
+          setSearchQuery(stakingConfig.stakingPools[0].symbol);
+        }
       }
     } else {
       setSearchQuery("");
       setShowDropdown(false);
       setAmount("");
     }
-  }, [open, selectedAsset, filteredCryptos]);
+  }, [open, selectedAsset, assets]);
+
+  // Handle clicks outside the dropdown to close it
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowDropdown(false);
+      }
+    }
+    
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
 
   const handleStake = async () => {
     if (!amount || !selectedAsset) {
@@ -125,8 +148,6 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
       });
       
       setAmount("");
-      setSelectedAsset("");
-      setSearchQuery("");
       onOpenChange(false);
     } catch (error) {
       toast({
@@ -139,14 +160,13 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
 
   // Function to change selected asset
   const handleChangeAsset = () => {
-    // Clear the search query to show all options
-    setSearchQuery("");
     setShowDropdown(true);
   };
 
   // Helper function to get crypto name
   const getCryptoName = (symbol: string) => {
-    return prices.find(p => p.symbol === symbol)?.name || symbol;
+    const pool = stakingConfig.stakingPools.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
+    return pool?.name || symbol;
   };
   
   // Function to set max amount
@@ -167,7 +187,7 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
         </DialogHeader>
         <div className="py-4">
           <div className="space-y-4">
-            <div className="space-y-2">
+            <div className="space-y-2" ref={dropdownRef}>
               <label className="text-sm font-medium">Select Asset</label>
               {showDropdown ? (
                 <CryptoDropdown

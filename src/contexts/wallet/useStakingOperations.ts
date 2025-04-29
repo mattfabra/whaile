@@ -54,7 +54,7 @@ export const useStakingOperations = (
       
       // Trigger portfolio update event for real-time UI updates
       const event = new CustomEvent('portfolio-updated', {
-        detail: { source: 'staking', timestamp: Date.now() }
+        detail: { source: 'staking', action: 'create', timestamp: Date.now() }
       });
       window.dispatchEvent(event);
       
@@ -139,7 +139,7 @@ export const useStakingOperations = (
       
       // Trigger portfolio update event for real-time UI updates
       const event = new CustomEvent('portfolio-updated', {
-        detail: { source: 'staking-withdrawal', timestamp: Date.now() }
+        detail: { source: 'staking', action: 'withdraw', timestamp: Date.now() }
       });
       window.dispatchEvent(event);
       

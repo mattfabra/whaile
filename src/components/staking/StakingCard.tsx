@@ -6,7 +6,6 @@ import { Coins, Wallet } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { StakingPosition } from "@/types/wallet";
 import { StakingPools } from "./StakingPools";
-import { StakingBenefits } from "./StakingBenefits";
 import { StakeTokensDialog } from "./dialogs/StakeTokensDialog";
 import { StakingPositionsDialog } from "./dialogs/StakingPositionsDialog";
 import { WithdrawStakingDialog } from "./dialogs/WithdrawStakingDialog";
@@ -28,10 +27,9 @@ export const StakingCard = ({
   const [showClaimDialog, setShowClaimDialog] = useState(false);
   const [selectedPosition, setSelectedPosition] = useState<StakingPosition | null>(null);
   const [selectedAsset, setSelectedAsset] = useState("");
-  const { stakingPositions } = useWallet();
+  const { stakingPositions, assets } = useWallet();
   const { isConnected } = useWalletConnection();
 
-  // Always render the full version, even in dialog mode
   return (
     <Card className="p-4">
       {showAlert && <StakingNetworkAlert />}

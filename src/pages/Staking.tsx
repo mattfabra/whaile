@@ -8,11 +8,18 @@ import { StakingCard } from "@/components/staking/StakingCard";
 import { TestnetConfig } from "@/components/staking/TestnetConfig";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
+import { useWallet } from "@/contexts/WalletContext";
 
 const Staking = () => {
   const navigate = useNavigate();
   const [showTestnetConfig, setShowTestnetConfig] = useState(false);
   const { isConnected } = useWalletConnection();
+  const { assets } = useWallet();
+
+  // Filter staking-compatible assets
+  const stakingAssets = assets.filter(asset => 
+    ["BTC", "ETH", "USDT", "SOL", "ADA", "AVAX", "DOT", "MATIC"].includes(asset.symbol.toUpperCase())
+  );
 
   const handleBack = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -51,8 +58,22 @@ const Staking = () => {
                     Connect your wallet to stake tokens from your external wallet.
                   </div>
                 )}
-                <WalletConnectButton variant="default" />
+                <WalletConnectButton variant="default" className="w-full" />
               </div>
+              
+              {stakingAssets.length > 0 && (
+                <div className="bg-muted rounded-lg p-4">
+                  <h3 className="font-medium mb-2">Your Staking Assets</h3>
+                  <div className="space-y-2">
+                    {stakingAssets.map((asset, index) => (
+                      <div key={index} className="flex justify-between items-center text-sm">
+                        <span>{asset.symbol}</span>
+                        <span>{asset.amount.toFixed(4)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               
               <div className="bg-muted rounded-lg p-4">
                 <h3 className="font-medium mb-2">Testing Mode</h3>

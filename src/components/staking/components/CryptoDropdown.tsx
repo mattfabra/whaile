@@ -2,6 +2,8 @@
 import React, { RefObject } from "react";
 import { Input } from "@/components/ui/input";
 import { Loader2, Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { stakingConfig } from "../config";
 
 interface CryptoPrice {
   symbol: string;
@@ -33,6 +35,14 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   onSelectCrypto,
   placeholder
 }) => {
+  // Function to get the APY for a cryptocurrency
+  const getApy = (symbol: string): string => {
+    const pool = stakingConfig.stakingPools.find(
+      pool => pool.symbol.toUpperCase() === symbol.toUpperCase()
+    );
+    return pool ? pool.apy : "N/A";
+  };
+
   return (
     <div ref={dropdownRef} className="relative">
       <div className="relative">
@@ -63,27 +73,34 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
             filteredCryptos.map((crypto) => (
               <div
                 key={crypto.symbol}
-                className="flex items-center p-3 hover:bg-muted cursor-pointer"
+                className="flex items-center justify-between p-3 hover:bg-muted cursor-pointer"
                 onClick={() => onSelectCrypto(crypto.symbol)}
               >
-                {crypto.image && (
-                  <img
-                    src={crypto.image}
-                    alt={crypto.symbol}
-                    className="w-6 h-6 mr-2 rounded-full"
-                  />
-                )}
-                <div>
-                  <div className="font-medium">{crypto.symbol}</div>
-                  {crypto.name && (
-                    <div className="text-xs text-muted-foreground">{crypto.name}</div>
+                <div className="flex items-center">
+                  {crypto.image && (
+                    <img
+                      src={crypto.image}
+                      alt={crypto.symbol}
+                      className="w-6 h-6 mr-2 rounded-full"
+                    />
+                  )}
+                  <div>
+                    <div className="font-medium">{crypto.symbol}</div>
+                    {crypto.name && (
+                      <div className="text-xs text-muted-foreground">{crypto.name}</div>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-success">
+                    {getApy(crypto.symbol)} APY
+                  </Badge>
+                  {crypto.price && (
+                    <div className="text-xs text-muted-foreground">
+                      ${crypto.price.toLocaleString()}
+                    </div>
                   )}
                 </div>
-                {crypto.price && (
-                  <div className="ml-auto text-right">
-                    <div className="text-sm">${crypto.price.toLocaleString()}</div>
-                  </div>
-                )}
               </div>
             ))
           )}

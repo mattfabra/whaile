@@ -5,31 +5,36 @@ export const stakingConfig = {
   stakingContracts: {
     'ETH': '0x1234567890123456789012345678901234567890', // placeholder
     'BTC': '0x2345678901234567890123456789012345678901', // placeholder
-    'SOL': '0x3456789012345678901234567890123456789012', // placeholder
-    'ADA': '0x4567890123456789012345678901234567890123', // placeholder
-    'DOT': '0x5678901234567890123456789012345678901234', // placeholder
+    'USDT': '0x3456789012345678901234567890123456789012', // placeholder
+    'SOL': '0x4567890123456789012345678901234567890123', // placeholder
+    'ADA': '0x5678901234567890123456789012345678901234', // placeholder
     'AVAX': '0x6789012345678901234567890123456789012345', // placeholder
+    'DOT': '0x7890123456789012345678901234567890123456', // placeholder
+    'MATIC': '0x8901234567890123456789012345678901234567', // placeholder
   },
   
   // Contratos em redes de teste
   testnetContracts: {
     'ETH': '0xabcdef1234567890abcdef1234567890abcdef12', // contrato de teste
     'BTC': '0xbcdef1234567890abcdef1234567890abcdef123', // contrato de teste
-    'SOL': '0xcdef1234567890abcdef1234567890abcdef1234', // contrato de teste
-    'ADA': '0xdef1234567890abcdef1234567890abcdef12345', // contrato de teste
-    'DOT': '0xef1234567890abcdef1234567890abcdef123456', // contrato de teste
+    'USDT': '0xcdef1234567890abcdef1234567890abcdef1234', // contrato de teste
+    'SOL': '0xdef1234567890abcdef1234567890abcdef12345', // contrato de teste
+    'ADA': '0xef1234567890abcdef1234567890abcdef123456', // contrato de teste
     'AVAX': '0xf1234567890abcdef1234567890abcdef1234567', // contrato de teste
+    'DOT': '0x0123456789abcdef0123456789abcdef01234567', // contrato de teste
+    'MATIC': '0x123456789abcdef0123456789abcdef012345678', // contrato de teste
   },
   
   // Pools de staking disponíveis
   stakingPools: [
-    { name: "ETH Staking", symbol: "ETH", apy: "8.5%", tvl: "$4.5M", featured: true },
-    { name: "BTC Staking", symbol: "BTC", apy: "5.2%", tvl: "$12.1M", featured: true },
-    { name: "SOL Staking", symbol: "SOL", apy: "12.8%", tvl: "$2.2M", featured: true },
-    { name: "ADA Staking", symbol: "ADA", apy: "10.5%", tvl: "$1.8M", featured: true },
-    { name: "DOT Staking", symbol: "DOT", apy: "15.1%", tvl: "$950K" },
-    { name: "AVAX Staking", symbol: "AVAX", apy: "11.3%", tvl: "$1.2M" },
-    { name: "MATIC Staking", symbol: "MATIC", apy: "9.7%", tvl: "$780K" },
+    { name: "Bitcoin", symbol: "BTC", apy: "3.5%", tvl: "$12.1M", featured: true },
+    { name: "Ethereum", symbol: "ETH", apy: "5.2%", tvl: "$4.5M", featured: true },
+    { name: "Tether", symbol: "USDT", apy: "2.8%", tvl: "$8.7M", featured: true },
+    { name: "Solana", symbol: "SOL", apy: "6.8%", tvl: "$2.2M", featured: true },
+    { name: "Cardano", symbol: "ADA", apy: "5.5%", tvl: "$1.8M", featured: true },
+    { name: "Avalanche", symbol: "AVAX", apy: "8.3%", tvl: "$1.2M" },
+    { name: "Polkadot", symbol: "DOT", apy: "10.1%", tvl: "$950K" },
+    { name: "Polygon", symbol: "MATIC", apy: "7.7%", tvl: "$780K" },
   ],
   
   // Limitações de staking
