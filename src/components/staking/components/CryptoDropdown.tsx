@@ -93,7 +93,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="text-success">
-                    {getApy(crypto.symbol)} APY
+                    {getApy(crypto.symbol)}
                   </Badge>
                   {crypto.price && (
                     <div className="text-xs text-muted-foreground">
