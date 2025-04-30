@@ -7,6 +7,7 @@ import { AppContent } from "./components/app/AppContent";
 import { applyThemeFromStorage } from "./utils/themeUtils";
 import { useEffect } from "react";
 
+// Create QueryClient outside of component to avoid recreation on each render
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -22,6 +23,7 @@ const App = () => {
   console.log("Window location:", window.location.href);
   console.log("User agent:", navigator.userAgent);
   
+  // Apply theme from storage on mount
   useEffect(() => {
     applyThemeFromStorage();
     

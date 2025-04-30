@@ -14,6 +14,7 @@ export const AppContent = () => {
   const location = useLocation();
   
   useEffect(() => {
+    // Apply theme on mount
     applyThemeFromStorage();
     console.log("Theme applied from storage");
     console.log("Current URL on mount:", window.location.href);
@@ -21,15 +22,18 @@ export const AppContent = () => {
     console.log("Application protocol:", window.location.protocol);
     console.log("Application is in iframe:", window.self !== window.top);
     
+    // Handle empty content
     if (document.body.children.length <= 1 || document.body.innerHTML.trim() === '') {
       console.log("Empty body detected, forcing re-render");
       window.location.href = '/';
     }
     
+    // Handle not found pages
     const isNotFoundPage = window.location.pathname === "*" || 
                           window.location.pathname.includes("404");
     
     if (!isNotFoundPage) {
+      // Check for main content after short delay
       const timer = setTimeout(() => {
         const mainContent = document.querySelector('main');
         if (mainContent && mainContent.children.length > 0) {
