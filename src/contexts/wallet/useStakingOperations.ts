@@ -1,10 +1,9 @@
-
 import { useState, useEffect } from 'react';
 import { StakingPosition, Asset } from '@/types/wallet';
 import { useToast } from "@/hooks/use-toast";
 import { useBlockchainStaking } from '@/components/staking/hooks/useBlockchainStaking';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
-import { updateAllStakingRewards } from '@/services/crypto/stakingYieldService';
+import { updateAllStakingRewards, formatStakingNumber } from '@/services/crypto/stakingYieldService';
 
 export const useStakingOperations = (
   initialStakingPositions: StakingPosition[],
@@ -23,12 +22,12 @@ export const useStakingOperations = (
       setStakingPositions(updateAllStakingRewards(stakingPositions));
     }
     
-    // Set up interval to update rewards (every 5 minutes)
+    // Set up interval to update rewards (every minute instead of 5 minutes for more responsive updates)
     const intervalId = setInterval(() => {
       if (stakingPositions.length > 0) {
         setStakingPositions(prev => updateAllStakingRewards(prev));
       }
-    }, 5 * 60 * 1000); // 5 minutes
+    }, 60 * 1000); // 1 minute
     
     return () => clearInterval(intervalId);
   }, [stakingPositions.length]);
@@ -111,13 +110,13 @@ export const useStakingOperations = (
       const positionIndex = stakingPositions.findIndex(p => p.id === id);
       
       if (positionIndex < 0) {
-        throw new Error("Staking position not found");
+        throw new Error("Posição de staking não encontrada");
       }
       
       const position = stakingPositions[positionIndex];
       
       if (position.amount < amount) {
-        throw new Error(`You only have ${position.amount} ${position.asset} staked`);
+        throw new Error(`Você tem apenas ${formatStakingNumber(position.amount)} ${position.asset} em staking`);
       }
       
       // Call blockchain withdraw function if connected
@@ -182,17 +181,28 @@ export const useStakingOperations = (
       });
       window.dispatchEvent(event);
       
+      // Trigger staking position withdrawn event
+      const stakingEvent = new CustomEvent('staking-position-withdrawn', {
+        detail: { 
+          id: position.id,
+          asset: position.asset,
+          amount,
+          timestamp: Date.now()
+        }
+      });
+      window.dispatchEvent(stakingEvent);
+      
       toast({
-        title: "Withdrawal Successful",
-        description: `${amount} ${position.asset} and ${rewardsToReturn.toFixed(6)} in rewards have been returned to your wallet`,
+        title: "Saque Bem-sucedido",
+        description: `${formatStakingNumber(amount)} ${position.asset} e ${formatStakingNumber(rewardsToReturn)} em ganhos foram devolvidos à sua carteira`,
       });
       
       return true;
     } catch (error) {
       console.error("Error in withdrawStaking:", error);
       toast({
-        title: "Withdrawal Failed",
-        description: error instanceof Error ? error.message : "Unknown error occurred",
+        title: "Falha no Saque",
+        description: error instanceof Error ? error.message : "Ocorreu um erro desconhecido",
         variant: "destructive",
       });
       throw error;

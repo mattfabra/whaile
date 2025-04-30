@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -40,14 +39,14 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
   const maxAmount = asset?.amount || 0;
   const calculatedAmount = (maxAmount * percentage) / 100;
   
-  // Get dynamic APY based on selected asset and amount
+  // Get dynamic APY based on selected asset, amount, and lock period
   useEffect(() => {
     if (selectedAsset && open) {
       const numAmount = parseFloat(amount) || calculatedAmount;
-      const apy = getDynamicApy(selectedAsset, numAmount);
+      const apy = getDynamicApy(selectedAsset, numAmount, lockPeriod);
       setDynamicApy(apy);
     }
-  }, [selectedAsset, amount, calculatedAmount, open]);
+  }, [selectedAsset, amount, calculatedAmount, lockPeriod, open]);
   
   // Update amount when percentage changes
   useEffect(() => {
@@ -97,9 +96,9 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
         <div className="py-4 space-y-5">
           <div>
             <div className="flex justify-between mb-2">
-              <Label htmlFor="stake-amount">Amount to Stake</Label>
+              <Label htmlFor="stake-amount">Quantidade para Stake</Label>
               <span className="text-sm text-muted-foreground">
-                Available: {formatStakingNumber(maxAmount)} {selectedAsset}
+                Disponível: {formatStakingNumber(maxAmount)} {selectedAsset}
               </span>
             </div>
             
@@ -171,7 +170,7 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
           
           <div className="space-y-4">
             <div>
-              <Label htmlFor="lock-period">Lock Period (Days)</Label>
+              <Label htmlFor="lock-period">Período de Bloqueio (Dias)</Label>
               <div className="flex items-center mt-2">
                 <Slider
                   id="lock-period"
@@ -184,23 +183,26 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
                 />
                 <span className="w-12 text-right">{lockPeriod}</span>
               </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Períodos mais longos oferecem APY maior
+              </div>
             </div>
             
-            <div className="p-4 bg-muted rounded-lg space-y-3">
+            <div className="p-4 bg-muted rounded-lg space-y-3 mt-4">
               <div className="flex justify-between">
-                <span className="text-sm">Annual Percentage Yield</span>
-                <span className="font-semibold text-success">{formatStakingNumber(dynamicApy, 2)}%</span>
+                <span className="text-sm">Rendimento Anual (APY)</span>
+                <span className="font-semibold text-success">{formatStakingNumber(dynamicApy)}%</span>
               </div>
               
               <div className="flex justify-between">
-                <span className="text-sm">Projected Earnings ({lockPeriod} days)</span>
+                <span className="text-sm">Ganhos Projetados ({lockPeriod} dias)</span>
                 <span className="font-semibold">
-                  {formatStakingNumber(projectedEarnings, 6)} {selectedAsset}
+                  {formatStakingNumber(projectedEarnings)} {selectedAsset}
                 </span>
               </div>
               
               <div className="text-xs text-muted-foreground">
-                Projected earnings are estimates and may vary based on market conditions
+                Rendimentos projetados são estimativas e podem variar com condições de mercado
               </div>
             </div>
           </div>
@@ -210,12 +212,12 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
             className="w-full"
             disabled={isSubmitting || parseFloat(amount) <= 0 || !selectedAsset || parseFloat(amount) > maxAmount}
           >
-            {isSubmitting ? "Processing..." : `Stake ${selectedAsset}`}
+            {isSubmitting ? "Processando..." : `Stake ${selectedAsset}`}
           </Button>
           
           {parseFloat(amount) > maxAmount && (
             <div className="text-center text-destructive text-sm">
-              Insufficient {selectedAsset} balance
+              Saldo de {selectedAsset} insuficiente
             </div>
           )}
         </div>

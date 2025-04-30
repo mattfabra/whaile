@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -99,19 +98,29 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
            stakingPositions.find(p => p.id === id);
   };
 
+  // Calculate how long the position has been staked
+  const calculateStakingDuration = (startDate: string) => {
+    const start = new Date(startDate);
+    const now = new Date();
+    const diffTime = Math.abs(now.getTime() - start.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>My Staking Positions</DialogTitle>
+          <DialogTitle>Minhas Posições de Staking</DialogTitle>
         </DialogHeader>
         <div className="py-4">
           <div className="space-y-4">
             {stakingPositions && stakingPositions.length > 0 ? (
               stakingPositions.map((position) => {
                 // Get position with updated rewards
-                const updatedPosition = getUpdatedPosition(position.id);
+                const updatedPosition = updatedPositions.find(p => p.id === position.id) || position;
                 const rewards = updatedPosition?.rewards || position.rewards;
+                const stakingDays = calculateStakingDuration(position.startDate);
                 
                 return (
                   <div 
@@ -144,11 +153,14 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
                           </div>
                         </div>
                       </div>
-                      <span className="text-success">{formatStakingNumber(position.apy, 2)}% APY</span>
+                      <span className="text-success">{formatStakingNumber(position.apy)}% APY</span>
                     </div>
                     <div className="mt-2 flex justify-between text-sm text-muted-foreground">
-                      <span>Staked: {formatStakingNumber(position.amount, 6)} {position.asset}</span>
-                      <span>Rewards: {formatStakingNumber(rewards, 6)} {position.asset}</span>
+                      <span>Valor: {formatStakingNumber(position.amount)} {position.asset}</span>
+                      <span>Ganhos: {formatStakingNumber(rewards)} {position.asset}</span>
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      Tempo em staking: {stakingDays} dias
                     </div>
                     <div className="mt-3 flex gap-2">
                       <Button 
@@ -157,12 +169,12 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
                         className="w-full"
                         onClick={() => onWithdraw(position)}
                       >
-                        Withdraw & Claim
+                        Sacar & Reclamar Ganhos
                       </Button>
                     </div>
                     {lastAddedId === position.id && (
                       <div className="mt-2 text-xs text-center text-primary">
-                        Position just created
+                        Posição recém-criada
                       </div>
                     )}
                   </div>
@@ -173,13 +185,13 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
                 <div className="flex justify-center mb-3">
                   <Coins className="h-12 w-12 text-muted-foreground/50" />
                 </div>
-                <p className="text-muted-foreground">You don't have any active staking positions.</p>
+                <p className="text-muted-foreground">Você não tem posições de staking ativas.</p>
                 <Button 
                   variant="outline"
                   className="mt-4"
                   onClick={onStake}
                 >
-                  Start Staking
+                  Começar a Fazer Staking
                 </Button>
               </div>
             )}
