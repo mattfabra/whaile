@@ -52,16 +52,15 @@ export const calculateStakingRewards = (
 
 /**
  * Format crypto numbers according to the required format (10.000 instead of 10,000.00)
- * Limiting the decimal places to reduce excessive zeros
+ * Limiting the decimal places to a maximum of 2
  * @param amount Number to format
- * @param decimals Number of decimal places (default 2)
- * @returns Formatted string with dot as thousands separator
+ * @returns Formatted string with dot as thousands separator and comma as decimal separator
  */
-export const formatStakingNumber = (amount: number, decimals: number = 2): string => {
+export const formatStakingNumber = (amount: number): string => {
   if (amount === 0) return "0";
   
-  // Convert to string with specified decimal places
-  let numStr = amount.toFixed(decimals);
+  // Convert to fixed format with at most 2 decimal places
+  let numStr = amount.toFixed(2);
   
   // Split the number into integer and decimal parts
   const parts = numStr.split('.');
@@ -70,13 +69,10 @@ export const formatStakingNumber = (amount: number, decimals: number = 2): strin
   let integerPart = parts[0];
   const integerWithSeparators = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   
-  // Combine with decimal part if it exists
+  // Combine with decimal part if it exists and is not just zeros
   if (parts.length > 1) {
-    // Remove trailing zeros in decimal part, but keep at least one digit if it's all zeros
+    // Remove trailing zeros
     let decimalPart = parts[1].replace(/0+$/, '');
-    if (decimalPart.length === 0 && parts[1].length > 0) {
-      decimalPart = "0";
-    }
     
     // Only add decimal part if it's not empty
     if (decimalPart.length > 0) {

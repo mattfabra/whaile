@@ -1,20 +1,19 @@
 
-import { useState } from 'react';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Coins, ArrowRight, DollarSign, TrendingUp, ArrowDown, ArrowUp } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { getLendingBorrowingSummary } from "@/services/crypto/lendingService";
-import { LendingDashboard } from "./LendingDashboard";
+import { LendingMarkets } from "./LendingMarkets";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { formatStakingNumber } from "@/services/crypto/stakingYieldService";
 
 export function LendingCard() {
   const { lendingPositions, borrowingPositions } = useWallet();
   const { prices } = useCryptoPrices();
   const isMobile = useIsMobile();
   
-  // Obter o resumo das atividades de empréstimo
+  // Get lending activity summary
   const summary = getLendingBorrowingSummary(lendingPositions, borrowingPositions, prices);
   
   return (
@@ -32,13 +31,13 @@ export function LendingCard() {
             <div className="space-y-1 bg-muted/30 p-3 rounded-lg">
               <p className="text-xs md:text-sm text-muted-foreground">Total Fornecido</p>
               <p className="text-lg md:text-2xl font-semibold">
-                ${summary.totalSupplied.toFixed(2)}
+                ${formatStakingNumber(summary.totalSupplied)}
               </p>
             </div>
             <div className="space-y-1 bg-muted/30 p-3 rounded-lg">
               <p className="text-xs md:text-sm text-muted-foreground">Total Emprestado</p>
               <p className="text-lg md:text-2xl font-semibold">
-                ${summary.totalBorrowed.toFixed(2)}
+                ${formatStakingNumber(summary.totalBorrowed)}
               </p>
             </div>
           </div>
@@ -50,7 +49,7 @@ export function LendingCard() {
                 <span>APY Médio Ganho</span>
               </div>
               <div className="font-medium text-green-500">
-                {summary.netApy.toFixed(2)}%
+                {formatStakingNumber(summary.netApy)}%
               </div>
             </div>
             
@@ -77,7 +76,7 @@ export function LendingCard() {
         </CardContent>
         
         <CardFooter className="px-2 pt-0">
-          <LendingDashboard />
+          <LendingMarkets />
         </CardFooter>
       </Card>
     </div>

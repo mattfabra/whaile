@@ -1,4 +1,3 @@
-
 import { Asset, LendingPosition, BorrowingPosition } from "@/types/wallet";
 import { CryptoPrice } from "./types";
 
@@ -25,9 +24,9 @@ export const ASSET_RISK_FACTORS: Record<string, number> = {
   'SHIB': 0.3,
 };
 
-// Retorna o fator de risco para um ativo específico
+// Make this function public so it can be imported in other files
 export const getAssetRiskFactor = (asset: string): number => {
-  return ASSET_RISK_FACTORS[asset] || 0.5; // Default de 50% para ativos desconhecidos
+  return ASSET_RISK_FACTORS[asset] || 0.5; // Default of 50% for unknown assets
 };
 
 // Calcula o valor atual do colateral com base nos preços atuais
@@ -37,7 +36,7 @@ export const calculateCollateralValue = (
   prices: CryptoPrice[]
 ): number => {
   const assetPrice = prices.find(p => p.symbol === collateralAsset);
-  if (!assetPrice) return collateralAmount; // Fallback se o preço não for encontrado
+  if (!assetPrice) return collateralAmount; // Fallback if the price is not found
   
   return collateralAmount * assetPrice.price;
 };
@@ -88,7 +87,7 @@ export const calculateHealthFactor = (
   const ltv = calculateCurrentLTV(borrowingPosition, prices);
   const riskFactor = getAssetRiskFactor(borrowingPosition.collateral.asset);
   
-  if (ltv === 0) return 999; // Valor infinitamente saudável se LTV for 0
+  if (ltv === 0) return 999; // Value infinitely healthy if LTV is 0
   
   return (riskFactor * LIQUIDATION_THRESHOLD) / ltv;
 };
@@ -108,7 +107,7 @@ export const getDynamicInterestRate = (
   lendingPositions: LendingPosition[],
   borrowingPositions: BorrowingPosition[]
 ): { lendingApy: number; borrowingApr: number } => {
-  // Calcular o total de ativos emprestados e tomados emprestados
+  // Calculate the total lent and borrowed amounts
   const totalLent = lendingPositions
     .filter(p => p.asset === asset)
     .reduce((sum, position) => sum + position.amount, 0);
@@ -117,28 +116,28 @@ export const getDynamicInterestRate = (
     .filter(p => p.asset === asset)
     .reduce((sum, position) => sum + position.amount, 0);
   
-  // Calcular a taxa de utilização (0-1)
+  // Calculate the utilization rate (0-1)
   const utilizationRate = totalLent > 0 ? Math.min(totalBorrowed / totalLent, 1) : 0;
   
-  // Modelo de taxa de juros:
-  // - Taxa base: 1-5%
-  // - Taxa variável: aumenta conforme a utilização do pool
+  // Model of interest rate:
+  // - Base rate: 1-5%
+  // - Variable rate: increases with pool utilization
   const baseRate = asset === 'USDT' || asset === 'USDC' ? 0.02 : 0.01; // 1-2% base
   
-  // Para empréstimo (lending)
-  // A taxa varia de 1-10% para não-stables e 2-15% para stables
+  // For lending (borrowing)
+  // The rate varies from 1-10% for non-stables and 2-15% for stables
   let lendingRate = baseRate + (utilizationRate * 0.09); // 1-10%
   if (asset === 'USDT' || asset === 'USDC') {
     lendingRate = baseRate + (utilizationRate * 0.13); // 2-15%
   }
   
-  // Para tomada de empréstimo (borrowing)
-  // A taxa é tipicamente mais alta que a de empréstimo
-  const borrowingRate = lendingRate * 1.3; // 30% maior que a taxa de empréstimo
+  // For borrowing
+  // The rate is typically higher than the lending rate
+  const borrowingRate = lendingRate * 1.3; // 30% higher than the lending rate
   
   return {
-    lendingApy: lendingRate * 100, // Converter para percentual
-    borrowingApr: borrowingRate * 100 // Converter para percentual
+    lendingApy: lendingRate * 100, // Convert to percentage
+    borrowingApr: borrowingRate * 100 // Convert to percentage
   };
 };
 
@@ -161,7 +160,7 @@ export const simulateLiquidation = (
     };
   }
   
-  // Calcular quanto colateral precisa ser liquidado para restaurar a saúde
+  // Calculate how much collateral is needed to restore health
   const borrowAssetPrice = prices.find(p => p.symbol === borrowingPosition.asset);
   const collateralAssetPrice = prices.find(p => p.symbol === borrowingPosition.collateral.asset);
   
@@ -177,10 +176,10 @@ export const simulateLiquidation = (
   const collateralValue = borrowingPosition.collateral.amount * collateralAssetPrice.price;
   const riskFactor = getAssetRiskFactor(borrowingPosition.collateral.asset);
   
-  // Calcular o valor de colateral necessário para um health factor seguro
+  // Calculate the collateral value needed for a healthy health factor
   const requiredCollateralValue = borrowValue / (riskFactor * LIQUIDATION_THRESHOLD / HEALTH_FACTOR_SAFE);
   
-  // Se precisamos de mais colateral do que temos, liquidar tudo
+  // If we need more collateral than we have, liquidate everything
   if (requiredCollateralValue > collateralValue) {
     return {
       shouldLiquidate: true,
@@ -189,7 +188,7 @@ export const simulateLiquidation = (
     };
   }
   
-  // Caso contrário, liquidar apenas o necessário
+  // Otherwise, liquidate only what is needed
   const liquidationValue = collateralValue - requiredCollateralValue;
   const liquidationAmount = liquidationValue / collateralAssetPrice.price;
   

@@ -25,6 +25,14 @@ export {
 } from './portfolioService';
 export * from './favoritesService';
 export * from './lendingService';
-export * from './ltvService';
+export { 
+  getAssetRiskFactor, 
+  calculateCollateralValue, 
+  calculateMaxBorrowAmount,
+  calculateCurrentLTV,
+  calculateHealthFactor,
+  isPositionAtRisk,
+  ASSET_RISK_FACTORS
+} from './ltvService';
 export * from './riskMitigationService';
 export * from '../insurance/p2pInsuranceService';

@@ -1,5 +1,6 @@
 
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
+import { formatStakingNumber } from "@/services/crypto/stakingYieldService";
 
 export function executeBorrowAction(
   params: Record<string, string>,
@@ -36,7 +37,7 @@ export function executeBorrowAction(
   }
   
   const borrowConfirmation = success
-    ? `✅ Ação concluída: Empréstimo\n- Ativo: ${params.amount} ${params.symbol}\n- Colateral: ${params.collateralAmount} ${params.collateralSymbol}\n- Hora: ${formattedTime}`
+    ? `✅ Ação concluída: Empréstimo\n- Ativo: ${formatStakingNumber(Number(params.amount))} ${params.symbol}\n- Colateral: ${formatStakingNumber(Number(params.collateralAmount))} ${params.collateralSymbol}\n- Hora: ${formattedTime}`
     : `❌ Ação falhou: ${errorMessage}`;
   
   setMessages(prev => [...prev, { role: "assistant", content: borrowConfirmation }]);
@@ -51,15 +52,15 @@ export function executeBorrowAction(
 export function executeRepayBorrowingAction(
   params: Record<string, string>,
   context: ActionExecutionContext,
-  repayBorrowing: (symbol: string, amount: number) => void
+  repayBorrowing: (id: string, amount: number) => void
 ): ActionExecutionResult {
   const { setMessages, formattedTime } = context;
   let success = true;
   let errorMessage = "";
   
   try {
-    if (params.symbol && params.amount) {
-      repayBorrowing(params.symbol, Number(params.amount));
+    if (params.id && params.amount) {
+      repayBorrowing(params.id, Number(params.amount));
     } else {
       success = false;
       errorMessage = "Parâmetros incompletos";
@@ -70,7 +71,7 @@ export function executeRepayBorrowingAction(
   }
   
   const repayConfirmation = success
-    ? `✅ Ação concluída: Pagamento\n- Ativo: ${params.amount} ${params.symbol}\n- Hora: ${formattedTime}`
+    ? `✅ Ação concluída: Pagamento\n- Quantia: ${formatStakingNumber(Number(params.amount))}\n- Hora: ${formattedTime}`
     : `❌ Ação falhou: ${errorMessage}`;
   
   setMessages(prev => [...prev, { role: "assistant", content: repayConfirmation }]);

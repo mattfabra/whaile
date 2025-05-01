@@ -1,5 +1,6 @@
 
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
+import { formatStakingNumber } from "@/services/crypto/stakingYieldService";
 
 export function executeLendAction(
   params: Record<string, string>,
@@ -24,7 +25,7 @@ export function executeLendAction(
   }
   
   const lendConfirmation = success
-    ? `✅ Ação concluída: Lending\n- Ativo: ${params.amount} ${params.symbol}\n- Hora: ${formattedTime}`
+    ? `✅ Ação concluída: Lending\n- Ativo: ${formatStakingNumber(Number(params.amount))} ${params.symbol}\n- Hora: ${formattedTime}`
     : `❌ Ação falhou: ${errorMessage}`;
   
   setMessages(prev => [...prev, { role: "assistant", content: lendConfirmation }]);
@@ -39,15 +40,15 @@ export function executeLendAction(
 export function executeWithdrawLendingAction(
   params: Record<string, string>,
   context: ActionExecutionContext,
-  withdrawLending: (symbol: string, amount: number) => void
+  withdrawLending: (id: string, amount: number) => void
 ): ActionExecutionResult {
   const { setMessages, formattedTime } = context;
   let success = true;
   let errorMessage = "";
   
   try {
-    if (params.symbol && params.amount) {
-      withdrawLending(params.symbol, Number(params.amount));
+    if (params.id && params.amount) {
+      withdrawLending(params.id, Number(params.amount));
     } else {
       success = false;
       errorMessage = "Parâmetros incompletos";
@@ -58,7 +59,7 @@ export function executeWithdrawLendingAction(
   }
   
   const withdrawLendingConfirmation = success
-    ? `✅ Ação concluída: Retirada de Lending\n- Ativo: ${params.amount} ${params.symbol}\n- Hora: ${formattedTime}`
+    ? `✅ Ação concluída: Retirada de Lending\n- Quantia: ${formatStakingNumber(Number(params.amount))}\n- Hora: ${formattedTime}`
     : `❌ Ação falhou: ${errorMessage}`;
   
   setMessages(prev => [...prev, { role: "assistant", content: withdrawLendingConfirmation }]);
