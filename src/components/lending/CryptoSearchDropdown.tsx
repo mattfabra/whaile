@@ -1,7 +1,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { getEstimatedApy, getEstimatedApr } from "@/services/crypto/lendingService";
+import { getEstimatedApy, getEstimatedApr } from "@/services/crypto/lending";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { formatStakingNumber } from "@/services/crypto/stakingYieldService";

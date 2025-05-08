@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { LendingPosition, BorrowingPosition } from "@/types/wallet";
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Info, ArrowDownCircle } from 'lucide-react';
+import { ArrowDownCircle } from 'lucide-react';
+import { formatStakingNumber } from "@/services/crypto/stakingYieldService";
 
 interface LendingPositionCardProps {
   position: LendingPosition;

@@ -32,11 +32,6 @@ export function LendingMarkets() {
         placeholder="Buscar cripto para emprestar ou tomar..."
       />
       
-      <FeaturedCryptoCards
-        onLend={dialogController.openLendingDialog}
-        onBorrow={dialogController.openBorrowingDialog}
-      />
-      
       <ActiveLendingPositions
         positions={lendingPositions}
         onWithdraw={handleWithdraw}
@@ -46,6 +41,13 @@ export function LendingMarkets() {
         positions={borrowingPositions}
         onRepay={handleRepay}
       />
+      
+      {lendingPositions.length === 0 && borrowingPositions.length === 0 && (
+        <FeaturedCryptoCards
+          onLend={dialogController.openLendingDialog}
+          onBorrow={dialogController.openBorrowingDialog}
+        />
+      )}
       
       {dialogController.dialogElements}
     </div>

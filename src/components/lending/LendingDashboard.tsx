@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -6,7 +7,6 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { getLoanToValue } from "@/services/crypto/ltvService";
 import { getLTVRiskLevel } from "@/services/crypto/riskMitigationService";
 import { RiskMitigationRules } from "./RiskMitigationRules";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from "@/hooks/use-toast";
 import { MobileLendingPositionCard, MobileBorrowingPositionCard } from "./MobileLendingPositionCard";
 import { LoanToValueIndicator } from "./LoanToValueIndicator";
@@ -14,12 +14,13 @@ import { EmptyStateCard } from "./EmptyStateCard";
 import { PositionsHeader } from "./PositionsHeader";
 import { LendingForm } from "./forms/LendingForm";
 import { BorrowingForm } from "./forms/BorrowingForm";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 
 export function LendingDashboard() {
   const { lendingPositions, borrowingPositions, assets, withdrawLending, repayBorrowing, createLendingPosition, createBorrowingPosition } = useWallet();
   const { prices } = useCryptoPrices();
   const { toast } = useToast();
-  const isMobile = useIsMobile();
   
   const [isLendOpen, setIsLendOpen] = useState(false);
   const [isBorrowOpen, setIsBorrowOpen] = useState(false);
@@ -110,6 +111,14 @@ export function LendingDashboard() {
         <TabsContent value="lending" className="pt-3">
           {lendingPositions.length === 0 ? (
             <Drawer open={isLendOpen} onOpenChange={setIsLendOpen}>
+              <Button 
+                onClick={() => setIsLendOpen(true)} 
+                className="w-full mb-4"
+                variant="outline"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Emprestar Tokens
+              </Button>
               <EmptyStateCard mode="lending" />
               <DrawerContent>
                 <DrawerHeader>
@@ -127,7 +136,17 @@ export function LendingDashboard() {
           ) : (
             <div className="space-y-3">
               <Drawer open={isLendOpen} onOpenChange={setIsLendOpen}>
-                <PositionsHeader mode="lending" count={lendingPositions.length} />
+                <div className="flex items-center justify-between">
+                  <PositionsHeader mode="lending" count={lendingPositions.length} />
+                  <Button 
+                    onClick={() => setIsLendOpen(true)} 
+                    size="sm"
+                    variant="outline"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Novo Empréstimo
+                  </Button>
+                </div>
                 <DrawerContent>
                   <DrawerHeader>
                     <DrawerTitle>Emprestar Tokens</DrawerTitle>
@@ -160,6 +179,14 @@ export function LendingDashboard() {
           
           {borrowingPositions.length === 0 ? (
             <Drawer open={isBorrowOpen} onOpenChange={setIsBorrowOpen}>
+              <Button 
+                onClick={() => setIsBorrowOpen(true)} 
+                className="w-full mb-4"
+                variant="outline"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Tomar Empréstimo
+              </Button>
               <EmptyStateCard mode="borrowing" />
               <DrawerContent>
                 <DrawerHeader>
@@ -177,7 +204,17 @@ export function LendingDashboard() {
           ) : (
             <div className="space-y-3">
               <Drawer open={isBorrowOpen} onOpenChange={setIsBorrowOpen}>
-                <PositionsHeader mode="borrowing" count={borrowingPositions.length} />
+                <div className="flex items-center justify-between">
+                  <PositionsHeader mode="borrowing" count={borrowingPositions.length} />
+                  <Button 
+                    onClick={() => setIsBorrowOpen(true)} 
+                    size="sm"
+                    variant="outline"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Novo Empréstimo
+                  </Button>
+                </div>
                 <DrawerContent>
                   <DrawerHeader>
                     <DrawerTitle>Tomar Empréstimo</DrawerTitle>
