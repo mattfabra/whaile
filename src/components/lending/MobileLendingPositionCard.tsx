@@ -22,7 +22,7 @@ export const MobileLendingPositionCard: React.FC<LendingPositionCardProps> = ({ 
   const startDate = new Date(position.startDate);
   
   return (
-    <Card className="mobile-card overflow-hidden mb-3">
+    <Card className="mobile-card overflow-hidden mb-3 border-l-4 border-l-green-500 animate-fade-in">
       <CardContent className="p-3">
         <div className="flex justify-between items-center mb-2">
           <div className="flex items-center gap-2">
@@ -61,7 +61,7 @@ export const MobileLendingPositionCard: React.FC<LendingPositionCardProps> = ({ 
           size="sm" 
           className="w-full text-xs"
         >
-          Resgatar Fundos
+          Encerrar Posição
         </Button>
       </CardContent>
     </Card>
@@ -72,7 +72,7 @@ export const MobileBorrowingPositionCard: React.FC<BorrowingPositionCardProps> =
   const startDate = new Date(position.startDate);
   
   return (
-    <Card className="mobile-card overflow-hidden mb-3 border-orange-500/20">
+    <Card className="mobile-card overflow-hidden mb-3 border-l-4 border-l-amber-500 animate-fade-in">
       <CardContent className="p-3">
         <div className="flex justify-between items-center mb-2">
           <div className="flex items-center gap-2">

@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useWallet } from "@/contexts/WalletContext";
 import { useToast } from "@/hooks/use-toast";
@@ -16,6 +16,19 @@ export function LendingTab() {
   
   const [isLendOpen, setIsLendOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState("");
+  const [newPositionId, setNewPositionId] = useState<string | null>(null);
+  
+  // Ordenar posições com as mais recentes primeiro
+  const orderedPositions = [...lendingPositions].sort((a, b) => 
+    new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
+  );
+  
+  // Efeito para destacar nova posição
+  useEffect(() => {
+    if (newPositionId) {
+      setTimeout(() => setNewPositionId(null), 3000);
+    }
+  }, [newPositionId]);
   
   const handleWithdraw = (id: string) => {
     const position = lendingPositions.find(pos => pos.id === id);
@@ -29,8 +42,10 @@ export function LendingTab() {
   };
 
   const handleSubmitLendingPosition = (asset: string, amount: number, apy: number) => {
+    const id = Date.now().toString();
     createLendingPosition(asset, amount, apy);
     setIsLendOpen(false);
+    setNewPositionId(id);
     
     toast({
       title: "Posição Criada",
@@ -40,7 +55,7 @@ export function LendingTab() {
   
   return (
     <>
-      {lendingPositions.length === 0 ? (
+      {orderedPositions.length === 0 ? (
         <Drawer open={isLendOpen} onOpenChange={setIsLendOpen}>
           <Button 
             onClick={() => setIsLendOpen(true)} 
@@ -68,7 +83,7 @@ export function LendingTab() {
         <div className="space-y-3">
           <Drawer open={isLendOpen} onOpenChange={setIsLendOpen}>
             <div className="flex items-center justify-between">
-              <PositionsHeader mode="lending" count={lendingPositions.length} />
+              <PositionsHeader mode="lending" count={orderedPositions.length} />
               <Button 
                 onClick={() => setIsLendOpen(true)} 
                 size="sm"
@@ -93,12 +108,18 @@ export function LendingTab() {
           </Drawer>
           
           <div className="space-y-2">
-            {lendingPositions.map(position => (
-              <MobileLendingPositionCard 
-                key={position.id} 
-                position={position} 
-                onWithdraw={handleWithdraw} 
-              />
+            {orderedPositions.map(position => (
+              <div 
+                id={`position-${position.id}`}
+                key={position.id}
+                className={`transition-all duration-300 rounded-lg ${newPositionId === position.id ? 'bg-muted/50 shadow-md' : ''}`}
+              >
+                <MobileLendingPositionCard 
+                  key={position.id} 
+                  position={position} 
+                  onWithdraw={handleWithdraw} 
+                />
+              </div>
             ))}
           </div>
         </div>

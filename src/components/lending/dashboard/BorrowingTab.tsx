@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -21,14 +21,27 @@ export function BorrowingTab() {
   
   const [isBorrowOpen, setIsBorrowOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState("");
+  const [newPositionId, setNewPositionId] = useState<string | null>(null);
   
-  const userLTV = getLoanToValue(borrowingPositions, prices);
+  // Ordenar posições com as mais recentes primeiro
+  const orderedPositions = [...borrowingPositions].sort((a, b) => 
+    new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
+  );
+  
+  const userLTV = getLoanToValue(orderedPositions, prices);
   
   const riskLevelMap = (level: 'high' | 'medium' | 'safe'): 'high' | 'medium' | 'low' => {
     if (level === 'safe') return 'low';
     return level;
   };
   const riskLevel = riskLevelMap(getLTVRiskLevel(userLTV));
+  
+  // Efeito para destacar nova posição
+  useEffect(() => {
+    if (newPositionId) {
+      setTimeout(() => setNewPositionId(null), 3000);
+    }
+  }, [newPositionId]);
   
   const handleRepay = (id: string) => {
     const position = borrowingPositions.find(pos => pos.id === id);
@@ -48,6 +61,7 @@ export function BorrowingTab() {
     collateralAsset: string, 
     collateralAmount: number
   ) => {
+    const id = Date.now().toString();
     createBorrowingPosition(
       asset, 
       amount, 
@@ -57,6 +71,7 @@ export function BorrowingTab() {
     );
     
     setIsBorrowOpen(false);
+    setNewPositionId(id);
     
     toast({
       title: "Empréstimo Realizado",
@@ -68,7 +83,7 @@ export function BorrowingTab() {
     <>
       <LoanToValueIndicator userLTV={userLTV} riskLevel={riskLevel} />
       
-      {borrowingPositions.length === 0 ? (
+      {orderedPositions.length === 0 ? (
         <Drawer open={isBorrowOpen} onOpenChange={setIsBorrowOpen}>
           <Button 
             onClick={() => setIsBorrowOpen(true)} 
@@ -96,7 +111,7 @@ export function BorrowingTab() {
         <div className="space-y-3">
           <Drawer open={isBorrowOpen} onOpenChange={setIsBorrowOpen}>
             <div className="flex items-center justify-between">
-              <PositionsHeader mode="borrowing" count={borrowingPositions.length} />
+              <PositionsHeader mode="borrowing" count={orderedPositions.length} />
               <Button 
                 onClick={() => setIsBorrowOpen(true)} 
                 size="sm"
@@ -121,12 +136,17 @@ export function BorrowingTab() {
           </Drawer>
           
           <div className="space-y-2">
-            {borrowingPositions.map(position => (
-              <MobileBorrowingPositionCard 
+            {orderedPositions.map(position => (
+              <div 
+                id={`position-${position.id}`}
                 key={position.id} 
-                position={position} 
-                onRepay={handleRepay} 
-              />
+                className={`transition-all duration-300 rounded-lg ${newPositionId === position.id ? 'bg-muted/50 shadow-md' : ''}`}
+              >
+                <MobileBorrowingPositionCard 
+                  position={position} 
+                  onRepay={handleRepay} 
+                />
+              </div>
             ))}
           </div>
         </div>

@@ -4,10 +4,12 @@ import { LendingDialogController } from "./LendingDialogController";
 import { CryptoSearchDropdown } from "./CryptoSearchDropdown";
 import { FeaturedCryptoCards } from "./FeaturedCryptoCards";
 import { ActiveLendingPositions, ActiveBorrowingPositions } from "./ActivePositionsCards";
+import { useState, useEffect } from "react";
 
 export function LendingMarkets() {
   const { lendingPositions, borrowingPositions, withdrawLending, repayBorrowing } = useWallet();
   const dialogController = LendingDialogController();
+  const [recentPositionId, setRecentPositionId] = useState<string | null>(null);
   
   const handleWithdraw = (id: string) => {
     withdrawLending(id, lendingPositions.find(p => p.id === id)?.amount || 0);
@@ -25,6 +27,33 @@ export function LendingMarkets() {
     }
   };
   
+  // Auto-highlight newly created positions
+  useEffect(() => {
+    if (recentPositionId) {
+      // Encontrar o elemento pelo ID e adicionar classe de destaque
+      const element = document.getElementById(`position-${recentPositionId}`);
+      if (element) {
+        element.classList.add('bg-muted/50', 'border-primary');
+        element.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        
+        // Remover o destaque após alguns segundos
+        setTimeout(() => {
+          element.classList.remove('bg-muted/50', 'border-primary');
+          setRecentPositionId(null);
+        }, 3000);
+      }
+    }
+  }, [recentPositionId]);
+  
+  // Organizar posições com as mais recentes primeiro
+  const orderedLendingPositions = [...lendingPositions].sort((a, b) => 
+    new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
+  );
+  
+  const orderedBorrowingPositions = [...borrowingPositions].sort((a, b) => 
+    new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
+  );
+  
   return (
     <div className="space-y-4">
       <CryptoSearchDropdown
@@ -33,12 +62,12 @@ export function LendingMarkets() {
       />
       
       <ActiveLendingPositions
-        positions={lendingPositions}
+        positions={orderedLendingPositions}
         onWithdraw={handleWithdraw}
       />
       
       <ActiveBorrowingPositions
-        positions={borrowingPositions}
+        positions={orderedBorrowingPositions}
         onRepay={handleRepay}
       />
       
