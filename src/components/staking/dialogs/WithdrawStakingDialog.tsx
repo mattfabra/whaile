@@ -112,7 +112,7 @@ export function WithdrawStakingDialog({
               Disponível
             </Label>
             <div className="col-span-3 text-muted-foreground">
-              {formatStakingNumber(stakingData.maxWithdrawAmount)} {position.symbol}
+              {formatStakingNumber(stakingData.maxWithdrawAmount)} {position.asset}
             </div>
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
@@ -120,7 +120,7 @@ export function WithdrawStakingDialog({
               Recompensas
             </Label>
             <div className="col-span-3 text-muted-foreground">
-              {formatStakingNumber(position.earned)} {position.symbol}
+              {formatStakingNumber(position.rewards)} {position.asset}
             </div>
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
@@ -128,7 +128,7 @@ export function WithdrawStakingDialog({
               Total
             </Label>
             <div className="col-span-3 text-muted-foreground">
-              {formatStakingNumber(Number(withdrawAmount) + position.earned)} {position.symbol}
+              {formatStakingNumber(Number(withdrawAmount) + position.rewards)} {position.asset}
             </div>
           </div>
         </div>
