@@ -1,11 +1,18 @@
 
-import { useState } from "react";
+import { useState, ReactNode } from "react";
 import { LendingDialog } from "./LendingDialog";
 import { BorrowingDialog } from "./BorrowingDialog";
 
 type DialogType = "lend" | "borrow" | null;
 
-export function LendingDialogController() {
+export interface LendingDialogControllerReturn {
+  openLendingDialog: (asset: string) => void;
+  openBorrowingDialog: (asset: string) => void;
+  closeDialog: () => void;
+  dialogElements: ReactNode;
+}
+
+export function LendingDialogController(): LendingDialogControllerReturn {
   const [dialogType, setDialogType] = useState<DialogType>(null);
   const [selectedAsset, setSelectedAsset] = useState<string>("");
   

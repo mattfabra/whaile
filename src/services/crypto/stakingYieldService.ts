@@ -56,32 +56,17 @@ export const calculateStakingRewards = (
  * @param amount Number to format
  * @returns Formatted string with dot as thousands separator and comma as decimal separator
  */
-export const formatStakingNumber = (amount: number): string => {
-  if (amount === 0) return "0";
-  
-  // Convert to fixed format with at most 2 decimal places
-  let numStr = amount.toFixed(2);
-  
-  // Split the number into integer and decimal parts
-  const parts = numStr.split('.');
-  
-  // Add thousands separator (dot) to the integer part
-  let integerPart = parts[0];
-  const integerWithSeparators = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  
-  // Combine with decimal part if it exists and is not just zeros
-  if (parts.length > 1) {
-    // Remove trailing zeros
-    let decimalPart = parts[1].replace(/0+$/, '');
-    
-    // Only add decimal part if it's not empty
-    if (decimalPart.length > 0) {
-      return `${integerWithSeparators},${decimalPart}`;
-    }
+export function formatStakingNumber(value: number): string {
+  // Format the number with up to 2 decimal places, use point as decimal separator
+  // and no thousands separator
+  if (value >= 1000) {
+    return value.toFixed(2);
+  } else if (value >= 1) {
+    return value.toFixed(2);
+  } else {
+    return value.toFixed(2);
   }
-  
-  return integerWithSeparators;
-};
+}
 
 /**
  * Calculate projected earnings for a staking position over a specific time period
