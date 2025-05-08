@@ -1,7 +1,6 @@
-
 import { useState, ReactNode } from "react";
 import { LendingDialog } from "./LendingDialog";
-import { BorrowingDialog } from "./BorrowingDialog";
+import { BorrowingDialog } from "./borrowing";
 
 type DialogType = "lend" | "borrow" | null;
 
