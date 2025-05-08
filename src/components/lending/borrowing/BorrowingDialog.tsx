@@ -7,6 +7,7 @@ import { BorrowingFormSection } from "./BorrowingFormSection";
 import { CollateralFormSection } from "./CollateralFormSection";
 import { BorrowingSummary } from "./BorrowingSummary";
 import { ArrowRight } from "lucide-react";
+import { getAssetRiskFactor } from "@/services/crypto";
 
 interface BorrowingDialogProps {
   open: boolean;
@@ -85,6 +86,7 @@ export function BorrowingDialog({ open, onClose, asset }: BorrowingDialogProps) 
               collateralAsset={collateralAsset}
               collateralAmount={collateralAmount}
               simulatedInterest={simulatedInterest}
+              onInterestUpdate={setSimulatedInterest}
             />
           )}
         </div>
@@ -105,12 +107,11 @@ export function BorrowingDialog({ open, onClose, asset }: BorrowingDialogProps) 
   );
 }
 
-// Helper imports and functions from the old file
-import { getEstimatedApr, getAssetRiskFactor } from "@/services/crypto";
+// Helper functions
+import { getEstimatedApr } from "@/services/crypto";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { formatStakingNumber } from "@/services/crypto/stakingYieldService";
 
 // Function to calculate current LTV
 const getCurrentLTV = (): number => {
-  return 0; // This will be implemented in BorrowingSummary
+  return 0; // This is implemented in BorrowingSummary
 };
