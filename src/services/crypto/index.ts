@@ -17,14 +17,10 @@ export {
   calculatePortfolioValue, 
   calculateAssetDistribution,
   saveStakingPositions,
-  loadStakingPositions,
-  saveLendingPositions,
-  loadLendingPositions,
-  saveBorrowingPositions,
-  loadBorrowingPositions
+  loadStakingPositions
 } from './portfolioService';
 export * from './favoritesService';
-export * from './lendingService';
+export * from './lending';  // Updated to point to the new directory structure
 export { 
   getAssetRiskFactor, 
   calculateCollateralValue, 
