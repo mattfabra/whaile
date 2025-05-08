@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -28,7 +27,12 @@ export function LendingDashboard() {
   const [activeTab, setActiveTab] = useState("lending");
   
   const userLTV = getLoanToValue(borrowingPositions, prices);
-  const riskLevel = getLTVRiskLevel(userLTV);
+  
+  const riskLevelMap = (level: 'high' | 'medium' | 'safe'): 'high' | 'medium' | 'low' => {
+    if (level === 'safe') return 'low';
+    return level;
+  };
+  const riskLevel = riskLevelMap(getLTVRiskLevel(userLTV));
   
   const handleWithdraw = (id: string) => {
     const position = lendingPositions.find(pos => pos.id === id);

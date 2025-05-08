@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -149,7 +150,7 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
                         <div>
                           <h3 className="font-medium">{position.asset}</h3>
                           <div className="text-xs text-muted-foreground">
-                            ${formatStakingNumber(calculateUsdValue(position.asset, position.amount), 2)} USD
+                            ${formatStakingNumber(calculateUsdValue(position.asset, position.amount))} USD
                           </div>
                         </div>
                       </div>

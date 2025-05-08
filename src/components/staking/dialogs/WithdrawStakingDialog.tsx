@@ -1,3 +1,4 @@
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,30 +17,42 @@ import { useToast } from "@/hooks/use-toast";
 import { formatStakingNumber } from "@/services/crypto/stakingYieldService";
 import { useStaking } from "@/contexts/StakingContext";
 import { useEffect, useState } from "react";
+import { StakingPosition } from "@/types/wallet";
 
 interface WithdrawStakingDialogProps {
-  position: any;
-  stakingData: any;
+  position: StakingPosition | null;
   onWithdraw: (amount: number) => void;
+  onCancel?: () => void;
 }
 
 export function WithdrawStakingDialog({
   position,
-  stakingData,
   onWithdraw,
+  onCancel,
 }: WithdrawStakingDialogProps) {
   const { toast } = useToast();
   const [withdrawAmount, setWithdrawAmount] = useState<string>("");
   const { isLoading, withdraw } = useStaking();
+  const [stakingData, setStakingData] = useState({
+    maxWithdrawAmount: 0
+  });
 
+  // Set up default values when position changes
   useEffect(() => {
-    setWithdrawAmount(stakingData.maxWithdrawAmount.toString());
-  }, [stakingData.maxWithdrawAmount]);
+    if (position) {
+      const maxAmount = position.amount || 0;
+      setStakingData({ maxWithdrawAmount: maxAmount });
+      setWithdrawAmount(maxAmount.toString());
+    }
+  }, [position]);
 
   const handleWithdraw = async () => {
     try {
       if (withdrawAmount && parseFloat(withdrawAmount) > 0) {
         await withdraw(parseFloat(withdrawAmount));
+        if (onWithdraw) {
+          onWithdraw(parseFloat(withdrawAmount));
+        }
         toast({
           title: "Retirada efetuada com sucesso!",
           description: "Seus tokens foram retirados da staking.",
@@ -59,6 +72,12 @@ export function WithdrawStakingDialog({
       });
     }
   };
+
+  const handleCancel = () => {
+    if (onCancel) onCancel();
+  };
+
+  if (!position) return null;
 
   return (
     <AlertDialog>
@@ -114,7 +133,7 @@ export function WithdrawStakingDialog({
           </div>
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel onClick={handleCancel}>Cancelar</AlertDialogCancel>
           <AlertDialogAction onClick={handleWithdraw} disabled={isLoading}>
             {isLoading ? "Retirando..." : "Confirmar"}
           </AlertDialogAction>
