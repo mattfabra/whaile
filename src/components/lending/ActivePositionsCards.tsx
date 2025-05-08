@@ -108,7 +108,7 @@ export function ActiveBorrowingPositions({ positions, onRepay }: ActiveBorrowing
               <div className="flex justify-between items-center text-sm">
                 <span className="text-muted-foreground">Colateral</span>
                 <span className="font-medium">
-                  {formatStakingNumber(position.collateralAmount)} {position.collateralSymbol}
+                  {formatStakingNumber(position.collateral.amount)} {position.collateral.asset}
                 </span>
               </div>
             </div>
