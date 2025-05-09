@@ -1,20 +1,16 @@
 
-import React, { useState, useEffect, useRef } from "react";
-import { Input } from "@/components/ui/input";
-import { SearchIcon } from "lucide-react";
+import React, { useState, useRef } from "react";
+import { CryptoDropdown } from "../trading/quick-trade/CryptoDropdown";
 import { CryptoCard } from "./CryptoCard";
 import { useInsurance } from "@/hooks/useInsurance";
 import { TOKEN_LENDING_RATES, getTokenAPY } from "@/services/crypto/lending/lendingService";
 import { LendingActionDialog } from "./LendingActionDialog";
 
 export function LendingTabContent() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filteredTokens, setFilteredTokens] = useState<string[]>([]);
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [showActionDialog, setShowActionDialog] = useState(false);
-  const [showDropdown, setShowDropdown] = useState(false);
   const { lendingPositions } = useInsurance();
-  const searchInputRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   
   // Default tokens to show
   const defaultTokens = ["BTC", "ETH", "USDT", "SOL"];
@@ -25,81 +21,21 @@ export function LendingTabContent() {
   // Get tokens with active positions
   const activeTokens = lendingPositions.map(position => position.asset);
   
-  // Handle search input change
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchTerm(e.target.value);
-    
-    if (!e.target.value) {
-      setFilteredTokens([]);
-    } else {
-      const filtered = allTokens.filter(token => 
-        token.toLowerCase().includes(e.target.value.toLowerCase())
-      );
-      setFilteredTokens(filtered);
-    }
-  };
-  
-  // Handle token selection
+  // Handle token selection from dropdown
   const handleSelectToken = (token: string) => {
     setSelectedToken(token);
     setShowActionDialog(true);
-    setShowDropdown(false);
-    setSearchTerm("");
   };
-  
-  // Handle click outside to close dropdown
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (searchInputRef.current && !searchInputRef.current.contains(event.target as Node)) {
-        setShowDropdown(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
   
   return (
     <div className="space-y-4">
-      {/* Search Bar */}
-      <div className="relative" ref={searchInputRef}>
-        <SearchIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Buscar token..."
-          className="pl-9"
-          value={searchTerm}
-          onChange={handleSearch}
-          onFocus={() => setShowDropdown(true)}
+      {/* CryptoDropdown */}
+      <div className="w-full">
+        <CryptoDropdown
+          value={selectedToken || ""}
+          onChange={handleSelectToken}
+          placeholder="Buscar token para emprestar"
         />
-        
-        {/* Search Dropdown */}
-        {showDropdown && (
-          <div className="absolute z-10 mt-1 w-full bg-background border rounded-md shadow-lg max-h-60 overflow-auto">
-            {filteredTokens.length > 0 ? (
-              filteredTokens.map((token) => (
-                <div 
-                  key={token}
-                  className="flex items-center justify-between p-2 hover:bg-accent cursor-pointer"
-                  onClick={() => handleSelectToken(token)}
-                >
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center text-xs font-semibold mr-2">
-                      {token.substring(0, 2)}
-                    </div>
-                    <span>{token}</span>
-                  </div>
-                  <span className="text-sm text-muted-foreground">{getTokenAPY(token)}% APY</span>
-                </div>
-              ))
-            ) : (
-              searchTerm ? (
-                <div className="p-2 text-center text-muted-foreground">Nenhum token encontrado</div>
-              ) : (
-                <div className="p-2 text-center text-muted-foreground">Digite para buscar tokens</div>
-              )
-            )}
-          </div>
-        )}
       </div>
       
       {/* Active Positions */}

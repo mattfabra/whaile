@@ -24,7 +24,7 @@ export function LendingCard({ isInDialog = false }: { isInDialog?: boolean }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <div className="p-4 space-y-4 cursor-pointer">
+        <div className="p-4 space-y-4 cursor-pointer hover:bg-accent/20 rounded-lg transition-colors">
           <div className="flex items-center justify-center mb-2">
             <Wallet className="h-12 w-12 text-primary" />
           </div>
