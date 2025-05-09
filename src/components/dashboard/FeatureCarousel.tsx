@@ -17,7 +17,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
 import { BuyCrypto } from "@/components/trading/BuyCrypto";
-import { LendingCard } from "@/components/lending/LendingCard";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Link, useNavigate } from "react-router-dom";
 import { StakingCard } from "@/components/staking/StakingCard";
@@ -58,7 +57,7 @@ export const FeatureCarousel = () => {
       id: "lending", 
       title: "Empréstimos e Financiamentos 💸", 
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
-      component: <LendingCard /> 
+      redirectPath: "/lending" 
     },
     { 
       id: "insurance", 
