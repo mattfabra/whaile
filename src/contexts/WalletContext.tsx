@@ -12,7 +12,7 @@ const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const portfolioState = usePortfolioState();
-  const { assetOps, stakingOps, lendingOps, borrowingOps } = useWalletOperations(
+  const { assetOps, stakingOps } = useWalletOperations(
     [], // Initial assets
     0, // Initial balance
     portfolioState.stakingPositions // Pass existing staking positions to operations
@@ -47,11 +47,11 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     buyAsset: assetOps.buyAsset,
     sellAsset: assetOps.sellAsset,
     createStakingPosition: stakingOps.createStakingPosition,
-    createLendingPosition: lendingOps.createLendingPosition,
-    createBorrowingPosition: borrowingOps.createBorrowingPosition,
+    createLendingPosition: () => Promise.resolve(false),
+    createBorrowingPosition: () => Promise.resolve(false),
     withdrawStaking: stakingOps.withdrawStaking,
-    withdrawLending: lendingOps.withdrawLending,
-    repayBorrowing: borrowingOps.repayBorrowing,
+    withdrawLending: () => Promise.resolve(false),
+    repayBorrowing: () => Promise.resolve(false),
     addAsset: (symbol: string, amount: number, value: number) => {
       const existingAssetIndex = assetOps.assets.findIndex(a => a.symbol === symbol);
       

@@ -14,6 +14,7 @@ import InsuranceDashboard from "../../pages/InsuranceDashboard";
 import FullCoveragePack from "../../pages/FullCoveragePack";
 import Staking from "../../pages/Staking";
 import P2PInsuranceDashboardPage from "../../pages/P2PInsuranceDashboard";
+import LendingPage from "../../pages/LendingPage";
 
 export const AppRoutes = () => {
   return (
@@ -32,6 +33,7 @@ export const AppRoutes = () => {
       <Route path="/eco" element={<EcoPage />} />
       <Route path="/rewards" element={<RewardsCenter />} />
       <Route path="/staking" element={<Staking />} />
+      <Route path="/lending" element={<LendingPage />} />
       
       <Route path="/index" element={<Navigate to="/" replace />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
