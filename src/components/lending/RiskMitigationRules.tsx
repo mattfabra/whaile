@@ -23,7 +23,7 @@ export function RiskMitigationRules() {
             <p className="font-medium mb-1">Regras de Mitigação de Risco</p>
             <ul className="list-disc pl-4 space-y-1">
               <li>Máximo LTV: 80% para maior segurança</li>
-              <li>Liqidação: Começando em 85% LTV</li>
+              <li>Liquidação: Começando em 85% LTV</li>
               <li>Colateral diversificado: Reduz o risco de liquidação</li>
             </ul>
           </div>

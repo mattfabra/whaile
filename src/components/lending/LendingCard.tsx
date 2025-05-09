@@ -1,7 +1,11 @@
 
 import { Button } from "@/components/ui/button";
-import { Link } from "react-router-dom";
 import { Wallet } from "lucide-react";
+import { 
+  Dialog, 
+  DialogTrigger 
+} from "@/components/ui/dialog";
+import { LendingDialog } from "./LendingDialog";
 
 export function LendingCard({ isInDialog = false }: { isInDialog?: boolean }) {
   return (
@@ -15,11 +19,14 @@ export function LendingCard({ isInDialog = false }: { isInDialog?: boolean }) {
           Empreste seus ativos ou obtenha empréstimos usando colateral.
         </p>
         
-        <Button asChild className="w-full">
-          <Link to="/lending">
-            Explorar Empréstimos
-          </Link>
-        </Button>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button className="w-full">
+              Explorar Empréstimos
+            </Button>
+          </DialogTrigger>
+          <LendingDialog />
+        </Dialog>
       </div>
     </div>
   );

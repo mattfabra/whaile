@@ -1,63 +1,271 @@
 
-import { LendingPosition, BorrowingPosition } from '@/types/wallet';
+import { v4 as uuidv4 } from 'uuid';
+import { LendingPosition, BorrowingPosition } from "@/types/wallet";
 
-export const getLendingRates = () => {
-  return {
-    lending: {
-      BTC: 3.5,
-      ETH: 4.2,
-      USDC: 8.1,
-      DAI: 8.4,
-      SOL: 5.7,
-      AVAX: 6.9
-    },
-    borrowing: {
-      BTC: 5.5,
-      ETH: 6.2,
-      USDC: 10.1,
-      DAI: 10.4,
-      SOL: 7.7,
-      AVAX: 8.9
+// Local storage keys
+const LENDING_POSITIONS_KEY = "whAiLe_lending_positions";
+const BORROWING_POSITIONS_KEY = "whAiLe_borrowing_positions";
+
+// APY/APR data for various tokens (in percentage)
+export const TOKEN_LENDING_RATES = {
+  BTC: { apy: 3.5, apr: 5.2 },
+  ETH: { apy: 4.2, apr: 6.1 },
+  USDT: { apy: 8.5, apr: 10.2 },
+  SOL: { apy: 5.8, apr: 7.5 },
+  BNB: { apy: 4.5, apr: 6.8 },
+  XRP: { apy: 3.8, apr: 5.9 },
+  ADA: { apy: 4.0, apr: 6.3 },
+  DOGE: { apy: 2.5, apr: 4.8 },
+  DOT: { apy: 7.2, apr: 9.5 },
+  MATIC: { apy: 6.5, apr: 8.7 },
+};
+
+// Default APY/APR for tokens not in the list
+const DEFAULT_RATE = { apy: 4.0, apr: 6.0 };
+
+// Save lending positions to local storage
+export const saveLendingPositions = (positions: LendingPosition[]): void => {
+  localStorage.setItem(LENDING_POSITIONS_KEY, JSON.stringify(positions));
+};
+
+// Load lending positions from local storage
+export const loadLendingPositions = (): LendingPosition[] => {
+  const positions = localStorage.getItem(LENDING_POSITIONS_KEY);
+  return positions ? JSON.parse(positions) : [];
+};
+
+// Save borrowing positions to local storage
+export const saveBorrowingPositions = (positions: BorrowingPosition[]): void => {
+  localStorage.setItem(BORROWING_POSITIONS_KEY, JSON.stringify(positions));
+};
+
+// Load borrowing positions from local storage
+export const loadBorrowingPositions = (): BorrowingPosition[] => {
+  const positions = localStorage.getItem(BORROWING_POSITIONS_KEY);
+  return positions ? JSON.parse(positions) : [];
+};
+
+// Get APY for a specific token
+export const getTokenAPY = (symbol: string): number => {
+  const tokenUpper = symbol.toUpperCase();
+  return TOKEN_LENDING_RATES[tokenUpper]?.apy || DEFAULT_RATE.apy;
+};
+
+// Get APR for a specific token
+export const getTokenAPR = (symbol: string): number => {
+  const tokenUpper = symbol.toUpperCase();
+  return TOKEN_LENDING_RATES[tokenUpper]?.apr || DEFAULT_RATE.apr;
+};
+
+// Calculate projected earnings after 1 year
+export const calculateProjectedEarnings = (
+  amount: number, 
+  apy: number, 
+  days: number = 365
+): number => {
+  // Convert APY to decimal and calculate daily rate
+  const apyDecimal = apy / 100;
+  const dailyRate = Math.pow(1 + apyDecimal, 1/365) - 1;
+  
+  // Compound daily for the specified number of days
+  const projectedAmount = amount * Math.pow(1 + dailyRate, days);
+  
+  // Return just the interest earned
+  return projectedAmount - amount;
+};
+
+// Calculate projected cost for borrowing
+export const calculateProjectedCost = (
+  amount: number, 
+  apr: number, 
+  days: number = 365
+): number => {
+  // Convert APR to decimal and calculate daily rate
+  const aprDecimal = apr / 100;
+  const dailyRate = aprDecimal / 365;
+  
+  // Compound daily for the specified number of days
+  const projectedCost = amount * (1 + dailyRate * days) - amount;
+  
+  return projectedCost;
+};
+
+// Create a new lending position
+export const createLendingPosition = (
+  asset: string, 
+  amount: number, 
+  apy: number
+): LendingPosition => {
+  const currentPositions = loadLendingPositions();
+  
+  const newPosition: LendingPosition = {
+    id: uuidv4(),
+    asset,
+    amount,
+    apy,
+    startDate: new Date().toISOString(),
+    interest: 0,
+  };
+  
+  const updatedPositions = [newPosition, ...currentPositions];
+  saveLendingPositions(updatedPositions);
+  
+  // Trigger portfolio update event
+  window.dispatchEvent(new CustomEvent('portfolio-updated', {
+    detail: { source: 'lending-position-created' }
+  }));
+  
+  return newPosition;
+};
+
+// Create a new borrowing position
+export const createBorrowingPosition = (
+  asset: string, 
+  amount: number, 
+  apr: number,
+  collateralAsset: string,
+  collateralAmount: number,
+  collateralValue: number
+): BorrowingPosition => {
+  const currentPositions = loadBorrowingPositions();
+  
+  const newPosition: BorrowingPosition = {
+    id: uuidv4(),
+    asset,
+    amount,
+    apr,
+    startDate: new Date().toISOString(),
+    interest: 0,
+    collateral: {
+      asset: collateralAsset,
+      amount: collateralAmount,
+      value: collateralValue
     }
+  };
+  
+  const updatedPositions = [newPosition, ...currentPositions];
+  saveBorrowingPositions(updatedPositions);
+  
+  // Trigger portfolio update event
+  window.dispatchEvent(new CustomEvent('portfolio-updated', {
+    detail: { source: 'borrowing-position-created' }
+  }));
+  
+  return newPosition;
+};
+
+// Withdraw from a lending position
+export const withdrawLendingPosition = (
+  id: string, 
+  amount: number
+): { success: boolean, newPosition?: LendingPosition, removedPosition?: boolean } => {
+  const positions = loadLendingPositions();
+  const positionIndex = positions.findIndex(p => p.id === id);
+  
+  if (positionIndex === -1) {
+    return { success: false };
+  }
+  
+  const position = positions[positionIndex];
+  
+  // Check if withdrawal amount is valid
+  if (amount > position.amount) {
+    return { success: false };
+  }
+  
+  let updatedPositions: LendingPosition[];
+  let removedPosition = false;
+  
+  // If withdrawing all, remove the position
+  if (amount === position.amount) {
+    updatedPositions = positions.filter(p => p.id !== id);
+    removedPosition = true;
+  } else {
+    // If partial withdrawal, update the position
+    const updatedPosition = {
+      ...position,
+      amount: position.amount - amount
+    };
+    
+    updatedPositions = [...positions];
+    updatedPositions[positionIndex] = updatedPosition;
+  }
+  
+  saveLendingPositions(updatedPositions);
+  
+  // Trigger portfolio update event
+  window.dispatchEvent(new CustomEvent('portfolio-updated', {
+    detail: { source: 'lending-position-updated' }
+  }));
+  
+  return { 
+    success: true, 
+    newPosition: removedPosition ? undefined : updatedPositions[positionIndex],
+    removedPosition
   };
 };
 
-export const saveLendingPositions = (positions: LendingPosition[]) => {
-  try {
-    localStorage.setItem('lending_positions', JSON.stringify(positions));
-  } catch (error) {
-    console.error('Error saving lending positions:', error);
+// Repay a borrowing position
+export const repayBorrowingPosition = (
+  id: string, 
+  amount: number
+): { success: boolean, newPosition?: BorrowingPosition, removedPosition?: boolean } => {
+  const positions = loadBorrowingPositions();
+  const positionIndex = positions.findIndex(p => p.id === id);
+  
+  if (positionIndex === -1) {
+    return { success: false };
   }
+  
+  const position = positions[positionIndex];
+  
+  // Check if repayment amount is valid
+  if (amount > position.amount) {
+    return { success: false };
+  }
+  
+  let updatedPositions: BorrowingPosition[];
+  let removedPosition = false;
+  
+  // If repaying all, remove the position
+  if (amount === position.amount) {
+    updatedPositions = positions.filter(p => p.id !== id);
+    removedPosition = true;
+  } else {
+    // If partial repayment, update the position
+    const updatedPosition = {
+      ...position,
+      amount: position.amount - amount
+    };
+    
+    updatedPositions = [...positions];
+    updatedPositions[positionIndex] = updatedPosition;
+  }
+  
+  saveBorrowingPositions(updatedPositions);
+  
+  // Trigger portfolio update event
+  window.dispatchEvent(new CustomEvent('portfolio-updated', {
+    detail: { source: 'borrowing-position-updated' }
+  }));
+  
+  return { 
+    success: true, 
+    newPosition: removedPosition ? undefined : updatedPositions[positionIndex],
+    removedPosition
+  };
 };
 
-export const loadLendingPositions = (): LendingPosition[] => {
-  try {
-    const storedPositions = localStorage.getItem('lending_positions');
-    if (storedPositions) {
-      return JSON.parse(storedPositions);
-    }
-  } catch (error) {
-    console.error('Error loading lending positions:', error);
-  }
-  return [];
-};
-
-export const saveBorrowingPositions = (positions: BorrowingPosition[]) => {
-  try {
-    localStorage.setItem('borrowing_positions', JSON.stringify(positions));
-  } catch (error) {
-    console.error('Error saving borrowing positions:', error);
-  }
-};
-
-export const loadBorrowingPositions = (): BorrowingPosition[] => {
-  try {
-    const storedPositions = localStorage.getItem('borrowing_positions');
-    if (storedPositions) {
-      return JSON.parse(storedPositions);
-    }
-  } catch (error) {
-    console.error('Error loading borrowing positions:', error);
-  }
-  return [];
+// Calculate total lending and borrowing amounts
+export const calculateLendingTotals = () => {
+  const lendingPositions = loadLendingPositions();
+  const borrowingPositions = loadBorrowingPositions();
+  
+  const totalLent = lendingPositions.reduce((total, pos) => total + pos.amount, 0);
+  const totalBorrowed = borrowingPositions.reduce((total, pos) => total + pos.amount, 0);
+  
+  return {
+    totalLent,
+    totalBorrowed
+  };
 };

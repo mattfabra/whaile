@@ -1,98 +1,298 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
-import { InsurancePool, InsuranceContribution, InsurancePolicy, InsuranceClaim } from '@/services/crypto/types';
-import { useP2PInsurance } from '@/services/insurance/p2pInsuranceService';
+import { LendingPosition, BorrowingPosition } from "@/types/wallet";
+import { useWallet } from '@/contexts/WalletContext';
+import {
+  loadLendingPositions,
+  loadBorrowingPositions,
+  createLendingPosition as createLendingPositionService,
+  createBorrowingPosition as createBorrowingPositionService,
+  withdrawLendingPosition,
+  repayBorrowingPosition,
+  calculateLendingTotals
+} from '@/services/crypto/lending/lendingService';
 
 export function useInsurance() {
-  const [contributions, setContributions] = useState<InsuranceContribution[]>([]);
-  const [policies, setPolicies] = useState<InsurancePolicy[]>([]);
-  const [claims, setClaims] = useState<InsuranceClaim[]>([]);
+  const [lendingPositions, setLendingPositions] = useState<LendingPosition[]>([]);
+  const [borrowingPositions, setBorrowingPositions] = useState<BorrowingPosition[]>([]);
   const [loading, setLoading] = useState(false);
-  const p2pInsurance = useP2PInsurance();
+  const [totals, setTotals] = useState({ totalLent: 0, totalBorrowed: 0 });
   const { toast } = useToast();
+  const wallet = useWallet();
 
-  const contributeToPool = async (poolId: string, amount: number, token: string) => {
+  // Load positions from localStorage
+  useEffect(() => {
+    const loadPositions = () => {
+      const lendingData = loadLendingPositions();
+      const borrowingData = loadBorrowingPositions();
+      setLendingPositions(lendingData);
+      setBorrowingPositions(borrowingData);
+      
+      const { totalLent, totalBorrowed } = calculateLendingTotals();
+      setTotals({ totalLent, totalBorrowed });
+    };
+    
+    loadPositions();
+    
+    // Listen for portfolio updates
+    const handlePortfolioUpdate = () => {
+      loadPositions();
+    };
+    
+    window.addEventListener('portfolio-updated', handlePortfolioUpdate);
+    
+    return () => {
+      window.removeEventListener('portfolio-updated', handlePortfolioUpdate);
+    };
+  }, []);
+
+  const createLendingPosition = async (asset: string, amount: number, apy: number) => {
     try {
       setLoading(true);
-      const contribution = await p2pInsurance.contributeToPool(poolId, amount, token);
-      setContributions(prev => [...prev, contribution]);
+      
+      // Check if user has enough balance
+      const userAsset = wallet.assets.find(a => a.symbol === asset);
+      if (!userAsset || userAsset.amount < amount) {
+        toast({
+          title: "Saldo insuficiente",
+          description: `Você não tem ${amount} ${asset} para emprestar.`,
+          variant: "destructive"
+        });
+        return false;
+      }
+      
+      // Create lending position
+      const newPosition = createLendingPositionService(asset, amount, apy);
+      
+      // Update user's wallet (reduce balance of the asset)
+      wallet.sellAsset(asset, amount, userAsset.value / userAsset.amount);
+      
+      setLendingPositions(prev => [newPosition, ...prev]);
+      
+      const { totalLent, totalBorrowed } = calculateLendingTotals();
+      setTotals({ totalLent, totalBorrowed });
+      
       toast({
-        title: "Contribuição realizada",
-        description: `Você contribuiu ${amount} ${token} para o pool de seguro`,
+        title: "Empréstimo realizado",
+        description: `Você emprestou ${amount} ${asset} com sucesso.`,
       });
-      setLoading(false);
-      return contribution;
+      
+      return true;
     } catch (error) {
+      console.error("Error creating lending position:", error);
       toast({
-        title: "Erro na contribuição",
-        description: "Não foi possível processar sua contribuição",
+        title: "Erro ao emprestar",
+        description: "Não foi possível processar seu empréstimo.",
         variant: "destructive",
       });
+      return false;
+    } finally {
       setLoading(false);
-      return null;
     }
   };
-
-  const createClaim = async (policyId: string, amount: number, reason: string, evidence: string) => {
+  
+  const createBorrowingPosition = async (
+    asset: string, 
+    amount: number, 
+    apr: number,
+    collateralAsset: string,
+    collateralAmount: number
+  ) => {
     try {
       setLoading(true);
-      const claim = await p2pInsurance.createClaim(policyId, amount, reason, evidence);
-      setClaims(prev => [...prev, claim]);
+      
+      // Check if user has enough collateral
+      const userAsset = wallet.assets.find(a => a.symbol === collateralAsset);
+      if (!userAsset || userAsset.amount < collateralAmount) {
+        toast({
+          title: "Colateral insuficiente",
+          description: `Você não tem ${collateralAmount} ${collateralAsset} para usar como colateral.`,
+          variant: "destructive"
+        });
+        return false;
+      }
+      
+      // Calculate collateral value
+      const collateralValue = userAsset.value / userAsset.amount * collateralAmount;
+      
+      // Create borrowing position
+      const newPosition = createBorrowingPositionService(
+        asset, 
+        amount, 
+        apr, 
+        collateralAsset, 
+        collateralAmount, 
+        collateralValue
+      );
+      
+      // Update user's wallet (reduce collateral and add borrowed asset)
+      wallet.sellAsset(collateralAsset, collateralAmount, userAsset.value / userAsset.amount);
+      wallet.addAsset(asset, amount, amount); // Simplified; in reality, we'd use market value
+      
+      setBorrowingPositions(prev => [newPosition, ...prev]);
+      
+      const { totalLent, totalBorrowed } = calculateLendingTotals();
+      setTotals({ totalLent, totalBorrowed });
+      
       toast({
-        title: "Sinistro criado",
-        description: "Seu sinistro foi enviado para análise",
+        title: "Empréstimo tomado",
+        description: `Você tomou emprestado ${amount} ${asset} usando ${collateralAmount} ${collateralAsset} como colateral.`,
       });
-      setLoading(false);
-      return claim;
+      
+      return true;
     } catch (error) {
+      console.error("Error creating borrowing position:", error);
       toast({
-        title: "Erro ao criar sinistro",
-        description: "Não foi possível registrar seu sinistro",
+        title: "Erro ao tomar empréstimo",
+        description: "Não foi possível processar seu pedido de empréstimo.",
         variant: "destructive",
       });
+      return false;
+    } finally {
       setLoading(false);
-      return null;
     }
   };
-
-  const claimRewards = async (contributionId: string) => {
+  
+  const withdrawLending = async (id: string, amount: number) => {
     try {
       setLoading(true);
-      const rewards = await p2pInsurance.claimRewards(contributionId);
       
-      // Update the contribution with zero rewards
-      setContributions(prev => prev.map(contrib =>
-        contrib.id === contributionId
-          ? { ...contrib, rewards: 0 }
-          : contrib
-      ));
+      const result = withdrawLendingPosition(id, amount);
       
-      toast({
-        title: "Recompensas reclamadas",
-        description: `Você recebeu ${rewards.toFixed(4)} tokens em recompensas`,
-      });
+      if (!result.success) {
+        toast({
+          title: "Erro ao retirar",
+          description: "Não foi possível processar sua retirada.",
+          variant: "destructive"
+        });
+        return false;
+      }
       
-      setLoading(false);
-      return rewards;
+      // Find the position to get the asset symbol
+      const position = lendingPositions.find(p => p.id === id);
+      
+      if (position) {
+        // Add the withdrawn amount back to the user's wallet
+        wallet.addAsset(position.asset, amount, amount); // Simplified; in reality, we'd use market value
+        
+        // Update positions list
+        if (result.removedPosition) {
+          setLendingPositions(prev => prev.filter(p => p.id !== id));
+        } else if (result.newPosition) {
+          setLendingPositions(prev => prev.map(p => p.id === id ? result.newPosition! : p));
+        }
+        
+        const { totalLent, totalBorrowed } = calculateLendingTotals();
+        setTotals({ totalLent, totalBorrowed });
+        
+        toast({
+          title: "Retirada realizada",
+          description: `Você retirou ${amount} ${position.asset} com sucesso.`,
+        });
+      }
+      
+      return result.success;
     } catch (error) {
+      console.error("Error withdrawing lending position:", error);
       toast({
-        title: "Erro ao reclamar recompensas",
-        description: "Não foi possível processar suas recompensas",
+        title: "Erro ao retirar",
+        description: "Não foi possível processar sua retirada.",
         variant: "destructive",
       });
+      return false;
+    } finally {
       setLoading(false);
-      return 0;
+    }
+  };
+  
+  const repayBorrowing = async (id: string, amount: number) => {
+    try {
+      setLoading(true);
+      
+      // Find the position to get the asset symbol
+      const position = borrowingPositions.find(p => p.id === id);
+      
+      if (!position) {
+        toast({
+          title: "Posição não encontrada",
+          description: "Não foi possível encontrar sua posição de empréstimo.",
+          variant: "destructive"
+        });
+        return false;
+      }
+      
+      // Check if user has enough of the asset to repay
+      const userAsset = wallet.assets.find(a => a.symbol === position.asset);
+      if (!userAsset || userAsset.amount < amount) {
+        toast({
+          title: "Saldo insuficiente",
+          description: `Você não tem ${amount} ${position.asset} para repagar.`,
+          variant: "destructive"
+        });
+        return false;
+      }
+      
+      const result = repayBorrowingPosition(id, amount);
+      
+      if (!result.success) {
+        toast({
+          title: "Erro ao repagar",
+          description: "Não foi possível processar seu pagamento.",
+          variant: "destructive"
+        });
+        return false;
+      }
+      
+      // Reduce the amount from the user's wallet
+      wallet.sellAsset(position.asset, amount, userAsset.value / userAsset.amount);
+      
+      // If fully repaid, return collateral
+      if (result.removedPosition) {
+        wallet.addAsset(
+          position.collateral.asset, 
+          position.collateral.amount, 
+          position.collateral.value
+        );
+      }
+      
+      // Update positions list
+      if (result.removedPosition) {
+        setBorrowingPositions(prev => prev.filter(p => p.id !== id));
+      } else if (result.newPosition) {
+        setBorrowingPositions(prev => prev.map(p => p.id === id ? result.newPosition! : p));
+      }
+      
+      const { totalLent, totalBorrowed } = calculateLendingTotals();
+      setTotals({ totalLent, totalBorrowed });
+      
+      toast({
+        title: "Pagamento realizado",
+        description: `Você repagou ${amount} ${position.asset} com sucesso.`,
+      });
+      
+      return result.success;
+    } catch (error) {
+      console.error("Error repaying borrowing position:", error);
+      toast({
+        title: "Erro ao repagar",
+        description: "Não foi possível processar seu pagamento.",
+        variant: "destructive",
+      });
+      return false;
+    } finally {
+      setLoading(false);
     }
   };
 
   return {
-    contributions,
-    policies,
-    claims,
+    lendingPositions,
+    borrowingPositions,
     loading,
-    contributeToPool,
-    createClaim,
-    claimRewards,
+    totals,
+    createLendingPosition,
+    createBorrowingPosition,
+    withdrawLending,
+    repayBorrowing,
   };
 }
