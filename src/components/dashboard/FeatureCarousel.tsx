@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { ChevronRight, Coins, ArrowRight } from "lucide-react";
@@ -64,16 +65,11 @@ export const FeatureCarousel = () => {
     },
   ];
   
-  const [openDialog, setOpenDialog] = useState(false);
-  const [selectedFeature, setSelectedFeature] = useState<FeatureItem | null>(null);
-  
   const handleFeatureClick = (feature: FeatureItem) => {
     if (feature.redirectPath) {
       navigate(feature.redirectPath);
-    } else {
-      setSelectedFeature(feature);
-      setOpenDialog(true);
     }
+    // Removed the dialog opening logic that was added unnecessarily
   };
   
   return (
@@ -111,20 +107,8 @@ export const FeatureCarousel = () => {
         <span>Deslize para ver mais</span>
         <ChevronRight className="h-4 w-4 ml-1" />
       </div>
-
-      <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-        <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto pb-24">
-          <DialogHeader>
-            <DialogTitle>{selectedFeature?.title || ""}</DialogTitle>
-            <DialogDescription>
-              {selectedFeature?.description || ""}
-            </DialogDescription>
-          </DialogHeader>
-          <div>
-            {selectedFeature?.component}
-          </div>
-        </DialogContent>
-      </Dialog>
+      
+      {/* Removed the entire Dialog component that was added unnecessarily */}
     </div>
   );
 };
