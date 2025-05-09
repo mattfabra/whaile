@@ -19,6 +19,7 @@ export function CryptoCard({ symbol, type, isActive, onClick }: CryptoCardProps)
   const rateType = type === "lending" ? "APY" : "APR";
   const { prices } = useCryptoPrices();
   const [imageLoading, setImageLoading] = React.useState(true);
+  const [imageError, setImageError] = React.useState(false);
   
   // Find token info including image
   const tokenInfo = prices.find(price => price.symbol.toUpperCase() === symbol.toUpperCase());
@@ -33,7 +34,7 @@ export function CryptoCard({ symbol, type, isActive, onClick }: CryptoCardProps)
       <CardContent className="p-3 flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold relative">
-            {tokenInfo?.image ? (
+            {tokenInfo?.image && !imageError ? (
               <>
                 {imageLoading && (
                   <div className="absolute inset-0">
@@ -46,7 +47,10 @@ export function CryptoCard({ symbol, type, isActive, onClick }: CryptoCardProps)
                   className="w-8 h-8 rounded-full"
                   style={{ opacity: imageLoading ? 0 : 1 }}
                   onLoad={() => setImageLoading(false)}
-                  onError={() => setImageLoading(false)}
+                  onError={() => {
+                    setImageLoading(false);
+                    setImageError(true);
+                  }}
                 />
               </>
             ) : (
