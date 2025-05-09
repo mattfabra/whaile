@@ -48,15 +48,15 @@ export function useInsurancePools() {
       setLoading(true);
       toast({ title: "Sinistro criado", description: "Esta é uma operação simulada" });
       
-      // Return a mock object
-      const newClaim = {
+      // Return a mock object - now with the correct status type
+      const newClaim: InsuranceClaim = {
         id: `claim-${Date.now()}`,
         policyId,
         userId: "user1",
         amount,
         reason,
         evidence,
-        status: 'pending',
+        status: 'pending', // Using a valid value from the union type
         votes: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
