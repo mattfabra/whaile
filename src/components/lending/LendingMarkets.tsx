@@ -25,18 +25,22 @@ export function LendingMarkets() {
     } else {
       dialogController.openBorrowingDialog(symbol);
     }
+
+    // After a successful operation, set the position as recent
+    // This will be handled when the position is actually created
+    // Through the callback in the dialog
   };
   
   // Auto-highlight newly created positions
   useEffect(() => {
     if (recentPositionId) {
-      // Encontrar o elemento pelo ID e adicionar classe de destaque
+      // Find element by ID and add highlight class
       const element = document.getElementById(`position-${recentPositionId}`);
       if (element) {
         element.classList.add('bg-muted/50', 'border-primary');
         element.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         
-        // Remover o destaque após alguns segundos
+        // Remove highlight after a few seconds
         setTimeout(() => {
           element.classList.remove('bg-muted/50', 'border-primary');
           setRecentPositionId(null);
@@ -45,7 +49,7 @@ export function LendingMarkets() {
     }
   }, [recentPositionId]);
   
-  // Organizar posições com as mais recentes primeiro
+  // Sort positions with the most recent first
   const orderedLendingPositions = [...lendingPositions].sort((a, b) => 
     new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
   );

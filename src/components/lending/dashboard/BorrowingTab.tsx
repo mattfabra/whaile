@@ -23,7 +23,7 @@ export function BorrowingTab() {
   const [selectedAsset, setSelectedAsset] = useState("");
   const [newPositionId, setNewPositionId] = useState<string | null>(null);
   
-  // Ordenar posições com as mais recentes primeiro
+  // Order positions with most recent first
   const orderedPositions = [...borrowingPositions].sort((a, b) => 
     new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
   );
@@ -36,7 +36,7 @@ export function BorrowingTab() {
   };
   const riskLevel = riskLevelMap(getLTVRiskLevel(userLTV));
   
-  // Efeito para destacar nova posição
+  // Effect to highlight new position
   useEffect(() => {
     if (newPositionId) {
       setTimeout(() => setNewPositionId(null), 3000);

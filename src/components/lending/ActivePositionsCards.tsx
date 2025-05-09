@@ -23,7 +23,7 @@ export function ActiveLendingPositions({ positions, onWithdraw }: ActiveLendingP
       <h3 className="text-sm font-medium mb-2">Suas posições ativas</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {positions.map((position) => (
-          <Card key={position.id} className="p-3 bg-muted/20 hover:shadow-md transition-shadow border-l-4 border-l-green-500">
+          <Card key={position.id} id={`position-${position.id}`} className="p-3 bg-muted/20 hover:shadow-md transition-shadow border-l-4 border-l-green-500">
             <div className="flex justify-between items-center mb-3">
               <div className="font-medium">{position.asset}</div>
               <div className="text-xs bg-green-500/10 text-green-500 px-2 py-1 rounded-full">
@@ -76,7 +76,7 @@ export function ActiveBorrowingPositions({ positions, onRepay }: ActiveBorrowing
       <h3 className="text-sm font-medium mb-2">Seus empréstimos ativos</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {positions.map((position) => (
-          <Card key={position.id} className="p-3 bg-muted/20 hover:shadow-md transition-shadow border-l-4 border-l-amber-500">
+          <Card key={position.id} id={`position-${position.id}`} className="p-3 bg-muted/20 hover:shadow-md transition-shadow border-l-4 border-l-amber-500">
             <div className="flex justify-between items-center mb-3">
               <div className="font-medium">{position.asset}</div>
               <div className="text-xs bg-amber-500/10 text-amber-500 px-2 py-1 rounded-full">
