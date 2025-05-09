@@ -73,6 +73,12 @@ export function BorrowingTab() {
     setIsBorrowOpen(false);
     setNewPositionId(id);
     
+    // Force portfolio refresh
+    const refreshEvent = new CustomEvent('portfolio-updated', { 
+      detail: { timestamp: Date.now() } 
+    });
+    window.dispatchEvent(refreshEvent);
+    
     toast({
       title: "Empréstimo Realizado",
       description: `Você tomou ${amount} ${asset} usando ${collateralAmount} ${collateralAsset} como colateral`

@@ -8,8 +8,9 @@ import { useState, useEffect } from "react";
 
 export function LendingMarkets() {
   const { lendingPositions, borrowingPositions, withdrawLending, repayBorrowing } = useWallet();
-  const dialogController = LendingDialogController();
   const [recentPositionId, setRecentPositionId] = useState<string | null>(null);
+  
+  const dialogController = LendingDialogController();
   
   const handleWithdraw = (id: string) => {
     withdrawLending(id, lendingPositions.find(p => p.id === id)?.amount || 0);
@@ -21,14 +22,16 @@ export function LendingMarkets() {
   
   const handleSelectCrypto = (symbol: string, type: "lend" | "borrow") => {
     if (type === "lend") {
-      dialogController.openLendingDialog(symbol);
+      dialogController.openLendingDialog(symbol, (newPositionId) => {
+        // Set recent position ID after successful operation
+        setRecentPositionId(newPositionId);
+      });
     } else {
-      dialogController.openBorrowingDialog(symbol);
+      dialogController.openBorrowingDialog(symbol, (newPositionId) => {
+        // Set recent position ID after successful operation
+        setRecentPositionId(newPositionId);
+      });
     }
-
-    // After a successful operation, set the position as recent
-    // This will be handled when the position is actually created
-    // Through the callback in the dialog
   };
   
   // Auto-highlight newly created positions
@@ -77,8 +80,8 @@ export function LendingMarkets() {
       
       {lendingPositions.length === 0 && borrowingPositions.length === 0 && (
         <FeaturedCryptoCards
-          onLend={dialogController.openLendingDialog}
-          onBorrow={dialogController.openBorrowingDialog}
+          onLend={(symbol) => dialogController.openLendingDialog(symbol, setRecentPositionId)}
+          onBorrow={(symbol) => dialogController.openBorrowingDialog(symbol, setRecentPositionId)}
         />
       )}
       

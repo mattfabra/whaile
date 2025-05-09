@@ -47,6 +47,12 @@ export function LendingTab() {
     setIsLendOpen(false);
     setNewPositionId(id);
     
+    // Force portfolio refresh
+    const refreshEvent = new CustomEvent('portfolio-updated', { 
+      detail: { timestamp: Date.now() } 
+    });
+    window.dispatchEvent(refreshEvent);
+    
     toast({
       title: "Posição Criada",
       description: `Você emprestou ${amount} ${asset} ao pool`

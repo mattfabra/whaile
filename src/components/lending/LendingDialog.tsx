@@ -12,9 +12,10 @@ interface LendingDialogProps {
   open: boolean;
   onClose: () => void;
   asset: string;
+  onSuccess?: (id: string) => void;
 }
 
-export function LendingDialog({ open, onClose, asset }: LendingDialogProps) {
+export function LendingDialog({ open, onClose, asset, onSuccess }: LendingDialogProps) {
   const { assets, createLendingPosition } = useWallet();
   const [amount, setAmount] = useState<string>("");
   const [simulatedReturn, setSimulatedReturn] = useState<number>(0);
@@ -55,8 +56,19 @@ export function LendingDialog({ open, onClose, asset }: LendingDialogProps) {
     if (isNaN(amountValue) || amountValue <= 0) return;
     
     try {
+      // Generate a unique ID for this position
+      const positionId = Date.now().toString();
+      
+      // Create the lending position
       createLendingPosition(asset, amountValue, apy);
+      
+      // Close dialog
       onClose();
+      
+      // Call success callback with the new position ID
+      if (onSuccess) {
+        onSuccess(positionId);
+      }
     } catch (error) {
       console.error("Error creating lending position:", error);
     }
