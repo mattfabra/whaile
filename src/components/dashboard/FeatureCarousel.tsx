@@ -32,6 +32,9 @@ type FeatureItem = {
 
 export const FeatureCarousel = () => {
   const navigate = useNavigate();
+  const [openDialog, setOpenDialog] = useState(false);
+  const [selectedFeature, setSelectedFeature] = useState<FeatureItem | null>(null);
+  
   const features: FeatureItem[] = [
     { 
       id: "quicktrade", 
@@ -68,8 +71,10 @@ export const FeatureCarousel = () => {
   const handleFeatureClick = (feature: FeatureItem) => {
     if (feature.redirectPath) {
       navigate(feature.redirectPath);
+    } else {
+      setSelectedFeature(feature);
+      setOpenDialog(true);
     }
-    // Removed the dialog opening logic that was added unnecessarily
   };
   
   return (
@@ -108,7 +113,19 @@ export const FeatureCarousel = () => {
         <ChevronRight className="h-4 w-4 ml-1" />
       </div>
       
-      {/* Removed the entire Dialog component that was added unnecessarily */}
+      <Dialog open={openDialog} onOpenChange={setOpenDialog}>
+        <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{selectedFeature?.title}</DialogTitle>
+            <DialogDescription>
+              {selectedFeature?.description}
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            {selectedFeature?.component}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
