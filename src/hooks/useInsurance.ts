@@ -13,11 +13,24 @@ import {
   calculateLendingTotals
 } from '@/services/crypto/lending/lendingService';
 
+// Types required by P2PInsuranceDashboard
+import {
+  InsuranceContribution,
+  InsurancePolicy,
+  InsuranceClaim
+} from '@/services/crypto/types';
+
 export function useInsurance() {
   const [lendingPositions, setLendingPositions] = useState<LendingPosition[]>([]);
   const [borrowingPositions, setBorrowingPositions] = useState<BorrowingPosition[]>([]);
   const [loading, setLoading] = useState(false);
   const [totals, setTotals] = useState({ totalLent: 0, totalBorrowed: 0 });
+  
+  // Add the missing properties required by P2PInsuranceDashboard
+  const [contributions, setContributions] = useState<InsuranceContribution[]>([]);
+  const [policies, setPolicies] = useState<InsurancePolicy[]>([]);
+  const [claims, setClaims] = useState<InsuranceClaim[]>([]);
+  
   const { toast } = useToast();
   const wallet = useWallet();
 
@@ -47,6 +60,72 @@ export function useInsurance() {
     };
   }, []);
 
+  // Mock implementations for the missing methods
+  const contributeToPool = async (poolId: string, amount: number, token: string) => {
+    try {
+      setLoading(true);
+      toast({ title: "Contribuição simulada", description: "Esta é uma operação simulada" });
+      
+      // Return a mock object
+      return {
+        id: `contrib-${Date.now()}`,
+        userId: wallet.assets[0]?.symbol || "user1",
+        poolId,
+        amount,
+        token,
+        apy: 5.5,
+        startDate: new Date().toISOString(),
+        rewards: 0,
+        poolShare: 0.5,
+      };
+    } catch (error) {
+      console.error("Error contributing to pool:", error);
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  const createClaim = async (policyId: string, amount: number, reason: string, evidence: string) => {
+    try {
+      setLoading(true);
+      toast({ title: "Sinistro criado", description: "Esta é uma operação simulada" });
+      
+      // Return a mock object
+      return {
+        id: `claim-${Date.now()}`,
+        policyId,
+        userId: "user1",
+        amount,
+        reason,
+        evidence,
+        status: 'pending',
+        votes: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+    } catch (error) {
+      console.error("Error creating claim:", error);
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  const claimRewards = async (contributionId: string) => {
+    try {
+      setLoading(true);
+      toast({ title: "Recompensa reclamada", description: "Esta é uma operação simulada" });
+      return 0.5; // Mock reward amount
+    } catch (error) {
+      console.error("Error claiming rewards:", error);
+      return 0;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Original methods from useInsurance
   const createLendingPosition = async (asset: string, amount: number, apy: number) => {
     try {
       setLoading(true);
@@ -294,5 +373,12 @@ export function useInsurance() {
     createBorrowingPosition,
     withdrawLending,
     repayBorrowing,
+    // Add the missing properties
+    contributions,
+    policies,
+    claims,
+    contributeToPool,
+    createClaim,
+    claimRewards
   };
 }
