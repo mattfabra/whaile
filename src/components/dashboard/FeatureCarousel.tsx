@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { ChevronRight, Coins, ArrowRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   Carousel,
   CarouselContent,
@@ -20,12 +20,14 @@ import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Link, useNavigate } from "react-router-dom";
 import { StakingCard } from "@/components/staking/StakingCard";
+import { LendingDialog } from "@/components/lending/LendingDialog";
 
 type FeatureItem = {
   id: string;
   title: string;
   description: string;
   component?: React.ReactNode;
+  customDialog?: React.ReactNode;
   redirectPath?: string;
 };
 
@@ -57,7 +59,7 @@ export const FeatureCarousel = () => {
       id: "lending", 
       title: "Empréstimos e Financiamentos 💸", 
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
-      redirectPath: "/lending" 
+      customDialog: <LendingDialog />
     },
     { 
       id: "insurance", 
@@ -70,6 +72,10 @@ export const FeatureCarousel = () => {
   const handleFeatureClick = (feature: FeatureItem) => {
     if (feature.redirectPath) {
       navigate(feature.redirectPath);
+    } else if (feature.customDialog) {
+      // For custom dialogs like LendingDialog
+      setSelectedFeature(feature);
+      setOpenDialog(true);
     } else {
       setSelectedFeature(feature);
       setOpenDialog(true);
@@ -113,17 +119,22 @@ export const FeatureCarousel = () => {
       </div>
       
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-        <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{selectedFeature?.title}</DialogTitle>
-            <DialogDescription>
-              {selectedFeature?.description}
-            </DialogDescription>
-          </DialogHeader>
-          <div>
-            {selectedFeature?.component}
-          </div>
-        </DialogContent>
+        {selectedFeature?.customDialog ? (
+          // Render the custom dialog component directly
+          selectedFeature.customDialog
+        ) : (
+          <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{selectedFeature?.title}</DialogTitle>
+              <DialogDescription>
+                {selectedFeature?.description}
+              </DialogDescription>
+            </DialogHeader>
+            <div>
+              {selectedFeature?.component}
+            </div>
+          </DialogContent>
+        )}
       </Dialog>
     </div>
   );
