@@ -7,6 +7,8 @@ import { useInterestAccrual } from "./wallet/useInterestAccrual";
 import { useWalletInitialization } from "./wallet/hooks/useWalletInitialization";
 import { usePortfolioUpdates } from "./wallet/hooks/usePortfolioUpdates";
 import { useWalletPersistence } from "./wallet/hooks/useWalletPersistence";
+import { useLending } from "@/hooks/useLending";
+import { useBorrowing } from "@/hooks/useBorrowing";
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
@@ -35,6 +37,10 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     stakingOps.stakingPositions // Pass staking positions to wallet persistence
   );
   
+  // Get lending and borrowing hooks to access their methods
+  const { createLendingPosition, withdrawLending } = useLending();
+  const { createBorrowingPosition, repayBorrowing } = useBorrowing();
+  
   const value: WalletContextType = {
     balance: assetOps.balance,
     // CRITICAL FIX: Ensure we only expose assets with actual balances
@@ -47,11 +53,11 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     buyAsset: assetOps.buyAsset,
     sellAsset: assetOps.sellAsset,
     createStakingPosition: stakingOps.createStakingPosition,
-    createLendingPosition: () => Promise.resolve(false),
-    createBorrowingPosition: () => Promise.resolve(false),
+    createLendingPosition,
+    createBorrowingPosition,
     withdrawStaking: stakingOps.withdrawStaking,
-    withdrawLending: () => Promise.resolve(false),
-    repayBorrowing: () => Promise.resolve(false),
+    withdrawLending,
+    repayBorrowing,
     addAsset: (symbol: string, amount: number, value: number) => {
       const existingAssetIndex = assetOps.assets.findIndex(a => a.symbol === symbol);
       

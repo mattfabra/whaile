@@ -2,14 +2,14 @@
 import React, { useState, useRef } from "react";
 import { CryptoDropdown } from "../trading/quick-trade/CryptoDropdown";
 import { CryptoCard } from "./CryptoCard";
-import { useInsurance } from "@/hooks/useInsurance";
 import { TOKEN_LENDING_RATES, getTokenAPR } from "@/services/crypto/lending/lendingService";
 import { BorrowingActionDialog } from "./BorrowingActionDialog";
+import { useBorrowing } from "@/hooks/useBorrowing";
 
 export function BorrowingTabContent() {
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [showActionDialog, setShowActionDialog] = useState(false);
-  const { borrowingPositions } = useInsurance();
+  const { borrowingPositions } = useBorrowing();
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   // Default tokens to show
@@ -18,8 +18,16 @@ export function BorrowingTabContent() {
   // All available tokens
   const allTokens = Object.keys(TOKEN_LENDING_RATES);
   
-  // Get tokens with active positions
-  const activeTokens = borrowingPositions.map(position => position.asset);
+  // Get tokens with active positions and group by token symbol
+  const activePositionsByToken = borrowingPositions.reduce((acc, position) => {
+    if (!acc[position.asset]) {
+      acc[position.asset] = [];
+    }
+    acc[position.asset].push(position);
+    return acc;
+  }, {} as Record<string, typeof borrowingPositions>);
+  
+  const activeTokens = Object.keys(activePositionsByToken);
   
   // Handle token selection from dropdown
   const handleSelectToken = (token: string) => {
@@ -44,13 +52,16 @@ export function BorrowingTabContent() {
           <h3 className="text-sm font-medium">Suas posições ativas</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {activeTokens.map((token) => (
-              <CryptoCard
-                key={token}
-                symbol={token}
-                type="borrowing"
-                isActive={true}
-                onClick={() => handleSelectToken(token)}
-              />
+              activePositionsByToken[token].map((position) => (
+                <CryptoCard
+                  key={position.id}
+                  symbol={token}
+                  type="borrowing"
+                  isActive={true}
+                  onClick={() => handleSelectToken(token)}
+                  positionId={position.id}
+                />
+              ))
             ))}
           </div>
         </div>
