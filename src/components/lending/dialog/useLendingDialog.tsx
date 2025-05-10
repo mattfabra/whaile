@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -6,7 +5,7 @@ import {
   getTokenAPY, 
   calculateProjectedEarnings,
   getTokenLiquidity
-} from "@/services/crypto/lending/lendingService";
+} from "@/services/crypto/lending";  // Updated import
 
 export function useLendingDialog(token: string, onClose: () => void) {
   const [amount, setAmount] = useState("");

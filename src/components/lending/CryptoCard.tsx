@@ -1,7 +1,7 @@
 
 import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { getTokenAPY, getTokenAPR, getTokenLiquidity } from "@/services/crypto/lending/lendingService";
+import { getTokenAPY, getTokenAPR, getTokenLiquidity } from "@/services/crypto/lending";  // Updated import
 import { Badge } from "@/components/ui/badge";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Skeleton } from "@/components/ui/skeleton";

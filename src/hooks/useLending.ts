@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useToast } from '@/components/ui/use-toast';
 import { LendingPosition } from "@/types/wallet";
@@ -8,7 +7,7 @@ import {
   createLendingPosition as createLendingPositionService,
   withdrawLendingPosition,
   calculateLendingTotals
-} from '@/services/crypto/lending/lendingService';
+} from '@/services/crypto/lending';  // Updated import
 
 export function useLending() {
   const [lendingPositions, setLendingPositions] = useState<LendingPosition[]>([]);

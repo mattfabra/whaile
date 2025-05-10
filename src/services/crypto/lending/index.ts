@@ -1,3 +1,7 @@
 
-// Export lending-related functions and types
-export * from './lendingService';
+// Export all lending functionality from a single entry point
+export * from "./constants";
+export * from "./storage";
+export * from "./calculations";
+export * from "./operations";
+export * from "./interestUpdates";

@@ -2,7 +2,7 @@
 import React, { useState, useRef } from "react";
 import { CryptoDropdown } from "../trading/quick-trade/CryptoDropdown";
 import { CryptoCard } from "./CryptoCard";
-import { TOKEN_LENDING_RATES, getTokenAPY } from "@/services/crypto/lending/lendingService";
+import { TOKEN_LENDING_RATES, getTokenAPY } from "@/services/crypto/lending";  // Updated import
 import { LendingActionDialog } from "./LendingActionDialog";
 import { useWallet } from "@/contexts/WalletContext";
 import { Badge } from "@/components/ui/badge";

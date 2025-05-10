@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import {
   AlertDialogContent,
@@ -10,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useWallet } from "@/contexts/WalletContext";
 import { Spinner } from "../ui/spinner";
-import { getTokenLiquidity } from "@/services/crypto/lending/lendingService";
+import { getTokenLiquidity } from "@/services/crypto/lending";  // Updated import
 
 interface ClosePositionDialogProps {
   positionId: string;

@@ -1,6 +1,6 @@
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
 import { formatStakingNumber } from "@/services/crypto/stakingYieldService";
-import { getTokenAPY } from "@/services/crypto/lending/lendingService";
+import { getTokenAPY } from "@/services/crypto/lending";  // Updated import
 
 export function executeLendAction(
   params: Record<string, string>,
