@@ -14,6 +14,7 @@ import { useBorrowing } from "@/hooks/useBorrowing";
 import { useInsurance } from "@/hooks/useInsurance";
 import { useToast } from "@/hooks/use-toast";
 import { Spinner } from "../ui/spinner";
+import { BorrowingPosition } from "@/types/wallet";
 
 interface ClosePositionDialogProps {
   positionId: string;
@@ -80,6 +81,11 @@ export function ClosePositionDialog({ positionId, type, symbol }: ClosePositionD
     }
   };
   
+  // Type guard to check if position is a BorrowingPosition
+  const isBorrowingPosition = (pos: any): pos is BorrowingPosition => {
+    return pos && 'collateral' in pos;
+  };
+  
   return (
     <AlertDialogContent>
       <AlertDialogHeader>
@@ -108,7 +114,7 @@ export function ClosePositionDialog({ positionId, type, symbol }: ClosePositionD
               <span>{(position.amount + position.interest).toLocaleString()} {position.asset}</span>
             </div>
             
-            {type === "borrowing" && position.collateral && (
+            {type === "borrowing" && isBorrowingPosition(position) && (
               <div className="mt-4 p-3 bg-primary/5 rounded-lg">
                 <p className="text-sm font-medium mb-1">Colateral a ser liberado:</p>
                 <p>
