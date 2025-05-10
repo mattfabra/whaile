@@ -1,18 +1,19 @@
 import { Asset, LendingPosition, BorrowingPosition } from "@/types/wallet";
 import { CryptoPrice } from "./types";
 
-// Constantes para o sistema de empréstimo
-export const MAX_LTV_RATIO = 0.75; // 75% LTV máximo
-export const LIQUIDATION_THRESHOLD = 0.85; // 85% threshold para liquidação
-export const HEALTH_FACTOR_SAFE = 1.1; // Fator de saúde considerado seguro
+// Constants for lending system
+export const MAX_LTV_RATIO = 0.75; // 75% max LTV
+export const FIXED_LTV_RATIO = 0.45; // Fixed 45% LTV for new implementation
+export const LIQUIDATION_THRESHOLD = 0.85; // 85% threshold for liquidation
+export const HEALTH_FACTOR_SAFE = 1.1; // Health factor considered safe
 
-// Mapeia ativos para seus fatores de risco (quanto menor, mais seguro o ativo é considerado)
+// Maps assets to their risk factors (lower means the asset is considered safer)
 export const ASSET_RISK_FACTORS: Record<string, number> = {
-  'BTC': 0.7, // 70% LTV máximo para Bitcoin
-  'ETH': 0.75, // 75% LTV máximo para Ethereum
-  'USDT': 0.9, // 90% LTV máximo para stablecoins
+  'BTC': 0.7, // 70% max LTV for Bitcoin
+  'ETH': 0.75, // 75% max LTV for Ethereum
+  'USDT': 0.9, // 90% max LTV for stablecoins
   'USDC': 0.9,
-  'SOL': 0.65, // 65% LTV máximo para Solana
+  'SOL': 0.65, // 65% max LTV for Solana
   'BNB': 0.7,
   'DOT': 0.6,
   'ADA': 0.6,
@@ -20,7 +21,7 @@ export const ASSET_RISK_FACTORS: Record<string, number> = {
   'MATIC': 0.65,
   'LINK': 0.6,
   'UNI': 0.55,
-  'DOGE': 0.4, // Memecoins têm LTV mais baixo
+  'DOGE': 0.4, // Memecoins have lower LTV
   'SHIB': 0.3,
 };
 
@@ -29,7 +30,7 @@ export const getAssetRiskFactor = (asset: string): number => {
   return ASSET_RISK_FACTORS[asset] || 0.5; // Default of 50% for unknown assets
 };
 
-// Calcula o valor atual do colateral com base nos preços atuais
+// Calculate current collateral value based on current prices
 export const calculateCollateralValue = (
   collateralAsset: string,
   collateralAmount: number,
@@ -41,7 +42,29 @@ export const calculateCollateralValue = (
   return collateralAmount * assetPrice.price;
 };
 
-// Calcula o valor máximo que pode ser emprestado com base no colateral
+// Calculate minimum required collateral based on fixed 45% LTV
+export const calculateRequiredCollateral = (
+  borrowAsset: string,
+  borrowAmount: number,
+  collateralAsset: string,
+  prices: CryptoPrice[]
+): number => {
+  const borrowPrice = prices.find(p => p.symbol === borrowAsset);
+  const collateralPrice = prices.find(p => p.symbol === collateralAsset);
+  
+  if (!borrowPrice || !collateralPrice) return 0;
+  
+  // Calculate USD value of borrow amount
+  const borrowValueUSD = borrowAmount * borrowPrice.price;
+  
+  // Calculate minimum collateral value in USD using fixed 45% LTV
+  const minCollateralValueUSD = borrowValueUSD / FIXED_LTV_RATIO;
+  
+  // Convert back to collateral asset amount
+  return minCollateralValueUSD / collateralPrice.price;
+};
+
+// Calculate max borrow amount based on collateral
 export const calculateMaxBorrowAmount = (
   collateralAsset: string,
   collateralAmount: number,
@@ -54,16 +77,15 @@ export const calculateMaxBorrowAmount = (
   if (!collateralPrice || !borrowPrice) return 0;
   
   const collateralValue = collateralAmount * collateralPrice.price;
-  const riskFactor = getAssetRiskFactor(collateralAsset);
   
-  // Valor máximo que pode ser emprestado em USD
-  const maxBorrowValueUSD = collateralValue * riskFactor;
+  // Use fixed LTV ratio of 45% for maximum borrow amount
+  const maxBorrowValueUSD = collateralValue * FIXED_LTV_RATIO;
   
-  // Converter para quantidade do ativo que está sendo emprestado
+  // Convert to amount of asset being borrowed
   return maxBorrowValueUSD / borrowPrice.price;
 };
 
-// Calcula o Loan-to-Value atual
+// Calculate current LTV
 export const calculateCurrentLTV = (
   borrowingPosition: BorrowingPosition,
   prices: CryptoPrice[]
@@ -79,20 +101,20 @@ export const calculateCurrentLTV = (
   return borrowValue / collateralValue;
 };
 
-// Calcula o fator de saúde do empréstimo (quanto maior, mais seguro)
+// Calculate health factor of the loan (higher is safer)
 export const calculateHealthFactor = (
   borrowingPosition: BorrowingPosition,
   prices: CryptoPrice[]
 ): number => {
   const ltv = calculateCurrentLTV(borrowingPosition, prices);
-  const riskFactor = getAssetRiskFactor(borrowingPosition.collateral.asset);
   
   if (ltv === 0) return 999; // Value infinitely healthy if LTV is 0
   
-  return (riskFactor * LIQUIDATION_THRESHOLD) / ltv;
+  // Use fixed LTV ratio instead of risk-based factor
+  return (FIXED_LTV_RATIO * LIQUIDATION_THRESHOLD) / ltv;
 };
 
-// Verifica se uma posição de empréstimo está em risco de liquidação
+// Check if a borrowing position is at risk of liquidation
 export const isPositionAtRisk = (
   borrowingPosition: BorrowingPosition,
   prices: CryptoPrice[]
@@ -101,7 +123,7 @@ export const isPositionAtRisk = (
   return healthFactor < HEALTH_FACTOR_SAFE;
 };
 
-// Simula taxas de juros dinâmicas com base na utilização do pool
+// Simulate tax rates dynamically based on pool utilization
 export const getDynamicInterestRate = (
   asset: string,
   lendingPositions: LendingPosition[],
@@ -141,7 +163,7 @@ export const getDynamicInterestRate = (
   };
 };
 
-// Simula potencial liquidação de colateral
+// Simulate potential liquidation of collateral
 export const simulateLiquidation = (
   borrowingPosition: BorrowingPosition,
   prices: CryptoPrice[]

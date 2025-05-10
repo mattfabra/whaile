@@ -8,6 +8,11 @@ import {
   createBorrowingPosition as createBorrowingPositionService,
   repayBorrowingPosition
 } from "@/services/crypto/lending/lendingService";
+import { 
+  calculateRequiredCollateral,
+  FIXED_LTV_RATIO
+} from "@/services/crypto/ltvService";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useToast } from "@/hooks/use-toast";
 
 export const usePortfolioState = () => {
@@ -16,6 +21,7 @@ export const usePortfolioState = () => {
   const [lendingPositions, setLendingPositions] = useState<LendingPosition[]>(initialLendingPositions);
   const [borrowingPositions, setBorrowingPositions] = useState<BorrowingPosition[]>(initialBorrowingPositions);
   const { toast } = useToast();
+  const { prices } = useCryptoPrices();
 
   // Lending operations
   const createLendingPosition = async (asset: string, amount: number, apy: number): Promise<boolean> => {
@@ -75,7 +81,7 @@ export const usePortfolioState = () => {
     }
   };
 
-  // Borrowing operations
+  // Borrowing operations with fixed LTV of 45%
   const createBorrowingPosition = async (
     asset: string, 
     amount: number, 
@@ -84,8 +90,37 @@ export const usePortfolioState = () => {
     collateralAmount: number
   ): Promise<boolean> => {
     try {
-      // Calculate collateral value (simplified)
-      const collateralValue = collateralAmount;
+      // Verify the user has enough collateral
+      if (prices.length === 0) {
+        toast({
+          title: "Erro ao processar",
+          description: "Não foi possível obter os preços dos ativos.",
+          variant: "destructive",
+        });
+        return false;
+      }
+      
+      // Calculate minimum required collateral based on 45% LTV
+      const minRequiredCollateral = calculateRequiredCollateral(
+        asset,
+        amount,
+        collateralAsset,
+        prices
+      );
+      
+      // Check if provided collateral meets the minimum requirement
+      if (collateralAmount < minRequiredCollateral) {
+        toast({
+          title: "Colateral insuficiente",
+          description: `O colateral mínimo necessário é ${minRequiredCollateral.toFixed(6)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%).`,
+          variant: "destructive"
+        });
+        return false;
+      }
+      
+      // Calculate collateral value in USD for storage
+      const collateralPrice = prices.find(p => p.symbol === collateralAsset)?.price || 1;
+      const collateralValue = collateralAmount * collateralPrice;
       
       // Create borrowing position
       const newPosition = createBorrowingPositionService(
@@ -102,7 +137,7 @@ export const usePortfolioState = () => {
       
       toast({
         title: "Empréstimo tomado",
-        description: `Você tomou emprestado ${amount} ${asset} com sucesso.`,
+        description: `Você tomou emprestado ${amount} ${asset} com sucesso usando ${collateralAmount} ${collateralAsset} como colateral.`,
       });
       
       return true;
@@ -119,6 +154,27 @@ export const usePortfolioState = () => {
   
   const repayBorrowing = async (id: string, amount: number): Promise<boolean> => {
     try {
+      const position = borrowingPositions.find(p => p.id === id);
+      
+      if (!position) {
+        toast({
+          title: "Posição não encontrada",
+          description: "Não foi possível encontrar sua posição de empréstimo.",
+          variant: "destructive"
+        });
+        return false;
+      }
+      
+      // Check if the amount is sufficient to cover the debt
+      if (amount < position.amount + position.interest) {
+        toast({
+          title: "Valor insuficiente",
+          description: `Você precisa pagar ${position.amount + position.interest} ${position.asset} para encerrar este empréstimo.`,
+          variant: "destructive"
+        });
+        return false;
+      }
+      
       const result = repayBorrowingPosition(id, amount);
       
       if (!result.success) {
@@ -133,8 +189,18 @@ export const usePortfolioState = () => {
       // Update positions list
       if (result.removedPosition) {
         setBorrowingPositions(prev => prev.filter(p => p.id !== id));
+        
+        toast({
+          title: "Empréstimo quitado",
+          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${position.collateral.amount} ${position.collateral.asset}.`,
+        });
       } else if (result.newPosition) {
         setBorrowingPositions(prev => prev.map(p => p.id === id ? result.newPosition! : p));
+        
+        toast({
+          title: "Pagamento parcial realizado",
+          description: `Você repagou parcialmente ${amount} ${position.asset} do seu empréstimo.`,
+        });
       }
       
       return result.success;

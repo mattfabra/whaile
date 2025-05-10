@@ -23,6 +23,11 @@ import {
   getTokenAPR, 
   calculateProjectedCost 
 } from "@/services/crypto/lending/lendingService";
+import { 
+  calculateRequiredCollateral,
+  FIXED_LTV_RATIO
+} from "@/services/crypto/ltvService";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Spinner } from "../ui/spinner";
 
 interface BorrowingActionDialogProps {
@@ -41,9 +46,12 @@ export function BorrowingActionDialog({
   const [collateralAsset, setCollateralAsset] = useState("");
   const [collateralAmount, setCollateralAmount] = useState("");
   const [invalidCollateral, setInvalidCollateral] = useState(false);
+  const [minRequiredCollateral, setMinRequiredCollateral] = useState(0);
   const [projectedCost, setProjectedCost] = useState(0);
   const [loading, setLoading] = useState(false);
+  
   const { assets, createBorrowingPosition } = useWallet();
+  const { prices } = useCryptoPrices();
   
   // Get APR for the token
   const apr = getTokenAPR(token);
@@ -75,6 +83,28 @@ export function BorrowingActionDialog({
     }
   }, [amount, apr]);
   
+  // Calculate minimum required collateral based on 45% LTV ratio
+  useEffect(() => {
+    const numAmount = parseFloat(amount) || 0;
+    
+    if (numAmount > 0 && collateralAsset && prices.length > 0) {
+      const requiredCollateral = calculateRequiredCollateral(
+        token,
+        numAmount,
+        collateralAsset,
+        prices
+      );
+      
+      setMinRequiredCollateral(requiredCollateral);
+      
+      // Update validation if collateral amount has been entered
+      if (collateralAmount) {
+        const numCollateral = parseFloat(collateralAmount);
+        setInvalidCollateral(numCollateral < requiredCollateral || numCollateral > maxCollateral);
+      }
+    }
+  }, [amount, collateralAsset, prices, token, maxCollateral, collateralAmount]);
+  
   // Handle amount change
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -94,9 +124,19 @@ export function BorrowingActionDialog({
     if (value === "" || /^\d*\.?\d*$/.test(value)) {
       setCollateralAmount(value);
       
-      // Validate collateral amount
+      // Validate collateral amount against minimum required and max available
       const numValue = parseFloat(value) || 0;
-      setInvalidCollateral(numValue <= 0 || numValue > maxCollateral);
+      setInvalidCollateral(numValue < minRequiredCollateral || numValue > maxCollateral);
+    }
+  };
+  
+  // Handle min collateral button click (sets exactly the required amount)
+  const handleMinCollateralClick = () => {
+    if (minRequiredCollateral > 0 && minRequiredCollateral <= maxCollateral) {
+      // Round up slightly to ensure we meet requirements
+      const safeAmount = (minRequiredCollateral * 1.01).toFixed(6);
+      setCollateralAmount(safeAmount);
+      setInvalidCollateral(false);
     }
   };
   
@@ -104,7 +144,7 @@ export function BorrowingActionDialog({
   const handleMaxCollateralClick = () => {
     if (maxCollateral > 0) {
       setCollateralAmount(maxCollateral.toString());
-      setInvalidCollateral(false);
+      setInvalidCollateral(minRequiredCollateral > maxCollateral);
     }
   };
   
@@ -118,7 +158,7 @@ export function BorrowingActionDialog({
       return;
     }
     
-    if (isNaN(numCollateral) || numCollateral <= 0 || numCollateral > maxCollateral) {
+    if (isNaN(numCollateral) || numCollateral < minRequiredCollateral || numCollateral > maxCollateral) {
       setInvalidCollateral(true);
       return;
     }
@@ -142,6 +182,29 @@ export function BorrowingActionDialog({
       setLoading(false);
     }
   };
+  
+  // Calculate collateral ratio (inverse of LTV)
+  const calculateCollateralRatio = () => {
+    const numAmount = parseFloat(amount) || 0;
+    const numCollateral = parseFloat(collateralAmount) || 0;
+    
+    if (numAmount <= 0 || numCollateral <= 0) return 0;
+    
+    // Find prices
+    const borrowPrice = prices.find(p => p.symbol === token)?.price || 0;
+    const collateralPrice = prices.find(p => p.symbol === collateralAsset)?.price || 0;
+    
+    if (borrowPrice === 0 || collateralPrice === 0) return 0;
+    
+    const borrowValueUsd = numAmount * borrowPrice;
+    const collateralValueUsd = numCollateral * collateralPrice;
+    
+    return (collateralValueUsd / borrowValueUsd) * 100;
+  };
+  
+  const collateralRatio = calculateCollateralRatio();
+  const fixedLtvPercentage = FIXED_LTV_RATIO * 100;
+  const minCollateralRatio = (1 / FIXED_LTV_RATIO) * 100;
   
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -214,15 +277,25 @@ export function BorrowingActionDialog({
                   placeholder={`0.00 ${collateralAsset}`}
                   className={invalidCollateral ? "border-destructive" : ""}
                 />
-                <Button variant="outline" onClick={handleMaxCollateralClick} type="button">
-                  Max
-                </Button>
+                <div className="flex space-x-1">
+                  <Button variant="outline" onClick={handleMinCollateralClick} type="button" size="sm">
+                    Min
+                  </Button>
+                  <Button variant="outline" onClick={handleMaxCollateralClick} type="button" size="sm">
+                    Max
+                  </Button>
+                </div>
               </div>
               {invalidCollateral && (
                 <p className="text-xs text-destructive">
-                  {parseFloat(collateralAmount) <= 0 
-                    ? "Insira um valor maior que zero." 
+                  {parseFloat(collateralAmount) < minRequiredCollateral
+                    ? `Colateral mínimo: ${minRequiredCollateral.toFixed(6)} ${collateralAsset} (LTV de ${fixedLtvPercentage}%)`
                     : "Saldo insuficiente."}
+                </p>
+              )}
+              {!invalidCollateral && parseFloat(collateralAmount) > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Colateral mínimo: {minRequiredCollateral.toFixed(6)} {collateralAsset}
                 </p>
               )}
             </div>
@@ -230,6 +303,19 @@ export function BorrowingActionDialog({
           
           {/* Loan details */}
           <div className="p-4 bg-muted rounded-md space-y-3">
+            <div className="flex justify-between">
+              <span className="text-sm">LTV (Loan-to-Value)</span>
+              <span className="text-sm font-medium">{fixedLtvPercentage}% (fixo)</span>
+            </div>
+            {collateralRatio > 0 && (
+              <div className="flex justify-between">
+                <span className="text-sm">Razão de colateral</span>
+                <span className="text-sm font-medium">
+                  {collateralRatio.toFixed(2)}% 
+                  {collateralRatio < minCollateralRatio ? " ❌" : " ✅"}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-sm">APR</span>
               <span className="text-sm font-medium">{apr}%</span>
