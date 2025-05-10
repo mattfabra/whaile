@@ -110,21 +110,21 @@ export const getTokenLiquidity = (symbol: string): number => {
   return TOKEN_LIQUIDITY[tokenUpper] || 500000; // Default $500k liquidity
 };
 
-// Calculate projected earnings for different time periods
+// Calculate projected earnings using simple interest formula
 export const calculateProjectedEarnings = (
   amount: number, 
   apy: number, 
   days: number = 365
 ): number => {
-  // Convert APY to decimal and calculate daily interest
+  // Simple interest formula: Principal * Rate * Time
+  // Where rate is annual rate (APY) and time is in years (days/365)
   const apyDecimal = apy / 100;
-  const dailyRate = Math.pow(1 + apyDecimal, 1/365) - 1;
+  const timeInYears = days / 365;
   
-  // Compound daily for the specified number of days
-  const projectedAmount = amount * Math.pow(1 + dailyRate, days);
+  // Calculate simple interest
+  const interest = amount * apyDecimal * timeInYears;
   
-  // Return just the interest earned
-  return projectedAmount - amount;
+  return interest;
 };
 
 // Calculate projected cost for borrowing
@@ -133,14 +133,14 @@ export const calculateProjectedCost = (
   apr: number, 
   days: number = 365
 ): number => {
-  // Convert APR to decimal and calculate daily rate
+  // Simple interest formula for borrowing
   const aprDecimal = apr / 100;
-  const dailyRate = aprDecimal / 365;
+  const timeInYears = days / 365;
   
-  // Compound daily for the specified number of days
-  const projectedCost = amount * (1 + dailyRate * days) - amount;
+  // Calculate simple interest for borrowing
+  const interest = amount * aprDecimal * timeInYears;
   
-  return projectedCost;
+  return interest;
 };
 
 // Create a new lending position

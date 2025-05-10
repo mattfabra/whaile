@@ -1,4 +1,3 @@
-
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
 import { formatStakingNumber } from "@/services/crypto/stakingYieldService";
 import { getTokenAPY } from "@/services/crypto/lending/lendingService";
@@ -37,7 +36,7 @@ export function executeLendAction(
             { 
               role: "assistant", 
               content: `❌ Ação falhou: ${err.message || 'Erro ao processar empréstimo'}` 
-            }
+              }
           ]);
         });
     } else {

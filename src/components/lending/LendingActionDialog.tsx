@@ -18,6 +18,7 @@ import {
 } from "@/services/crypto/lending/lendingService";
 import { Spinner } from "../ui/spinner";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { formatCryptoAmount } from "../portfolio/utils/formatters";
 
 interface LendingActionDialogProps {
   token: string;
@@ -130,6 +131,17 @@ export function LendingActionDialog({
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(amountUSD);
+
+  // Calculate total amount after 1 year
+  const totalAfterYear = (parseFloat(amount) || 0) + projectedEarnings.yearly;
+  
+  // Format numbers with thousands separator
+  const formatNumber = (value: number): string => {
+    return value.toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  };
   
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -148,7 +160,7 @@ export function LendingActionDialog({
             <div className="flex justify-between items-center">
               <Label htmlFor="amount">Valor a emprestar</Label>
               <span className="text-xs text-muted-foreground">
-                Disponível: {maxAmount.toLocaleString()} {token}
+                Disponível: {formatNumber(maxAmount)} {token}
               </span>
             </div>
             <div className="flex space-x-2">
@@ -189,13 +201,13 @@ export function LendingActionDialog({
                   <div className="flex justify-between">
                     <span>Diário:</span>
                     <span className="font-medium">
-                      +{projectedEarnings.daily.toFixed(6)} {token}
+                      +{formatNumber(projectedEarnings.daily)} {token}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span>7 dias:</span>
                     <span className="font-medium">
-                      +{projectedEarnings.weekly.toFixed(6)} {token}
+                      +{formatNumber(projectedEarnings.weekly)} {token}
                     </span>
                   </div>
                 </div>
@@ -204,13 +216,13 @@ export function LendingActionDialog({
                   <div className="flex justify-between">
                     <span>30 dias:</span>
                     <span className="font-medium">
-                      +{projectedEarnings.monthly.toFixed(6)} {token}
+                      +{formatNumber(projectedEarnings.monthly)} {token}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span>1 ano:</span>
                     <span className="font-medium">
-                      +{projectedEarnings.yearly.toFixed(4)} {token}
+                      +{formatNumber(projectedEarnings.yearly)} {token}
                     </span>
                   </div>
                 </div>
@@ -221,7 +233,7 @@ export function LendingActionDialog({
               <div className="flex justify-between">
                 <span className="text-sm">Total após 1 ano</span>
                 <span className="text-sm font-medium">
-                  {((parseFloat(amount) || 0) + projectedEarnings.yearly).toFixed(4)} {token}
+                  {formatNumber(totalAfterYear)} {token}
                 </span>
               </div>
             </div>
