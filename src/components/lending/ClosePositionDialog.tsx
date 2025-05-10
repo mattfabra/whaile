@@ -1,18 +1,16 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   AlertDialogContent,
+  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useWallet } from "@/contexts/WalletContext";
-import { useToast } from "@/hooks/use-toast";
 import { Spinner } from "../ui/spinner";
-import { BorrowingPosition } from "@/types/wallet";
+import { getTokenLiquidity } from "@/services/crypto/lending/lendingService";
 
 interface ClosePositionDialogProps {
   positionId: string;
@@ -20,118 +18,125 @@ interface ClosePositionDialogProps {
   symbol: string;
 }
 
-export function ClosePositionDialog({ positionId, type, symbol }: ClosePositionDialogProps) {
-  const { lendingPositions, borrowingPositions, withdrawLending, repayBorrowing } = useWallet();
-  const [processing, setProcessing] = useState(false);
-  const { toast } = useToast();
+export function ClosePositionDialog({
+  positionId,
+  type,
+  symbol
+}: ClosePositionDialogProps) {
+  const { withdrawLending, repayBorrowing, lendingPositions, borrowingPositions } = useWallet();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [position, setPosition] = useState<any>(null);
   
-  // Find the position based on ID and type
-  const position = type === "lending" 
-    ? lendingPositions.find(p => p.id === positionId) 
-    : borrowingPositions.find(p => p.id === positionId);
+  // Get position details
+  useEffect(() => {
+    if (type === "lending") {
+      const lendingPosition = lendingPositions.find(p => p.id === positionId);
+      if (lendingPosition) setPosition(lendingPosition);
+    } else {
+      const borrowingPosition = borrowingPositions.find(p => p.id === positionId);
+      if (borrowingPosition) setPosition(borrowingPosition);
+    }
+  }, [positionId, type, lendingPositions, borrowingPositions]);
+  
+  // Check pool liquidity
+  const poolLiquidity = getTokenLiquidity(symbol);
+  const hasEnoughLiquidity = position && 
+    ((type === "lending" && position.amount + position.interest <= poolLiquidity * 0.1) || type === "borrowing");
+  
+  const handleClose = async () => {
+    setLoading(true);
+    setError(null);
+    
+    try {
+      let success = false;
+      
+      if (type === "lending" && position) {
+        if (!hasEnoughLiquidity) {
+          setError("Liquidez insuficiente no momento. Tente novamente em breve.");
+          setLoading(false);
+          return;
+        }
+        
+        // Withdraw full amount plus interest
+        success = await withdrawLending(positionId, position.amount + position.interest);
+      } else if (type === "borrowing") {
+        // For borrowing, get the repayment amount
+        if (position) {
+          success = await repayBorrowing(positionId, position.amount + position.interest);
+        }
+      }
+      
+      if (!success) {
+        setError(type === "lending" 
+          ? "Não foi possível processar o resgate. Tente novamente." 
+          : "Saldo insuficiente para encerrar o empréstimo.");
+      }
+    } catch (error) {
+      console.error("Error closing position:", error);
+      setError("Ocorreu um erro ao processar sua solicitação.");
+    } finally {
+      setLoading(false);
+    }
+  };
   
   if (!position) {
     return (
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Posição não encontrada</AlertDialogTitle>
-          <AlertDialogDescription>
-            Não foi possível encontrar os detalhes desta posição.
-          </AlertDialogDescription>
+          <AlertDialogTitle>Carregando...</AlertDialogTitle>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Fechar</AlertDialogCancel>
-        </AlertDialogFooter>
+        <Spinner className="mx-auto my-6" />
       </AlertDialogContent>
     );
   }
   
-  const handleClosePosition = async () => {
-    setProcessing(true);
-    
-    try {
-      let success = false;
-      
-      if (type === "lending") {
-        // Withdraw full amount for lending positions
-        success = await withdrawLending(positionId, position.amount);
-      } else {
-        // Repay full amount for borrowing positions
-        success = await repayBorrowing(positionId, position.amount);
-      }
-      
-      if (success) {
-        toast({
-          title: type === "lending" ? "Resgate concluído" : "Operação encerrada",
-          description: `Valor ${type === "lending" ? "adicionado" : "debitado"} ao seu saldo.`,
-        });
-      }
-    } catch (error) {
-      console.error("Error closing position:", error);
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao processar sua solicitação.",
-        variant: "destructive",
-      });
-    } finally {
-      setProcessing(false);
-    }
-  };
-  
-  // Type guard to check if position is a BorrowingPosition
-  const isBorrowingPosition = (pos: any): pos is BorrowingPosition => {
-    return pos && 'collateral' in pos;
-  };
+  const operationType = type === "lending" ? "resgate" : "pagamento";
+  const operationVerb = type === "lending" ? "resgatar" : "pagar";
+  const totalAmount = position.amount + (position.interest || 0);
   
   return (
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>
-          {type === "lending" ? "Resgatar empréstimo" : "Encerrar financiamento"}
-        </AlertDialogTitle>
+        <AlertDialogTitle>Confirmar {operationType}</AlertDialogTitle>
         <AlertDialogDescription>
-          <div className="mt-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span>Token:</span>
-              <span className="font-medium">{position.asset}</span>
-            </div>
-            
-            <div className="flex items-center justify-between">
-              <span>Valor {type === "lending" ? "emprestado" : "tomado"}:</span>
-              <span className="font-medium">{position.amount.toLocaleString()} {position.asset}</span>
-            </div>
-            
-            <div className="flex items-center justify-between">
-              <span>Juros acumulados:</span>
-              <span className="font-medium">{position.interest.toLocaleString()} {position.asset}</span>
-            </div>
-            
-            <div className="flex items-center justify-between font-medium">
-              <span>Total a {type === "lending" ? "receber" : "pagar"}:</span>
-              <span>{(position.amount + position.interest).toLocaleString()} {position.asset}</span>
-            </div>
-            
-            {type === "borrowing" && isBorrowingPosition(position) && (
-              <div className="mt-4 p-3 bg-primary/5 rounded-lg">
-                <p className="text-sm font-medium mb-1">Colateral a ser liberado:</p>
-                <p>
-                  {position.collateral.amount.toLocaleString()} {position.collateral.asset}
+          Você está prestes a {operationVerb} {totalAmount.toFixed(6)} {symbol}.
+          {type === "lending" && (
+            <>
+              {" "}Este valor inclui o principal e juros acumulados.
+              {!hasEnoughLiquidity && (
+                <p className="text-destructive mt-2">
+                  Atenção: O pool está com liquidez reduzida no momento. Você pode não conseguir resgatar o valor total.
                 </p>
-              </div>
-            )}
-          </div>
+              )}
+            </>
+          )}
+          {type === "borrowing" && (
+            <>
+              {" "}Este valor inclui o empréstimo original e juros acumulados. Ao pagar, você receberá de volta seu colateral de {position.collateral?.amount.toFixed(6)} {position.collateral?.asset}.
+            </>
+          )}
         </AlertDialogDescription>
       </AlertDialogHeader>
+      
+      {error && (
+        <div className="p-3 bg-destructive/10 rounded-md text-destructive text-sm mb-4">
+          {error}
+        </div>
+      )}
+      
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={processing}>Cancelar</AlertDialogCancel>
+        <Button variant="outline" className="w-full">
+          Cancelar
+        </Button>
         <Button 
-          onClick={handleClosePosition}
-          disabled={processing}
+          variant={type === "lending" ? "default" : "destructive"}
+          className="w-full"
+          disabled={loading || (type === "lending" && !hasEnoughLiquidity)}
+          onClick={handleClose}
         >
-          {processing && (
-            <Spinner className="mr-2 h-4 w-4 animate-spin" />
-          )}
-          {type === "lending" ? "Encerrar e Resgatar" : "Encerrar e Pagar"}
+          {loading && <Spinner className="mr-2 h-4 w-4" />}
+          {loading ? "Processando..." : `Confirmar ${operationType}`}
         </Button>
       </AlertDialogFooter>
     </AlertDialogContent>

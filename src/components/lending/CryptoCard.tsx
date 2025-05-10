@@ -1,7 +1,7 @@
 
 import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { getTokenAPY, getTokenAPR } from "@/services/crypto/lending/lendingService";
+import { getTokenAPY, getTokenAPR, getTokenLiquidity } from "@/services/crypto/lending/lendingService";
 import { Badge } from "@/components/ui/badge";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +28,15 @@ export function CryptoCard({ symbol, type, isActive, onClick, positionId }: Cryp
   
   // Find token info including image
   const tokenInfo = prices.find(price => price.symbol.toUpperCase() === symbol.toUpperCase());
+  
+  // Get liquidity for this token
+  const liquidity = getTokenLiquidity(symbol);
+  const formattedLiquidity = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    notation: 'compact',
+    maximumFractionDigits: 1
+  }).format(liquidity);
   
   return (
     <Card 
@@ -66,7 +75,10 @@ export function CryptoCard({ symbol, type, isActive, onClick, positionId }: Cryp
             </div>
             <div>
               <p className="font-medium">{symbol}</p>
-              <p className="text-xs text-muted-foreground">{rate}% {rateType}</p>
+              <div className="flex space-x-2 text-xs text-muted-foreground">
+                <span>{rate}% {rateType}</span>
+                {!isActive && <span>• {formattedLiquidity}</span>}
+              </div>
             </div>
           </div>
           {isActive && (

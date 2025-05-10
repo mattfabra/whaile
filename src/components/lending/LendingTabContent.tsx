@@ -5,6 +5,7 @@ import { CryptoCard } from "./CryptoCard";
 import { TOKEN_LENDING_RATES, getTokenAPY } from "@/services/crypto/lending/lendingService";
 import { LendingActionDialog } from "./LendingActionDialog";
 import { useWallet } from "@/contexts/WalletContext";
+import { Badge } from "@/components/ui/badge";
 
 export function LendingTabContent() {
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
@@ -13,7 +14,7 @@ export function LendingTabContent() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   // Default tokens to show
-  const defaultTokens = ["BTC", "ETH", "USDT", "SOL"];
+  const defaultTokens = ["BTC", "ETH", "USDT", "SOL", "BNB", "XRP"];
   
   // All available tokens
   const allTokens = Object.keys(TOKEN_LENDING_RATES);
@@ -49,7 +50,12 @@ export function LendingTabContent() {
       {/* Active Positions */}
       {activeTokens.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Suas posições ativas</h3>
+          <div className="flex items-center">
+            <h3 className="text-sm font-medium">Suas posições ativas</h3>
+            <Badge variant="outline" className="ml-2 bg-primary/10">
+              {lendingPositions.length} posição{lendingPositions.length !== 1 ? 'ões' : ''}
+            </Badge>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {activeTokens.map((token) => (
               activePositionsByToken[token].map((position) => (
@@ -69,7 +75,7 @@ export function LendingTabContent() {
       
       {/* Main Tokens */}
       <div className="space-y-2">
-        <h3 className="text-sm font-medium">Principais tokens</h3>
+        <h3 className="text-sm font-medium">Tokens disponíveis para empréstimo</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {defaultTokens.map((token) => {
             // Skip if already shown in active positions
@@ -87,6 +93,26 @@ export function LendingTabContent() {
           })}
         </div>
       </div>
+      
+      {/* More tokens section */}
+      {allTokens.length > defaultTokens.length && (
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium">Mais tokens</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {allTokens
+              .filter(token => !defaultTokens.includes(token) && !activeTokens.includes(token))
+              .map((token) => (
+                <CryptoCard
+                  key={token}
+                  symbol={token}
+                  type="lending"
+                  isActive={false}
+                  onClick={() => handleSelectToken(token)}
+                />
+              ))}
+          </div>
+        </div>
+      )}
       
       {/* Action Dialog */}
       {selectedToken && (

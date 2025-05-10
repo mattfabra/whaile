@@ -1,6 +1,6 @@
-
 import { v4 as uuidv4 } from 'uuid';
 import { LendingPosition, BorrowingPosition } from "@/types/wallet";
+import { getDynamicInterestRate } from "@/services/crypto/ltvService";
 
 // Local storage keys
 const LENDING_POSITIONS_KEY = "whAiLe_lending_positions";
@@ -22,6 +22,20 @@ export const TOKEN_LENDING_RATES = {
 
 // Default APY/APR for tokens not in the list
 const DEFAULT_RATE = { apy: 4.0, apr: 6.0 };
+
+// Token liquidity information (simulated pool sizes in USD)
+export const TOKEN_LIQUIDITY = {
+  BTC: 5000000,
+  ETH: 7000000,
+  USDT: 10000000,
+  SOL: 2000000,
+  BNB: 3000000,
+  XRP: 1500000,
+  ADA: 1200000,
+  DOGE: 800000,
+  DOT: 1000000,
+  MATIC: 900000,
+};
 
 // Save lending positions to local storage
 export const saveLendingPositions = (positions: LendingPosition[]): void => {
@@ -45,25 +59,64 @@ export const loadBorrowingPositions = (): BorrowingPosition[] => {
   return positions ? JSON.parse(positions) : [];
 };
 
-// Get APY for a specific token
+// Calculate pool utilization rate
+export const calculatePoolUtilization = (symbol: string): number => {
+  const lendingPositions = loadLendingPositions();
+  const borrowingPositions = loadBorrowingPositions();
+  
+  // Calculate total supplied and borrowed for this token
+  const totalSupplied = lendingPositions
+    .filter(p => p.asset === symbol)
+    .reduce((sum, p) => sum + p.amount, 0);
+  
+  const totalBorrowed = borrowingPositions
+    .filter(p => p.asset === symbol)
+    .reduce((sum, p) => sum + p.amount, 0);
+  
+  // Calculate utilization rate (0-1)
+  return totalSupplied > 0 ? Math.min(totalBorrowed / totalSupplied, 0.9) : 0;
+};
+
+// Get APY for a specific token based on pool utilization
 export const getTokenAPY = (symbol: string): number => {
   const tokenUpper = symbol.toUpperCase();
-  return TOKEN_LENDING_RATES[tokenUpper]?.apy || DEFAULT_RATE.apy;
+  const baseRate = TOKEN_LENDING_RATES[tokenUpper]?.apy || DEFAULT_RATE.apy;
+  
+  // Calculate utilization-based APY adjustment
+  const utilization = calculatePoolUtilization(tokenUpper);
+  
+  // Apply utilization curve: higher utilization = higher APY
+  // This creates a dynamic APY that rises as more of the pool is utilized
+  const utilizationBonus = utilization * 10; // Up to 10% bonus for 100% utilization
+  
+  return Number((baseRate + utilizationBonus).toFixed(2));
 };
 
 // Get APR for a specific token
 export const getTokenAPR = (symbol: string): number => {
   const tokenUpper = symbol.toUpperCase();
-  return TOKEN_LENDING_RATES[tokenUpper]?.apr || DEFAULT_RATE.apr;
+  const baseRate = TOKEN_LENDING_RATES[tokenUpper]?.apr || DEFAULT_RATE.apr;
+  
+  // Calculate utilization-based APR adjustment
+  const utilization = calculatePoolUtilization(tokenUpper);
+  const utilizationBonus = utilization * 12; // Up to 12% bonus for 100% utilization
+  
+  return Number((baseRate + utilizationBonus).toFixed(2));
 };
 
-// Calculate projected earnings after 1 year
+// Get available liquidity for a token
+export const getTokenLiquidity = (symbol: string): number => {
+  const tokenUpper = symbol.toUpperCase();
+  return TOKEN_LIQUIDITY[tokenUpper] || 500000; // Default $500k liquidity
+};
+
+// Calculate projected earnings for different time periods
 export const calculateProjectedEarnings = (
   amount: number, 
   apy: number, 
   days: number = 365
 ): number => {
-  // Convert APY to decimal and calculate daily rate
+  // Convert APY to decimal and calculate daily interest
   const apyDecimal = apy / 100;
   const dailyRate = Math.pow(1 + apyDecimal, 1/365) - 1;
   
@@ -169,7 +222,16 @@ export const withdrawLendingPosition = (
   const position = positions[positionIndex];
   
   // Check if withdrawal amount is valid
-  if (amount > position.amount) {
+  if (amount > position.amount + position.interest) {
+    return { success: false };
+  }
+  
+  // Check if there's enough liquidity in the pool
+  const tokenSymbol = position.asset;
+  const poolLiquidity = getTokenLiquidity(tokenSymbol);
+  
+  // Simplified liquidity check (in a real system this would be more complex)
+  if (amount > poolLiquidity * 0.1) { // Limiting withdrawals to 10% of pool
     return { success: false };
   }
   
@@ -177,14 +239,14 @@ export const withdrawLendingPosition = (
   let removedPosition = false;
   
   // If withdrawing all, remove the position
-  if (amount === position.amount) {
+  if (amount >= position.amount + position.interest) {
     updatedPositions = positions.filter(p => p.id !== id);
     removedPosition = true;
   } else {
     // If partial withdrawal, update the position
     const updatedPosition = {
       ...position,
-      amount: position.amount - amount
+      amount: position.amount + position.interest - amount
     };
     
     updatedPositions = [...positions];
@@ -268,4 +330,33 @@ export const calculateLendingTotals = () => {
     totalLent,
     totalBorrowed
   };
+};
+
+// Calculate accumulated interest for a lending position
+export const calculateAccumulatedInterest = (position: LendingPosition): number => {
+  const startDate = new Date(position.startDate);
+  const now = new Date();
+  const daysElapsed = (now.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24);
+  
+  // Daily interest rate based on APY
+  const dailyRate = Math.pow(1 + position.apy / 100, 1/365) - 1;
+  
+  // Calculate interest using compound interest formula
+  const interest = position.amount * Math.pow(1 + dailyRate, daysElapsed) - position.amount;
+  
+  return interest;
+};
+
+// Update interest for all lending positions
+export const updateAllLendingInterest = () => {
+  const positions = loadLendingPositions();
+  
+  const updatedPositions = positions.map(position => {
+    const interest = calculateAccumulatedInterest(position);
+    return { ...position, interest };
+  });
+  
+  saveLendingPositions(updatedPositions);
+  
+  return updatedPositions;
 };

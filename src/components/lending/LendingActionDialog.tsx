@@ -13,9 +13,11 @@ import { Label } from "@/components/ui/label";
 import { useWallet } from "@/contexts/WalletContext";
 import { 
   getTokenAPY, 
-  calculateProjectedEarnings 
+  calculateProjectedEarnings,
+  getTokenLiquidity
 } from "@/services/crypto/lending/lendingService";
 import { Spinner } from "../ui/spinner";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 interface LendingActionDialogProps {
   token: string;
@@ -30,9 +32,9 @@ export function LendingActionDialog({
 }: LendingActionDialogProps) {
   const [amount, setAmount] = useState("");
   const [invalidAmount, setInvalidAmount] = useState(false);
-  const [projectedEarnings, setProjectedEarnings] = useState(0);
   const [loading, setLoading] = useState(false);
   const { assets, createLendingPosition } = useWallet();
+  const { prices } = useCryptoPrices();
   
   // Get APY for the token
   const apy = getTokenAPY(token);
@@ -41,14 +43,37 @@ export function LendingActionDialog({
   const userAsset = assets.find(asset => asset.symbol === token);
   const maxAmount = userAsset?.amount || 0;
   
+  // Calculate projected earnings for different time periods
+  const [projectedEarnings, setProjectedEarnings] = useState({
+    daily: 0,
+    weekly: 0,
+    monthly: 0,
+    yearly: 0
+  });
+  
+  // Get token price
+  const tokenPrice = prices.find(p => p.symbol === token)?.price || 0;
+  
+  // Calculate pool liquidity
+  const poolLiquidity = getTokenLiquidity(token);
+  const formattedLiquidity = new Intl.NumberFormat('en-US', { 
+    style: 'currency', 
+    currency: 'USD',
+    maximumFractionDigits: 0
+  }).format(poolLiquidity);
+  
   // Calculate projected earnings whenever amount changes
   useEffect(() => {
     const numAmount = parseFloat(amount) || 0;
     if (numAmount > 0) {
-      const earnings = calculateProjectedEarnings(numAmount, apy);
-      setProjectedEarnings(earnings);
+      setProjectedEarnings({
+        daily: calculateProjectedEarnings(numAmount, apy, 1),
+        weekly: calculateProjectedEarnings(numAmount, apy, 7),
+        monthly: calculateProjectedEarnings(numAmount, apy, 30),
+        yearly: calculateProjectedEarnings(numAmount, apy, 365)
+      });
     } else {
-      setProjectedEarnings(0);
+      setProjectedEarnings({ daily: 0, weekly: 0, monthly: 0, yearly: 0 });
     }
   }, [amount, apy]);
   
@@ -97,6 +122,15 @@ export function LendingActionDialog({
     }
   };
   
+  // Calculate token value in USD
+  const amountUSD = (parseFloat(amount) || 0) * tokenPrice;
+  const formattedAmountUSD = new Intl.NumberFormat('en-US', { 
+    style: 'currency', 
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(amountUSD);
+  
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
@@ -105,6 +139,11 @@ export function LendingActionDialog({
         </DialogHeader>
         
         <div className="space-y-4 py-2">
+          <div className="flex items-center justify-between text-sm">
+            <span>Liquidez do pool:</span>
+            <span className="font-medium">{formattedLiquidity}</span>
+          </div>
+          
           <div className="space-y-2">
             <div className="flex justify-between items-center">
               <Label htmlFor="amount">Valor a emprestar</Label>
@@ -124,6 +163,11 @@ export function LendingActionDialog({
                 Max
               </Button>
             </div>
+            {!invalidAmount && amount && (
+              <p className="text-xs text-muted-foreground">
+                ≈ {formattedAmountUSD}
+              </p>
+            )}
             {invalidAmount && (
               <p className="text-xs text-destructive">
                 {parseFloat(amount) <= 0 ? "Insira um valor maior que zero." : "Saldo insuficiente."}
@@ -136,17 +180,50 @@ export function LendingActionDialog({
               <span className="text-sm">APY</span>
               <span className="text-sm font-medium">{apy}%</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm">Rendimento projetado (1 ano)</span>
-              <span className="text-sm font-medium">
-                +{projectedEarnings.toLocaleString()} {token}
-              </span>
+            
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Rendimento projetado:</p>
+              
+              <div className="grid grid-cols-2 gap-2">
+                <div className="text-xs space-y-1">
+                  <div className="flex justify-between">
+                    <span>Diário:</span>
+                    <span className="font-medium">
+                      +{projectedEarnings.daily.toFixed(6)} {token}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>7 dias:</span>
+                    <span className="font-medium">
+                      +{projectedEarnings.weekly.toFixed(6)} {token}
+                    </span>
+                  </div>
+                </div>
+                
+                <div className="text-xs space-y-1">
+                  <div className="flex justify-between">
+                    <span>30 dias:</span>
+                    <span className="font-medium">
+                      +{projectedEarnings.monthly.toFixed(6)} {token}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>1 ano:</span>
+                    <span className="font-medium">
+                      +{projectedEarnings.yearly.toFixed(4)} {token}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm">Total após 1 ano</span>
-              <span className="text-sm font-medium">
-                {(parseFloat(amount) || 0 + projectedEarnings).toLocaleString()} {token}
-              </span>
+            
+            <div className="pt-2 border-t border-border">
+              <div className="flex justify-between">
+                <span className="text-sm">Total após 1 ano</span>
+                <span className="text-sm font-medium">
+                  {((parseFloat(amount) || 0) + projectedEarnings.yearly).toFixed(4)} {token}
+                </span>
+              </div>
             </div>
           </div>
         </div>
