@@ -11,6 +11,7 @@ import {
 } from '../calculations';
 import * as storage from '../storage';
 import { TOKEN_LENDING_RATES, DEFAULT_RATE, TOKEN_LIQUIDITY } from '../constants';
+import * as calculationsModule from '../calculations';
 
 // Mock the storage functions
 jest.mock('../storage', () => ({
@@ -56,7 +57,8 @@ describe('Lending Calculations', () => {
   
   describe('getTokenAPY', () => {
     test('should return correct APY with utilization bonus', () => {
-      jest.spyOn(global, 'calculatePoolUtilization').mockReturnValue(0.5);
+      // Fix: Use jest.spyOn on the imported module instead of global
+      jest.spyOn(calculationsModule, 'calculatePoolUtilization').mockReturnValue(0.5);
       
       const result = getTokenAPY('BTC');
       
@@ -65,7 +67,8 @@ describe('Lending Calculations', () => {
     });
     
     test('should use DEFAULT_RATE for unknown token', () => {
-      jest.spyOn(global, 'calculatePoolUtilization').mockReturnValue(0.5);
+      // Fix: Use jest.spyOn on the imported module instead of global
+      jest.spyOn(calculationsModule, 'calculatePoolUtilization').mockReturnValue(0.5);
       
       const result = getTokenAPY('UNKNOWN');
       
@@ -99,7 +102,7 @@ describe('Lending Calculations', () => {
   
   describe('calculateAccumulatedInterest', () => {
     test('should calculate correct interest for a position', () => {
-      // Mock date for consistent testing
+      // Fix: Use Date objects properly
       const mockCurrentDate = new Date('2023-06-01');
       const mockStartDate = new Date('2023-05-01');
       jest.spyOn(global, 'Date').mockImplementation(() => mockCurrentDate as unknown as string);
@@ -109,7 +112,7 @@ describe('Lending Calculations', () => {
         asset: 'BTC',
         amount: 1000,
         apy: 5,
-        startDate: mockStartDate.toISOString(),
+        startDate: mockStartDate.toISOString(), // Use ISO string for the startDate
         interest: 0
       };
       
