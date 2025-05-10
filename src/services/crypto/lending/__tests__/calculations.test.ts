@@ -105,7 +105,7 @@ describe('Lending Calculations', () => {
       // Fix: Use Date objects properly
       const mockCurrentDate = new Date('2023-06-01');
       const mockStartDate = new Date('2023-05-01');
-      jest.spyOn(global, 'Date').mockImplementation(() => mockCurrentDate as unknown as string);
+      jest.spyOn(global, 'Date').mockImplementation(() => mockCurrentDate);
       
       const position = {
         id: '1',
