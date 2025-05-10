@@ -9,9 +9,7 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useLending } from "@/hooks/useLending";
-import { useBorrowing } from "@/hooks/useBorrowing";
-import { useInsurance } from "@/hooks/useInsurance";
+import { useWallet } from "@/contexts/WalletContext";
 import { useToast } from "@/hooks/use-toast";
 import { Spinner } from "../ui/spinner";
 import { BorrowingPosition } from "@/types/wallet";
@@ -23,8 +21,7 @@ interface ClosePositionDialogProps {
 }
 
 export function ClosePositionDialog({ positionId, type, symbol }: ClosePositionDialogProps) {
-  const { lendingPositions, withdrawLending } = useLending();
-  const { borrowingPositions, repayBorrowing } = useBorrowing();
+  const { lendingPositions, borrowingPositions, withdrawLending, repayBorrowing } = useWallet();
   const [processing, setProcessing] = useState(false);
   const { toast } = useToast();
   

@@ -18,12 +18,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { useInsurance } from "@/hooks/useInsurance";
 import { useWallet } from "@/contexts/WalletContext";
 import { 
   getTokenAPR, 
   calculateProjectedCost 
 } from "@/services/crypto/lending/lendingService";
+import { Spinner } from "../ui/spinner";
 
 interface BorrowingActionDialogProps {
   token: string;
@@ -43,8 +43,7 @@ export function BorrowingActionDialog({
   const [invalidCollateral, setInvalidCollateral] = useState(false);
   const [projectedCost, setProjectedCost] = useState(0);
   const [loading, setLoading] = useState(false);
-  const { createBorrowingPosition } = useInsurance();
-  const { assets } = useWallet();
+  const { assets, createBorrowingPosition } = useWallet();
   
   // Get APR for the token
   const apr = getTokenAPR(token);
@@ -254,6 +253,7 @@ export function BorrowingActionDialog({
             disabled={invalidAmount || amount === "" || 
                     invalidCollateral || collateralAmount === "" || 
                     !collateralAsset || loading}>
+            {loading && <Spinner className="mr-2 h-4 w-4" />}
             {loading ? "Processando..." : "Confirmar operação"}
           </Button>
         </DialogFooter>

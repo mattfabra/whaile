@@ -4,12 +4,12 @@ import { CryptoDropdown } from "../trading/quick-trade/CryptoDropdown";
 import { CryptoCard } from "./CryptoCard";
 import { TOKEN_LENDING_RATES, getTokenAPR } from "@/services/crypto/lending/lendingService";
 import { BorrowingActionDialog } from "./BorrowingActionDialog";
-import { useBorrowing } from "@/hooks/useBorrowing";
+import { useWallet } from "@/contexts/WalletContext";
 
 export function BorrowingTabContent() {
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [showActionDialog, setShowActionDialog] = useState(false);
-  const { borrowingPositions } = useBorrowing();
+  const { borrowingPositions } = useWallet();
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   // Default tokens to show

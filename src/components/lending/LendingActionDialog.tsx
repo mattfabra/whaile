@@ -10,12 +10,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { useInsurance } from "@/hooks/useInsurance";
 import { useWallet } from "@/contexts/WalletContext";
 import { 
   getTokenAPY, 
   calculateProjectedEarnings 
 } from "@/services/crypto/lending/lendingService";
+import { Spinner } from "../ui/spinner";
 
 interface LendingActionDialogProps {
   token: string;
@@ -32,8 +32,7 @@ export function LendingActionDialog({
   const [invalidAmount, setInvalidAmount] = useState(false);
   const [projectedEarnings, setProjectedEarnings] = useState(0);
   const [loading, setLoading] = useState(false);
-  const { createLendingPosition } = useInsurance();
-  const { assets } = useWallet();
+  const { assets, createLendingPosition } = useWallet();
   
   // Get APY for the token
   const apy = getTokenAPY(token);
@@ -154,6 +153,7 @@ export function LendingActionDialog({
           <Button 
             onClick={handleConfirm} 
             disabled={invalidAmount || amount === "" || loading}>
+            {loading && <Spinner className="mr-2 h-4 w-4" />}
             {loading ? "Processando..." : "Confirmar operação"}
           </Button>
         </DialogFooter>

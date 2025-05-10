@@ -2,15 +2,14 @@
 import React, { useState, useRef } from "react";
 import { CryptoDropdown } from "../trading/quick-trade/CryptoDropdown";
 import { CryptoCard } from "./CryptoCard";
-import { useInsurance } from "@/hooks/useInsurance";
 import { TOKEN_LENDING_RATES, getTokenAPY } from "@/services/crypto/lending/lendingService";
 import { LendingActionDialog } from "./LendingActionDialog";
-import { useLending } from "@/hooks/useLending";
+import { useWallet } from "@/contexts/WalletContext";
 
 export function LendingTabContent() {
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [showActionDialog, setShowActionDialog] = useState(false);
-  const { lendingPositions } = useLending();
+  const { lendingPositions } = useWallet();
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   // Default tokens to show
