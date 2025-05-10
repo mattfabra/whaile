@@ -18,7 +18,7 @@ export const usePortfolioState = () => {
   const { toast } = useToast();
 
   // Lending operations
-  const createLendingPosition = async (asset: string, amount: number, apy: number) => {
+  const createLendingPosition = async (asset: string, amount: number, apy: number): Promise<boolean> => {
     try {
       // Create lending position
       const newPosition = createLendingPositionService(asset, amount, apy);
@@ -43,7 +43,7 @@ export const usePortfolioState = () => {
     }
   };
   
-  const withdrawLending = async (id: string, amount: number) => {
+  const withdrawLending = async (id: string, amount: number): Promise<boolean> => {
     try {
       const result = withdrawLendingPosition(id, amount);
       
@@ -82,7 +82,7 @@ export const usePortfolioState = () => {
     apr: number,
     collateralAsset: string,
     collateralAmount: number
-  ) => {
+  ): Promise<boolean> => {
     try {
       // Calculate collateral value (simplified)
       const collateralValue = collateralAmount;
@@ -117,7 +117,7 @@ export const usePortfolioState = () => {
     }
   };
   
-  const repayBorrowing = async (id: string, amount: number) => {
+  const repayBorrowing = async (id: string, amount: number): Promise<boolean> => {
     try {
       const result = repayBorrowingPosition(id, amount);
       

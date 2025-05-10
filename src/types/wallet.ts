@@ -55,11 +55,11 @@ export interface WalletContextType {
   buyAsset: (symbol: string, name: string, amount: number, price: number) => void;
   sellAsset: (symbol: string, amount: number, price: number) => void;
   createStakingPosition: (asset: string, amount: number, apy: number) => void;
-  createLendingPosition: (asset: string, amount: number, apy: number) => void;
-  createBorrowingPosition: (asset: string, amount: number, apr: number, collateralAsset: string, collateralAmount: number) => void;
+  createLendingPosition: (asset: string, amount: number, apy: number) => Promise<boolean>;
+  createBorrowingPosition: (asset: string, amount: number, apr: number, collateralAsset: string, collateralAmount: number) => Promise<boolean>;
   withdrawStaking: (id: string, amount: number) => void;
-  withdrawLending: (id: string, amount: number) => void;
-  repayBorrowing: (id: string, amount: number) => void;
+  withdrawLending: (id: string, amount: number) => Promise<boolean>;
+  repayBorrowing: (id: string, amount: number) => Promise<boolean>;
   addAsset: (symbol: string, amount: number, value: number) => void;
   addAssetDirectly: (symbol: string, name: string, amount: number) => void; // Add this new function
   setAssets: React.Dispatch<React.SetStateAction<Asset[]>>;

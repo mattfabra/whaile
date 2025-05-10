@@ -124,17 +124,22 @@ export function BorrowingActionDialog({
     }
     
     setLoading(true);
-    const success = await createBorrowingPosition(
-      token,
-      numAmount,
-      apr,
-      collateralAsset,
-      numCollateral
-    );
-    setLoading(false);
-    
-    if (success) {
-      onClose();
+    try {
+      const success = await createBorrowingPosition(
+        token,
+        numAmount,
+        apr,
+        collateralAsset,
+        numCollateral
+      );
+      
+      if (success) {
+        onClose();
+      }
+    } catch (error) {
+      console.error("Error confirming borrowing:", error);
+    } finally {
+      setLoading(false);
     }
   };
   

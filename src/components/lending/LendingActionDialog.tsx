@@ -84,11 +84,16 @@ export function LendingActionDialog({
     }
     
     setLoading(true);
-    const success = await createLendingPosition(token, numAmount, apy);
-    setLoading(false);
-    
-    if (success) {
-      onClose();
+    try {
+      const success = await createLendingPosition(token, numAmount, apy);
+      
+      if (success) {
+        onClose();
+      }
+    } catch (error) {
+      console.error("Error confirming lending:", error);
+    } finally {
+      setLoading(false);
     }
   };
   
