@@ -116,7 +116,14 @@ const CryptoPurchase = () => {
       description: `Você comprou ${calculateCrypto()} ${safeSymbol} com sucesso!`,
     });
   };
-
+  
+  // Handle explicit cancel action
+  const handleCancelConfirmation = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setShowConfirmation(false);
+  };
+  
   return (
     <div className="container mx-auto p-4 pb-20">
       <Button
@@ -268,11 +275,7 @@ const CryptoPurchase = () => {
           <DialogFooter className="flex sm:justify-between gap-3">
             <Button 
               variant="outline" 
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setShowConfirmation(false);
-              }}
+              onClick={handleCancelConfirmation}
             >
               Cancelar
             </Button>

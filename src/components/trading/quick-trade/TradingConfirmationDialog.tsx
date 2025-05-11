@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -91,6 +92,13 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     }
   };
 
+  // Handle cancel action - Adicionando manipulador direto para o botão de cancelar
+  const handleCancel = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onClose();
+  };
+
   // Render the confirmation dialog
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -130,7 +138,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={onClose}
+            onClick={handleCancel}
             disabled={isExecuting}
             className="flex-1"
           >

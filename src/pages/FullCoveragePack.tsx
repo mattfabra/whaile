@@ -102,6 +102,10 @@ const FullCoveragePack = () => {
     navigate("/insurance-dashboard");
   };
 
+  const handleCancelConfirmation = () => {
+    setShowConfirmation(false);
+  };
+
   const handleBack = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -350,7 +354,7 @@ const FullCoveragePack = () => {
           <DialogFooter className="flex sm:justify-between gap-3">
             <Button
               variant="outline"
-              onClick={() => setShowConfirmation(false)}
+              onClick={handleCancelConfirmation}
             >
               Cancelar
             </Button>

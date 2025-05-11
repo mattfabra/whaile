@@ -153,6 +153,11 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
     return "";
   };
 
+  // Manipulador de evento para o botão cancelar
+  const handleCancel = () => {
+    onOpenChange(false);
+  };
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -255,7 +260,7 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel onClick={handleCancel}>Cancelar</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} className="bg-primary hover:bg-primary/90">
             Confirmar
           </AlertDialogAction>
