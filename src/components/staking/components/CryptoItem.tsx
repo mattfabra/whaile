@@ -10,6 +10,10 @@ interface CryptoItemProps {
   apy?: string;
   onClick: () => void;
   showPrice?: boolean;
+  // Add the missing props
+  handleImageLoad?: (symbol: string) => void;
+  handleImageError?: (symbol: string) => void;
+  imageLoading?: Record<string, boolean>;
 }
 
 export const CryptoItem: React.FC<CryptoItemProps> = ({
@@ -20,6 +24,10 @@ export const CryptoItem: React.FC<CryptoItemProps> = ({
   apy,
   onClick,
   showPrice = true,
+  // Include the new props with defaults
+  handleImageLoad,
+  handleImageError,
+  imageLoading
 }) => {
   return (
     <div 

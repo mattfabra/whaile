@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Coin } from "lucide-react";
+import { Coins } from "lucide-react";
 
 interface CryptoLogoProps {
   symbol: string;
@@ -69,7 +69,7 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
       
       {error ? (
         <div className={`${sizeClasses} bg-primary/10 rounded-full flex items-center justify-center text-xs font-semibold`}>
-          <Coin className="w-3/5 h-3/5 text-muted-foreground" />
+          <Coins className="w-3/5 h-3/5 text-muted-foreground" />
         </div>
       ) : (
         image && (
