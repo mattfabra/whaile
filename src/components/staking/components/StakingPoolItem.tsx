@@ -3,6 +3,7 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/components/trading/utils/formatters";
 import { CryptoPrice } from "@/services/crypto/types";
+import { CryptoLogo } from "@/components/common/CryptoLogo";
 
 interface StakingPoolItemProps {
   symbol: string;
@@ -28,6 +29,9 @@ export const StakingPoolItem: React.FC<StakingPoolItemProps> = ({
     return formatCurrency(amount, amount < 1 ? 4 : 3);
   };
 
+  // Get image from prices if available
+  const cryptoImage = prices?.find(p => p.symbol === symbol)?.image;
+
   return (
     <div 
       className={`flex items-center justify-between p-3 rounded-lg 
@@ -36,13 +40,12 @@ export const StakingPoolItem: React.FC<StakingPoolItemProps> = ({
     >
       <div>
         <div className="flex items-center gap-2">
-          {prices?.find(p => p.symbol === symbol)?.image && (
-            <img 
-              src={prices.find(p => p.symbol === symbol)?.image} 
-              alt={symbol} 
-              className="w-6 h-6 mr-2 rounded-full" 
-            />
-          )}
+          <CryptoLogo 
+            symbol={symbol} 
+            image={cryptoImage} 
+            size="sm"
+            className="mr-2"
+          />
           <p className="font-medium">{symbol}</p>
         </div>
         <p className="text-sm text-muted-foreground">Available: {isHeld ? formatAssetAmount(userAmount) : '0'} {symbol}</p>

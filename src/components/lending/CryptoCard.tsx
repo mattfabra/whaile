@@ -1,14 +1,14 @@
 
 import React from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { getTokenAPY, getTokenAPR, getTokenLiquidity } from "@/services/crypto/lending";  // Updated import
+import { getTokenAPY, getTokenAPR, getTokenLiquidity } from "@/services/crypto/lending";
 import { Badge } from "@/components/ui/badge";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { X } from "lucide-react";
 import { ClosePositionDialog } from "./ClosePositionDialog";
+import { CryptoLogo } from "@/components/common/CryptoLogo";
 
 interface CryptoCardProps {
   symbol: string;
@@ -23,8 +23,6 @@ export function CryptoCard({ symbol, type, isActive, onClick, positionId }: Cryp
   const rate = type === "lending" ? getTokenAPY(symbol) : getTokenAPR(symbol);
   const rateType = type === "lending" ? "APY" : "APR";
   const { prices } = useCryptoPrices();
-  const [imageLoading, setImageLoading] = React.useState(true);
-  const [imageError, setImageError] = React.useState(false);
   
   // Find token info including image
   const tokenInfo = prices.find(price => price.symbol.toUpperCase() === symbol.toUpperCase());
@@ -47,38 +45,15 @@ export function CryptoCard({ symbol, type, isActive, onClick, positionId }: Cryp
       <CardContent className="p-3 flex flex-col">
         <div className="flex items-center justify-between mb-2" onClick={onClick}>
           <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold relative">
-              {tokenInfo?.image && !imageError ? (
-                <>
-                  {imageLoading && (
-                    <div className="absolute inset-0">
-                      <Skeleton className="w-8 h-8 rounded-full" />
-                    </div>
-                  )}
-                  <img
-                    src={tokenInfo.image}
-                    alt={symbol}
-                    className="w-8 h-8 rounded-full"
-                    style={{ opacity: imageLoading ? 0 : 1 }}
-                    onLoad={() => setImageLoading(false)}
-                    onError={() => {
-                      setImageLoading(false);
-                      setImageError(true);
-                    }}
-                  />
-                </>
-              ) : (
-                <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center text-xs font-semibold">
-                  {symbol.substring(0, 2)}
-                </div>
-              )}
-            </div>
+            <CryptoLogo 
+              symbol={symbol}
+              image={tokenInfo?.image}
+              size="md"
+              className="mr-2"
+            />
             <div>
               <p className="font-medium">{symbol}</p>
-              <div className="flex space-x-2 text-xs text-muted-foreground">
-                <span>{rate}% {rateType}</span>
-                {!isActive && <span>• {formattedLiquidity}</span>}
-              </div>
+              <p className="text-xs text-muted-foreground">{rate}% {rateType}</p>
             </div>
           </div>
           {isActive && (

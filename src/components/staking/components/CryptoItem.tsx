@@ -1,6 +1,6 @@
 
 import React from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CryptoLogo } from "@/components/common/CryptoLogo";
 
 interface CryptoItemProps {
   symbol: string;
@@ -10,9 +10,6 @@ interface CryptoItemProps {
   apy?: string;
   onClick: () => void;
   showPrice?: boolean;
-  handleImageLoad: (symbol: string) => void;
-  handleImageError: (symbol: string) => void;
-  imageLoading: Record<string, boolean>;
 }
 
 export const CryptoItem: React.FC<CryptoItemProps> = ({
@@ -23,9 +20,6 @@ export const CryptoItem: React.FC<CryptoItemProps> = ({
   apy,
   onClick,
   showPrice = true,
-  handleImageLoad,
-  handleImageError,
-  imageLoading,
 }) => {
   return (
     <div 
@@ -33,23 +27,11 @@ export const CryptoItem: React.FC<CryptoItemProps> = ({
       onClick={onClick}
     >
       <div className="flex items-center">
-        <div className="w-6 h-6 mr-2 relative">
-          {!image || imageLoading[symbol] !== false ? (
-            <div className="absolute inset-0">
-              <Skeleton className="w-6 h-6 rounded-full" />
-            </div>
-          ) : null}
-          {image && (
-            <img
-              src={image}
-              alt={symbol}
-              className="w-6 h-6 rounded-full object-contain"
-              style={{ opacity: imageLoading[symbol] === false ? 1 : 0 }}
-              onLoad={() => handleImageLoad(symbol)}
-              onError={() => handleImageError(symbol)}
-            />
-          )}
-        </div>
+        <CryptoLogo 
+          symbol={symbol} 
+          image={image} 
+          className="mr-2"
+        />
         <div>
           <div className="font-medium mr-2">{symbol}</div>
           {name && (

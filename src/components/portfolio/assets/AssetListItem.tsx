@@ -1,8 +1,9 @@
 
 import React from "react";
-import { TrendingUp, TrendingDown } from "lucide-react";
 import { Asset } from "@/types/wallet";
 import { formatBrazilianCurrency, formatCryptoAmount } from "../utils/formatters";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { CryptoLogo } from "@/components/common/CryptoLogo";
 
 interface AssetListItemProps {
   asset: Asset;
@@ -17,6 +18,9 @@ export const AssetListItem = ({
   change,
   currentValue 
 }: AssetListItemProps) => {
+  const { prices } = useCryptoPrices();
+  const cryptoInfo = prices.find(p => p.symbol === asset.symbol);
+  
   return (
     <div 
       className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-border hover:bg-accent/5 transition-colors"
@@ -26,6 +30,11 @@ export const AssetListItem = ({
       data-crypto-price={currentPrice}
     >
       <div className="flex items-center gap-3">
+        <CryptoLogo 
+          symbol={asset.symbol} 
+          image={cryptoInfo?.image} 
+          size="sm" 
+        />
         <div className="flex flex-col">
           <span className="font-medium">{asset.name}</span>
           <span className="text-sm text-muted-foreground">

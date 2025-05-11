@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { ChevronDown } from "lucide-react";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CryptoLogo } from "@/components/common/CryptoLogo";
 
 interface CryptoDropdownProps {
   value: string;
@@ -24,22 +24,6 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [imageLoading, setImageLoading] = useState<Record<string, boolean>>({});
-
-  // Handle image load events
-  const handleImageLoad = (symbol: string) => {
-    setImageLoading(prev => ({
-      ...prev,
-      [symbol]: false
-    }));
-  };
-
-  const handleImageError = (symbol: string) => {
-    setImageLoading(prev => ({
-      ...prev,
-      [symbol]: false
-    }));
-  };
 
   // Memoize sorted prices to prevent unnecessary re-sorting
   const sortedPrices = useMemo(() => {
@@ -99,25 +83,12 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
         onClick={() => setOpen((o) => !o)}
       >
         <div className="flex items-center">
-          {selectedCrypto?.image ? (
-            <div className="w-5 h-5 mr-2 relative">
-              {imageLoading[value] !== false && (
-                <div className="absolute inset-0">
-                  <Skeleton className="w-5 h-5 rounded-full" />
-                </div>
-              )}
-              <img
-                src={selectedCrypto.image}
-                alt={value}
-                className="w-5 h-5 rounded-full object-contain"
-                style={{ opacity: imageLoading[value] === false ? 1 : 0 }}
-                onLoad={() => handleImageLoad(value)}
-                onError={() => handleImageError(value)}
-              />
-            </div>
-          ) : (
-            <div className="w-5 h-5 mr-2 bg-muted rounded-full" />
-          )}
+          <CryptoLogo 
+            symbol={value || ""} 
+            image={selectedCrypto?.image} 
+            size="sm"
+            className="mr-2"
+          />
           <span>{value || placeholder}</span>
         </div>
         <ChevronDown className="h-4 w-4 ml-2" />
@@ -138,10 +109,10 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
             <div className="space-y-2 p-2">
               {[1, 2, 3, 4, 5].map(i => (
                 <div key={i} className="flex items-center p-2">
-                  <Skeleton className="w-6 h-6 rounded-full mr-2" />
+                  <CryptoLogo symbol={`Crypto${i}`} size="sm" className="mr-2" />
                   <div className="space-y-1">
-                    <Skeleton className="w-12 h-4" />
-                    <Skeleton className="w-24 h-3" />
+                    <div className="w-12 h-4 bg-muted animate-pulse rounded"></div>
+                    <div className="w-24 h-3 bg-muted animate-pulse rounded"></div>
                   </div>
                 </div>
               ))}
@@ -161,23 +132,12 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
                   setSearch("");
                 }}
               >
-                <div className="w-6 h-6 mr-2 relative">
-                  {!crypto.image || imageLoading[crypto.symbol] !== false ? (
-                    <div className="absolute inset-0">
-                      <Skeleton className="w-6 h-6 rounded-full" />
-                    </div>
-                  ) : null}
-                  {crypto.image && (
-                    <img
-                      src={crypto.image}
-                      alt={crypto.symbol}
-                      className="w-6 h-6 rounded-full object-contain"
-                      style={{ opacity: imageLoading[crypto.symbol] === false ? 1 : 0 }}
-                      onLoad={() => handleImageLoad(crypto.symbol)}
-                      onError={() => handleImageError(crypto.symbol)}
-                    />
-                  )}
-                </div>
+                <CryptoLogo 
+                  symbol={crypto.symbol} 
+                  image={crypto.image} 
+                  size="sm"
+                  className="mr-2"
+                />
                 <div>
                   <div className="font-medium mr-2">{crypto.symbol}</div>
                   <div className="text-xs text-muted-foreground">
@@ -197,4 +157,3 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
     </div>
   );
 };
-
