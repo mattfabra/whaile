@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import {
   AlertDialogContent,
@@ -5,6 +6,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogDescription,
+  AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useWallet } from "@/contexts/WalletContext";
@@ -15,12 +17,14 @@ interface ClosePositionDialogProps {
   positionId: string;
   type: "lending" | "borrowing";
   symbol: string;
+  onOpenChange: (open: boolean) => void; // Adicionando prop para controlar o estado do diálogo
 }
 
 export function ClosePositionDialog({
   positionId,
   type,
-  symbol
+  symbol,
+  onOpenChange
 }: ClosePositionDialogProps) {
   const { withdrawLending, repayBorrowing, lendingPositions, borrowingPositions } = useWallet();
   const [loading, setLoading] = useState(false);
@@ -70,6 +74,9 @@ export function ClosePositionDialog({
         setError(type === "lending" 
           ? "Não foi possível processar o resgate. Tente novamente." 
           : "Saldo insuficiente para encerrar o empréstimo.");
+      } else {
+        // Fechar o diálogo quando a operação for bem-sucedida
+        onOpenChange(false);
       }
     } catch (error) {
       console.error("Error closing position:", error);
@@ -77,6 +84,11 @@ export function ClosePositionDialog({
     } finally {
       setLoading(false);
     }
+  };
+
+  // Manipulador para o botão de cancelar
+  const handleCancel = () => {
+    onOpenChange(false);
   };
   
   if (!position) {
@@ -125,9 +137,9 @@ export function ClosePositionDialog({
       )}
       
       <AlertDialogFooter>
-        <Button variant="outline" className="w-full">
+        <AlertDialogCancel onClick={handleCancel}>
           Cancelar
-        </Button>
+        </AlertDialogCancel>
         <Button 
           variant={type === "lending" ? "default" : "destructive"}
           className="w-full"
