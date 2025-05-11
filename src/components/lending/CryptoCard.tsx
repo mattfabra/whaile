@@ -82,6 +82,7 @@ export function CryptoCard({ symbol, type, isActive, onClick, positionId }: Cryp
               positionId={positionId}
               type={type}
               symbol={symbol}
+              onOpenChange={(open) => {}}
             />
           </AlertDialog>
         )}
