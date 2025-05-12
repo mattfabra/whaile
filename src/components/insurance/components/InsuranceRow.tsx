@@ -50,15 +50,15 @@ export const InsuranceRow = ({
         </div>
       </TableCell>
       <TableCell className="font-mono text-xs">{position.id}</TableCell>
-      <TableCell>{formatCurrency(position.coverageAmount, 2, "USD")}</TableCell>
+      <TableCell>{formatCurrency(position.coverageAmount)}</TableCell>
       <TableCell>
         <div>
-          {formatCurrency(position.premium, 2, "USD")}
+          {formatCurrency(position.premium)}
           {position.type === "p2p" && position.apy && (
             <div className="text-xs text-green-500 mt-1">
               APY: {position.apy}% 
               <span className="ml-1">
-                (+{formatCurrency(position.yield || 0, 2, "USD")})
+                (+{formatCurrency(position.yield || 0)})
               </span>
             </div>
           )}

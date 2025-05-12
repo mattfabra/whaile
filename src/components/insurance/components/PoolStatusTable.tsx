@@ -37,7 +37,7 @@ export const PoolStatusTable: React.FC<PoolStatusTableProps> = ({ pools }) => {
             {pools.map((pool) => (
               <TableRow key={pool.asset}>
                 <TableCell className="font-medium">{pool.asset}</TableCell>
-                <TableCell>{formatCurrency(pool.totalValue, 0, "USD")}</TableCell>
+                <TableCell>{formatCurrency(pool.totalValue)}</TableCell>
                 <TableCell>{pool.activeUsers}</TableCell>
                 <TableCell className="text-green-500 font-medium">
                   {pool.currentApy.toFixed(1)}%
@@ -51,7 +51,7 @@ export const PoolStatusTable: React.FC<PoolStatusTableProps> = ({ pools }) => {
                   </div>
                   <span className="text-xs mt-1 block">{pool.utilization}%</span>
                 </TableCell>
-                <TableCell>{formatCurrency(pool.availableLiquidity, 0, "USD")}</TableCell>
+                <TableCell>{formatCurrency(pool.availableLiquidity)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
