@@ -1,9 +1,9 @@
 
 import { Button } from "@/components/ui/button";
 import { TableRow, TableCell } from "@/components/ui/table";
-import { InsuranceTypeIcon } from "./InsuranceTypeIcon";
-import { StatusIcon } from "./StatusIcon";
-import { formatDate } from "../utils/dateFormatter";
+import { InsuranceTypeIcon } from "./components/InsuranceTypeIcon";
+import { StatusIcon } from "./components/StatusIcon";
+import { formatDate } from "./utils/dateFormatter";
 import { InsurancePosition } from "@/hooks/insurance/types/insuranceTypes";
 import { formatCurrency } from "@/components/trading/utils/formatters";
 import { useToast } from "@/hooks/use-toast";
