@@ -6,6 +6,7 @@ import { StatusIcon } from "./StatusIcon";
 import { formatDate } from "../utils/dateFormatter";
 import { InsurancePosition } from "@/hooks/insurance/types/insuranceTypes";
 import { formatCurrency } from "@/components/trading/utils/formatters";
+import { useToast } from "@/hooks/use-toast";
 
 type InsuranceRowProps = {
   position: InsurancePosition;
@@ -18,6 +19,24 @@ export const InsuranceRow = ({
   onRenew,
   onWithdraw,
 }: InsuranceRowProps) => {
+  const { toast } = useToast();
+  
+  const handleRenew = (id: string) => {
+    onRenew(id);
+    toast({
+      title: "Renovation requested",
+      description: `Policy ${id} renewal in progress`
+    });
+  };
+  
+  const handleWithdraw = (id: string) => {
+    onWithdraw(id);
+    toast({
+      title: "Withdrawal requested",
+      description: `Processing withdrawal for position ${id}`
+    });
+  };
+  
   return (
     <TableRow key={position.id}>
       <TableCell>
@@ -61,7 +80,7 @@ export const InsuranceRow = ({
           variant="outline" 
           size="sm" 
           className="text-xs"
-          onClick={() => onRenew(position.id)}
+          onClick={() => handleRenew(position.id)}
         >
           Renovar
         </Button>
@@ -70,7 +89,7 @@ export const InsuranceRow = ({
             variant="outline" 
             size="sm" 
             className="text-xs"
-            onClick={() => onWithdraw(position.id)}
+            onClick={() => handleWithdraw(position.id)}
           >
             Resgatar
           </Button>
