@@ -1,7 +1,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Shield, Check, ArrowLeft, AlertCircle, FileText } from "lucide-react";
+import { Shield, Check, ArrowLeft, AlertCircle, FileText, Plane, Ticket, Package, Building } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   Select,
@@ -22,9 +22,62 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 
+type InsuranceType = 
+  | "smart-contract" 
+  | "flight" 
+  | "event" 
+  | "delivery" 
+  | "exchange";
+
+interface InsuranceTypeOption {
+  id: InsuranceType;
+  name: string;
+  icon: React.ReactNode;
+  description: string;
+  premiumRate: number;
+}
+
+const insuranceTypes: InsuranceTypeOption[] = [
+  {
+    id: "smart-contract",
+    name: "Smart Contract Protection",
+    icon: <Shield className="h-5 w-5" />,
+    description: "Protection against smart contract vulnerabilities and exploits",
+    premiumRate: 0.08
+  },
+  {
+    id: "flight",
+    name: "Flight Insurance",
+    icon: <Plane className="h-5 w-5" />,
+    description: "Compensation for flight delays and cancellations",
+    premiumRate: 0.04
+  },
+  {
+    id: "event",
+    name: "Event Insurance",
+    icon: <Ticket className="h-5 w-5" />,
+    description: "Protection against event cancellations",
+    premiumRate: 0.05
+  },
+  {
+    id: "delivery",
+    name: "Delivery Insurance",
+    icon: <Package className="h-5 w-5" />,
+    description: "Protection for undelivered packages and goods",
+    premiumRate: 0.03
+  },
+  {
+    id: "exchange",
+    name: "Exchange Insurance",
+    icon: <Building className="h-5 w-5" />,
+    description: "Protection against exchange insolvency",
+    premiumRate: 0.06
+  }
+];
+
 const BlockchainInsurance = () => {
   const navigate = useNavigate();
-  const [selectedService, setSelectedService] = useState("");
+  const [selectedService, setSelectedService] = useState<InsuranceType | "">("");
   const [coverage, setCoverage] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [policyDetails, setPolicyDetails] = useState<{
@@ -36,29 +89,16 @@ const BlockchainInsurance = () => {
   } | null>(null);
   const { toast } = useToast();
 
-  const calculatePremium = (coverageAmount: string, serviceType: string) => {
-    if (!coverageAmount || isNaN(Number(coverageAmount))) return { premium: "0.00", total: "0.00" };
+  const calculatePremium = (coverageAmount: string, serviceType: InsuranceType | "") => {
+    if (!coverageAmount || isNaN(Number(coverageAmount)) || !serviceType) {
+      return { premium: "0.00", total: "0.00" };
+    }
     
     const amount = Number(coverageAmount);
-    let premiumRate = 0.05; // Default 5%
     
-    // Different rates based on service type
-    switch (serviceType) {
-      case "flight":
-        premiumRate = 0.04;
-        break;
-      case "delivery":
-        premiumRate = 0.03;
-        break;
-      case "event":
-        premiumRate = 0.05;
-        break;
-      case "smart-contract":
-        premiumRate = 0.08;
-        break;
-      default:
-        premiumRate = 0.05;
-    }
+    // Find the premium rate for the selected service type
+    const selectedType = insuranceTypes.find(type => type.id === serviceType);
+    const premiumRate = selectedType?.premiumRate || 0.05; // Default fallback
     
     const premium = amount * premiumRate;
     const oracleFee = 5;
@@ -84,8 +124,11 @@ const BlockchainInsurance = () => {
     const { premium, total } = calculatePremium(coverage, selectedService);
     const policyId = `POL-${Math.floor(Math.random() * 10000)}-${Date.now().toString().slice(-4)}`;
     
+    // Get the selected service name
+    const serviceName = insuranceTypes.find(type => type.id === selectedService)?.name || selectedService;
+    
     setPolicyDetails({
-      service: selectedService,
+      service: serviceName,
       coverage,
       premium,
       total,
@@ -105,17 +148,17 @@ const BlockchainInsurance = () => {
     setCoverage("");
   };
 
-  const getServiceName = (value: string) => {
-    switch (value) {
-      case "flight": return "Flight Insurance";
-      case "delivery": return "Delivery Insurance";
-      case "event": return "Event Insurance";
-      case "smart-contract": return "Smart Contract Protection";
-      default: return "Insurance Service";
+  const getServiceIcon = (type: InsuranceType | "") => {
+    const foundType = insuranceTypes.find(t => t.id === type);
+    if (foundType) {
+      return foundType.icon;
     }
+    return <Shield className="h-5 w-5" />;
   };
 
   const { premium, total } = calculatePremium(coverage, selectedService);
+  
+  const isFormValid = selectedService !== "" && coverage !== "" && Number(coverage) > 0;
 
   return (
     <div className="container mx-auto p-4">
@@ -187,18 +230,27 @@ const BlockchainInsurance = () => {
               <h3 className="font-semibold mb-4">Get Coverage</h3>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Select Service</label>
-                  <Select onValueChange={setSelectedService} value={selectedService}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Choose service type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="flight">Flight Insurance</SelectItem>
-                      <SelectItem value="delivery">Delivery Insurance</SelectItem>
-                      <SelectItem value="event">Event Insurance</SelectItem>
-                      <SelectItem value="smart-contract">Smart Contract Protection</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <label className="text-sm font-medium">Select Protection Type</label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+                    {insuranceTypes.map((type) => (
+                      <button
+                        key={type.id}
+                        onClick={() => setSelectedService(type.id)}
+                        className={`p-3 rounded-lg border flex flex-col items-center gap-2 transition-colors ${
+                          selectedService === type.id 
+                            ? "border-primary bg-primary/10" 
+                            : "border-input hover:bg-accent"
+                        }`}
+                      >
+                        <div className={`p-2 rounded-full ${
+                          selectedService === type.id ? "bg-primary/20" : "bg-muted"
+                        }`}>
+                          {type.icon}
+                        </div>
+                        <span className="text-xs font-medium">{type.name}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -208,6 +260,7 @@ const BlockchainInsurance = () => {
                     placeholder="Enter coverage amount"
                     value={coverage}
                     onChange={(e) => setCoverage(e.target.value)}
+                    disabled={!selectedService}
                   />
                 </div>
 
@@ -241,6 +294,7 @@ const BlockchainInsurance = () => {
                   className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-[13px] sm:text-sm" 
                   size="lg"
                   onClick={handlePurchase}
+                  disabled={!isFormValid}
                 >
                   Purchase Insurance & Mint Policy NFT
                 </Button>
@@ -279,7 +333,7 @@ const BlockchainInsurance = () => {
                     <div className="mt-3 flex flex-col gap-1 text-sm">
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Service:</span>
-                        <span>{getServiceName(policyDetails.service)}</span>
+                        <span>{policyDetails.service}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Coverage:</span>
@@ -292,6 +346,14 @@ const BlockchainInsurance = () => {
                       <div className="flex justify-between font-medium">
                         <span>Total:</span>
                         <span>${policyDetails.total}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Start Date:</span>
+                        <span>{new Date().toLocaleDateString("pt-BR")}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Expiration Date:</span>
+                        <span>{new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toLocaleDateString("pt-BR")}</span>
                       </div>
                     </div>
                   </div>

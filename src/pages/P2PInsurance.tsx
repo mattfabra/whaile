@@ -1,6 +1,7 @@
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Users, Check, ArrowLeft, Shield, Wallet, BarChart, TrendingUp, Award } from "lucide-react";
+import { Users, Check, ArrowLeft, Shield, Wallet, BarChart, TrendingUp, Award, Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
@@ -25,6 +26,51 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { PoolStatusTable } from "@/components/insurance/components/PoolStatusTable";
+
+// Mock pool data
+const poolsData = [
+  {
+    asset: "USDC",
+    totalValue: 1000000,
+    activeUsers: 43,
+    currentApy: 8.5,
+    utilization: 73,
+    availableLiquidity: 270000
+  },
+  {
+    asset: "DAI",
+    totalValue: 500000,
+    activeUsers: 22,
+    currentApy: 7.2,
+    utilization: 60,
+    availableLiquidity: 200000
+  },
+  {
+    asset: "ETH",
+    totalValue: 2500000,
+    activeUsers: 78,
+    currentApy: 9.1,
+    utilization: 82,
+    availableLiquidity: 450000
+  },
+  {
+    asset: "BTC",
+    totalValue: 3200000,
+    activeUsers: 64,
+    currentApy: 6.8,
+    utilization: 65,
+    availableLiquidity: 1120000
+  },
+  {
+    asset: "SOL",
+    totalValue: 800000,
+    activeUsers: 37,
+    currentApy: 10.2,
+    utilization: 88,
+    availableLiquidity: 96000
+  }
+];
 
 const P2PInsurance = () => {
   const navigate = useNavigate();
@@ -32,6 +78,7 @@ const P2PInsurance = () => {
   const [asset, setAsset] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [showPoolStatus, setShowPoolStatus] = useState(false);
   const { toast } = useToast();
 
   const poolStats = {
@@ -108,6 +155,17 @@ const P2PInsurance = () => {
     setShowStats(true);
   };
 
+  const handleViewPoolStatus = () => {
+    setShowPoolStatus(true);
+  };
+
+  // Find current APY for selected asset
+  const getCurrentApy = () => {
+    if (!asset) return "8.5";
+    const selectedPool = poolsData.find(pool => pool.asset === asset);
+    return selectedPool ? selectedPool.currentApy.toFixed(1) : "8.5";
+  };
+
   return (
     <div className="container mx-auto p-4">
       <Button variant="ghost" onClick={handleBack} className="mb-4">
@@ -171,14 +229,24 @@ const P2PInsurance = () => {
                     <p className="text-lg font-bold text-success">{poolStats.averageAPY}%</p>
                   </div>
                 </div>
-                <Button 
-                  variant="outline" 
-                  className="w-full mt-4" 
-                  onClick={handleShowStats}
-                >
-                  <BarChart className="h-4 w-4 mr-2" />
-                  View Pool Performance
-                </Button>
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                  <Button 
+                    variant="outline" 
+                    className="w-full" 
+                    onClick={handleShowStats}
+                  >
+                    <BarChart className="h-4 w-4 mr-2" />
+                    View Performance
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="w-full"
+                    onClick={handleViewPoolStatus}
+                  >
+                    <Eye className="h-4 w-4 mr-2" />
+                    Ver estado dos Pools
+                  </Button>
+                </div>
               </Card>
             </div>
 
@@ -192,10 +260,9 @@ const P2PInsurance = () => {
                       <SelectValue placeholder="Choose asset to stake" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="USDC">USDC</SelectItem>
-                      <SelectItem value="ETH">ETH</SelectItem>
-                      <SelectItem value="BTC">BTC</SelectItem>
-                      <SelectItem value="SOL">SOL</SelectItem>
+                      {poolsData.map(pool => (
+                        <SelectItem key={pool.asset} value={pool.asset}>{pool.asset}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -213,7 +280,7 @@ const P2PInsurance = () => {
                 <div className="bg-muted p-4 rounded-lg space-y-2">
                   <div className="flex justify-between">
                     <span className="text-sm text-muted-foreground">Estimated APY</span>
-                    <span className="font-medium text-success">8.5%</span>
+                    <span className="font-medium text-success">{getCurrentApy()}%</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-muted-foreground">Pool Share</span>
@@ -274,7 +341,7 @@ const P2PInsurance = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Estimated APY:</span>
-                  <span className="font-medium text-success">8.5%</span>
+                  <span className="font-medium text-success">{getCurrentApy()}%</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Service Fee (1%):</span>
@@ -439,6 +506,20 @@ const P2PInsurance = () => {
               </Card>
             </TabsContent>
           </Tabs>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showPoolStatus} onOpenChange={setShowPoolStatus}>
+        <DialogContent className="sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Estado dos Pools de Seguro</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <PoolStatusTable pools={poolsData} />
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowPoolStatus(false)}>Fechar</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
