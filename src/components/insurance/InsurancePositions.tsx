@@ -3,9 +3,10 @@ import { useEffect } from "react";
 import { EmptyInsuranceState } from "./components/EmptyInsuranceState";
 import { InsuranceTable } from "./components/InsuranceTable";
 import { useInsurancePositionsActions } from "./hooks/useInsurancePositionsActions";
+import { InsurancePosition } from "@/hooks/insurance/types/insuranceTypes";
 
-// Mock data for demonstration
-const mockPositions = [
+// Mock data with proper typing for demonstration
+const mockPositions: InsurancePosition[] = [
   {
     id: "POL-5432-9876",
     type: "blockchain",
