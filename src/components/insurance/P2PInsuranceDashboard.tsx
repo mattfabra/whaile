@@ -4,7 +4,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useP2PInsurance } from '@/services/insurance/p2pInsuranceService';
-import { useInsurance } from '@/hooks/useInsurance';
+import { useInsurancePools } from '@/hooks/useInsurancePools';
 import { InsurancePool, InsuranceContribution, InsurancePolicy, InsuranceClaim } from '@/services/crypto/types';
 import { Shield, TrendingUp, FileText, AlertTriangle, Check, X, Info } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 
 export const P2PInsuranceDashboard = () => {
   const p2pInsurance = useP2PInsurance();
-  const { contributions, policies, claims, loading, contributeToPool, createClaim, claimRewards } = useInsurance();
+  const { contributions, policies, claims, loading, contributeToPool, createPolicy, createClaim, claimRewards } = useInsurancePools();
   const isMobile = useIsMobile();
   
   const [pools, setPools] = useState<InsurancePool[]>([]);
