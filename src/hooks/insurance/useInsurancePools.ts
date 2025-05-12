@@ -7,41 +7,25 @@ import { UseInsurancePoolsHook } from './types';
 export function useInsurancePools(): UseInsurancePoolsHook {
   const [loading, setLoading] = useState(false);
   
-  const {
-    pools,
-    contributions,
-    getPoolById,
-    contributeToPool,
-    withdrawFromPool,
-    claimRewards
-  } = usePoolOperations();
-  
-  const {
-    policies,
-    claims,
-    createPolicy,
-    createClaim
-  } = usePolicyOperations();
+  const poolOperations = usePoolOperations();
+  const policyOperations = usePolicyOperations();
   
   // Combine loading states from both hooks
   const isLoading = loading || 
-    contributeToPool.loading || 
-    withdrawFromPool.loading || 
-    createPolicy.loading || 
-    createClaim.loading || 
-    claimRewards.loading;
+    poolOperations.loading || 
+    policyOperations.loading;
 
   return {
-    pools,
-    getPoolById,
-    contributions,
-    policies,
-    claims,
+    pools: poolOperations.pools,
+    getPoolById: poolOperations.getPoolById,
+    contributions: poolOperations.contributions,
+    policies: policyOperations.policies,
+    claims: policyOperations.claims,
     loading: isLoading,
-    contributeToPool,
-    withdrawFromPool,
-    createPolicy,
-    createClaim,
-    claimRewards
+    contributeToPool: poolOperations.contributeToPool,
+    withdrawFromPool: poolOperations.withdrawFromPool,
+    createPolicy: policyOperations.createPolicy,
+    createClaim: policyOperations.createClaim,
+    claimRewards: poolOperations.claimRewards
   };
 }

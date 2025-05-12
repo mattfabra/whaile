@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import {
   Table,
@@ -14,19 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Shield, Users, Package, FileText, Check, Clock } from "lucide-react";
 import { formatCurrency } from "@/components/trading/utils/formatters";
 import { useInsurance } from "@/hooks/useInsurance";
-
-type InsurancePosition = {
-  id: string;
-  type: "blockchain" | "p2p" | "full";
-  coverageAmount: number;
-  premium: number;
-  startDate: string;
-  endDate: string;
-  status: "active" | "expired" | "pending" | "paid";
-  service?: string;
-  apy?: number;
-  yield?: number;
-};
+import { InsurancePosition } from "@/hooks/insurance/types/insuranceTypes";
 
 // Mock data for demonstration
 const mockPositions: InsurancePosition[] = [
