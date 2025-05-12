@@ -115,8 +115,7 @@ const BlockchainInsurance = () => {
     if (!selectedService || !coverage || Number(coverage) <= 0) {
       toast({
         title: "Error",
-        description: "Please select a service and enter a valid coverage amount",
-        variant: "destructive",
+        description: "Please select a service and enter a valid coverage amount"
       });
       return;
     }
@@ -141,7 +140,7 @@ const BlockchainInsurance = () => {
   const confirmPurchase = () => {
     toast({
       title: "Policy Purchased",
-      description: `Your policy NFT has been minted with ID: ${policyDetails?.id}`,
+      description: `Your policy NFT has been minted with ID: ${policyDetails?.id}`
     });
     setShowConfirmation(false);
     setSelectedService("");
