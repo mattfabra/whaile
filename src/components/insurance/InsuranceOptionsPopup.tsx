@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Shield, Users, Package } from "lucide-react";
+import { Shield, Users, Package, LayoutDashboard } from "lucide-react";
 
 interface InsuranceOptionsPopupProps {
   open: boolean;
@@ -78,7 +78,7 @@ export function InsuranceOptionsPopup({
         </DialogHeader>
         
         <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <Card 
               className="cursor-pointer hover:border-primary transition-colors"
               onClick={() => handleOptionClick("/blockchain-insurance")}
@@ -120,6 +120,21 @@ export function InsuranceOptionsPopup({
                 <h3 className="font-medium">Full Coverage Pack</h3>
                 <p className="text-xs text-muted-foreground mt-1">
                   Proteção completa com desconto
+                </p>
+              </CardContent>
+            </Card>
+            
+            <Card 
+              className="cursor-pointer hover:border-primary transition-colors"
+              onClick={() => handleOptionClick("/insurance-dashboard")}
+            >
+              <CardContent className="p-4 flex flex-col items-center text-center">
+                <div className="p-3 bg-green-500/10 rounded-full mb-2">
+                  <LayoutDashboard className="h-6 w-6 text-green-500" />
+                </div>
+                <h3 className="font-medium">Painel de Seguros</h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Gerencie suas posições de seguro
                 </p>
               </CardContent>
             </Card>
