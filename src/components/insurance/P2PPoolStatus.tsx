@@ -17,8 +17,9 @@ const mockPoolStatus: InsurancePool[] = [
     claimsPaid: 15,
     averageAPY: 8.2,
     riskScore: 2,
-    utilizationRate: 72,
-    availableLiquidity: 700000
+    coverageRatio: 275,
+    tokenAddress: '0x123...456',
+    createdAt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString(), // 60 days ago
   },
   {
     id: "eth-pool",
@@ -28,8 +29,9 @@ const mockPoolStatus: InsurancePool[] = [
     claimsPaid: 8,
     averageAPY: 12.5,
     riskScore: 4,
-    utilizationRate: 89,
-    availableLiquidity: 203500
+    coverageRatio: 450,
+    tokenAddress: '0x789...012',
+    createdAt: new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString(), // 120 days ago
   },
   {
     id: "btc-pool",
@@ -39,8 +41,9 @@ const mockPoolStatus: InsurancePool[] = [
     claimsPaid: 12,
     averageAPY: 7.8,
     riskScore: 3,
-    utilizationRate: 65,
-    availableLiquidity: 1120000
+    coverageRatio: 150,
+    tokenAddress: '0x345...678',
+    createdAt: new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString(), // 45 days ago
   }
 ];
 
