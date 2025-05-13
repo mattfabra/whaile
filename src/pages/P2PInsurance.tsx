@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -22,7 +21,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useP2PInsurance } from "@/hooks/insurance/useP2PInsurance";
-import { ArrowLeft, Users, AlertCircle, Check, Percent, Wallet } from "lucide-react";
+import { ArrowLeft, Users, AlertCircle, Check, Percent, Wallet, ArrowRight, LineChart } from "lucide-react";
 
 interface PoolState {
   asset: string;
@@ -184,10 +183,21 @@ const P2PInsurance = () => {
             <h1 className="text-3xl font-bold">P2P Insurance Pool</h1>
           </div>
           
-          <p className="text-muted-foreground mb-6">
-            Participe de pools de seguro descentralizado entre pares. 
-            Contribua para a proteção coletiva e ganhe rendimentos enquanto seus fundos são usados para cobrir sinistros legítimos.
-          </p>
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+            <p className="text-muted-foreground">
+              Participe de pools de seguro descentralizado entre pares. 
+              Contribua para a proteção coletiva e ganhe rendimentos enquanto seus fundos são usados para cobrir sinistros legítimos.
+            </p>
+            
+            <Button 
+              variant="outline" 
+              className="text-xs mt-4 md:mt-0 whitespace-nowrap"
+              onClick={() => navigate("/p2p-insurance-dashboard")}
+            >
+              <LineChart className="mr-1 h-3.5 w-3.5" />
+              Ver estatísticas detalhadas dos Pools P2P
+            </Button>
+          </div>
           
           <Card className="mb-8">
             <CardContent className="p-6">

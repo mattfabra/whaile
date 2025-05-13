@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +16,7 @@ import { useInsurance } from "@/hooks/useInsurance";
 import { InsuranceRow } from "@/components/insurance/InsuranceRow";
 import { InsuranceTypeIcon } from "@/components/insurance/components/InsuranceTypeIcon";
 import { EmptyInsuranceState } from "@/components/insurance/components/EmptyInsuranceState";
-import { ArrowLeft, Shield, Package, Users, Plus, ArrowRight, LineChart } from "lucide-react";
+import { ArrowLeft, Shield, Package, Users, Plus, LineChart } from "lucide-react";
 
 const InsuranceDashboard = () => {
   const navigate = useNavigate();
@@ -83,42 +84,11 @@ const InsuranceDashboard = () => {
       </Button>
 
       <main className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold">Minhas Posições de Seguro</h1>
-            <p className="text-muted-foreground">
-              Gerencie suas posições de seguro e proteção de ativos digitais
-            </p>
-          </div>
-          
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => navigate("/blockchain-insurance")}
-              className="text-xs"
-            >
-              <Shield className="mr-1 h-3.5 w-3.5 text-primary" />
-              Blockchain Insurance
-            </Button>
-            
-            <Button
-              variant="outline"
-              onClick={() => navigate("/p2p-insurance")}
-              className="text-xs"
-            >
-              <Users className="mr-1 h-3.5 w-3.5 text-indigo-500" />
-              P2P Insurance
-            </Button>
-            
-            <Button
-              variant="outline"
-              onClick={() => navigate("/full-coverage-pack")}
-              className="text-xs"
-            >
-              <Package className="mr-1 h-3.5 w-3.5 text-amber-500" />
-              Full Coverage Pack
-            </Button>
-          </div>
+        <div>
+          <h1 className="text-3xl font-bold">Minhas Posições de Seguro</h1>
+          <p className="text-muted-foreground">
+            Gerencie suas posições de seguro e proteção de ativos digitais
+          </p>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -167,16 +137,8 @@ const InsuranceDashboard = () => {
 
         <Card>
           <CardContent className="p-6">
-            <div className="flex justify-between items-center mb-4">
+            <div className="mb-4">
               <h2 className="text-xl font-bold">Minhas Posições</h2>
-              <Button 
-                variant="outline" 
-                onClick={() => navigate("/insurance-positions")}
-                className="text-xs"
-              >
-                Ver todas as posições
-                <ArrowRight className="ml-1 h-3.5 w-3.5" />
-              </Button>
             </div>
             
             <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -234,7 +196,7 @@ const InsuranceDashboard = () => {
           </CardContent>
         </Card>
         
-        {/* Call to action cards */}
+        {/* Call to action cards for adding new insurances */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card className="overflow-hidden">
             <div className="border-l-4 border-primary h-full relative">
@@ -302,19 +264,6 @@ const InsuranceDashboard = () => {
             </div>
           </Card>
         </div>
-
-        {p2pPositions.length > 0 && (
-          <div className="flex justify-end">
-            <Button 
-              variant="outline" 
-              className="text-xs"
-              onClick={() => navigate("/p2p-insurance-dashboard")}
-            >
-              Ver estatísticas detalhadas dos Pools P2P
-              <ArrowRight className="ml-1 h-3.5 w-3.5" />
-            </Button>
-          </div>
-        )}
       </main>
     </div>
   );
