@@ -29,24 +29,13 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
   const findInsuranceElement = (element: HTMLElement | null): boolean => {
     if (!element) return false;
     
-    // Check text content for insurance-related terms only
-    // Make sure we're only matching exactly "Insurance" or "insurance"
+    // Check specifically for the Insurance feature title
     const text = element.innerText?.toLowerCase() || '';
     if (text === 'insurance 🔰' || text === 'insurance') {
       return true;
     }
     
-    // Check if there's an href attribute with insurance-related paths
-    const href = element.getAttribute('href');
-    if (href && (
-      href.includes('/insurance') && 
-      !href.includes('/blockchain-insurance') && 
-      !href.includes('/p2p-insurance')
-    )) {
-      return true;
-    }
-    
-    // Check parent element recursively (but limit depth to avoid excessive traversal)
+    // Check for insurance-related parent elements (but limit depth to avoid excessive traversal)
     if (element.parentElement && element !== element.parentElement) {
       return findInsuranceElement(element.parentElement);
     }
