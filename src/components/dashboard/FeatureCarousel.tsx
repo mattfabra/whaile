@@ -7,6 +7,13 @@ import {
   CarouselContent,
   CarouselItem,
 } from "@/components/ui/carousel";
+import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
 import { BuyCrypto } from "@/components/trading/BuyCrypto";
@@ -26,6 +33,7 @@ type FeatureItem = {
 
 export const FeatureCarousel = () => {
   const navigate = useNavigate();
+  const [openDialog, setOpenDialog] = useState(false);
   const [selectedFeature, setSelectedFeature] = useState<FeatureItem | null>(null);
   const [showInsuranceOptions, setShowInsuranceOptions] = useState(false);
   
@@ -72,6 +80,7 @@ export const FeatureCarousel = () => {
       setShowInsuranceOptions(true);
     } else {
       setSelectedFeature(feature);
+      setOpenDialog(true);
     }
   };
   
@@ -110,6 +119,21 @@ export const FeatureCarousel = () => {
         <span>Deslize para ver mais</span>
         <ChevronRight className="h-4 w-4 ml-1" />
       </div>
+      
+      {/* Standard Dialog for most features */}
+      <Dialog open={openDialog} onOpenChange={setOpenDialog}>
+        <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{selectedFeature?.title}</DialogTitle>
+            <DialogDescription>
+              {selectedFeature?.description}
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            {selectedFeature?.component}
+          </div>
+        </DialogContent>
+      </Dialog>
       
       {/* Insurance Options Popup */}
       <InsuranceOptionsPopup 
