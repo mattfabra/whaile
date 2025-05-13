@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Shield } from "lucide-react";
-import { InsuranceDialog } from "./InsuranceDialog";
+import { InsuranceOptionsPopup } from "./InsuranceOptionsPopup";
 
 interface ButtonInsuranceProps {
   variant?: "default" | "outline" | "destructive" | "secondary" | "ghost" | "link";
@@ -15,10 +15,10 @@ export default function ButtonInsurance({
   size = "default", 
   className = "" 
 }: ButtonInsuranceProps) {
-  const [showInsuranceDialog, setShowInsuranceDialog] = useState(false);
+  const [showInsuranceOptions, setShowInsuranceOptions] = useState(false);
   
-  const handleOpenDialog = () => {
-    setShowInsuranceDialog(true);
+  const handleOpenOptions = () => {
+    setShowInsuranceOptions(true);
   };
   
   return (
@@ -27,15 +27,15 @@ export default function ButtonInsurance({
         variant={variant}
         size={size}
         className={className}
-        onClick={handleOpenDialog}
+        onClick={handleOpenOptions}
       >
         <Shield className="mr-2 h-4 w-4" />
         Seguros
       </Button>
       
-      <InsuranceDialog 
-        open={showInsuranceDialog} 
-        onOpenChange={setShowInsuranceDialog} 
+      <InsuranceOptionsPopup 
+        open={showInsuranceOptions} 
+        onOpenChange={setShowInsuranceOptions} 
       />
     </>
   );

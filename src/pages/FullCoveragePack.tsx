@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { useFullCoverage } from "@/hooks/insurance/useFullCoverage";
 import {
   ArrowLeft,
   Shield,
@@ -43,10 +45,16 @@ const FullCoveragePack = () => {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const { createFullCoveragePack, loading } = useFullCoverage();
   
-  const queryParams = new URLSearchParams(location.search);
-  const initialAmount = queryParams.get('amount') || '';
-  const [coverageAmount, setCoverageAmount] = useState(initialAmount);
+  // Parse query parameters on mount
+  useEffect(() => {
+    const queryParams = new URLSearchParams(location.search);
+    const initialAmount = queryParams.get('amount') || '';
+    setCoverageAmount(initialAmount);
+  }, [location.search]);
+  
+  const [coverageAmount, setCoverageAmount] = useState("");
 
   const calculatePremiums = (amount: string) => {
     if (!amount || isNaN(Number(amount))) {
@@ -93,17 +101,33 @@ const FullCoveragePack = () => {
     setShowConfirmation(true);
   };
 
-  const confirmPurchase = () => {
-    toast({
-      title: "Sucesso!",
-      description: `Seu Full Coverage Pack foi ativado com cobertura de $${coverageAmount}`,
-    });
-    setShowConfirmation(false);
-    navigate("/insurance-dashboard");
-  };
-
-  const handleCancelConfirmation = () => {
-    setShowConfirmation(false);
+  const confirmPurchase = async () => {
+    if (!coverageAmount || Number(coverageAmount) <= 0) return;
+    
+    try {
+      const amount = Number(coverageAmount);
+      const position = await createFullCoveragePack(amount);
+      
+      if (position) {
+        toast({
+          title: "Sucesso!",
+          description: `Seu Full Coverage Pack foi ativado com cobertura de $${coverageAmount}`,
+        });
+        
+        setTimeout(() => {
+          navigate("/insurance-dashboard");
+        }, 1000);
+      }
+      
+      setShowConfirmation(false);
+    } catch (error) {
+      console.error("Erro ao criar Full Pack:", error);
+      toast({
+        title: "Erro",
+        description: "Ocorreu um erro ao processar sua solicitação",
+        variant: "destructive"
+      });
+    }
   };
 
   const handleBack = (e: React.MouseEvent) => {
@@ -217,7 +241,7 @@ const FullCoveragePack = () => {
                         <Check className="h-4 w-4 text-green-500 mx-auto" />
                       </TableCell>
                       <TableCell className="text-center">
-                        <X className="h-4 w-4 text-gray-300 mx-auto" />
+                        <Check className="h-4 w-4 text-green-500 mx-auto" />
                       </TableCell>
                       <TableCell className="text-center bg-amber-500/10">
                         <Check className="h-4 w-4 text-green-500 mx-auto" />
@@ -240,11 +264,11 @@ const FullCoveragePack = () => {
                     </TableRow>
                     <TableRow>
                       <TableCell className="flex items-center gap-2">
-                        <CreditCard className="h-4 w-4 text-indigo-500" />
+                        <Building className="h-4 w-4 text-indigo-500" />
                         <span>Insolvências de Exchanges</span>
                       </TableCell>
                       <TableCell className="text-center">
-                        <X className="h-4 w-4 text-gray-300 mx-auto" />
+                        <Check className="h-4 w-4 text-green-500 mx-auto" />
                       </TableCell>
                       <TableCell className="text-center">
                         <Check className="h-4 w-4 text-green-500 mx-auto" />
@@ -270,7 +294,7 @@ const FullCoveragePack = () => {
                     </TableRow>
                     <TableRow>
                       <TableCell className="flex items-center gap-2">
-                        <Building className="h-4 w-4 text-indigo-500" />
+                        <CreditCard className="h-4 w-4 text-indigo-500" />
                         <span>Riscos de Trading</span>
                       </TableCell>
                       <TableCell className="text-center">
@@ -301,6 +325,7 @@ const FullCoveragePack = () => {
               onClick={handleBuyPackage}
               className="w-full mt-6 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white"
               size="lg"
+              disabled={!coverageAmount || Number(coverageAmount) <= 0 || loading}
             >
               <Package className="mr-2 h-5 w-5" />
               Ativar Full Coverage Pack
@@ -331,7 +356,7 @@ const FullCoveragePack = () => {
                 <span className="text-muted-foreground">P2P Premium:</span>
                 <span>${premiums.p2p}</span>
               </div>
-              <div className="flex justify-between text-success">
+              <div className="flex justify-between text-green-600">
                 <span>Desconto:</span>
                 <span>-${premiums.discount}</span>
               </div>
@@ -354,12 +379,15 @@ const FullCoveragePack = () => {
           <DialogFooter className="flex sm:justify-between gap-3">
             <Button
               variant="outline"
-              onClick={handleCancelConfirmation}
+              onClick={() => setShowConfirmation(false)}
             >
               Cancelar
             </Button>
-            <Button onClick={confirmPurchase}>
-              Confirmar Compra
+            <Button 
+              onClick={confirmPurchase}
+              disabled={loading}
+            >
+              {loading ? "Processando..." : "Confirmar Compra"}
             </Button>
           </DialogFooter>
         </DialogContent>

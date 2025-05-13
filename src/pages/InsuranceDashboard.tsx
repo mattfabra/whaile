@@ -1,351 +1,310 @@
 
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { ArrowLeft, Shield, Users, AlertCircle, Check, Clock, FileText } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Table,
-  TableBody,
-  TableCell,
-  TableHead,
   TableHeader,
   TableRow,
+  TableHead,
+  TableBody,
 } from "@/components/ui/table";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-
-// Mock data for the dashboard
-const activeInsurances = [
-  {
-    id: "POL-5432-9876",
-    type: "blockchain",
-    coverage: "5,000.00",
-    premium: "250.00",
-    service: "Smart Contract",
-    startDate: "2023-10-15",
-    endDate: "2024-10-15",
-    status: "active"
-  },
-  {
-    id: "P2P-1234-5678",
-    type: "p2p",
-    coverage: "3,000.00",
-    premium: "90.00",
-    service: "Exchange Insolvency",
-    startDate: "2023-11-20",
-    endDate: "2024-11-20",
-    status: "active"
-  },
-  {
-    id: "FULL-9876-5432",
-    type: "full",
-    coverage: "10,000.00",
-    premium: "700.00",
-    service: "Full Coverage",
-    startDate: "2023-12-05",
-    endDate: "2024-12-05",
-    status: "active"
-  }
-];
-
-const claimHistory = [
-  {
-    id: "CLM-1234",
-    policyId: "POL-5432-9876",
-    type: "blockchain",
-    amount: "2,500.00",
-    reason: "Smart Contract Failure",
-    date: "2024-02-10",
-    status: "approved",
-    payoutDate: "2024-02-12"
-  },
-  {
-    id: "CLM-5678",
-    policyId: "P2P-1234-5678",
-    type: "p2p",
-    amount: "1,000.00",
-    reason: "Exchange Downtime",
-    date: "2024-03-05",
-    status: "pending",
-    payoutDate: null
-  },
-  {
-    id: "CLM-9012",
-    policyId: "POL-5432-9876",
-    type: "blockchain",
-    amount: "750.00",
-    reason: "Flight Delay",
-    date: "2024-01-20",
-    status: "rejected",
-    payoutDate: null
-  }
-];
-
-const getInsuranceTypeIcon = (type: string) => {
-  switch (type) {
-    case "blockchain":
-      return <Shield className="h-4 w-4 text-primary" />;
-    case "p2p":
-      return <Users className="h-4 w-4 text-indigo-500" />;
-    case "full":
-      return <Shield className="h-4 w-4 text-amber-500" />;
-    default:
-      return <Shield className="h-4 w-4" />;
-  }
-};
-
-const getStatusIcon = (status: string) => {
-  switch (status) {
-    case "approved":
-      return <Check className="h-4 w-4 text-green-500" />;
-    case "pending":
-      return <Clock className="h-4 w-4 text-amber-500" />;
-    case "rejected":
-      return <AlertCircle className="h-4 w-4 text-red-500" />;
-    case "active":
-      return <Check className="h-4 w-4 text-green-500" />;
-    default:
-      return null;
-  }
-};
-
-const formatDate = (dateString: string) => {
-  if (!dateString) return "-";
-  const date = new Date(dateString);
-  return date.toLocaleDateString("pt-BR");
-};
+import { useToast } from "@/hooks/use-toast";
+import { useInsurance } from "@/hooks/useInsurance";
+import { InsuranceRow } from "@/components/insurance/InsuranceRow";
+import { InsuranceTypeIcon } from "@/components/insurance/components/InsuranceTypeIcon";
+import { EmptyInsuranceState } from "@/components/insurance/components/EmptyInsuranceState";
+import { ArrowLeft, Shield, Package, Users, Plus, ArrowRight, LineChart } from "lucide-react";
 
 const InsuranceDashboard = () => {
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
+  const { insurancePositions, renewInsurancePosition, withdrawFromP2PPool, loading } = useInsurance();
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("all");
 
-  // Calculate totals
-  const totalCoverage = activeInsurances.reduce(
-    (sum, policy) => sum + Number(policy.coverage.replace(",", "")),
-    0
-  ).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Helper function to filter positions by type
+  const filteredPositions = () => {
+    if (activeTab === "all") return insurancePositions;
+    return insurancePositions.filter(position => position.type === activeTab);
+  };
   
-  const totalClaims = claimHistory.reduce(
-    (sum, claim) => claim.status === "approved" ? sum + Number(claim.amount.replace(",", "")) : sum,
-    0
-  ).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Calculate totals
+  const totalCoverage = insurancePositions.reduce((sum, position) => sum + position.coverageAmount, 0);
+  const totalPremium = insurancePositions.reduce((sum, position) => sum + position.premium, 0);
+  const p2pPositions = insurancePositions.filter(pos => pos.type === "p2p");
+  const totalYield = p2pPositions.reduce((sum, position) => sum + (position.yield || 0), 0);
+  
+  // Handle renew
+  const handleRenew = async (id: string) => {
+    try {
+      const success = await renewInsurancePosition(id);
+      if (success) {
+        toast({
+          title: "Renovação concluída",
+          description: `Posição ${id} renovada com sucesso`
+        });
+      }
+    } catch (error) {
+      console.error("Error renewing position:", error);
+      toast({
+        title: "Erro",
+        description: "Ocorreu um erro ao renovar a posição",
+        variant: "destructive"
+      });
+    }
+  };
+  
+  // Handle withdraw
+  const handleWithdraw = async (id: string) => {
+    try {
+      const success = await withdrawFromP2PPool(id);
+      if (success) {
+        toast({
+          title: "Resgate concluído",
+          description: "Seu resgate foi processado com sucesso"
+        });
+      }
+    } catch (error) {
+      console.error("Error withdrawing from position:", error);
+      toast({
+        title: "Erro",
+        description: "Ocorreu um erro ao processar seu resgate",
+        variant: "destructive"
+      });
+    }
+  };
 
   return (
-    <div className="container mx-auto p-4">
-      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4">
+    <div className="container mx-auto p-4 pb-20">
+      <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6" size="sm">
         <ArrowLeft className="mr-2 h-4 w-4" />
         Voltar
       </Button>
 
-      <div className="space-y-6">
-        <Card className="p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <Shield className="h-8 w-8 text-primary" />
-            <h1 className="text-2xl sm:text-3xl font-bold">Painel de Seguros</h1>
+      <main className="space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">Minhas Posições de Seguro</h1>
+            <p className="text-muted-foreground">
+              Gerencie suas posições de seguro e proteção de ativos digitais
+            </p>
           </div>
-
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 mb-6">
-            <Card className="p-4 bg-muted/50">
-              <h3 className="text-sm text-muted-foreground mb-1">Cobertura Total</h3>
-              <p className="text-2xl font-bold">${totalCoverage}</p>
-            </Card>
-            <Card className="p-4 bg-muted/50">
-              <h3 className="text-sm text-muted-foreground mb-1">Total Reembolsado</h3>
-              <p className="text-2xl font-bold">${totalClaims}</p>
-            </Card>
-            <Card className="p-4 bg-muted/50">
-              <h3 className="text-sm text-muted-foreground mb-1">Apólices Ativas</h3>
-              <p className="text-2xl font-bold">{activeInsurances.length}</p>
-            </Card>
+          
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => navigate("/blockchain-insurance")}
+              className="text-xs"
+            >
+              <Shield className="mr-1 h-3.5 w-3.5 text-primary" />
+              Blockchain Insurance
+            </Button>
+            
+            <Button
+              variant="outline"
+              onClick={() => navigate("/p2p-insurance")}
+              className="text-xs"
+            >
+              <Users className="mr-1 h-3.5 w-3.5 text-indigo-500" />
+              P2P Insurance
+            </Button>
+            
+            <Button
+              variant="outline"
+              onClick={() => navigate("/full-coverage-pack")}
+              className="text-xs"
+            >
+              <Package className="mr-1 h-3.5 w-3.5 text-amber-500" />
+              Full Coverage Pack
+            </Button>
           </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-muted-foreground">
+                Cobertura Total
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">${totalCoverage.toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Valor total protegido
+              </p>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-muted-foreground">
+                Prêmios Pagos
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">${totalPremium.toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Total de prêmios pagos
+              </p>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-muted-foreground">
+                Rendimentos P2P
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-green-600">+${totalYield.toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Rendimentos acumulados nos pools P2P
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-          <Tabs defaultValue="policies" className="w-full">
-            <TabsList className={`grid w-full ${isMobile ? 'grid-cols-2' : 'grid-cols-4'} mb-6`}>
-              <TabsTrigger value="policies">Apólices Ativas</TabsTrigger>
-              <TabsTrigger value="claims">Histórico de Sinistros</TabsTrigger>
-              {!isMobile && (
-                <>
-                  <TabsTrigger value="blockchain">Blockchain Insurance</TabsTrigger>
-                  <TabsTrigger value="p2p">P2P Insurance</TabsTrigger>
-                </>
-              )}
-            </TabsList>
-
-            <TabsContent value="policies" className="space-y-4">
-              <div className="bg-muted/30 rounded-lg p-4 mb-4 flex items-center gap-3">
-                <FileText className="h-5 w-5 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">
-                  Visualize todas as suas apólices ativas e gerencie suas coberturas.
-                </p>
-              </div>
-
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[100px]">Tipo</TableHead>
-                      <TableHead className="min-w-[120px]">ID da Apólice</TableHead>
-                      <TableHead className="min-w-[100px]">Cobertura</TableHead>
-                      <TableHead className="min-w-[100px]">Serviço</TableHead>
-                      <TableHead className="min-w-[100px]">Vigência</TableHead>
-                      <TableHead className="w-[80px]">Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {activeInsurances.map((policy) => (
-                      <TableRow key={policy.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            {getInsuranceTypeIcon(policy.type)}
-                            <span className="text-xs capitalize hidden sm:inline">{policy.type}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">{policy.id}</TableCell>
-                        <TableCell>${policy.coverage}</TableCell>
-                        <TableCell>{policy.service}</TableCell>
-                        <TableCell className="text-xs">
-                          {formatDate(policy.startDate)} - {formatDate(policy.endDate)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            {getStatusIcon(policy.status)}
-                            <span className="text-xs capitalize hidden sm:inline">{policy.status}</span>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+        <Card>
+          <CardContent className="p-6">
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+              <TabsList className="mb-4">
+                <TabsTrigger value="all">Todas</TabsTrigger>
+                <TabsTrigger value="blockchain">Blockchain</TabsTrigger>
+                <TabsTrigger value="p2p">P2P</TabsTrigger>
+                <TabsTrigger value="full">Full Pack</TabsTrigger>
+              </TabsList>
               
-              <div className="flex justify-end">
-                <Button size="sm" variant="outline" onClick={() => navigate("/")}>
-                  Contratar novo seguro
-                </Button>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="claims" className="space-y-4">
-              <div className="bg-muted/30 rounded-lg p-4 mb-4 flex items-center gap-3">
-                <AlertCircle className="h-5 w-5 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">
-                  Acompanhe o status dos seus pedidos de reembolso e o histórico de sinistros.
-                </p>
-              </div>
-
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[100px]">Tipo</TableHead>
-                      <TableHead className="min-w-[100px]">ID</TableHead>
-                      <TableHead className="min-w-[100px]">Valor</TableHead>
-                      <TableHead className="min-w-[120px]">Motivo</TableHead>
-                      <TableHead className="min-w-[100px]">Data</TableHead>
-                      <TableHead className="min-w-[100px]">Pagamento</TableHead>
-                      <TableHead className="w-[80px]">Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {claimHistory.map((claim) => (
-                      <TableRow key={claim.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            {getInsuranceTypeIcon(claim.type)}
-                            <span className="text-xs capitalize hidden sm:inline">{claim.type}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">{claim.id}</TableCell>
-                        <TableCell>${claim.amount}</TableCell>
-                        <TableCell className="text-xs">{claim.reason}</TableCell>
-                        <TableCell className="text-xs">{formatDate(claim.date)}</TableCell>
-                        <TableCell className="text-xs">
-                          {claim.payoutDate ? formatDate(claim.payoutDate) : "-"}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            {getStatusIcon(claim.status)}
-                            <span className="text-xs capitalize hidden sm:inline">{claim.status}</span>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              
-              <div className="flex justify-end">
-                <Button size="sm" variant="outline">
-                  Solicitar reembolso
-                </Button>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="blockchain" className="space-y-4">
-              <div className="bg-primary/10 rounded-lg p-4 mb-4">
-                <h3 className="font-semibold flex items-center gap-2 mb-2">
-                  <Shield className="h-5 w-5 text-primary" />
-                  Blockchain Insurance
-                </h3>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Proteção para seus ativos digitais contra falhas de smart contracts, atrasos de voo, 
-                  garantias de entrega e cancelamentos de eventos.
-                </p>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-muted-foreground">Total Segurado:</p>
-                    <p className="font-semibold">$15,000.00</p>
+              <div>
+                {insurancePositions.length === 0 ? (
+                  <EmptyInsuranceState />
+                ) : filteredPositions().length === 0 ? (
+                  <div className="text-center py-10">
+                    <p className="text-muted-foreground">Nenhuma posição de seguro {activeTab} encontrada</p>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="mt-2"
+                      onClick={() => setActiveTab("all")}
+                    >
+                      Mostrar todas as posições
+                    </Button>
                   </div>
-                  <div>
-                    <p className="text-muted-foreground">Total Reembolsado:</p>
-                    <p className="font-semibold">$3,250.00</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Tipo</TableHead>
+                          <TableHead>ID</TableHead>
+                          <TableHead>Cobertura</TableHead>
+                          <TableHead>Prêmio</TableHead>
+                          <TableHead>Período</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Ações</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredPositions().map((position) => (
+                          <InsuranceRow
+                            key={position.id}
+                            position={position}
+                            onRenew={handleRenew}
+                            onWithdraw={handleWithdraw}
+                          />
+                        ))}
+                      </TableBody>
+                    </Table>
                   </div>
-                </div>
+                )}
               </div>
-              
-              <div className="flex justify-end">
-                <Button onClick={() => navigate("/blockchain-insurance")}>
-                  Gerenciar Seguro Blockchain
-                </Button>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="p2p" className="space-y-4">
-              <div className="bg-indigo-500/10 rounded-lg p-4 mb-4">
-                <h3 className="font-semibold flex items-center gap-2 mb-2">
-                  <Users className="h-5 w-5 text-indigo-500" />
-                  P2P Insurance
-                </h3>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Proteção coletiva onde participantes protegem uns aos outros e ganham recompensas 
-                  por fornecer liquidez ao pool de seguros.
-                </p>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-muted-foreground">Contribuição ao Pool:</p>
-                    <p className="font-semibold">$3,000.00</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Rendimento Estimado (APY):</p>
-                    <p className="font-semibold text-green-500">8.5%</p>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="flex justify-end">
-                <Button onClick={() => navigate("/p2p-insurance")}>
-                  Gerenciar Seguro P2P
-                </Button>
-              </div>
-            </TabsContent>
-          </Tabs>
+            </Tabs>
+          </CardContent>
         </Card>
-      </div>
+        
+        {/* Call to action cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card className="overflow-hidden">
+            <div className="border-l-4 border-primary h-full relative">
+              <CardContent className="p-4">
+                <div className="mb-3">
+                  <Shield className="h-8 w-8 text-primary" />
+                </div>
+                <h3 className="font-medium">Blockchain Insurance</h3>
+                <p className="text-sm text-muted-foreground mt-1 mb-4">
+                  Proteção baseada em smart contracts com verificação automática de oracles
+                </p>
+                <Button 
+                  size="sm" 
+                  className="mt-2"
+                  onClick={() => navigate("/blockchain-insurance")}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Adicionar
+                </Button>
+              </CardContent>
+            </div>
+          </Card>
+          
+          <Card className="overflow-hidden">
+            <div className="border-l-4 border-indigo-500 h-full relative">
+              <CardContent className="p-4">
+                <div className="mb-3">
+                  <Users className="h-8 w-8 text-indigo-500" />
+                </div>
+                <h3 className="font-medium">P2P Insurance Pool</h3>
+                <p className="text-sm text-muted-foreground mt-1 mb-4">
+                  Pools descentralizados com rendimentos e cobertura peer-to-peer
+                </p>
+                <Button 
+                  size="sm" 
+                  className="mt-2"
+                  onClick={() => navigate("/p2p-insurance")}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Contribuir
+                </Button>
+              </CardContent>
+            </div>
+          </Card>
+          
+          <Card className="overflow-hidden">
+            <div className="border-l-4 border-amber-500 h-full relative">
+              <CardContent className="p-4">
+                <div className="mb-3">
+                  <Package className="h-8 w-8 text-amber-500" />
+                </div>
+                <h3 className="font-medium">Full Coverage Pack</h3>
+                <p className="text-sm text-muted-foreground mt-1 mb-4">
+                  Proteção completa com desconto, combinando todas as coberturas
+                </p>
+                <Button 
+                  size="sm" 
+                  className="mt-2"
+                  onClick={() => navigate("/full-coverage-pack")}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Contratar
+                </Button>
+              </CardContent>
+            </div>
+          </Card>
+        </div>
+
+        {p2pPositions.length > 0 && (
+          <div className="flex justify-end">
+            <Button 
+              variant="outline" 
+              className="text-xs"
+              onClick={() => navigate("/p2p-insurance-dashboard")}
+            >
+              Ver estatísticas detalhadas dos Pools P2P
+              <ArrowRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+      </main>
     </div>
   );
 };

@@ -1,16 +1,10 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Shield, Check, ArrowLeft, AlertCircle, FileText } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
+import { Shield, Check, ArrowLeft, AlertCircle, FileText, 
+  Plane, Package, Building, Code, Ticket } from "lucide-react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -21,13 +15,6 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { 
-  Package, 
-  Plane, 
-  Ticket, 
-  Building, 
-  Code 
-} from "lucide-react";
 import { useBlockchainInsurance } from "@/hooks/insurance/useBlockchainInsurance";
 
 type InsuranceType = 
@@ -42,61 +29,44 @@ interface InsuranceTypeOption {
   name: string;
   icon: React.ReactNode;
   description: string;
-  premiumRate: number;
-  oracleRate: number;
-  networkRate: number;
 }
 
 const insuranceTypes: InsuranceTypeOption[] = [
   {
     id: "smart-contract",
-    name: "Proteção Smart Contract",
+    name: "Falhas de Smart Contracts",
     icon: <Code className="h-5 w-5" />,
-    description: "Proteção contra vulnerabilidades e exploits em smart contracts",
-    premiumRate: 0.08,
-    oracleRate: 0.008,
-    networkRate: 0.004
+    description: "Proteção contra vulnerabilidades e exploits em smart contracts"
   },
   {
     id: "flight",
-    name: "Seguro de Voo",
+    name: "Atrasos de Voo",
     icon: <Plane className="h-5 w-5" />,
-    description: "Compensação para atrasos e cancelamentos de voo",
-    premiumRate: 0.04,
-    oracleRate: 0.006,
-    networkRate: 0.002
+    description: "Compensação para atrasos e cancelamentos de voo"
   },
   {
     id: "event",
-    name: "Seguro de Eventos",
+    name: "Cancelamento de Eventos",
     icon: <Ticket className="h-5 w-5" />,
-    description: "Proteção contra cancelamentos de eventos",
-    premiumRate: 0.05,
-    oracleRate: 0.005,
-    networkRate: 0.0025
+    description: "Proteção contra cancelamentos de eventos"
   },
   {
     id: "delivery",
-    name: "Seguro de Entrega",
+    name: "Problemas em Entregas",
     icon: <Package className="h-5 w-5" />,
-    description: "Proteção para pacotes e mercadorias não entregues",
-    premiumRate: 0.03,
-    oracleRate: 0.004,
-    networkRate: 0.0015
+    description: "Proteção para pacotes e mercadorias não entregues"
   },
   {
     id: "exchange",
-    name: "Seguro de Exchange",
+    name: "Insolvência de Exchanges",
     icon: <Building className="h-5 w-5" />,
-    description: "Proteção contra insolvência de exchanges",
-    premiumRate: 0.06,
-    oracleRate: 0.007,
-    networkRate: 0.003
+    description: "Proteção contra insolvência de exchanges"
   }
 ];
 
 const BlockchainInsurance = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [selectedType, setSelectedType] = useState<InsuranceType | "">("");
   const [coverage, setCoverage] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -115,33 +85,30 @@ const BlockchainInsurance = () => {
   } | null>(null);
   const { toast } = useToast();
   const { createBlockchainInsurance, loading } = useBlockchainInsurance();
+  
+  // Parse query parameters on mount
+  useEffect(() => {
+    const queryParams = new URLSearchParams(location.search);
+    const amount = queryParams.get('amount');
+    if (amount) {
+      setCoverage(amount);
+    }
+  }, [location.search]);
 
   const calculatePremium = (coverageAmount: string, type: InsuranceType | "") => {
     if (!coverageAmount || isNaN(Number(coverageAmount)) || !type) {
       return { 
         premium: "0.00", 
-        oracleFee: "0.00", 
-        networkFee: "0.00", 
+        oracleFee: "5.00", 
+        networkFee: "2.50", 
         total: "0.00" 
       };
     }
     
     const amount = Number(coverageAmount);
-    
-    // Find the selected type and its rates
-    const selectedInsuranceType = insuranceTypes.find(t => t.id === type);
-    if (!selectedInsuranceType) {
-      return { 
-        premium: "0.00", 
-        oracleFee: "0.00", 
-        networkFee: "0.00", 
-        total: "0.00" 
-      };
-    }
-    
-    const premium = amount * selectedInsuranceType.premiumRate;
-    const oracleFee = amount * selectedInsuranceType.oracleRate;
-    const networkFee = amount * selectedInsuranceType.networkRate;
+    const premium = amount * 0.05; // Base premium is 5%
+    const oracleFee = 5; // Fixed $5 oracle fee
+    const networkFee = 2.5; // Fixed $2.50 network fee
     const total = premium + oracleFee + networkFee;
     
     return {
@@ -186,8 +153,8 @@ const BlockchainInsurance = () => {
       total,
       id: policyId,
       icon: selectedTypeDetails.icon,
-      startDate: startDate.toLocaleDateString("pt-BR"),
-      expirationDate: expirationDate.toLocaleDateString("pt-BR"),
+      startDate: startDate.toLocaleDateString(),
+      expirationDate: expirationDate.toLocaleDateString(),
       walletAddress: walletAddress.substring(0, 6) + "..." + walletAddress.substring(walletAddress.length - 4)
     });
     
@@ -246,59 +213,24 @@ const BlockchainInsurance = () => {
               Receba pagamentos instantâneos e automatizados quando eventos cobertos ocorrerem, verificados por redes de oracles confiáveis.
             </p>
 
-            <div className="grid gap-6 md:grid-cols-2 mb-8">
-              <Card className="p-4">
-                <h3 className="font-semibold mb-4">O que está Coberto</h3>
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" />
-                    <span>Falhas e exploits em smart contracts</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" />
-                    <span>Atrasos e cancelamentos de voo</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" />
-                    <span>Garantias de entrega</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" />
-                    <span>Proteção contra cancelamento de eventos</span>
-                  </li>
-                </ul>
-              </Card>
-
-              <Card className="p-4">
-                <h3 className="font-semibold mb-4">Principais Recursos</h3>
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" />
-                    <span>Verificação automática alimentada por oracles</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" />
-                    <span>Pagamentos instantâneos via smart contracts</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" />
-                    <span>Certificado de apólice NFT</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-success" />
-                    <span>Feeds de dados de oracle em tempo real</span>
-                  </li>
-                </ul>
-              </Card>
-            </div>
-
             <Card className="p-6 mb-8">
               <h3 className="font-semibold mb-4">Obter Cobertura</h3>
               <div className="space-y-4">
+                {/* Coverage Amount */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Valor que deseja proteger (USD)</label>
+                  <Input 
+                    type="number" 
+                    placeholder="Digite o valor que deseja proteger"
+                    value={coverage}
+                    onChange={(e) => setCoverage(e.target.value)}
+                  />
+                </div>
+
                 {/* Protection Type Selection */}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Selecione o Tipo de Proteção</label>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <label className="text-sm font-medium">Tipo de Proteção</label>
+                  <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
                     {insuranceTypes.map((type) => (
                       <button
                         key={type.id}
@@ -327,33 +259,18 @@ const BlockchainInsurance = () => {
                   )}
                 </div>
 
-                {/* Coverage amount */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Valor de Cobertura (USD)</label>
-                  <Input 
-                    type="number" 
-                    placeholder="Digite o valor de cobertura"
-                    value={coverage}
-                    onChange={(e) => setCoverage(e.target.value)}
-                    disabled={!selectedType}
-                  />
-                  {!selectedType && (
-                    <p className="text-xs text-amber-600">Selecione um tipo de proteção primeiro</p>
-                  )}
-                </div>
-
                 {/* Costs breakdown */}
                 <div className="bg-muted p-4 rounded-lg space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-sm text-muted-foreground">Base Premium</span>
+                    <span className="text-sm text-muted-foreground">Base Premium (5%)</span>
                     <span className="font-medium">${premium}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-sm text-muted-foreground">Oracle Service Fee</span>
+                    <span className="text-sm text-muted-foreground">Oracle Fee (Fixo)</span>
                     <span className="font-medium">${oracleFee}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-sm text-muted-foreground">Network Fee</span>
+                    <span className="text-sm text-muted-foreground">Network Fee (Fixo)</span>
                     <span className="font-medium">${networkFee}</span>
                   </div>
                   <div className="border-t pt-2 mt-2">
@@ -364,13 +281,8 @@ const BlockchainInsurance = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <AlertCircle className="h-4 w-4" />
-                  <span>O prêmio é bloqueado em um smart contract e liberado automaticamente após verificação do sinistro pelos oracles</span>
-                </div>
-
                 <Button 
-                  className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-[13px] sm:text-sm" 
+                  className="w-full" 
                   size="lg"
                   onClick={handlePurchase}
                   disabled={!isFormValid || loading}
@@ -380,15 +292,39 @@ const BlockchainInsurance = () => {
               </div>
             </Card>
 
-            <div className="bg-muted p-4 rounded-lg">
-              <h3 className="font-semibold mb-2">Como Funciona</h3>
-              <ol className="space-y-2 list-decimal list-inside text-muted-foreground">
-                <li>Selecione seu tipo de cobertura e valor</li>
-                <li>O smart contract bloqueia o pagamento do prêmio</li>
-                <li>Receba sua apólice como um NFT</li>
-                <li>Os oracles monitoram eventos cobertos</li>
-                <li>Pagamento automático se as condições forem atendidas</li>
-              </ol>
+            <div className="grid gap-6 md:grid-cols-2 mb-8">
+              <Card className="p-4">
+                <h3 className="font-semibold mb-4">O que está Coberto</h3>
+                <ul className="space-y-3">
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 text-green-500" />
+                    <span>Falhas e exploits em smart contracts</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 text-green-500" />
+                    <span>Atrasos e cancelamentos de voo</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 text-green-500" />
+                    <span>Garantias de entrega</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Check className="h-4 w-4 text-green-500" />
+                    <span>Proteção contra cancelamento de eventos</span>
+                  </li>
+                </ul>
+              </Card>
+
+              <Card className="p-4">
+                <h3 className="font-semibold mb-4">Como Funciona</h3>
+                <ol className="space-y-2 list-decimal list-inside text-muted-foreground">
+                  <li>Selecione seu tipo de cobertura e valor</li>
+                  <li>O smart contract bloqueia o pagamento do prêmio</li>
+                  <li>Receba sua apólice como um NFT</li>
+                  <li>Os oracles monitoram eventos cobertos</li>
+                  <li>Pagamento automático se as condições forem atendidas</li>
+                </ol>
+              </Card>
             </div>
           </Card>
         </div>
@@ -414,15 +350,11 @@ const BlockchainInsurance = () => {
                     <p className="text-sm text-muted-foreground">ID: {policyDetails.id}</p>
                     <div className="mt-3 flex flex-col gap-1 text-sm">
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Tipo de Proteção:</span>
-                        <span>{policyDetails.service}</span>
-                      </div>
-                      <div className="flex justify-between">
                         <span className="text-muted-foreground">Valor Segurado:</span>
                         <span>${policyDetails.coverage}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Base Premium:</span>
+                        <span className="text-muted-foreground">Base Premium (5%):</span>
                         <span>${policyDetails.premium}</span>
                       </div>
                       <div className="flex justify-between">
