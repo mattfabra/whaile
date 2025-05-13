@@ -15,11 +15,6 @@ interface PoolStatusTableProps {
 }
 
 export const PoolStatusTable = ({ pools }: PoolStatusTableProps) => {
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString();
-  };
-
   return (
     <div className="rounded-md border overflow-hidden">
       <Table>

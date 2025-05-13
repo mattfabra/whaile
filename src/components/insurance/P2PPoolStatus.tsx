@@ -5,48 +5,48 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PoolStatusTable } from "./components/PoolStatusTable";
-
-// Tipos
-interface PoolStatus {
-  asset: string;
-  totalValue: number;
-  activeUsers: number;
-  currentApy: number;
-  utilization: number;
-  availableLiquidity: number;
-}
+import { InsurancePool } from "@/hooks/useInsurancePools";
 
 // Dados simulados para demonstração
-const mockPoolStatus: PoolStatus[] = [
+const mockPoolStatus: InsurancePool[] = [
   {
-    asset: "USDT",
+    id: "usdt-pool",
+    name: "USDT Pool",
     totalValue: 2500000,
-    activeUsers: 123,
-    currentApy: 8.2,
-    utilization: 72,
+    activeContributors: 123,
+    claimsPaid: 15,
+    averageAPY: 8.2,
+    riskScore: 2,
+    utilizationRate: 72,
     availableLiquidity: 700000
   },
   {
-    asset: "ETH",
+    id: "eth-pool",
+    name: "ETH Pool",
     totalValue: 1850000,
-    activeUsers: 86,
-    currentApy: 12.5,
-    utilization: 89,
+    activeContributors: 86,
+    claimsPaid: 8,
+    averageAPY: 12.5,
+    riskScore: 4,
+    utilizationRate: 89,
     availableLiquidity: 203500
   },
   {
-    asset: "BTC",
+    id: "btc-pool",
+    name: "BTC Pool",
     totalValue: 3200000,
-    activeUsers: 152,
-    currentApy: 7.8,
-    utilization: 65,
+    activeContributors: 152,
+    claimsPaid: 12,
+    averageAPY: 7.8,
+    riskScore: 3,
+    utilizationRate: 65,
     availableLiquidity: 1120000
   }
 ];
 
 export function P2PPoolStatus() {
   const [loading, setLoading] = useState(true);
-  const [poolStatus, setPoolStatus] = useState<PoolStatus[]>([]);
+  const [poolStatus, setPoolStatus] = useState<InsurancePool[]>([]);
   const [activeTab, setActiveTab] = useState("status");
 
   // Simular carregamento de dados
