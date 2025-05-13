@@ -28,6 +28,7 @@ import {
   Building, 
   Code 
 } from "lucide-react";
+import { useBlockchainInsurance } from "@/hooks/insurance/useBlockchainInsurance";
 
 type InsuranceType = 
   | "smart-contract" 
@@ -113,6 +114,7 @@ const BlockchainInsurance = () => {
     walletAddress: string;
   } | null>(null);
   const { toast } = useToast();
+  const { createBlockchainInsurance, loading } = useBlockchainInsurance();
 
   const calculatePremium = (coverageAmount: string, type: InsuranceType | "") => {
     if (!coverageAmount || isNaN(Number(coverageAmount)) || !type) {
@@ -192,14 +194,31 @@ const BlockchainInsurance = () => {
     setShowConfirmation(true);
   };
 
-  const confirmPurchase = () => {
-    toast({
-      title: "Apólice Adquirida",
-      description: `Seu NFT de seguro foi gerado com ID: ${policyDetails?.id}`
-    });
-    setShowConfirmation(false);
-    setSelectedType("");
-    setCoverage("");
+  const confirmPurchase = async () => {
+    if (!selectedType || !coverage || !policyDetails) return;
+    
+    try {
+      const coverageAmount = Number(coverage);
+      const newPosition = await createBlockchainInsurance(coverageAmount, selectedType);
+      
+      if (newPosition) {
+        toast({
+          title: "Apólice Adquirida",
+          description: `Seu NFT de seguro foi gerado com ID: ${newPosition.id}`
+        });
+      }
+      
+      setShowConfirmation(false);
+      setSelectedType("");
+      setCoverage("");
+    } catch (error) {
+      console.error("Erro ao adquirir seguro:", error);
+      toast({
+        title: "Erro",
+        description: "Ocorreu um erro ao processar sua solicitação",
+        variant: "destructive"
+      });
+    }
   };
 
   const { premium, oracleFee, networkFee, total } = calculatePremium(coverage, selectedType);
@@ -354,9 +373,9 @@ const BlockchainInsurance = () => {
                   className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-[13px] sm:text-sm" 
                   size="lg"
                   onClick={handlePurchase}
-                  disabled={!isFormValid}
+                  disabled={!isFormValid || loading}
                 >
-                  Purchase Insurance & Mint Policy NFT
+                  {loading ? "Processando..." : "Purchase Insurance & Mint Policy NFT"}
                 </Button>
               </div>
             </Card>
@@ -444,8 +463,8 @@ const BlockchainInsurance = () => {
             <Button variant="outline" onClick={() => setShowConfirmation(false)}>
               Cancelar
             </Button>
-            <Button onClick={confirmPurchase}>
-              Confirmar Compra
+            <Button onClick={confirmPurchase} disabled={loading}>
+              {loading ? "Processando..." : "Confirmar Compra"}
             </Button>
           </DialogFooter>
         </DialogContent>
