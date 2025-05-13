@@ -7,17 +7,10 @@ import {
   CarouselContent,
   CarouselItem,
 } from "@/components/ui/carousel";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
 import { BuyCrypto } from "@/components/trading/BuyCrypto";
-import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
+import { InsuranceOptionsPopup } from "@/components/insurance/InsuranceOptionsPopup";
 import { Link, useNavigate } from "react-router-dom";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingDialog } from "@/components/lending/LendingDialog";
@@ -33,8 +26,8 @@ type FeatureItem = {
 
 export const FeatureCarousel = () => {
   const navigate = useNavigate();
-  const [openDialog, setOpenDialog] = useState(false);
   const [selectedFeature, setSelectedFeature] = useState<FeatureItem | null>(null);
+  const [showInsuranceOptions, setShowInsuranceOptions] = useState(false);
   
   const features: FeatureItem[] = [
     { 
@@ -65,7 +58,7 @@ export const FeatureCarousel = () => {
       id: "insurance", 
       title: "Insurance 🔰", 
       description: "Protect your digital assets with blockchain-based coverage",
-      component: <InsuranceOptions /> 
+      redirectPath: "/insurance-dashboard"
     },
   ];
   
@@ -75,10 +68,10 @@ export const FeatureCarousel = () => {
     } else if (feature.customDialog) {
       // For custom dialogs like LendingDialog
       setSelectedFeature(feature);
-      setOpenDialog(true);
+    } else if (feature.id === "insurance") {
+      setShowInsuranceOptions(true);
     } else {
       setSelectedFeature(feature);
-      setOpenDialog(true);
     }
   };
   
@@ -118,24 +111,14 @@ export const FeatureCarousel = () => {
         <ChevronRight className="h-4 w-4 ml-1" />
       </div>
       
-      <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-        {selectedFeature?.customDialog ? (
-          // Render the custom dialog component directly
-          selectedFeature.customDialog
-        ) : (
-          <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>{selectedFeature?.title}</DialogTitle>
-              <DialogDescription>
-                {selectedFeature?.description}
-              </DialogDescription>
-            </DialogHeader>
-            <div>
-              {selectedFeature?.component}
-            </div>
-          </DialogContent>
-        )}
-      </Dialog>
+      {/* Insurance Options Popup */}
+      <InsuranceOptionsPopup 
+        open={showInsuranceOptions} 
+        onOpenChange={setShowInsuranceOptions} 
+      />
+      
+      {/* Custom dialogs for features */}
+      {selectedFeature?.customDialog}
     </div>
   );
 };
