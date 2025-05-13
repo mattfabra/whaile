@@ -1,39 +1,40 @@
 
-import React from 'react';
-import { Code, Plane, Package, Building, Ticket } from "lucide-react";
-import { InsuranceType, InsuranceTypeOption } from './types';
+import { Shield, Plane, Calendar, Truck, Building } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { InsuranceType, InsuranceTypeOption } from "./types";
+import { cn } from "@/lib/utils";
 
 export const insuranceTypes: InsuranceTypeOption[] = [
   {
     id: "smart-contract",
-    name: "Falhas de Smart Contracts",
-    icon: <Code className="h-5 w-5" />,
-    description: "Proteção contra vulnerabilidades e exploits em smart contracts"
+    name: "Smart Contract",
+    description: "Proteção contra falhas em contratos inteligentes, hacks e exploits",
+    icon: <Shield className="h-4 w-4" />,
   },
   {
     id: "flight",
     name: "Atrasos de Voo",
-    icon: <Plane className="h-5 w-5" />,
-    description: "Compensação para atrasos e cancelamentos de voo"
+    description: "Cobertura para voos atrasados ou cancelados",
+    icon: <Plane className="h-4 w-4" />,
   },
   {
     id: "event",
-    name: "Cancelamento de Eventos",
-    icon: <Ticket className="h-5 w-5" />,
-    description: "Proteção contra cancelamentos de eventos"
+    name: "Cancelamento de Evento",
+    description: "Proteção para eventos cancelados ou adiados",
+    icon: <Calendar className="h-4 w-4" />,
   },
   {
     id: "delivery",
-    name: "Problemas em Entregas",
-    icon: <Package className="h-5 w-5" />,
-    description: "Proteção para pacotes e mercadorias não entregues"
+    name: "Entregas",
+    description: "Cobertura para atrasos ou perdas em entregas",
+    icon: <Truck className="h-4 w-4" />,
   },
   {
     id: "exchange",
-    name: "Insolvência de Exchanges",
-    icon: <Building className="h-5 w-5" />,
-    description: "Proteção contra insolvência de exchanges"
-  }
+    name: "Insolvência de Exchange",
+    description: "Proteção contra falência ou insolvência de exchanges",
+    icon: <Building className="h-4 w-4" />,
+  },
 ];
 
 interface InsuranceTypeSelectorProps {
@@ -41,40 +42,38 @@ interface InsuranceTypeSelectorProps {
   onTypeSelect: (type: InsuranceType) => void;
 }
 
-export const InsuranceTypeSelector: React.FC<InsuranceTypeSelectorProps> = ({ 
+export const InsuranceTypeSelector = ({ 
   selectedType, 
   onTypeSelect 
-}) => {
+}: InsuranceTypeSelectorProps) => {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium">Tipo de Proteção</label>
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+      <label className="text-sm font-medium">Selecionar tipo de risco</label>
+      <div className="grid grid-cols-1 gap-2">
         {insuranceTypes.map((type) => (
-          <button
+          <Card 
             key={type.id}
+            className={cn(
+              "cursor-pointer transition-colors hover:border-primary",
+              selectedType === type.id ? "border-primary bg-primary/5" : ""
+            )}
             onClick={() => onTypeSelect(type.id)}
-            className={`p-3 rounded-lg border flex flex-col items-center gap-2 transition-colors ${
-              selectedType === type.id 
-                ? "border-primary bg-primary/10" 
-                : "border-input hover:bg-accent"
-            }`}
           >
-            <div className={`p-2 rounded-full ${
-              selectedType === type.id ? "bg-primary/20" : "bg-muted"
-            }`}>
-              {type.icon}
-            </div>
-            <span className="text-xs font-medium text-center">{type.name}</span>
-          </button>
+            <CardContent className="p-3 flex items-center gap-3">
+              <div className={cn(
+                "p-1.5 rounded-md flex-shrink-0",
+                selectedType === type.id ? "bg-primary text-white" : "bg-muted"
+              )}>
+                {type.icon}
+              </div>
+              <div>
+                <h4 className="font-medium">{type.name}</h4>
+                <p className="text-xs text-muted-foreground">{type.description}</p>
+              </div>
+            </CardContent>
+          </Card>
         ))}
       </div>
-      
-      {/* Description of selected type */}
-      {selectedType && (
-        <div className="mt-2 text-sm text-muted-foreground">
-          {insuranceTypes.find(t => t.id === selectedType)?.description}
-        </div>
-      )}
     </div>
   );
 };

@@ -9,11 +9,11 @@ export const InsuranceTableHeader = () => {
   return (
     <TableHeader>
       <TableRow>
-        <TableHead className="w-[80px]">Tipo</TableHead>
-        <TableHead className="min-w-[120px]">ID</TableHead>
+        <TableHead>Tipo</TableHead>
+        <TableHead>ID</TableHead>
         <TableHead>Cobertura</TableHead>
         <TableHead>Prêmio</TableHead>
-        <TableHead className="min-w-[100px]">Vigência</TableHead>
+        <TableHead>Período</TableHead>
         <TableHead>Status</TableHead>
         <TableHead className="text-right">Ações</TableHead>
       </TableRow>

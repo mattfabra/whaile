@@ -1,19 +1,26 @@
 
 import { Shield, Users, Package } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-type InsuranceTypeIconProps = {
-  type: string;
-};
+interface InsuranceTypeIconProps {
+  type: "blockchain" | "p2p" | "full";
+  className?: string;
+  size?: number;
+}
 
-export const InsuranceTypeIcon = ({ type }: InsuranceTypeIconProps) => {
+export const InsuranceTypeIcon = ({
+  type,
+  className,
+  size = 16,
+}: InsuranceTypeIconProps) => {
   switch (type) {
     case "blockchain":
-      return <Shield className="h-4 w-4 text-primary" />;
+      return <Shield className={cn("text-primary", className)} size={size} />;
     case "p2p":
-      return <Users className="h-4 w-4 text-indigo-500" />;
+      return <Users className={cn("text-indigo-500", className)} size={size} />;
     case "full":
-      return <Package className="h-4 w-4 text-amber-500" />;
+      return <Package className={cn("text-amber-500", className)} size={size} />;
     default:
-      return <Shield className="h-4 w-4" />;
+      return <Shield className={className} size={size} />;
   }
 };

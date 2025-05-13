@@ -1,92 +1,104 @@
 
-import React from "react";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-
-interface PremiumsSummary {
-  blockchain: string;
-  p2p: string;
-  discount: string;
-  total: string;
-}
+import { Separator } from "@/components/ui/separator";
+import { Package, Shield } from "lucide-react";
 
 interface ConfirmationDialogProps {
   showConfirmation: boolean;
   setShowConfirmation: (show: boolean) => void;
   coverageAmount: string;
-  premiums: PremiumsSummary;
-  loading: boolean;
+  premiums: {
+    blockchain: string;
+    p2p: string;
+    discount: string;
+    total: string;
+    discountPercent: string;
+  };
   confirmPurchase: () => void;
+  loading: boolean;
 }
 
-export function ConfirmationDialog({
+export const ConfirmationDialog = ({
   showConfirmation,
   setShowConfirmation,
   coverageAmount,
   premiums,
-  loading,
   confirmPurchase,
-}: ConfirmationDialogProps) {
+  loading,
+}: ConfirmationDialogProps) => {
+  const { blockchain, p2p, discount, total, discountPercent } = premiums;
+
   return (
     <Dialog open={showConfirmation} onOpenChange={setShowConfirmation}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Confirmar Ativação de Seguro</DialogTitle>
-          <DialogDescription>
-            Verifique os detalhes antes de confirmar sua compra.
-          </DialogDescription>
+          <DialogTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5 text-amber-500" />
+            Confirmar Compra do Full Coverage Pack
+          </DialogTitle>
         </DialogHeader>
-        <div className="py-4">
-          <div className="bg-muted p-4 rounded-lg space-y-2 mb-4">
+
+        <div className="space-y-4">
+          <div className="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-lg">
+            <h3 className="font-medium text-center">Cobertura Total</h3>
+            <p className="text-2xl font-bold text-center mt-1">
+              ${parseFloat(coverageAmount).toLocaleString()}
+            </p>
+            <p className="text-xs text-center text-muted-foreground mt-1">
+              Proteção ativa por 180 dias
+            </p>
+          </div>
+
+          <div className="space-y-3">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Cobertura:</span>
-              <span className="font-medium">${coverageAmount}</span>
+              <span className="text-sm text-muted-foreground">Blockchain Insurance (5%)</span>
+              <span>${blockchain}</span>
             </div>
+
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Blockchain Premium:</span>
-              <span>${premiums.blockchain}</span>
+              <span className="text-sm text-muted-foreground">P2P Insurance (3%)</span>
+              <span>${p2p}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">P2P Premium:</span>
-              <span>${premiums.p2p}</span>
-            </div>
+
             <div className="flex justify-between text-green-600">
-              <span>Desconto:</span>
-              <span>-${premiums.discount}</span>
+              <span className="text-sm">Desconto Full Pack ({discountPercent}%)</span>
+              <span>-${discount}</span>
             </div>
-            <div className="border-t pt-2 mt-1">
-              <div className="flex justify-between font-medium">
-                <span>Total a pagar:</span>
-                <span>${premiums.total}</span>
-              </div>
+
+            <Separator />
+
+            <div className="flex justify-between font-medium">
+              <span>Total a Pagar</span>
+              <span>${total}</span>
             </div>
           </div>
-          <p className="text-sm text-muted-foreground mb-2">
-            Ao confirmar, você concorda com os termos do Full Coverage Pack:
-          </p>
-          <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
-            <li>A cobertura é ativada imediatamente após a confirmação</li>
-            <li>O período inicial de seguro é de 30 dias</li>
-            <li>O pacote pode ser cancelado a qualquer momento, com reembolso proporcional</li>
-          </ul>
+
+          <div className="bg-muted/50 p-3 rounded-md">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-primary" />
+              <p className="text-xs">
+                Ao confirmar, um NFT de apólice será criado e enviado para sua carteira
+                com todos os detalhes da sua cobertura.
+              </p>
+            </div>
+          </div>
         </div>
-        <DialogFooter className="flex sm:justify-between gap-3">
-          <Button
-            variant="outline"
-            onClick={() => setShowConfirmation(false)}
-          >
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setShowConfirmation(false)}>
             Cancelar
           </Button>
-          <Button 
+          <Button
             onClick={confirmPurchase}
             disabled={loading}
+            className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700"
           >
             {loading ? "Processando..." : "Confirmar Compra"}
           </Button>
@@ -94,4 +106,4 @@ export function ConfirmationDialog({
       </DialogContent>
     </Dialog>
   );
-}
+};

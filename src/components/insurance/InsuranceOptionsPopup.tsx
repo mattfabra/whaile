@@ -8,177 +8,145 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Shield, Users, Package, LayoutDashboard } from "lucide-react";
+import { Shield, Users, Package, ArrowRight } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface InsuranceOptionsPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function InsuranceOptionsPopup({ 
+export const InsuranceOptionsPopup = ({ 
   open, 
   onOpenChange 
-}: InsuranceOptionsPopupProps) {
+}: InsuranceOptionsPopupProps) => {
   const navigate = useNavigate();
   const [coverageAmount, setCoverageAmount] = useState("");
-  
-  const handleOptionClick = (path: string) => {
+
+  const handleNavigate = (path: string) => {
     onOpenChange(false);
-    if (coverageAmount) {
-      navigate(`${path}?amount=${coverageAmount}`);
-    } else {
-      navigate(path);
-    }
+    // Add coverage amount as query param if provided
+    const queryParam = coverageAmount ? `?amount=${coverageAmount}` : '';
+    navigate(`${path}${queryParam}`);
   };
-  
-  const calculatePremiums = (amount: string) => {
-    if (!amount || isNaN(Number(amount))) {
-      return {
-        blockchain: "0.00",
-        p2p: "0.00",
-        discount: "0.00",
-        fullPack: "0.00"
-      };
-    }
-    
-    const value = Number(amount);
-    const blockchainPremium = value * 0.05;
-    const p2pPremium = value * 0.03;
-    const combinedPremium = blockchainPremium + p2pPremium;
-    const discount = combinedPremium * 0.1;
-    const fullPackPremium = combinedPremium - discount;
-    
-    return {
-      blockchain: blockchainPremium.toFixed(2),
-      p2p: p2pPremium.toFixed(2),
-      discount: discount.toFixed(2),
-      fullPack: fullPackPremium.toFixed(2)
-    };
-  };
-  
-  const premiums = calculatePremiums(coverageAmount);
-  
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[550px]">
+      <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle className="text-xl flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
-            Opções de Seguro
+          <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+            <Shield className="h-6 w-6 text-primary" /> 
+            Proteção de Ativos Digitais
           </DialogTitle>
           <DialogDescription>
-            Proteja seus ativos digitais contra riscos com nossas soluções de seguro baseadas em blockchain.
+            Escolha a proteção ideal para seus criptoativos com nossas opções de seguro descentralizado
           </DialogDescription>
         </DialogHeader>
-        
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <Card 
-              className="cursor-pointer hover:border-primary transition-colors"
-              onClick={() => handleOptionClick("/blockchain-insurance")}
-            >
-              <CardContent className="p-4 flex flex-col items-center text-center">
-                <div className="p-3 bg-primary/10 rounded-full mb-2">
-                  <Shield className="h-6 w-6 text-primary" />
+
+        <div className="space-y-6">
+          {/* Coverage amount input */}
+          <div className="space-y-2">
+            <label htmlFor="coverage-amount" className="text-sm font-medium block">
+              Simulação de Cobertura (USD)
+            </label>
+            <Input
+              id="coverage-amount"
+              type="number"
+              placeholder="Digite o valor que deseja proteger (USD)"
+              value={coverageAmount}
+              onChange={(e) => setCoverageAmount(e.target.value)}
+              className="w-full"
+            />
+          </div>
+
+          {/* Insurance options */}
+          <div className="grid gap-4 pt-2">
+            <Card className="overflow-hidden border-primary/10">
+              <CardContent className="p-0">
+                <div className="p-4 flex items-start gap-4">
+                  <div className="bg-primary-foreground p-2 rounded-md">
+                    <Shield className="h-6 w-6 text-primary" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-medium">Blockchain Insurance</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Proteção contra falhas de smart contracts, atrasos de voo, cancelamentos de eventos e outros serviços verificáveis por oracle.
+                    </p>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="mt-2 text-primary"
+                      onClick={() => handleNavigate('/blockchain-insurance')}
+                    >
+                      Selecionar <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                    </Button>
+                  </div>
                 </div>
-                <h3 className="font-medium">Blockchain Insurance</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Seguro auto-executável via smart contracts
-                </p>
               </CardContent>
             </Card>
-            
-            <Card 
-              className="cursor-pointer hover:border-primary transition-colors"
-              onClick={() => handleOptionClick("/p2p-insurance")}
-            >
-              <CardContent className="p-4 flex flex-col items-center text-center">
-                <div className="p-3 bg-indigo-500/10 rounded-full mb-2">
-                  <Users className="h-6 w-6 text-indigo-500" />
+
+            <Card className="overflow-hidden border-indigo-500/10">
+              <CardContent className="p-0">
+                <div className="p-4 flex items-start gap-4">
+                  <div className="bg-indigo-50 dark:bg-indigo-950/20 p-2 rounded-md">
+                    <Users className="h-6 w-6 text-indigo-500" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-medium">P2P Insurance Pool</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Proteção mútua entre usuários. Forneça liquidez, ganhe rendimento e proteja seus ativos contra insolvência de exchanges e riscos de mercado.
+                    </p>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="mt-2 text-indigo-500"
+                      onClick={() => handleNavigate('/p2p-insurance')}
+                    >
+                      Selecionar <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                    </Button>
+                  </div>
                 </div>
-                <h3 className="font-medium">P2P Insurance Pool</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Pool descentralizado com rendimentos
-                </p>
               </CardContent>
             </Card>
-            
-            <Card 
-              className="cursor-pointer hover:border-primary transition-colors"
-              onClick={() => handleOptionClick("/full-coverage-pack")}
-            >
-              <CardContent className="p-4 flex flex-col items-center text-center">
-                <div className="p-3 bg-amber-500/10 rounded-full mb-2">
-                  <Package className="h-6 w-6 text-amber-500" />
+
+            <Card className="overflow-hidden border-amber-500/10">
+              <CardContent className="p-0">
+                <div className="p-4 flex items-start gap-4">
+                  <div className="bg-amber-50 dark:bg-amber-950/20 p-2 rounded-md">
+                    <Package className="h-6 w-6 text-amber-500" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-medium">Full Coverage Pack</h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Proteção completa com desconto. Combina cobertura blockchain e P2P para garantir máxima segurança a seus ativos digitais.
+                    </p>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="mt-2 text-amber-500"
+                      onClick={() => handleNavigate('/full-coverage-pack')}
+                    >
+                      Selecionar <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                    </Button>
+                  </div>
                 </div>
-                <h3 className="font-medium">Full Coverage Pack</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Proteção completa com desconto
-                </p>
-              </CardContent>
-            </Card>
-            
-            <Card 
-              className="cursor-pointer hover:border-primary transition-colors"
-              onClick={() => handleOptionClick("/insurance-dashboard")}
-            >
-              <CardContent className="p-4 flex flex-col items-center text-center">
-                <div className="p-3 bg-green-500/10 rounded-full mb-2">
-                  <LayoutDashboard className="h-6 w-6 text-green-500" />
-                </div>
-                <h3 className="font-medium">Painel de Seguros</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Gerencie suas posições de seguro
-                </p>
               </CardContent>
             </Card>
           </div>
-          
-          <div className="mt-4">
-            <div className="space-y-4">
-              <label className="text-sm font-medium">
-                Digite o valor que deseja proteger (USD)
-              </label>
-              <Input
-                type="number"
-                placeholder="Digite o valor que deseja proteger (USD)"
-                value={coverageAmount}
-                onChange={(e) => setCoverageAmount(e.target.value)}
-              />
-              
-              {coverageAmount && !isNaN(Number(coverageAmount)) && Number(coverageAmount) > 0 && (
-                <div className="border rounded-md p-3 bg-muted/50">
-                  <h4 className="text-sm font-medium mb-2">Simulação de custos:</h4>
-                  <div className="space-y-1 text-sm">
-                    <div className="flex justify-between">
-                      <span>Blockchain Insurance (5%):</span>
-                      <span>${premiums.blockchain}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>P2P Insurance (3%):</span>
-                      <span>${premiums.p2p}</span>
-                    </div>
-                    <div className="flex justify-between text-green-600">
-                      <span>Desconto Full Pack (10%):</span>
-                      <span>-${premiums.discount}</span>
-                    </div>
-                    <div className="flex justify-between font-medium border-t pt-1 mt-1">
-                      <span>Full Coverage Pack Total:</span>
-                      <span>${premiums.fullPack}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+
+          <div className="pt-2">
+            <Button 
+              onClick={() => handleNavigate('/insurance-dashboard')}
+              variant="outline" 
+              className="w-full"
+            >
+              Ver Minhas Posições de Seguro
+            </Button>
           </div>
         </div>
       </DialogContent>
     </Dialog>
   );
-}
+};

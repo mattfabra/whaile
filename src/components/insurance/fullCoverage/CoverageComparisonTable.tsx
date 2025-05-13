@@ -1,108 +1,68 @@
 
-import React from "react";
+import { Check, X } from "lucide-react";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Check, X, CreditCard, Plane, Lock, Building, KeyRound } from "lucide-react";
 
-export function CoverageComparisonTable() {
+export const CoverageComparisonTable = () => {
+  const coverageTypes = [
+    { risk: "Smart Contracts", blockchain: true, p2p: false, full: true },
+    { risk: "Atrasos de Voo", blockchain: true, p2p: false, full: true },
+    { risk: "Insolvência de Exchanges", blockchain: false, p2p: true, full: true },
+    { risk: "Perda de Chaves Privadas", blockchain: false, p2p: true, full: true },
+    { risk: "Riscos de Trading", blockchain: false, p2p: true, full: true },
+  ];
+
   return (
-    <div>
-      <h3 className="font-medium mb-4">Comparativo de Coberturas</h3>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-1/3">Tipo de Cobertura</TableHead>
-              <TableHead className="text-center">Blockchain</TableHead>
-              <TableHead className="text-center">P2P</TableHead>
-              <TableHead className="text-center bg-amber-500/10">Full Pack</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow>
-              <TableCell className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-blue-500" />
-                <span>Smart Contracts</span>
+    <div className="space-y-2">
+      <h3 className="text-sm font-medium">Tabela Comparativa de Cobertura</h3>
+      <Table>
+        <TableCaption>
+          Compare os tipos de cobertura disponíveis em cada plano
+        </TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[200px]">Tipo de Risco</TableHead>
+            <TableHead className="text-center">Blockchain</TableHead>
+            <TableHead className="text-center">P2P</TableHead>
+            <TableHead className="text-center">Full Coverage</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {coverageTypes.map((type) => (
+            <TableRow key={type.risk}>
+              <TableCell>{type.risk}</TableCell>
+              <TableCell className="text-center">
+                {type.blockchain ? (
+                  <Check className="h-4 w-4 text-green-500 mx-auto" />
+                ) : (
+                  <X className="h-4 w-4 text-red-400 mx-auto" />
+                )}
               </TableCell>
               <TableCell className="text-center">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
+                {type.p2p ? (
+                  <Check className="h-4 w-4 text-green-500 mx-auto" />
+                ) : (
+                  <X className="h-4 w-4 text-red-400 mx-auto" />
+                )}
               </TableCell>
               <TableCell className="text-center">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center bg-amber-500/10">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell className="flex items-center gap-2">
-                <Plane className="h-4 w-4 text-blue-500" />
-                <span>Atrasos de Voo</span>
-              </TableCell>
-              <TableCell className="text-center">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center">
-                <X className="h-4 w-4 text-gray-300 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center bg-amber-500/10">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
+                {type.full ? (
+                  <Check className="h-4 w-4 text-green-500 mx-auto" />
+                ) : (
+                  <X className="h-4 w-4 text-red-400 mx-auto" />
+                )}
               </TableCell>
             </TableRow>
-            <TableRow>
-              <TableCell className="flex items-center gap-2">
-                <Building className="h-4 w-4 text-indigo-500" />
-                <span>Insolvências de Exchanges</span>
-              </TableCell>
-              <TableCell className="text-center">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center bg-amber-500/10">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-indigo-500" />
-                <span>Perda de Chaves Privadas</span>
-              </TableCell>
-              <TableCell className="text-center">
-                <X className="h-4 w-4 text-gray-300 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center bg-amber-500/10">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-indigo-500" />
-                <span>Riscos de Trading</span>
-              </TableCell>
-              <TableCell className="text-center">
-                <X className="h-4 w-4 text-gray-300 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-              <TableCell className="text-center bg-amber-500/10">
-                <Check className="h-4 w-4 text-green-500 mx-auto" />
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      </div>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
-}
+};

@@ -1,43 +1,56 @@
 
-import React from 'react';
 import { Card } from "@/components/ui/card";
-import { Check } from "lucide-react";
+import { Shield, Check, File, Clock } from "lucide-react";
 
-export const InsuranceInfoCards: React.FC = () => {
+export const InsuranceInfoCards = () => {
   return (
-    <div className="grid gap-6 md:grid-cols-2 mb-8">
-      <Card className="p-4">
-        <h3 className="font-semibold mb-4">O que está Coberto</h3>
-        <ul className="space-y-3">
-          <li className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-500" />
-            <span>Falhas e exploits em smart contracts</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-500" />
-            <span>Atrasos e cancelamentos de voo</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-500" />
-            <span>Garantias de entrega</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-green-500" />
-            <span>Proteção contra cancelamento de eventos</span>
-          </li>
-        </ul>
-      </Card>
+    <div className="space-y-4">
+      <h3 className="text-sm font-medium text-muted-foreground">Como funciona</h3>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Card className="p-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-primary" />
+            <h4 className="font-medium">Proteção Descentralizada</h4>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Seguros baseados em blockchain com verificação automática por oracles confiáveis.
+            Os pagamentos são automatizados quando o evento coberto é confirmado.
+          </p>
+        </Card>
 
-      <Card className="p-4">
-        <h3 className="font-semibold mb-4">Como Funciona</h3>
-        <ol className="space-y-2 list-decimal list-inside text-muted-foreground">
-          <li>Selecione seu tipo de cobertura e valor</li>
-          <li>O smart contract bloqueia o pagamento do prêmio</li>
-          <li>Receba sua apólice como um NFT</li>
-          <li>Os oracles monitoram eventos cobertos</li>
-          <li>Pagamento automático se as condições forem atendidas</li>
-        </ol>
-      </Card>
+        <Card className="p-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <Check className="h-5 w-5 text-green-500" />
+            <h4 className="font-medium">Pagamento Imediato</h4>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Verificação em 24 horas e pagamento em até 48 horas após confirmação,
+            sem processos burocráticos de análise manual.
+          </p>
+        </Card>
+
+        <Card className="p-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <File className="h-5 w-5 text-blue-500" />
+            <h4 className="font-medium">NFT como Apólice</h4>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Cada política gera um NFT único que serve como comprovante imutável
+            da sua cobertura e pode ser verificado na blockchain.
+          </p>
+        </Card>
+
+        <Card className="p-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <Clock className="h-5 w-5 text-amber-500" />
+            <h4 className="font-medium">Cobertura Flexível</h4>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Escolha a duração da cobertura e o valor protegido. Cancele a qualquer
+            momento após 7 dias com reembolso proporcional.
+          </p>
+        </Card>
+      </div>
     </div>
   );
 };

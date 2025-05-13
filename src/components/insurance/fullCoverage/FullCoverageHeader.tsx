@@ -1,39 +1,21 @@
 
-import React from "react";
+import { CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Package } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 
-export function FullCoverageHeader() {
+export const FullCoverageHeader = () => {
   return (
-    <div className="bg-gradient-to-r from-amber-500/20 to-amber-500/5 p-6 border-b">
-      <div className="flex items-center gap-3">
-        <Package className="h-8 w-8 text-amber-500" />
+    <CardHeader className="bg-gradient-to-r from-amber-500/10 to-amber-600/5 pb-6">
+      <div className="flex items-center gap-2">
+        <div className="bg-amber-100 dark:bg-amber-900/30 p-2 rounded-md">
+          <Package className="h-6 w-6 text-amber-500" />
+        </div>
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-bold">Full Coverage Pack</h1>
-            <Badge variant="outline" className="bg-amber-500/10 border-amber-500/30 text-amber-700">
-              Proteção Premium
-            </Badge>
-          </div>
-          <p className="mt-2 text-muted-foreground">
-            Proteção Completa para Seus Ativos Digitais
-          </p>
+          <CardTitle>Full Coverage Pack</CardTitle>
+          <CardDescription className="mt-1">
+            Proteção completa para seus ativos digitais com seguro blockchain e P2P combinados
+          </CardDescription>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-green-500"></span>
-          <span>NFT exclusivo de apólice</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-green-500"></span>
-          <span>Cobertura combinada de alto valor</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-green-500"></span>
-          <span>Reembolso rápido via smart contract</span>
-        </div>
-      </div>
-    </div>
+    </CardHeader>
   );
-}
+};

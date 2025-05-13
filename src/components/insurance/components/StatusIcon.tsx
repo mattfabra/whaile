@@ -1,16 +1,22 @@
 
-import { Check, Clock } from "lucide-react";
+import { Check, Clock, X, AlertTriangle } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-type StatusIconProps = {
-  status: string;
-};
+interface StatusIconProps {
+  status: "active" | "expired" | "pending" | "paid";
+  className?: string;
+}
 
-export const StatusIcon = ({ status }: StatusIconProps) => {
+export const StatusIcon = ({ status, className }: StatusIconProps) => {
   switch (status) {
     case "active":
-      return <Check className="h-4 w-4 text-green-500" />;
+      return <Check className={cn("text-green-500", className)} size={16} />;
+    case "expired":
+      return <X className={cn("text-red-500", className)} size={16} />;
     case "pending":
-      return <Clock className="h-4 w-4 text-amber-500" />;
+      return <Clock className={cn("text-amber-500", className)} size={16} />;
+    case "paid":
+      return <AlertTriangle className={cn("text-blue-500", className)} size={16} />;
     default:
       return null;
   }

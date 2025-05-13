@@ -1,29 +1,30 @@
 
-export function calculatePremiums(amount: string) {
-  if (!amount || isNaN(Number(amount))) {
+export const calculatePremiums = (coverageAmount: string) => {
+  if (!coverageAmount || isNaN(Number(coverageAmount)) || Number(coverageAmount) <= 0) {
     return {
       blockchain: "0.00",
       p2p: "0.00",
       discount: "0.00",
-      total: "0.00"
+      total: "0.00",
+      discountPercent: "10",
     };
   }
+
+  const amount = Number(coverageAmount);
   
-  const numAmount = Number(amount);
-  const blockchainRate = 0.05; // 5%
-  const p2pRate = 0.03; // 3%
-  const discountPercent = 0.10; // 10% discount
-  
-  const blockchainPremium = numAmount * blockchainRate;
-  const p2pPremium = numAmount * p2pRate;
-  const combinedBeforeDiscount = blockchainPremium + p2pPremium;
-  const discountAmount = combinedBeforeDiscount * discountPercent;
-  const finalTotal = combinedBeforeDiscount - discountAmount;
+  // Calculate each premium
+  const blockchainAmount = amount * 0.05; // 5%
+  const p2pAmount = amount * 0.03; // 3%
+  const subtotal = blockchainAmount + p2pAmount;
+  const discountPercent = 10; // 10%
+  const discountAmount = subtotal * (discountPercent / 100);
+  const total = subtotal - discountAmount;
   
   return {
-    blockchain: blockchainPremium.toFixed(2),
-    p2p: p2pPremium.toFixed(2),
+    blockchain: blockchainAmount.toFixed(2),
+    p2p: p2pAmount.toFixed(2),
     discount: discountAmount.toFixed(2),
-    total: finalTotal.toFixed(2)
+    total: total.toFixed(2),
+    discountPercent: discountPercent.toString(),
   };
-}
+};

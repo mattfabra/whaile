@@ -3,23 +3,23 @@ import {
   Table,
   TableBody,
 } from "@/components/ui/table";
-import { InsuranceTableHeader } from "./InsuranceTableHeader";
+import { InsurancePosition } from "@/hooks/insurance";
 import { InsuranceRow } from "./InsuranceRow";
-import { InsurancePosition } from "@/hooks/insurance/types/insuranceTypes";
+import { InsuranceTableHeader } from "./InsuranceTableHeader";
 
-type InsuranceTableProps = {
+interface InsuranceTableProps {
   positions: InsurancePosition[];
   onRenew: (id: string) => void;
   onWithdraw: (id: string) => void;
-};
+}
 
-export const InsuranceTable = ({
+export const InsuranceTable = ({ 
   positions,
   onRenew,
-  onWithdraw,
+  onWithdraw
 }: InsuranceTableProps) => {
   return (
-    <div className="overflow-x-auto">
+    <div className="rounded-md border overflow-hidden">
       <Table>
         <InsuranceTableHeader />
         <TableBody>

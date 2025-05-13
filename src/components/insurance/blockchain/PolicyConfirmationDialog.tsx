@@ -1,99 +1,124 @@
 
-import React from 'react';
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { FileText } from "lucide-react";
-import { PolicyDetails } from './types';
+import { Separator } from "@/components/ui/separator";
+import { PolicyDetails } from "./types";
+import { formatCurrency } from "@/lib/utils";
+import { Shield, Calendar } from "lucide-react";
 
 interface PolicyConfirmationDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   policyDetails: PolicyDetails | null;
   onConfirm: () => void;
-  loading: boolean;
+  loading?: boolean;
 }
 
-export const PolicyConfirmationDialog: React.FC<PolicyConfirmationDialogProps> = ({
+export const PolicyConfirmationDialog = ({
   open,
   onOpenChange,
   policyDetails,
   onConfirm,
-  loading
-}) => {
+  loading = false,
+}: PolicyConfirmationDialogProps) => {
+  if (!policyDetails) return null;
+
+  const {
+    service,
+    coverage,
+    premium,
+    oracleFee,
+    networkFee,
+    total,
+    id,
+    startDate,
+    expirationDate,
+    walletAddress,
+  } = policyDetails;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Confirmar Compra de Seguro</DialogTitle>
-          <DialogDescription>Revise os detalhes da sua apólice antes de confirmar</DialogDescription>
+          <DialogTitle className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-primary" />
+            Confirmar Compra de Seguro
+          </DialogTitle>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          {policyDetails && (
-            <>
-              <div className="relative bg-muted p-5 rounded-lg flex flex-col items-center justify-center">
-                <div className="absolute top-0 right-0 left-0 h-2 bg-primary rounded-t-lg"></div>
-                <div className="text-center">
-                  <div className="p-3 rounded-full bg-primary/10 mx-auto mb-2">
-                    {policyDetails.icon || <FileText className="h-12 w-12 text-primary/70" />}
-                  </div>
-                  <h3 className="text-lg font-bold mb-1">{policyDetails.service}</h3>
-                  <p className="text-sm text-muted-foreground">ID: {policyDetails.id}</p>
-                  <div className="mt-3 flex flex-col gap-1 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Valor Segurado:</span>
-                      <span>${policyDetails.coverage}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Base Premium (5%):</span>
-                      <span>${policyDetails.premium}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Oracle Fee:</span>
-                      <span>${policyDetails.oracleFee}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Network Fee:</span>
-                      <span>${policyDetails.networkFee}</span>
-                    </div>
-                    <div className="flex justify-between font-medium">
-                      <span>Total:</span>
-                      <span>${policyDetails.total}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Data Início:</span>
-                      <span>{policyDetails.startDate}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Data Expiração:</span>
-                      <span>{policyDetails.expirationDate}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Endereço Segurado:</span>
-                      <span className="font-mono text-xs">{policyDetails.walletAddress}</span>
-                    </div>
-                  </div>
-                </div>
+
+        <div className="space-y-4">
+          <div className="bg-muted/30 p-4 rounded-lg space-y-2">
+            <h3 className="font-medium">{service}</h3>
+            <p className="text-sm text-muted-foreground">
+              ID da Apólice: {id}
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex justify-between">
+              <span className="text-sm text-muted-foreground">Valor Segurado</span>
+              <span className="font-medium">{formatCurrency(Number(coverage))}</span>
+            </div>
+
+            <div className="flex justify-between">
+              <span className="text-sm text-muted-foreground">Prêmio Base</span>
+              <span>{formatCurrency(premium)}</span>
+            </div>
+
+            <div className="flex justify-between">
+              <span className="text-sm text-muted-foreground">Taxa de Oracle</span>
+              <span>{formatCurrency(oracleFee)}</span>
+            </div>
+
+            <div className="flex justify-between">
+              <span className="text-sm text-muted-foreground">Taxa de Rede</span>
+              <span>{formatCurrency(networkFee)}</span>
+            </div>
+
+            <Separator />
+
+            <div className="flex justify-between font-medium">
+              <span>Total a Pagar</span>
+              <span>{formatCurrency(total)}</span>
+            </div>
+          </div>
+
+          <div className="space-y-3 text-sm">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+              <div>
+                <span className="text-muted-foreground">Período de Cobertura:</span>{" "}
+                <span>{startDate} — {expirationDate}</span>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Ao confirmar esta compra, você concorda com os termos e condições da apólice de seguro. 
-                Seu pagamento será processado na blockchain e seu NFT de Apólice será cunhado para sua carteira.
-              </p>
-            </>
-          )}
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-green-500" />
+              <div>
+                <span className="text-muted-foreground">Wallet:</span>{" "}
+                <span>{walletAddress}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-amber-50 dark:bg-amber-950/20 p-3 rounded-md text-xs text-amber-800 dark:text-amber-200">
+            Ao confirmar, você autoriza o pagamento do valor total para adquirir esta cobertura.
+            Um NFT de apólice será gerado e enviado para sua carteira.
+          </div>
         </div>
-        <DialogFooter className="flex justify-end space-x-2">
+
+        <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
           <Button onClick={onConfirm} disabled={loading}>
-            {loading ? "Processando..." : "Confirmar Compra"}
+            {loading ? "Processando..." : "Confirmar e Adquirir"}
           </Button>
         </DialogFooter>
       </DialogContent>
