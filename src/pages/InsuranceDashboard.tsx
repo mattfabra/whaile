@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -168,6 +167,18 @@ const InsuranceDashboard = () => {
 
         <Card>
           <CardContent className="p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold">Minhas Posições</h2>
+              <Button 
+                variant="outline" 
+                onClick={() => navigate("/insurance-positions")}
+                className="text-xs"
+              >
+                Ver todas as posições
+                <ArrowRight className="ml-1 h-3.5 w-3.5" />
+              </Button>
+            </div>
+            
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               <TabsList className="mb-4">
                 <TabsTrigger value="all">Todas</TabsTrigger>

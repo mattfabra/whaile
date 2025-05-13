@@ -21,20 +21,26 @@ export const InsuranceRow = ({
 }: InsuranceRowProps) => {
   const { toast } = useToast();
   
-  const handleRenew = (id: string) => {
-    onRenew(id);
-    toast({
-      title: "Renovation requested",
-      description: `Policy ${id} renewal in progress`
-    });
+  const handleRenew = () => {
+    onRenew(position.id);
   };
   
-  const handleWithdraw = (id: string) => {
-    onWithdraw(id);
-    toast({
-      title: "Withdrawal requested",
-      description: `Processing withdrawal for position ${id}`
-    });
+  const handleCancel = () => {
+    onWithdraw(position.id);
+  };
+  
+  // Verifica se o NFT está disponível
+  const hasNft = position.nftId && position.nftId.length > 0;
+  
+  // Verifica se o usuário pode visualizar o NFT (se existir)
+  const handleViewNft = () => {
+    if (hasNft) {
+      toast({
+        title: "NFT do Seguro",
+        description: `Visualizando NFT #${position.nftId}`,
+      });
+      // Aqui você abriria um modal com o NFT ou navegaria para uma página de detalhes
+    }
   };
   
   return (
@@ -73,6 +79,16 @@ export const InsuranceRow = ({
           <span className="text-xs capitalize">
             {position.status}
           </span>
+          {hasNft && (
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="text-xs ml-1 h-6"
+              onClick={handleViewNft}
+            >
+              NFT
+            </Button>
+          )}
         </div>
       </TableCell>
       <TableCell className="space-x-1 text-right">
@@ -80,20 +96,18 @@ export const InsuranceRow = ({
           variant="outline" 
           size="sm" 
           className="text-xs"
-          onClick={() => handleRenew(position.id)}
+          onClick={handleRenew}
         >
           Renovar
         </Button>
-        {position.type === "p2p" && (
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="text-xs"
-            onClick={() => handleWithdraw(position.id)}
-          >
-            Resgatar
-          </Button>
-        )}
+        <Button 
+          variant="outline" 
+          size="sm" 
+          className="text-xs"
+          onClick={handleCancel}
+        >
+          {position.type === "p2p" ? "Resgatar" : "Cancelar"}
+        </Button>
       </TableCell>
     </TableRow>
   );

@@ -1,40 +1,59 @@
 
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { useWallet } from '@/contexts/WalletContext';
 import { FullCoverageOperations, InsurancePosition } from './types/insuranceTypes';
+import { calculatePremiums } from '@/components/insurance/fullCoverage/utils';
 
 export function useFullCoverage(): FullCoverageOperations & { loading: boolean } {
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const wallet = useWallet();
   
-  // Função para criar um full coverage pack
+  // Função para criar Full Coverage Pack
   const createFullCoveragePack = async (amount: number) => {
     setLoading(true);
     
     try {
-      // Simulação de chamada à blockchain
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Calcular o valor do prêmio
+      const premiums = calculatePremiums(amount.toString());
+      const premiumValue = parseFloat(premiums.total);
+
+      // Verificar se o usuário tem saldo suficiente
+      if (wallet.balance < premiumValue) {
+        toast({
+          title: "Saldo insuficiente",
+          description: `Você precisa de $${premiumValue} para adquirir este seguro`,
+          variant: "destructive",
+        });
+        return null;
+      }
       
-      const blockchainPremium = amount * 0.05;
-      const p2pPremium = amount * 0.03;
-      const totalBeforeDiscount = blockchainPremium + p2pPremium;
-      const discount = totalBeforeDiscount * 0.1;
-      const finalPremium = totalBeforeDiscount - discount;
+      // Simular interação com smart contract
+      await new Promise(resolve => setTimeout(resolve, 1500));
       
+      // Descontar valor da carteira do usuário
+      wallet.addFunds(-premiumValue);
+      
+      // Gerar NFT para o seguro (apenas simulação)
+      const nftId = `NFT-FC-${Date.now().toString().slice(-6)}`;
+      
+      // Criar posição de seguro
       const newPosition: InsurancePosition = {
         id: `FULL-${Date.now()}`,
         type: "full",
         coverageAmount: amount,
-        premium: finalPremium,
+        premium: premiumValue,
         startDate: new Date().toISOString(),
-        endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 dias
+        endDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(), // 180 dias
         status: "active",
-        service: "Full Coverage Pack"
+        service: "Full Coverage Pack",
+        nftId: nftId
       };
       
       toast({
-        title: "Pacote ativado",
-        description: `Full Coverage Pack ativado com cobertura de ${amount} USD`,
+        title: "Seguro ativado",
+        description: `Seu Full Coverage Pack está ativo com cobertura de $${amount}`,
       });
       
       return newPosition;
@@ -43,7 +62,7 @@ export function useFullCoverage(): FullCoverageOperations & { loading: boolean }
       
       toast({
         title: "Erro",
-        description: "Falha ao ativar Full Coverage Pack",
+        description: "Falha ao ativar o Full Coverage Pack",
         variant: "destructive",
       });
       

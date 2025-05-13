@@ -1,4 +1,3 @@
-
 import { Routes, Route, Navigate } from "react-router-dom";
 import Index from "../../pages/Index";
 import NotFound from "../../pages/NotFound";
@@ -10,8 +9,9 @@ import EducationPage from "../../pages/Education";
 import Community from "../../pages/Community";
 import EcoPage from "../../pages/Eco";
 import RewardsCenter from "../../pages/RewardsCenter";
-import InsuranceDashboard from "../../pages/InsuranceDashboard";
-import FullCoveragePack from "../../pages/FullCoveragePack";
+import InsuranceDashboard from "@/pages/InsuranceDashboard";
+import InsurancePositionsPage from "@/pages/InsurancePositionsPage";
+import FullCoveragePack from "@/pages/FullCoveragePack";
 import Staking from "../../pages/Staking";
 import P2PInsuranceDashboardPage from "../../pages/P2PInsuranceDashboard";
 import LendingPage from "../../pages/LendingPage";
