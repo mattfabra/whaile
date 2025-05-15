@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React from "react";
 import {
   DialogContent,
   DialogHeader,
@@ -8,28 +8,15 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Shield, Users, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
-import { toast } from "@/components/ui/use-toast";
 
 export const InsuranceOptions: React.FC = () => {
   const navigate = useNavigate();
-  const [valueToProtect, setValueToProtect] = useState<string>("");
   
   const handleOptionSelect = (path: string) => {
-    if (valueToProtect && !isNaN(parseFloat(valueToProtect))) {
-      // Store the value in localStorage for use in the target page
-      localStorage.setItem('insuranceValueToProtect', valueToProtect);
-      navigate(path);
-    } else {
-      toast({
-        title: "Valor inválido",
-        description: "Por favor digite um valor válido para proteger.",
-        variant: "destructive",
-      });
-    }
+    navigate(path);
   };
   
   return (
@@ -42,17 +29,6 @@ export const InsuranceOptions: React.FC = () => {
       </DialogHeader>
       
       <div className="mt-4">
-        <label className="text-sm font-medium mb-1 block">
-          Valor que deseja proteger (USD)
-        </label>
-        <Input
-          type="number"
-          placeholder="Digite o valor que deseja proteger (USD)"
-          value={valueToProtect}
-          onChange={(e) => setValueToProtect(e.target.value)}
-          className="mb-6"
-        />
-        
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <InsuranceOption
             icon={<Shield className="h-10 w-10 text-primary" />}
@@ -74,10 +50,6 @@ export const InsuranceOptions: React.FC = () => {
             description="Proteção completa combinando blockchain e P2P com desconto"
             onClick={() => handleOptionSelect('/full-coverage')}
           />
-        </div>
-        
-        <div className="text-xs text-muted-foreground mt-4">
-          * Os valores de prêmio serão calculados com base no valor informado e no tipo de cobertura selecionada.
         </div>
       </div>
     </DialogContent>

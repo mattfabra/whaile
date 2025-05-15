@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { 
   Card, 
@@ -18,31 +18,24 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Users, DollarSign, TrendingUp, Activity } from "lucide-react";
-import { useInsurance } from "@/contexts/InsuranceContext";
+import { Users, DollarSign, TrendingUp, Activity, ArrowLeft } from "lucide-react";
+import { useInsurance } from "@/hooks/useInsurance";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { Separator } from "@/components/ui/separator";
 import { useInsurancePools } from "@/hooks/useInsurancePools";
 import { PoolStatusTable } from "@/components/insurance/components/PoolStatusTable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useNavigate } from "react-router-dom";
 
 const P2PInsurance = () => {
   const { createP2PContribution } = useInsurance();
   const { pools, loading } = useInsurancePools();
+  const navigate = useNavigate();
   
   const [selectedPool, setSelectedPool] = useState<string>("pool-1");
   const [contributionAmount, setContributionAmount] = useState<string>("");
   const [selectedToken, setSelectedToken] = useState<string>("USDC");
   const [isLoading, setIsLoading] = useState(false);
-  
-  // Get the value from localStorage if it exists
-  useEffect(() => {
-    const savedValue = localStorage.getItem('insuranceValueToProtect');
-    if (savedValue) {
-      setContributionAmount(savedValue);
-      localStorage.removeItem('insuranceValueToProtect'); // Clear after use
-    }
-  }, []);
   
   // Calculate estimated yield based on pool APY
   const calculateYield = () => {
@@ -80,11 +73,26 @@ const P2PInsurance = () => {
     }
   };
   
+  const handleBack = () => {
+    navigate('/');
+  };
+  
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container max-w-3xl py-6 space-y-6">
-        <h1 className="text-2xl font-bold">P2P Insurance Pool</h1>
+        <div className="flex items-center">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={handleBack} 
+            className="mr-2"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            Voltar
+          </Button>
+          <h1 className="text-2xl font-bold">P2P Insurance Pool</h1>
+        </div>
         <p className="text-muted-foreground">
           Contribua para pools de seguros P2P e ganhe rendimentos passivos enquanto ajuda a comunidade.
         </p>

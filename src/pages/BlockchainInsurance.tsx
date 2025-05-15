@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { 
   Card, 
@@ -18,29 +18,22 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Shield, DollarSign, Coins, Zap } from "lucide-react";
+import { Shield, DollarSign, Coins, Zap, ArrowLeft } from "lucide-react";
 import { useInsurance } from "@/hooks/useInsurance";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { RiskType, riskTypeNames } from "@/services/insurance/types";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/use-toast";
+import { useNavigate } from "react-router-dom";
 
 const BlockchainInsurance = () => {
   const { createBlockchainPolicy } = useInsurance();
+  const navigate = useNavigate();
   
   const [coverageAmount, setCoverageAmount] = useState<string>("");
   const [riskType, setRiskType] = useState<RiskType>("smartContract");
   const [duration, setDuration] = useState<number>(30 * 24 * 60 * 60); // 30 days in seconds
   const [isLoading, setIsLoading] = useState(false);
-  
-  // Get the value from localStorage if it exists
-  useEffect(() => {
-    const savedValue = localStorage.getItem('insuranceValueToProtect');
-    if (savedValue) {
-      setCoverageAmount(savedValue);
-      localStorage.removeItem('insuranceValueToProtect'); // Clear after use
-    }
-  }, []);
   
   const calculatePremium = () => {
     const amount = parseFloat(coverageAmount);
@@ -86,12 +79,27 @@ const BlockchainInsurance = () => {
       setIsLoading(false);
     }
   };
+
+  const handleBack = () => {
+    navigate('/');
+  };
   
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container max-w-3xl py-6 space-y-6">
-        <h1 className="text-2xl font-bold">Blockchain Insurance</h1>
+        <div className="flex items-center">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={handleBack} 
+            className="mr-2"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            Voltar
+          </Button>
+          <h1 className="text-2xl font-bold">Blockchain Insurance</h1>
+        </div>
         <p className="text-muted-foreground">
           Proteja seus ativos contra eventos específicos via smart contracts com verificação automatizada por oracles.
         </p>
