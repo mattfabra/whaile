@@ -23,6 +23,7 @@ import { useInsurance } from "@/contexts/InsuranceContext";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { RiskType, riskTypeNames } from "@/services/insurance/types";
 import { Separator } from "@/components/ui/separator";
+import { toast } from "@/components/ui/use-toast";
 
 const BlockchainInsurance = () => {
   const { createBlockchainPolicy } = useInsurance();
@@ -69,7 +70,18 @@ const BlockchainInsurance = () => {
       const policy = await createBlockchainPolicy(amount, riskType, duration);
       if (policy) {
         setCoverageAmount("");
+        toast({
+          title: "Seguro blockchain adquirido",
+          description: `Você adquiriu uma cobertura de $${amount.toFixed(2)} contra ${riskTypeNames[riskType]}.`,
+        });
       }
+    } catch (error) {
+      toast({
+        title: "Erro ao adquirir seguro",
+        description: "Ocorreu um erro ao processar sua solicitação.",
+        variant: "destructive",
+      });
+      console.error("Purchase error:", error);
     } finally {
       setIsLoading(false);
     }
@@ -194,7 +206,7 @@ const BlockchainInsurance = () => {
           <div className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Porque usar Blockchain Insurance?</CardTitle>
+                <CardTitle className="text-sm">Por que usar Blockchain Insurance?</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="text-sm space-y-2">
