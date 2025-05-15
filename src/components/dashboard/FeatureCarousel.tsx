@@ -17,7 +17,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
 import { BuyCrypto } from "@/components/trading/BuyCrypto";
-import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Link, useNavigate } from "react-router-dom";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingDialog } from "@/components/lending/LendingDialog";
@@ -60,13 +59,7 @@ export const FeatureCarousel = () => {
       title: "Empréstimos e Financiamentos 💸", 
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
       customDialog: <LendingDialog />
-    },
-    { 
-      id: "insurance", 
-      title: "Insurance 🔰", 
-      description: "Protect your digital assets with blockchain-based coverage",
-      component: <InsuranceOptions /> 
-    },
+    }
   ];
   
   const handleFeatureClick = (feature: FeatureItem) => {

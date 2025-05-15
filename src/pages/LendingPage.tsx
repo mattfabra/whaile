@@ -2,14 +2,50 @@
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useInsurance } from "@/hooks/useInsurance";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { LendingDialog } from "@/components/lending/LendingDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const LendingPage = () => {
   const navigate = useNavigate();
-  const { totals, lendingPositions, borrowingPositions } = useInsurance();
+  
+  // Mock data to replace what was coming from useInsurance
+  const mockData = {
+    totals: {
+      totalLent: 5000,
+      totalBorrowed: 2500
+    },
+    lendingPositions: [
+      {
+        id: "lend-1",
+        asset: "USDC",
+        amount: 3000,
+        apy: 5.2,
+        interest: 156,
+        startDate: new Date().toISOString()
+      },
+      {
+        id: "lend-2",
+        asset: "ETH",
+        amount: 2,
+        apy: 3.8,
+        interest: 0.076,
+        startDate: new Date().toISOString()
+      }
+    ],
+    borrowingPositions: [
+      {
+        id: "borr-1",
+        asset: "USDT",
+        amount: 2500,
+        apr: 7.5,
+        interest: 187.5,
+        collateral: { asset: "ETH", amount: 3 }
+      }
+    ]
+  };
+  
+  const { totals, lendingPositions, borrowingPositions } = mockData;
   
   return (
     <div className="container mx-auto p-4">
