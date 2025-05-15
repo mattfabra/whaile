@@ -10,6 +10,9 @@ import EcoPage from "../../pages/Eco";
 import RewardsCenter from "../../pages/RewardsCenter";
 import Staking from "../../pages/Staking";
 import LendingPage from "../../pages/LendingPage";
+import BlockchainInsurance from "../../pages/BlockchainInsurance";
+import P2PInsurance from "../../pages/P2PInsurance";
+import FullCoverage from "../../pages/FullCoverage";
 
 export const AppRoutes = () => {
   return (
@@ -24,6 +27,11 @@ export const AppRoutes = () => {
       <Route path="/rewards" element={<RewardsCenter />} />
       <Route path="/staking" element={<Staking />} />
       <Route path="/lending" element={<LendingPage />} />
+      
+      {/* Insurance routes */}
+      <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
+      <Route path="/p2p-insurance" element={<P2PInsurance />} />
+      <Route path="/full-coverage" element={<FullCoverage />} />
       
       <Route path="/index" element={<Navigate to="/" replace />} />
       <Route path="/home" element={<Navigate to="/" replace />} />

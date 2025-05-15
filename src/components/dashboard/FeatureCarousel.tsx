@@ -20,6 +20,7 @@ import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { Link, useNavigate } from "react-router-dom";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingDialog } from "@/components/lending/LendingDialog";
+import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 
 type FeatureItem = {
   id: string;
@@ -59,6 +60,12 @@ export const FeatureCarousel = () => {
       title: "Empréstimos e Financiamentos 💸", 
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
       customDialog: <LendingDialog />
+    },
+    { 
+      id: "insurance", 
+      title: "Insurance 🛡️", 
+      description: "Proteja seus ativos com seguro blockchain e opções de cobertura P2P",
+      customDialog: <InsuranceOptions />
     }
   ];
   
