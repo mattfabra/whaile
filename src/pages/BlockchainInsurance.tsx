@@ -19,7 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Shield, DollarSign, Coins, Zap } from "lucide-react";
-import { useInsurance } from "@/contexts/InsuranceContext";
+import { useInsurance } from "@/hooks/useInsurance";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { RiskType, riskTypeNames } from "@/services/insurance/types";
 import { Separator } from "@/components/ui/separator";

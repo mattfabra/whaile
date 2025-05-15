@@ -1,5 +1,5 @@
 
-// Import from the actual context instead of creating a placeholder
+// Import from the actual context
 import { useInsurance } from "@/contexts/InsuranceContext";
 
 // Re-export the hook for backward compatibility
