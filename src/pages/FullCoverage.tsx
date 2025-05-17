@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { 
@@ -16,8 +15,6 @@ import { useInsurance } from "@/hooks/useInsurance";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { Separator } from "@/components/ui/separator";
 import { useNavigate } from "react-router-dom";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import {
   Table,
   TableBody,
@@ -70,24 +67,25 @@ const FullCoverage = () => {
     }
   };
 
+  const handleBackClick = () => {
+    // Navigate to the main dashboard and show insurance options
+    navigate('/', { state: { showInsuranceOptions: true } });
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container max-w-3xl py-6 space-y-6">
         <div className="flex items-center">
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="mr-2"
-              >
-                <ArrowLeft className="h-4 w-4 mr-1" />
-                Voltar
-              </Button>
-            </DialogTrigger>
-            <InsuranceOptions />
-          </Dialog>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="mr-2"
+            onClick={handleBackClick}
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            Voltar
+          </Button>
           <h1 className="text-2xl font-bold">Full Coverage Pack</h1>
         </div>
         <p className="text-muted-foreground">

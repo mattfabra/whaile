@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   DialogContent,
@@ -11,22 +10,27 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Shield, Users, ShieldCheck } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { AspectRatio } from "@/components/ui/aspect-ratio";
 
-export const InsuranceOptions: React.FC = () => {
+interface InsuranceOptionsProps {
+  onClose?: () => void;
+}
+
+export const InsuranceOptions: React.FC<InsuranceOptionsProps> = ({ onClose }) => {
   const navigate = useNavigate();
-  const location = useLocation();
-  // Add state to track dialog visibility
-  const [isDialogOpen, setIsDialogOpen] = useState(true);
   
   const handleOptionSelect = (path: string) => {
-    // Always allow navigation, even to the current path
+    // Navigate to the selected insurance path
     navigate(path);
     
-    // Close the dialog
-    const closeButton = document.querySelector('[aria-label="Close"]') as HTMLButtonElement;
-    if (closeButton) {
-      closeButton.click();
+    // Close the dialog if onClose is provided
+    if (onClose) {
+      onClose();
+    } else {
+      // Otherwise find and click the close button for backward compatibility
+      const closeButton = document.querySelector('[aria-label="Close"]') as HTMLButtonElement;
+      if (closeButton) {
+        closeButton.click();
+      }
     }
   };
   

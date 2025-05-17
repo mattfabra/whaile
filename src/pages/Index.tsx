@@ -4,9 +4,14 @@ import { AIChat } from "@/components/chat/AIChat";
 import { Header } from "@/components/layout/Header";
 import { MainBento } from "@/components/dashboard/MainBento";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarouselWrapper";
+import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
+import { Dialog } from "@/components/ui/dialog";
+import { useLocation } from "react-router-dom";
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
+  const [showInsuranceDialog, setShowInsuranceDialog] = useState(false);
+  const location = useLocation();
   
   useEffect(() => {
     console.log("Index page mounted");
@@ -23,7 +28,14 @@ const Index = () => {
     
     // Mark as loaded
     setIsLoaded(true);
-  }, []);
+    
+    // Check if we should show insurance options based on navigation state
+    if (location.state && location.state.showInsuranceOptions) {
+      setShowInsuranceDialog(true);
+      // Clean up the state to prevent showing dialog on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [location]);
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -42,6 +54,10 @@ const Index = () => {
           <FeatureCarousel />
         </div>
       </main>
+
+      <Dialog open={showInsuranceDialog} onOpenChange={setShowInsuranceDialog}>
+        <InsuranceOptions onClose={() => setShowInsuranceDialog(false)} />
+      </Dialog>
 
       <AIChat />
     </div>
