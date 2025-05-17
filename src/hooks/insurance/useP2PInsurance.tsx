@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useInsurance } from "@/hooks/useInsurance";
 import { useInsurancePools } from "@/hooks/useInsurancePools";
@@ -19,12 +20,15 @@ export function useP2PInsurance() {
   const [selectedToken, setSelectedToken] = useState<string>("USDC");
   const [isLoading, setIsLoading] = useState(false);
   
+  // Garantindo que pools seja sempre um array, mesmo se for undefined
+  const safePools = pools || [];
+  
   // Calculate estimated yield based on pool APY
   const calculateYield = (): YieldCalculation => {
     const amount = parseFloat(contributionAmount);
     if (isNaN(amount)) return { apy: 0, yield: 0, fee: 0, final: 0 };
     
-    const selectedPoolData = pools.find(p => p.id === selectedPool);
+    const selectedPoolData = safePools.find(p => p.id === selectedPool);
     const apy = selectedPoolData?.averageAPY || 8.5;
     const yearlyYield = amount * (apy / 100);
     const serviceFee = yearlyYield * 0.01; // 1% service fee
@@ -61,7 +65,7 @@ export function useP2PInsurance() {
     selectedToken,
     setSelectedToken,
     isLoading,
-    pools,
+    pools: safePools,
     loading,
     yieldDetails: calculateYield(),
     handleJoinPool,

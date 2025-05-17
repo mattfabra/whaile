@@ -22,7 +22,7 @@ interface P2PContributionFormProps {
 }
 
 export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
-  pools,
+  pools = [], // Fornece um array vazio como fallback
   selectedPool,
   setSelectedPool,
   contributionAmount,
