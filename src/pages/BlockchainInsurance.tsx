@@ -9,7 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Shield, Separator } from "lucide-react";
+import { Shield } from "lucide-react";
+import { Separator } from "@/components/ui/separator"; // Import Separator from UI components instead
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { BlockchainInsuranceHeader } from "@/components/insurance/BlockchainInsuranceHeader";
 import { BlockchainInputForm } from "@/components/insurance/blockchain/BlockchainInputForm";
