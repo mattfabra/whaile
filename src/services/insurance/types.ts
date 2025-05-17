@@ -67,7 +67,8 @@ export type RiskType =
   | 'eventCancellation' 
   | 'exchangeInsolvency' 
   | 'privateKeyLoss' 
-  | 'oracleFailure';
+  | 'oracleFailure'
+  | 'other';
 
 export const riskTypeNames: Record<RiskType, string> = {
   smartContract: 'Falhas de Smart Contract',
@@ -75,5 +76,6 @@ export const riskTypeNames: Record<RiskType, string> = {
   eventCancellation: 'Cancelamento de Evento',
   exchangeInsolvency: 'Insolvência de Exchanges',
   privateKeyLoss: 'Perda de Chaves Privadas',
-  oracleFailure: 'Falha de Oracle'
+  oracleFailure: 'Falha de Oracle',
+  other: 'Múltiplos Riscos'
 };
