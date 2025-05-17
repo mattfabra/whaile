@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { ChevronRight } from "lucide-react";
 import {
@@ -31,10 +31,19 @@ type FeatureItem = {
   redirectPath?: string;
 };
 
+// Store active carousel item in sessionStorage
+const CAROUSEL_POSITION_KEY = "whAile_carousel_position";
+
 export const FeatureCarousel = () => {
   const navigate = useNavigate();
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedFeature, setSelectedFeature] = useState<FeatureItem | null>(null);
+  // Add state for carousel position
+  const [activeFeatureIndex, setActiveFeatureIndex] = useState<number>(() => {
+    // Try to restore previous position from sessionStorage
+    const savedPosition = sessionStorage.getItem(CAROUSEL_POSITION_KEY);
+    return savedPosition ? parseInt(savedPosition, 10) : 0;
+  });
   
   const features: FeatureItem[] = [
     { 
@@ -69,7 +78,15 @@ export const FeatureCarousel = () => {
     }
   ];
   
-  const handleFeatureClick = (feature: FeatureItem) => {
+  // Save position to sessionStorage whenever it changes
+  useEffect(() => {
+    sessionStorage.setItem(CAROUSEL_POSITION_KEY, activeFeatureIndex.toString());
+  }, [activeFeatureIndex]);
+  
+  const handleFeatureClick = (feature: FeatureItem, index: number) => {
+    // Save the current carousel position
+    setActiveFeatureIndex(index);
+    
     if (feature.redirectPath) {
       navigate(feature.redirectPath);
     } else if (feature.customDialog) {
@@ -85,14 +102,24 @@ export const FeatureCarousel = () => {
   return (
     <div className="mb-6 relative">
       <Card className="rounded-xl overflow-hidden h-[180px]">
-        <Carousel className="w-full h-full" opts={{ align: "center" }}>
+        <Carousel 
+          className="w-full h-full" 
+          opts={{ 
+            align: "center",
+            startIndex: activeFeatureIndex, // Set initial position
+          }}
+          onSelect={(index) => {
+            // Update the active index when carousel changes
+            setActiveFeatureIndex(index);
+          }}
+        >
           <CarouselContent>
-            {features.map((feature) => (
+            {features.map((feature, index) => (
               <CarouselItem key={feature.id} className="h-full">
                 <div className="p-1 h-full">
                   <div 
                     className="h-full rounded-lg overflow-hidden flex flex-col cursor-pointer border border-transparent hover:border-primary/50 transition-all"
-                    onClick={() => handleFeatureClick(feature)}
+                    onClick={() => handleFeatureClick(feature, index)}
                   >
                     <div className="p-3 bg-muted/10 font-medium text-center">
                       {feature.title}

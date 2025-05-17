@@ -6,7 +6,6 @@ interface FeatureCarouselProps {
   onShowInsurance?: () => void;
 }
 
-export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
-  // Since we've removed insurance functionality, this wrapper is simpler now
-  return <OriginalFeatureCarousel />;
+export const FeatureCarousel = (props: FeatureCarouselProps) => {
+  return <OriginalFeatureCarousel {...props} />;
 };
