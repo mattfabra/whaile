@@ -34,7 +34,11 @@ type FeatureItem = {
 // Store active carousel item in sessionStorage
 const CAROUSEL_POSITION_KEY = "whAile_carousel_position";
 
-export const FeatureCarousel = () => {
+export interface FeatureCarouselProps {
+  onShowInsurance?: () => void;
+}
+
+export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
   const navigate = useNavigate();
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedFeature, setSelectedFeature] = useState<FeatureItem | null>(null);
@@ -93,6 +97,11 @@ export const FeatureCarousel = () => {
       // For custom dialogs like LendingDialog
       setSelectedFeature(feature);
       setOpenDialog(true);
+      
+      // If it's the insurance feature and we have an onShowInsurance callback, call it
+      if (feature.id === "insurance" && onShowInsurance) {
+        onShowInsurance();
+      }
     } else {
       setSelectedFeature(feature);
       setOpenDialog(true);

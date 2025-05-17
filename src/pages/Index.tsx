@@ -37,6 +37,10 @@ const Index = () => {
     }
   }, [location]);
 
+  const handleShowInsurance = () => {
+    setShowInsuranceDialog(true);
+  };
+
   return (
     <div className="min-h-screen bg-background pb-20">
       <Header />
@@ -51,7 +55,7 @@ const Index = () => {
         )}
         <div className="max-w-md mx-auto">
           <MainBento />
-          <FeatureCarousel />
+          <FeatureCarousel onShowInsurance={handleShowInsurance} />
         </div>
       </main>
 
