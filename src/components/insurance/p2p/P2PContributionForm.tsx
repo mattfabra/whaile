@@ -59,6 +59,7 @@ export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
               <SelectItem value="USDC">USDC</SelectItem>
               <SelectItem value="DAI">DAI</SelectItem>
               <SelectItem value="USDT">USDT</SelectItem>
+              <SelectItem value="BTC">BTC</SelectItem>
               <SelectItem value="ETH">ETH</SelectItem>
             </SelectContent>
           </Select>

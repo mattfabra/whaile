@@ -3,25 +3,32 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 
 export const P2PInsuranceHeader: React.FC = () => {
   const navigate = useNavigate();
   
   const handleBack = () => {
-    navigate('/');
+    // Esta função não é mais necessária, mas mantemos para compatibilidade
+    // O diálogo agora é aberto pelo DialogTrigger
   };
 
   return (
     <div className="flex items-center">
-      <Button 
-        variant="ghost" 
-        size="sm" 
-        onClick={handleBack} 
-        className="mr-2"
-      >
-        <ArrowLeft className="h-4 w-4 mr-1" />
-        Voltar
-      </Button>
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="mr-2"
+          >
+            <ArrowLeft className="h-4 w-4 mr-1" />
+            Voltar
+          </Button>
+        </DialogTrigger>
+        <InsuranceOptions />
+      </Dialog>
       <h1 className="text-2xl font-bold">P2P Insurance Pool</h1>
     </div>
   );

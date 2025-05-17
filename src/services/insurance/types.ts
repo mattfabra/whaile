@@ -65,23 +65,15 @@ export type RiskType =
   | 'smartContract' 
   | 'flightDelay' 
   | 'eventCancellation' 
-  | 'nftTheft'
   | 'exchangeInsolvency' 
   | 'privateKeyLoss' 
-  | 'tradingRisks'
-  | 'marketManipulation'
-  | 'oracleFailure'
-  | 'other';
+  | 'oracleFailure';
 
 export const riskTypeNames: Record<RiskType, string> = {
   smartContract: 'Falhas de Smart Contract',
   flightDelay: 'Atrasos de Voo',
   eventCancellation: 'Cancelamento de Evento',
-  nftTheft: 'Roubo de NFT',
   exchangeInsolvency: 'Insolvência de Exchanges',
   privateKeyLoss: 'Perda de Chaves Privadas',
-  tradingRisks: 'Riscos de Trading',
-  marketManipulation: 'Manipulação de Mercado',
-  oracleFailure: 'Falha de Oracle',
-  other: 'Outros Riscos'
+  oracleFailure: 'Falha de Oracle'
 };
