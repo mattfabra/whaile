@@ -9,23 +9,23 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { DollarSign, CreditCard } from "lucide-react";
+import { DollarSign } from "lucide-react";
 import { InsurancePool } from "@/services/insurance/types";
 
 interface P2PContributionFormProps {
-  amount: string;
-  setAmount: (value: string) => void;
-  token: string;
-  setToken: (value: string) => void;
+  contributionAmount: string;
+  setContributionAmount: (value: string) => void;
+  selectedToken: string;
+  setSelectedToken: (value: string) => void;
   lockPeriod: number;
   setLockPeriod: (value: number) => void;
 }
 
 export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
-  amount,
-  setAmount,
-  token,
-  setToken,
+  contributionAmount,
+  setContributionAmount,
+  selectedToken,
+  setSelectedToken,
   lockPeriod,
   setLockPeriod
 }) => {
@@ -37,8 +37,8 @@ export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
           <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="number"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            value={contributionAmount}
+            onChange={(e) => setContributionAmount(e.target.value)}
             className="pl-10"
             placeholder="Digite o valor da sua contribuição"
           />
@@ -48,8 +48,8 @@ export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
       <div className="space-y-2">
         <label className="text-sm font-medium">Token</label>
         <Select 
-          value={token} 
-          onValueChange={setToken}
+          value={selectedToken} 
+          onValueChange={setSelectedToken}
         >
           <SelectTrigger>
             <SelectValue placeholder="Selecione o token" />

@@ -28,6 +28,8 @@ const P2PInsurance = () => {
     setContributionAmount,
     selectedToken,
     setSelectedToken,
+    lockPeriod,
+    setLockPeriod,
     isLoading,
     pools,
     loading,
@@ -74,6 +76,8 @@ const P2PInsurance = () => {
                   setContributionAmount={setContributionAmount}
                   selectedToken={selectedToken}
                   setSelectedToken={setSelectedToken}
+                  lockPeriod={lockPeriod}
+                  setLockPeriod={setLockPeriod}
                 />
                 
                 <Separator className="my-4" />
