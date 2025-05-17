@@ -1,10 +1,16 @@
 
 import React from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { RiskType, riskTypeNames } from "@/services/insurance/types";
-import { DollarSign, Shield } from "lucide-react";
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DollarSign } from "lucide-react";
+import { RiskType, riskTypeNames } from "@/services/insurance/types";
+import { Slider } from "@/components/ui/slider";
 
 interface BlockchainInputFormProps {
   coverageAmount: string;
@@ -21,57 +27,66 @@ export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
   riskType,
   setRiskType,
   duration,
-  setDuration,
+  setDuration
 }) => {
+  // Filtered risk types - exclude 'other'
+  const filteredRiskTypes = Object.entries(riskTypeNames).filter(
+    ([key]) => key !== 'other'
+  );
+  
   return (
-    <Card className="bg-white shadow-md">
-      <CardContent className="space-y-4 pt-6">
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Valor a proteger (USD)</label>
-          <div className="relative">
-            <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="number"
-              value={coverageAmount}
-              onChange={(e) => setCoverageAmount(e.target.value)}
-              className="pl-10"
-              placeholder="Digite o valor que deseja proteger"
-            />
-          </div>
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Valor a proteger (USD)</label>
+        <div className="relative">
+          <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            type="number"
+            value={coverageAmount}
+            onChange={(e) => setCoverageAmount(e.target.value)}
+            className="pl-10"
+            placeholder="Digite o valor que deseja proteger"
+          />
         </div>
-        
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Tipo de Risco</label>
-          <Select value={riskType} onValueChange={(value) => setRiskType(value as RiskType)}>
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione o tipo de risco" />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(riskTypeNames).map(([key, name]) => (
-                <SelectItem key={key} value={key}>{name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      </div>
+      
+      <div className="space-y-2">
+        <label className="text-sm font-medium">Tipo de Risco</label>
+        <Select 
+          value={riskType} 
+          onValueChange={(value) => setRiskType(value as RiskType)}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Selecione o tipo de risco" />
+          </SelectTrigger>
+          <SelectContent>
+            {filteredRiskTypes.map(([key, name]) => (
+              <SelectItem key={key} value={key}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+          <label className="text-sm font-medium">Duração da Cobertura</label>
+          <span className="text-sm text-muted-foreground">{duration} dias</span>
         </div>
-        
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Duração</label>
-          <Select 
-            value={duration.toString()} 
-            onValueChange={(value) => setDuration(parseInt(value))}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione a duração" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={(30 * 24 * 60 * 60).toString()}>30 dias</SelectItem>
-              <SelectItem value={(90 * 24 * 60 * 60).toString()}>90 dias</SelectItem>
-              <SelectItem value={(180 * 24 * 60 * 60).toString()}>180 dias</SelectItem>
-              <SelectItem value={(365 * 24 * 60 * 60).toString()}>1 ano</SelectItem>
-            </SelectContent>
-          </Select>
+        <Slider
+          value={[duration]}
+          min={30}
+          max={365}
+          step={30}
+          onValueChange={(values) => setDuration(values[0])}
+          className="py-4"
+        />
+        <div className="flex justify-between text-sm text-muted-foreground">
+          <span>1 mês</span>
+          <span>12 meses</span>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 };

@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { 
@@ -195,18 +196,6 @@ const FullCoverage = () => {
                       </TableRow>
                       <TableRow>
                         <TableCell>Perda de Chaves Privadas</TableCell>
-                        <TableCell className="text-center">
-                          <XCircle className="h-4 w-4 text-red-500 mx-auto" />
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <CheckCircle className="h-4 w-4 text-green-500 mx-auto" />
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <CheckCircle className="h-4 w-4 text-green-500 mx-auto" />
-                        </TableCell>
-                      </TableRow>
-                      <TableRow>
-                        <TableCell>Riscos de Trading</TableCell>
                         <TableCell className="text-center">
                           <XCircle className="h-4 w-4 text-red-500 mx-auto" />
                         </TableCell>

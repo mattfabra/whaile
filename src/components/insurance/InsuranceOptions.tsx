@@ -5,17 +5,29 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Shield, Users, ShieldCheck } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 
 export const InsuranceOptions: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   
   const handleOptionSelect = (path: string) => {
+    // Check if we're already on this route
+    if (location.pathname === path) {
+      // Force the dialog to close and stay on the current page
+      const closeButton = document.querySelector('[aria-label="Close"]') as HTMLButtonElement;
+      if (closeButton) {
+        closeButton.click();
+      }
+      return;
+    }
+    // Navigate to the selected path
     navigate(path);
   };
   
