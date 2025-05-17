@@ -1,0 +1,70 @@
+
+import { useState } from "react";
+import { useInsurance } from "@/hooks/useInsurance";
+import { useInsurancePools } from "@/hooks/useInsurancePools";
+import { InsurancePool } from "@/services/insurance/types";
+
+export interface YieldCalculation {
+  apy: number;
+  yield: number;
+  fee: number;
+  final: number;
+}
+
+export function useP2PInsurance() {
+  const { createP2PContribution } = useInsurance();
+  const { pools, loading } = useInsurancePools();
+  
+  const [selectedPool, setSelectedPool] = useState<string>("pool-1");
+  const [contributionAmount, setContributionAmount] = useState<string>("");
+  const [selectedToken, setSelectedToken] = useState<string>("USDC");
+  const [isLoading, setIsLoading] = useState(false);
+  
+  // Calculate estimated yield based on pool APY
+  const calculateYield = (): YieldCalculation => {
+    const amount = parseFloat(contributionAmount);
+    if (isNaN(amount)) return { apy: 0, yield: 0, fee: 0, final: 0 };
+    
+    const selectedPoolData = pools.find(p => p.id === selectedPool);
+    const apy = selectedPoolData?.averageAPY || 8.5;
+    const yearlyYield = amount * (apy / 100);
+    const serviceFee = yearlyYield * 0.01; // 1% service fee
+    const finalYield = yearlyYield - serviceFee;
+    
+    return {
+      apy,
+      yield: yearlyYield,
+      fee: serviceFee,
+      final: finalYield
+    };
+  };
+  
+  const handleJoinPool = async () => {
+    const amount = parseFloat(contributionAmount);
+    if (isNaN(amount) || amount <= 0) return;
+    
+    setIsLoading(true);
+    try {
+      const contribution = await createP2PContribution(selectedPool, amount, selectedToken);
+      if (contribution) {
+        setContributionAmount("");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  return {
+    selectedPool,
+    setSelectedPool,
+    contributionAmount,
+    setContributionAmount,
+    selectedToken,
+    setSelectedToken,
+    isLoading,
+    pools,
+    loading,
+    yieldDetails: calculateYield(),
+    handleJoinPool
+  };
+}

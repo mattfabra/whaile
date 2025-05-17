@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React from "react";
 import { Header } from "@/components/layout/Header";
 import { 
   Card, 
@@ -9,90 +9,38 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { 
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Users, DollarSign, TrendingUp, Activity, ArrowLeft } from "lucide-react";
-import { useInsurance } from "@/hooks/useInsurance";
-import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { Separator } from "@/components/ui/separator";
-import { useInsurancePools } from "@/hooks/useInsurancePools";
-import { PoolStatusTable } from "@/components/insurance/components/PoolStatusTable";
+import { Users, Activity } from "lucide-react";
+import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useNavigate } from "react-router-dom";
+import { PoolStatusTable } from "@/components/insurance/components/PoolStatusTable";
+import { P2PInsuranceHeader } from "@/components/insurance/p2p/P2PInsuranceHeader";
+import { P2PContributionForm } from "@/components/insurance/p2p/P2PContributionForm";
+import { YieldDetailsCard } from "@/components/insurance/p2p/YieldDetailsCard";
+import { useP2PInsurance } from "@/hooks/insurance/useP2PInsurance";
 
 const P2PInsurance = () => {
-  const { createP2PContribution } = useInsurance();
-  const { pools, loading } = useInsurancePools();
-  const navigate = useNavigate();
-  
-  const [selectedPool, setSelectedPool] = useState<string>("pool-1");
-  const [contributionAmount, setContributionAmount] = useState<string>("");
-  const [selectedToken, setSelectedToken] = useState<string>("USDC");
-  const [isLoading, setIsLoading] = useState(false);
-  
-  // Calculate estimated yield based on pool APY
-  const calculateYield = () => {
-    const amount = parseFloat(contributionAmount);
-    if (isNaN(amount)) return { apy: 0, yield: 0, fee: 0, final: 0 };
-    
-    const selectedPoolData = pools.find(p => p.id === selectedPool);
-    const apy = selectedPoolData?.averageAPY || 8.5;
-    const yearlyYield = amount * (apy / 100);
-    const serviceFee = yearlyYield * 0.01; // 1% service fee
-    const finalYield = yearlyYield - serviceFee;
-    
-    return {
-      apy,
-      yield: yearlyYield,
-      fee: serviceFee,
-      final: finalYield
-    };
-  };
-  
-  const yieldDetails = calculateYield();
-  
-  const handleJoinPool = async () => {
-    const amount = parseFloat(contributionAmount);
-    if (isNaN(amount) || amount <= 0) return;
-    
-    setIsLoading(true);
-    try {
-      const contribution = await createP2PContribution(selectedPool, amount, selectedToken);
-      if (contribution) {
-        setContributionAmount("");
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  
-  const handleBack = () => {
-    navigate('/');
-  };
+  const {
+    selectedPool,
+    setSelectedPool,
+    contributionAmount,
+    setContributionAmount,
+    selectedToken,
+    setSelectedToken,
+    isLoading,
+    pools,
+    loading,
+    yieldDetails,
+    handleJoinPool
+  } = useP2PInsurance();
   
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container max-w-3xl py-6 space-y-6">
-        <div className="flex items-center">
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            onClick={handleBack} 
-            className="mr-2"
-          >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            Voltar
-          </Button>
-          <h1 className="text-2xl font-bold">P2P Insurance Pool</h1>
-        </div>
+        <P2PInsuranceHeader />
+        
         <p className="text-muted-foreground">
           Contribua para pools de seguros P2P e ganhe rendimentos passivos enquanto ajuda a comunidade.
         </p>
@@ -121,81 +69,19 @@ const P2PInsurance = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Selecione o Pool</label>
-                  <Select value={selectedPool} onValueChange={setSelectedPool}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione o pool" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {pools.map(pool => (
-                        <SelectItem key={pool.id} value={pool.id}>
-                          {pool.name} (APY: {pool.averageAPY.toFixed(1)}%)
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Token</label>
-                    <Select value={selectedToken} onValueChange={setSelectedToken}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Selecione o token" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="USDC">USDC</SelectItem>
-                        <SelectItem value="DAI">DAI</SelectItem>
-                        <SelectItem value="USDT">USDT</SelectItem>
-                        <SelectItem value="ETH">ETH</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Valor da contribuição</label>
-                    <div className="relative">
-                      <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        type="number"
-                        value={contributionAmount}
-                        onChange={(e) => setContributionAmount(e.target.value)}
-                        className="pl-10"
-                        placeholder="Digite o valor"
-                      />
-                    </div>
-                  </div>
-                </div>
+                <P2PContributionForm 
+                  pools={pools}
+                  selectedPool={selectedPool}
+                  setSelectedPool={setSelectedPool}
+                  contributionAmount={contributionAmount}
+                  setContributionAmount={setContributionAmount}
+                  selectedToken={selectedToken}
+                  setSelectedToken={setSelectedToken}
+                />
                 
                 <Separator className="my-4" />
                 
-                <div className="bg-muted/30 p-4 rounded-lg space-y-3">
-                  <h3 className="font-medium flex items-center gap-2">
-                    <TrendingUp className="h-4 w-4" />
-                    Rendimento Estimado
-                  </h3>
-                  
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span>APY Estimado</span>
-                      <span>{yieldDetails.apy.toFixed(1)}%</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span>Rendimento Anual</span>
-                      <span>${yieldDetails.yield.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span>Taxa de Serviço (1%)</span>
-                      <span>${yieldDetails.fee.toFixed(2)}</span>
-                    </div>
-                    <Separator />
-                    <div className="flex justify-between font-medium">
-                      <span>Rendimento Final</span>
-                      <span>${yieldDetails.final.toFixed(2)}</span>
-                    </div>
-                  </div>
-                </div>
+                <YieldDetailsCard yieldDetails={yieldDetails} />
               </CardContent>
               <CardFooter>
                 <Button 
