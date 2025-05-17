@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Shield, Calendar, AlertCircle } from "lucide-react";
-import { useInsurance } from "@/contexts/InsuranceContext";
+import { useInsurance } from "@/hooks/useInsurance";
 import { formatDistanceToNow, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { riskTypeNames } from "@/services/insurance/types";

@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, DollarSign, CheckCircle, XCircle, ArrowLeft } from "lucide-react";
-import { useInsurance } from "@/contexts/InsuranceContext";
+import { useInsurance } from "@/hooks/useInsurance";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { Separator } from "@/components/ui/separator";
 import { useNavigate } from "react-router-dom";
