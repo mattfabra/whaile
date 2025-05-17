@@ -2,18 +2,10 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 
 export const P2PInsuranceHeader: React.FC = () => {
-  const navigate = useNavigate();
-  
-  const handleBack = () => {
-    // Esta função não é mais necessária, mas mantemos para compatibilidade
-    // O diálogo agora é aberto pelo DialogTrigger
-  };
-
   return (
     <div className="flex items-center">
       <Dialog>

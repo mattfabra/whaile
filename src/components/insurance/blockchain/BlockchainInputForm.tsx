@@ -29,9 +29,9 @@ export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
   duration,
   setDuration
 }) => {
-  // Filtered risk types - exclude 'other'
+  // Filtered risk types - exclude 'other' and 'multipleRisks'
   const filteredRiskTypes = Object.entries(riskTypeNames).filter(
-    ([key]) => key !== 'other'
+    ([key]) => key !== 'other' && key !== 'multipleRisks' && key !== 'marketManipulation' && key !== 'nftTheft'
   );
   
   return (

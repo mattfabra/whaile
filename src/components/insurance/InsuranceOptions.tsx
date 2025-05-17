@@ -1,5 +1,5 @@
 
-import React from "react";
+import React, { useState } from "react";
 import {
   DialogContent,
   DialogHeader,
@@ -16,19 +16,18 @@ import { AspectRatio } from "@/components/ui/aspect-ratio";
 export const InsuranceOptions: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  // Add state to track dialog visibility
+  const [isDialogOpen, setIsDialogOpen] = useState(true);
   
   const handleOptionSelect = (path: string) => {
-    // Check if we're already on this route
-    if (location.pathname === path) {
-      // Force the dialog to close and stay on the current page
-      const closeButton = document.querySelector('[aria-label="Close"]') as HTMLButtonElement;
-      if (closeButton) {
-        closeButton.click();
-      }
-      return;
-    }
-    // Navigate to the selected path
+    // Always allow navigation, even to the current path
     navigate(path);
+    
+    // Close the dialog
+    const closeButton = document.querySelector('[aria-label="Close"]') as HTMLButtonElement;
+    if (closeButton) {
+      closeButton.click();
+    }
   };
   
   return (
