@@ -19,6 +19,7 @@ export function useP2PInsurance() {
   const [contributionAmount, setContributionAmount] = useState<string>("");
   const [selectedToken, setSelectedToken] = useState<string>("USDC");
   const [isLoading, setIsLoading] = useState(false);
+  const [lockPeriod, setLockPeriod] = useState<number>(30);
   
   // Garantindo que pools seja sempre um array, mesmo se for undefined
   const safePools = pools || [];
@@ -64,6 +65,8 @@ export function useP2PInsurance() {
     setContributionAmount,
     selectedToken,
     setSelectedToken,
+    lockPeriod,
+    setLockPeriod,
     isLoading,
     pools: safePools,
     loading,

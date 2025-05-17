@@ -70,9 +70,6 @@ const P2PInsurance = () => {
               </CardHeader>
               <CardContent className="space-y-4">
                 <P2PContributionForm 
-                  pools={pools}
-                  selectedPool={selectedPool}
-                  setSelectedPool={setSelectedPool}
                   contributionAmount={contributionAmount}
                   setContributionAmount={setContributionAmount}
                   selectedToken={selectedToken}

@@ -10,6 +10,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { DollarSign, CreditCard } from "lucide-react";
+import { InsurancePool } from "@/services/insurance/types";
 
 interface P2PContributionFormProps {
   amount: string;
