@@ -1,6 +1,4 @@
 
-// Import from the actual context
-import { useInsurance } from "@/contexts/InsuranceContext";
-
-// Re-export the hook for backward compatibility
+// Re-export the hook from the context file
+import { useInsurance } from "@/contexts/insurance/InsuranceProvider";
 export { useInsurance };
