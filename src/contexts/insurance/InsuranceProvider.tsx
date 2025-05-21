@@ -16,10 +16,25 @@ const InsuranceContext = createContext<InsuranceContextType | undefined>(undefin
 
 export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isConnected, account } = useWalletConnection();
-  const { addFunds, balance } = useWallet();
+  const { addFunds, balance, assets } = useWallet();
   
   // Use demo account when in demo mode
   const effectiveAccount = isDemoMode ? 'demo-user' : account;
+  
+  // In demo mode, we'll use the USDT balance as fallback if main balance is low
+  const getDemoBalance = () => {
+    if (!isDemoMode) return balance;
+    
+    // If regular balance is sufficient, use it
+    if (balance >= 100) return balance;
+    
+    // Otherwise, look for USDT in assets as fallback
+    const usdtAsset = assets.find(asset => asset.symbol === 'USDT');
+    return usdtAsset ? usdtAsset.value : balance;
+  };
+  
+  // Get the effective balance (uses USDT as fallback in demo mode)
+  const effectiveBalance = getDemoBalance();
   
   const {
     policies,
@@ -52,7 +67,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       coverageAmount,
       riskType,
       duration,
-      balance,
+      balance: effectiveBalance,
       addFunds,
       policies,
       setPolicies
@@ -78,7 +93,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       poolId,
       amount,
       token,
-      balance,
+      balance: effectiveBalance,
       addFunds,
       contributions,
       setContributions
@@ -98,7 +113,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return createFullCoveragePolicy({
       account: effectiveAccount,
       coverageAmount,
-      balance,
+      balance: effectiveBalance,
       addFunds,
       policies,
       setPolicies
