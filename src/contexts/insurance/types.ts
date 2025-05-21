@@ -1,4 +1,5 @@
 
+
 import { 
   InsurancePolicy,
   InsuranceClaim,
@@ -13,7 +14,7 @@ export interface InsuranceContextType {
   loadingPolicies: boolean;
   loadingClaims: boolean;
   loadingContributions: boolean;
-  isDemoMode: boolean; // Added demo mode flag
+  isDemoMode: boolean;
   createBlockchainPolicy: (
     coverageAmount: number,
     riskType: RiskType,

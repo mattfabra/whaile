@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Users, Activity } from "lucide-react";
+import { Users, Activity, AlertTriangle } from "lucide-react";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PoolStatusTable } from "@/components/insurance/components/PoolStatusTable";
@@ -34,8 +34,13 @@ const P2PInsurance = () => {
     pools,
     loading,
     yieldDetails,
-    handleJoinPool
+    handleJoinPool,
+    isAmountValid,
+    userPoolShare
   } = useP2PInsurance();
+  
+  const amount = parseFloat(contributionAmount);
+  const isButtonDisabled = isLoading || !contributionAmount || isNaN(amount) || amount <= 0 || !isAmountValid();
   
   return (
     <div className="min-h-screen bg-background">
@@ -45,6 +50,11 @@ const P2PInsurance = () => {
         
         <p className="text-muted-foreground">
           Contribua para pools de seguros P2P e ganhe rendimentos passivos enquanto ajuda a comunidade.
+          {userPoolShare > 0 && (
+            <span className="ml-1 font-medium text-green-600">
+              Sua participação atual: {userPoolShare.toFixed(2)}% do pool
+            </span>
+          )}
         </p>
         
         <Tabs defaultValue="join-pool" className="w-full">
@@ -88,10 +98,15 @@ const P2PInsurance = () => {
                 <Button 
                   className="w-full" 
                   onClick={handleJoinPool}
-                  disabled={isLoading || !contributionAmount || parseFloat(contributionAmount) <= 0}
+                  disabled={isButtonDisabled}
                 >
                   {isLoading ? (
                     <>Processando...</>
+                  ) : isButtonDisabled && contributionAmount && !isAmountValid() ? (
+                    <>
+                      <AlertTriangle className="mr-2 h-4 w-4" />
+                      Valor mínimo não atingido
+                    </>
                   ) : (
                     <>
                       <Users className="mr-2 h-4 w-4" />

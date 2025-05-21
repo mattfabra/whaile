@@ -16,18 +16,46 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Shield, Calendar, AlertCircle, Laptop } from "lucide-react";
+import { Shield, Calendar, AlertCircle, Laptop, Users } from "lucide-react";
 import { useInsurance } from "@/hooks/useInsurance";
-import { formatDistanceToNow, format } from "date-fns";
+import { formatDistanceToNow, format, differenceInDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { riskTypeNames } from "@/services/insurance/types";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const InsurancePositionsList = () => {
-  const { policies, loadingPolicies, cancelPolicy, isDemoMode } = useInsurance();
+  const { 
+    policies, 
+    contributions,
+    loadingPolicies, 
+    loadingContributions,
+    cancelPolicy, 
+    withdrawContribution,
+    isDemoMode 
+  } = useInsurance();
   
   const handleCancelPolicy = async (policyId: string) => {
     await cancelPolicy(policyId);
+  };
+  
+  const handleWithdrawContribution = async (contributionId: string, amount: number) => {
+    await withdrawContribution(contributionId, amount);
+  };
+  
+  // Calculate accumulated rewards based on time and APY
+  const calculateRewards = (contribution) => {
+    const startDate = new Date(contribution.startDate);
+    const currentDate = new Date();
+    
+    // Calculate days elapsed
+    const daysElapsed = differenceInDays(currentDate, startDate);
+    
+    // Calculate rewards: principal * (APY/365) * days
+    const dailyRate = contribution.apy / 100 / 365;
+    const rewards = contribution.amount * dailyRate * daysElapsed;
+    
+    return rewards;
   };
   
   const isPolicyCancelable = (startDate: string, endDate: string) => {
@@ -57,6 +85,11 @@ export const InsurancePositionsList = () => {
     });
   };
   
+  const getContributionDuration = (startDate: string) => {
+    const start = new Date(startDate);
+    return formatDistanceToNow(start, { locale: ptBR });
+  };
+  
   const getPolicyTypeName = (type: string) => {
     switch (type) {
       case 'blockchain': return 'Blockchain Insurance';
@@ -66,7 +99,7 @@ export const InsurancePositionsList = () => {
     }
   };
   
-  if (loadingPolicies) {
+  if (loadingPolicies && loadingContributions) {
     return (
       <Card className="w-full">
         <CardHeader>
@@ -82,7 +115,7 @@ export const InsurancePositionsList = () => {
     );
   }
   
-  if (!policies || policies.length === 0) {
+  if ((!policies || policies.length === 0) && (!contributions || contributions.length === 0)) {
     return (
       <Card className="w-full">
         <CardHeader>
@@ -123,63 +156,148 @@ export const InsurancePositionsList = () => {
           )}
         </CardTitle>
         <CardDescription>
-          Total de {policies.length} {policies.length === 1 ? 'apólice ativa' : 'apólices ativas'}
+          Total de {policies.length + contributions.length} 
+          {policies.length + contributions.length === 1 ? ' posição ativa' : ' posições ativas'}
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Cobertura</TableHead>
-                <TableHead>Detalhes</TableHead>
-                <TableHead>Expira</TableHead>
-                <TableHead className="w-[100px]">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {policies.map((policy) => (
-                <TableRow key={policy.id}>
-                  <TableCell className="font-medium">
-                    {getPolicyTypeName(policy.type)}
-                  </TableCell>
-                  <TableCell>${policy.coverageAmount.toLocaleString()}</TableCell>
-                  <TableCell>
-                    {policy.type === 'blockchain' ? (
-                      <>Risco: {riskTypeNames[policy.riskType]}</>
-                    ) : policy.type === 'fullCoverage' ? (
-                      <>Cobertura completa</>
-                    ) : (
-                      <>P2P Insurance</>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{getTimeRemaining(policy.endDate)}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {isPolicyCancelable(policy.startDate, policy.endDate) && policy.active ? (
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => handleCancelPolicy(policy.id)}
-                      >
-                        Cancelar
-                      </Button>
-                    ) : policy.active ? (
-                      <span className="text-xs text-muted-foreground">Não cancelável</span>
-                    ) : (
-                      <span className="text-xs text-red-500">Inativa</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Tabs defaultValue="insurance">
+          <TabsList className="grid w-full grid-cols-2 mb-4">
+            <TabsTrigger value="insurance">
+              <Shield className="h-4 w-4 mr-2" />
+              Apólices ({policies.length})
+            </TabsTrigger>
+            <TabsTrigger value="contributions">
+              <Users className="h-4 w-4 mr-2" />
+              Contribuições ({contributions.length})
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="insurance">
+            {policies.length > 0 ? (
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Tipo</TableHead>
+                      <TableHead>Cobertura</TableHead>
+                      <TableHead>Detalhes</TableHead>
+                      <TableHead>Expira</TableHead>
+                      <TableHead className="w-[100px]">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {policies.map((policy) => (
+                      <TableRow key={policy.id}>
+                        <TableCell className="font-medium">
+                          {getPolicyTypeName(policy.type)}
+                        </TableCell>
+                        <TableCell>${policy.coverageAmount.toLocaleString()}</TableCell>
+                        <TableCell>
+                          {policy.type === 'blockchain' ? (
+                            <>Risco: {riskTypeNames[policy.riskType]}</>
+                          ) : policy.type === 'fullCoverage' ? (
+                            <>Cobertura completa</>
+                          ) : (
+                            <>P2P Insurance</>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span>{getTimeRemaining(policy.endDate)}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {isPolicyCancelable(policy.startDate, policy.endDate) && policy.active ? (
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => handleCancelPolicy(policy.id)}
+                            >
+                              Cancelar
+                            </Button>
+                          ) : policy.active ? (
+                            <span className="text-xs text-muted-foreground">Não cancelável</span>
+                          ) : (
+                            <span className="text-xs text-red-500">Inativa</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <div className="text-center p-4 text-muted-foreground">
+                <p>Você não possui apólices de seguro ativas</p>
+              </div>
+            )}
+          </TabsContent>
+          
+          <TabsContent value="contributions">
+            {contributions.length > 0 ? (
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Pool</TableHead>
+                      <TableHead>Contribuição</TableHead>
+                      <TableHead>Participação</TableHead>
+                      <TableHead>Rendimento</TableHead>
+                      <TableHead className="w-[100px]">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {contributions.map((contribution) => {
+                      const rewards = calculateRewards(contribution);
+                      return (
+                        <TableRow key={contribution.id}>
+                          <TableCell className="font-medium">
+                            {contribution.poolId === 'pool-1' ? 'DeFi Coverage Pool' :
+                             contribution.poolId === 'pool-2' ? 'Exchange Insolvency Protection' :
+                             contribution.poolId === 'pool-3' ? 'Private Key Loss Coverage' : 
+                             contribution.poolId}
+                          </TableCell>
+                          <TableCell>
+                            <div>
+                              <div className="font-medium">{contribution.amount} {contribution.token}</div>
+                              <div className="text-xs text-muted-foreground">Ativo há {getContributionDuration(contribution.startDate)}</div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-xs">
+                              <div className="font-medium">{contribution.poolShare.toFixed(2)}%</div>
+                              <div className="text-muted-foreground">APY {contribution.apy}%</div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-green-600">
+                              +{rewards.toFixed(2)} {contribution.token}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => handleWithdrawContribution(contribution.id, contribution.amount)}
+                            >
+                              Resgatar
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <div className="text-center p-4 text-muted-foreground">
+                <p>Você não possui contribuições para pools de seguro</p>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
         
         <div className="text-xs text-muted-foreground mt-4">
           <p>

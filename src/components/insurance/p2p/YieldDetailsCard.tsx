@@ -1,49 +1,63 @@
 
 import React from "react";
-import { Separator } from "@/components/ui/separator";
-import { TrendingUp } from "lucide-react";
-
-interface YieldCalculation {
-  apy: number;
-  yield: number;
-  fee: number;
-  final: number;
-}
+import { Card, CardContent } from "@/components/ui/card";
+import { YieldCalculation } from "@/hooks/insurance/useP2PInsurance";
 
 interface YieldDetailsCardProps {
   yieldDetails: YieldCalculation;
 }
 
 export const YieldDetailsCard: React.FC<YieldDetailsCardProps> = ({ yieldDetails }) => {
-  // Garantindo que yieldDetails não seja undefined
-  const details = yieldDetails || { apy: 0, yield: 0, fee: 0, final: 0 };
-  
   return (
-    <div className="bg-muted/30 p-4 rounded-lg space-y-3">
-      <h3 className="font-medium flex items-center gap-2">
-        <TrendingUp className="h-4 w-4" />
-        Rendimento Estimado
-      </h3>
-      
-      <div className="space-y-2">
-        <div className="flex justify-between text-sm">
-          <span>APY Estimado</span>
-          <span>{details.apy.toFixed(1)}%</span>
+    <Card>
+      <CardContent className="pt-4">
+        <h3 className="text-sm font-medium mb-3">Detalhes do Rendimento Estimado</h3>
+        
+        <div className="space-y-3">
+          <div className="flex justify-between items-center">
+            <span className="text-sm text-muted-foreground">APY</span>
+            <span className="font-medium">{yieldDetails.apy.toFixed(2)}%</span>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-2 text-xs border-t pt-2">
+            <div className="space-y-2">
+              <div>
+                <span className="text-muted-foreground">Diário</span>
+                <p className="font-medium">${yieldDetails.daily.toFixed(2)}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Semanal</span>
+                <p className="font-medium">${yieldDetails.weekly.toFixed(2)}</p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div>
+                <span className="text-muted-foreground">Mensal</span>
+                <p className="font-medium">${yieldDetails.monthly.toFixed(2)}</p>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Anual</span>
+                <p className="font-medium">${yieldDetails.annual.toFixed(2)}</p>
+              </div>
+            </div>
+          </div>
+          
+          <div className="border-t pt-2">
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-sm text-muted-foreground">Rendimento Anual</span>
+              <span className="font-medium text-green-600">${yieldDetails.yield.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-sm text-muted-foreground">Taxa de Serviço (1%)</span>
+              <span className="font-medium text-red-500">-${yieldDetails.fee.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between items-center pt-1 border-t">
+              <span className="text-sm font-medium">Rendimento Líquido</span>
+              <span className="font-medium text-green-600">${yieldDetails.final.toFixed(2)}</span>
+            </div>
+          </div>
         </div>
-        <div className="flex justify-between text-sm">
-          <span>Rendimento Anual</span>
-          <span>${details.yield.toFixed(2)}</span>
-        </div>
-        <div className="flex justify-between text-sm">
-          <span>Taxa de Serviço (1%)</span>
-          <span>${details.fee.toFixed(2)}</span>
-        </div>
-        <Separator />
-        <div className="flex justify-between font-medium">
-          <span>Rendimento Final</span>
-          <span>${details.final.toFixed(2)}</span>
-        </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 };
