@@ -10,11 +10,17 @@ import { createFullCoveragePolicy } from './operations/fullCoveragePolicy';
 import { cancelPolicy, createClaim } from './operations/policyManagement';
 import { InsuranceContextType } from './types';
 
+// Enable demo mode for testing without wallet connection
+const isDemoMode = true;
+
 const InsuranceContext = createContext<InsuranceContextType | undefined>(undefined);
 
 export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isConnected, account } = useWalletConnection();
   const { addFunds, balance } = useWallet();
+  
+  // Use demo account when in demo mode
+  const effectiveAccount = isDemoMode ? 'demo-user' : account;
   
   const {
     policies,
@@ -26,14 +32,14 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     loadingPolicies,
     loadingClaims,
     loadingContributions
-  } = useInsuranceData();
+  } = useInsuranceData(isDemoMode, effectiveAccount);
   
   const handleCreateBlockchainPolicy = async (
     coverageAmount: number,
     riskType: any,
     duration: number
   ) => {
-    if (!isConnected || !account) {
+    if (!isConnected && !isDemoMode) {
       toast({
         title: "Carteira não conectada",
         description: "Conecte sua carteira para criar uma apólice.",
@@ -43,7 +49,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     
     return createBlockchainPolicy({
-      account,
+      account: effectiveAccount,
       coverageAmount,
       riskType,
       duration,
@@ -59,7 +65,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     amount: number,
     token: string
   ) => {
-    if (!isConnected || !account) {
+    if (!isConnected && !isDemoMode) {
       toast({
         title: "Carteira não conectada",
         description: "Conecte sua carteira para contribuir para o pool.",
@@ -69,7 +75,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     
     return createP2PContribution({
-      account,
+      account: effectiveAccount,
       poolId,
       amount,
       token,
@@ -81,7 +87,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
   
   const handleCreateFullCoveragePolicy = async (coverageAmount: number) => {
-    if (!isConnected || !account) {
+    if (!isConnected && !isDemoMode) {
       toast({
         title: "Carteira não conectada",
         description: "Conecte sua carteira para criar uma apólice.",
@@ -91,7 +97,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     
     return createFullCoveragePolicy({
-      account,
+      account: effectiveAccount,
       coverageAmount,
       balance,
       addFunds,
@@ -125,7 +131,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     reason: string,
     evidence: string
   ) => {
-    if (!isConnected || !account) {
+    if (!isConnected && !isDemoMode) {
       toast({
         title: "Carteira não conectada",
         description: "Conecte sua carteira para criar um sinistro.",
@@ -135,7 +141,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     
     return createClaim({
-      account,
+      account: effectiveAccount,
       policyId,
       amount,
       reason,
@@ -153,9 +159,10 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     loadingPolicies,
     loadingClaims,
     loadingContributions,
+    isDemoMode,
     createBlockchainPolicy: handleCreateBlockchainPolicy,
     createP2PContribution: handleCreateP2PContribution,
-    createFullCoveragePolicy: handleCreateFullCoveragePolicy,
+    createFullCovererage: handleCreateFullCoveragePolicy,
     cancelPolicy: handleCancelPolicy,
     withdrawContribution: handleWithdrawContribution,
     createClaim: handleCreateClaim

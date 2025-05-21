@@ -5,7 +5,7 @@ import { useInsurance } from "@/hooks/useInsurance";
 import { toast } from "@/components/ui/use-toast";
 
 export const useBlockchainInsurance = () => {
-  const { createBlockchainPolicy } = useInsurance();
+  const { createBlockchainPolicy, isDemoMode } = useInsurance();
   
   const [coverageAmount, setCoverageAmount] = useState<string>("");
   const [riskType, setRiskType] = useState<RiskType>("smartContract");
@@ -41,7 +41,7 @@ export const useBlockchainInsurance = () => {
       if (policy) {
         setCoverageAmount("");
         toast({
-          title: "Seguro blockchain adquirido",
+          title: isDemoMode ? "Seguro blockchain adquirido (Demo)" : "Seguro blockchain adquirido",
           description: `Você adquiriu uma cobertura de $${amount.toFixed(2)} contra ${riskType}.`,
         });
       }
@@ -66,6 +66,7 @@ export const useBlockchainInsurance = () => {
     setDuration,
     isLoading,
     premiumDetails,
-    handlePurchase
+    handlePurchase,
+    isDemoMode
   };
 };

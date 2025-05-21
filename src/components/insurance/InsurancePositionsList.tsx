@@ -16,14 +16,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Shield, Calendar, AlertCircle } from "lucide-react";
+import { Shield, Calendar, AlertCircle, Laptop } from "lucide-react";
 import { useInsurance } from "@/hooks/useInsurance";
 import { formatDistanceToNow, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { riskTypeNames } from "@/services/insurance/types";
+import { Badge } from "@/components/ui/badge";
 
 export const InsurancePositionsList = () => {
-  const { policies, loadingPolicies, cancelPolicy } = useInsurance();
+  const { policies, loadingPolicies, cancelPolicy, isDemoMode } = useInsurance();
   
   const handleCancelPolicy = async (policyId: string) => {
     await cancelPolicy(policyId);
@@ -88,6 +89,11 @@ export const InsurancePositionsList = () => {
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5" />
             Minhas Posições de Seguro
+            {isDemoMode && (
+              <Badge variant="outline" className="ml-2 text-xs bg-yellow-100 text-yellow-800">
+                Modo Demo
+              </Badge>
+            )}
           </CardTitle>
           <CardDescription>
             Você ainda não possui nenhuma posição de seguro ativa.
@@ -109,6 +115,12 @@ export const InsurancePositionsList = () => {
         <CardTitle className="flex items-center gap-2">
           <Shield className="h-5 w-5" />
           Minhas Posições de Seguro
+          {isDemoMode && (
+            <Badge variant="outline" className="ml-2 text-xs bg-yellow-100 text-yellow-800">
+              <Laptop className="h-3 w-3 mr-1" />
+              Modo Demo
+            </Badge>
+          )}
         </CardTitle>
         <CardDescription>
           Total de {policies.length} {policies.length === 1 ? 'apólice ativa' : 'apólices ativas'}

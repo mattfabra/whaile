@@ -12,7 +12,7 @@ export interface YieldCalculation {
 }
 
 export function useP2PInsurance() {
-  const { createP2PContribution } = useInsurance();
+  const { createP2PContribution, isDemoMode } = useInsurance();
   const { pools, loading } = useInsurancePools();
   
   const [selectedPool, setSelectedPool] = useState<string>("pool-1");
@@ -68,6 +68,7 @@ export function useP2PInsurance() {
     lockPeriod,
     setLockPeriod,
     isLoading,
+    isDemoMode,
     pools: safePools,
     loading,
     yieldDetails: calculateYield(),

@@ -1,9 +1,8 @@
 
 import { 
-  InsurancePolicy, 
-  InsuranceClaim, 
-  InsuranceContribution, 
-  InsuranceType,
+  InsurancePolicy,
+  InsuranceClaim,
+  InsuranceContribution,
   RiskType
 } from '@/services/insurance/types';
 
@@ -14,6 +13,7 @@ export interface InsuranceContextType {
   loadingPolicies: boolean;
   loadingClaims: boolean;
   loadingContributions: boolean;
+  isDemoMode: boolean; // Added demo mode flag
   createBlockchainPolicy: (
     coverageAmount: number,
     riskType: RiskType,
@@ -24,9 +24,7 @@ export interface InsuranceContextType {
     amount: number,
     token: string
   ) => Promise<InsuranceContribution | null>;
-  createFullCoveragePolicy: (
-    coverageAmount: number
-  ) => Promise<InsurancePolicy | null>;
+  createFullCoverage: (coverageAmount: number) => Promise<InsurancePolicy | null>;
   cancelPolicy: (policyId: string) => Promise<boolean>;
   withdrawContribution: (contributionId: string, amount: number) => Promise<boolean>;
   createClaim: (

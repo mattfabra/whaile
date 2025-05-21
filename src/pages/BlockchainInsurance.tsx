@@ -9,14 +9,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Shield } from "lucide-react";
-import { Separator } from "@/components/ui/separator"; // Import Separator from UI components instead
+import { Shield, Laptop } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { BlockchainInsuranceHeader } from "@/components/insurance/BlockchainInsuranceHeader";
 import { BlockchainInputForm } from "@/components/insurance/blockchain/BlockchainInputForm";
 import { BlockchainPricingCalculator } from "@/components/insurance/blockchain/BlockchainPricingCalculator";
 import { BlockchainBenefits } from "@/components/insurance/blockchain/BlockchainBenefits";
 import { useBlockchainInsurance } from "@/hooks/useBlockchainInsurance";
+import { Badge } from "@/components/ui/badge";
 
 const BlockchainInsurance = () => {
   const {
@@ -28,14 +29,24 @@ const BlockchainInsurance = () => {
     setDuration,
     isLoading,
     premiumDetails,
-    handlePurchase
+    handlePurchase,
+    isDemoMode
   } = useBlockchainInsurance();
   
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container max-w-3xl py-6 space-y-6">
-        <BlockchainInsuranceHeader />
+        <div className="flex items-center justify-between">
+          <BlockchainInsuranceHeader />
+          
+          {isDemoMode && (
+            <Badge variant="warning" className="flex items-center gap-1">
+              <Laptop className="h-3 w-3" />
+              <span>Modo Demo Ativo</span>
+            </Badge>
+          )}
+        </div>
         
         <p className="text-muted-foreground">
           Proteja seus ativos contra eventos específicos via smart contracts com verificação automatizada por oracles.
