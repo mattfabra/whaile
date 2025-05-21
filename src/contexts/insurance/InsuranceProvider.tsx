@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext } from 'react';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { useWallet } from '@/contexts/WalletContext';
@@ -86,7 +85,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
   
-  const handleCreateFullCoveragePolicy = async (coverageAmount: number) => {
+  const handleCreateFullCoverage = async (coverageAmount: number) => {
     if (!isConnected && !isDemoMode) {
       toast({
         title: "Carteira não conectada",
@@ -162,7 +161,7 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     isDemoMode,
     createBlockchainPolicy: handleCreateBlockchainPolicy,
     createP2PContribution: handleCreateP2PContribution,
-    createFullCovererage: handleCreateFullCoveragePolicy,
+    createFullCoverage: handleCreateFullCoverage,
     cancelPolicy: handleCancelPolicy,
     withdrawContribution: handleWithdrawContribution,
     createClaim: handleCreateClaim

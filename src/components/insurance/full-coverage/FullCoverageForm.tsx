@@ -15,7 +15,7 @@ import { CoverageComparisonTable } from "./CoverageComparisonTable";
 import { useInsurance } from "@/hooks/useInsurance";
 
 export const FullCoverageForm: React.FC = () => {
-  const { createFullCoveragePolicy } = useInsurance();
+  const { createFullCoverage } = useInsurance();
   const [coverageAmount, setCoverageAmount] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   
@@ -46,7 +46,7 @@ export const FullCoverageForm: React.FC = () => {
     
     setIsLoading(true);
     try {
-      const policy = await createFullCoveragePolicy(amount);
+      const policy = await createFullCoverage(amount);
       if (policy) {
         setCoverageAmount("");
       }
