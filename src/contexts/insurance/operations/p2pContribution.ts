@@ -1,5 +1,5 @@
 
-import { P2PContribution } from '@/services/insurance/types';
+import { InsuranceContribution } from '@/services/insurance/types';
 import { toast } from "@/hooks/use-toast";
 
 interface CreateP2PContributionParams {
@@ -9,16 +9,16 @@ interface CreateP2PContributionParams {
   token: string;
   balance: number;
   addFunds: (amount: number) => void;
-  contributions: P2PContribution[];
-  setContributions: (contributions: P2PContribution[]) => void;
+  contributions: InsuranceContribution[];
+  setContributions: (contributions: InsuranceContribution[]) => void;
 }
 
 interface WithdrawContributionParams {
   contributionId: string;
   amount: number;
   addFunds: (amount: number) => void;
-  contributions: P2PContribution[];
-  setContributions: (contributions: P2PContribution[]) => void;
+  contributions: InsuranceContribution[];
+  setContributions: (contributions: InsuranceContribution[]) => void;
 }
 
 export const createP2PContribution = async ({
@@ -30,7 +30,7 @@ export const createP2PContribution = async ({
   addFunds,
   contributions,
   setContributions
-}: CreateP2PContributionParams): Promise<P2PContribution | null> => {
+}: CreateP2PContributionParams): Promise<InsuranceContribution | null> => {
   console.log(`P2P Contribution: Amount ${amount} ${token}, Current Balance ${balance}`);
   
   if (balance < amount) {
@@ -47,14 +47,16 @@ export const createP2PContribution = async ({
     console.log(`Deducting ${amount} from wallet for P2P contribution`);
     addFunds(-amount);
     
-    const newContribution: P2PContribution = {
+    const newContribution: InsuranceContribution = {
       id: `contribution-${Date.now()}`,
       userId: account,
       poolId,
       amount,
       token,
-      timestamp: new Date().toISOString(),
-      active: true
+      apy: 8.5, // Default APY
+      startDate: new Date().toISOString(),
+      rewards: 0,
+      poolShare: 0.05 // Will be calculated properly later
     };
     
     setContributions([...contributions, newContribution]);
@@ -84,7 +86,7 @@ export const withdrawContribution = async ({
   addFunds,
   contributions,
   setContributions
-}: WithdrawContributionParams): Promise<P2PContribution | null> => {
+}: WithdrawContributionParams): Promise<InsuranceContribution | null> => {
   try {
     const contribution = contributions.find(c => c.id === contributionId);
     
