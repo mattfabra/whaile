@@ -50,6 +50,7 @@ export const useBlockchainInsurance = () => {
     confirmation.showConfirmation(
       {
         type: 'blockchain',
+        amount: premiumDetails.total,
         coverageAmount: amount,
         premium: premiumDetails.total,
         riskType: riskTypeLabels[riskType],

@@ -50,6 +50,7 @@ export const FullCoverageForm: React.FC = () => {
     confirmation.showConfirmation(
       {
         type: 'fullCoverage',
+        amount: premiumDetails.total,
         coverageAmount: amount,
         premium: premiumDetails.total
       },
