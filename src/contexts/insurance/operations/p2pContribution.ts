@@ -1,4 +1,5 @@
 
+
 import { InsuranceContribution } from '@/services/insurance/types';
 import { toast } from "@/hooks/use-toast";
 
@@ -86,7 +87,7 @@ export const withdrawContribution = async ({
   addFunds,
   contributions,
   setContributions
-}: WithdrawContributionParams): Promise<InsuranceContribution | null> => {
+}: WithdrawContributionParams): Promise<boolean> => {
   try {
     const contribution = contributions.find(c => c.id === contributionId);
     
@@ -96,7 +97,7 @@ export const withdrawContribution = async ({
         description: "Não foi possível encontrar sua contribuição.",
         variant: "destructive",
       });
-      return null;
+      return false;
     }
     
     if (amount > contribution.amount) {
@@ -105,7 +106,7 @@ export const withdrawContribution = async ({
         description: "Você não pode retirar mais do que contribuiu.",
         variant: "destructive",
       });
-      return null;
+      return false;
     }
     
     // Add funds back to user's wallet
@@ -135,7 +136,7 @@ export const withdrawContribution = async ({
       });
     }
     
-    return contribution;
+    return true;
   } catch (error) {
     console.error("Error withdrawing contribution:", error);
     toast({
@@ -143,6 +144,7 @@ export const withdrawContribution = async ({
       description: "Ocorreu um erro ao processar sua retirada.",
       variant: "destructive",
     });
-    return null;
+    return false;
   }
 };
+
