@@ -9,17 +9,23 @@ export const useInsuranceConfirmation = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   const showConfirmation = (data: InsuranceConfirmationData, action: () => Promise<void>) => {
+    console.log("Showing insurance confirmation dialog with data:", data);
     setConfirmationData(data);
     setPendingAction(() => action);
     setIsOpen(true);
   };
 
   const handleConfirm = async () => {
-    if (!pendingAction) return;
+    if (!pendingAction) {
+      console.error("No pending action to execute");
+      return;
+    }
     
+    console.log("Executing insurance confirmation action");
     setIsLoading(true);
     try {
       await pendingAction();
+      console.log("Insurance action completed successfully");
       setIsOpen(false);
       setConfirmationData(null);
       setPendingAction(null);
@@ -31,6 +37,7 @@ export const useInsuranceConfirmation = () => {
   };
 
   const handleCancel = () => {
+    console.log("Insurance confirmation cancelled");
     setIsOpen(false);
     setConfirmationData(null);
     setPendingAction(null);

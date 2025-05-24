@@ -1,6 +1,6 @@
 
 import { InsurancePolicy, RiskType } from '@/services/insurance/types';
-import { toast } from "@/components/ui/use-toast";
+import { toast } from "@/hooks/use-toast";
 
 interface CreateBlockchainPolicyParams {
   account: string;
@@ -29,17 +29,20 @@ export const createBlockchainPolicy = async ({
   const networkFee = coverageAmount * 0.0025;
   const totalPremium = basePremium + oracleFee + networkFee;
   
+  console.log(`Blockchain Insurance: Coverage ${coverageAmount}, Premium ${totalPremium}, Current Balance ${balance}`);
+  
   if (balance < totalPremium) {
     toast({
       title: "Saldo insuficiente",
-      description: `Você precisa de pelo menos $${totalPremium.toFixed(2)} para comprar esta apólice.`,
+      description: `Você precisa de pelo menos $${totalPremium.toFixed(2)} para comprar esta apólice. Saldo atual: $${balance.toFixed(2)}`,
       variant: "destructive",
     });
     return null;
   }
   
   try {
-    // Deduct the premium from user's wallet
+    // Deduct the premium from user's wallet (will use USDT first, then balance)
+    console.log(`Deducting ${totalPremium} from wallet for blockchain policy`);
     addFunds(-totalPremium);
     
     // Create the policy
@@ -66,6 +69,8 @@ export const createBlockchainPolicy = async ({
       title: "Apólice criada com sucesso",
       description: `Sua apólice de $${coverageAmount.toFixed(2)} foi criada e um NFT foi gerado.`,
     });
+    
+    console.log(`Blockchain policy created successfully:`, newPolicy);
     
     return newPolicy;
   } catch (error) {

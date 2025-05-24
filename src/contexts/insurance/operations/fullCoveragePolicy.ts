@@ -1,6 +1,6 @@
 
 import { InsurancePolicy } from '@/services/insurance/types';
-import { toast } from "@/components/ui/use-toast";
+import { toast } from "@/hooks/use-toast";
 
 interface CreateFullCoveragePolicyParams {
   account: string;
@@ -26,17 +26,20 @@ export const createFullCoveragePolicy = async ({
   const discount = subtotal * 0.1;
   const totalPremium = subtotal - discount;
   
+  console.log(`Full Coverage: Coverage ${coverageAmount}, Premium ${totalPremium}, Current Balance ${balance}`);
+  
   if (balance < totalPremium) {
     toast({
       title: "Saldo insuficiente",
-      description: `Você precisa de pelo menos $${totalPremium.toFixed(2)} para comprar esta apólice.`,
+      description: `Você precisa de pelo menos $${totalPremium.toFixed(2)} para comprar esta apólice. Saldo atual: $${balance.toFixed(2)}`,
       variant: "destructive",
     });
     return null;
   }
   
   try {
-    // Deduct the premium from user's wallet
+    // Deduct the premium from user's wallet (will use USDT first, then balance)
+    console.log(`Deducting ${totalPremium} from wallet for full coverage policy`);
     addFunds(-totalPremium);
     
     // Create the policy
@@ -63,6 +66,8 @@ export const createFullCoveragePolicy = async ({
       title: "Full Coverage Pack ativado",
       description: `Seu pacote de cobertura total de $${coverageAmount.toFixed(2)} foi ativado.`,
     });
+    
+    console.log(`Full coverage policy created successfully:`, newPolicy);
     
     return newPolicy;
   } catch (error) {

@@ -1,15 +1,6 @@
 
-import { InsuranceContribution } from '@/services/insurance/types';
-import { toast } from "@/components/ui/use-toast";
-
-// Minimum contribution amount per token
-const MIN_CONTRIBUTION = {
-  USDC: 100,
-  USDT: 100,
-  DAI: 100,
-  ETH: 0.05,
-  BTC: 0.001
-};
+import { P2PContribution } from '@/services/insurance/types';
+import { toast } from "@/hooks/use-toast";
 
 interface CreateP2PContributionParams {
   account: string;
@@ -18,8 +9,16 @@ interface CreateP2PContributionParams {
   token: string;
   balance: number;
   addFunds: (amount: number) => void;
-  contributions: InsuranceContribution[];
-  setContributions: (contributions: InsuranceContribution[]) => void;
+  contributions: P2PContribution[];
+  setContributions: (contributions: P2PContribution[]) => void;
+}
+
+interface WithdrawContributionParams {
+  contributionId: string;
+  amount: number;
+  addFunds: (amount: number) => void;
+  contributions: P2PContribution[];
+  setContributions: (contributions: P2PContribution[]) => void;
 }
 
 export const createP2PContribution = async ({
@@ -31,57 +30,41 @@ export const createP2PContribution = async ({
   addFunds,
   contributions,
   setContributions
-}: CreateP2PContributionParams): Promise<InsuranceContribution | null> => {
-  // Check for minimum contribution amount
-  if (MIN_CONTRIBUTION[token] && amount < MIN_CONTRIBUTION[token]) {
-    toast({
-      title: "Valor mínimo não atingido",
-      description: `Para ${token}, é necessário contribuir no mínimo ${MIN_CONTRIBUTION[token]} ${token}`,
-      variant: "destructive",
-    });
-    return null;
-  }
+}: CreateP2PContributionParams): Promise<P2PContribution | null> => {
+  console.log(`P2P Contribution: Amount ${amount} ${token}, Current Balance ${balance}`);
   
   if (balance < amount) {
     toast({
       title: "Saldo insuficiente",
-      description: `Você precisa de pelo menos $${amount.toFixed(2)} para contribuir.`,
+      description: `Você precisa de pelo menos $${amount.toFixed(2)} para contribuir para este pool. Saldo atual: $${balance.toFixed(2)}`,
       variant: "destructive",
     });
     return null;
   }
   
   try {
-    // Calculate pool total value (excluding user's existing contributions to this pool)
-    const poolTotalValue = calculatePoolTotalValue(poolId, contributions);
-    
-    // Calculate pool share - proportional to current pool size
-    const poolShare = calculatePoolShare(amount, poolTotalValue);
-    
-    // Deduct the amount from user's wallet
+    // Deduct the contribution amount from user's wallet (will use USDT first, then balance)
+    console.log(`Deducting ${amount} from wallet for P2P contribution`);
     addFunds(-amount);
     
-    // Calculate estimated APY (will be fixed for demo)
-    const apy = 8.5;
-    
-    const newContribution: InsuranceContribution = {
-      id: `contrib-${Date.now()}`,
+    const newContribution: P2PContribution = {
+      id: `contribution-${Date.now()}`,
       userId: account,
       poolId,
       amount,
       token,
-      apy,
-      startDate: new Date().toISOString(),
-      rewards: 0,
-      poolShare, // Proportional calculation
+      timestamp: new Date().toISOString(),
+      active: true
     };
     
     setContributions([...contributions, newContribution]);
     
     toast({
-      title: "Contribuição realizada com sucesso",
-      description: `Você contribuiu com $${amount.toFixed(2)} para o pool de seguros.`,
+      title: "Contribuição realizada",
+      description: `Você contribuiu com ${amount} ${token} para o pool P2P.`,
     });
+    
+    console.log(`P2P contribution created successfully:`, newContribution);
     
     return newContribution;
   } catch (error) {
@@ -95,114 +78,69 @@ export const createP2PContribution = async ({
   }
 };
 
-// Calculate the total value of a specific insurance pool
-const calculatePoolTotalValue = (poolId: string, contributions: InsuranceContribution[]): number => {
-  const poolContributions = contributions.filter(c => c.poolId === poolId);
-  const total = poolContributions.reduce((sum, contribution) => sum + contribution.amount, 0);
-  
-  // Add a base value to ensure the pool isn't empty (for demo/simulation purposes)
-  const basePoolValue = 100000; // $100,000 base for new pools
-  return basePoolValue + total;
-};
-
-// Calculate the pool share percentage based on contribution amount and total pool value
-const calculatePoolShare = (contributionAmount: number, poolTotalValue: number): number => {
-  return (contributionAmount / poolTotalValue) * 100;
-};
-
-interface WithdrawContributionParams {
-  contributionId: string;
-  amount: number;
-  addFunds: (amount: number) => void;
-  contributions: InsuranceContribution[];
-  setContributions: (contributions: InsuranceContribution[]) => void;
-}
-
 export const withdrawContribution = async ({
   contributionId,
   amount,
   addFunds,
   contributions,
   setContributions
-}: WithdrawContributionParams): Promise<boolean> => {
+}: WithdrawContributionParams): Promise<P2PContribution | null> => {
   try {
-    const contributionIndex = contributions.findIndex(c => c.id === contributionId);
+    const contribution = contributions.find(c => c.id === contributionId);
     
-    if (contributionIndex === -1) {
+    if (!contribution) {
       toast({
         title: "Contribuição não encontrada",
-        description: "A contribuição que você está tentando retirar não foi encontrada.",
+        description: "Não foi possível encontrar sua contribuição.",
         variant: "destructive",
       });
-      return false;
+      return null;
     }
-    
-    const contribution = contributions[contributionIndex];
-    
-    // Calculate accumulated rewards based on time and APY
-    const rewards = calculateRewards(contribution);
-    const totalToWithdraw = amount + rewards;
     
     if (amount > contribution.amount) {
       toast({
         title: "Valor inválido",
-        description: "O valor que você está tentando retirar excede sua contribuição.",
+        description: "Você não pode retirar mais do que contribuiu.",
         variant: "destructive",
       });
-      return false;
+      return null;
     }
     
-    // Update contribution or remove if withdrawing all
+    // Add funds back to user's wallet
+    addFunds(amount);
+    
+    // Update or remove the contribution
     if (amount === contribution.amount) {
+      // Full withdrawal - remove contribution
       setContributions(contributions.filter(c => c.id !== contributionId));
+      
+      toast({
+        title: "Retirada realizada",
+        description: `Você retirou completamente sua contribuição de ${amount} ${contribution.token}.`,
+      });
     } else {
-      const updatedContributions = [...contributions];
-      
-      // Recalculate pool share for partial withdrawal
-      const poolTotalValue = calculatePoolTotalValue(contribution.poolId, contributions);
-      const newAmount = contribution.amount - amount;
-      const newPoolShare = (newAmount / poolTotalValue) * 100;
-      
-      updatedContributions[contributionIndex] = {
-        ...contribution,
-        amount: newAmount,
-        poolShare: newPoolShare
-      };
+      // Partial withdrawal - update contribution
+      const updatedContributions = contributions.map(c => 
+        c.id === contributionId 
+          ? { ...c, amount: c.amount - amount }
+          : c
+      );
       setContributions(updatedContributions);
+      
+      toast({
+        title: "Retirada parcial realizada",
+        description: `Você retirou ${amount} ${contribution.token} do pool.`,
+      });
     }
     
-    // Return funds to user (including rewards)
-    addFunds(totalToWithdraw);
-    
-    toast({
-      title: "Retirada realizada com sucesso",
-      description: `Você retirou $${totalToWithdraw.toFixed(2)} do pool de seguros (incluindo $${rewards.toFixed(2)} de rendimentos).`,
-    });
-    
-    return true;
+    return contribution;
   } catch (error) {
     console.error("Error withdrawing contribution:", error);
     toast({
-      title: "Erro ao retirar contribuição",
-      description: "Ocorreu um erro ao processar sua solicitação.",
+      title: "Erro ao retirar",
+      description: "Ocorreu um erro ao processar sua retirada.",
       variant: "destructive",
     });
-    return false;
+    return null;
   }
-};
-
-// Calculate accumulated rewards based on time and APY
-const calculateRewards = (contribution: InsuranceContribution): number => {
-  const startDate = new Date(contribution.startDate);
-  const currentDate = new Date();
-  
-  // Calculate days elapsed
-  const millisecondsElapsed = currentDate.getTime() - startDate.getTime();
-  const daysElapsed = millisecondsElapsed / (1000 * 60 * 60 * 24);
-  
-  // Calculate rewards: principal * (APY/365) * days
-  const dailyRate = contribution.apy / 100 / 365;
-  const rewards = contribution.amount * dailyRate * daysElapsed;
-  
-  return rewards;
 };

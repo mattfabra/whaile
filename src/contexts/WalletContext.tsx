@@ -1,3 +1,4 @@
+
 import { createContext, useContext } from "react";
 import { WalletContextType } from "@/types/wallet";
 import { usePortfolioState } from "./wallet/hooks/usePortfolioState";
@@ -34,28 +35,80 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     stakingOps.stakingPositions // Pass staking positions to wallet persistence
   );
   
-  // REMOVE the direct usage of useLending and useBorrowing hooks here
-  // and instead use the functions from portfolioState
+  // Calculate effective balance from USDT assets
+  const calculateEffectiveBalance = (): number => {
+    const usdtAsset = assetOps.assets.find(asset => asset.symbol.toUpperCase() === 'USDT');
+    const usdtAmount = usdtAsset ? usdtAsset.amount : 0;
+    return assetOps.balance + usdtAmount;
+  };
+  
+  // Enhanced addFunds that handles both balance and USDT assets
+  const enhancedAddFunds = (amount: number) => {
+    console.log(`DEX Balance Update: ${amount > 0 ? '+' : ''}${amount.toFixed(2)}`);
+    
+    // If we have negative amount (spending), try to use USDT first
+    if (amount < 0) {
+      const absAmount = Math.abs(amount);
+      const usdtAssetIndex = assetOps.assets.findIndex(asset => asset.symbol.toUpperCase() === 'USDT');
+      
+      if (usdtAssetIndex >= 0) {
+        const usdtAsset = assetOps.assets[usdtAssetIndex];
+        
+        if (usdtAsset.amount >= absAmount) {
+          // Deduct from USDT
+          const newAssets = [...assetOps.assets];
+          newAssets[usdtAssetIndex] = {
+            ...usdtAsset,
+            amount: usdtAsset.amount - absAmount,
+            value: (usdtAsset.amount - absAmount)
+          };
+          assetOps.setAssets(newAssets);
+          
+          console.log(`Deducted ${absAmount} from USDT. New USDT balance: ${newAssets[usdtAssetIndex].amount}`);
+        } else {
+          // Partial deduction from USDT, rest from balance
+          const remainingAmount = absAmount - usdtAsset.amount;
+          
+          // Clear USDT
+          const newAssets = [...assetOps.assets];
+          newAssets[usdtAssetIndex] = {
+            ...usdtAsset,
+            amount: 0,
+            value: 0
+          };
+          assetOps.setAssets(newAssets);
+          
+          // Deduct remaining from balance
+          assetOps.addFunds(-remainingAmount);
+          
+          console.log(`Deducted all USDT (${usdtAsset.amount}) and ${remainingAmount} from balance`);
+        }
+      } else {
+        // No USDT, use regular balance
+        assetOps.addFunds(amount);
+      }
+    } else {
+      // Positive amount (adding funds), add to balance
+      assetOps.addFunds(amount);
+    }
+    
+    // Dispatch balance update event for real-time UI updates
+    const newEffectiveBalance = calculateEffectiveBalance();
+    const event = new CustomEvent('dex-balance-updated', {
+      detail: { newBalance: newEffectiveBalance, change: amount }
+    });
+    window.dispatchEvent(event);
+  };
   
   const value: WalletContextType = {
-    balance: assetOps.balance,
+    balance: calculateEffectiveBalance(), // Use calculated effective balance
     // CRITICAL FIX: Ensure we only expose assets with actual balances
     assets: assetOps.assets.filter(asset => asset.amount > 0.00001),
     stakingPositions: stakingOps.stakingPositions,
     lendingPositions: portfolioState.lendingPositions,
     borrowingPositions: portfolioState.borrowingPositions,
     transactions: assetOps.transactions,
-    // Enhanced addFunds to handle all DEX operations consistently
-    addFunds: (amount: number) => {
-      console.log(`DEX Balance Update: ${amount > 0 ? '+' : ''}${amount.toFixed(2)}`);
-      assetOps.addFunds(amount);
-      
-      // Dispatch balance update event for real-time UI updates
-      const event = new CustomEvent('dex-balance-updated', {
-        detail: { newBalance: assetOps.balance + amount, change: amount }
-      });
-      window.dispatchEvent(event);
-    },
+    addFunds: enhancedAddFunds,
     buyAsset: assetOps.buyAsset,
     sellAsset: assetOps.sellAsset,
     createStakingPosition: stakingOps.createStakingPosition,
