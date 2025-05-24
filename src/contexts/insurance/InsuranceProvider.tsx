@@ -21,20 +21,8 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Use demo account when in demo mode
   const effectiveAccount = isDemoMode ? 'demo-user' : account;
   
-  // In demo mode, we'll use the USDT balance as fallback if main balance is low
-  const getDemoBalance = () => {
-    if (!isDemoMode) return balance;
-    
-    // If regular balance is sufficient, use it
-    if (balance >= 100) return balance;
-    
-    // Otherwise, look for USDT in assets as fallback
-    const usdtAsset = assets.find(asset => asset.symbol === 'USDT');
-    return usdtAsset ? usdtAsset.value : balance;
-  };
-  
-  // Get the effective balance (uses USDT as fallback in demo mode)
-  const effectiveBalance = getDemoBalance();
+  // Always use the main balance from wallet context for consistency
+  const effectiveBalance = balance;
   
   const {
     policies,

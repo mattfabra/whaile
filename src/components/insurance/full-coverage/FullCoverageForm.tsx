@@ -12,22 +12,25 @@ import { Button } from "@/components/ui/button";
 import { ShieldCheck } from "lucide-react";
 import { CoverageInputSection } from "./CoverageInputSection";
 import { CoverageComparisonTable } from "./CoverageComparisonTable";
+import { InsuranceConfirmationDialog } from "@/components/insurance/dialogs/InsuranceConfirmationDialog";
 import { useInsurance } from "@/hooks/useInsurance";
+import { useWallet } from "@/contexts/WalletContext";
+import { useInsuranceConfirmation } from "@/hooks/insurance/useInsuranceConfirmation";
 
 export const FullCoverageForm: React.FC = () => {
   const { createFullCoverage } = useInsurance();
+  const { balance } = useWallet();
+  const confirmation = useInsuranceConfirmation();
   const [coverageAmount, setCoverageAmount] = useState<string>("");
-  const [isLoading, setIsLoading] = useState(false);
   
-  // Calculate premium breakdown
   const calculatePremium = () => {
     const amount = parseFloat(coverageAmount);
     if (isNaN(amount)) return { blockchain: 0, p2p: 0, discount: 0, total: 0 };
     
-    const blockchainPremium = amount * 0.05; // 5%
-    const p2pPremium = amount * 0.03; // 3%
+    const blockchainPremium = amount * 0.05;
+    const p2pPremium = amount * 0.03;
     const subtotal = blockchainPremium + p2pPremium;
-    const discount = subtotal * 0.1; // 10% discount
+    const discount = subtotal * 0.1;
     const totalPremium = subtotal - discount;
     
     return {
@@ -44,55 +47,70 @@ export const FullCoverageForm: React.FC = () => {
     const amount = parseFloat(coverageAmount);
     if (isNaN(amount) || amount <= 0) return;
     
-    setIsLoading(true);
-    try {
-      const policy = await createFullCoverage(amount);
-      if (policy) {
-        setCoverageAmount("");
+    confirmation.showConfirmation(
+      {
+        type: 'fullCoverage',
+        coverageAmount: amount,
+        premium: premiumDetails.total
+      },
+      async () => {
+        const policy = await createFullCoverage(amount);
+        if (policy) {
+          setCoverageAmount("");
+        }
       }
-    } finally {
-      setIsLoading(false);
-    }
+    );
   };
   
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5" />
-          Full Coverage Pack
-        </CardTitle>
-        <CardDescription>
-          Obtenha proteção completa contra todos os tipos de riscos
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <CoverageInputSection 
-          coverageAmount={coverageAmount}
-          setCoverageAmount={setCoverageAmount}
-          premiumDetails={premiumDetails}
-        />
-        
-        <div className="mt-4">
-          <CoverageComparisonTable />
-        </div>
-      </CardContent>
-      <CardFooter>
-        <Button 
-          className="w-full" 
-          onClick={handleActivate}
-          disabled={isLoading || !coverageAmount || parseFloat(coverageAmount) <= 0}
-        >
-          {isLoading ? (
-            <>Processando...</>
-          ) : (
-            <>
-              <ShieldCheck className="mr-2 h-4 w-4" />
-              Ativar Full Coverage Pack
-            </>
-          )}
-        </Button>
-      </CardFooter>
-    </Card>
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" />
+            Full Coverage Pack
+          </CardTitle>
+          <CardDescription>
+            Obtenha proteção completa contra todos os tipos de riscos
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <CoverageInputSection 
+            coverageAmount={coverageAmount}
+            setCoverageAmount={setCoverageAmount}
+            premiumDetails={premiumDetails}
+          />
+          
+          <div className="mt-4">
+            <CoverageComparisonTable />
+          </div>
+        </CardContent>
+        <CardFooter>
+          <Button 
+            className="w-full" 
+            onClick={handleActivate}
+            disabled={confirmation.isLoading || !coverageAmount || parseFloat(coverageAmount) <= 0}
+          >
+            {confirmation.isLoading ? (
+              <>Processando...</>
+            ) : (
+              <>
+                <ShieldCheck className="mr-2 h-4 w-4" />
+                Ativar Full Coverage Pack
+              </>
+            )}
+          </Button>
+        </CardFooter>
+      </Card>
+
+      <InsuranceConfirmationDialog
+        open={confirmation.isOpen}
+        onOpenChange={confirmation.handleCancel}
+        data={confirmation.confirmationData}
+        currentBalance={balance}
+        onConfirm={confirmation.handleConfirm}
+        isLoading={confirmation.isLoading}
+      />
+    </>
   );
 };

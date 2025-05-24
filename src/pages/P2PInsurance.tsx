@@ -18,6 +18,7 @@ import { PoolStatusTable } from "@/components/insurance/components/PoolStatusTab
 import { P2PInsuranceHeader } from "@/components/insurance/p2p/P2PInsuranceHeader";
 import { P2PContributionForm } from "@/components/insurance/p2p/P2PContributionForm";
 import { YieldDetailsCard } from "@/components/insurance/p2p/YieldDetailsCard";
+import { InsuranceConfirmationDialog } from "@/components/insurance/dialogs/InsuranceConfirmationDialog";
 import { useP2PInsurance } from "@/hooks/insurance/useP2PInsurance";
 
 const P2PInsurance = () => {
@@ -36,7 +37,9 @@ const P2PInsurance = () => {
     yieldDetails,
     handleJoinPool,
     isAmountValid,
-    userPoolShare
+    userPoolShare,
+    currentBalance,
+    confirmation
   } = useP2PInsurance();
   
   const amount = parseFloat(contributionAmount);
@@ -143,6 +146,15 @@ const P2PInsurance = () => {
         </Tabs>
         
         <InsurancePositionsList />
+        
+        <InsuranceConfirmationDialog
+          open={confirmation.isOpen}
+          onOpenChange={confirmation.handleCancel}
+          data={confirmation.confirmationData}
+          currentBalance={currentBalance}
+          onConfirm={confirmation.handleConfirm}
+          isLoading={confirmation.isLoading}
+        />
       </main>
     </div>
   );

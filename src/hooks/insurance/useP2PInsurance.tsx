@@ -1,6 +1,9 @@
+
 import { useState } from "react";
 import { useInsurance } from "@/hooks/useInsurance";
 import { useInsurancePools } from "@/hooks/useInsurancePools";
+import { useWallet } from "@/contexts/WalletContext";
+import { useInsuranceConfirmation } from "./useInsuranceConfirmation";
 import { InsurancePool } from "@/services/insurance/types";
 
 export interface YieldCalculation {
@@ -26,14 +29,14 @@ const MIN_CONTRIBUTION = {
 export function useP2PInsurance() {
   const { createP2PContribution, isDemoMode, contributions } = useInsurance();
   const { pools, loading } = useInsurancePools();
+  const { balance } = useWallet();
+  const confirmation = useInsuranceConfirmation();
   
   const [selectedPool, setSelectedPool] = useState<string>("pool-1");
   const [contributionAmount, setContributionAmount] = useState<string>("");
   const [selectedToken, setSelectedToken] = useState<string>("USDC");
-  const [isLoading, setIsLoading] = useState(false);
   const [lockPeriod, setLockPeriod] = useState<number>(30);
   
-  // Garantindo que pools seja sempre um array, mesmo se for undefined
   const safePools = pools || [];
   
   const isAmountValid = (): boolean => {
@@ -46,7 +49,6 @@ export function useP2PInsurance() {
     return amount >= minAmount;
   };
   
-  // Calculate estimated yield based on pool APY
   const calculateYield = (): YieldCalculation => {
     const amount = parseFloat(contributionAmount);
     if (isNaN(amount)) return { 
@@ -57,10 +59,9 @@ export function useP2PInsurance() {
     const selectedPoolData = safePools.find(p => p.id === selectedPool);
     const apy = selectedPoolData?.averageAPY || 8.5;
     const yearlyYield = amount * (apy / 100);
-    const serviceFee = yearlyYield * 0.01; // 1% service fee
+    const serviceFee = yearlyYield * 0.01;
     const finalYield = yearlyYield - serviceFee;
     
-    // Calculate periodic yields
     const dailyYield = finalYield / 365;
     const weeklyYield = finalYield / 52;
     const monthlyYield = finalYield / 12;
@@ -82,35 +83,40 @@ export function useP2PInsurance() {
     const amount = parseFloat(contributionAmount);
     if (isNaN(amount) || amount <= 0) return;
     
-    // Check minimum contribution
     const minAmount = MIN_CONTRIBUTION[selectedToken];
     if (minAmount && amount < minAmount) {
       return;
     }
+
+    const selectedPoolData = safePools.find(p => p.id === selectedPool);
     
-    setIsLoading(true);
-    try {
-      const contribution = await createP2PContribution(selectedPool, amount, selectedToken);
-      if (contribution) {
-        setContributionAmount("");
+    // Show confirmation dialog
+    confirmation.showConfirmation(
+      {
+        type: 'p2p',
+        amount,
+        token: selectedToken,
+        poolName: selectedPoolData?.name || 'Pool Desconhecido',
+        apy: selectedPoolData?.averageAPY || 8.5
+      },
+      async () => {
+        const contribution = await createP2PContribution(selectedPool, amount, selectedToken);
+        if (contribution) {
+          setContributionAmount("");
+        }
       }
-    } finally {
-      setIsLoading(false);
-    }
+    );
   };
   
-  // Get user's contributions for current pool
   const getCurrentPoolContributions = () => {
     return contributions.filter(c => c.poolId === selectedPool);
   };
   
-  // Calculate total pool value
   const calculateTotalPoolValue = (): number => {
     const selectedPoolData = safePools.find(p => p.id === selectedPool);
     return selectedPoolData?.totalValue || 0;
   };
   
-  // Calculate user's share in the pool
   const calculateUserPoolShare = (): number => {
     const userContributions = getCurrentPoolContributions();
     const totalUserAmount = userContributions.reduce((sum, c) => sum + c.amount, 0);
@@ -130,7 +136,7 @@ export function useP2PInsurance() {
     setSelectedToken,
     lockPeriod,
     setLockPeriod,
-    isLoading,
+    isLoading: confirmation.isLoading,
     isDemoMode,
     pools: safePools,
     loading,
@@ -139,7 +145,8 @@ export function useP2PInsurance() {
     isAmountValid,
     userContributions: getCurrentPoolContributions(),
     userPoolShare: calculateUserPoolShare(),
-    // Keep the original method for backward compatibility
+    currentBalance: balance,
+    confirmation,
     joinP2PInsurancePool: async (amount: number, asset: string) => {
       console.log(`Mock joining P2P pool with ${amount} ${asset}`);
       return {

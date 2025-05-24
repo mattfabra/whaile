@@ -1,4 +1,3 @@
-
 import { createContext, useContext } from "react";
 import { WalletContextType } from "@/types/wallet";
 import { usePortfolioState } from "./wallet/hooks/usePortfolioState";
@@ -46,7 +45,17 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     lendingPositions: portfolioState.lendingPositions,
     borrowingPositions: portfolioState.borrowingPositions,
     transactions: assetOps.transactions,
-    addFunds: assetOps.addFunds,
+    // Enhanced addFunds to handle all DEX operations consistently
+    addFunds: (amount: number) => {
+      console.log(`DEX Balance Update: ${amount > 0 ? '+' : ''}${amount.toFixed(2)}`);
+      assetOps.addFunds(amount);
+      
+      // Dispatch balance update event for real-time UI updates
+      const event = new CustomEvent('dex-balance-updated', {
+        detail: { newBalance: assetOps.balance + amount, change: amount }
+      });
+      window.dispatchEvent(event);
+    },
     buyAsset: assetOps.buyAsset,
     sellAsset: assetOps.sellAsset,
     createStakingPosition: stakingOps.createStakingPosition,
