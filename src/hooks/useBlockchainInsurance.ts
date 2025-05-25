@@ -36,7 +36,17 @@ export const useBlockchainInsurance = () => {
   
   const handlePurchase = async () => {
     const amount = parseFloat(coverageAmount);
-    if (isNaN(amount) || amount <= 0) return;
+    console.log("Purchase button clicked with amount:", amount);
+    
+    if (isNaN(amount) || amount <= 0) {
+      console.log("Invalid amount, not proceeding");
+      toast({
+        title: "Valor inválido",
+        description: "Por favor, insira um valor de cobertura válido.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     const riskTypeLabels = {
       smartContract: "Smart Contract",
@@ -45,6 +55,8 @@ export const useBlockchainInsurance = () => {
       exchangeHack: "Exchange Hack",
       other: "Other"
     };
+
+    console.log("Showing confirmation dialog for blockchain insurance");
 
     // Show confirmation dialog
     confirmation.showConfirmation(
@@ -57,6 +69,7 @@ export const useBlockchainInsurance = () => {
         duration: `${duration / (24 * 60 * 60)} dias`
       },
       async () => {
+        console.log("Executing blockchain policy creation");
         const policy = await createBlockchainPolicy(amount, riskType, duration);
         if (policy) {
           setCoverageAmount("");

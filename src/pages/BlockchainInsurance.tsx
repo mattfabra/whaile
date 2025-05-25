@@ -16,7 +16,9 @@ import { BlockchainInsuranceHeader } from "@/components/insurance/BlockchainInsu
 import { BlockchainInputForm } from "@/components/insurance/blockchain/BlockchainInputForm";
 import { BlockchainPricingCalculator } from "@/components/insurance/blockchain/BlockchainPricingCalculator";
 import { BlockchainBenefits } from "@/components/insurance/blockchain/BlockchainBenefits";
+import { InsuranceConfirmationDialog } from "@/components/insurance/dialogs/InsuranceConfirmationDialog";
 import { useBlockchainInsurance } from "@/hooks/useBlockchainInsurance";
+import { useWallet } from "@/contexts/WalletContext";
 import { Badge } from "@/components/ui/badge";
 
 const BlockchainInsurance = () => {
@@ -30,8 +32,11 @@ const BlockchainInsurance = () => {
     isLoading,
     premiumDetails,
     handlePurchase,
-    isDemoMode
+    isDemoMode,
+    confirmation
   } = useBlockchainInsurance();
+  
+  const { balance } = useWallet();
   
   return (
     <div className="min-h-screen bg-background">
@@ -93,6 +98,15 @@ const BlockchainInsurance = () => {
         
         <InsurancePositionsList />
       </main>
+
+      <InsuranceConfirmationDialog
+        open={confirmation.isOpen}
+        onOpenChange={confirmation.handleCancel}
+        data={confirmation.confirmationData}
+        currentBalance={balance}
+        onConfirm={confirmation.handleConfirm}
+        isLoading={confirmation.isLoading}
+      />
     </div>
   );
 };
