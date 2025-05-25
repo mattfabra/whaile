@@ -9,74 +9,13 @@ import {
 } from '@/services/insurance/types';
 import { v4 as uuidv4 } from 'uuid';
 
-// Demo data for testing without wallet connection
-const demoInsurancePolicies: InsurancePolicy[] = [
-  {
-    id: '1',
-    userId: 'demo-user',
-    type: 'blockchain',
-    coverageAmount: 5000,
-    premium: 250,
-    startDate: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString(), // 15 days ago
-    endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days in future
-    active: true,
-    coverageAssets: ['BTC', 'ETH'],
-    riskType: 'smartContract'
-  },
-  {
-    id: '2',
-    userId: 'demo-user',
-    type: 'p2p',
-    coverageAmount: 2000,
-    premium: 80,
-    startDate: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), // 5 days ago
-    endDate: new Date(Date.now() + 85 * 24 * 60 * 60 * 1000).toISOString(), // 85 days in future
-    active: true,
-    coverageAssets: ['USDC'],
-    riskType: 'exchangeInsolvency'
-  },
-  {
-    id: '3',
-    userId: 'demo-user',
-    type: 'fullCoverage',
-    coverageAmount: 10000,
-    premium: 600,
-    startDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(), // Starts in 2 days
-    endDate: new Date(Date.now() + 182 * 24 * 60 * 60 * 1000).toISOString(), // 6 months in future
-    active: true,
-    coverageAssets: ['BTC', 'ETH', 'USDC', 'USDT'],
-    riskType: 'other'
-  }
-];
+// Empty demo data - no pre-loaded policies, claims, or contributions
+const demoInsurancePolicies: InsurancePolicy[] = [];
+const demoClaims: InsuranceClaim[] = [];
+const demoContributions: InsuranceContribution[] = [];
 
-const demoClaims: InsuranceClaim[] = [
-  {
-    id: '1',
-    policyId: '1',
-    userId: 'demo-user',
-    amount: 2500,
-    reason: 'Smart contract vulnerability exploit',
-    evidence: 'Transaction hash: 0x1234...',
-    status: 'pending',
-    votes: [],
-    createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-  }
-];
-
-const demoContributions: InsuranceContribution[] = [
-  {
-    id: '1',
-    userId: 'demo-user',
-    poolId: 'pool-1',
-    amount: 1000,
-    token: 'USDC',
-    apy: 8.5,
-    startDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-    rewards: 23.29,
-    poolShare: 0.05
-  }
-];
+// Enable demo mode for testing without wallet connection
+const isDemoMode = true;
 
 export function useInsuranceData(isDemoMode = false, effectiveAccount?: string) {
   const { isConnected, account } = useWalletConnection();
@@ -89,7 +28,7 @@ export function useInsuranceData(isDemoMode = false, effectiveAccount?: string) 
   const [loadingClaims, setLoadingClaims] = useState(false);
   const [loadingContributions, setLoadingContributions] = useState(false);
   
-  // Initialize demo data
+  // Initialize demo data (now empty)
   useEffect(() => {
     if (isDemoMode && !policies.length) {
       setPolicies(demoInsurancePolicies);
