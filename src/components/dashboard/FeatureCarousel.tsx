@@ -20,7 +20,6 @@ import { BuyCrypto } from "@/components/trading/BuyCrypto";
 import { Link, useNavigate } from "react-router-dom";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingDialog } from "@/components/lending/LendingDialog";
-import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 
 type FeatureItem = {
   id: string;
@@ -77,8 +76,7 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     { 
       id: "insurance", 
       title: "Insurance 🛡️", 
-      description: "Proteja seus ativos com seguro blockchain e opções de cobertura P2P",
-      customDialog: <InsuranceOptions />
+      description: "Proteja seus ativos com seguro blockchain e opções de cobertura P2P"
     }
   ];
   
@@ -93,15 +91,16 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     
     if (feature.redirectPath) {
       navigate(feature.redirectPath);
-    } else if (feature.customDialog) {
-      // For custom dialogs like LendingDialog
-      setSelectedFeature(feature);
-      setOpenDialog(true);
-      
-      // If it's the insurance feature and we have an onShowInsurance callback, call it
-      if (feature.id === "insurance" && onShowInsurance) {
+    } else if (feature.id === "insurance") {
+      // For insurance, use the parent callback instead of local dialog
+      if (onShowInsurance) {
+        console.log("Calling onShowInsurance from FeatureCarousel");
         onShowInsurance();
       }
+    } else if (feature.customDialog) {
+      // For other custom dialogs like LendingDialog
+      setSelectedFeature(feature);
+      setOpenDialog(true);
     } else {
       setSelectedFeature(feature);
       setOpenDialog(true);
@@ -154,6 +153,7 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
         <ChevronRight className="h-4 w-4 ml-1" />
       </div>
       
+      {/* Only render dialog for non-insurance features */}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         {selectedFeature?.customDialog ? (
           // Render the custom dialog component directly

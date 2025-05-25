@@ -38,12 +38,12 @@ const Index = () => {
   }, [location]);
 
   const handleShowInsurance = () => {
-    console.log("Opening insurance dialog");
+    console.log("Opening insurance dialog from Index");
     setShowInsuranceDialog(true);
   };
 
   const handleCloseInsurance = () => {
-    console.log("Closing insurance dialog");
+    console.log("Closing insurance dialog from Index");
     setShowInsuranceDialog(false);
   };
 
@@ -65,10 +65,12 @@ const Index = () => {
         </div>
       </main>
 
-      {/* Single Dialog instance with proper state management */}
-      <Dialog open={showInsuranceDialog} onOpenChange={handleCloseInsurance}>
-        <InsuranceOptions onClose={handleCloseInsurance} />
-      </Dialog>
+      {/* Single Dialog instance for insurance options */}
+      {showInsuranceDialog && (
+        <Dialog open={showInsuranceDialog} onOpenChange={handleCloseInsurance}>
+          <InsuranceOptions onClose={handleCloseInsurance} />
+        </Dialog>
+      )}
 
       <AIChat />
     </div>
