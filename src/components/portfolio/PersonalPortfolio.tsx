@@ -7,6 +7,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
+import { InsuredAssets } from "./InsuredAssets";
 import { toast } from "sonner";
 
 const DUST_THRESHOLD = 0.00001;
@@ -122,8 +123,19 @@ export const PersonalPortfolio: React.FC = () => {
       }
     };
     
+    // Listen for insurance updates as well
+    const handleInsuranceUpdated = () => {
+      console.log("Insurance update received in PersonalPortfolio");
+      setRefreshTrigger(prev => prev + 1);
+      setForceRender(prev => prev + 1);
+    };
+    
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
-    return () => window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+    window.addEventListener('insurance-updated', handleInsuranceUpdated);
+    return () => {
+      window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+      window.removeEventListener('insurance-updated', handleInsuranceUpdated);
+    };
   }, [assets, refreshPrices, setAssets]);
 
   // User impact data loading
@@ -202,6 +214,7 @@ export const PersonalPortfolio: React.FC = () => {
       </CardHeader>
       <CardContent>
         <AssetList assets={positiveBalanceAssets} prices={prices} />
+        <InsuredAssets />
       </CardContent>
     </Card>
   );

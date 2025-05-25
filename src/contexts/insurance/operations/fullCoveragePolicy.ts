@@ -62,6 +62,17 @@ export const createFullCoveragePolicy = async ({
     
     setPolicies([...policies, newPolicy]);
     
+    // Dispatch insurance update event for portfolio refresh
+    const insuranceEvent = new CustomEvent('insurance-updated', {
+      detail: { 
+        type: 'policy-created', 
+        policyId: newPolicy.id,
+        coverageAmount: newPolicy.coverageAmount,
+        timestamp: Date.now() 
+      }
+    });
+    window.dispatchEvent(insuranceEvent);
+    
     toast({
       title: "Full Coverage Pack ativado",
       description: `Seu pacote de cobertura total de $${coverageAmount.toFixed(2)} foi ativado.`,
