@@ -5,6 +5,7 @@ export interface ActionExecutionResult {
   success: boolean;
   message: string;
   errorMessage?: string;
+  data?: any; // Add optional data property for additional result information
 }
 
 export interface ActionExecutionContext {
