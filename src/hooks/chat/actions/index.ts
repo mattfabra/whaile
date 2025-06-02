@@ -5,6 +5,10 @@ import { executeWithdrawStakeAction } from "./withdraw-stake";
 import { executeLendAction, executeWithdrawLendingAction } from "./lending";
 import { executeBorrowAction, executeRepayBorrowingAction } from "./borrowing";
 import { executeTransferAction } from "./transfer";
+import { executeInsuranceAction } from "./insurance";
+import { executeCommunityAction } from "./community";
+import { executeAlertAction } from "./alerts";
+import { executePortfolioAction } from "./portfolio";
 import { WalletContextType } from "@/types/wallet";
 
 export async function executeAction(
@@ -55,6 +59,27 @@ export async function executeAction(
 
       case "TRANSFER":
         return executeTransferAction(params, executionContext, walletContext.assets);
+
+      case "ACTIVATE_INSURANCE":
+        return executeInsuranceAction(params, executionContext);
+
+      case "POST_COMMUNITY":
+        return executeCommunityAction({ action: "post", ...params }, executionContext);
+
+      case "LIKE_POST":
+        return executeCommunityAction({ action: "like", ...params }, executionContext);
+
+      case "COMMENT_POST":
+        return executeCommunityAction({ action: "comment", ...params }, executionContext);
+
+      case "CREATE_ALERT":
+        return executeAlertAction(params, executionContext);
+
+      case "SHOW_PORTFOLIO":
+        return executePortfolioAction(params, executionContext, walletContext.assets);
+
+      case "PORTFOLIO_REPORT":
+        return executePortfolioAction(params, executionContext, walletContext.assets);
 
       default:
         return {

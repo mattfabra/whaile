@@ -1,4 +1,3 @@
-
 import { ChatMessage } from "./types";
 import { HF_API_KEY, HF_MODEL_ID, HF_SYSTEM_PROMPT } from "./huggingface-config";
 
@@ -45,11 +44,6 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     const isConfirmationResponse = /Confirma esta ação\?/.test(lastAssistantMessage);
     const isUserConfirming = /\b(sim|confirmo|confirmar|confirma|pode|confirmado|claro|ok|yes)\b/i.test(lastUserMessage);
     
-    // Log para debug
-    console.log("isConfirmationResponse:", isConfirmationResponse);
-    console.log("isUserConfirming:", isUserConfirming);
-    console.log("actionMatch:", actionMatch);
-    
     // Se o usuário está confirmando e a mensagem anterior pedia confirmação, retornar ação com parâmetros
     if (isConfirmationResponse && isUserConfirming && actionMatch) {
       console.log("User confirmed action, returning action tag:", actionMatch[0]);
@@ -63,51 +57,90 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     
     // Detect command type and generate appropriate response
     if (isGreeting(lastUserMessage)) {
-      return "Olá! Sou o Alfred, seu assistente na plataforma. Como posso ajudar hoje?";
+      return "Olá! Sou o Alfred, seu concierge pessoal na WhAiLe. Posso executar operações, criar alertas, gerar relatórios, ativar seguros e muito mais. Como posso ajudar hoje?";
     }
     
-    // Check for staking info request
-    if (/quais?\s+(?:s[ãa]o)?\s*(?:as)?\s*op[çc][õo]es\s+(?:de|para)\s+staking/i.test(lastUserMessage)) {
-      return "Atualmente oferecemos staking para os seguintes tokens:\n\n- Ethereum (ETH): APY de 5.2%\n- Solana (SOL): APY de 7.1%\n- Avalanche (AVAX): APY de 8.4%\n- Polkadot (DOT): APY de 9.3%\n- Cardano (ADA): APY de 5.8%\n\nDeseja fazer staking de algum desses tokens agora?";
+    // Portfolio reports
+    if (/(?:resumo|relatório|relatorio|análise|analise).*(?:portfólio|portfolio|carteira)/i.test(lastUserMessage)) {
+      const periodMatch = lastUserMessage.match(/(diário|diario|semanal|mensal|daily|weekly|monthly)/i);
+      const period = periodMatch ? getPeriodFromText(periodMatch[1]) : 'current';
+      
+      return `Vou gerar um relatório ${period === 'current' ? 'atual' : period} do seu portfólio. Confirma esta ação?\n\n[ACTION:PORTFOLIO_REPORT] period=${period}`;
     }
     
-    // Check for lending info request
-    if (/quais?\s+(?:s[ãa]o)?\s*(?:as)?\s*op[çc][õo]es\s+(?:de|para)\s+empr[ée]stimo|lending/i.test(lastUserMessage)) {
-      return "Oferecemos empréstimos nos seguintes tokens:\n\n- USDT: Taxa de 3.5% a.a.\n- USDC: Taxa de 3.7% a.a.\n- DAI: Taxa de 4.1% a.a.\n- ETH: Taxa de 1.8% a.a.\n- BTC: Taxa de 1.5% a.a.\n\nDeseja emprestar ou tomar emprestado algum desses tokens agora?";
+    // Price alerts and conditional orders
+    if (/(?:avise|alerte|notifique|crie alerta).*(?:quando|se).*(?:bitcoin|btc|ethereum|eth)/i.test(lastUserMessage)) {
+      const cryptoMatch = lastUserMessage.match(/(bitcoin|btc|ethereum|eth|sol|solana|ada|cardano)/i);
+      const priceMatch = lastUserMessage.match(/(?:cair|subir|chegar).*?(?:para|a)\s*r?\$?\s*([0-9,.]+)/i);
+      const actionMatch = lastUserMessage.match(/(comprar|compre|vender|venda)/i);
+      const amountMatch = lastUserMessage.match(/(?:com|usar|investir)\s*r?\$?\s*([0-9,.]+)/i);
+      
+      if (cryptoMatch && priceMatch) {
+        const symbol = getTokenSymbol(cryptoMatch[1]);
+        const targetPrice = priceMatch[1].replace(/[,.]/g, '');
+        const action = actionMatch ? (actionMatch[1].includes('compr') ? 'buy' : 'sell') : 'buy';
+        const amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : '';
+        
+        let alertMessage = `Vou criar um alerta para ${action === 'buy' ? 'comprar' : 'vender'} ${symbol} quando o preço ${action === 'buy' ? 'cair para' : 'subir para'} R$ ${targetPrice}`;
+        if (amount) alertMessage += ` usando R$ ${amount}`;
+        alertMessage += `. Confirma esta ação?\n\n[ACTION:CREATE_ALERT] symbol=${symbol} targetPrice=${targetPrice} action=${action}`;
+        if (amount) alertMessage += ` amount=${amount}`;
+        
+        return alertMessage;
+      }
     }
     
-    // Check for insurance info request
-    if (/quais?\s+(?:s[ãa]o)?\s*(?:as)?\s*op[çc][õo]es\s+(?:de|para)\s+seguro|insurance/i.test(lastUserMessage)) {
-      return "Oferecemos os seguintes tipos de seguro P2P:\n\n- Seguro Viagem: Proteção para despesas médicas e imprevistos durante viagens\n- Seguro Voo: Compensação por atrasos e cancelamentos de voo\n- Seguro Saúde: Cobertura para despesas médicas emergenciais\n- Seguro Cripto: Proteção contra hacks e vulnerabilidades em Smart Contracts\n\nDeseja ativar algum desses seguros agora?";
+    // Insurance activation
+    if (/(?:ativ[ae]|contrat[ae]|habilit[ae]|adquir[ae]).*seguro/i.test(lastUserMessage)) {
+      if (/voo|aéreo|aereo|flight/i.test(lastUserMessage)) {
+        return "Vou ativar seu seguro contra cancelamento de voos. Confirma esta ação?\n\n[ACTION:ACTIVATE_INSURANCE] type=flight";
+      } else if (/viagem|travel/i.test(lastUserMessage)) {
+        return "Vou ativar seu seguro de viagem. Confirma esta ação?\n\n[ACTION:ACTIVATE_INSURANCE] type=travel";
+      } else if (/saúde|saude|health/i.test(lastUserMessage)) {
+        return "Vou ativar seu seguro de saúde. Confirma esta ação?\n\n[ACTION:ACTIVATE_INSURANCE] type=health";
+      } else if (/cripto|crypto|blockchain/i.test(lastUserMessage)) {
+        return "Vou ativar seu seguro cripto contra hacks e vulnerabilidades. Confirma esta ação?\n\n[ACTION:ACTIVATE_INSURANCE] type=crypto";
+      } else {
+        return "Qual tipo de seguro você gostaria de ativar?\n\n1. 🛩️ Seguro Voo (cancelamentos e atrasos)\n2. 🧳 Seguro Viagem (bagagem e emergências)\n3. 🏥 Seguro Saúde (despesas médicas)\n4. 🔒 Seguro Cripto (hacks e smart contracts)";
+      }
+    }
+    
+    // Community actions
+    if (/(?:poste|publique|compartilhe|post[ae]).*(?:comunidade|community|feed)/i.test(lastUserMessage)) {
+      const contentMatch = lastUserMessage.match(/(?:"|'|`)(.+?)(?:"|'|`)|(?:que|:)\s*(.+?)(?:\.|$)/);
+      if (contentMatch) {
+        const content = contentMatch[1] || contentMatch[2];
+        return `Vou postar na comunidade: "${content}". Confirma esta ação?\n\n[ACTION:POST_COMMUNITY] content=${encodeURIComponent(content)}`;
+      } else {
+        return "O que você gostaria de compartilhar na comunidade?";
+      }
     }
     
     // Buy command patterns - improved to catch more crypto names
-    const buyPattern = /compr[ae][r]?.*?(?:([0-9]+(?:\.[0-9]+)?)\s*(usdt|usd)?.*\s*(?:de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple)|(?:de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple).*?([0-9]+(?:\.[0-9]+)?)\s*(usdt|usd)?)/i;
+    const buyPattern = /compr[ae][r]?.*?(?:([0-9,.]+)\s*(?:reais?|r\$|usd[t]?)?.*\s*(?:de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple)|(?:de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple).*?([0-9,.]+)\s*(?:reais?|r\$|usd[t]?)?)/i;
     
     const buyMatch = lastUserMessage.match(buyPattern);
     if (buyMatch) {
-      // Extract amount and symbol regardless of order in the sentence
-      const amount = buyMatch[1] || buyMatch[5] || "100";
-      const symbol = getTokenSymbol(buyMatch[3] || buyMatch[4]);
+      const amount = (buyMatch[1] || buyMatch[4] || "1000").replace(/[,.]/g, '');
+      const symbol = getTokenSymbol(buyMatch[2] || buyMatch[3]);
       
-      return `Você quer comprar ${symbol} usando ${amount} USDT. Confirma esta ação?\n\n[ACTION:BUY] symbol=${symbol} amount=${amount} price=auto usingSymbol=USDT usingAmount=${amount}`;
+      return `Vou comprar ${symbol} usando R$ ${amount}. Confirma esta ação?\n\n[ACTION:BUY] symbol=${symbol} usingAmount=${amount}`;
     }
     
-    // Sell command patterns - improved to catch more crypto names
+    // Sell command patterns
     const sellPattern = /vend[ae][r]?|liquid[ae][r]?|(me\s*desfazer|desfaça).*\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple|posição|posicao)/i;
     
     if (sellPattern.test(lastUserMessage)) {
       const matches = lastUserMessage.match(/(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple)/i);
       if (matches) {
         const symbol = getTokenSymbol(matches[1]);
-        // If amount is specified, extract it
-        const amountMatch = lastUserMessage.match(/([0-9]+(?:\.[0-9]+)?)/);
-        const amount = amountMatch ? amountMatch[1] : "todo";
+        const amountMatch = lastUserMessage.match(/([0-9,.]+)/);
+        const amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : "all";
         
-        if (amount === "todo") {
-          return `Você quer vender toda sua posição de ${symbol}. Confirma esta ação?\n\n[ACTION:SELL] symbol=${symbol} amount=all`;
+        if (amount === "all") {
+          return `Vou vender toda sua posição de ${symbol}. Confirma esta ação?\n\n[ACTION:SELL] symbol=${symbol} amount=all`;
         } else {
-          return `Você quer vender ${amount} ${symbol}. Confirma esta ação?\n\n[ACTION:SELL] symbol=${symbol} amount=${amount}`;
+          return `Vou vender ${amount} ${symbol}. Confirma esta ação?\n\n[ACTION:SELL] symbol=${symbol} amount=${amount}`;
         }
       }
     }
@@ -137,11 +170,11 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     
     // Staking command patterns
     if (/stak[e]?|staking|rendimento|aplicar|coloca[r]?.*\s*(em|na).*\s*(staking|rendimento|aplicação)/i.test(lastUserMessage)) {
-      const matches = lastUserMessage.match(/([0-9]+(?:\.[0-9]+)?)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple)/i);
+      const matches = lastUserMessage.match(/([0-9,.]+)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple)/i);
       if (matches) {
-        const amount = matches[1];
+        const amount = matches[1].replace(/[,.]/g, '');
         const symbol = getTokenSymbol(matches[2]);
-        return `Você quer fazer staking de ${amount} ${symbol}. Confirma esta ação?\n\n[ACTION:STAKE] symbol=${symbol} amount=${amount}`;
+        return `Vou fazer staking de ${amount} ${symbol}. Confirma esta ação?\n\n[ACTION:STAKE] symbol=${symbol} amount=${amount}`;
       } else {
         // If no specific details were provided
         return "Qual moeda e quanto você gostaria de colocar em staking?";
@@ -163,7 +196,7 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     
     // Portfolio balance command pattern
     if (/(?:mostr[ae]|exib[ae]|qual|como está|veja).*\s*(?:meu|o meu|o|a minha)\s*(?:portfolio|portfólio|carteira|saldo|posição|posicao|balance)/i.test(lastUserMessage)) {
-      return "Vou consultar suas informações de portfólio. Um momento...\n\n[ACTION:SHOW_PORTFOLIO]";
+      return "Vou mostrar seu portfólio atual. Um momento...\n\n[ACTION:SHOW_PORTFOLIO]";
     }
     
     // Asset balance check pattern
@@ -322,7 +355,7 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     }
     
     // Friendly fallback for unrecognized commands
-    return "Ainda estou aprendendo sobre isso. Você pode me explicar melhor o que gostaria de fazer? Posso ajudar com compra, venda, troca, staking, empréstimos e muito mais.";
+    return "Como seu concierge, posso ajudar com:\n\n💰 Operações: comprar, vender, staking, empréstimos\n🛡️ Seguros: ativar proteção P2P\n📊 Relatórios: resumos do portfólio\n🔔 Alertas: notificações de preço\n👥 Comunidade: posts e interações\n\nO que gostaria de fazer?";
     
   } catch (error) {
     console.error("Error in Hugging Face service:", error);
@@ -330,86 +363,59 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
   }
 }
 
-// Function to determine if the message is an educational question
+// Helper functions
 function isEducationalQuestion(message: string): boolean {
   const questionPatterns = [
     /o que é|como funciona|que tipo|qual o risco|explique|me explique|qual a diferença|pra que serve|para que serve/i,
     /staking|stake|lending|empréstimo|seguro|comunidade|portfólio|carteira|token|moeda|crypto|cripto|blockchain|defi/i
   ];
   
-  // Message must contain a question-type phrase AND a crypto-related term
   return questionPatterns[0].test(message) && questionPatterns[1].test(message);
 }
 
-// Function to handle educational questions
 function handleEducationalQuestion(message: string): string {
-  // Staking related questions
   if (/o que é|como funciona|explique|me explique/.test(message) && /staking|stake/.test(message)) {
     return "Staking é quando você bloqueia seus tokens por um período e recebe recompensas por isso. É como um depósito a prazo do mundo cripto. Deseja fazer staking agora?";
   }
   
-  // Lending/borrowing related questions
   if (/o que é|como funciona|explique|me explique/.test(message) && /lending|emprestar|empréstimo/.test(message)) {
-    return "Lending (empréstimo) permite emprestar seus tokens e receber juros, ou tomar empréstimos usando seus tokens como garantia. Deseja emprestar ou tomar emprestado agora?";
+    return "Lending permite emprestar seus tokens e receber juros, ou tomar empréstimos usando seus tokens como garantia. Deseja emprestar ou tomar emprestado agora?";
   }
   
-  // Insurance related questions
   if (/como funciona|qual o risco|explique|me explique/.test(message) && /seguro/.test(message)) {
     return "Os seguros P2P protegem contra riscos específicos como cancelamento de voo ou perda de bagagem, usando smart contracts para automatizar o processo. Deseja ativar um seguro agora?";
   }
   
-  // Community related questions
-  if (/como funciona|explique|me explique/.test(message) && /comunidade|social|post/.test(message)) {
-    return "A aba comunidade é um espaço social onde você pode compartilhar insights, seguir outros usuários e ganhar pontos por participação. Deseja acessar a comunidade agora?";
-  }
-  
-  // Portfolio related questions
-  if (/como funciona|explique|me explique/.test(message) && /portfólio|carteira|saldo/.test(message)) {
-    return "Seu portfólio mostra todos os seus ativos, distribuição, rendimentos de staking e empréstimos em tempo real. Deseja visualizar seu portfólio agora?";
-  }
-  
-  // Blockchain/crypto basics
-  if (/o que é|como funciona|explique|me explique/.test(message) && /blockchain|cripto|crypto|token|moeda|bitcoin|ethereum/.test(message)) {
-    return "Blockchain é uma tecnologia de registro distribuído que permite transações seguras e transparentes sem intermediários. Criptomoedas são ativos digitais que funcionam nessas redes. Deseja comprar alguma criptomoeda agora?";
-  }
-  
-  // DeFi related questions
-  if (/o que é|como funciona|explique|me explique/.test(message) && /defi|finanças descentralizadas|yield|apy/.test(message)) {
-    return "DeFi (Finanças Descentralizadas) são serviços financeiros que funcionam em blockchain sem intermediários, permitindo empréstimos, staking e trocas de forma transparente. Deseja explorar opções de DeFi agora?";
-  }
-  
-  // Fallback for other educational questions
   return "Essa é uma excelente pergunta sobre o mundo cripto. Posso ajudar com informações específicas ou executar operações na plataforma. Deseja fazer alguma operação relacionada a isso agora?";
 }
 
-// Helper functions
 function isGreeting(message: string): boolean {
   return /^(olá|oi|bom dia|boa tarde|boa noite|hey|hello)/i.test(message);
 }
 
 function getTokenSymbol(token: string): string {
   const symbols: Record<string, string> = {
-    'btc': 'BTC',
-    'bitcoin': 'BTC',
-    'eth': 'ETH',
-    'ethereum': 'ETH',
-    'sol': 'SOL',
-    'solana': 'SOL',
-    'avax': 'AVAX',
-    'avalanche': 'AVAX',
-    'ada': 'ADA',
-    'cardano': 'ADA',
-    'matic': 'MATIC',
-    'polygon': 'MATIC',
-    'usdt': 'USDT',
-    'dai': 'DAI',
-    'dot': 'DOT',
-    'polkadot': 'DOT',
-    'link': 'LINK',
-    'chainlink': 'LINK',
-    'xrp': 'XRP',
-    'ripple': 'XRP'
+    'btc': 'BTC', 'bitcoin': 'BTC',
+    'eth': 'ETH', 'ethereum': 'ETH',
+    'sol': 'SOL', 'solana': 'SOL',
+    'avax': 'AVAX', 'avalanche': 'AVAX',
+    'ada': 'ADA', 'cardano': 'ADA',
+    'matic': 'MATIC', 'polygon': 'MATIC',
+    'usdt': 'USDT', 'dai': 'DAI',
+    'dot': 'DOT', 'polkadot': 'DOT',
+    'link': 'LINK', 'chainlink': 'LINK',
+    'xrp': 'XRP', 'ripple': 'XRP'
   };
   
   return symbols[token.toLowerCase()] || token.toUpperCase();
+}
+
+function getPeriodFromText(period: string): string {
+  const periods: Record<string, string> = {
+    'diário': 'daily', 'diario': 'daily', 'daily': 'daily',
+    'semanal': 'weekly', 'weekly': 'weekly',
+    'mensal': 'monthly', 'monthly': 'monthly'
+  };
+  
+  return periods[period.toLowerCase()] || 'current';
 }
