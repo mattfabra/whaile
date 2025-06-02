@@ -1,4 +1,3 @@
-
 import { ChatMessage } from "./types";
 import { HF_API_KEY, HF_MODEL_ID, HF_SYSTEM_PROMPT } from "./huggingface-config";
 
@@ -61,6 +60,12 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       return "Eae, tudo bem? 😊 Sou o Alfred, seu parceiro de cripto aqui na WhAiLe! Posso te ajudar com trades, staking, seguros, relatórios e muito mais. O que vamos fazer hoje?";
     }
     
+    // Sistema inteligente de detecção de comandos de compra
+    const buyCommandResult = detectBuyCommand(lastUserMessage);
+    if (buyCommandResult) {
+      return buyCommandResult;
+    }
+    
     // Relatórios de portfólio
     if (/(?:resumo|relatório|relatorio|análise|analise|mostra|me mostra).*(?:portfólio|portfolio|carteira)/i.test(lastUserMessage)) {
       const periodMatch = lastUserMessage.match(/(diário|diario|semanal|mensal|daily|weekly|monthly)/i);
@@ -115,17 +120,6 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       } else {
         return "Show! O que você quer compartilhar com a galera da comunidade?";
       }
-    }
-    
-    // Comandos de compra - melhorados para pegar mais nomes de crypto
-    const buyPattern = /compr[ae][r]?.*?(?:([0-9,.]+)\s*(?:reais?|r\$|usd[t]?)?.*\s*(?:de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple)|(?:de|em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple).*?([0-9,.]+)\s*(?:reais?|r\$|usd[t]?)?)/i;
-    
-    const buyMatch = lastUserMessage.match(buyPattern);
-    if (buyMatch) {
-      const amount = (buyMatch[1] || buyMatch[4] || "1000").replace(/[,.]/g, '');
-      const symbol = getTokenSymbol(buyMatch[2] || buyMatch[3]);
-      
-      return `Opa! Vou comprar ${symbol} usando R$ ${amount} pra você. Bora fazer essa compra? 🚀\n\n[ACTION:BUY] symbol=${symbol} usingAmount=${amount}`;
     }
     
     // Comandos de venda
@@ -296,6 +290,139 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
   }
 }
 
+// Sistema inteligente de detecção de comandos de compra
+function detectBuyCommand(message: string): string | null {
+  // Detectar se é comando de compra
+  const isBuyCommand = /compr[ae][r]?|adquir[ae][r]?|invest[ae][r]?|peg[ae][r]?|coloc[ae][r]?.*dinheiro|aplic[ae][r]?.*em/i.test(message);
+  
+  if (!isBuyCommand) return null;
+  
+  // Extrair informações do comando
+  const cryptoInfo = extractCryptoFromMessage(message);
+  const amountInfo = extractAmountFromMessage(message);
+  const sourceInfo = extractSourceFromMessage(message);
+  
+  console.log("Detectou comando de compra:", { cryptoInfo, amountInfo, sourceInfo });
+  
+  // Se não identificou qual crypto comprar
+  if (!cryptoInfo.symbol) {
+    return "Eae! Vi que você quer fazer uma compra. Qual criptomoeda você quer comprar? Bitcoin, Ethereum, Solana... me fala aí! 😊";
+  }
+  
+  // Se não especificou quanto nem origem
+  if (!amountInfo.hasAmount && !sourceInfo.hasSource) {
+    return `Show! Você quer comprar ${cryptoInfo.symbol}. Agora me fala: quanto você quer investir? Pode ser um valor em reais ou usar seu saldo de alguma moeda como USDT, DAI...`;
+  }
+  
+  // Se especificou "todo saldo" mas não disse de qual moeda
+  if (amountInfo.isFullBalance && !sourceInfo.sourceCrypto) {
+    return `Tranquilo! Quer usar todo seu saldo pra comprar ${cryptoInfo.symbol}. De qual moeda? USDT, DAI, ou alguma outra que você tem?`;
+  }
+  
+  // Se especificou quantidade específica mas não disse com que pagar
+  if (amountInfo.specificAmount && !sourceInfo.hasSource) {
+    return `Beleza! Você quer ${amountInfo.specificAmount} ${cryptoInfo.symbol}. Com qual moeda você quer pagar? USDT, reais, ou outra?`;
+  }
+  
+  // Se especificou valor em reais
+  if (amountInfo.reaisAmount) {
+    return `Massa! Vou comprar ${cryptoInfo.symbol} usando R$ ${amountInfo.reaisAmount}. Bora fazer? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingAmount=${amountInfo.reaisAmount}`;
+  }
+  
+  // Se quer usar todo saldo de uma crypto específica
+  if (amountInfo.isFullBalance && sourceInfo.sourceCrypto) {
+    return `Show! Vou usar todo seu saldo de ${sourceInfo.sourceCrypto} pra comprar ${cryptoInfo.symbol}. Bora fazer essa compra? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingCrypto=${sourceInfo.sourceCrypto} useFullBalance=true`;
+  }
+  
+  // Se especificou quantidade específica de uma crypto para usar
+  if (sourceInfo.sourceCrypto && sourceInfo.sourceAmount) {
+    return `Tranquilo! Vou usar ${sourceInfo.sourceAmount} ${sourceInfo.sourceCrypto} pra comprar ${cryptoInfo.symbol}. Bora? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingCrypto=${sourceInfo.sourceCrypto} usingAmount=${sourceInfo.sourceAmount}`;
+  }
+  
+  // Se especificou quantidade específica do ativo alvo
+  if (amountInfo.specificAmount) {
+    return `Legal! Você quer ${amountInfo.specificAmount} ${cryptoInfo.symbol}. Com qual moeda você quer pagar? USDT, reais...?`;
+  }
+  
+  return null;
+}
+
+// Extração de informações sobre crypto alvo
+function extractCryptoFromMessage(message: string): { symbol: string | null, name: string | null } {
+  const cryptoPattern = /(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i;
+  const match = message.match(cryptoPattern);
+  
+  if (match) {
+    const symbol = getTokenSymbol(match[1]);
+    return { symbol, name: match[1] };
+  }
+  
+  return { symbol: null, name: null };
+}
+
+// Extração de informações sobre quantidade
+function extractAmountFromMessage(message: string): {
+  hasAmount: boolean;
+  isFullBalance: boolean;
+  specificAmount: string | null;
+  reaisAmount: string | null;
+} {
+  // Detectar "todo saldo", "tudo", "usar tudo"
+  const fullBalancePattern = /(?:todo|toda|tudo).*(?:saldo|que tenho)|usar.*(?:todo|tudo)|(?:todo|tudo).*(?:meu|minha)/i;
+  const isFullBalance = fullBalancePattern.test(message);
+  
+  // Detectar valores em reais
+  const reaisPattern = /(?:r\$|reais?)\s*([0-9,.]+)|([0-9,.]+)\s*(?:r\$|reais?)/i;
+  const reaisMatch = message.match(reaisPattern);
+  const reaisAmount = reaisMatch ? (reaisMatch[1] || reaisMatch[2]).replace(/[,.]/g, '') : null;
+  
+  // Detectar quantidade específica
+  const specificPattern = /([0-9]+(?:\.[0-9]+)?)\s*(?:de\s*)?(?:bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada)/i;
+  const specificMatch = message.match(specificPattern);
+  const specificAmount = specificMatch ? specificMatch[1] : null;
+  
+  const hasAmount = isFullBalance || !!reaisAmount || !!specificAmount;
+  
+  return {
+    hasAmount,
+    isFullBalance,
+    specificAmount,
+    reaisAmount
+  };
+}
+
+// Extração de informações sobre moeda de origem
+function extractSourceFromMessage(message: string): {
+  hasSource: boolean;
+  sourceCrypto: string | null;
+  sourceAmount: string | null;
+} {
+  // Detectar "usando", "com", "de", "saldo de"
+  const sourcePattern = /(?:usando|com|usar|saldo de|meu)\s+(?:([0-9,.]+)\s+)?(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i;
+  const sourceMatch = message.match(sourcePattern);
+  
+  if (sourceMatch) {
+    const sourceAmount = sourceMatch[1] ? sourceMatch[1].replace(/[,.]/g, '') : null;
+    const sourceCrypto = getTokenSymbol(sourceMatch[2]);
+    
+    return {
+      hasSource: true,
+      sourceCrypto,
+      sourceAmount
+    };
+  }
+  
+  // Detectar apenas menção a valor em reais
+  const reaisPattern = /reais?|r\$/i;
+  const hasReais = reaisPattern.test(message);
+  
+  return {
+    hasSource: hasReais,
+    sourceCrypto: hasReais ? "BRL" : null,
+    sourceAmount: null
+  };
+}
+
 // Funções auxiliares
 function isEducationalQuestion(message: string): boolean {
   const questionPatterns = [
@@ -337,7 +464,8 @@ function getTokenSymbol(token: string): string {
     'usdt': 'USDT', 'dai': 'DAI',
     'dot': 'DOT', 'polkadot': 'DOT',
     'link': 'LINK', 'chainlink': 'LINK',
-    'xrp': 'XRP', 'ripple': 'XRP'
+    'xrp': 'XRP', 'ripple': 'XRP',
+    'usdc': 'USDC'
   };
   
   return symbols[token.toLowerCase()] || token.toUpperCase();
