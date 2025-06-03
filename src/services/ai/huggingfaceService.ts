@@ -60,6 +60,12 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       return "Eae, tudo bem? 😊 Sou o Alfred, seu parceiro de cripto aqui na WhAiLe! Posso te ajudar com trades, staking, seguros, relatórios e muito mais. O que vamos fazer hoje?";
     }
     
+    // Detectar comandos de origem de fundos (novo)
+    const sourceOnlyCommand = detectSourceOnlyCommand(lastUserMessage);
+    if (sourceOnlyCommand) {
+      return sourceOnlyCommand;
+    }
+    
     // Sistema inteligente de detecção de comandos de compra
     const buyCommandResult = detectBuyCommand(lastUserMessage);
     if (buyCommandResult) {
@@ -288,6 +294,56 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     console.error("Erro no serviço Hugging Face:", error);
     throw error;
   }
+}
+
+// Nova função para detectar comandos onde usuário especifica apenas origem dos fundos
+function detectSourceOnlyCommand(message: string): string | null {
+  // Detectar comandos que especificam origem mas não destino
+  const sourceOnlyPatterns = [
+    /(?:use|usar|utiliz[ae])\s+(?:todo|toda|tudo).*(?:meu|minha)\s+saldo\s+(?:de|do|da)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i,
+    /(?:use|usar|utiliz[ae])\s+(?:meu|minha)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i,
+    /(?:investe?|invest[ae])\s+(?:meu|minha)\s+([0-9,.]+)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i,
+    /(?:gaste?|gastar)\s+(?:todo|toda|tudo).*(?:meu|minha)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i
+  ];
+  
+  for (const pattern of sourceOnlyPatterns) {
+    const match = message.match(pattern);
+    if (match) {
+      // Extrair a moeda de origem
+      let sourceCrypto = null;
+      let isFullBalance = false;
+      let sourceAmount = null;
+      
+      // Detectar se é todo o saldo
+      if (/(?:todo|toda|tudo)/i.test(message)) {
+        isFullBalance = true;
+      }
+      
+      // Extrair moeda de origem
+      const cryptoMatch = message.match(/(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i);
+      if (cryptoMatch) {
+        sourceCrypto = getTokenSymbol(cryptoMatch[1]);
+      }
+      
+      // Extrair quantidade específica se houver
+      const amountMatch = message.match(/([0-9,.]+)/);
+      if (amountMatch && !isFullBalance) {
+        sourceAmount = amountMatch[1].replace(/[,.]/g, '');
+      }
+      
+      if (sourceCrypto) {
+        if (isFullBalance) {
+          return `Beleza! Quer usar todo seu saldo de ${sourceCrypto} pra comprar qual crypto? Bitcoin, Ethereum, Solana... me fala aí! 😊`;
+        } else if (sourceAmount) {
+          return `Show! Quer investir ${sourceAmount} ${sourceCrypto}. Em qual crypto você quer aplicar essa grana? BTC, ETH, SOL...? 💰`;
+        } else {
+          return `Tranquilo! Quer usar seu ${sourceCrypto}. Qual crypto você quer comprar com ele? Me fala qual te interessa! 🚀`;
+        }
+      }
+    }
+  }
+  
+  return null;
 }
 
 // Sistema inteligente de detecção de comandos de compra
