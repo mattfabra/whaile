@@ -43,7 +43,7 @@ export function extractAmountFromMessage(message: string): AmountInfo {
   const reaisMatch = message.match(reaisPattern);
   const reaisAmount = reaisMatch ? (reaisMatch[1] || reaisMatch[2]).replace(/[,.]/g, '') : null;
   
-  // Detectar quantidade específica
+  // Detectar quantidade específica de crypto
   const specificPattern = /([0-9]+(?:\.[0-9]+)?)\s*(?:de\s*)?(?:bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada)/i;
   const specificMatch = message.match(specificPattern);
   const specificAmount = specificMatch ? specificMatch[1] : null;
@@ -60,7 +60,22 @@ export function extractAmountFromMessage(message: string): AmountInfo {
 
 // Extração de informações sobre moeda de origem
 export function extractSourceFromMessage(message: string): SourceInfo {
-  // Detectar "usando", "com", "de", "saldo de"
+  // Padrão melhorado para detectar valores específicos com crypto
+  const specificAmountPattern = /(?:usar?|use|utiliz[ae]|com|saldo\s+de|meu[s]?)\s+(?:meu[s]?\s+)?([0-9,.]+)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i;
+  const specificMatch = message.match(specificAmountPattern);
+  
+  if (specificMatch) {
+    const sourceAmount = specificMatch[1].replace(/[,.]/g, '');
+    const sourceCrypto = getTokenSymbol(specificMatch[2]);
+    
+    return {
+      hasSource: true,
+      sourceCrypto,
+      sourceAmount
+    };
+  }
+  
+  // Detectar "usando", "com", "de", "saldo de" (padrão original)
   const sourcePattern = /(?:usando|com|usar|saldo de|meu)\s+(?:([0-9,.]+)\s+)?(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i;
   const sourceMatch = message.match(sourcePattern);
   
