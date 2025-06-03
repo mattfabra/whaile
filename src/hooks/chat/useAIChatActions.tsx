@@ -4,8 +4,12 @@ import { ActionParams, parseActionFromResponse, isActionComplete, getMissingPara
 import { useAIChatTransactions } from "./useAIChatTransactions";
 import { ChatMessage } from "@/services/ai/types";
 import { sendMessageToHuggingFace } from "@/services/ai/huggingfaceService";
+import { useAlfredWalletData } from "./useAlfredWalletData";
 
 export function useAIChatActions(setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>, setIsLoading?: React.Dispatch<React.SetStateAction<boolean>>) {
+  // Integração com dados da carteira
+  const { wallet } = useAlfredWalletData();
+  
   // Initial state for the pending action
   const [pendingAction, setPendingAction] = useState<ActionParams>({
     actionType: null,
@@ -60,55 +64,50 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
     });
     
     try {
-      // Process the message with the Hugging Face AI service
-      sendMessageToHuggingFace([...currentMessages, { role: "user", content: inputValue }])
-        .then((response) => {
-          // Check if the response contains an action tag
-          const actionMatch = parseActionFromResponse(response);
+      // Process the message with the enhanced Alfred Brain service
+      const response = await sendMessageToHuggingFace([...currentMessages, { role: "user", content: inputValue }], wallet);
+      
+      // Check if the response contains an action tag
+      const actionMatch = parseActionFromResponse(response);
+      
+      if (actionMatch && actionMatch.actionType) {
+        // Generate a unique action identifier to prevent duplicates
+        const actionId = `${actionMatch.actionType}-${Date.now()}`;
+        
+        // Only process if this is not a duplicate of the immediately preceding action
+        if (actionId !== lastActionRef.current) {
+          lastActionRef.current = actionId;
           
-          if (actionMatch && actionMatch.actionType) {
-            // Generate a unique action identifier to prevent duplicates
-            const actionId = `${actionMatch.actionType}-${Date.now()}`;
-            
-            // Only process if this is not a duplicate of the immediately preceding action
-            if (actionId !== lastActionRef.current) {
-              lastActionRef.current = actionId;
-              
-              // Strip the action tag from the visible response
-              const cleanResponse = response.replace(/\[ACTION:[^\]]+\].*$/, '').trim();
-              
-              // Only add the response without action tag to chat
-              setMessages(prevMsgs => [...prevMsgs, { 
-                role: "assistant", 
-                content: cleanResponse
-              }]);
-              
-              // Prepare for confirmation
-              handlePendingAction(actionMatch.actionType, actionMatch.params);
-            }
-          } else {
-            // Regular response without action - add to chat
-            setMessages(prevMsgs => [...prevMsgs, { 
-              role: "assistant", 
-              content: response 
-            }]);
-          }
+          // Strip the action tag from the visible response
+          const cleanResponse = response.replace(/\[ACTION:[^\]]+\].*$/, '').trim();
           
-          if (setIsLoading) setIsLoading(false);
-        })
-        .catch(error => {
-          console.error("Error getting AI response:", error);
+          // Only add the response without action tag to chat
           setMessages(prevMsgs => [...prevMsgs, { 
             role: "assistant", 
-            content: "Desculpe, tive um problema ao processar sua solicitação. Poderia tentar novamente?" 
+            content: cleanResponse
           }]);
-          if (setIsLoading) setIsLoading(false);
-        });
+          
+          // Prepare for confirmation
+          handlePendingAction(actionMatch.actionType, actionMatch.params);
+        }
+      } else {
+        // Regular response without action - add to chat
+        setMessages(prevMsgs => [...prevMsgs, { 
+          role: "assistant", 
+          content: response 
+        }]);
+      }
+      
+      if (setIsLoading) setIsLoading(false);
     } catch (error) {
-      console.error("Error in handleSendMessage:", error);
+      console.error("Error getting AI response:", error);
+      setMessages(prevMsgs => [...prevMsgs, { 
+        role: "assistant", 
+        content: "Desculpe, tive um problema ao processar sua solicitação. Poderia tentar novamente?" 
+      }]);
       if (setIsLoading) setIsLoading(false);
     }
-  }, [setMessages, setIsLoading, handlePendingAction]);
+  }, [setMessages, setIsLoading, handlePendingAction, wallet]);
   
   // Function to handle key press events
   const handleKeyPress = useCallback((e: React.KeyboardEvent<HTMLInputElement>, inputValue: string) => {
