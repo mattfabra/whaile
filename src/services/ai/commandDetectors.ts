@@ -19,7 +19,13 @@ export function detectSourceOnlyCommand(message: string): string | null {
       const sourceAmount = match[1].replace(/[,.]/g, '');
       const sourceCrypto = getTokenSymbol(match[2]);
       
-      return `Show! Quer investir ${sourceAmount} ${sourceCrypto}. Em qual crypto você quer aplicar essa grana? BTC, ETH, SOL...? 💰`;
+      const questions = [
+        `Show! Quer investir ${sourceAmount} ${sourceCrypto}. Em qual crypto você quer aplicar essa grana? 💰`,
+        `Massa! ${sourceAmount} ${sourceCrypto} pra investir. Qual moeda você quer comprar?`,
+        `Beleza! Vou usar ${sourceAmount} ${sourceCrypto}. Qual crypto você quer pegar?`
+      ];
+      
+      return questions[Math.floor(Math.random() * questions.length)];
     }
   }
   
@@ -50,9 +56,19 @@ export function detectSourceOnlyCommand(message: string): string | null {
       
       if (sourceCrypto) {
         if (isFullBalance) {
-          return `Beleza! Quer usar todo seu saldo de ${sourceCrypto} pra comprar qual crypto? Bitcoin, Ethereum, Solana... me fala aí! 😊`;
+          const questions = [
+            `Beleza! Quer usar todo seu saldo de ${sourceCrypto}. Qual crypto você quer comprar? 😊`,
+            `Show! Todo o ${sourceCrypto} pra investir. Em qual moeda você quer aplicar?`,
+            `Massa! Vou usar todo seu ${sourceCrypto}. Qual crypto te interessa?`
+          ];
+          return questions[Math.floor(Math.random() * questions.length)];
         } else {
-          return `Tranquilo! Quer usar seu ${sourceCrypto}. Qual crypto você quer comprar com ele? Me fala qual te interessa! 🚀`;
+          const questions = [
+            `Tranquilo! Quer usar seu ${sourceCrypto}. Qual crypto você quer comprar? 🚀`,
+            `Show! Vou usar seu ${sourceCrypto}. Qual moeda você quer pegar?`,
+            `Beleza! Com o ${sourceCrypto}. Qual crypto te interessa?`
+          ];
+          return questions[Math.floor(Math.random() * questions.length)];
         }
       }
     }
@@ -75,14 +91,38 @@ export function detectBuyCommand(message: string): string | null {
   
   console.log("Detectou comando de compra:", { cryptoInfo, amountInfo, sourceInfo });
   
-  // Se não identificou qual crypto comprar
-  if (!cryptoInfo.symbol) {
-    return "Eae! Vi que você quer fazer uma compra. Qual criptomoeda você quer comprar? Bitcoin, Ethereum, Solana... me fala aí! 😊";
+  // Se comando completo: tem crypto + valor/origem, gerar ação diretamente
+  if (cryptoInfo.symbol && (amountInfo.reaisAmount || (sourceInfo.sourceCrypto && sourceInfo.sourceAmount))) {
+    if (amountInfo.reaisAmount) {
+      return `Massa! Vou comprar ${cryptoInfo.symbol} usando R$ ${amountInfo.reaisAmount}. Bora fazer? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingAmount=${amountInfo.reaisAmount}`;
+    } else if (sourceInfo.sourceCrypto && sourceInfo.sourceAmount) {
+      return `Show! Vou usar ${sourceInfo.sourceAmount} ${sourceInfo.sourceCrypto} pra comprar ${cryptoInfo.symbol}. Confirma? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingCrypto=${sourceInfo.sourceCrypto} usingAmount=${sourceInfo.sourceAmount}`;
+    }
   }
   
-  // Se não especificou quanto nem origem
+  // Se comando completo: tem crypto + todo saldo de origem
+  if (cryptoInfo.symbol && amountInfo.isFullBalance && sourceInfo.sourceCrypto) {
+    return `Show! Vou usar todo seu saldo de ${sourceInfo.sourceCrypto} pra comprar ${cryptoInfo.symbol}. Bora fazer essa compra? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingCrypto=${sourceInfo.sourceCrypto} useFullBalance=true`;
+  }
+  
+  // Se não identificou qual crypto comprar
+  if (!cryptoInfo.symbol) {
+    const questions = [
+      "Show! Qual crypto você quer comprar? Bitcoin, Ethereum, Solana...?",
+      "Massa! Me fala qual moeda você quer pegar?",
+      "Beleza! Qual criptomoeda tá no seu radar hoje?"
+    ];
+    return questions[Math.floor(Math.random() * questions.length)];
+  }
+  
+  // Se especificou crypto mas não quanto nem origem
   if (!amountInfo.hasAmount && !sourceInfo.hasSource) {
-    return `Show! Você quer comprar ${cryptoInfo.symbol}. Agora me fala: quanto você quer investir? Pode ser um valor em reais ou usar seu saldo de alguma moeda como USDT, DAI...`;
+    const questions = [
+      `Show! Você quer comprar ${cryptoInfo.symbol}. Quanto você quer investir?`,
+      `Massa! ${cryptoInfo.symbol} é uma boa. Qual valor você quer colocar?`,
+      `Beleza! ${cryptoInfo.symbol}. Me fala quanto você quer investir?`
+    ];
+    return questions[Math.floor(Math.random() * questions.length)];
   }
   
   // Se especificou "todo saldo" mas não disse de qual moeda
@@ -93,26 +133,6 @@ export function detectBuyCommand(message: string): string | null {
   // Se especificou quantidade específica mas não disse com que pagar
   if (amountInfo.specificAmount && !sourceInfo.hasSource) {
     return `Beleza! Você quer ${amountInfo.specificAmount} ${cryptoInfo.symbol}. Com qual moeda você quer pagar? USDT, reais, ou outra?`;
-  }
-  
-  // Se especificou valor em reais
-  if (amountInfo.reaisAmount) {
-    return `Massa! Vou comprar ${cryptoInfo.symbol} usando R$ ${amountInfo.reaisAmount}. Bora fazer? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingAmount=${amountInfo.reaisAmount}`;
-  }
-  
-  // Se quer usar todo saldo de uma crypto específica
-  if (amountInfo.isFullBalance && sourceInfo.sourceCrypto) {
-    return `Show! Vou usar todo seu saldo de ${sourceInfo.sourceCrypto} pra comprar ${cryptoInfo.symbol}. Bora fazer essa compra? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingCrypto=${sourceInfo.sourceCrypto} useFullBalance=true`;
-  }
-  
-  // Se especificou quantidade específica de uma crypto para usar
-  if (sourceInfo.sourceCrypto && sourceInfo.sourceAmount) {
-    return `Tranquilo! Vou usar ${sourceInfo.sourceAmount} ${sourceInfo.sourceCrypto} pra comprar ${cryptoInfo.symbol}. Bora? 🚀\n\n[ACTION:BUY] symbol=${cryptoInfo.symbol} usingCrypto=${sourceInfo.sourceCrypto} usingAmount=${sourceInfo.sourceAmount}`;
-  }
-  
-  // Se especificou quantidade específica do ativo alvo
-  if (amountInfo.specificAmount) {
-    return `Legal! Você quer ${amountInfo.specificAmount} ${cryptoInfo.symbol}. Com qual moeda você quer pagar? USDT, reais...?`;
   }
   
   return null;
