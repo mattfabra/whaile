@@ -77,8 +77,48 @@ export function detectSourceOnlyCommand(message: string): string | null {
   return null;
 }
 
+// Detectar comandos completos com todas as informações
+export function detectCompleteBuyCommand(message: string): string | null {
+  // Padrões para comandos completos: usar X crypto para comprar Y crypto
+  const completePatterns = [
+    /(?:use|usar|utiliz[ae])\s+(?:os\s+)?(?:meus?\s+)?([0-9,.]+)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)\s+(?:para|pra)\s+compr[ae]r?\s+(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i,
+    /compr[ae]r?\s+(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)\s+(?:com|usando)\s+([0-9,.]+)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i,
+    /(?:invest[ae]r?|aplicar)\s+([0-9,.]+)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)\s+(?:em|para|pra)\s+(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i
+  ];
+
+  for (const pattern of completePatterns) {
+    const match = message.match(pattern);
+    if (match) {
+      let sourceAmount, sourceCrypto, targetCrypto;
+      
+      // Diferentes grupos baseados no padrão
+      if (pattern === completePatterns[0] || pattern === completePatterns[2]) {
+        // usar X crypto para comprar Y / investir X em Y
+        sourceAmount = match[1].replace(/[,.]/g, '');
+        sourceCrypto = getTokenSymbol(match[2]);
+        targetCrypto = getTokenSymbol(match[3]);
+      } else {
+        // comprar Y com X crypto
+        targetCrypto = getTokenSymbol(match[1]);
+        sourceAmount = match[2].replace(/[,.]/g, '');
+        sourceCrypto = getTokenSymbol(match[3]);
+      }
+      
+      return `Massa! Vou usar ${sourceAmount} ${sourceCrypto} pra comprar ${targetCrypto}. Bora fazer essa compra? 🚀\n\n[ACTION:BUY] symbol=${targetCrypto} usingCrypto=${sourceCrypto} usingAmount=${sourceAmount}`;
+    }
+  }
+  
+  return null;
+}
+
 // Sistema inteligente de detecção de comandos de compra
 export function detectBuyCommand(message: string): string | null {
+  // Primeiro, verificar se é um comando completo
+  const completeCommand = detectCompleteBuyCommand(message);
+  if (completeCommand) {
+    return completeCommand;
+  }
+  
   // Detectar se é comando de compra
   const isBuyCommand = /compr[ae][r]?|adquir[ae][r]?|invest[ae][r]?|peg[ae][r]?|coloc[ae][r]?.*dinheiro|aplic[ae][r]?.*em/i.test(message);
   

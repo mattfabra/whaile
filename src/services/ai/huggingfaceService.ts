@@ -1,7 +1,7 @@
 
 import { ChatMessage } from "./types";
 import { HF_API_KEY, HF_MODEL_ID, HF_SYSTEM_PROMPT } from "./huggingface-config";
-import { isGreeting, isEducationalQuestion } from "./utils";
+import { isGreeting, isEducationalQuestion, getTokenSymbol } from "./utils";
 import { detectSourceOnlyCommand, detectBuyCommand } from "./commandDetectors";
 import { 
   handleEducationalQuestion, 
@@ -42,7 +42,7 @@ function extractConversationContext(messages: ChatMessage[]) {
       context.lastAssistantQuestion = msg.content;
       
       // Detectar se estava perguntando sobre crypto de destino
-      if (/Em qual crypto você quer aplicar|Qual crypto você quer comprar|qual crypto.*quer.*investir/i.test(msg.content)) {
+      if (/Em qual crypto você quer aplicar|Qual crypto você quer comprar|qual crypto.*quer.*investir|Qual moeda você quer pegar/i.test(msg.content)) {
         context.waitingForCrypto = true;
         
         // Extrair informações de origem da pergunta do assistente
@@ -82,28 +82,84 @@ function detectContinuationResponse(message: string, context: any): string | nul
                         cleanMessage.match(/(?:quero|comprar|investir.*em)\s*(btc|bitcoin|eth|ethereum|sol|solana|avax|avalanche|ada|cardano|matic|polygon|dot|polkadot|link|chainlink|xrp|ripple)/i);
     
     if (cryptoMatch) {
-      const targetCrypto = cryptoMatch[1] || cryptoMatch[0];
-      const symbol = targetCrypto.toUpperCase();
+      const targetCrypto = getTokenSymbol(cryptoMatch[1] || cryptoMatch[0]);
       
       if (context.sourceInfo) {
         const { amount, crypto } = context.sourceInfo;
         
         if (amount === "all") {
-          return `Massa! Vou usar todo seu saldo de ${crypto} pra comprar ${symbol}. Bora fazer essa compra? 🚀\n\n[ACTION:BUY] symbol=${symbol} usingCrypto=${crypto} useFullBalance=true`;
+          return `Massa! Vou usar todo seu saldo de ${crypto} pra comprar ${targetCrypto}. Bora fazer essa compra? 🚀\n\n[ACTION:BUY] symbol=${targetCrypto} usingCrypto=${crypto} useFullBalance=true`;
         } else {
-          return `Show! Vou usar ${amount} ${crypto} pra comprar ${symbol}. Confirma essa compra? 🚀\n\n[ACTION:BUY] symbol=${symbol} usingCrypto=${crypto} usingAmount=${amount}`;
+          return `Show! Vou usar ${amount} ${crypto} pra comprar ${targetCrypto}. Confirma essa compra? 🚀\n\n[ACTION:BUY] symbol=${targetCrypto} usingCrypto=${crypto} usingAmount=${amount}`;
         }
       }
     }
   }
   
-  // Se estava esperando quantidade e usuário respondeu com valor
+  // Se estava esperando quantidade e usuário respondeu com valor + crypto
   if (context.waitingForAmount && context.targetCrypto) {
-    const amountMatch = cleanMessage.match(/([0-9,.]+)/);
+    // Detectar padrões como "10.000 USDT", "usar 5000 DAI", etc.
+    const amountCryptoMatch = cleanMessage.match(/(?:usar\s+)?([0-9,.]+)\s+(usdt|dai|btc|bitcoin|eth|ethereum|sol|solana|usdc)/i);
+    if (amountCryptoMatch) {
+      const amount = amountCryptoMatch[1].replace(/[,.]/g, '');
+      const sourceCrypto = getTokenSymbol(amountCryptoMatch[2]);
+      return `Perfeito! Vou usar ${amount} ${sourceCrypto} pra comprar ${context.targetCrypto}. Bora fazer? 🚀\n\n[ACTION:BUY] symbol=${context.targetCrypto} usingCrypto=${sourceCrypto} usingAmount=${amount}`;
+    }
+    
+    // Detectar apenas valor em reais
+    const amountMatch = cleanMessage.match(/(?:r\$\s*)?([0-9,.]+)(?:\s*reais?)?/);
     if (amountMatch) {
       const amount = amountMatch[1].replace(/[,.]/g, '');
       return `Perfeito! Vou comprar ${context.targetCrypto} usando R$ ${amount}. Bora fazer? 🚀\n\n[ACTION:BUY] symbol=${context.targetCrypto} usingAmount=${amount}`;
     }
+  }
+  
+  return null;
+}
+
+// Função para extrair informações de crypto das mensagens anteriores
+function extractPreviousCryptoMention(messages: ChatMessage[]): string | null {
+  const recentMessages = messages.slice(-3); // Últimas 3 mensagens
+  
+  for (let i = recentMessages.length - 1; i >= 0; i--) {
+    const msg = recentMessages[i];
+    if (msg.role === 'user') {
+      const cryptoMatch = msg.content.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i);
+      if (cryptoMatch) {
+        return getTokenSymbol(cryptoMatch[1]);
+      }
+    }
+  }
+  
+  return null;
+}
+
+// Função para detectar apenas nome de crypto como resposta
+function detectSimpleCryptoResponse(message: string, messages: ChatMessage[]): string | null {
+  const cleanMessage = message.trim().toLowerCase();
+  
+  // Verificar se é apenas um nome de crypto
+  const cryptoOnlyMatch = cleanMessage.match(/^(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)$/i);
+  
+  if (cryptoOnlyMatch) {
+    const targetCrypto = getTokenSymbol(cryptoOnlyMatch[1]);
+    
+    // Verificar se há contexto anterior de quantidade/valor
+    const lastAssistantMsg = messages[messages.length - 2];
+    if (lastAssistantMsg && lastAssistantMsg.role === 'assistant') {
+      // Se perguntou "qual crypto comprar" e tem valor mencionado anteriormente
+      if (/qual.*crypto.*comprar|qual.*moeda.*quer/i.test(lastAssistantMsg.content)) {
+        const valueMatch = lastAssistantMsg.content.match(/([0-9,.]+)\s+([A-Z]+)/);
+        if (valueMatch) {
+          const amount = valueMatch[1].replace(/[,.]/g, '');
+          const sourceCrypto = valueMatch[2];
+          return `Ótima escolha! Vou usar ${amount} ${sourceCrypto} pra comprar ${targetCrypto}. Confirma? 🚀\n\n[ACTION:BUY] symbol=${targetCrypto} usingCrypto=${sourceCrypto} usingAmount=${amount}`;
+        }
+      }
+    }
+    
+    // Se não tem contexto, perguntar sobre valor
+    return `Excelente! ${targetCrypto} é uma ótima escolha. Quanto você quer investir?`;
   }
   
   return null;
@@ -151,6 +207,12 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     if (isConfirmationResponse && isUserConfirming && actionMatch) {
       console.log("Usuário confirmou ação, retornando tag:", actionMatch[0]);
       return `Opa, bora lá então! Fazendo isso pra você agora... 🚀\n\n${actionMatch[0]}`;
+    }
+    
+    // Verificar se é apenas nome de crypto como resposta
+    const simpleCryptoResponse = detectSimpleCryptoResponse(lastUserMessage, messages);
+    if (simpleCryptoResponse) {
+      return simpleCryptoResponse;
     }
     
     // Verificar se é resposta de continuidade primeiro
@@ -218,8 +280,14 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
     const contextualAction = processContextualActions(lastUserMessage, messages);
     if (contextualAction) return contextualAction;
     
-    // Respostas mais naturais para comandos incompletos
+    // Respostas mais naturais para comandos incompletos com contexto
     if (/compr[ae][r]?|invest[ae][r]?|adquir[ae][r]?/i.test(lastUserMessage)) {
+      // Verificar se há crypto mencionado anteriormente
+      const previousCrypto = extractPreviousCryptoMention(messages);
+      if (previousCrypto) {
+        return `Show! Você quer comprar ${previousCrypto}. Quanto você quer investir?`;
+      }
+      
       const variations = [
         "Show! O que você quer comprar hoje?",
         "Massa! Qual crypto tá no seu radar?", 
@@ -237,15 +305,15 @@ export async function sendMessageToHuggingFace(messages: ChatMessage[]): Promise
       return "Show! Quais moedas você quer trocar?";
     }
     
-    // Resposta natural para comandos não reconhecidos
-    const naturalResponses = [
-      "Opa! Não entendi direito. Você quer comprar, vender, fazer staking ou outra coisa?",
-      "Eae! Me explica melhor o que você quer fazer que eu te ajudo!",
-      "Tranquilo! Pode repetir de outro jeito? Assim consigo te ajudar melhor.",
-      "Show! Não captei. Você quer fazer algum trade, ver sua carteira ou outra coisa?"
+    // Resposta contextual para comandos não reconhecidos
+    const contextualResponses = [
+      "Opa! Me explica melhor o que você quer fazer. Comprar, vender, fazer staking...?",
+      "Eae! Não captei direito. Você quer fazer algum trade ou outra operação?",
+      "Show! Pode detalhar? Assim consigo te ajudar certinho.",
+      "Beleza! Qual operação você tem em mente? Trade, staking, seguros...?"
     ];
     
-    return naturalResponses[Math.floor(Math.random() * naturalResponses.length)];
+    return contextualResponses[Math.floor(Math.random() * contextualResponses.length)];
     
   } catch (error) {
     console.error("Erro no serviço Hugging Face:", error);
