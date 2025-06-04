@@ -4,11 +4,15 @@ import { WalletSummary } from "./walletIntegration";
 import { getTokenSymbol } from "./utils";
 
 export interface UserIntention {
-  type: 'greeting' | 'buy' | 'sell' | 'swap' | 'stake' | 'portfolio' | 'confirmation' | 'crypto_response' | 'amount_response' | 'help' | 'incomplete_command' | 'unknown';
+  type: 'greeting' | 'buy' | 'sell' | 'swap' | 'stake' | 'withdraw_stake' | 'lend' | 'borrow' | 'transfer' | 'insurance' | 'portfolio' | 'balance_check' | 'price_alert' | 'educational' | 'confirmation' | 'crypto_response' | 'amount_response' | 'help' | 'incomplete_command' | 'unknown';
   confidence: number;
   targetCrypto?: string;
   amount?: string;
   sourceCrypto?: string;
+  targetCrypto2?: string; // Para swaps
+  insuranceType?: string;
+  alertPrice?: string;
+  alertDirection?: 'above' | 'below';
   isComplete: boolean;
   missingInfo: string[];
   rawMessage: string;
@@ -79,25 +83,57 @@ export function detectUserIntention(
       };
     }
   }
-  
-  // 5. Verificar comandos de compra
+
+  // 5. Detectar comandos de compra
   const buyIntention = detectBuyIntention(cleanMessage, memory, walletData);
   if (buyIntention.confidence > 0.5) {
     return buyIntention;
   }
-  
-  // 6. Verificar outros comandos
-  if (/vend[ae]r?/i.test(cleanMessage)) {
-    return {
-      type: 'sell',
-      confidence: 0.7,
-      isComplete: false,
-      missingInfo: ['crypto', 'amount'],
-      rawMessage: message
-    };
+
+  // 6. Detectar comandos de venda
+  const sellIntention = detectSellIntention(cleanMessage, walletData);
+  if (sellIntention.confidence > 0.5) {
+    return sellIntention;
   }
-  
-  if (/portfolio|carteira|saldo|quanto.*tenho/i.test(cleanMessage)) {
+
+  // 7. Detectar comandos de swap/troca
+  const swapIntention = detectSwapIntention(cleanMessage, walletData);
+  if (swapIntention.confidence > 0.5) {
+    return swapIntention;
+  }
+
+  // 8. Detectar comandos de staking
+  const stakingIntention = detectStakingIntention(cleanMessage, walletData);
+  if (stakingIntention.confidence > 0.5) {
+    return stakingIntention;
+  }
+
+  // 9. Detectar comandos de empréstimo/lending
+  const lendingIntention = detectLendingIntention(cleanMessage, walletData);
+  if (lendingIntention.confidence > 0.5) {
+    return lendingIntention;
+  }
+
+  // 10. Detectar comandos de seguro
+  const insuranceIntention = detectInsuranceIntention(cleanMessage);
+  if (insuranceIntention.confidence > 0.5) {
+    return insuranceIntention;
+  }
+
+  // 11. Detectar alertas de preço
+  const alertIntention = detectPriceAlertIntention(cleanMessage);
+  if (alertIntention.confidence > 0.5) {
+    return alertIntention;
+  }
+
+  // 12. Detectar perguntas educacionais
+  const educationalIntention = detectEducationalIntention(cleanMessage);
+  if (educationalIntention.confidence > 0.5) {
+    return educationalIntention;
+  }
+
+  // 13. Verificar comandos de portfolio
+  if (detectPortfolioCommands(cleanMessage)) {
     return {
       type: 'portfolio',
       confidence: 0.8,
@@ -106,18 +142,14 @@ export function detectUserIntention(
       rawMessage: message
     };
   }
-  
-  if (/staking|stake/i.test(cleanMessage)) {
-    return {
-      type: 'stake',
-      confidence: 0.7,
-      isComplete: false,
-      missingInfo: ['crypto', 'amount'],
-      rawMessage: message
-    };
+
+  // 14. Verificar comandos de saldo
+  const balanceIntention = detectBalanceCheckIntention(cleanMessage);
+  if (balanceIntention.confidence > 0.5) {
+    return balanceIntention;
   }
   
-  // 7. Comandos incompletos com contexto
+  // 15. Comandos incompletos com contexto
   if (/compr[ae]r?|invest[ae]r?/i.test(cleanMessage)) {
     return {
       type: 'incomplete_command',
@@ -138,7 +170,7 @@ export function detectUserIntention(
 }
 
 function isGreeting(message: string): boolean {
-  return /^(oi|olá|eae|e ai|ola|hey|hi|hello|bom dia|boa tarde|boa noite)$/i.test(message);
+  return /^(oi|olá|eae|e ai|ola|hey|hi|hello|bom dia|boa tarde|boa noite|alfred)$/i.test(message);
 }
 
 function isConfirmation(message: string): boolean {
@@ -175,7 +207,18 @@ function detectBuyIntention(
   memory: ConversationMemory,
   walletData: WalletSummary
 ): UserIntention {
-  const isBuyCommand = /compr[ae]r?|adquir[ae]r?|invest[ae]r?|peg[ae]r?|aplic[ae]r?/i.test(message);
+  const buyPatterns = [
+    /compr[ae]r?/i,
+    /adquir[ae]r?/i,
+    /invest[ae]r?/i,
+    /peg[ae]r?/i,
+    /aplic[ae]r?/i,
+    /adiciona.*em/i,
+    /quero.*btc|eth|sol|ada|avax|matic|dot|link|xrp/i,
+    /alfred.*me ajuda.*compr/i
+  ];
+
+  const isBuyCommand = buyPatterns.some(pattern => pattern.test(message));
   
   if (!isBuyCommand) {
     return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
@@ -188,10 +231,9 @@ function detectBuyIntention(
   const amountMatch = message.match(/([0-9,.]+)\s*(usdt|dai|btc|eth|reais?|r\$)?/i);
   const amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : null;
   
-  const sourceCryptoMatch = message.match(/(?:usar?|com|usando)\s+(?:[0-9,.]+\s+)?(usdt|dai|btc|eth)/i);
+  const sourceCryptoMatch = message.match(/(?:usar?|com|usando|adiciona)\s+(?:[0-9,.]+\s+)?(usdt|dai|btc|eth)/i);
   const sourceCrypto = sourceCryptoMatch ? getTokenSymbol(sourceCryptoMatch[1]) : null;
   
-  // Detectar "todo saldo"
   const fullBalanceMatch = message.match(/(?:todo|toda|tudo).*(?:saldo|que tenho).*(?:de\s+)?(usdt|dai|btc|eth)/i);
   const isFullBalance = !!fullBalanceMatch;
   const fullBalanceCrypto = fullBalanceMatch ? getTokenSymbol(fullBalanceMatch[1]) : null;
@@ -208,6 +250,274 @@ function detectBuyIntention(
     sourceCrypto: fullBalanceCrypto || sourceCrypto || undefined,
     isComplete: missingInfo.length === 0,
     missingInfo,
+    rawMessage: message
+  };
+}
+
+function detectSellIntention(message: string, walletData: WalletSummary): UserIntention {
+  const sellPatterns = [
+    /vend[ae]r?/i,
+    /liquid[ae]r?/i,
+    /convert.*em.*d[óo]lar/i,
+    /me desfazer/i,
+    /alfred.*me ajuda.*vend/i
+  ];
+
+  const isSellCommand = sellPatterns.some(pattern => pattern.test(message));
+  
+  if (!isSellCommand) {
+    return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
+  }
+
+  const cryptoMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i);
+  const targetCrypto = cryptoMatch ? getTokenSymbol(cryptoMatch[1]) : null;
+  
+  const amountMatch = message.match(/([0-9,.]+)/i);
+  const amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : null;
+
+  const missingInfo: string[] = [];
+  if (!targetCrypto) missingInfo.push('crypto');
+  if (!amount) missingInfo.push('amount');
+
+  return {
+    type: 'sell',
+    confidence: 0.8,
+    targetCrypto: targetCrypto || undefined,
+    amount: amount || undefined,
+    isComplete: missingInfo.length === 0,
+    missingInfo,
+    rawMessage: message
+  };
+}
+
+function detectSwapIntention(message: string, walletData: WalletSummary): UserIntention {
+  const swapPatterns = [
+    /troc[ae]r?/i,
+    /swap/i,
+    /convert[ae]r?/i,
+    /converta/i,
+    /alfred.*troca/i,
+    /(bitcoin|btc|ethereum|eth).*por.*(ethereum|eth|bitcoin|btc|usdc|usdt)/i
+  ];
+
+  const isSwapCommand = swapPatterns.some(pattern => pattern.test(message));
+  
+  if (!isSwapCommand) {
+    return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
+  }
+
+  const fromMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i);
+  const toMatch = message.match(/(?:por|para|em|to)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|usdt|usdc)/i);
+  
+  const sourceCrypto = fromMatch ? getTokenSymbol(fromMatch[1]) : null;
+  const targetCrypto = toMatch ? getTokenSymbol(toMatch[1]) : null;
+  
+  const amountMatch = message.match(/([0-9,.]+)/i);
+  const amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : null;
+
+  const missingInfo: string[] = [];
+  if (!sourceCrypto) missingInfo.push('source_crypto');
+  if (!targetCrypto) missingInfo.push('target_crypto');
+  if (!amount) missingInfo.push('amount');
+
+  return {
+    type: 'swap',
+    confidence: 0.8,
+    sourceCrypto: sourceCrypto || undefined,
+    targetCrypto: targetCrypto || undefined,
+    amount: amount || undefined,
+    isComplete: missingInfo.length === 0,
+    missingInfo,
+    rawMessage: message
+  };
+}
+
+function detectStakingIntention(message: string, walletData: WalletSummary): UserIntention {
+  const stakingPatterns = [
+    /stak[e]?|staking/i,
+    /rendimento/i,
+    /aplicar/i,
+    /coloca[r]?.*em.*staking/i,
+    /ganhar.*apy/i,
+    /stake.*eth|sol|ada/i
+  ];
+
+  const isStakingCommand = stakingPatterns.some(pattern => pattern.test(message));
+  
+  if (!isStakingCommand) {
+    return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
+  }
+
+  const cryptoMatch = message.match(/(ethereum|eth|solana|sol|cardano|ada|usdc)/i);
+  const targetCrypto = cryptoMatch ? getTokenSymbol(cryptoMatch[1]) : null;
+  
+  const amountMatch = message.match(/([0-9,.]+)/i);
+  const amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : null;
+
+  const missingInfo: string[] = [];
+  if (!targetCrypto) missingInfo.push('crypto');
+  if (!amount) missingInfo.push('amount');
+
+  return {
+    type: 'stake',
+    confidence: 0.8,
+    targetCrypto: targetCrypto || undefined,
+    amount: amount || undefined,
+    isComplete: missingInfo.length === 0,
+    missingInfo,
+    rawMessage: message
+  };
+}
+
+function detectLendingIntention(message: string, walletData: WalletSummary): UserIntention {
+  const lendingPatterns = [
+    /empr[ée]stimo/i,
+    /financ/i,
+    /colateral/i,
+    /alfred.*empréstim/i,
+    /colocar.*como.*colateral/i
+  ];
+
+  const isLendingCommand = lendingPatterns.some(pattern => pattern.test(message));
+  
+  if (!isLendingCommand) {
+    return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
+  }
+
+  return {
+    type: 'lend',
+    confidence: 0.8,
+    isComplete: true,
+    missingInfo: [],
+    rawMessage: message
+  };
+}
+
+function detectInsuranceIntention(message: string): UserIntention {
+  const insurancePatterns = [
+    /seguro/i,
+    /prote[çc][ãa]o/i,
+    /full coverage/i,
+    /p2p insurance/i,
+    /blockchain insurance/i,
+    /smart contract.*falha/i,
+    /mintar.*nft.*seguro/i
+  ];
+
+  const isInsuranceCommand = insurancePatterns.some(pattern => pattern.test(message));
+  
+  if (!isInsuranceCommand) {
+    return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
+  }
+
+  let insuranceType = 'general';
+  if (/full coverage/i.test(message)) insuranceType = 'full_coverage';
+  else if (/p2p/i.test(message)) insuranceType = 'p2p';
+  else if (/blockchain/i.test(message)) insuranceType = 'blockchain';
+
+  return {
+    type: 'insurance',
+    confidence: 0.8,
+    insuranceType,
+    isComplete: true,
+    missingInfo: [],
+    rawMessage: message
+  };
+}
+
+function detectPriceAlertIntention(message: string): UserIntention {
+  const alertPatterns = [
+    /me avise.*quando/i,
+    /notifi.*quando/i,
+    /alerta.*se/i,
+    /compre.*quando.*bater/i,
+    /compra.*autom[áa]tica/i
+  ];
+
+  const isAlertCommand = alertPatterns.some(pattern => pattern.test(message));
+  
+  if (!isAlertCommand) {
+    return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
+  }
+
+  const cryptoMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|doge)/i);
+  const targetCrypto = cryptoMatch ? getTokenSymbol(cryptoMatch[1]) : null;
+  
+  const priceMatch = message.match(/([0-9,.]+)/i);
+  const alertPrice = priceMatch ? priceMatch[1].replace(/[,.]/g, '') : null;
+  
+  const direction = /cair|para baixo|below/i.test(message) ? 'below' : 'above';
+
+  const missingInfo: string[] = [];
+  if (!targetCrypto) missingInfo.push('crypto');
+  if (!alertPrice) missingInfo.push('price');
+
+  return {
+    type: 'price_alert',
+    confidence: 0.8,
+    targetCrypto: targetCrypto || undefined,
+    alertPrice: alertPrice || undefined,
+    alertDirection: direction,
+    isComplete: missingInfo.length === 0,
+    missingInfo,
+    rawMessage: message
+  };
+}
+
+function detectEducationalIntention(message: string): UserIntention {
+  const educationalPatterns = [
+    /me explique/i,
+    /o que [ée]/i,
+    /alfred.*explica/i,
+    /como funciona/i,
+    /qual.*vantagem/i,
+    /preciso entender/i
+  ];
+
+  const isEducationalCommand = educationalPatterns.some(pattern => pattern.test(message));
+  
+  if (!isEducationalCommand) {
+    return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
+  }
+
+  return {
+    type: 'educational',
+    confidence: 0.8,
+    isComplete: true,
+    missingInfo: [],
+    rawMessage: message
+  };
+}
+
+function detectPortfolioCommands(message: string): boolean {
+  const portfolioPatterns = [
+    /resumo.*portf[óo]lio/i,
+    /me mostra.*portf[óo]lio/i,
+    /como est[áa].*desempenho/i,
+    /resumo.*semanal|mensal|anual/i,
+    /hist[óo]rico.*carteira/i,
+    /relat[óo]rio/i
+  ];
+
+  return portfolioPatterns.some(pattern => pattern.test(message));
+}
+
+function detectBalanceCheckIntention(message: string): UserIntention {
+  const balancePattern = /quanto.*tenho.*(?:de|em)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i;
+  
+  const match = message.match(balancePattern);
+  if (!match) {
+    return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
+  }
+
+  const targetCrypto = getTokenSymbol(match[1]);
+
+  return {
+    type: 'balance_check',
+    confidence: 0.8,
+    targetCrypto,
+    isComplete: true,
+    missingInfo: [],
     rawMessage: message
   };
 }

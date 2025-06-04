@@ -29,9 +29,33 @@ export function generateContextualResponse(
     
     case 'buy':
       return generateBuyResponse(intention, walletData);
-    
+
+    case 'sell':
+      return generateSellResponse(intention, walletData);
+
+    case 'swap':
+      return generateSwapResponse(intention, walletData);
+
+    case 'stake':
+      return generateStakingResponse(intention, walletData);
+
+    case 'lend':
+      return generateLendingResponse(walletData);
+
+    case 'insurance':
+      return generateInsuranceResponse(intention);
+
+    case 'price_alert':
+      return generatePriceAlertResponse(intention);
+
+    case 'educational':
+      return generateEducationalResponse(originalMessage);
+
     case 'portfolio':
       return generatePortfolioResponse(walletData);
+
+    case 'balance_check':
+      return generateBalanceCheckResponse(intention, walletData);
     
     case 'incomplete_command':
       return generateIncompleteCommandResponse(intention, memory, walletData);
@@ -131,6 +155,129 @@ function generateBuyResponse(intention: UserIntention, walletData: WalletSummary
   return `Tranquilo! Faltam algumas informações. ${missingInfo.join(' e ')}.`;
 }
 
+function generateSellResponse(intention: UserIntention, walletData: WalletSummary): string {
+  const { targetCrypto, amount, isComplete, missingInfo } = intention;
+  
+  if (isComplete && targetCrypto && amount) {
+    // Verificar se tem o asset
+    const asset = walletData.assets.find(a => a.symbol.toUpperCase() === targetCrypto.toUpperCase());
+    if (!asset) {
+      return `Ops! Você não tem ${targetCrypto} na sua carteira para vender.`;
+    }
+    
+    return `Beleza! Vou vender ${amount} ${targetCrypto} pra você. Confirma essa venda? 💰`;
+  }
+  
+  if (!targetCrypto) {
+    return "Show! Qual crypto você quer vender? Me fala aí!";
+  }
+  
+  if (!amount) {
+    return `Tranquilo! Quanto de ${targetCrypto} você quer vender?`;
+  }
+  
+  return `Preciso de mais informações: ${missingInfo.join(' e ')}.`;
+}
+
+function generateSwapResponse(intention: UserIntention, walletData: WalletSummary): string {
+  const { sourceCrypto, targetCrypto, amount, isComplete, missingInfo } = intention;
+  
+  if (isComplete && sourceCrypto && targetCrypto && amount) {
+    return `Show! Vou trocar ${amount} ${sourceCrypto} por ${targetCrypto}. Bora fazer essa troca? 🔄`;
+  }
+  
+  if (!sourceCrypto) {
+    return "Beleza! Qual crypto você quer trocar?";
+  }
+  
+  if (!targetCrypto) {
+    return `Massa! Você quer trocar ${sourceCrypto}. Por qual moeda?`;
+  }
+  
+  if (!amount) {
+    return `Show! Quanto de ${sourceCrypto} você quer trocar por ${targetCrypto}?`;
+  }
+  
+  return `Preciso saber: ${missingInfo.join(' e ')}.`;
+}
+
+function generateStakingResponse(intention: UserIntention, walletData: WalletSummary): string {
+  const { targetCrypto, amount, isComplete, missingInfo } = intention;
+  
+  if (isComplete && targetCrypto && amount) {
+    return `Massa! Vou colocar ${amount} ${targetCrypto} em staking pra você. Vai render uma graninha! Bora? 📈`;
+  }
+  
+  if (!targetCrypto) {
+    return "Show! Qual moeda você quer colocar em staking para render?";
+  }
+  
+  if (!amount) {
+    return `Beleza! Quanto de ${targetCrypto} você quer colocar em staking?`;
+  }
+  
+  return `Preciso saber: ${missingInfo.join(' e ')}.`;
+}
+
+function generateLendingResponse(walletData: WalletSummary): string {
+  return `Tranquilo! Vou te mostrar as opções de empréstimo baseadas na sua carteira. Você tem ${formatWalletForResponse(walletData)} que pode usar como colateral. 🏦`;
+}
+
+function generateInsuranceResponse(intention: UserIntention): string {
+  const { insuranceType } = intention;
+  
+  switch (insuranceType) {
+    case 'full_coverage':
+      return "Excelente! O Full Coverage Pack oferece proteção completa. Vou te mostrar as opções disponíveis! 🛡️";
+    case 'p2p':
+      return "Show! O P2P Insurance Pool é uma ótima opção colaborativa. Vou abrir pra você! 🤝";
+    case 'blockchain':
+      return "Massa! Blockchain Insurance protege contra falhas de smart contracts. Vou te mostrar! ⛓️";
+    default:
+      return "Beleza! Temos três tipos de seguro: Blockchain Insurance, P2P Pool e Full Coverage. Qual te interessa? 🛡️";
+  }
+}
+
+function generatePriceAlertResponse(intention: UserIntention): string {
+  const { targetCrypto, alertPrice, alertDirection, isComplete } = intention;
+  
+  if (isComplete && targetCrypto && alertPrice) {
+    const direction = alertDirection === 'below' ? 'cair para' : 'subir para';
+    return `Show! Vou criar um alerta quando ${targetCrypto} ${direction} ${alertPrice}. Você será notificado! 🔔`;
+  }
+  
+  if (!targetCrypto) {
+    return "Beleza! Para qual crypto você quer criar o alerta de preço?";
+  }
+  
+  if (!alertPrice) {
+    return `Tranquilo! Qual preço de ${targetCrypto} você quer monitorar?`;
+  }
+  
+  return "Preciso de mais informações para criar seu alerta.";
+}
+
+function generateEducationalResponse(message: string): string {
+  // Detectar sobre o que a pessoa quer aprender
+  if (/staking/i.test(message)) {
+    return "Staking é quando você 'trava' suas cryptos para ajudar a validar transações na rede e ganhar recompensas! É como um rendimento passivo. Quer saber mais alguma coisa? 📚";
+  }
+  
+  if (/seguro|insurance/i.test(message)) {
+    return "Os seguros cripto protegem seus ativos contra vários riscos: falhas de smart contracts, hacks, volatilidade extrema... É uma proteção extra para seu portfólio! 🛡️";
+  }
+  
+  if /(bitcoin|btc)/i.test(message)) {
+    return "Bitcoin é a primeira e maior criptomoeda! É conhecida como 'ouro digital' - uma reserva de valor descentralizada. Funciona numa rede peer-to-peer sem bancos centrais. ₿";
+  }
+  
+  if /(ethereum|eth)/i.test(message)) {
+    return "Ethereum é uma plataforma que permite smart contracts e aplicações descentralizadas (DApps). É como um computador mundial onde você pode rodar programas! 🔗";
+  }
+  
+  return "Opa! Me manda uma pergunta mais específica que eu te explico direitinho. Posso falar sobre cryptos, staking, seguros, DeFi... 🤓";
+}
+
 function generatePortfolioResponse(walletData: WalletSummary): string {
   if (!walletData.hasBalance) {
     return "Sua carteira está vazia. Que tal começar comprando algumas cryptos? 💰";
@@ -150,6 +297,22 @@ function generatePortfolioResponse(walletData: WalletSummary): string {
   }
   
   return response;
+}
+
+function generateBalanceCheckResponse(intention: UserIntention, walletData: WalletSummary): string {
+  const { targetCrypto } = intention;
+  
+  if (!targetCrypto) {
+    return "Me fala qual crypto você quer saber o saldo?";
+  }
+  
+  const asset = walletData.assets.find(a => a.symbol.toUpperCase() === targetCrypto.toUpperCase());
+  
+  if (!asset) {
+    return `Você não tem ${targetCrypto} na sua carteira no momento.`;
+  }
+  
+  return `Você tem ${asset.amount.toFixed(6)} ${asset.symbol} na sua carteira, que vale aproximadamente R$ ${asset.value.toFixed(2)}! 💰`;
 }
 
 function generateIncompleteCommandResponse(
@@ -174,8 +337,8 @@ function generateIncompleteCommandResponse(
 
 function generateFallbackResponse(walletData: WalletSummary): string {
   const responses = [
-    `Opa! Não entendi direito. Quer comprar, vender, ou ver sua carteira? Você tem ${formatWalletForResponse(walletData)}. 🤔`,
-    `Eae! Me explica melhor o que você quer fazer? Posso ajudar com trades, staking, seguros... 💡`,
+    `Opa! Não entendi direito. Quer comprar, vender, fazer staking, ou ver sua carteira? Você tem ${formatWalletForResponse(walletData)}. 🤔`,
+    `Eae! Me explica melhor o que você quer fazer? Posso ajudar com trades, seguros, empréstimos... 💡`,
     `Show! Pode detalhar? Assim consigo te ajudar certinho. Sua carteira tem ${formatWalletForResponse(walletData)}. ✨`
   ];
   

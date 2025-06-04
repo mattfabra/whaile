@@ -17,7 +17,7 @@ export function generateActionIfComplete(
 ): ActionResult {
   console.log("⚡ Verificando se deve gerar ação:", intention);
   
-  // Só gerar ações para comandos completos de buy/sell/swap
+  // Só gerar ações para comandos completos
   if (!intention.isComplete) {
     return { shouldGenerate: false, reason: "Comando incompleto" };
   }
@@ -29,9 +29,29 @@ export function generateActionIfComplete(
     case 'sell':
       return generateSellAction(intention, walletData);
     
+    case 'swap':
+      return generateSwapAction(intention, walletData);
+
+    case 'stake':
+      return generateStakeAction(intention, walletData);
+
+    case 'lend':
+      return generateLendAction(intention);
+
+    case 'insurance':
+      return generateInsuranceAction(intention);
+
+    case 'price_alert':
+      return generatePriceAlertAction(intention);
+
+    case 'portfolio':
+      return generatePortfolioAction();
+
+    case 'balance_check':
+      return generateBalanceCheckAction(intention);
+    
     case 'confirmation':
       // Para confirmações, não gerar nova ação aqui
-      // Isso será tratado pelo sistema de confirmação existente
       return { shouldGenerate: false, reason: "Confirmação será tratada pelo sistema existente" };
     
     default:
@@ -116,6 +136,124 @@ function generateSellAction(intention: UserIntention, walletData: WalletSummary)
   }
   
   const actionTag = `[ACTION:SELL] symbol=${targetCrypto} amount=${amount}`;
+  
+  return {
+    shouldGenerate: true,
+    actionTag
+  };
+}
+
+function generateSwapAction(intention: UserIntention, walletData: WalletSummary): ActionResult {
+  const { sourceCrypto, targetCrypto, amount } = intention;
+  
+  if (!sourceCrypto || !targetCrypto || !amount) {
+    return { shouldGenerate: false, reason: "Informações incompletas para swap" };
+  }
+  
+  // Verificar se tem o asset de origem
+  const sourceAsset = walletData.assets.find(a => a.symbol.toUpperCase() === sourceCrypto.toUpperCase());
+  if (!sourceAsset) {
+    return { shouldGenerate: false, reason: `Você não tem ${sourceCrypto} na carteira` };
+  }
+  
+  const amountNum = parseFloat(amount);
+  if (sourceAsset.amount < amountNum) {
+    return { 
+      shouldGenerate: false, 
+      reason: `Você tem apenas ${sourceAsset.amount.toFixed(4)} ${sourceCrypto}` 
+    };
+  }
+  
+  const actionTag = `[ACTION:SWAP] fromSymbol=${sourceCrypto} fromAmount=${amount} toSymbol=${targetCrypto}`;
+  
+  return {
+    shouldGenerate: true,
+    actionTag
+  };
+}
+
+function generateStakeAction(intention: UserIntention, walletData: WalletSummary): ActionResult {
+  const { targetCrypto, amount } = intention;
+  
+  if (!targetCrypto || !amount) {
+    return { shouldGenerate: false, reason: "Informações incompletas para staking" };
+  }
+  
+  // Verificar se tem o asset
+  const asset = walletData.assets.find(a => a.symbol.toUpperCase() === targetCrypto.toUpperCase());
+  if (!asset) {
+    return { shouldGenerate: false, reason: `Você não tem ${targetCrypto} na carteira` };
+  }
+  
+  const amountNum = parseFloat(amount);
+  if (asset.amount < amountNum) {
+    return { 
+      shouldGenerate: false, 
+      reason: `Você tem apenas ${asset.amount.toFixed(4)} ${targetCrypto}` 
+    };
+  }
+  
+  const actionTag = `[ACTION:STAKE] symbol=${targetCrypto} amount=${amount}`;
+  
+  return {
+    shouldGenerate: true,
+    actionTag
+  };
+}
+
+function generateLendAction(intention: UserIntention): ActionResult {
+  // Para empréstimos, geralmente precisamos de mais interação
+  // Pode redirecionar para a página de lending
+  return { shouldGenerate: false, reason: "Empréstimos precisam de mais configuração" };
+}
+
+function generateInsuranceAction(intention: UserIntention): ActionResult {
+  const { insuranceType } = intention;
+  
+  if (!insuranceType || insuranceType === 'general') {
+    return { shouldGenerate: false, reason: "Tipo de seguro não especificado" };
+  }
+  
+  const actionTag = `[ACTION:ACTIVATE_INSURANCE] type=${insuranceType}`;
+  
+  return {
+    shouldGenerate: true,
+    actionTag
+  };
+}
+
+function generatePriceAlertAction(intention: UserIntention): ActionResult {
+  const { targetCrypto, alertPrice, alertDirection } = intention;
+  
+  if (!targetCrypto || !alertPrice) {
+    return { shouldGenerate: false, reason: "Informações incompletas para alerta" };
+  }
+  
+  const actionTag = `[ACTION:CREATE_ALERT] symbol=${targetCrypto} price=${alertPrice} direction=${alertDirection}`;
+  
+  return {
+    shouldGenerate: true,
+    actionTag
+  };
+}
+
+function generatePortfolioAction(): ActionResult {
+  const actionTag = `[ACTION:SHOW_PORTFOLIO]`;
+  
+  return {
+    shouldGenerate: true,
+    actionTag
+  };
+}
+
+function generateBalanceCheckAction(intention: UserIntention): ActionResult {
+  const { targetCrypto } = intention;
+  
+  if (!targetCrypto) {
+    return { shouldGenerate: false, reason: "Crypto não especificada" };
+  }
+  
+  const actionTag = `[ACTION:CHECK_BALANCE] symbol=${targetCrypto}`;
   
   return {
     shouldGenerate: true,
