@@ -150,7 +150,7 @@ export function detectUserIntention(
   }
   
   // 15. Comandos incompletos com contexto
-  if (/compr[ae]r?|invest[ae]r?/i.test(cleanMessage)) {
+  if (/compr[ae]r?|invest[ae]r?|peg[ae]r?|colocar.*grana/i.test(cleanMessage)) {
     return {
       type: 'incomplete_command',
       confidence: 0.6,
@@ -170,21 +170,21 @@ export function detectUserIntention(
 }
 
 function isGreeting(message: string): boolean {
-  return /^(oi|olá|eae|e ai|ola|hey|hi|hello|bom dia|boa tarde|boa noite|alfred)$/i.test(message);
+  return /^(oi|olá|eae|e ai|ola|hey|hi|hello|bom dia|boa tarde|boa noite|alfred|salve|fala|beleza)$/i.test(message);
 }
 
 function isConfirmation(message: string): boolean {
-  return /^(sim|confirmo|confirmar|confirma|pode|confirmado|claro|ok|yes|bora|vamos|vai|dale)$/i.test(message);
+  return /^(sim|confirmo|confirmar|confirma|pode|confirmado|claro|ok|yes|bora|vamos|vai|dale|isso|massa|show|beleza|perfeito|exato|correto|é isso)$/i.test(message);
 }
 
 function detectCryptoResponse(message: string): string | null {
-  const cryptoMatch = message.match(/^(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)$/i);
+  const cryptoMatch = message.match(/^(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|doge|dogecoin|shib|shiba)$/i);
   return cryptoMatch ? getTokenSymbol(cryptoMatch[1]) : null;
 }
 
 function detectAmountResponse(message: string): { amount: string; sourceCrypto?: string } | null {
   // Detectar padrões como "10.000 USDT", "R$ 5000", "usar 2000 DAI"
-  const amountCryptoMatch = message.match(/(?:usar\s+)?([0-9,.]+)\s+(usdt|dai|btc|ethereum|eth|solana|usdc)/i);
+  const amountCryptoMatch = message.match(/(?:usar\s+|gastar\s+|investir\s+)?([0-9,.]+)\s+(usdt|dai|btc|ethereum|eth|solana|usdc|busd)/i);
   if (amountCryptoMatch) {
     return {
       amount: amountCryptoMatch[1].replace(/[,.]/g, ''),
@@ -214,8 +214,13 @@ function detectBuyIntention(
     /peg[ae]r?/i,
     /aplic[ae]r?/i,
     /adiciona.*em/i,
-    /quero.*btc|eth|sol|ada|avax|matic|dot|link|xrp/i,
-    /alfred.*me ajuda.*compr/i
+    /colocar.*grana.*em/i,
+    /meter.*dinheiro.*em/i,
+    /botar.*grana.*em/i,
+    /quero.*btc|eth|sol|ada|avax|matic|dot|link|xrp|doge/i,
+    /alfred.*me ajuda.*compr/i,
+    /vou.*compr/i,
+    /preciso.*de.*btc|eth|sol/i
   ];
 
   const isBuyCommand = buyPatterns.some(pattern => pattern.test(message));
@@ -225,16 +230,16 @@ function detectBuyIntention(
   }
   
   // Extrair informações do comando
-  const cryptoMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i);
+  const cryptoMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|doge|dogecoin|shib|shiba)/i);
   const targetCrypto = cryptoMatch ? getTokenSymbol(cryptoMatch[1]) : null;
   
   const amountMatch = message.match(/([0-9,.]+)\s*(usdt|dai|btc|eth|reais?|r\$)?/i);
   const amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : null;
   
-  const sourceCryptoMatch = message.match(/(?:usar?|com|usando|adiciona)\s+(?:[0-9,.]+\s+)?(usdt|dai|btc|eth)/i);
+  const sourceCryptoMatch = message.match(/(?:usar?|com|usando|adiciona|gastar|investir)\s+(?:[0-9,.]+\s+)?(usdt|dai|btc|eth|busd|usdc)/i);
   const sourceCrypto = sourceCryptoMatch ? getTokenSymbol(sourceCryptoMatch[1]) : null;
   
-  const fullBalanceMatch = message.match(/(?:todo|toda|tudo).*(?:saldo|que tenho).*(?:de\s+)?(usdt|dai|btc|eth)/i);
+  const fullBalanceMatch = message.match(/(?:todo|toda|tudo).*(?:saldo|que tenho|grana|dinheiro).*(?:de\s+)?(usdt|dai|btc|eth)/i);
   const isFullBalance = !!fullBalanceMatch;
   const fullBalanceCrypto = fullBalanceMatch ? getTokenSymbol(fullBalanceMatch[1]) : null;
   
@@ -260,7 +265,11 @@ function detectSellIntention(message: string, walletData: WalletSummary): UserIn
     /liquid[ae]r?/i,
     /convert.*em.*d[óo]lar/i,
     /me desfazer/i,
-    /alfred.*me ajuda.*vend/i
+    /alfred.*me ajuda.*vend/i,
+    /sair.*de.*btc|eth|sol/i,
+    /desfazer.*posição/i,
+    /realizar.*lucro/i,
+    /tirar.*profit/i
   ];
 
   const isSellCommand = sellPatterns.some(pattern => pattern.test(message));
@@ -269,7 +278,7 @@ function detectSellIntention(message: string, walletData: WalletSummary): UserIn
     return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
   }
 
-  const cryptoMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i);
+  const cryptoMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|doge|dogecoin|shib|shiba)/i);
   const targetCrypto = cryptoMatch ? getTokenSymbol(cryptoMatch[1]) : null;
   
   const amountMatch = message.match(/([0-9,.]+)/i);
@@ -297,7 +306,9 @@ function detectSwapIntention(message: string, walletData: WalletSummary): UserIn
     /convert[ae]r?/i,
     /converta/i,
     /alfred.*troca/i,
-    /(bitcoin|btc|ethereum|eth).*por.*(ethereum|eth|bitcoin|btc|usdc|usdt)/i
+    /mudar.*de.*btc.*para.*eth/i,
+    /(bitcoin|btc|ethereum|eth).*por.*(ethereum|eth|bitcoin|btc|usdc|usdt)/i,
+    /trocar.*meu.*btc.*por/i
   ];
 
   const isSwapCommand = swapPatterns.some(pattern => pattern.test(message));
@@ -306,8 +317,8 @@ function detectSwapIntention(message: string, walletData: WalletSummary): UserIn
     return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
   }
 
-  const fromMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i);
-  const toMatch = message.match(/(?:por|para|em|to)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|usdt|usdc)/i);
+  const fromMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|doge|dogecoin|shib|shiba)/i);
+  const toMatch = message.match(/(?:por|para|em|to)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|usdt|usdc|doge|dogecoin|shib|shiba)/i);
   
   const sourceCrypto = fromMatch ? getTokenSymbol(fromMatch[1]) : null;
   const targetCrypto = toMatch ? getTokenSymbol(toMatch[1]) : null;
@@ -339,7 +350,10 @@ function detectStakingIntention(message: string, walletData: WalletSummary): Use
     /aplicar/i,
     /coloca[r]?.*em.*staking/i,
     /ganhar.*apy/i,
-    /stake.*eth|sol|ada/i
+    /stake.*eth|sol|ada/i,
+    /render.*com.*crypto/i,
+    /juros.*compostos/i,
+    /renda.*passiva/i
   ];
 
   const isStakingCommand = stakingPatterns.some(pattern => pattern.test(message));
@@ -348,7 +362,7 @@ function detectStakingIntention(message: string, walletData: WalletSummary): Use
     return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
   }
 
-  const cryptoMatch = message.match(/(ethereum|eth|solana|sol|cardano|ada|usdc)/i);
+  const cryptoMatch = message.match(/(ethereum|eth|solana|sol|cardano|ada|usdc|dot|matic)/i);
   const targetCrypto = cryptoMatch ? getTokenSymbol(cryptoMatch[1]) : null;
   
   const amountMatch = message.match(/([0-9,.]+)/i);
@@ -375,7 +389,10 @@ function detectLendingIntention(message: string, walletData: WalletSummary): Use
     /financ/i,
     /colateral/i,
     /alfred.*empréstim/i,
-    /colocar.*como.*colateral/i
+    /colocar.*como.*colateral/i,
+    /preciso.*de.*dinheiro/i,
+    /quero.*emprestar/i,
+    /tomar.*empréstimo/i
   ];
 
   const isLendingCommand = lendingPatterns.some(pattern => pattern.test(message));
@@ -401,7 +418,10 @@ function detectInsuranceIntention(message: string): UserIntention {
     /p2p insurance/i,
     /blockchain insurance/i,
     /smart contract.*falha/i,
-    /mintar.*nft.*seguro/i
+    /mintar.*nft.*seguro/i,
+    /proteger.*meus.*ativos/i,
+    /cobertura.*completa/i,
+    /segurança.*carteira/i
   ];
 
   const isInsuranceCommand = insurancePatterns.some(pattern => pattern.test(message));
@@ -431,7 +451,10 @@ function detectPriceAlertIntention(message: string): UserIntention {
     /notifi.*quando/i,
     /alerta.*se/i,
     /compre.*quando.*bater/i,
-    /compra.*autom[áa]tica/i
+    /compra.*autom[áa]tica/i,
+    /me fala.*quando.*bitcoin.*chegar/i,
+    /alarme.*para.*eth/i,
+    /aviso.*se.*subir.*ou.*cair/i
   ];
 
   const isAlertCommand = alertPatterns.some(pattern => pattern.test(message));
@@ -440,13 +463,13 @@ function detectPriceAlertIntention(message: string): UserIntention {
     return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
   }
 
-  const cryptoMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|doge)/i);
+  const cryptoMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|doge|dogecoin|shib|shiba)/i);
   const targetCrypto = cryptoMatch ? getTokenSymbol(cryptoMatch[1]) : null;
   
   const priceMatch = message.match(/([0-9,.]+)/i);
   const alertPrice = priceMatch ? priceMatch[1].replace(/[,.]/g, '') : null;
   
-  const direction = /cair|para baixo|below/i.test(message) ? 'below' : 'above';
+  const direction = /cair|para baixo|below|descer|baixar/i.test(message) ? 'below' : 'above';
 
   const missingInfo: string[] = [];
   if (!targetCrypto) missingInfo.push('crypto');
@@ -471,7 +494,11 @@ function detectEducationalIntention(message: string): UserIntention {
     /alfred.*explica/i,
     /como funciona/i,
     /qual.*vantagem/i,
-    /preciso entender/i
+    /preciso entender/i,
+    /me ensina/i,
+    /quero aprender/i,
+    /não sei.*o.*que.*é/i,
+    /qual.*diferença/i
   ];
 
   const isEducationalCommand = educationalPatterns.some(pattern => pattern.test(message));
@@ -496,14 +523,18 @@ function detectPortfolioCommands(message: string): boolean {
     /como est[áa].*desempenho/i,
     /resumo.*semanal|mensal|anual/i,
     /hist[óo]rico.*carteira/i,
-    /relat[óo]rio/i
+    /relat[óo]rio/i,
+    /meu.*saldo.*total/i,
+    /performance.*carteira/i,
+    /como.*está.*minha.*carteira/i,
+    /situação.*dos.*meus.*investimentos/i
   ];
 
   return portfolioPatterns.some(pattern => pattern.test(message));
 }
 
 function detectBalanceCheckIntention(message: string): UserIntention {
-  const balancePattern = /quanto.*tenho.*(?:de|em)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp)/i;
+  const balancePattern = /quanto.*tenho.*(?:de|em)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|doge|dogecoin|shib|shiba)/i;
   
   const match = message.match(balancePattern);
   if (!match) {

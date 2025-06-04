@@ -1,4 +1,3 @@
-
 import { UserIntention } from "./intentionDetector";
 import { ConversationMemory, getRecentlyMentionedCrypto } from "./conversationMemory";
 import { WalletSummary, formatWalletForResponse, checkSufficientBalance } from "./walletIntegration";
@@ -70,8 +69,10 @@ function generateGreetingResponse(walletData: WalletSummary): string {
   
   const greetings = [
     `Eae! 😊 Sou o Alfred, seu parceiro de cripto. Você tem ${walletInfo}. O que vamos fazer hoje?`,
-    `Olá! 🚀 Aqui é o Alfred. Vi que você tem ${walletInfo}. Em que posso ajudar?`,
-    `Opa! 👋 Alfred aqui. Sua carteira tem ${walletInfo}. Bora fazer uns trades?`
+    `Salve! 🚀 Aqui é o Alfred. Vi que você tem ${walletInfo}. Em que posso te ajudar?`,
+    `Opa! 👋 Alfred na área. Sua carteira tem ${walletInfo}. Bora fazer uns trades?`,
+    `Fala! 💪 Tudo certo? Você tem ${walletInfo} disponível. Qual vai ser o movimento?`,
+    `Beleza! 🔥 Alfred aqui pra te ajudar. Com ${walletInfo} na carteira, o que vamos fazer?`
   ];
   
   return greetings[Math.floor(Math.random() * greetings.length)];
@@ -86,33 +87,39 @@ function generateCryptoResponseReply(
   
   if (memory.pendingAction.amount && memory.pendingAction.sourceCrypto) {
     if (memory.pendingAction.amount === 'all') {
-      return `Perfeito! Vou usar todo seu saldo de ${memory.pendingAction.sourceCrypto} pra comprar ${crypto}. Bora fazer? 🚀`;
+      return `Perfeito! Vou usar todo seu saldo de ${memory.pendingAction.sourceCrypto} pra comprar ${crypto}. Bora fazer essa parada? 🚀`;
     } else {
-      return `Massa! Vou usar ${memory.pendingAction.amount} ${memory.pendingAction.sourceCrypto} pra comprar ${crypto}. Confirma? 🚀`;
+      return `Massa! Vou usar ${memory.pendingAction.amount} ${memory.pendingAction.sourceCrypto} pra comprar ${crypto}. Confirma aí? 🚀`;
     }
   }
   
-  return `Excelente escolha! ${crypto} é uma ótima moeda. Quanto você quer investir? Você tem ${formatWalletForResponse(walletData)}.`;
+  const responses = [
+    `Excelente escolha! ${crypto} é uma ótima moeda. Quanto você quer investir? Você tem ${formatWalletForResponse(walletData)}.`,
+    `Show de bola! ${crypto} tá com boa perspectiva. Qual valor você quer colocar?`,
+    `Boa! ${crypto} é uma pedrada. Me fala quanto você quer investir nessa belezura?`
+  ];
+  
+  return responses[Math.floor(Math.random() * responses.length)];
 }
 
 function generateAmountResponseReply(intention: UserIntention, walletData: WalletSummary): string {
   const { amount, sourceCrypto, targetCrypto } = intention;
   
   if (!targetCrypto) {
-    return "Ops, não lembro qual crypto você quer comprar. Pode me lembrar?";
+    return "Opa! Não lembro qual crypto você quer comprar. Pode me relembrar aí?";
   }
   
   const amountNum = parseFloat(amount!);
   const balanceCheck = checkSufficientBalance(walletData, amountNum, sourceCrypto);
   
   if (!balanceCheck.hasBalance) {
-    return `Eita! ${balanceCheck.message}. Quer ajustar o valor ou usar outra moeda?`;
+    return `Eita! ${balanceCheck.message}. Quer ajustar o valor ou usar outra moeda pra pagar?`;
   }
   
   if (sourceCrypto) {
-    return `Show! Vou usar ${amount} ${sourceCrypto} pra comprar ${targetCrypto}. Bora fazer? 🚀`;
+    return `Show! Vou usar ${amount} ${sourceCrypto} pra comprar ${targetCrypto}. Bora mandar ver? 🚀`;
   } else {
-    return `Perfeito! Vou comprar ${targetCrypto} usando R$ ${amount}. Confirma? 🚀`;
+    return `Perfeito! Vou comprar ${targetCrypto} usando R$ ${amount}. Confirma essa operação? 🚀`;
   }
 }
 
@@ -120,28 +127,46 @@ function generateBuyResponse(intention: UserIntention, walletData: WalletSummary
   const { targetCrypto, amount, sourceCrypto, isComplete, missingInfo } = intention;
   
   if (isComplete) {
-    // Comando completo - verificar saldo e gerar confirmação
     const amountNum = amount === 'all' ? 0 : parseFloat(amount!);
     
     if (amount !== 'all') {
       const balanceCheck = checkSufficientBalance(walletData, amountNum, sourceCrypto);
       if (!balanceCheck.hasBalance) {
-        return `Eita! ${balanceCheck.message}. Quer ajustar o valor?`;
+        return `Eita! ${balanceCheck.message}. Quer ajustar o valor ou usar outra grana?`;
       }
     }
     
     if (amount === 'all' && sourceCrypto) {
-      return `Show! Vou usar todo seu saldo de ${sourceCrypto} pra comprar ${targetCrypto}. Bora fazer? 🚀`;
+      const responses = [
+        `Show! Vou usar todo seu saldo de ${sourceCrypto} pra comprar ${targetCrypto}. Bora fazer essa compra? 🚀`,
+        `Massa! Todo o ${sourceCrypto} virando ${targetCrypto}. Confirma essa jogada? 🔥`,
+        `Perfeito! Vou converter todo seu ${sourceCrypto} em ${targetCrypto}. Partiu? 💪`
+      ];
+      return responses[Math.floor(Math.random() * responses.length)];
     } else if (sourceCrypto) {
-      return `Massa! Vou usar ${amount} ${sourceCrypto} pra comprar ${targetCrypto}. Confirma? 🚀`;
+      const responses = [
+        `Massa! Vou usar ${amount} ${sourceCrypto} pra comprar ${targetCrypto}. Confirma? 🚀`,
+        `Show! ${amount} ${sourceCrypto} virando ${targetCrypto}. Bora fazer? 🔥`,
+        `Beleza! Comprando ${targetCrypto} com ${amount} ${sourceCrypto}. Partiu? 💎`
+      ];
+      return responses[Math.floor(Math.random() * responses.length)];
     } else {
-      return `Perfeito! Vou comprar ${targetCrypto} usando R$ ${amount}. Bora fazer? 🚀`;
+      const responses = [
+        `Perfeito! Vou comprar ${targetCrypto} usando R$ ${amount}. Bora fazer? 🚀`,
+        `Show! Investindo R$ ${amount} em ${targetCrypto}. Confirma? 💰`,
+        `Massa! R$ ${amount} direto pro ${targetCrypto}. Partiu? 🔥`
+      ];
+      return responses[Math.floor(Math.random() * responses.length)];
     }
   }
   
-  // Comando incompleto
   if (!targetCrypto) {
-    return `Show! Quer comprar qual crypto? Bitcoin, Ethereum, Solana...? Você tem ${formatWalletForResponse(walletData)} disponível.`;
+    const responses = [
+      `Show! Quer comprar qual crypto? Bitcoin, Ethereum, Solana...? Você tem ${formatWalletForResponse(walletData)} disponível.`,
+      `Beleza! Qual moeda você quer pegar hoje? Tenho várias opções massa aqui!`,
+      `Massa! Em qual crypto você quer investir? Me conta aí qual tá no seu radar!`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!amount) {
@@ -149,31 +174,50 @@ function generateBuyResponse(intention: UserIntention, walletData: WalletSummary
       ? ` Você tem ${walletData.primaryStablecoins[0].amount.toFixed(2)} ${walletData.primaryStablecoins[0].symbol} disponível.`
       : '';
     
-    return `Beleza! Quer comprar ${targetCrypto}. Quanto você quer investir?${stablecoinSuggestion}`;
+    const responses = [
+      `Beleza! Quer comprar ${targetCrypto}. Quanto você quer investir?${stablecoinSuggestion}`,
+      `Show! ${targetCrypto} é uma boa. Qual valor você quer colocar nessa parada?`,
+      `Massa! ${targetCrypto} no radar. Me fala quanto você quer aplicar!`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
-  return `Tranquilo! Faltam algumas informações. ${missingInfo.join(' e ')}.`;
+  return `Tranquilo! Só faltam algumas informações: ${missingInfo.join(' e ')}.`;
 }
 
 function generateSellResponse(intention: UserIntention, walletData: WalletSummary): string {
   const { targetCrypto, amount, isComplete, missingInfo } = intention;
   
   if (isComplete && targetCrypto && amount) {
-    // Verificar se tem o asset
     const asset = walletData.assets.find(a => a.symbol.toUpperCase() === targetCrypto.toUpperCase());
     if (!asset) {
-      return `Ops! Você não tem ${targetCrypto} na sua carteira para vender.`;
+      return `Ops! Você não tem ${targetCrypto} na sua carteira pra vender. Quer comprar primeiro? 😅`;
     }
     
-    return `Beleza! Vou vender ${amount} ${targetCrypto} pra você. Confirma essa venda? 💰`;
+    const responses = [
+      `Beleza! Vou vender ${amount} ${targetCrypto} pra você. Confirma essa venda? 💰`,
+      `Show! Realizando ${amount} ${targetCrypto}. Bora fazer esse profit? 🔥`,
+      `Massa! Vendendo ${amount} ${targetCrypto}. Confirma a operação? 💸`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!targetCrypto) {
-    return "Show! Qual crypto você quer vender? Me fala aí!";
+    const responses = [
+      "Show! Qual crypto você quer vender? Me fala aí!",
+      "Beleza! Quer realizar qual moeda? Qual você quer vender?",
+      "Massa! De qual crypto você quer se desfazer?"
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!amount) {
-    return `Tranquilo! Quanto de ${targetCrypto} você quer vender?`;
+    const responses = [
+      `Tranquilo! Quanto de ${targetCrypto} você quer vender?`,
+      `Show! Qual quantidade de ${targetCrypto} você quer realizar?`,
+      `Beleza! Quantos ${targetCrypto} você quer converter em grana?`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   return `Preciso de mais informações: ${missingInfo.join(' e ')}.`;
@@ -183,19 +227,39 @@ function generateSwapResponse(intention: UserIntention, walletData: WalletSummar
   const { sourceCrypto, targetCrypto, amount, isComplete, missingInfo } = intention;
   
   if (isComplete && sourceCrypto && targetCrypto && amount) {
-    return `Show! Vou trocar ${amount} ${sourceCrypto} por ${targetCrypto}. Bora fazer essa troca? 🔄`;
+    const responses = [
+      `Show! Vou trocar ${amount} ${sourceCrypto} por ${targetCrypto}. Bora fazer essa troca? 🔄`,
+      `Massa! Convertendo ${amount} ${sourceCrypto} em ${targetCrypto}. Confirma? 🔀`,
+      `Beleza! Swap de ${amount} ${sourceCrypto} para ${targetCrypto}. Partiu? 🔃`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!sourceCrypto) {
-    return "Beleza! Qual crypto você quer trocar?";
+    const responses = [
+      "Beleza! Qual crypto você quer trocar?",
+      "Show! Qual moeda você quer converter?",
+      "Massa! De qual crypto você quer se desfazer pra pegar outra?"
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!targetCrypto) {
-    return `Massa! Você quer trocar ${sourceCrypto}. Por qual moeda?`;
+    const responses = [
+      `Massa! Você quer trocar ${sourceCrypto}. Por qual moeda?`,
+      `Show! ${sourceCrypto} você já tem. Qual você quer pegar no lugar?`,
+      `Beleza! Convertendo ${sourceCrypto}. Qual moeda você quer receber?`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!amount) {
-    return `Show! Quanto de ${sourceCrypto} você quer trocar por ${targetCrypto}?`;
+    const responses = [
+      `Show! Quanto de ${sourceCrypto} você quer trocar por ${targetCrypto}?`,
+      `Massa! Qual quantidade de ${sourceCrypto} vira ${targetCrypto}?`,
+      `Beleza! Quantos ${sourceCrypto} você quer converter em ${targetCrypto}?`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   return `Preciso saber: ${missingInfo.join(' e ')}.`;
@@ -205,22 +269,43 @@ function generateStakingResponse(intention: UserIntention, walletData: WalletSum
   const { targetCrypto, amount, isComplete, missingInfo } = intention;
   
   if (isComplete && targetCrypto && amount) {
-    return `Massa! Vou colocar ${amount} ${targetCrypto} em staking pra você. Vai render uma graninha! Bora? 📈`;
+    const responses = [
+      `Massa! Vou colocar ${amount} ${targetCrypto} em staking pra você. Vai render uma graninha! Bora? 📈`,
+      `Show! ${amount} ${targetCrypto} gerando renda passiva. Confirma essa aplicação? 💰`,
+      `Beleza! Stakando ${amount} ${targetCrypto} pra render juros. Partiu? 🔥`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!targetCrypto) {
-    return "Show! Qual moeda você quer colocar em staking para render?";
+    const responses = [
+      "Show! Qual moeda você quer colocar em staking para render?",
+      "Massa! Qual crypto você quer aplicar pra ganhar juros?",
+      "Beleza! Qual ativo você quer usar pra gerar renda passiva?"
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!amount) {
-    return `Beleza! Quanto de ${targetCrypto} você quer colocar em staking?`;
+    const responses = [
+      `Beleza! Quanto de ${targetCrypto} você quer colocar em staking?`,
+      `Show! Qual quantidade de ${targetCrypto} você quer aplicar?`,
+      `Massa! Quantos ${targetCrypto} você quer usar pra render?`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   return `Preciso saber: ${missingInfo.join(' e ')}.`;
 }
 
 function generateLendingResponse(walletData: WalletSummary): string {
-  return `Tranquilo! Vou te mostrar as opções de empréstimo baseadas na sua carteira. Você tem ${formatWalletForResponse(walletData)} que pode usar como colateral. 🏦`;
+  const responses = [
+    `Tranquilo! Vou te mostrar as opções de empréstimo baseadas na sua carteira. Você tem ${formatWalletForResponse(walletData)} que pode usar como colateral. 🏦`,
+    `Show! Com ${formatWalletForResponse(walletData)} você consegue fazer uns empréstimos massa. Vou te mostrar! 💰`,
+    `Beleza! Sua carteira com ${formatWalletForResponse(walletData)} dá pra fazer bons financiamentos. Partiu? 🔥`
+  ];
+  
+  return responses[Math.floor(Math.random() * responses.length)];
 }
 
 function generateInsuranceResponse(intention: UserIntention): string {
@@ -228,13 +313,33 @@ function generateInsuranceResponse(intention: UserIntention): string {
   
   switch (insuranceType) {
     case 'full_coverage':
-      return "Excelente! O Full Coverage Pack oferece proteção completa. Vou te mostrar as opções disponíveis! 🛡️";
+      const fullCoverageResponses = [
+        "Excelente! O Full Coverage Pack oferece proteção completa. Vou te mostrar as opções disponíveis! 🛡️",
+        "Show! Cobertura total é sempre uma boa. Vou abrir as opções do Full Coverage! 🔒",
+        "Massa! Proteção máxima é o caminho. Partiu Full Coverage Pack? 💪"
+      ];
+      return fullCoverageResponses[Math.floor(Math.random() * fullCoverageResponses.length)];
     case 'p2p':
-      return "Show! O P2P Insurance Pool é uma ótima opção colaborativa. Vou abrir pra você! 🤝";
+      const p2pResponses = [
+        "Show! O P2P Insurance Pool é uma ótima opção colaborativa. Vou abrir pra você! 🤝",
+        "Massa! Seguro colaborativo é top. Vou te mostrar o P2P Pool! 👥",
+        "Beleza! Proteção em comunidade é uma boa. Partiu P2P Insurance? 🌐"
+      ];
+      return p2pResponses[Math.floor(Math.random() * p2pResponses.length)];
     case 'blockchain':
-      return "Massa! Blockchain Insurance protege contra falhas de smart contracts. Vou te mostrar! ⛓️";
+      const blockchainResponses = [
+        "Massa! Blockchain Insurance protege contra falhas de smart contracts. Vou te mostrar! ⛓️",
+        "Show! Proteção contra bugs de contrato é essencial. Vou abrir o Blockchain Insurance! 🔐",
+        "Beleza! Seguro técnico é fundamental. Partiu Blockchain Insurance? 💻"
+      ];
+      return blockchainResponses[Math.floor(Math.random() * blockchainResponses.length)];
     default:
-      return "Beleza! Temos três tipos de seguro: Blockchain Insurance, P2P Pool e Full Coverage. Qual te interessa? 🛡️";
+      const generalResponses = [
+        "Beleza! Temos três tipos de seguro: Blockchain Insurance, P2P Pool e Full Coverage. Qual te interessa? 🛡️",
+        "Show! Proteção é essencial! Qual seguro você quer: Blockchain, P2P ou Full Coverage? 🔒",
+        "Massa! Segurança primeiro! Temos várias opções de proteção. Qual você prefere? 💪"
+      ];
+      return generalResponses[Math.floor(Math.random() * generalResponses.length)];
   }
 }
 
@@ -243,15 +348,30 @@ function generatePriceAlertResponse(intention: UserIntention): string {
   
   if (isComplete && targetCrypto && alertPrice) {
     const direction = alertDirection === 'below' ? 'cair para' : 'subir para';
-    return `Show! Vou criar um alerta quando ${targetCrypto} ${direction} ${alertPrice}. Você será notificado! 🔔`;
+    const responses = [
+      `Show! Vou criar um alerta quando ${targetCrypto} ${direction} ${alertPrice}. Você será notificado! 🔔`,
+      `Massa! Alerta criado: ${targetCrypto} ${direction} ${alertPrice}. Te aviso quando rolar! 📢`,
+      `Beleza! Monitorando ${targetCrypto} pra te avisar quando ${direction} ${alertPrice}! 👀`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!targetCrypto) {
-    return "Beleza! Para qual crypto você quer criar o alerta de preço?";
+    const responses = [
+      "Beleza! Para qual crypto você quer criar o alerta de preço?",
+      "Show! Qual moeda você quer monitorar?",
+      "Massa! De qual crypto você quer ficar de olho no preço?"
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (!alertPrice) {
-    return `Tranquilo! Qual preço de ${targetCrypto} você quer monitorar?`;
+    const responses = [
+      `Tranquilo! Qual preço de ${targetCrypto} você quer monitorar?`,
+      `Show! Em qual valor de ${targetCrypto} você quer ser avisado?`,
+      `Massa! Qual preço-alvo do ${targetCrypto} te interessa?`
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   return "Preciso de mais informações para criar seu alerta.";
@@ -260,22 +380,48 @@ function generatePriceAlertResponse(intention: UserIntention): string {
 function generateEducationalResponse(message: string): string {
   // Detectar sobre o que a pessoa quer aprender
   if (/staking/i.test(message)) {
-    return "Staking é quando você 'trava' suas cryptos para ajudar a validar transações na rede e ganhar recompensas! É como um rendimento passivo. Quer saber mais alguma coisa? 📚";
+    const responses = [
+      "Staking é quando você 'trava' suas cryptos para ajudar a validar transações na rede e ganhar recompensas! É como um rendimento passivo. Quer saber mais alguma coisa? 📚",
+      "Show! Staking é basicamente você emprestar suas moedas pra rede funcionar e ganhar juros por isso. É tipo uma poupança cripto! 💰",
+      "Massa! No staking você bloqueia suas cryptos pra ajudar a rede e recebe recompensas. É renda passiva pura! 🔥"
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (/seguro|insurance/i.test(message)) {
-    return "Os seguros cripto protegem seus ativos contra vários riscos: falhas de smart contracts, hacks, volatilidade extrema... É uma proteção extra para seu portfólio! 🛡️";
+    const responses = [
+      "Os seguros cripto protegem seus ativos contra vários riscos: falhas de smart contracts, hacks, volatilidade extrema... É uma proteção extra para seu portfólio! 🛡️",
+      "Show! Seguro cripto é tipo um 'plano de saúde' pros seus investimentos. Te protege contra bugs, hacks e outras paradas ruins! 🔒",
+      "Massa! Insurance cripto é sua rede de segurança. Se der ruim com contratos ou exchanges, você tá protegido! 💪"
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (/(bitcoin|btc)/i.test(message)) {
-    return "Bitcoin é a primeira e maior criptomoeda! É conhecida como 'ouro digital' - uma reserva de valor descentralizada. Funciona numa rede peer-to-peer sem bancos centrais. ₿";
+    const responses = [
+      "Bitcoin é a primeira e maior criptomoeda! É conhecida como 'ouro digital' - uma reserva de valor descentralizada. Funciona numa rede peer-to-peer sem bancos centrais. ₿",
+      "Show! Bitcoin é o pai de todas as cryptos. É tipo o ouro digital - limitado, seguro e sem governo controlando! 🔥",
+      "Massa! BTC é a moeda original. Funciona sem banco central, é super segura e todo mundo aceita como reserva de valor! 💎"
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
   if (/(ethereum|eth)/i.test(message)) {
-    return "Ethereum é uma plataforma que permite smart contracts e aplicações descentralizadas (DApps). É como um computador mundial onde você pode rodar programas! 🔗";
+    const responses = [
+      "Ethereum é uma plataforma que permite smart contracts e aplicações descentralizadas (DApps). É como um computador mundial onde você pode rodar programas! 🔗",
+      "Show! Ethereum é tipo o 'smartphone' das cryptos. Além de ser moeda, roda aplicativos descentralizados! 📱",
+      "Massa! ETH não é só moeda, é uma plataforma inteira! NFTs, DeFi, jogos... tudo roda no Ethereum! 🌐"
+    ];
+    return responses[Math.floor(Math.random() * responses.length)];
   }
   
-  return "Opa! Me manda uma pergunta mais específica que eu te explico direitinho. Posso falar sobre cryptos, staking, seguros, DeFi... 🤓";
+  const fallbackResponses = [
+    "Opa! Me manda uma pergunta mais específica que eu te explico direitinho. Posso falar sobre cryptos, staking, seguros, DeFi... 🤓",
+    "Beleza! Sobre o que você quer saber? Tenho conhecimento sobre várias paradas do mundo cripto! 💡",
+    "Show! Me conta qual assunto te interessa que eu te ensino tudo! Cryptos, DeFi, NFTs... 📚"
+  ];
+  
+  return fallbackResponses[Math.floor(Math.random() * fallbackResponses.length)];
 }
 
 function generatePortfolioResponse(walletData: WalletSummary): string {
