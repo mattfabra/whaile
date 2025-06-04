@@ -9,7 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Check, AlertTriangle, Info } from "lucide-react";
+import { Check, AlertTriangle, Info, ArrowRightLeft } from "lucide-react";
 
 interface ActionConfirmDialogProps {
   open: boolean;
@@ -34,7 +34,7 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
       case "SELL":
         return "Vender";
       case "SWAP":
-        return "Trocar";
+        return "Trocar (Swap)";
       case "STAKE":
         return "Fazer Staking";
       case "LEND":
@@ -76,12 +76,15 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
     }
   };
 
-  // Format amount to 2 decimal places
+  // Format amount to appropriate decimal places
   const formatAmount = (amount: string): string => {
     if (amount === "all") return "todo o saldo";
     try {
       const value = parseFloat(amount);
-      return value.toFixed(2);
+      // Para valores grandes como 12000, mostrar sem decimais
+      if (value >= 1000) return value.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+      // Para valores menores, mostrar até 6 decimais
+      return value.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
     } catch {
       return amount;
     }
@@ -91,13 +94,13 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
   const formatUsdValue = (value: string): string => {
     try {
       const numValue = parseFloat(value);
-      return `$${numValue.toFixed(2)}`;
+      return `$${numValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     } catch {
       return value;
     }
   };
 
-  // Generate action description - CORRIGIDO para mostrar valores calculados
+  // Generate action description - MELHORADO para SWAP
   const getActionDescription = (): string => {
     switch (actionType) {
       case "BUY":
@@ -108,7 +111,9 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
       case "SELL":
         return `Vender ${params.amount === "all" ? "toda a posição de" : formatAmount(params.amount || "0")} ${params.symbol}`;
       case "SWAP":
-        return `Trocar ${formatAmount(params.fromAmount || "0")} ${params.fromSymbol} por ${params.toAmount ? formatAmount(params.toAmount) : "~"} ${params.toSymbol}`;
+        const fromAmount = params.fromAmount ? formatAmount(params.fromAmount) : "0";
+        const toAmount = params.toAmount ? formatAmount(params.toAmount) : "~";
+        return `Trocar ${fromAmount} ${params.fromSymbol} por ${toAmount} ${params.toSymbol}`;
       case "STAKE":
         return `Fazer staking de ${formatAmount(params.amount || "0")} ${params.symbol}`;
       case "LEND":
@@ -141,15 +146,17 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
     return (
       actionType === "TRANSFER" ||
       (actionType === "SELL" && params.amount === "all") ||
-      (actionType === "SWAP" && parseFloat(params.fromAmount || "0") > 1000)
+      (actionType === "SWAP" && parseFloat(params.fromAmount || "0") > 1000) ||
+      (actionType === "BUY" && parseFloat(params.amount || "0") > 1000)
     );
   };
 
   // Calculate estimated impact on portfolio
   const getPortfolioImpact = (): string => {
-    // This would ideally use actual portfolio data to calculate impact
-    // For now, returning a placeholder message
     if (actionType === "BUY" || actionType === "SELL" || actionType === "SWAP") {
+      if (actionType === "SWAP") {
+        return `Esta operação de swap irá trocar seus ${params.fromSymbol} por ${params.toSymbol}. Os valores serão atualizados automaticamente após a confirmação.`;
+      }
       return "Esta operação modificará seu portfólio. Os valores serão atualizados automaticamente após a confirmação.";
     }
     return "";
@@ -167,6 +174,8 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
           <AlertDialogTitle className="flex items-center gap-2">
             {isHighRisk() ? (
               <AlertTriangle className="h-5 w-5 text-destructive" />
+            ) : actionType === "SWAP" ? (
+              <ArrowRightLeft className="h-5 w-5 text-blue-500" />
             ) : (
               <Check className="h-5 w-5 text-primary" />
             )}
@@ -179,45 +188,50 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
 
         <div className="flex flex-col gap-3 py-4">
           {/* Additional transaction details */}
-          {params.symbol && (
+          {actionType === "SWAP" && (
+            <>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Enviando:</span>
+                <span className="font-medium">{formatAmount(params.fromAmount || "0")} {params.fromSymbol}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Recebendo:</span>
+                <span className="font-medium text-green-600">{formatAmount(params.toAmount || "0")} {params.toSymbol}</span>
+              </div>
+              {params.exchangeRate && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Taxa de Câmbio:</span>
+                  <span className="text-xs">1 {params.fromSymbol} = {params.exchangeRate} {params.toSymbol}</span>
+                </div>
+              )}
+            </>
+          )}
+
+          {actionType !== "SWAP" && params.symbol && (
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Token:</span>
               <span className="font-medium">{params.symbol}</span>
             </div>
           )}
 
-          {params.amount && params.amount !== "all" && (
+          {actionType !== "SWAP" && params.amount && params.amount !== "all" && (
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Quantidade:</span>
               <span className="font-medium">{formatAmount(params.amount)} {params.symbol}</span>
             </div>
           )}
 
-          {params.usingAmount && (
+          {params.usingAmount && actionType !== "SWAP" && (
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Pagando:</span>
               <span className="font-medium">{formatAmount(params.usingAmount)} {params.usingCrypto || 'USDT'}</span>
             </div>
           )}
 
-          {params.price && (
+          {params.price && actionType !== "SWAP" && (
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Preço Unitário:</span>
               <span className="font-medium">1 {params.symbol} = {formatAmount(params.price)} {params.usingCrypto || 'USDT'}</span>
-            </div>
-          )}
-
-          {params.fromAmount && (
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">De:</span>
-              <span className="font-medium">{formatAmount(params.fromAmount)} {params.fromSymbol}</span>
-            </div>
-          )}
-
-          {params.toSymbol && (
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Para:</span>
-              <span className="font-medium">{params.toAmount ? formatAmount(params.toAmount) : "~"} {params.toSymbol}</span>
             </div>
           )}
 
@@ -270,7 +284,10 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
 
           <div className="mt-2 p-3 bg-muted rounded-lg">
             <p className="text-sm text-muted-foreground">
-              Esta ação será processada pelo sistema. Verifique os detalhes antes de confirmar.
+              {actionType === "SWAP" ? 
+                "Esta operação de swap será processada instantaneamente. Verifique os valores antes de confirmar." :
+                "Esta ação será processada pelo sistema. Verifique os detalhes antes de confirmar."
+              }
             </p>
           </div>
         </div>
@@ -278,7 +295,7 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
         <AlertDialogFooter>
           <AlertDialogCancel onClick={handleCancel}>Cancelar</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} className="bg-primary hover:bg-primary/90">
-            Confirmar
+            Confirmar {actionType === "SWAP" ? "Swap" : ""}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

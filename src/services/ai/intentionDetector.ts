@@ -308,7 +308,9 @@ function detectSwapIntention(message: string, walletData: WalletSummary): UserIn
     /alfred.*troca/i,
     /mudar.*de.*btc.*para.*eth/i,
     /(bitcoin|btc|ethereum|eth).*por.*(ethereum|eth|bitcoin|btc|usdc|usdt)/i,
-    /trocar.*meu.*btc.*por/i
+    /trocar.*meu.*btc.*por/i,
+    /aca.*swap/i,
+    /fazer.*swap/i
   ];
 
   const isSwapCommand = swapPatterns.some(pattern => pattern.test(message));
@@ -317,14 +319,28 @@ function detectSwapIntention(message: string, walletData: WalletSummary): UserIn
     return { type: 'unknown', confidence: 0, isComplete: false, missingInfo: [], rawMessage: message };
   }
 
-  const fromMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|doge|dogecoin|shib|shiba)/i);
-  const toMatch = message.match(/(?:por|para|em|to)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|usdt|usdc|doge|dogecoin|shib|shiba)/i);
+  // Melhor detecção para "swap dos 12.000 bitcoins para USDT"
+  const fromToMatch = message.match(/(?:swap|troc[ae]r?).*?(?:dos?|de)\s*([0-9,.]+)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|doge|dogecoin|shib|shiba)s?\s*(?:para|por|to)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|usdt|usdc|doge|dogecoin|shib|shiba)/i);
   
-  const sourceCrypto = fromMatch ? getTokenSymbol(fromMatch[1]) : null;
-  const targetCrypto = toMatch ? getTokenSymbol(toMatch[1]) : null;
+  let sourceCrypto = null;
+  let targetCrypto = null;
+  let amount = null;
   
-  const amountMatch = message.match(/([0-9,.]+)/i);
-  const amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : null;
+  if (fromToMatch) {
+    amount = fromToMatch[1].replace(/[,.]/g, '');
+    sourceCrypto = getTokenSymbol(fromToMatch[2]);
+    targetCrypto = getTokenSymbol(fromToMatch[3]);
+  } else {
+    // Fallback para detecção original
+    const fromMatch = message.match(/(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|doge|dogecoin|shib|shiba)/i);
+    const toMatch = message.match(/(?:por|para|em|to)\s*(bitcoin|btc|ethereum|eth|solana|sol|avalanche|avax|cardano|ada|polygon|matic|polkadot|dot|chainlink|link|ripple|xrp|usdt|usdc|doge|dogecoin|shib|shiba)/i);
+    
+    sourceCrypto = fromMatch ? getTokenSymbol(fromMatch[1]) : null;
+    targetCrypto = toMatch ? getTokenSymbol(toMatch[1]) : null;
+    
+    const amountMatch = message.match(/([0-9,.]+)/i);
+    amount = amountMatch ? amountMatch[1].replace(/[,.]/g, '') : null;
+  }
 
   const missingInfo: string[] = [];
   if (!sourceCrypto) missingInfo.push('source_crypto');

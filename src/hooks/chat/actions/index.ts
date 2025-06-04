@@ -1,3 +1,4 @@
+
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
 import { executeStakeAction } from "./stake";
 import { executeWithdrawStakeAction } from "./withdraw-stake";
@@ -10,28 +11,28 @@ import { executeAlertAction } from "./alerts";
 import { executePortfolioAction } from "./portfolio";
 import { WalletContextType } from "@/types/wallet";
 
-// Nova função para executar ações de trading
+// Nova função para executar ações de trading incluindo SWAP
 async function executeTradingAction(
   actionType: string,
   params: Record<string, string>,
   walletContext: WalletContextType
 ): Promise<ActionExecutionResult> {
-  const { symbol, amount, usingCrypto, usingAmount, price } = params;
-  
-  if (!symbol || !amount) {
-    return {
-      success: false,
-      message: "Parâmetros insuficientes para a operação de trading",
-    };
-  }
+  const { symbol, amount, usingCrypto, usingAmount, price, fromSymbol, toSymbol, fromAmount, toAmount } = params;
   
   try {
-    const cryptoAmount = parseFloat(amount);
-    const cryptoPrice = price ? parseFloat(price) : 1;
-    const spendAmount = usingAmount ? parseFloat(usingAmount) : cryptoAmount * cryptoPrice;
-    
     switch (actionType) {
       case "BUY":
+        if (!symbol || !amount) {
+          return {
+            success: false,
+            message: "Parâmetros insuficientes para a operação de compra",
+          };
+        }
+        
+        const cryptoAmount = parseFloat(amount);
+        const cryptoPrice = price ? parseFloat(price) : 1;
+        const spendAmount = usingAmount ? parseFloat(usingAmount) : cryptoAmount * cryptoPrice;
+        
         console.log(`🛒 Executando compra: ${cryptoAmount} ${symbol} por ${spendAmount} ${usingCrypto || 'USDT'}`);
         
         // Verificar se tem USDT suficiente
@@ -77,11 +78,21 @@ async function executeTradingAction(
         }
         
       case "SELL":
-        console.log(`💰 Executando venda: ${cryptoAmount} ${symbol}`);
+        if (!symbol || !amount) {
+          return {
+            success: false,
+            message: "Parâmetros insuficientes para a operação de venda",
+          };
+        }
+        
+        const sellAmount = parseFloat(amount);
+        const sellPrice = price ? parseFloat(price) : 1;
+        
+        console.log(`💰 Executando venda: ${sellAmount} ${symbol}`);
         
         // Verificar se tem a crypto para vender
         const assetToSell = walletContext.assets.find(a => a.symbol === symbol);
-        if (!assetToSell || assetToSell.amount < cryptoAmount) {
+        if (!assetToSell || assetToSell.amount < sellAmount) {
           return {
             success: false,
             message: `Você não tem ${symbol} suficiente para vender.`,
@@ -90,24 +101,24 @@ async function executeTradingAction(
         
         // Executar venda e verificar sucesso
         try {
-          const sellResult = walletContext.sellAsset(symbol, cryptoAmount, cryptoPrice);
+          const sellResult = walletContext.sellAsset(symbol, sellAmount, sellPrice);
           
           // Verificar se a venda foi bem-sucedida checando se o amount diminuiu
           const updatedAsset = walletContext.assets.find(a => a.symbol === symbol);
-          const expectedNewAmount = assetToSell.amount - cryptoAmount;
+          const expectedNewAmount = assetToSell.amount - sellAmount;
           
           if (!updatedAsset || updatedAsset.amount <= expectedNewAmount * 1.01) { // Permitir pequena tolerância
             console.log(`✅ Venda bem-sucedida: ${symbol} removido/reduzido na carteira`);
             
             // Disparar evento imediato de atualização
             const updateEvent = new CustomEvent('alfred-wallet-updated', {
-              detail: { action: 'sell', symbol, amount: cryptoAmount }
+              detail: { action: 'sell', symbol, amount: sellAmount }
             });
             window.dispatchEvent(updateEvent);
             
             return {
               success: true,
-              message: `Venda realizada com sucesso! Você vendeu ${cryptoAmount.toFixed(6)} ${symbol}.`,
+              message: `Venda realizada com sucesso! Você vendeu ${sellAmount.toFixed(6)} ${symbol}.`,
             };
           } else {
             return {
@@ -120,6 +131,55 @@ async function executeTradingAction(
           return {
             success: false,
             message: "Falha ao executar a venda. Tente novamente.",
+          };
+        }
+        
+      case "SWAP":
+        if (!fromSymbol || !toSymbol || !fromAmount) {
+          return {
+            success: false,
+            message: "Parâmetros insuficientes para a operação de swap",
+          };
+        }
+        
+        const swapFromAmount = parseFloat(fromAmount);
+        const swapToAmount = toAmount ? parseFloat(toAmount) : 0;
+        
+        console.log(`🔃 Executando swap: ${swapFromAmount} ${fromSymbol} → ${swapToAmount} ${toSymbol}`);
+        
+        // Verificar se tem a crypto de origem
+        const fromAsset = walletContext.assets.find(a => a.symbol === fromSymbol);
+        if (!fromAsset || fromAsset.amount < swapFromAmount) {
+          return {
+            success: false,
+            message: `Você não tem ${fromSymbol} suficiente para o swap. Você tem ${fromAsset?.amount.toFixed(6) || '0'} ${fromSymbol}.`,
+          };
+        }
+        
+        try {
+          // Primeiro vender o asset de origem
+          const sellResult = walletContext.sellAsset(fromSymbol, swapFromAmount, 1);
+          
+          // Depois comprar o asset de destino
+          const buyResult = walletContext.buyAsset(toSymbol, toSymbol, swapToAmount, 1);
+          
+          console.log(`✅ Swap bem-sucedido: ${swapFromAmount} ${fromSymbol} → ${swapToAmount} ${toSymbol}`);
+          
+          // Disparar evento imediato de atualização
+          const updateEvent = new CustomEvent('alfred-wallet-updated', {
+            detail: { action: 'swap', fromSymbol, toSymbol, fromAmount: swapFromAmount, toAmount: swapToAmount }
+          });
+          window.dispatchEvent(updateEvent);
+          
+          return {
+            success: true,
+            message: `Swap realizado com sucesso! Você trocou ${swapFromAmount.toFixed(6)} ${fromSymbol} por ${swapToAmount.toFixed(6)} ${toSymbol}.`,
+          };
+        } catch (error) {
+          console.error("Erro no swap:", error);
+          return {
+            success: false,
+            message: "Falha ao executar o swap. Tente novamente.",
           };
         }
         
