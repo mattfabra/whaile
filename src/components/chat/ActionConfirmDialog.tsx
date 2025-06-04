@@ -1,4 +1,3 @@
-
 import React from "react";
 import {
   AlertDialog,
@@ -98,11 +97,14 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
     }
   };
 
-  // Generate action description
+  // Generate action description - CORRIGIDO para mostrar valores calculados
   const getActionDescription = (): string => {
     switch (actionType) {
       case "BUY":
-        return `Comprar ${params.amount || formatAmount(String(parseFloat(params.usingAmount || "0") / 10000))} ${params.symbol} com ${params.usingAmount} ${params.usingSymbol || "USDT"}`;
+        const buyAmount = params.amount ? formatAmount(params.amount) : "0";
+        const usingAmount = params.usingAmount ? formatAmount(params.usingAmount) : "0";
+        const usingCrypto = params.usingCrypto || "USDT";
+        return `Comprar ${buyAmount} ${params.symbol} usando ${usingAmount} ${usingCrypto}`;
       case "SELL":
         return `Vender ${params.amount === "all" ? "toda a posição de" : formatAmount(params.amount || "0")} ${params.symbol}`;
       case "SWAP":
@@ -188,6 +190,20 @@ export const ActionConfirmDialog: React.FC<ActionConfirmDialogProps> = ({
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Quantidade:</span>
               <span className="font-medium">{formatAmount(params.amount)} {params.symbol}</span>
+            </div>
+          )}
+
+          {params.usingAmount && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Pagando:</span>
+              <span className="font-medium">{formatAmount(params.usingAmount)} {params.usingCrypto || 'USDT'}</span>
+            </div>
+          )}
+
+          {params.price && (
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Preço Unitário:</span>
+              <span className="font-medium">1 {params.symbol} = {formatAmount(params.price)} {params.usingCrypto || 'USDT'}</span>
             </div>
           )}
 

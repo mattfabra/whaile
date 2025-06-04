@@ -11,6 +11,92 @@ import { executeAlertAction } from "./alerts";
 import { executePortfolioAction } from "./portfolio";
 import { WalletContextType } from "@/types/wallet";
 
+// Nova função para executar ações de trading
+async function executeTradingAction(
+  actionType: string,
+  params: Record<string, string>,
+  walletContext: WalletContextType
+): Promise<ActionExecutionResult> {
+  const { symbol, amount, usingCrypto, usingAmount, price } = params;
+  
+  if (!symbol || !amount) {
+    return {
+      success: false,
+      message: "Parâmetros insuficientes para a operação de trading",
+    };
+  }
+  
+  try {
+    const cryptoAmount = parseFloat(amount);
+    const cryptoPrice = price ? parseFloat(price) : 1;
+    const spendAmount = usingAmount ? parseFloat(usingAmount) : cryptoAmount * cryptoPrice;
+    
+    switch (actionType) {
+      case "BUY":
+        // Verificar se tem USDT suficiente
+        const usdtAsset = walletContext.assets.find(a => a.symbol === 'USDT');
+        if (!usdtAsset || usdtAsset.amount < spendAmount) {
+          return {
+            success: false,
+            message: `Saldo insuficiente de ${usingCrypto || 'USDT'}. Você precisa de ${spendAmount.toFixed(2)}.`,
+          };
+        }
+        
+        // Executar compra
+        const buySuccess = walletContext.buyAsset(symbol, symbol, cryptoAmount, cryptoPrice);
+        
+        if (buySuccess) {
+          return {
+            success: true,
+            message: `Compra realizada com sucesso! Você comprou ${cryptoAmount.toFixed(6)} ${symbol} por ${spendAmount.toFixed(2)} ${usingCrypto || 'USDT'}.`,
+          };
+        } else {
+          return {
+            success: false,
+            message: "Falha ao executar a compra. Tente novamente.",
+          };
+        }
+        
+      case "SELL":
+        // Verificar se tem a crypto para vender
+        const assetToSell = walletContext.assets.find(a => a.symbol === symbol);
+        if (!assetToSell || assetToSell.amount < cryptoAmount) {
+          return {
+            success: false,
+            message: `Você não tem ${symbol} suficiente para vender.`,
+          };
+        }
+        
+        // Executar venda
+        const sellSuccess = walletContext.sellAsset(symbol, cryptoAmount, cryptoPrice);
+        
+        if (sellSuccess) {
+          return {
+            success: true,
+            message: `Venda realizada com sucesso! Você vendeu ${cryptoAmount.toFixed(6)} ${symbol}.`,
+          };
+        } else {
+          return {
+            success: false,
+            message: "Falha ao executar a venda. Tente novamente.",
+          };
+        }
+        
+      default:
+        return {
+          success: false,
+          message: `Ação de trading desconhecida: ${actionType}`,
+        };
+    }
+  } catch (error) {
+    console.error("Erro ao executar ação de trading:", error);
+    return {
+      success: false,
+      message: "Erro interno ao processar a operação de trading.",
+    };
+  }
+}
+
 export async function executeAction(
   actionType: string | null,
   params: Record<string, string>,
@@ -29,10 +115,7 @@ export async function executeAction(
       case "BUY":
       case "SELL":
       case "SWAP":
-        return {
-          success: false,
-          message: "Funcionalidade de trading temporariamente indisponível.",
-        };
+        return executeTradingAction(actionType, params, walletContext);
 
       case "STAKE":
         return executeStakeAction(params, executionContext, walletContext.createStakingPosition);

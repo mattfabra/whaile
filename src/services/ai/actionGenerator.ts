@@ -1,6 +1,6 @@
 
 import { UserIntention } from "./intentionDetector";
-import { WalletSummary, checkSufficientBalance } from "./walletIntegration";
+import { WalletSummary, checkSufficientBalance, calculateBuyAmount } from "./walletIntegration";
 
 export interface ActionResult {
   shouldGenerate: boolean;
@@ -54,23 +54,44 @@ function generateBuyAction(intention: UserIntention, walletData: WalletSummary):
     if (!balanceCheck.hasBalance) {
       return { shouldGenerate: false, reason: balanceCheck.message };
     }
+    
+    // Calcular quantidade real de crypto que será comprada
+    const buyCalculation = calculateBuyAmount(amountNum, targetCrypto);
+    
+    // Gerar tag de ação com valores calculados
+    let actionTag = `[ACTION:BUY] symbol=${targetCrypto} amount=${buyCalculation.amount.toFixed(8)}`;
+    
+    if (sourceCrypto && amount) {
+      actionTag += ` usingCrypto=${sourceCrypto} usingAmount=${amount} price=${buyCalculation.price}`;
+    } else if (amount) {
+      actionTag += ` usingAmount=${amount} price=${buyCalculation.price}`;
+    }
+    
+    return {
+      shouldGenerate: true,
+      actionTag
+    };
   }
   
-  // Gerar tag de ação
-  let actionTag = `[ACTION:BUY] symbol=${targetCrypto}`;
-  
-  if (amount === 'all' && sourceCrypto) {
-    actionTag += ` usingCrypto=${sourceCrypto} useFullBalance=true`;
-  } else if (sourceCrypto && amount) {
-    actionTag += ` usingCrypto=${sourceCrypto} usingAmount=${amount}`;
-  } else if (amount) {
-    actionTag += ` usingAmount=${amount}`;
+  // Para 'all', usar todo o saldo da crypto fonte
+  if (sourceCrypto) {
+    const sourceAsset = walletData.assets.find(a => a.symbol.toUpperCase() === sourceCrypto.toUpperCase());
+    if (!sourceAsset) {
+      return { shouldGenerate: false, reason: `Você não tem ${sourceCrypto} na carteira` };
+    }
+    
+    // Calcular quantidade com todo o saldo
+    const buyCalculation = calculateBuyAmount(sourceAsset.value, targetCrypto);
+    
+    const actionTag = `[ACTION:BUY] symbol=${targetCrypto} amount=${buyCalculation.amount.toFixed(8)} usingCrypto=${sourceCrypto} useFullBalance=true price=${buyCalculation.price}`;
+    
+    return {
+      shouldGenerate: true,
+      actionTag
+    };
   }
   
-  return {
-    shouldGenerate: true,
-    actionTag
-  };
+  return { shouldGenerate: false, reason: "Informações insuficientes para compra" };
 }
 
 function generateSellAction(intention: UserIntention, walletData: WalletSummary): ActionResult {
