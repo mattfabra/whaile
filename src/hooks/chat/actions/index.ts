@@ -1,4 +1,3 @@
-
 import { ActionExecutionContext, ActionExecutionResult } from "./types";
 import { executeStakeAction } from "./stake";
 import { executeWithdrawStakeAction } from "./withdraw-stake";
@@ -42,15 +41,14 @@ async function executeTradingAction(
           };
         }
         
-        // Executar compra
-        const buySuccess = walletContext.buyAsset(symbol, symbol, cryptoAmount, cryptoPrice);
-        
-        if (buySuccess) {
+        // Executar compra (buyAsset retorna void, então assumimos sucesso se não houve erro)
+        try {
+          walletContext.buyAsset(symbol, symbol, cryptoAmount, cryptoPrice);
           return {
             success: true,
             message: `Compra realizada com sucesso! Você comprou ${cryptoAmount.toFixed(6)} ${symbol} por ${spendAmount.toFixed(2)} ${usingCrypto || 'USDT'}.`,
           };
-        } else {
+        } catch (error) {
           return {
             success: false,
             message: "Falha ao executar a compra. Tente novamente.",
@@ -67,15 +65,14 @@ async function executeTradingAction(
           };
         }
         
-        // Executar venda
-        const sellSuccess = walletContext.sellAsset(symbol, cryptoAmount, cryptoPrice);
-        
-        if (sellSuccess) {
+        // Executar venda (sellAsset retorna void, então assumimos sucesso se não houve erro)
+        try {
+          walletContext.sellAsset(symbol, cryptoAmount, cryptoPrice);
           return {
             success: true,
             message: `Venda realizada com sucesso! Você vendeu ${cryptoAmount.toFixed(6)} ${symbol}.`,
           };
-        } else {
+        } catch (error) {
           return {
             success: false,
             message: "Falha ao executar a venda. Tente novamente.",
