@@ -267,11 +267,11 @@ function generateEducationalResponse(message: string): string {
     return "Os seguros cripto protegem seus ativos contra vários riscos: falhas de smart contracts, hacks, volatilidade extrema... É uma proteção extra para seu portfólio! 🛡️";
   }
   
-  if /(bitcoin|btc)/i.test(message)) {
+  if (/(bitcoin|btc)/i.test(message)) {
     return "Bitcoin é a primeira e maior criptomoeda! É conhecida como 'ouro digital' - uma reserva de valor descentralizada. Funciona numa rede peer-to-peer sem bancos centrais. ₿";
   }
   
-  if /(ethereum|eth)/i.test(message)) {
+  if (/(ethereum|eth)/i.test(message)) {
     return "Ethereum é uma plataforma que permite smart contracts e aplicações descentralizadas (DApps). É como um computador mundial onde você pode rodar programas! 🔗";
   }
   
