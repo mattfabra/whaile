@@ -1,4 +1,3 @@
-
 import { WalletContextType, Asset } from "@/types/wallet";
 
 export interface WalletSummary {
@@ -67,16 +66,34 @@ export function formatWalletForResponse(walletData: WalletSummary): string {
     return "sua carteira está vazia";
   }
   
-  let description = `R$ ${walletData.totalBalance.toFixed(2)} no total`;
+  // CORREÇÃO PRINCIPAL: Para carteiras com apenas 1 asset, mostrar formato simples
+  if (walletData.totalAssets === 1) {
+    const singleAsset = walletData.assets[0];
+    const amount = singleAsset.amount;
+    const symbol = singleAsset.symbol;
+    
+    // Formatação mais limpa para números
+    const formattedAmount = amount >= 1 
+      ? amount.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
+      : amount.toFixed(6);
+    
+    return `${formattedAmount} ${symbol}`;
+  }
+  
+  // Para carteiras com múltiplos assets, usar formato detalhado
+  let description = `R$ ${walletData.totalBalance.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} no total`;
   
   if (walletData.primaryStablecoins.length > 0) {
     const stableAmount = walletData.primaryStablecoins.reduce((sum, asset) => sum + asset.amount, 0);
-    description += `, incluindo ${stableAmount.toFixed(2)} em stablecoins`;
+    description += `, incluindo ${stableAmount.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} em stablecoins`;
   }
   
-  if (walletData.topAssets.length > 0) {
+  if (walletData.topAssets.length > 1) {
     const topAsset = walletData.topAssets[0];
-    description += ` e ${topAsset.amount.toFixed(6)} ${topAsset.symbol}`;
+    const formattedAmount = topAsset.amount >= 1 
+      ? topAsset.amount.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
+      : topAsset.amount.toFixed(6);
+    description += ` e ${formattedAmount} ${topAsset.symbol}`;
   }
   
   return description;
