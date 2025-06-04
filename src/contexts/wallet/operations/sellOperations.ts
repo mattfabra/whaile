@@ -3,7 +3,6 @@ import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
 import { clearChartCache } from ".";
 
-// Explicitly defining the DUST_THRESHOLD to be consistent across all files
 const DUST_THRESHOLD = 0.00001;
 
 export const useSellOperations = (
@@ -12,15 +11,15 @@ export const useSellOperations = (
   transactions: Transaction[],
   setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>
 ) => {
-  // Enhanced sell asset function with explicit asset removal when balance becomes zero
   const sellAsset = (symbol: string, amount: number, price: number): boolean => {
     try {
+      // CORREÇÃO: Validações mais rigorosas no início
       if (!symbol || amount <= 0 || price <= 0) {
-        console.error("Invalid sell parameters:", { symbol, amount, price });
+        console.error(`❌ sellAsset: Parâmetros inválidos: symbol=${symbol}, amount=${amount}, price=${price}`);
         return false;
       }
 
-      console.log(`Selling ${amount} ${symbol} at price ${price}`);
+      console.log(`💰 sellAsset: Tentando vender ${amount} ${symbol} at price ${price}`);
 
       // Find the asset in the portfolio
       const assetIndex = assets.findIndex(
@@ -28,50 +27,32 @@ export const useSellOperations = (
       );
 
       if (assetIndex === -1) {
-        console.error(`Asset ${symbol} not found in portfolio`);
+        console.error(`❌ sellAsset: Asset ${symbol} not found in portfolio`);
         return false;
       }
 
-      // Check if there's enough balance
-      if (assets[assetIndex].amount < amount) {
-        console.error(
-          `Insufficient balance: Has ${assets[assetIndex].amount} ${symbol}, trying to sell ${amount}`
-        );
+      // CORREÇÃO: Verificar saldo antes de qualquer operação
+      const currentAmount = assets[assetIndex].amount;
+      if (currentAmount < amount) {
+        console.error(`❌ sellAsset: Saldo insuficiente: Tem ${currentAmount} ${symbol}, tentando vender ${amount}`);
         return false;
       }
 
       // Calculate USDT equivalent
       const usdtAmount = amount * price;
-      console.log(`Equivalent in USDT: ${usdtAmount}`);
+      console.log(`💵 Equivalent in USDT: ${usdtAmount}`);
 
-      // Find USDT in portfolio or create it
-      const usdtIndex = assets.findIndex(
-        (a) => a.symbol.toUpperCase() === "USDT"
-      );
-
-      // Create a new transaction for history - Note the lowercase 'sell'
-      const newTransaction: Transaction = {
-        type: "sell",
-        symbol,
-        amount: amount,
-        price: price,
-        timestamp: new Date(),
-      };
-
-      // Create a new array instead of mutating the existing one
+      // CORREÇÃO: Criar nova array e verificar integridade antes de aplicar
       let updatedAssets = [...assets];
-
-      // Subtract from source asset
-      const newAmount = updatedAssets[assetIndex].amount - amount;
       
-      // CRITICAL FIX: More aggressive asset removal with stricter threshold check
-      // If we're selling the entire balance (or very close to it), remove the asset
+      // Subtract from source asset
+      const newAmount = currentAmount - amount;
+      
+      // Determine if asset should be removed completely
       if (newAmount <= DUST_THRESHOLD) {
-        // Asset amount is zero or dust - remove it completely
-        console.log(`CRITICAL: Removing ${symbol} from portfolio completely (balance ≈ 0)`);
-        // Remove the asset from the array COMPLETELY - this is the critical fix
+        console.log(`🗑️ Removing ${symbol} from portfolio completely (balance ≈ 0)`);
         updatedAssets = updatedAssets.filter((_, index) => index !== assetIndex);
-        console.log(`After removal, asset still exists: ${updatedAssets.some(a => a.symbol === symbol)}`);
+        console.log(`After removal, ${symbol} still exists: ${updatedAssets.some(a => a.symbol === symbol)}`);
       } else {
         // Just update the amount if it's a partial sell
         updatedAssets[assetIndex] = {
@@ -82,11 +63,16 @@ export const useSellOperations = (
       }
 
       // Add to USDT balance (only for regular sell operations, not for swaps)
+      const usdtIndex = updatedAssets.findIndex(
+        (a) => a.symbol.toUpperCase() === "USDT"
+      );
+
       if (usdtIndex >= 0) {
+        const newUsdtAmount = updatedAssets[usdtIndex].amount + usdtAmount;
         updatedAssets[usdtIndex] = {
           ...updatedAssets[usdtIndex],
-          amount: updatedAssets[usdtIndex].amount + usdtAmount,
-          value: updatedAssets[usdtIndex].value + usdtAmount,
+          amount: newUsdtAmount,
+          value: newUsdtAmount,
         };
       } else {
         // Create USDT entry if it doesn't exist
@@ -98,8 +84,14 @@ export const useSellOperations = (
         });
       }
 
-      // CRITICAL FIX: Update state with the new assets array and log the result
-      console.log("CRITICAL: Setting new assets array with length:", updatedAssets.length);
+      // CORREÇÃO: Verificação final de integridade antes de aplicar mudanças
+      const hasNegativeAmounts = updatedAssets.some(asset => asset.amount < 0);
+      if (hasNegativeAmounts) {
+        console.error(`❌ sellAsset: Operação resultaria em amounts negativos - cancelando`);
+        return false;
+      }
+
+      console.log("✅ Setting new assets array with length:", updatedAssets.length);
       console.log("Assets before update:", assets.map(a => `${a.symbol}: ${a.amount}`));
       console.log("Assets after update:", updatedAssets.map(a => `${a.symbol}: ${a.amount}`));
       setAssets(updatedAssets);
@@ -109,6 +101,13 @@ export const useSellOperations = (
       const isSwapOperation = callerFunction.includes('SWAP') || callerFunction.includes('swap');
       
       if (!isSwapOperation) {
+        const newTransaction: Transaction = {
+          type: "sell",
+          symbol,
+          amount: amount,
+          price: price,
+          timestamp: new Date(),
+        };
         setTransactions([...transactions, newTransaction]);
       }
 
@@ -137,7 +136,7 @@ export const useSellOperations = (
 
       return true;
     } catch (error) {
-      console.error("Error in sellAsset:", error);
+      console.error("❌ Error in sellAsset:", error);
       return false;
     }
   };

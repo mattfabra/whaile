@@ -1,3 +1,4 @@
+
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
 import { saveTransactions } from "@/services/crypto/portfolioService";
@@ -12,14 +13,14 @@ export const useBuyOperations = (
   // Add any asset to wallet directly (for swaps and testing)
   const addAssetDirectly = (symbol: string, name: string, amount: number): boolean => {
     if (!symbol || amount <= 0) {
-      console.error(`Invalid asset details: symbol=${symbol}, amount=${amount}`);
+      console.error(`❌ addAssetDirectly: Invalid asset details: symbol=${symbol}, amount=${amount}`);
       return false;
     }
     
     console.log(`Adding ${amount} ${symbol} (${name}) directly to wallet`);
     
     try {
-      // Find if asset already exists in portfolio
+      // CORREÇÃO: Validações mais rigorosas antes de modificar state
       const assetIndex = assets.findIndex(a => a.symbol.toLowerCase() === symbol.toLowerCase());
       const newAssets = [...assets];
       
@@ -28,88 +29,105 @@ export const useBuyOperations = (
       let totalValue = 0;
       
       if (price) {
-        // Direct price available (e.g., USDT)
         totalValue = amount * price;
       } else {
-        // For other assets, we'll get the value from previous asset if it exists
-        // otherwise we'll set a placeholder value that will be updated later
         totalValue = assetIndex >= 0 
           ? (amount / newAssets[assetIndex].amount) * newAssets[assetIndex].value 
-          : amount; // This is a placeholder, will be updated by portfolio value calculator
+          : amount;
       }
       
+      // CORREÇÃO: Verificar se a operação faz sentido antes de executar
       if (assetIndex >= 0) {
-        // Update existing asset
+        // Verificar se não há problemas com o asset existente
+        if (newAssets[assetIndex].amount < 0) {
+          console.error(`❌ addAssetDirectly: Asset existente tem amount negativo: ${newAssets[assetIndex].amount}`);
+          return false;
+        }
+        
         newAssets[assetIndex] = {
           ...newAssets[assetIndex],
           amount: newAssets[assetIndex].amount + amount,
           value: newAssets[assetIndex].value + totalValue
         };
-        console.log(`Updated existing ${symbol}: new amount=${newAssets[assetIndex].amount}, value=${newAssets[assetIndex].value}`);
+        console.log(`✅ Updated existing ${symbol}: new amount=${newAssets[assetIndex].amount}, value=${newAssets[assetIndex].value}`);
       } else {
-        // Add new asset
         newAssets.push({
           symbol,
-          name: name || symbol, // Use name if provided, otherwise use symbol
+          name: name || symbol,
           amount,
           value: totalValue
         });
-        console.log(`Added new asset ${symbol}: amount=${amount}, value=${totalValue}`);
+        console.log(`✅ Added new asset ${symbol}: amount=${amount}, value=${totalValue}`);
+      }
+      
+      // CORREÇÃO: Verificar integridade antes de aplicar mudanças
+      const hasNegativeAmounts = newAssets.some(asset => asset.amount < 0);
+      if (hasNegativeAmounts) {
+        console.error(`❌ addAssetDirectly: Operação resultaria em amounts negativos - cancelando`);
+        return false;
       }
       
       console.log("Updated assets after addAssetDirectly:", newAssets);
       setAssets(newAssets);
       
-      // Add to transaction history with current timestamp for reliability
+      // Add to transaction history
       const newTransaction: Transaction = {
         type: 'buy',
         symbol,
         amount,
-        price: price || 1, // Use 1 as placeholder if no price available
+        price: price || 1,
         timestamp: new Date()
       };
       
       const updatedTransactions = [newTransaction, ...transactions];
       setTransactions(updatedTransactions);
       
-      // Ensure we save transactions immediately
       saveTransactions(updatedTransactions);
-      
-      // Clear chart cache to force refresh
       clearChartCache();
       
-      return true; // Return true to indicate success
+      return true;
     } catch (error) {
-      console.error("Error in addAssetDirectly:", error);
+      console.error("❌ Error in addAssetDirectly:", error);
       return false;
     }
   };
   
   // Buy an asset using USDT
   const buyAsset = (symbol: string, name: string, amount: number, price: number): boolean => {
-    console.log(`Buying ${amount} ${symbol} at price $${price}`);
+    console.log(`🛒 buyAsset: Tentando comprar ${amount} ${symbol} at price $${price}`);
     
     try {
-      // Calculate the total cost in USDT
+      // CORREÇÃO: Validações mais rigorosas no início
+      if (!symbol || amount <= 0 || price <= 0) {
+        console.error(`❌ buyAsset: Parâmetros inválidos: symbol=${symbol}, amount=${amount}, price=${price}`);
+        return false;
+      }
+      
       const totalCost = amount * price;
+      console.log(`💰 Custo total: ${totalCost} USDT`);
       
       // Check for USDT in assets
       const usdtIndex = assets.findIndex(a => a.symbol.toLowerCase() === "usdt");
       
-      // If USDT doesn't exist or is insufficient
       if (usdtIndex === -1 || assets[usdtIndex].amount < totalCost) {
-        console.error(`Cannot buy ${amount} ${symbol} - insufficient USDT balance`);
+        console.error(`❌ buyAsset: USDT insuficiente. Tem: ${assets[usdtIndex]?.amount || 0}, Precisa: ${totalCost}`);
         return false;
       }
       
-      // Create a new assets array to update
+      // CORREÇÃO: Criar nova array e verificar integridade antes de aplicar
       const newAssets = [...assets];
       
       // Reduce USDT balance
+      const newUsdtAmount = newAssets[usdtIndex].amount - totalCost;
+      if (newUsdtAmount < 0) {
+        console.error(`❌ buyAsset: Operação resultaria em USDT negativo: ${newUsdtAmount}`);
+        return false;
+      }
+      
       newAssets[usdtIndex] = {
         ...newAssets[usdtIndex],
-        amount: newAssets[usdtIndex].amount - totalCost,
-        value: newAssets[usdtIndex].value - totalCost
+        amount: newUsdtAmount,
+        value: newUsdtAmount
       };
       
       // Find if buying asset already exists in portfolio
@@ -132,7 +150,14 @@ export const useBuyOperations = (
         });
       }
       
-      console.log("Updated assets after buy:", newAssets);
+      // CORREÇÃO: Verificação final de integridade
+      const hasNegativeAmounts = newAssets.some(asset => asset.amount < 0);
+      if (hasNegativeAmounts) {
+        console.error(`❌ buyAsset: Operação resultaria em amounts negativos - cancelando`);
+        return false;
+      }
+      
+      console.log("✅ Updated assets after buy:", newAssets);
       setAssets(newAssets);
       
       // Add to transaction history
@@ -147,15 +172,12 @@ export const useBuyOperations = (
       const updatedTransactions = [newTransaction, ...transactions];
       setTransactions(updatedTransactions);
       
-      // Ensure we save transactions immediately
       saveTransactions(updatedTransactions);
-      
-      // Clear chart cache to force refresh
       clearChartCache();
       
       return true;
     } catch (error) {
-      console.error("Error during buy operation:", error);
+      console.error("❌ Error during buy operation:", error);
       return false;
     }
   };
