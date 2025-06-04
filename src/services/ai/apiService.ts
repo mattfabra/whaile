@@ -2,6 +2,7 @@
 import { toast } from "@/hooks/use-toast";
 import { ChatMessage, ChatRole } from "./types";
 import { sendMessageToHuggingFace } from "./huggingfaceService";
+import { sendMessageToOpenAI } from "./openaiService";
 import { SYSTEM_PROMPT } from "./config";
 
 export async function sendMessageToAI(messages: ChatMessage[]): Promise<string> {
@@ -13,7 +14,7 @@ export async function sendMessageToAI(messages: ChatMessage[]): Promise<string> 
       ? messages 
       : [{ role: 'system' as ChatRole, content: SYSTEM_PROMPT }, ...messages];
     
-    // Use apenas o Hugging Face para processamento de IA
+    // Usar o serviço híbrido que tenta OpenAI primeiro
     return await sendMessageToHuggingFace(messagesWithSystem);
   } catch (error) {
     console.error('Error sending message to AI service:', error);
@@ -26,5 +27,5 @@ export async function sendMessageToAI(messages: ChatMessage[]): Promise<string> 
   }
 }
 
-// Exporta o serviço do Hugging Face diretamente
-export const sendMessageToOpenAI = sendMessageToHuggingFace;
+// Exporta o serviço OpenAI diretamente para uso específico
+export { sendMessageToOpenAI };
