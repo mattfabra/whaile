@@ -72,6 +72,7 @@ export async function sendMessageToOpenAI(
     // Adicionar contexto da carteira se disponível
     if (wallet) {
       const walletContext = formatWalletContext(wallet);
+      console.log("💰 Alfred: Contexto da carteira formatado:", walletContext);
       openaiMessages.push({
         role: "system",
         content: `Contexto da carteira do usuário: ${walletContext}`
@@ -129,18 +130,54 @@ export async function sendMessageToOpenAI(
 }
 
 /**
- * Formata contexto da carteira para a OpenAI
+ * CORRIGIDO: Formata contexto da carteira para a OpenAI usando o balance efetivo
  */
 function formatWalletContext(wallet: WalletContextType): string {
+  // CORREÇÃO PRINCIPAL: Usar wallet.balance que já é o valor efetivo calculado
+  const totalBalance = wallet.balance;
   const assets = wallet.assets || [];
-  const totalValue = assets.reduce((sum, asset) => sum + (asset.value || 0), 0);
   
-  const assetSummary = assets
-    .filter(asset => (asset.amount || 0) > 0)
-    .map(asset => `${asset.amount?.toFixed(4)} ${asset.symbol} (R$ ${asset.value?.toFixed(2)})`)
+  console.log("🔍 Debug - formatWalletContext:", {
+    walletBalance: wallet.balance,
+    assetsCount: assets.length,
+    totalBalance
+  });
+  
+  // Filtrar apenas assets com valor significativo
+  const significantAssets = assets.filter(asset => (asset.amount || 0) > 0.00001);
+  
+  // Criar resumo dos assets principais
+  const assetSummary = significantAssets
+    .slice(0, 5) // Top 5 assets
+    .map(asset => {
+      const amount = asset.amount || 0;
+      const symbol = asset.symbol;
+      return `${amount.toFixed(6)} ${symbol}`;
+    })
     .join(", ");
 
-  return `Valor total: R$ ${totalValue.toFixed(2)}. Ativos: ${assetSummary || "Carteira vazia"}`;
+  // Informações adicionais sobre posições
+  const stakingCount = wallet.stakingPositions?.length || 0;
+  const lendingCount = wallet.lendingPositions?.length || 0;
+  
+  let contextInfo = `Valor total da carteira: R$ ${totalBalance.toFixed(2)}`;
+  
+  if (significantAssets.length > 0) {
+    contextInfo += `. Ativos principais: ${assetSummary}`;
+  } else {
+    contextInfo += ". Carteira vazia";
+  }
+  
+  if (stakingCount > 0) {
+    contextInfo += `. ${stakingCount} posição(ões) em staking`;
+  }
+  
+  if (lendingCount > 0) {
+    contextInfo += `. ${lendingCount} posição(ões) de lending`;
+  }
+
+  console.log("💼 Alfred contexto final:", contextInfo);
+  return contextInfo;
 }
 
 /**

@@ -13,26 +13,33 @@ export interface WalletSummary {
 }
 
 /**
- * Obtém resumo completo da carteira para o Alfred usar nas respostas
+ * CORRIGIDO: Obtém resumo completo da carteira usando o balance efetivo
  */
 export function getWalletSummary(wallet: WalletContextType): WalletSummary {
   const DUST_THRESHOLD = 0.00001;
   const validAssets = wallet.assets.filter(asset => asset.amount > DUST_THRESHOLD);
   
-  // CORREÇÃO: Usar apenas wallet.balance como total (já inclui valor efetivo)
+  // CORREÇÃO CRÍTICA: Usar wallet.balance que já é calculado corretamente pelo WalletContext
+  // Este valor já inclui todos os assets e é o valor efetivo da carteira
   const totalBalance = wallet.balance;
+  
+  console.log("📊 getWalletSummary - Debug:", {
+    walletBalance: wallet.balance,
+    validAssetsCount: validAssets.length,
+    totalCalculated: totalBalance
+  });
   
   // Identificar stablecoins principais
   const stablecoins = validAssets.filter(asset => 
     ['USDT', 'USDC', 'DAI', 'BUSD'].includes(asset.symbol.toUpperCase())
   );
   
-  // Top 3 assets por valor
+  // Top 3 assets por quantidade (já que value pode estar desatualizado)
   const topAssets = validAssets
-    .sort((a, b) => b.value - a.value)
+    .sort((a, b) => b.amount - a.amount)
     .slice(0, 3);
   
-  return {
+  const summary = {
     totalBalance,
     totalAssets: validAssets.length,
     assets: validAssets,
@@ -42,10 +49,18 @@ export function getWalletSummary(wallet: WalletContextType): WalletSummary {
     stakingCount: wallet.stakingPositions.length,
     lendingCount: wallet.lendingPositions.length
   };
+  
+  console.log("✅ Wallet summary final:", {
+    totalBalance: summary.totalBalance,
+    hasBalance: summary.hasBalance,
+    assetsCount: summary.totalAssets
+  });
+  
+  return summary;
 }
 
 /**
- * Formata informações da carteira para uso nas respostas
+ * MELHORADO: Formata informações da carteira considerando o valor efetivo
  */
 export function formatWalletForResponse(walletData: WalletSummary): string {
   if (!walletData.hasBalance) {
@@ -55,20 +70,20 @@ export function formatWalletForResponse(walletData: WalletSummary): string {
   let description = `R$ ${walletData.totalBalance.toFixed(2)} no total`;
   
   if (walletData.primaryStablecoins.length > 0) {
-    const stableAmount = walletData.primaryStablecoins.reduce((sum, asset) => sum + asset.value, 0);
-    description += `, incluindo R$ ${stableAmount.toFixed(2)} em stablecoins`;
+    const stableAmount = walletData.primaryStablecoins.reduce((sum, asset) => sum + asset.amount, 0);
+    description += `, incluindo ${stableAmount.toFixed(2)} em stablecoins`;
   }
   
   if (walletData.topAssets.length > 0) {
     const topAsset = walletData.topAssets[0];
-    description += ` e ${topAsset.amount.toFixed(4)} ${topAsset.symbol}`;
+    description += ` e ${topAsset.amount.toFixed(6)} ${topAsset.symbol}`;
   }
   
   return description;
 }
 
 /**
- * Verifica se o usuário tem saldo suficiente para uma operação
+ * CORRIGIDO: Verifica saldo usando o valor efetivo da carteira
  */
 export function checkSufficientBalance(
   walletData: WalletSummary,
@@ -76,7 +91,7 @@ export function checkSufficientBalance(
   sourceCrypto?: string
 ): { hasBalance: boolean; message?: string } {
   if (!sourceCrypto) {
-    // Verificar saldo geral
+    // Verificar saldo geral usando o balance efetivo
     if (walletData.totalBalance >= amount) {
       return { hasBalance: true };
     }
@@ -95,13 +110,14 @@ export function checkSufficientBalance(
     };
   }
   
-  if (asset.value >= amount) {
+  // Para crypto específica, verificar quantidade disponível
+  if (asset.amount >= amount) {
     return { hasBalance: true };
   }
   
   return { 
     hasBalance: false, 
-    message: `Você tem ${asset.amount.toFixed(4)} ${asset.symbol} (R$ ${asset.value.toFixed(2)}), mas precisa de R$ ${amount.toFixed(2)}` 
+    message: `Você tem ${asset.amount.toFixed(6)} ${asset.symbol}, mas precisa de ${amount.toFixed(6)} ${sourceCrypto}` 
   };
 }
 
