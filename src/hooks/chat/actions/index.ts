@@ -32,6 +32,8 @@ async function executeTradingAction(
     
     switch (actionType) {
       case "BUY":
+        console.log(`🛒 Executando compra: ${cryptoAmount} ${symbol} por ${spendAmount} ${usingCrypto || 'USDT'}`);
+        
         // Verificar se tem USDT suficiente
         const usdtAsset = walletContext.assets.find(a => a.symbol === 'USDT');
         if (!usdtAsset || usdtAsset.amount < spendAmount) {
@@ -41,14 +43,33 @@ async function executeTradingAction(
           };
         }
         
-        // Executar compra (buyAsset retorna void, então assumimos sucesso se não houve erro)
+        // Executar compra e verificar sucesso
         try {
-          walletContext.buyAsset(symbol, symbol, cryptoAmount, cryptoPrice);
-          return {
-            success: true,
-            message: `Compra realizada com sucesso! Você comprou ${cryptoAmount.toFixed(6)} ${symbol} por ${spendAmount.toFixed(2)} ${usingCrypto || 'USDT'}.`,
-          };
+          const buyResult = walletContext.buyAsset(symbol, symbol, cryptoAmount, cryptoPrice);
+          
+          // Verificar se a compra foi bem-sucedida checando se o asset foi adicionado
+          const newAsset = walletContext.assets.find(a => a.symbol === symbol);
+          if (newAsset && newAsset.amount >= cryptoAmount * 0.99) { // Permitir pequena tolerância
+            console.log(`✅ Compra bem-sucedida: ${symbol} adicionado à carteira`);
+            
+            // Disparar evento imediato de atualização
+            const updateEvent = new CustomEvent('alfred-wallet-updated', {
+              detail: { action: 'buy', symbol, amount: cryptoAmount }
+            });
+            window.dispatchEvent(updateEvent);
+            
+            return {
+              success: true,
+              message: `Compra realizada com sucesso! Você comprou ${cryptoAmount.toFixed(6)} ${symbol} por ${spendAmount.toFixed(2)} ${usingCrypto || 'USDT'}.`,
+            };
+          } else {
+            return {
+              success: false,
+              message: "Falha ao executar a compra. O asset não foi adicionado à carteira.",
+            };
+          }
         } catch (error) {
+          console.error("Erro na compra:", error);
           return {
             success: false,
             message: "Falha ao executar a compra. Tente novamente.",
@@ -56,6 +77,8 @@ async function executeTradingAction(
         }
         
       case "SELL":
+        console.log(`💰 Executando venda: ${cryptoAmount} ${symbol}`);
+        
         // Verificar se tem a crypto para vender
         const assetToSell = walletContext.assets.find(a => a.symbol === symbol);
         if (!assetToSell || assetToSell.amount < cryptoAmount) {
@@ -65,14 +88,35 @@ async function executeTradingAction(
           };
         }
         
-        // Executar venda (sellAsset retorna void, então assumimos sucesso se não houve erro)
+        // Executar venda e verificar sucesso
         try {
-          walletContext.sellAsset(symbol, cryptoAmount, cryptoPrice);
-          return {
-            success: true,
-            message: `Venda realizada com sucesso! Você vendeu ${cryptoAmount.toFixed(6)} ${symbol}.`,
-          };
+          const sellResult = walletContext.sellAsset(symbol, cryptoAmount, cryptoPrice);
+          
+          // Verificar se a venda foi bem-sucedida checando se o amount diminuiu
+          const updatedAsset = walletContext.assets.find(a => a.symbol === symbol);
+          const expectedNewAmount = assetToSell.amount - cryptoAmount;
+          
+          if (!updatedAsset || updatedAsset.amount <= expectedNewAmount * 1.01) { // Permitir pequena tolerância
+            console.log(`✅ Venda bem-sucedida: ${symbol} removido/reduzido na carteira`);
+            
+            // Disparar evento imediato de atualização
+            const updateEvent = new CustomEvent('alfred-wallet-updated', {
+              detail: { action: 'sell', symbol, amount: cryptoAmount }
+            });
+            window.dispatchEvent(updateEvent);
+            
+            return {
+              success: true,
+              message: `Venda realizada com sucesso! Você vendeu ${cryptoAmount.toFixed(6)} ${symbol}.`,
+            };
+          } else {
+            return {
+              success: false,
+              message: "Falha ao executar a venda. O asset não foi removido da carteira.",
+            };
+          }
         } catch (error) {
+          console.error("Erro na venda:", error);
           return {
             success: false,
             message: "Falha ao executar a venda. Tente novamente.",
