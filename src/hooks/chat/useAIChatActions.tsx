@@ -25,6 +25,19 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
   // Prevent duplicate messages by tracking the last action processed
   const lastActionRef = useRef<string | null>(null);
   
+  // Define which actions should open pop-up directly without chat message
+  const isTransactionalAction = (actionType: string): boolean => {
+    const transactionalActions = [
+      'SWAP', 'BUY', 'SELL',
+      'STAKE', 'WITHDRAW_STAKE',
+      'LEND', 'WITHDRAW_LENDING',
+      'BORROW', 'REPAY_BORROWING',
+      'TRANSFER',
+      'ACTIVATE_INSURANCE'
+    ];
+    return transactionalActions.includes(actionType);
+  };
+  
   // Function to prepare and show the action confirmation dialog
   const handlePendingAction = useCallback((actionType: string, actionParams: Record<string, string>) => {
     setPendingAction({
@@ -78,17 +91,27 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
         if (actionId !== lastActionRef.current) {
           lastActionRef.current = actionId;
           
-          // Strip the action tag from the visible response
-          const cleanResponse = response.replace(/\[ACTION:[^\]]+\].*$/, '').trim();
+          // Check if this is a transactional action that should open pop-up directly
+          const isTransactional = isTransactionalAction(actionMatch.actionType);
           
-          // Only add the response without action tag to chat
-          setMessages(prevMsgs => [...prevMsgs, { 
-            role: "assistant", 
-            content: cleanResponse
-          }]);
-          
-          // Prepare for confirmation
-          handlePendingAction(actionMatch.actionType, actionMatch.params);
+          if (isTransactional && isActionComplete(actionMatch.actionType, actionMatch.params)) {
+            // For transactional actions that are complete, DON'T add message to chat
+            // Just open the pop-up directly
+            handlePendingAction(actionMatch.actionType, actionMatch.params);
+          } else {
+            // For non-transactional actions OR incomplete actions, add message to chat
+            const cleanResponse = response.replace(/\[ACTION:[^\]]+\].*$/, '').trim();
+            
+            setMessages(prevMsgs => [...prevMsgs, { 
+              role: "assistant", 
+              content: cleanResponse
+            }]);
+            
+            // If it's an incomplete transactional action, still handle it for missing params
+            if (isTransactional) {
+              handlePendingAction(actionMatch.actionType, actionMatch.params);
+            }
+          }
         }
       } else {
         // Regular response without action - add to chat
