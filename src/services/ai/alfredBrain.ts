@@ -20,10 +20,11 @@ export interface AlfredResponse {
 }
 
 /**
- * Núcleo central da IA Alfred - analisa contexto completo e gera respostas inteligentes
+ * MELHORADO: Núcleo central da IA Alfred com memória conversacional aprimorada
  */
 export async function processWithAlfredBrain(context: AlfredBrainContext): Promise<AlfredResponse> {
   console.log("🧠 Alfred Brain: Processando mensagem com contexto completo");
+  console.log("📝 Última mensagem do usuário:", context.lastUserMessage);
   
   // 1. Analisar memória conversacional
   const conversationMemory = analyzeConversationMemory(context.messages);
@@ -31,7 +32,7 @@ export async function processWithAlfredBrain(context: AlfredBrainContext): Promi
   // 2. Obter dados da carteira em tempo real
   const walletData = getWalletSummary(context.wallet);
   
-  // 3. Detectar intenção do usuário
+  // 3. Detectar intenção do usuário com contexto
   const userIntention = detectUserIntention(
     context.lastUserMessage,
     conversationMemory,
@@ -39,6 +40,7 @@ export async function processWithAlfredBrain(context: AlfredBrainContext): Promi
   );
   
   console.log("🎯 Intenção detectada:", userIntention);
+  console.log("🧠 Estado da conversa:", userIntention.context.conversationState);
   
   // 4. Gerar resposta contextual baseada em dados reais
   const response = generateContextualResponse(
@@ -52,6 +54,7 @@ export async function processWithAlfredBrain(context: AlfredBrainContext): Promi
   const actionResult = generateActionIfComplete(userIntention, walletData);
   
   if (actionResult.shouldGenerate) {
+    console.log("✅ Gerando ação:", actionResult.actionTag);
     return {
       message: response,
       hasAction: true,
@@ -59,6 +62,7 @@ export async function processWithAlfredBrain(context: AlfredBrainContext): Promi
     };
   }
   
+  console.log("💬 Resposta sem ação:", response);
   return {
     message: response,
     hasAction: false
