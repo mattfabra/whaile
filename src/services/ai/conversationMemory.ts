@@ -1,3 +1,4 @@
+
 import { ChatMessage } from "./types";
 
 export interface ConversationMemory {
@@ -65,7 +66,7 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
     memory.recentContext.push(`${msg.role}: ${msg.content}`);
     
     if (msg.role === 'user') {
-      // MELHORADO: Detectar ações mais robustamente
+      // MELHORADO: Detectar tipos de ação mais robustamente
       const userMessage = msg.content.toLowerCase();
       
       // Detectar tipos de ação
@@ -117,11 +118,13 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
         }
       });
       
-      // MELHORADO: Extrair valores mencionados com patterns mais robustos
+      // CORRIGIDO: Extrair valores mencionados com patterns mais robustos e específicos
       const amountPatterns = [
-        /([0-9,.]+)\s*(?:usdt|dai|btc|eth|reais?|r\$)/gi,
-        /(?:aplicar|investir|usar|colocar)\s+([0-9,.]+)/gi,
-        /([0-9,.]+)(?:\s*(?:reais?|r\$|usdt|dai|btc|eth))?/gi
+        /([0-9,.]+)\s*usdt/gi,                           // "1000 USDT", "1.000 USDT"
+        /([0-9,.]+)\s*dai/gi,                            // "1000 DAI"
+        /([0-9,.]+)\s*(?:reais?|r\$)/gi,                 // "1000 reais", "R$ 1000"
+        /(?:aplicar|investir|usar|colocar)\s+([0-9,.]+)/gi, // "aplicar 1000"
+        /^([0-9,.]+)$/gi                                 // Apenas números "1000"
       ];
       
       amountPatterns.forEach(pattern => {
@@ -134,6 +137,7 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
               memory.mentionedAmounts.push(amount);
               if (memory.conversationFlow.actionInProgress) {
                 memory.pendingAction.amount = amount;
+                console.log("💵 Amount saved to pending action:", amount);
               }
             }
           });
@@ -176,10 +180,13 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
       // CRÍTICO: Detectar se estava perguntando algo específico
       if (/qual.*crypto.*quer.*aplicar|qual.*moeda.*quer.*colocar|em qual.*crypto/i.test(msg.content)) {
         memory.conversationFlow.isWaitingForCrypto = true;
+        console.log("🔍 Detected waiting for crypto from assistant question");
       }
       
-      if (/quanto.*quer.*investir|qual.*valor.*quer|quanto.*quer.*aplicar/i.test(msg.content)) {
+      // CORRIGIDO: Detectar perguntas sobre valor com patterns mais específicos
+      if (/quanto.*quer.*investir|qual.*valor.*quer|quanto.*quer.*aplicar|quanto.*você.*quer.*aplicar/i.test(msg.content)) {
         memory.conversationFlow.isWaitingForAmount = true;
+        console.log("🔍 Detected waiting for amount from assistant question");
       }
       
       // CORRIGIDO: Detectar se estava perguntando sobre período com patterns mais específicos

@@ -18,7 +18,8 @@ export function generateContextualResponse(
     crypto: intention.targetCrypto,
     amount: intention.amount,
     lockPeriod: intention.lockPeriod,
-    needsMoreInfo: intention.needsMoreInfo
+    needsMoreInfo: intention.needsMoreInfo,
+    isFollowUp: intention.context.isFollowUp
   });
   
   // CRÍTICO: Se é um follow-up e temos info completa, gerar confirmação (não ação direta)
@@ -33,7 +34,7 @@ export function generateContextualResponse(
     return generateActionConfirmationResponse(intention, walletData);
   }
   
-  // Se é follow-up mas ainda falta info
+  // CORRIGIDO: Se é follow-up mas ainda falta info, gerar pergunta específica
   if (intention.context.isFollowUp && intention.needsMoreInfo) {
     console.log("❓ Generating follow-up response for missing info");
     return generateFollowUpResponse(intention, memory, walletData);
@@ -79,13 +80,22 @@ function generateActionConfirmationResponse(intention: UserIntention, walletData
 }
 
 /**
- * MELHORADO: Gera resposta para follow-ups que ainda precisam de info
+ * CORRIGIDO: Gera resposta para follow-ups que ainda precisam de info
  */
 function generateFollowUpResponse(intention: UserIntention, memory: ConversationMemory, walletData: WalletSummary): string {
   const walletInfo = formatWalletForResponse(walletData);
   
-  // NOVO: Se estamos no STAKE e falta período de bloqueio
+  console.log("🔍 Generating follow-up response:", {
+    action: intention.action,
+    crypto: intention.targetCrypto,
+    amount: intention.amount,
+    lockPeriod: intention.lockPeriod,
+    previouslyAskedFor: intention.context.previouslyAskedFor
+  });
+  
+  // CORRIGIDO: Se estamos no STAKE e temos crypto + amount, mas falta período de bloqueio
   if (intention.action === 'STAKE' && intention.targetCrypto && intention.amount && !intention.lockPeriod) {
+    console.log("🎯 STAKE follow-up: asking for lock period");
     return `Ótimo! ${intention.amount} ${intention.targetCrypto} em staking. Por quanto tempo você quer bloquear? (ex: 30 dias, 3 meses)`;
   }
   

@@ -92,12 +92,16 @@ export function detectUserIntention(
     }
   }
   
+  // CORRIGIDO: Melhorar detecção de follow-up para amount
   if (memory.conversationFlow.isWaitingForAmount) {
     intention.context.isFollowUp = true;
     intention.context.previouslyAskedFor = 'amount';
     intention.context.conversationState = 'continuing';
     
+    console.log("🔍 Looking for amount in message:", message);
     const mentionedAmount = extractAmountFromMessage(message) || getRecentlyMentionedAmount(memory);
+    console.log("💵 Extracted amount:", mentionedAmount);
+    
     if (mentionedAmount && memory.pendingAction.type) {
       intention.action = memory.pendingAction.type;
       intention.targetCrypto = memory.pendingAction.targetCrypto;
@@ -107,15 +111,18 @@ export function detectUserIntention(
       // Para STAKE, ainda precisa do lockPeriod
       if (intention.action === 'STAKE') {
         intention.lockPeriod = memory.pendingAction.lockPeriod;
-        intention.needsMoreInfo = !intention.lockPeriod;
+        intention.needsMoreInfo = !intention.lockPeriod; // Só é completo se tem lockPeriod
         intention.context.conversationState = intention.needsMoreInfo ? 'continuing' : 'completing';
+        console.log("🎯 STAKE follow-up: amount provided, needsMoreInfo:", intention.needsMoreInfo);
       } else {
         intention.needsMoreInfo = false;
         intention.context.conversationState = 'completing';
       }
       
-      console.log("✅ Follow-up: amount provided for action", intention.action);
+      console.log("✅ Follow-up: amount provided for action", intention.action, "final intention:", intention);
       return intention;
+    } else {
+      console.log("❌ Could not extract amount from follow-up message");
     }
   }
   
@@ -238,7 +245,34 @@ export function detectUserIntention(
     }
   }
   
-  console.log("❓ Final intention:", intention);
+  // CORRIGIDO: Se temos apenas um valor como resposta, pode ser follow-up
+  if (intention.action === 'UNKNOWN' && memory.conversationFlow.actionInProgress) {
+    const amountOnly = extractAmountFromMessage(message);
+    if (amountOnly) {
+      intention.action = memory.conversationFlow.actionInProgress;
+      intention.targetCrypto = memory.pendingAction.targetCrypto;
+      intention.amount = amountOnly;
+      intention.confidence = 0.9;
+      intention.context.isFollowUp = true;
+      intention.context.previouslyAskedFor = 'amount';
+      intention.context.conversationState = 'continuing';
+      
+      // Para STAKE, ainda precisa do lockPeriod
+      if (intention.action === 'STAKE') {
+        intention.lockPeriod = memory.pendingAction.lockPeriod;
+        intention.needsMoreInfo = !intention.lockPeriod;
+        intention.context.conversationState = intention.needsMoreInfo ? 'continuing' : 'completing';
+      } else {
+        intention.needsMoreInfo = false;
+        intention.context.conversationState = 'completing';
+      }
+      
+      console.log("🔄 Amount-only follow-up detected:", intention);
+      return intention;
+    }
+  }
+  
+  console.log("❓ Final intention (unknown):", intention);
   return intention;
 }
 
@@ -268,14 +302,20 @@ function extractCryptoFromMessage(message: string): string | null {
 }
 
 /**
- * MELHORADO: Extrai amount da mensagem com patterns mais robustos
+ * CORRIGIDO: Extrai amount da mensagem com patterns mais robustos
  */
 function extractAmountFromMessage(message: string): string | null {
-  // Patterns para valores com diferentes formatos
+  console.log("🔍 Trying to extract amount from:", message);
+  
+  // Patterns mais específicos para diferentes formatos
   const patterns = [
-    /([0-9,.]+)\s*(?:usdt|dai|btc|eth|reais?|r\$)/i,
-    /(?:aplicar|investir|usar|colocar)\s+([0-9,.]+)/i,
-    /([0-9,.]+)(?:\s*(?:reais?|r\$|usdt|dai|btc|eth))?/i
+    /([0-9,.]+)\s*usdt/i,                           // "1000 USDT", "1.000 USDT"
+    /([0-9,.]+)\s*dai/i,                            // "1000 DAI"
+    /([0-9,.]+)\s*btc/i,                            // "0.1 BTC"
+    /([0-9,.]+)\s*eth/i,                            // "1.5 ETH"
+    /([0-9,.]+)\s*(?:reais?|r\$)/i,                 // "1000 reais", "R$ 1000"
+    /(?:aplicar|investir|usar|colocar)\s+([0-9,.]+)/i, // "aplicar 1000"
+    /^([0-9,.]+)$/                                  // Apenas números "1000"
   ];
   
   for (const pattern of patterns) {
@@ -287,6 +327,7 @@ function extractAmountFromMessage(message: string): string | null {
     }
   }
   
+  console.log("❌ No amount pattern matched");
   return null;
 }
 
