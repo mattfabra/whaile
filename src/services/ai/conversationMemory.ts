@@ -117,23 +117,56 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
         }
       });
       
-      // Extrair valores mencionados
-      const amountMatches = userMessage.match(/([0-9,.]+)(?:\s*(?:reais?|r\$|usdt|dai|btc|eth))?/gi);
-      if (amountMatches) {
-        memory.mentionedAmounts.push(...amountMatches);
-        if (memory.conversationFlow.actionInProgress && amountMatches.length > 0) {
-          memory.pendingAction.amount = amountMatches[0].replace(/[,.]/g, '');
-        }
-      }
+      // MELHORADO: Extrair valores mencionados com patterns mais robustos
+      const amountPatterns = [
+        /([0-9,.]+)\s*(?:usdt|dai|btc|eth|reais?|r\$)/gi,
+        /(?:aplicar|investir|usar|colocar)\s+([0-9,.]+)/gi,
+        /([0-9,.]+)(?:\s*(?:reais?|r\$|usdt|dai|btc|eth))?/gi
+      ];
       
-      // NOVO: Extrair período de bloqueio mencionado
-      const lockPeriodMatches = userMessage.match(/(\d+)\s*(?:dias?|day|days|meses?|month|months|anos?|year|years)/gi);
-      if (lockPeriodMatches) {
-        memory.mentionedLockPeriods.push(...lockPeriodMatches);
-        if (memory.conversationFlow.actionInProgress && lockPeriodMatches.length > 0) {
-          memory.pendingAction.lockPeriod = normalizeLockPeriod(lockPeriodMatches[0]);
+      amountPatterns.forEach(pattern => {
+        const matches = userMessage.match(pattern);
+        if (matches) {
+          matches.forEach(match => {
+            const amountMatch = match.match(/([0-9,.]+)/);
+            if (amountMatch) {
+              const amount = amountMatch[1].replace(/[,.]/g, '');
+              memory.mentionedAmounts.push(amount);
+              if (memory.conversationFlow.actionInProgress) {
+                memory.pendingAction.amount = amount;
+              }
+            }
+          });
         }
-      }
+      });
+      
+      // CORRIGIDO: Extrair período de bloqueio mencionado com patterns melhorados
+      const lockPeriodPatterns = [
+        /(\d+)\s*dias?/gi,
+        /(\d+)\s*day[s]?/gi,
+        /(\d+)\s*meses?/gi,
+        /(\d+)\s*month[s]?/gi,
+        /(\d+)\s*anos?/gi,
+        /(\d+)\s*year[s]?/gi,
+        /bloquear.*?(\d+)\s*dias?/gi,
+        /por\s+(\d+)\s*dias?/gi
+      ];
+      
+      lockPeriodPatterns.forEach(pattern => {
+        const matches = userMessage.match(pattern);
+        if (matches) {
+          matches.forEach(match => {
+            const normalizedPeriod = normalizeLockPeriod(match);
+            if (normalizedPeriod) {
+              memory.mentionedLockPeriods.push(normalizedPeriod);
+              if (memory.conversationFlow.actionInProgress) {
+                memory.pendingAction.lockPeriod = normalizedPeriod;
+                console.log("📅 Lock period saved to pending action:", normalizedPeriod);
+              }
+            }
+          });
+        }
+      });
     }
     
     if (msg.role === 'assistant' && index === recentMessages.length - 1) {
@@ -149,9 +182,10 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
         memory.conversationFlow.isWaitingForAmount = true;
       }
       
-      // NOVO: Detectar se estava perguntando sobre período
-      if (/por quanto tempo|qual.*período|quantos dias|por quantos meses/i.test(msg.content)) {
+      // CORRIGIDO: Detectar se estava perguntando sobre período com patterns mais específicos
+      if (/por quanto tempo|qual.*período|quantos dias|por quantos meses|tempo.*quer.*bloquear/i.test(msg.content)) {
         memory.conversationFlow.isWaitingForLockPeriod = true;
+        console.log("🔍 Detected waiting for lock period from assistant question");
       }
       
       if (/bora.*fazer|confirma.*operação|pode confirmar/i.test(msg.content)) {
@@ -164,6 +198,7 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
   if (memory.pendingAction.type === 'STAKE') {
     if (memory.pendingAction.targetCrypto && memory.pendingAction.amount && !memory.pendingAction.lockPeriod) {
       memory.conversationFlow.isWaitingForLockPeriod = true;
+      console.log("🔍 Setting waiting for lock period - have crypto and amount");
     }
   }
   
@@ -183,6 +218,7 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
       confirmation: memory.conversationFlow.isWaitingForConfirmation
     },
     mentionedCryptos: memory.mentionedCryptos,
+    mentionedAmounts: memory.mentionedAmounts,
     mentionedLockPeriods: memory.mentionedLockPeriods,
     lastUserAction: memory.lastUserAction
   });
@@ -224,26 +260,50 @@ function normalizeCryptoName(crypto: string): string | null {
 }
 
 /**
- * NOVO: Normaliza período de bloqueio para dias
+ * NOVO: Normaliza período de bloqueio para dias com mais robustez
  */
 function normalizeLockPeriod(period: string): string {
   const normalized = period.toLowerCase();
+  console.log("📅 Normalizing lock period:", normalized);
   
-  // Extrair número
-  const numberMatch = normalized.match(/(\d+)/);
-  if (!numberMatch) return "30"; // Default 30 dias
+  // Extrair número usando patterns mais específicos
+  const patterns = [
+    /(\d+)\s*dias?/i,
+    /(\d+)\s*day[s]?/i,
+    /(\d+)\s*meses?/i,
+    /(\d+)\s*month[s]?/i,
+    /(\d+)\s*anos?/i,
+    /(\d+)\s*year[s]?/i,
+    /bloquear.*?(\d+)/i,
+    /por\s+(\d+)/i,
+    /(\d+)/i  // fallback para qualquer número
+  ];
   
-  const number = parseInt(numberMatch[1]);
-  
-  // Converter para dias
-  if (/meses?|month/i.test(normalized)) {
-    return (number * 30).toString();
-  } else if (/anos?|year/i.test(normalized)) {
-    return (number * 365).toString();
-  } else {
-    // Assumir dias
-    return number.toString();
+  for (const pattern of patterns) {
+    const numberMatch = normalized.match(pattern);
+    if (numberMatch) {
+      const number = parseInt(numberMatch[1]);
+      console.log("📅 Extracted number:", number, "from pattern:", pattern);
+      
+      // Converter para dias baseado na unidade
+      if (/meses?|month/i.test(normalized)) {
+        const result = (number * 30).toString();
+        console.log("📅 Converted months to days:", result);
+        return result;
+      } else if (/anos?|year/i.test(normalized)) {
+        const result = (number * 365).toString();
+        console.log("📅 Converted years to days:", result);
+        return result;
+      } else {
+        // Assumir dias
+        console.log("📅 Using as days:", number.toString());
+        return number.toString();
+      }
+    }
   }
+  
+  console.log("❌ Could not normalize lock period, using default");
+  return "30"; // Default 30 dias
 }
 
 /**

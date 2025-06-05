@@ -1,3 +1,4 @@
+
 import { ConversationMemory, getRecentlyMentionedCrypto, getRecentlyMentionedAmount, getRecentlyMentionedLockPeriod, hasCompleteActionInfo } from "./conversationMemory";
 import { WalletSummary } from "./walletIntegration";
 
@@ -59,7 +60,7 @@ export function detectUserIntention(
     intention.context.conversationState = 'continuing';
     
     // Se usuário mencionou crypto, usar a ação em progresso
-    const mentionedCrypto = getRecentlyMentionedCrypto(memory);
+    const mentionedCrypto = extractCryptoFromMessage(message) || getRecentlyMentionedCrypto(memory);
     if (mentionedCrypto && memory.conversationFlow.actionInProgress) {
       intention.action = memory.conversationFlow.actionInProgress;
       intention.targetCrypto = mentionedCrypto;
@@ -96,7 +97,7 @@ export function detectUserIntention(
     intention.context.previouslyAskedFor = 'amount';
     intention.context.conversationState = 'continuing';
     
-    const mentionedAmount = getRecentlyMentionedAmount(memory);
+    const mentionedAmount = extractAmountFromMessage(message) || getRecentlyMentionedAmount(memory);
     if (mentionedAmount && memory.pendingAction.type) {
       intention.action = memory.pendingAction.type;
       intention.targetCrypto = memory.pendingAction.targetCrypto;
@@ -118,13 +119,16 @@ export function detectUserIntention(
     }
   }
   
-  // NOVO: Se estamos esperando período de bloqueio
+  // NOVO: Se estamos esperando período de bloqueio - CORRIGIDO
   if (memory.conversationFlow.isWaitingForLockPeriod) {
     intention.context.isFollowUp = true;
     intention.context.previouslyAskedFor = 'lockPeriod';
     intention.context.conversationState = 'continuing';
     
-    const mentionedLockPeriod = getRecentlyMentionedLockPeriod(memory);
+    console.log("🔍 Extracting lock period from message:", message);
+    const mentionedLockPeriod = extractLockPeriodFromMessage(message) || getRecentlyMentionedLockPeriod(memory);
+    console.log("📅 Extracted lock period:", mentionedLockPeriod);
+    
     if (mentionedLockPeriod && memory.pendingAction.type) {
       intention.action = memory.pendingAction.type;
       intention.targetCrypto = memory.pendingAction.targetCrypto;
@@ -134,45 +138,56 @@ export function detectUserIntention(
       intention.needsMoreInfo = false;
       intention.context.conversationState = 'completing';
       
-      console.log("✅ Follow-up: lockPeriod provided for action", intention.action);
+      console.log("✅ Follow-up: lockPeriod provided for action", intention.action, "- Complete intention:", intention);
       return intention;
     }
   }
   
-  // MELHORADO: Detectar ações explícitas na mensagem
+  // MELHORADO: Detectar ações explícitas na mensagem com extração completa
   if (/stak[ei]ng?|aplicar|render|juros|ganhar.*juros/i.test(message)) {
     intention.action = 'STAKE';
     intention.confidence = 0.8;
     intention.context.conversationState = 'new';
+    
+    console.log("🎯 STAKE action detected, extracting all parameters...");
     
     // Verificar se já temos crypto mencionada
     const cryptoMention = extractCryptoFromMessage(message) || getRecentlyMentionedCrypto(memory);
     if (cryptoMention) {
       intention.targetCrypto = cryptoMention;
       intention.confidence = 0.9;
+      console.log("💰 Crypto extracted:", cryptoMention);
     }
     
     // Verificar se já temos amount
     const amountMention = extractAmountFromMessage(message) || getRecentlyMentionedAmount(memory);
     if (amountMention) {
       intention.amount = amountMention;
+      console.log("💵 Amount extracted:", amountMention);
     }
     
     // Verificar se já temos lockPeriod
     const lockPeriodMention = extractLockPeriodFromMessage(message) || getRecentlyMentionedLockPeriod(memory);
     if (lockPeriodMention) {
       intention.lockPeriod = lockPeriodMention;
+      console.log("📅 Lock period extracted:", lockPeriodMention);
     }
     
     // Verificar se temos info completa (para STAKE precisa dos 3)
     if (intention.targetCrypto && intention.amount && intention.lockPeriod) {
       intention.needsMoreInfo = false;
       intention.context.conversationState = 'completing';
+      console.log("✅ STAKE action complete with all parameters!");
     } else {
       intention.needsMoreInfo = true;
+      console.log("❓ STAKE action incomplete, missing:", {
+        crypto: !intention.targetCrypto,
+        amount: !intention.amount,
+        lockPeriod: !intention.lockPeriod
+      });
     }
     
-    console.log("🎯 STAKE action detected:", intention);
+    console.log("🎯 STAKE action final intention:", intention);
     return intention;
   }
   
@@ -253,30 +268,71 @@ function extractCryptoFromMessage(message: string): string | null {
 }
 
 /**
- * Extrai amount da mensagem
+ * MELHORADO: Extrai amount da mensagem com patterns mais robustos
  */
 function extractAmountFromMessage(message: string): string | null {
-  const amountMatch = message.match(/([0-9,.]+)(?:\s*(?:reais?|r\$|usdt|dai|btc|eth))?/i);
-  return amountMatch ? amountMatch[1].replace(/[,.]/g, '') : null;
+  // Patterns para valores com diferentes formatos
+  const patterns = [
+    /([0-9,.]+)\s*(?:usdt|dai|btc|eth|reais?|r\$)/i,
+    /(?:aplicar|investir|usar|colocar)\s+([0-9,.]+)/i,
+    /([0-9,.]+)(?:\s*(?:reais?|r\$|usdt|dai|btc|eth))?/i
+  ];
+  
+  for (const pattern of patterns) {
+    const match = message.match(pattern);
+    if (match) {
+      const amount = match[1].replace(/[,.]/g, '');
+      console.log("💵 Amount extracted using pattern:", pattern, "result:", amount);
+      return amount;
+    }
+  }
+  
+  return null;
 }
 
 /**
- * NOVO: Extrai período de bloqueio da mensagem
+ * CORRIGIDO: Extrai período de bloqueio da mensagem com patterns mais robustos
  */
 function extractLockPeriodFromMessage(message: string): string | null {
-  const lockPeriodMatch = message.match(/(\d+)\s*(?:dias?|day|days|meses?|month|months|anos?|year|years)/i);
-  if (lockPeriodMatch) {
-    const number = parseInt(lockPeriodMatch[1]);
-    const unit = lockPeriodMatch[0].toLowerCase();
-    
-    // Converter para dias
-    if (/meses?|month/i.test(unit)) {
-      return (number * 30).toString();
-    } else if (/anos?|year/i.test(unit)) {
-      return (number * 365).toString();
-    } else {
-      return number.toString();
+  console.log("🔍 Trying to extract lock period from:", message);
+  
+  // Patterns mais específicos para diferentes formatos
+  const patterns = [
+    /(\d+)\s*dias?/i,                    // "30 dias", "30 dia"
+    /(\d+)\s*day[s]?/i,                  // "30 days", "30 day"
+    /(\d+)\s*meses?/i,                   // "3 meses", "1 mes"
+    /(\d+)\s*month[s]?/i,                // "3 months", "1 month"
+    /(\d+)\s*anos?/i,                    // "1 ano", "2 anos"
+    /(\d+)\s*year[s]?/i,                 // "1 year", "2 years"
+    /bloquear.*?(\d+)\s*dias?/i,         // "bloquear por 30 dias"
+    /por\s+(\d+)\s*dias?/i,              // "por 30 dias"
+    /durante\s+(\d+)\s*dias?/i           // "durante 30 dias"
+  ];
+  
+  for (const pattern of patterns) {
+    const match = message.match(pattern);
+    if (match) {
+      const number = parseInt(match[1]);
+      const unit = match[0].toLowerCase();
+      
+      console.log("📅 Lock period match found:", { number, unit, fullMatch: match[0] });
+      
+      // Converter para dias
+      if (/meses?|month/i.test(unit)) {
+        const days = (number * 30).toString();
+        console.log("📅 Converted months to days:", days);
+        return days;
+      } else if (/anos?|year/i.test(unit)) {
+        const days = (number * 365).toString();
+        console.log("📅 Converted years to days:", days);
+        return days;
+      } else {
+        console.log("📅 Using days directly:", number.toString());
+        return number.toString();
+      }
     }
   }
+  
+  console.log("❌ No lock period pattern matched");
   return null;
 }

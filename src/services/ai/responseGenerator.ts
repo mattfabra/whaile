@@ -1,3 +1,4 @@
+
 import { UserIntention } from "./intentionDetector";
 import { ConversationMemory } from "./conversationMemory";
 import { WalletSummary, formatWalletForResponse } from "./walletIntegration";
@@ -13,20 +14,35 @@ export function generateContextualResponse(
 ): string {
   console.log("💬 Generating response for intention:", intention.action);
   console.log("🔄 Conversation state:", intention.context.conversationState);
+  console.log("📋 Intention details:", {
+    crypto: intention.targetCrypto,
+    amount: intention.amount,
+    lockPeriod: intention.lockPeriod,
+    needsMoreInfo: intention.needsMoreInfo
+  });
   
   // CRÍTICO: Se é um follow-up e temos info completa, gerar confirmação (não ação direta)
   if (intention.context.isFollowUp && !intention.needsMoreInfo && intention.context.conversationState === 'completing') {
+    console.log("✅ Generating action confirmation response");
+    return generateActionConfirmationResponse(intention, walletData);
+  }
+  
+  // CORRIGIDO: Para nova ação completa, também gerar confirmação
+  if (!intention.context.isFollowUp && !intention.needsMoreInfo && intention.context.conversationState === 'completing') {
+    console.log("✅ Generating action confirmation response for complete new action");
     return generateActionConfirmationResponse(intention, walletData);
   }
   
   // Se é follow-up mas ainda falta info
   if (intention.context.isFollowUp && intention.needsMoreInfo) {
+    console.log("❓ Generating follow-up response for missing info");
     return generateFollowUpResponse(intention, memory, walletData);
   }
   
-  // Para novas ações
+  // Para novas ações incompletas
   switch (intention.action) {
     case 'STAKE':
+      console.log("🎯 Generating staking response");
       return generateStakingResponse(intention, walletData);
     
     case 'BUY':
@@ -140,17 +156,11 @@ function generateBuyResponse(intention: UserIntention, walletData: WalletSummary
   return `Show! Qual crypto você quer comprar? Você tem ${walletInfo}.`;
 }
 
-/**
- * Resposta para vendas
- */
 function generateSellResponse(intention: UserIntention, walletData: WalletSummary): string {
   const walletInfo = formatWalletForResponse(walletData);
   return `Certo! Vou te ajudar a vender. Qual crypto e quanto? Você tem ${walletInfo}.`;
 }
 
-/**
- * MELHORADO: Resposta para ações desconhecidas considerando contexto
- */
 function generateUnknownActionResponse(userMessage: string, walletData: WalletSummary, memory: ConversationMemory): string {
   const walletInfo = formatWalletForResponse(walletData);
   
@@ -171,9 +181,6 @@ function generateUnknownActionResponse(userMessage: string, walletData: WalletSu
   return `Opa! Quer comprar, vender, fazer staking, ou ver sua carteira? Você tem ${walletInfo}. 🤔`;
 }
 
-/**
- * Resposta genérica
- */
 function generateGenericResponse(walletData: WalletSummary): string {
   const walletInfo = formatWalletForResponse(walletData);
   return `Oi! Como posso te ajudar hoje? Você tem ${walletInfo}. 😊`;
