@@ -25,6 +25,7 @@ export interface AlfredResponse {
 export async function processWithAlfredBrain(context: AlfredBrainContext): Promise<AlfredResponse> {
   console.log("🧠 Alfred Brain: Processando mensagem com contexto completo");
   console.log("📝 Última mensagem do usuário:", context.lastUserMessage);
+  console.log("📊 Total de mensagens no contexto:", context.messages.length);
   
   // 1. Analisar memória conversacional
   const conversationMemory = analyzeConversationMemory(context.messages);
@@ -41,6 +42,12 @@ export async function processWithAlfredBrain(context: AlfredBrainContext): Promi
   
   console.log("🎯 Intenção detectada:", userIntention);
   console.log("🧠 Estado da conversa:", userIntention.context.conversationState);
+  console.log("📋 Informações coletadas:", {
+    crypto: userIntention.targetCrypto,
+    amount: userIntention.amount,
+    lockPeriod: userIntention.lockPeriod,
+    needsMoreInfo: userIntention.needsMoreInfo
+  });
   
   // 4. Gerar resposta contextual baseada em dados reais
   const response = generateContextualResponse(

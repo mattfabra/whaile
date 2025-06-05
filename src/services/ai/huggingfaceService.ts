@@ -3,7 +3,7 @@ import { ChatMessage } from "./types";
 import { WalletContextType } from "@/types/wallet";
 import { sendMessageToOpenAI } from "./openaiService";
 import { processWithAlfredBrain } from "./alfredBrain";
-import { isEducationalQuestion } from "./utils";
+import { isEducationalQuestion, isStakingRelated } from "./utils";
 import { handleEducationalQuestion } from "./messageProcessors";
 
 export async function sendMessageToHuggingFace(
@@ -16,6 +16,30 @@ export async function sendMessageToHuggingFace(
     const lastUserMessage = messages
       .filter(msg => msg.role === 'user')
       .pop()?.content || "";
+    
+    // NOVO: Verificar se é contexto de staking primeiro
+    if (isStakingRelated(lastUserMessage, messages)) {
+      console.log("🎯 Staking context detected, using Alfred Brain");
+      
+      if (!wallet) {
+        console.warn("⚠️ Carteira não fornecida para staking, solicitando");
+        return "Opa! Preciso acessar sua carteira para te ajudar com staking. Que tal recarregar a página?";
+      }
+      
+      const brainContext = {
+        messages,
+        wallet,
+        lastUserMessage
+      };
+      
+      const response = await processWithAlfredBrain(brainContext);
+      
+      if (response.hasAction && response.actionTag) {
+        return `${response.message}\n\n${response.actionTag}`;
+      }
+      
+      return response.message;
+    }
     
     // Verificar perguntas educacionais primeiro (podem usar OpenAI para respostas mais ricas)
     if (isEducationalQuestion(lastUserMessage)) {
@@ -34,7 +58,7 @@ export async function sendMessageToHuggingFace(
       return "Opa! Preciso acessar sua carteira para te ajudar melhor. Que tal recarregar a página?";
     }
     
-    // Tentar usar OpenAI primeiro
+    // Tentar usar OpenAI primeiro para outros casos
     try {
       console.log("🤖 Tentando OpenAI...");
       const openaiResponse = await sendMessageToOpenAI(messages, wallet);
