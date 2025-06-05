@@ -1,4 +1,3 @@
-
 import { UserIntention } from "./intentionDetector";
 import { ConversationMemory } from "./conversationMemory";
 import { WalletSummary, formatWalletForResponse } from "./walletIntegration";
@@ -15,9 +14,9 @@ export function generateContextualResponse(
   console.log("💬 Generating response for intention:", intention.action);
   console.log("🔄 Conversation state:", intention.context.conversationState);
   
-  // CRÍTICO: Se é um follow-up e temos info completa, gerar ação
+  // CRÍTICO: Se é um follow-up e temos info completa, gerar confirmação (não ação direta)
   if (intention.context.isFollowUp && !intention.needsMoreInfo && intention.context.conversationState === 'completing') {
-    return generateActionReadyResponse(intention, walletData);
+    return generateActionConfirmationResponse(intention, walletData);
   }
   
   // Se é follow-up mas ainda falta info
@@ -45,20 +44,21 @@ export function generateContextualResponse(
 }
 
 /**
- * NOVO: Gera resposta quando ação está pronta para execução
+ * NOVO: Gera resposta de confirmação quando ação está pronta (mas não executa)
  */
-function generateActionReadyResponse(intention: UserIntention, walletData: WalletSummary): string {
+function generateActionConfirmationResponse(intention: UserIntention, walletData: WalletSummary): string {
   const walletInfo = formatWalletForResponse(walletData);
   
   switch (intention.action) {
     case 'STAKE':
-      return `Perfeito! Vou fazer o staking de ${intention.targetCrypto} pra você. Sua carteira: ${walletInfo}.`;
+      const lockPeriodText = intention.lockPeriod ? `por ${intention.lockPeriod} dias` : '';
+      return `Perfeito! Vou aplicar ${intention.amount} ${intention.targetCrypto} em staking ${lockPeriodText} pra render juros! Confirma?`;
     
     case 'BUY':
-      return `Show! Vou comprar ${intention.targetCrypto} pra você. Sua carteira: ${walletInfo}.`;
+      return `Show! Vou comprar ${intention.amount} de ${intention.targetCrypto} pra você! Confirma?`;
     
     default:
-      return `Pronto! Vou executar essa operação pra você.`;
+      return `Pronto! Vou executar essa operação pra você. Confirma?`;
   }
 }
 
@@ -67,6 +67,11 @@ function generateActionReadyResponse(intention: UserIntention, walletData: Walle
  */
 function generateFollowUpResponse(intention: UserIntention, memory: ConversationMemory, walletData: WalletSummary): string {
   const walletInfo = formatWalletForResponse(walletData);
+  
+  // NOVO: Se estamos no STAKE e falta período de bloqueio
+  if (intention.action === 'STAKE' && intention.targetCrypto && intention.amount && !intention.lockPeriod) {
+    return `Ótimo! ${intention.amount} ${intention.targetCrypto} em staking. Por quanto tempo você quer bloquear? (ex: 30 dias, 3 meses)`;
+  }
   
   // Se temos crypto mas falta amount
   if (intention.targetCrypto && !intention.amount) {
@@ -102,8 +107,13 @@ function generateFollowUpResponse(intention: UserIntention, memory: Conversation
 function generateStakingResponse(intention: UserIntention, walletData: WalletSummary): string {
   const walletInfo = formatWalletForResponse(walletData);
   
+  if (intention.targetCrypto && intention.amount && intention.lockPeriod) {
+    const lockPeriodText = `por ${intention.lockPeriod} dias`;
+    return `Perfeito! Vou aplicar ${intention.amount} ${intention.targetCrypto} em staking ${lockPeriodText} pra render juros! Confirma?`;
+  }
+  
   if (intention.targetCrypto && intention.amount) {
-    return `Perfeito! Vou fazer o staking de ${intention.amount} ${intention.targetCrypto} pra você render juros!`;
+    return `Ótimo! ${intention.amount} ${intention.targetCrypto} em staking. Por quanto tempo você quer bloquear? (ex: 30 dias, 3 meses)`;
   }
   
   if (intention.targetCrypto) {

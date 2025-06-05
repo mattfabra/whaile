@@ -22,9 +22,15 @@ export function generateActionIfComplete(
     return { shouldGenerate: false };
   }
   
-  // Verificar se temos todos os parâmetros necessários
+  // Verificar se temos todos os parâmetros necessários para cada tipo de ação
   if (!intention.targetCrypto || !intention.amount) {
-    console.log("❌ Not generating action - missing required params");
+    console.log("❌ Not generating action - missing required params (crypto/amount)");
+    return { shouldGenerate: false };
+  }
+  
+  // Para STAKE, verificar se temos lockPeriod também
+  if (intention.action === 'STAKE' && !intention.lockPeriod) {
+    console.log("❌ Not generating action - missing lockPeriod for STAKE");
     return { shouldGenerate: false };
   }
   
@@ -33,8 +39,8 @@ export function generateActionIfComplete(
   
   switch (intention.action) {
     case 'STAKE':
-      // Para staking, assumir APY padrão de 5%
-      actionTag = `[ACTION:STAKE|symbol=${intention.targetCrypto}|amount=${intention.amount}|apy=5]`;
+      // Para staking, incluir período de bloqueio
+      actionTag = `[ACTION:STAKE|symbol=${intention.targetCrypto}|amount=${intention.amount}|lockPeriod=${intention.lockPeriod}|apy=5]`;
       break;
     
     case 'BUY':

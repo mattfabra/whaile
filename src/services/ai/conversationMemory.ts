@@ -1,4 +1,3 @@
-
 import { ChatMessage } from "./types";
 
 export interface ConversationMemory {
@@ -8,6 +7,7 @@ export interface ConversationMemory {
     targetCrypto: string | null;
     amount: string | null;
     sourceCrypto: string | null;
+    lockPeriod: string | null;
   };
   userPreferences: {
     preferredStablecoin: string | null;
@@ -16,12 +16,14 @@ export interface ConversationMemory {
   conversationFlow: {
     isWaitingForCrypto: boolean;
     isWaitingForAmount: boolean;
+    isWaitingForLockPeriod: boolean;
     isWaitingForConfirmation: boolean;
     lastQuestion: string | null;
     actionInProgress: string | null;
   };
   mentionedCryptos: string[];
   mentionedAmounts: string[];
+  mentionedLockPeriods: string[];
   lastUserAction: string | null;
 }
 
@@ -35,7 +37,8 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
       type: null,
       targetCrypto: null,
       amount: null,
-      sourceCrypto: null
+      sourceCrypto: null,
+      lockPeriod: null
     },
     userPreferences: {
       preferredStablecoin: null,
@@ -44,12 +47,14 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
     conversationFlow: {
       isWaitingForCrypto: false,
       isWaitingForAmount: false,
+      isWaitingForLockPeriod: false,
       isWaitingForConfirmation: false,
       lastQuestion: null,
       actionInProgress: null
     },
     mentionedCryptos: [],
     mentionedAmounts: [],
+    mentionedLockPeriods: [],
     lastUserAction: null
   };
   
@@ -120,6 +125,15 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
           memory.pendingAction.amount = amountMatches[0].replace(/[,.]/g, '');
         }
       }
+      
+      // NOVO: Extrair período de bloqueio mencionado
+      const lockPeriodMatches = userMessage.match(/(\d+)\s*(?:dias?|day|days|meses?|month|months|anos?|year|years)/gi);
+      if (lockPeriodMatches) {
+        memory.mentionedLockPeriods.push(...lockPeriodMatches);
+        if (memory.conversationFlow.actionInProgress && lockPeriodMatches.length > 0) {
+          memory.pendingAction.lockPeriod = normalizeLockPeriod(lockPeriodMatches[0]);
+        }
+      }
     }
     
     if (msg.role === 'assistant' && index === recentMessages.length - 1) {
@@ -135,15 +149,22 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
         memory.conversationFlow.isWaitingForAmount = true;
       }
       
+      // NOVO: Detectar se estava perguntando sobre período
+      if (/por quanto tempo|qual.*período|quantos dias|por quantos meses/i.test(msg.content)) {
+        memory.conversationFlow.isWaitingForLockPeriod = true;
+      }
+      
       if (/bora.*fazer|confirma.*operação|pode confirmar/i.test(msg.content)) {
         memory.conversationFlow.isWaitingForConfirmation = true;
       }
     }
   });
   
-  // NOVO: Se temos crypto e ação, mas não temos amount, precisamos perguntar
-  if (memory.pendingAction.type && memory.pendingAction.targetCrypto && !memory.pendingAction.amount) {
-    memory.conversationFlow.isWaitingForAmount = true;
+  // NOVO: Determinar o que está faltando para completar a ação
+  if (memory.pendingAction.type === 'STAKE') {
+    if (memory.pendingAction.targetCrypto && memory.pendingAction.amount && !memory.pendingAction.lockPeriod) {
+      memory.conversationFlow.isWaitingForLockPeriod = true;
+    }
   }
   
   // Detectar preferência por stablecoin
@@ -158,9 +179,11 @@ export function analyzeConversationMemory(messages: ChatMessage[]): Conversation
     waitingFor: {
       crypto: memory.conversationFlow.isWaitingForCrypto,
       amount: memory.conversationFlow.isWaitingForAmount,
+      lockPeriod: memory.conversationFlow.isWaitingForLockPeriod,
       confirmation: memory.conversationFlow.isWaitingForConfirmation
     },
     mentionedCryptos: memory.mentionedCryptos,
+    mentionedLockPeriods: memory.mentionedLockPeriods,
     lastUserAction: memory.lastUserAction
   });
   
@@ -201,6 +224,29 @@ function normalizeCryptoName(crypto: string): string | null {
 }
 
 /**
+ * NOVO: Normaliza período de bloqueio para dias
+ */
+function normalizeLockPeriod(period: string): string {
+  const normalized = period.toLowerCase();
+  
+  // Extrair número
+  const numberMatch = normalized.match(/(\d+)/);
+  if (!numberMatch) return "30"; // Default 30 dias
+  
+  const number = parseInt(numberMatch[1]);
+  
+  // Converter para dias
+  if (/meses?|month/i.test(normalized)) {
+    return (number * 30).toString();
+  } else if (/anos?|year/i.test(normalized)) {
+    return (number * 365).toString();
+  } else {
+    // Assumir dias
+    return number.toString();
+  }
+}
+
+/**
  * MELHORADO: Verifica se o usuário mencionou crypto recentemente
  */
 export function getRecentlyMentionedCrypto(memory: ConversationMemory): string | null {
@@ -231,6 +277,20 @@ export function getRecentlyMentionedAmount(memory: ConversationMemory): string |
 }
 
 /**
+ * NOVO: Verifica se o usuário mencionou período recentemente
+ */
+export function getRecentlyMentionedLockPeriod(memory: ConversationMemory): string | null {
+  if (memory.pendingAction.lockPeriod) {
+    return memory.pendingAction.lockPeriod;
+  }
+  
+  if (memory.mentionedLockPeriods.length > 0) {
+    return memory.mentionedLockPeriods[memory.mentionedLockPeriods.length - 1];
+  }
+  return null;
+}
+
+/**
  * NOVO: Verifica se temos informações suficientes para executar uma ação
  */
 export function hasCompleteActionInfo(memory: ConversationMemory): boolean {
@@ -240,7 +300,7 @@ export function hasCompleteActionInfo(memory: ConversationMemory): boolean {
   
   switch (pendingAction.type) {
     case 'STAKE':
-      return !!(pendingAction.targetCrypto && pendingAction.amount);
+      return !!(pendingAction.targetCrypto && pendingAction.amount && pendingAction.lockPeriod);
     case 'BUY':
     case 'SELL':
       return !!(pendingAction.targetCrypto && pendingAction.amount);

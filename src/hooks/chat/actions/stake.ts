@@ -7,31 +7,39 @@ export function executeStakeAction(
   createStakingPosition: (symbol: string, amount: number, apy: number) => void
 ): ActionExecutionResult {
   const { setMessages, formattedTime } = context;
-  let success = true;
-  let errorMessage = "";
   
-  try {
-    if (params.symbol && params.amount) {
-      const apy = params.apy ? Number(params.apy) : 5; // Default APY is 5%
-      createStakingPosition(params.symbol, Number(params.amount), apy);
-    } else {
-      success = false;
-      errorMessage = "Parâmetros incompletos";
-    }
-  } catch (e) {
-    success = false;
-    errorMessage = e instanceof Error ? e.message : 'Transação falhou';
+  console.log("🎯 STAKE action - showing confirmation dialog with params:", params);
+  
+  // NOVO: Ao invés de executar, mostrar o diálogo de confirmação
+  if (params.symbol && params.amount) {
+    // Trigger o evento para abrir o StakeTokensDialog com os dados
+    const stakingEvent = new CustomEvent('open-staking-dialog', {
+      detail: {
+        asset: params.symbol,
+        amount: params.amount,
+        lockPeriod: params.lockPeriod || '30', // Default 30 dias
+        apy: params.apy || '5' // Default 5%
+      }
+    });
+    window.dispatchEvent(stakingEvent);
+    
+    // Adicionar mensagem de confirmação
+    const confirmationMessage = `✅ Abrindo confirmação para stake de ${params.amount} ${params.symbol} por ${params.lockPeriod || '30'} dias com APY de ${params.apy || '5'}%`;
+    
+    setMessages(prev => [...prev, { role: "assistant", content: confirmationMessage }]);
+    
+    return {
+      success: true,
+      message: confirmationMessage
+    };
+  } else {
+    const errorMessage = "Parâmetros incompletos para staking";
+    setMessages(prev => [...prev, { role: "assistant", content: `❌ ${errorMessage}` }]);
+    
+    return {
+      success: false,
+      message: errorMessage,
+      errorMessage
+    };
   }
-  
-  const stakeConfirmation = success
-    ? `✅ Ação concluída: Stake\n- Ativo: ${params.amount} ${params.symbol}\n- APY: ${params.apy || "5"}%\n- Hora: ${formattedTime}`
-    : `❌ Ação falhou: ${errorMessage}`;
-  
-  setMessages(prev => [...prev, { role: "assistant", content: stakeConfirmation }]);
-  
-  return {
-    success,
-    message: stakeConfirmation,
-    errorMessage: !success ? errorMessage : undefined
-  };
 }

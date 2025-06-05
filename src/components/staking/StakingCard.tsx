@@ -32,6 +32,26 @@ export const StakingCard = ({
 
   console.log("Current staking positions:", stakingPositions);
 
+  // NOVO: Listen for AI chat staking dialog events
+  useEffect(() => {
+    const handleOpenStakingDialog = (event: CustomEvent) => {
+      console.log("🎯 AI triggered staking dialog:", event.detail);
+      const { asset, amount, lockPeriod, apy } = event.detail;
+      
+      setSelectedAsset(asset);
+      setShowStakeDialog(true);
+      
+      // Pré-preencher o dialog com os dados (seria necessário modificar o StakeTokensDialog para aceitar esses props)
+      // Por agora, apenas abrimos o dialog com o asset selecionado
+    };
+
+    window.addEventListener('open-staking-dialog', handleOpenStakingDialog as EventListener);
+    
+    return () => {
+      window.removeEventListener('open-staking-dialog', handleOpenStakingDialog as EventListener);
+    };
+  }, []);
+
   // Listen for new staking position creation events and show the positions dialog
   useEffect(() => {
     const handleNewPosition = () => {
