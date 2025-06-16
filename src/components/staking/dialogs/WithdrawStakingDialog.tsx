@@ -49,13 +49,14 @@ export function WithdrawStakingDialog({
   const handleWithdraw = async () => {
     try {
       if (withdrawAmount && parseFloat(withdrawAmount) > 0 && position) {
+        console.log("Attempting to withdraw:", position.id, parseFloat(withdrawAmount));
         await withdraw(position.id, parseFloat(withdrawAmount));
         if (onWithdraw) {
           onWithdraw(parseFloat(withdrawAmount));
         }
         toast({
           title: "Retirada efetuada com sucesso!",
-          description: "Seus tokens foram retirados da staking.",
+          description: `${formatStakingNumber(parseFloat(withdrawAmount) + position.rewards)} ${position.asset} foram devolvidos para sua carteira.`,
         });
         onOpenChange(false);
       } else {
@@ -66,16 +67,13 @@ export function WithdrawStakingDialog({
         });
       }
     } catch (error) {
+      console.error("Error in handleWithdraw:", error);
       toast({
         variant: "destructive",
         title: "Erro ao retirar",
         description: "Houve um problema ao processar sua retirada.",
       });
     }
-  };
-
-  const handleCancel = () => {
-    onOpenChange(false);
   };
 
   if (!position) return null;
@@ -86,7 +84,7 @@ export function WithdrawStakingDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Retirar seus tokens</AlertDialogTitle>
           <AlertDialogDescription>
-            Tem certeza que deseja retirar seus tokens?
+            Você receberá o valor investido + as recompensas acumuladas.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="grid gap-4 py-4">
@@ -121,17 +119,17 @@ export function WithdrawStakingDialog({
           </div>
           <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="total" className="text-right">
-              Total
+              Total a receber
             </Label>
-            <div className="col-span-3 text-muted-foreground">
+            <div className="col-span-3 text-green-600 font-medium">
               {formatStakingNumber(Number(withdrawAmount) + position.rewards)} {position.asset}
             </div>
           </div>
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={handleCancel}>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel onClick={() => onOpenChange(false)}>Cancelar</AlertDialogCancel>
           <AlertDialogAction onClick={handleWithdraw} disabled={isLoading}>
-            {isLoading ? "Retirando..." : "Confirmar"}
+            {isLoading ? "Retirando..." : "Confirmar Retirada"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

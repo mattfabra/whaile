@@ -1,3 +1,4 @@
+
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
@@ -75,6 +76,7 @@ export const StakingCard = ({
       console.log("Staking position withdrawn event received");
       // Close the withdraw dialog and show positions dialog after a withdrawal
       setShowWithdrawDialog(false);
+      setSelectedPosition(null);
       setTimeout(() => {
         setShowPositionsDialog(true);
       }, 300);
@@ -88,9 +90,20 @@ export const StakingCard = ({
   }, []);
 
   const handleWithdraw = (amount: number) => {
-    // Handle withdrawal logic
+    console.log("Withdrawal completed:", amount);
+    // Close withdraw dialog and refresh positions
     setShowWithdrawDialog(false);
-    setShowPositionsDialog(true);
+    setSelectedPosition(null);
+    setTimeout(() => {
+      setShowPositionsDialog(true);
+    }, 500);
+  };
+
+  const handleOpenWithdrawDialog = (position: StakingPosition) => {
+    console.log("Opening withdraw dialog for position:", position.id);
+    setSelectedPosition(position);
+    setShowPositionsDialog(false);
+    setShowWithdrawDialog(true);
   };
 
   return (
@@ -134,11 +147,7 @@ export const StakingCard = ({
         <StakingPositionsDialog
           open={showPositionsDialog}
           onOpenChange={setShowPositionsDialog}
-          onWithdraw={(position) => {
-            setSelectedPosition(position);
-            setShowWithdrawDialog(true);
-            setShowPositionsDialog(false);
-          }}
+          onWithdraw={handleOpenWithdrawDialog}
           onStake={() => {
             setShowPositionsDialog(false);
             setShowStakeDialog(true);
