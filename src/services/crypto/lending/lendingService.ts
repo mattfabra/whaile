@@ -1,7 +1,8 @@
 
-// This is now just a re-export file for backward compatibility
-export * from "./constants";
+// Re-export all lending and borrowing operations
+export * from "./operations";
 export * from "./storage";
 export * from "./calculations";
-export * from "./operations";
+export * from "./validation";
+export * from "./constants";
 export * from "./interestUpdates";
