@@ -26,6 +26,8 @@ export const usePortfolioState = () => {
   // Lending operations
   const createLendingPosition = async (asset: string, amount: number, apy: number): Promise<boolean> => {
     try {
+      console.log("Creating lending position:", { asset, amount, apy });
+      
       // Create lending position
       const newPosition = createLendingPositionService(asset, amount, apy);
       
@@ -51,16 +53,43 @@ export const usePortfolioState = () => {
   
   const withdrawLending = async (id: string, amount: number): Promise<boolean> => {
     try {
-      const result = withdrawLendingPosition(id, amount);
+      console.log("Withdrawing lending position:", { id, amount });
       
-      if (!result.success) {
+      const position = lendingPositions.find(p => p.id === id);
+      if (!position) {
+        console.error("Position not found:", id);
         toast({
-          title: "Erro ao retirar",
-          description: "Não foi possível processar sua retirada.",
+          title: "Posição não encontrada",
+          description: "Não foi possível encontrar sua posição de empréstimo.",
           variant: "destructive"
         });
         return false;
       }
+      
+      const result = withdrawLendingPosition(id, amount);
+      
+      if (!result.success) {
+        console.error("Withdrawal failed:", result);
+        toast({
+          title: "Erro ao retirar",
+          description: "Não foi possível processar sua retirada. Verifique se há liquidez suficiente no pool.",
+          variant: "destructive"
+        });
+        return false;
+      }
+      
+      // CRITICAL FIX: Credit the withdrawn amount to user's wallet
+      // Dispatch event to add funds back to wallet
+      const addFundsEvent = new CustomEvent('add-funds-to-wallet', {
+        detail: { 
+          asset: position.asset, 
+          amount: amount,
+          source: 'lending-withdrawal'
+        }
+      });
+      window.dispatchEvent(addFundsEvent);
+      
+      console.log("Credited to wallet:", { asset: position.asset, amount });
       
       // Update positions list
       if (result.removedPosition) {
@@ -68,6 +97,11 @@ export const usePortfolioState = () => {
       } else if (result.newPosition) {
         setLendingPositions(prev => prev.map(p => p.id === id ? result.newPosition! : p));
       }
+      
+      toast({
+        title: "Resgate realizado",
+        description: `Você resgatou ${amount} ${position.asset} com sucesso.`,
+      });
       
       return result.success;
     } catch (error) {
@@ -90,6 +124,8 @@ export const usePortfolioState = () => {
     collateralAmount: number
   ): Promise<boolean> => {
     try {
+      console.log("Creating borrowing position:", { asset, amount, apr, collateralAsset, collateralAmount });
+      
       // Verify the user has enough collateral
       if (prices.length === 0) {
         toast({
@@ -135,6 +171,16 @@ export const usePortfolioState = () => {
       // Update positions list
       setBorrowingPositions(prev => [newPosition, ...prev]);
       
+      // Add borrowed asset to wallet
+      const addBorrowedAssetEvent = new CustomEvent('add-funds-to-wallet', {
+        detail: { 
+          asset: asset, 
+          amount: amount,
+          source: 'borrowing-created'
+        }
+      });
+      window.dispatchEvent(addBorrowedAssetEvent);
+      
       toast({
         title: "Empréstimo tomado",
         description: `Você tomou emprestado ${amount} ${asset} com sucesso usando ${collateralAmount} ${collateralAsset} como colateral.`,
@@ -154,9 +200,12 @@ export const usePortfolioState = () => {
   
   const repayBorrowing = async (id: string, amount: number): Promise<boolean> => {
     try {
+      console.log("Repaying borrowing position:", { id, amount });
+      
       const position = borrowingPositions.find(p => p.id === id);
       
       if (!position) {
+        console.error("Position not found:", id);
         toast({
           title: "Posição não encontrada",
           description: "Não foi possível encontrar sua posição de empréstimo.",
@@ -165,25 +214,48 @@ export const usePortfolioState = () => {
         return false;
       }
       
-      // Check if the amount is sufficient to cover the debt
-      if (amount < position.amount + position.interest) {
-        toast({
-          title: "Valor insuficiente",
-          description: `Você precisa pagar ${position.amount + position.interest} ${position.asset} para encerrar este empréstimo.`,
-          variant: "destructive"
-        });
-        return false;
+      const totalDebt = position.amount + position.interest;
+      console.log("Total debt to repay:", totalDebt);
+      
+      // For full repayment, ensure the amount covers the total debt
+      if (amount >= totalDebt) {
+        amount = totalDebt; // Ensure we repay exactly the debt amount
       }
       
       const result = repayBorrowingPosition(id, amount);
       
       if (!result.success) {
+        console.error("Repayment failed:", result);
         toast({
           title: "Erro ao repagar",
           description: "Não foi possível processar seu pagamento.",
           variant: "destructive"
         });
         return false;
+      }
+      
+      // Deduct the repayment amount from user's wallet
+      const deductFundsEvent = new CustomEvent('add-funds-to-wallet', {
+        detail: { 
+          asset: position.asset, 
+          amount: -amount, // Negative to deduct
+          source: 'borrowing-repayment'
+        }
+      });
+      window.dispatchEvent(deductFundsEvent);
+      
+      // If fully repaid, return collateral to wallet
+      if (result.removedPosition && position.collateral) {
+        const returnCollateralEvent = new CustomEvent('add-funds-to-wallet', {
+          detail: { 
+            asset: position.collateral.asset, 
+            amount: position.collateral.amount,
+            source: 'collateral-return'
+          }
+        });
+        window.dispatchEvent(returnCollateralEvent);
+        
+        console.log("Returned collateral to wallet:", position.collateral);
       }
       
       // Update positions list
@@ -199,7 +271,7 @@ export const usePortfolioState = () => {
         
         toast({
           title: "Pagamento parcial realizado",
-          description: `Você repagou parcialmente ${amount} ${position.asset} do seu empréstimo.`,
+          description: `Você repagou ${amount} ${position.asset} do seu empréstimo.`,
         });
       }
       

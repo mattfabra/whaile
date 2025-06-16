@@ -99,6 +99,49 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
     window.dispatchEvent(event);
   };
+
+  // NEW: Listen for add-funds-to-wallet events from lending/borrowing operations
+  useState(() => {
+    const handleAddFunds = (event: CustomEvent) => {
+      const { asset, amount, source } = event.detail;
+      console.log(`Adding funds to wallet: ${amount} ${asset} (source: ${source})`);
+      
+      if (asset.toUpperCase() === 'USDT') {
+        // Add to USDT asset directly
+        const existingAssetIndex = assetOps.assets.findIndex(a => a.symbol.toUpperCase() === 'USDT');
+        
+        if (existingAssetIndex >= 0) {
+          const newAssets = [...assetOps.assets];
+          const currentAmount = newAssets[existingAssetIndex].amount;
+          const newAmount = Math.max(0, currentAmount + amount);
+          
+          newAssets[existingAssetIndex] = {
+            ...newAssets[existingAssetIndex],
+            amount: newAmount,
+            value: newAmount
+          };
+          assetOps.setAssets(newAssets);
+        } else if (amount > 0) {
+          // Create new USDT asset
+          assetOps.setAssets([...assetOps.assets, {
+            symbol: 'USDT',
+            name: 'Tether',
+            amount: amount,
+            value: amount
+          }]);
+        }
+      } else {
+        // For other assets, add to balance (simplified approach)
+        enhancedAddFunds(amount);
+      }
+    };
+
+    window.addEventListener('add-funds-to-wallet', handleAddFunds as EventListener);
+    
+    return () => {
+      window.removeEventListener('add-funds-to-wallet', handleAddFunds as EventListener);
+    };
+  }, [assetOps.assets, assetOps.setAssets, enhancedAddFunds]);
   
   const value: WalletContextType = {
     balance: calculateEffectiveBalance(), // Use calculated effective balance

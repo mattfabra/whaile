@@ -78,26 +78,38 @@ export const withdrawLendingPosition = (
   id: string, 
   amount: number
 ): { success: boolean, newPosition?: LendingPosition, removedPosition?: boolean } => {
+  console.log("Processing withdrawal for position:", id, "amount:", amount);
+  
   const positions = loadLendingPositions();
   const positionIndex = positions.findIndex(p => p.id === id);
   
   if (positionIndex === -1) {
+    console.error("Position not found:", id);
     return { success: false };
   }
   
   const position = positions[positionIndex];
+  const totalAvailable = position.amount + position.interest;
+  
+  console.log("Position details:", { 
+    principal: position.amount, 
+    interest: position.interest, 
+    totalAvailable,
+    requestedAmount: amount 
+  });
   
   // Check if withdrawal amount is valid
-  if (amount > position.amount + position.interest) {
+  if (amount > totalAvailable) {
+    console.error("Withdrawal amount exceeds available funds:", amount, ">", totalAvailable);
     return { success: false };
   }
   
-  // Check if there's enough liquidity in the pool
+  // IMPROVED: More lenient liquidity check (50% instead of 10%)
   const tokenSymbol = position.asset;
   const poolLiquidity = getTokenLiquidity(tokenSymbol);
   
-  // Simplified liquidity check (in a real system this would be more complex)
-  if (amount > poolLiquidity * 0.1) { // Limiting withdrawals to 10% of pool
+  if (amount > poolLiquidity * 0.5) { // Increased from 0.1 to 0.5 (50% of pool)
+    console.error("Insufficient pool liquidity:", amount, ">", poolLiquidity * 0.5);
     return { success: false };
   }
   
@@ -105,14 +117,18 @@ export const withdrawLendingPosition = (
   let removedPosition = false;
   
   // If withdrawing all, remove the position
-  if (amount >= position.amount + position.interest) {
+  if (amount >= totalAvailable) {
+    console.log("Full withdrawal - removing position");
     updatedPositions = positions.filter(p => p.id !== id);
     removedPosition = true;
   } else {
     // If partial withdrawal, update the position
+    console.log("Partial withdrawal - updating position");
+    const remainingAmount = totalAvailable - amount;
     const updatedPosition = {
       ...position,
-      amount: position.amount + position.interest - amount
+      amount: remainingAmount,
+      interest: 0 // Reset interest after partial withdrawal
     };
     
     updatedPositions = [...positions];
@@ -126,6 +142,7 @@ export const withdrawLendingPosition = (
     detail: { source: 'lending-position-updated' }
   }));
   
+  console.log("Withdrawal successful");
   return { 
     success: true, 
     newPosition: removedPosition ? undefined : updatedPositions[positionIndex],
@@ -138,32 +155,48 @@ export const repayBorrowingPosition = (
   id: string, 
   amount: number
 ): { success: boolean, newPosition?: BorrowingPosition, removedPosition?: boolean } => {
+  console.log("Processing repayment for position:", id, "amount:", amount);
+  
   const positions = loadBorrowingPositions();
   const positionIndex = positions.findIndex(p => p.id === id);
   
   if (positionIndex === -1) {
+    console.error("Position not found:", id);
     return { success: false };
   }
   
   const position = positions[positionIndex];
+  const totalDebt = position.amount + position.interest;
+  
+  console.log("Position debt details:", { 
+    principal: position.amount, 
+    interest: position.interest, 
+    totalDebt,
+    repaymentAmount: amount 
+  });
   
   // Check if repayment amount is valid
-  if (amount > position.amount) {
+  if (amount > totalDebt) {
+    console.error("Repayment amount exceeds total debt:", amount, ">", totalDebt);
     return { success: false };
   }
   
   let updatedPositions: BorrowingPosition[];
   let removedPosition = false;
   
-  // If repaying all, remove the position
-  if (amount === position.amount) {
+  // If repaying all or amount equals total debt, remove the position
+  if (amount >= totalDebt) {
+    console.log("Full repayment - removing position and returning collateral");
     updatedPositions = positions.filter(p => p.id !== id);
     removedPosition = true;
   } else {
     // If partial repayment, update the position
+    console.log("Partial repayment - updating position");
+    const remainingDebt = totalDebt - amount;
     const updatedPosition = {
       ...position,
-      amount: position.amount - amount
+      amount: remainingDebt,
+      interest: 0 // Reset interest after partial repayment
     };
     
     updatedPositions = [...positions];
@@ -177,6 +210,7 @@ export const repayBorrowingPosition = (
     detail: { source: 'borrowing-position-updated' }
   }));
   
+  console.log("Repayment successful");
   return { 
     success: true, 
     newPosition: removedPosition ? undefined : updatedPositions[positionIndex],

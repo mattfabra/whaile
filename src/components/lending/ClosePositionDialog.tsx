@@ -11,13 +11,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { useWallet } from "@/contexts/WalletContext";
 import { Spinner } from "../ui/spinner";
-import { getTokenLiquidity } from "@/services/crypto/lending";  // Updated import
+import { getTokenLiquidity } from "@/services/crypto/lending";
 
 interface ClosePositionDialogProps {
   positionId: string;
   type: "lending" | "borrowing";
   symbol: string;
-  onOpenChange: (open: boolean) => void; // Adicionando prop para controlar o estado do diálogo
+  onOpenChange: (open: boolean) => void;
 }
 
 export function ClosePositionDialog({
@@ -26,7 +26,7 @@ export function ClosePositionDialog({
   symbol,
   onOpenChange
 }: ClosePositionDialogProps) {
-  const { withdrawLending, repayBorrowing, lendingPositions, borrowingPositions } = useWallet();
+  const { withdrawLending, repayBorrowing, lendingPositions, borrowingPositions, assets } = useWallet();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [position, setPosition] = useState<any>(null);
@@ -42,10 +42,27 @@ export function ClosePositionDialog({
     }
   }, [positionId, type, lendingPositions, borrowingPositions]);
   
-  // Check pool liquidity
+  // Check pool liquidity for lending positions
   const poolLiquidity = getTokenLiquidity(symbol);
+  const totalAmount = position ? position.amount + (position.interest || 0) : 0;
   const hasEnoughLiquidity = position && 
-    ((type === "lending" && position.amount + position.interest <= poolLiquidity * 0.1) || type === "borrowing");
+    ((type === "lending" && totalAmount <= poolLiquidity * 0.5) || type === "borrowing");
+  
+  // Check user balance for borrowing positions
+  const userAsset = assets.find(a => a.symbol === symbol);
+  const hasEnoughBalance = type === "borrowing" ? 
+    (userAsset && userAsset.amount >= totalAmount) : true;
+  
+  console.log("Position details:", {
+    type,
+    symbol,
+    position,
+    totalAmount,
+    poolLiquidity,
+    hasEnoughLiquidity,
+    userAsset,
+    hasEnoughBalance
+  });
   
   const handleClose = async () => {
     setLoading(true);
@@ -56,26 +73,30 @@ export function ClosePositionDialog({
       
       if (type === "lending" && position) {
         if (!hasEnoughLiquidity) {
-          setError("Liquidez insuficiente no momento. Tente novamente em breve.");
+          setError("Liquidez insuficiente no pool no momento. Tente novamente em breve.");
           setLoading(false);
           return;
         }
         
-        // Withdraw full amount plus interest
-        success = await withdrawLending(positionId, position.amount + position.interest);
+        console.log("Processing lending withdrawal:", positionId, totalAmount);
+        success = await withdrawLending(positionId, totalAmount);
       } else if (type === "borrowing") {
-        // For borrowing, get the repayment amount
-        if (position) {
-          success = await repayBorrowing(positionId, position.amount + position.interest);
+        if (!hasEnoughBalance) {
+          setError(`Saldo insuficiente. Você precisa de ${totalAmount.toFixed(6)} ${symbol} para quitar este empréstimo.`);
+          setLoading(false);
+          return;
         }
+        
+        console.log("Processing borrowing repayment:", positionId, totalAmount);
+        success = await repayBorrowing(positionId, totalAmount);
       }
       
       if (!success) {
         setError(type === "lending" 
           ? "Não foi possível processar o resgate. Tente novamente." 
-          : "Saldo insuficiente para encerrar o empréstimo.");
+          : "Não foi possível processar o pagamento. Verifique seu saldo.");
       } else {
-        // Fechar o diálogo quando a operação for bem-sucedida
+        console.log("Operation successful, closing dialog");
         onOpenChange(false);
       }
     } catch (error) {
@@ -86,7 +107,6 @@ export function ClosePositionDialog({
     }
   };
 
-  // Manipulador para o botão de cancelar
   const handleCancel = () => {
     onOpenChange(false);
   };
@@ -104,7 +124,7 @@ export function ClosePositionDialog({
   
   const operationType = type === "lending" ? "resgate" : "pagamento";
   const operationVerb = type === "lending" ? "resgatar" : "pagar";
-  const totalAmount = position.amount + (position.interest || 0);
+  const canProceed = (type === "lending" && hasEnoughLiquidity) || (type === "borrowing" && hasEnoughBalance);
   
   return (
     <AlertDialogContent>
@@ -125,6 +145,11 @@ export function ClosePositionDialog({
           {type === "borrowing" && (
             <>
               {" "}Este valor inclui o empréstimo original e juros acumulados. Ao pagar, você receberá de volta seu colateral de {position.collateral?.amount.toFixed(6)} {position.collateral?.asset}.
+              {!hasEnoughBalance && (
+                <p className="text-destructive mt-2">
+                  Atenção: Você não possui saldo suficiente de {symbol} para quitar este empréstimo.
+                </p>
+              )}
             </>
           )}
         </AlertDialogDescription>
@@ -143,7 +168,7 @@ export function ClosePositionDialog({
         <Button 
           variant={type === "lending" ? "default" : "destructive"}
           className="w-full"
-          disabled={loading || (type === "lending" && !hasEnoughLiquidity)}
+          disabled={loading || !canProceed}
           onClick={handleClose}
         >
           {loading && <Spinner className="mr-2 h-4 w-4" />}
