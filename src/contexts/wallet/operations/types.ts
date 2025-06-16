@@ -1,6 +1,5 @@
 
-import { Asset } from "@/types/wallet";
-import { Transaction } from "@/components/trading/TransactionHistory";
+import { Asset, Transaction } from "@/types/wallet";
 
 export interface AssetOperationsReturn {
   assets: Asset[];

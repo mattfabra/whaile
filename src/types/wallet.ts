@@ -41,8 +41,16 @@ export interface BorrowingPosition {
   };
 }
 
-// Import the Transaction type from the TransactionHistory component
-import { Transaction } from "@/components/trading/TransactionHistory";
+// Export Transaction type directly here
+export interface Transaction {
+  id: string;
+  type: 'buy' | 'sell' | 'deposit' | 'withdrawal' | 'stake' | 'unstake';
+  amount: number;
+  asset: string;
+  price?: number;
+  timestamp: Date;
+  status: 'pending' | 'completed' | 'failed';
+}
 
 export interface WalletContextType {
   balance: number;
@@ -61,7 +69,7 @@ export interface WalletContextType {
   withdrawLending: (id: string, amount: number) => Promise<boolean>;
   repayBorrowing: (id: string, amount: number) => Promise<boolean>;
   addAsset: (symbol: string, amount: number, value: number) => void;
-  addAssetDirectly: (symbol: string, name: string, amount: number) => void; // Add this new function
+  addAssetDirectly: (symbol: string, name: string, amount: number) => void;
   setAssets: React.Dispatch<React.SetStateAction<Asset[]>>;
   setBorrowingPositions: React.Dispatch<React.SetStateAction<BorrowingPosition[]>>;
 }

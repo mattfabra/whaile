@@ -117,5 +117,3 @@ export const useUtilityOperations = (initialAssets: Asset[], initialBalance: num
     setCachedPrice
   };
 };
-
-export { clearChartCache } from './utilityOperations';
