@@ -1,6 +1,5 @@
 
-import { Asset } from "@/types/wallet";
-import { Transaction } from "@/components/trading/TransactionHistory";
+import { Asset, Transaction } from "@/types/wallet";
 
 const DUST_THRESHOLD = 0.00001;
 
@@ -102,11 +101,14 @@ export const useSellOperations = (
       
       if (!isSwapOperation) {
         const newTransaction: Transaction = {
+          id: Date.now().toString(),
           type: "sell",
           symbol,
           amount: amount,
+          asset: symbol,
           price: price,
           timestamp: new Date(),
+          status: 'completed'
         };
         setTransactions([...transactions, newTransaction]);
       }

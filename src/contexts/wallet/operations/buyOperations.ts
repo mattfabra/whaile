@@ -1,6 +1,5 @@
 
-import { Asset } from "@/types/wallet";
-import { Transaction } from "@/components/trading/TransactionHistory";
+import { Asset, Transaction } from "@/types/wallet";
 import { saveTransactions } from "@/services/crypto/portfolioService";
 
 export const useBuyOperations = (
@@ -72,11 +71,14 @@ export const useBuyOperations = (
       
       // Add to transaction history
       const newTransaction: Transaction = {
+        id: Date.now().toString(),
         type: 'buy',
         symbol,
         amount,
+        asset: symbol,
         price: price || 1,
-        timestamp: new Date()
+        timestamp: new Date(),
+        status: 'completed'
       };
       
       const updatedTransactions = [newTransaction, ...transactions];
@@ -162,11 +164,14 @@ export const useBuyOperations = (
       
       // Add to transaction history
       const newTransaction: Transaction = {
+        id: Date.now().toString(),
         type: 'buy',
         symbol,
         amount,
+        asset: symbol,
         price,
-        timestamp: new Date()
+        timestamp: new Date(),
+        status: 'completed'
       };
       
       const updatedTransactions = [newTransaction, ...transactions];
@@ -187,4 +192,3 @@ export const useBuyOperations = (
     addAssetDirectly
   };
 };
-
