@@ -1,8 +1,8 @@
 
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
-import { WalletProvider } from '@/contexts/WalletContext';
 import { WalletConnectionProvider } from '@/contexts/WalletConnectionContext';
+import { WalletProvider } from '@/contexts/WalletContext';
 import { StakingProvider } from '@/contexts/StakingContext';
 import { InsuranceProvider } from '@/contexts/insurance/InsuranceProvider';
 

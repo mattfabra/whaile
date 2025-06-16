@@ -11,6 +11,8 @@ import { useWalletPersistence } from "./wallet/hooks/useWalletPersistence";
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  console.log("🏦 [WALLET PROVIDER] Initializing WalletProvider");
+  
   const portfolioState = usePortfolioState();
   const { assetOps, stakingOps } = useWalletOperations(
     [], // Initial assets
@@ -210,6 +212,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setBorrowingPositions: portfolioState.setBorrowingPositions
   };
 
+  console.log("🏦 [WALLET PROVIDER] Context value created, rendering children");
+
   return (
     <WalletContext.Provider value={value}>
       {children}
@@ -218,9 +222,12 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 };
 
 export const useWallet = () => {
+  console.log("🏦 [USE WALLET] Hook called");
   const context = useContext(WalletContext);
   if (context === undefined) {
+    console.error("🚨 [USE WALLET] Context is undefined - useWallet must be used within a WalletProvider");
     throw new Error("useWallet must be used within a WalletProvider");
   }
+  console.log("🏦 [USE WALLET] Context found successfully");
   return context;
 };
