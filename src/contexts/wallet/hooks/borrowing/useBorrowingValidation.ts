@@ -34,22 +34,26 @@ export const useBorrowingValidation = () => {
     );
     
     console.log("💎 [BORROWING] Collateral validation:", {
-      provided: collateralAmount,
-      required: minRequiredCollateral,
+      asset,
+      amount,
+      collateralAsset,
+      collateralProvided: collateralAmount,
+      collateralRequired: minRequiredCollateral,
       ltvRatio: FIXED_LTV_RATIO,
-      sufficient: collateralAmount >= minRequiredCollateral
+      isValid: collateralAmount >= minRequiredCollateral
     });
     
     if (collateralAmount < minRequiredCollateral) {
-      console.error("❌ [BORROWING] Insufficient collateral");
+      console.error("❌ [BORROWING] Insufficient collateral provided");
       toast({
         title: "Colateral insuficiente",
-        description: `O colateral mínimo necessário é ${minRequiredCollateral.toFixed(6)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%).`,
+        description: `O colateral mínimo necessário é ${minRequiredCollateral.toFixed(6)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%). Você forneceu apenas ${collateralAmount.toFixed(6)} ${collateralAsset}.`,
         variant: "destructive"
       });
       return { isValid: false, minRequired: minRequiredCollateral };
     }
     
+    console.log("✅ [BORROWING] Collateral validation passed");
     return { isValid: true, minRequired: minRequiredCollateral };
   };
 

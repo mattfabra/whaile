@@ -26,7 +26,7 @@ export function ClosePositionDialog({
   symbol,
   onOpenChange
 }: ClosePositionDialogProps) {
-  const { withdrawLending, repayBorrowing, lendingPositions, borrowingPositions, assets } = useWallet();
+  const { withdrawLending, repayBorrowing, lendingPositions, borrowingPositions, assets, balance } = useWallet();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [position, setPosition] = useState<any>(null);
@@ -55,20 +55,32 @@ export function ClosePositionDialog({
   const hasEnoughLiquidity = position && 
     ((type === "lending" && totalAmount <= poolLiquidity * 0.5) || type === "borrowing");
   
-  // Check user balance for borrowing positions
-  const userAsset = assets.find(a => a.symbol === symbol);
-  const hasEnoughBalance = type === "borrowing" ? 
-    (userAsset && userAsset.amount >= totalAmount) : true;
+  // For borrowing positions, check if user has enough balance (including USDT conversion)
+  const getAvailableBalance = (): number => {
+    if (symbol.toUpperCase() === 'USDT') {
+      // For USDT, check both USDT assets and balance
+      const usdtAsset = assets.find(a => a.symbol.toUpperCase() === 'USDT');
+      const usdtAmount = usdtAsset ? usdtAsset.amount : 0;
+      return balance + usdtAmount;
+    } else {
+      // For other assets, check the specific asset amount
+      const userAsset = assets.find(a => a.symbol.toUpperCase() === symbol.toUpperCase());
+      return userAsset ? userAsset.amount : 0;
+    }
+  };
   
-  console.log("🔍 [CLOSE DIALOG] Validation details:", {
+  const availableBalance = getAvailableBalance();
+  const hasEnoughBalance = type === "borrowing" ? availableBalance >= totalAmount : true;
+  
+  console.log("🔍 [CLOSE DIALOG] Balance validation details:", {
     type,
     symbol,
     position: position?.id,
     totalAmount,
-    poolLiquidity,
-    hasEnoughLiquidity,
-    userAsset: userAsset ? `${userAsset.amount} ${userAsset.symbol}` : 'none',
-    hasEnoughBalance
+    availableBalance,
+    hasEnoughBalance,
+    assets: assets.map(a => `${a.symbol}: ${a.amount}`),
+    balance
   });
   
   const handleClose = async () => {
@@ -97,13 +109,13 @@ export function ClosePositionDialog({
         }
       } else if (type === "borrowing") {
         if (!hasEnoughBalance) {
-          console.warn("⚠️ [CLOSE DIALOG] Insufficient user balance");
-          setError(`Saldo insuficiente. Você precisa de ${totalAmount.toFixed(6)} ${symbol} para quitar este empréstimo.`);
+          console.warn("⚠️ [CLOSE DIALOG] Insufficient user balance for repayment");
+          setError(`Saldo insuficiente. Você precisa de ${totalAmount.toFixed(6)} ${symbol} para quitar este empréstimo. Saldo disponível: ${availableBalance.toFixed(6)} ${symbol}.`);
           setLoading(false);
           return;
         }
         
-        console.log("💳 [CLOSE DIALOG] Processing borrowing repayment:", { positionId, totalAmount });
+        console.log("💳 [CLOSE DIALOG] Processing borrowing repayment:", { positionId, totalAmount, availableBalance });
         setOperationDetails(`Quitando empréstimo de ${totalAmount.toFixed(6)} ${symbol}...`);
         
         success = await repayBorrowing(positionId, totalAmount);
@@ -178,7 +190,7 @@ export function ClosePositionDialog({
               {" "}Este valor inclui o empréstimo original e juros acumulados. Ao pagar, você receberá de volta seu colateral de {position.collateral?.amount.toFixed(6)} {position.collateral?.asset}.
               {!hasEnoughBalance && (
                 <p className="text-destructive mt-2">
-                  Atenção: Você não possui saldo suficiente de {symbol} para quitar este empréstimo.
+                  Atenção: Você não possui saldo suficiente de {symbol} para quitar este empréstimo. Saldo disponível: {availableBalance.toFixed(6)} {symbol}.
                 </p>
               )}
             </>

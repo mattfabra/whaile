@@ -1,6 +1,11 @@
 
 export const borrowingWalletService = {
   lockCollateral: (collateralAsset: string, collateralAmount: number) => {
+    console.log("🔒 [BORROWING] Locking collateral:", { 
+      asset: collateralAsset, 
+      amount: collateralAmount 
+    });
+    
     const lockCollateralEvent = new CustomEvent('add-funds-to-wallet', {
       detail: { 
         asset: collateralAsset, 
@@ -9,10 +14,16 @@ export const borrowingWalletService = {
       }
     });
     window.dispatchEvent(lockCollateralEvent);
-    console.log("🔒 [BORROWING] Collateral locked:", { collateralAsset, collateralAmount });
+    
+    console.log("🔒 [BORROWING] Collateral locked successfully");
   },
 
   addBorrowedAsset: (asset: string, amount: number) => {
+    console.log("💰 [BORROWING] Adding borrowed asset to wallet:", { 
+      asset, 
+      amount 
+    });
+    
     const addBorrowedAssetEvent = new CustomEvent('add-funds-to-wallet', {
       detail: { 
         asset: asset, 
@@ -21,10 +32,16 @@ export const borrowingWalletService = {
       }
     });
     window.dispatchEvent(addBorrowedAssetEvent);
-    console.log("💰 [BORROWING] Borrowed asset added to wallet:", { asset, amount });
+    
+    console.log("💰 [BORROWING] Borrowed asset added successfully");
   },
 
   deductRepayment: (asset: string, amount: number) => {
+    console.log("💸 [REPAY] Deducting repayment from wallet:", { 
+      asset, 
+      amount 
+    });
+    
     const deductFundsEvent = new CustomEvent('add-funds-to-wallet', {
       detail: { 
         asset: asset, 
@@ -33,10 +50,16 @@ export const borrowingWalletService = {
       }
     });
     window.dispatchEvent(deductFundsEvent);
-    console.log("💸 [REPAY] Repayment deducted from wallet:", { asset, amount });
+    
+    console.log("💸 [REPAY] Repayment deducted successfully");
   },
 
   returnCollateral: (collateralAsset: string, collateralAmount: number) => {
+    console.log("🔓 [REPAY] Returning collateral to wallet:", { 
+      asset: collateralAsset, 
+      amount: collateralAmount 
+    });
+    
     const returnCollateralEvent = new CustomEvent('add-funds-to-wallet', {
       detail: { 
         asset: collateralAsset, 
@@ -45,10 +68,16 @@ export const borrowingWalletService = {
       }
     });
     window.dispatchEvent(returnCollateralEvent);
-    console.log("🔓 [REPAY] Collateral returned to wallet:", { asset: collateralAsset, amount: collateralAmount });
+    
+    console.log("🔓 [REPAY] Collateral returned successfully");
   },
 
   removeBorrowedAsset: (asset: string, amount: number) => {
+    console.log("📤 [REPAY] Removing originally borrowed amount from wallet:", { 
+      asset, 
+      amount 
+    });
+    
     const removeBorrowedAssetEvent = new CustomEvent('add-funds-to-wallet', {
       detail: { 
         asset: asset, 
@@ -57,6 +86,7 @@ export const borrowingWalletService = {
       }
     });
     window.dispatchEvent(removeBorrowedAssetEvent);
-    console.log("📤 [REPAY] Originally borrowed amount removed from wallet:", { asset, amount });
+    
+    console.log("📤 [REPAY] Originally borrowed amount removed successfully");
   }
 };
