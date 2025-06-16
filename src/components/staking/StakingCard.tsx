@@ -11,7 +11,6 @@ import { StakingPositionsDialog } from "./dialogs/StakingPositionsDialog";
 import { WithdrawStakingDialog } from "./dialogs/WithdrawStakingDialog";
 import { StakingNetworkAlert } from "./StakingNetworkAlert";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
-import { StakingProvider } from "@/contexts/StakingContext";
 
 interface StakingCardProps {
   isInDialog?: boolean;
@@ -107,60 +106,58 @@ export const StakingCard = ({
   };
 
   return (
-    <StakingProvider>
-      <Card className="p-4">
-        {showAlert && <StakingNetworkAlert />}
-        
-        <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
-          <h2 className="text-xl md:text-2xl font-semibold">Staking & Farming</h2>
-          <div className="flex gap-2">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setShowPositionsDialog(true)}
-              className="flex items-center"
-            >
-              <Coins className="h-4 w-4 mr-2" />
-              {stakingPositions && stakingPositions.length > 0 
-                ? `My Positions (${stakingPositions.length})` 
-                : "My Positions"}
-            </Button>
-          </div>
+    <Card className="p-4">
+      {showAlert && <StakingNetworkAlert />}
+      
+      <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
+        <h2 className="text-xl md:text-2xl font-semibold">Staking & Farming</h2>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => setShowPositionsDialog(true)}
+            className="flex items-center"
+          >
+            <Coins className="h-4 w-4 mr-2" />
+            {stakingPositions && stakingPositions.length > 0 
+              ? `My Positions (${stakingPositions.length})` 
+              : "My Positions"}
+          </Button>
         </div>
+      </div>
 
-        <div className="grid gap-6">
-          <StakingPools 
-            onStake={(symbol) => {
-              setSelectedAsset(symbol);
-              setShowStakeDialog(true);
-            }} 
-          />
-        </div>
-
-        <StakeTokensDialog
-          open={showStakeDialog}
-          onOpenChange={setShowStakeDialog}
-          selectedAsset={selectedAsset}
-          setSelectedAsset={setSelectedAsset}
-        />
-
-        <StakingPositionsDialog
-          open={showPositionsDialog}
-          onOpenChange={setShowPositionsDialog}
-          onWithdraw={handleOpenWithdrawDialog}
-          onStake={() => {
-            setShowPositionsDialog(false);
+      <div className="grid gap-6">
+        <StakingPools 
+          onStake={(symbol) => {
+            setSelectedAsset(symbol);
             setShowStakeDialog(true);
-          }}
+          }} 
         />
+      </div>
 
-        <WithdrawStakingDialog
-          position={selectedPosition}
-          open={showWithdrawDialog}
-          onOpenChange={setShowWithdrawDialog}
-          onWithdraw={handleWithdraw}
-        />
-      </Card>
-    </StakingProvider>
+      <StakeTokensDialog
+        open={showStakeDialog}
+        onOpenChange={setShowStakeDialog}
+        selectedAsset={selectedAsset}
+        setSelectedAsset={setSelectedAsset}
+      />
+
+      <StakingPositionsDialog
+        open={showPositionsDialog}
+        onOpenChange={setShowPositionsDialog}
+        onWithdraw={handleOpenWithdrawDialog}
+        onStake={() => {
+          setShowPositionsDialog(false);
+          setShowStakeDialog(true);
+        }}
+      />
+
+      <WithdrawStakingDialog
+        position={selectedPosition}
+        open={showWithdrawDialog}
+        onOpenChange={setShowWithdrawDialog}
+        onWithdraw={handleWithdraw}
+      />
+    </Card>
   );
 };
