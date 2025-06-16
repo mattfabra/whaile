@@ -1,5 +1,4 @@
-
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import { WalletContextType } from "@/types/wallet";
 import { usePortfolioState } from "./wallet/hooks/usePortfolioState";
 import { useWalletOperations } from "./wallet/hooks/useWalletOperations";
@@ -101,7 +100,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   // NEW: Listen for add-funds-to-wallet events from lending/borrowing operations
-  useState(() => {
+  useEffect(() => {
     const handleAddFunds = (event: CustomEvent) => {
       const { asset, amount, source } = event.detail;
       console.log(`Adding funds to wallet: ${amount} ${asset} (source: ${source})`);
