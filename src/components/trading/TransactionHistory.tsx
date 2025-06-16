@@ -11,15 +11,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { loadTransactions, saveTransactions } from "@/services/crypto/portfolioService";
-
-export interface Transaction {
-  type: 'buy' | 'sell' | 'swap';
-  symbol: string;
-  targetSymbol?: string;
-  amount: number;
-  price: number;
-  timestamp: Date;
-}
+import { Transaction } from "@/types/wallet";
 
 export const useTransactionHistory = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -40,8 +32,14 @@ export const useTransactionHistory = () => {
         
         // Add the new swap transaction to the list
         const newTransaction: Transaction = {
-          ...swapTransaction,
-          timestamp: new Date(swapTransaction.timestamp)
+          id: Date.now().toString(),
+          type: "buy", // Map swap to buy for compatibility
+          symbol: swapTransaction.symbol || swapTransaction.targetSymbol || '',
+          amount: swapTransaction.amount,
+          asset: swapTransaction.symbol || swapTransaction.targetSymbol || '',
+          price: swapTransaction.price,
+          timestamp: new Date(swapTransaction.timestamp),
+          status: 'completed'
         };
         
         const updatedTransactions = [newTransaction, ...transactions];
@@ -58,10 +56,12 @@ export const useTransactionHistory = () => {
     return () => window.removeEventListener('swap-transaction', handleSwapTransaction);
   }, [transactions]);
   
-  const addTransaction = (transaction: Omit<Transaction, 'timestamp'>) => {
-    const newTransaction = {
+  const addTransaction = (transaction: Omit<Transaction, 'timestamp' | 'id' | 'status'>) => {
+    const newTransaction: Transaction = {
       ...transaction,
+      id: Date.now().toString(),
       timestamp: new Date(),
+      status: 'completed'
     };
     
     const updatedTransactions = [newTransaction, ...transactions];
@@ -113,8 +113,8 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ transact
       </div>
       
       <div className="space-y-2">
-        {recentTransactions.map((tx, index) => (
-          <TransactionItem key={index} transaction={tx} />
+        {recentTransactions.map((tx) => (
+          <TransactionItem key={tx.id} transaction={tx} />
         ))}
       </div>
     </Card>
@@ -125,10 +125,15 @@ const TransactionItem: React.FC<{ transaction: Transaction }> = ({ transaction }
   const getIcon = () => {
     switch (transaction.type) {
       case 'buy':
+      case 'deposit':
         return <ArrowDown className="h-4 w-4 text-green-500" />;
       case 'sell':
+      case 'withdrawal':
         return <ArrowUp className="h-4 w-4 text-red-500" />;
-      case 'swap':
+      case 'stake':
+      case 'unstake':
+        return <RefreshCcw className="h-4 w-4 text-blue-500" />;
+      default:
         return <RefreshCcw className="h-4 w-4 text-blue-500" />;
     }
   };
@@ -139,10 +144,20 @@ const TransactionItem: React.FC<{ transaction: Transaction }> = ({ transaction }
         return `Bought ${transaction.amount} ${transaction.symbol}`;
       case 'sell':
         return `Sold ${transaction.amount} ${transaction.symbol}`;
-      case 'swap':
-        return `Swapped ${transaction.amount} ${transaction.symbol} to ${transaction.targetSymbol}`;
+      case 'deposit':
+        return `Deposited ${transaction.amount} ${transaction.symbol}`;
+      case 'withdrawal':
+        return `Withdrew ${transaction.amount} ${transaction.symbol}`;
+      case 'stake':
+        return `Staked ${transaction.amount} ${transaction.symbol}`;
+      case 'unstake':
+        return `Unstaked ${transaction.amount} ${transaction.symbol}`;
+      default:
+        return `${transaction.type} ${transaction.amount} ${transaction.symbol}`;
     }
   };
+  
+  const price = transaction.price || 1;
   
   return (
     <div className="flex justify-between items-center p-2 border rounded-md">
@@ -156,8 +171,8 @@ const TransactionItem: React.FC<{ transaction: Transaction }> = ({ transaction }
         </div>
       </div>
       <div className="text-right">
-        <div className="text-sm">${(transaction.amount * transaction.price).toLocaleString()}</div>
-        <div className="text-xs text-muted-foreground">${transaction.price.toLocaleString()}/unit</div>
+        <div className="text-sm">${(transaction.amount * price).toLocaleString()}</div>
+        <div className="text-xs text-muted-foreground">${price.toLocaleString()}/unit</div>
       </div>
     </div>
   );
@@ -166,8 +181,8 @@ const TransactionItem: React.FC<{ transaction: Transaction }> = ({ transaction }
 const AllTransactions: React.FC<{ transactions: Transaction[] }> = ({ transactions }) => {
   return (
     <div className="space-y-3 p-2">
-      {transactions.map((tx, index) => (
-        <TransactionItem key={index} transaction={tx} />
+      {transactions.map((tx) => (
+        <TransactionItem key={tx.id} transaction={tx} />
       ))}
     </div>
   );
