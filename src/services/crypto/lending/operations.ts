@@ -1,4 +1,4 @@
 
-// This file is kept for backward compatibility
-// It re-exports the refactored operation functionality
-export * from "./operations";
+// This file re-exports the refactored operation functionality for backward compatibility
+export * from "./operations/lendingOperations";
+export * from "./operations/borrowingOperations";
