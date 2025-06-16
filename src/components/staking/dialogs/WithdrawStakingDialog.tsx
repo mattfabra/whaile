@@ -8,9 +8,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -21,14 +19,16 @@ import { StakingPosition } from "@/types/wallet";
 
 interface WithdrawStakingDialogProps {
   position: StakingPosition | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onWithdraw: (amount: number) => void;
-  onCancel?: () => void;
 }
 
 export function WithdrawStakingDialog({
   position,
+  open,
+  onOpenChange,
   onWithdraw,
-  onCancel,
 }: WithdrawStakingDialogProps) {
   const { toast } = useToast();
   const [withdrawAmount, setWithdrawAmount] = useState<string>("");
@@ -48,8 +48,8 @@ export function WithdrawStakingDialog({
 
   const handleWithdraw = async () => {
     try {
-      if (withdrawAmount && parseFloat(withdrawAmount) > 0) {
-        await withdraw(parseFloat(withdrawAmount));
+      if (withdrawAmount && parseFloat(withdrawAmount) > 0 && position) {
+        await withdraw(position.id, parseFloat(withdrawAmount));
         if (onWithdraw) {
           onWithdraw(parseFloat(withdrawAmount));
         }
@@ -57,6 +57,7 @@ export function WithdrawStakingDialog({
           title: "Retirada efetuada com sucesso!",
           description: "Seus tokens foram retirados da staking.",
         });
+        onOpenChange(false);
       } else {
         toast({
           variant: "destructive",
@@ -74,18 +75,13 @@ export function WithdrawStakingDialog({
   };
 
   const handleCancel = () => {
-    if (onCancel) onCancel();
+    onOpenChange(false);
   };
 
   if (!position) return null;
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          Retirar
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Retirar seus tokens</AlertDialogTitle>

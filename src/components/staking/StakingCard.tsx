@@ -1,4 +1,3 @@
-
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
@@ -24,7 +23,7 @@ export const StakingCard = ({
 }: StakingCardProps) => {
   const [showStakeDialog, setShowStakeDialog] = useState(false);
   const [showPositionsDialog, setShowPositionsDialog] = useState(false);
-  const [showClaimDialog, setShowClaimDialog] = useState(false);
+  const [showWithdrawDialog, setShowWithdrawDialog] = useState(false);
   const [selectedPosition, setSelectedPosition] = useState<StakingPosition | null>(null);
   const [selectedAsset, setSelectedAsset] = useState("");
   const { stakingPositions, assets } = useWallet();
@@ -75,7 +74,7 @@ export const StakingCard = ({
     const handlePositionWithdrawn = () => {
       console.log("Staking position withdrawn event received");
       // Close the withdraw dialog and show positions dialog after a withdrawal
-      setShowClaimDialog(false);
+      setShowWithdrawDialog(false);
       setTimeout(() => {
         setShowPositionsDialog(true);
       }, 300);
@@ -90,7 +89,7 @@ export const StakingCard = ({
 
   const handleWithdraw = (amount: number) => {
     // Handle withdrawal logic
-    setShowClaimDialog(false);
+    setShowWithdrawDialog(false);
     setShowPositionsDialog(true);
   };
 
@@ -137,7 +136,7 @@ export const StakingCard = ({
           onOpenChange={setShowPositionsDialog}
           onWithdraw={(position) => {
             setSelectedPosition(position);
-            setShowClaimDialog(true);
+            setShowWithdrawDialog(true);
             setShowPositionsDialog(false);
           }}
           onStake={() => {
@@ -146,16 +145,12 @@ export const StakingCard = ({
           }}
         />
 
-        {showClaimDialog && (
-          <WithdrawStakingDialog
-            position={selectedPosition}
-            onWithdraw={handleWithdraw}
-            onCancel={() => {
-              setShowClaimDialog(false);
-              setShowPositionsDialog(true);
-            }}
-          />
-        )}
+        <WithdrawStakingDialog
+          position={selectedPosition}
+          open={showWithdrawDialog}
+          onOpenChange={setShowWithdrawDialog}
+          onWithdraw={handleWithdraw}
+        />
       </Card>
     </StakingProvider>
   );

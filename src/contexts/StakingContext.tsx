@@ -6,7 +6,7 @@ import { StakingPosition } from "@/types/wallet";
 
 interface StakingContextType {
   isLoading: boolean;
-  withdraw: (amount: number) => Promise<void>;
+  withdraw: (positionId: string, amount: number) => Promise<void>;
   stake: (asset: string, amount: number, apy: number) => Promise<void>;
 }
 
@@ -21,13 +21,11 @@ export const StakingProvider: React.FC<{children: React.ReactNode}> = ({ childre
   const { withdrawStaking, createStakingPosition } = useWallet();
   const { toast } = useToast();
 
-  const withdraw = useCallback(async (amount: number) => {
+  const withdraw = useCallback(async (positionId: string, amount: number) => {
     setIsLoading(true);
     try {
-      // The withdrawStaking function expects both an id and amount
-      // Since we don't have the id here, we'll use a placeholder and fix it in a future update
-      // For now we use "1" as the id to make TypeScript happy
-      await withdrawStaking("1", amount);
+      // Now properly pass the position ID to withdrawStaking
+      await withdrawStaking(positionId, amount);
       
       // Dispatch an event to notify components about the withdrawal
       const event = new Event('staking-position-withdrawn');
