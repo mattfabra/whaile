@@ -1,21 +1,35 @@
 
 export const borrowingWalletService = {
   lockCollateral: (collateralAsset: string, collateralAmount: number) => {
-    console.log("🔒 [BORROWING] Locking collateral:", { 
+    console.log("🔒 [BORROWING] Starting collateral lock process:", { 
       asset: collateralAsset, 
       amount: collateralAmount 
     });
     
-    const lockCollateralEvent = new CustomEvent('add-funds-to-wallet', {
+    // Use a more specific event to ensure proper handling
+    const lockCollateralEvent = new CustomEvent('lock-collateral', {
+      detail: { 
+        asset: collateralAsset, 
+        amount: collateralAmount,
+        source: 'collateral-locked',
+        timestamp: Date.now()
+      }
+    });
+    
+    console.log("🔒 [BORROWING] Dispatching lock-collateral event:", lockCollateralEvent.detail);
+    window.dispatchEvent(lockCollateralEvent);
+    
+    // Also dispatch the generic event for backward compatibility
+    const addFundsEvent = new CustomEvent('add-funds-to-wallet', {
       detail: { 
         asset: collateralAsset, 
         amount: -collateralAmount,
         source: 'collateral-locked'
       }
     });
-    window.dispatchEvent(lockCollateralEvent);
+    window.dispatchEvent(addFundsEvent);
     
-    console.log("🔒 [BORROWING] Collateral locked successfully");
+    console.log("🔒 [BORROWING] Collateral lock events dispatched");
   },
 
   addBorrowedAsset: (asset: string, amount: number) => {
@@ -28,7 +42,8 @@ export const borrowingWalletService = {
       detail: { 
         asset: asset, 
         amount: amount,
-        source: 'borrowing-created'
+        source: 'borrowing-created',
+        timestamp: Date.now()
       }
     });
     window.dispatchEvent(addBorrowedAssetEvent);
@@ -88,5 +103,20 @@ export const borrowingWalletService = {
     window.dispatchEvent(removeBorrowedAssetEvent);
     
     console.log("📤 [REPAY] Originally borrowed amount removed successfully");
+  },
+
+  // New method to verify collateral was actually locked
+  verifyCollateralLocked: (collateralAsset: string, collateralAmount: number, assets: any[]): boolean => {
+    const asset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
+    const hasEnough = asset && asset.amount >= collateralAmount;
+    
+    console.log("🔍 [BORROWING] Verifying collateral availability:", {
+      asset: collateralAsset,
+      required: collateralAmount,
+      available: asset?.amount || 0,
+      hasEnough
+    });
+    
+    return hasEnough;
   }
 };

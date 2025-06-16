@@ -45,8 +45,41 @@ export const useBorrowingOperations = () => {
         prices
       );
       
-      // Lock collateral
+      console.log("🔒 [BORROWING] Step 1: Locking collateral...");
+      
+      // Lock collateral FIRST - this will remove it from available balance
       borrowingWalletService.lockCollateral(collateralAsset, collateralAmount);
+      
+      // Wait for collateral lock confirmation
+      const collateralLocked = await new Promise((resolve) => {
+        const timeout = setTimeout(() => {
+          console.error("⏰ [BORROWING] Collateral lock timeout");
+          resolve(false);
+        }, 5000);
+        
+        const handleLockConfirm = (event: CustomEvent) => {
+          clearTimeout(timeout);
+          window.removeEventListener('collateral-lock-confirmed', handleLockConfirm as EventListener);
+          
+          const { success, error } = event.detail;
+          console.log("🔒 [BORROWING] Collateral lock result:", { success, error });
+          resolve(success);
+        };
+        
+        window.addEventListener('collateral-lock-confirmed', handleLockConfirm as EventListener);
+      });
+      
+      if (!collateralLocked) {
+        console.error("❌ [BORROWING] Failed to lock collateral");
+        toast({
+          title: "Erro ao bloquear colateral",
+          description: "Não foi possível bloquear o colateral. Verifique se você tem saldo suficiente.",
+          variant: "destructive",
+        });
+        return false;
+      }
+      
+      console.log("✅ [BORROWING] Step 2: Collateral successfully locked, creating position...");
       
       // Create borrowing position
       const newPosition = createBorrowingPositionService(
@@ -58,7 +91,7 @@ export const useBorrowingOperations = () => {
         collateralValue
       );
       
-      console.log("✅ [BORROWING] Position created:", newPosition.id);
+      console.log("✅ [BORROWING] Step 3: Position created:", newPosition.id);
       
       // Update positions list
       setBorrowingPositions(prev => {
@@ -67,14 +100,17 @@ export const useBorrowingOperations = () => {
         return updated;
       });
       
+      console.log("💰 [BORROWING] Step 4: Adding borrowed asset to wallet...");
+      
       // Add borrowed asset to wallet
       borrowingWalletService.addBorrowedAsset(asset, amount);
       
       toast({
         title: "Empréstimo tomado",
-        description: `Você tomou emprestado ${amount} ${asset} com sucesso. O valor foi creditado na sua carteira. Seu colateral de ${collateralAmount} ${collateralAsset} está bloqueado.`,
+        description: `Você tomou emprestado ${amount} ${asset} com sucesso. O valor foi creditado na sua carteira. Seu colateral de ${collateralAmount} ${collateralAsset} foi bloqueado.`,
       });
       
+      console.log("🎉 [BORROWING] Operation completed successfully!");
       return true;
     } catch (error) {
       console.error("❌ [BORROWING] Error creating borrowing position:", error);

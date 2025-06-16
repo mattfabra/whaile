@@ -106,7 +106,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const handleAddFunds = (event: CustomEvent) => {
       const { asset, amount, source } = event.detail;
-      console.log(`🔄 [WALLET] Adding funds: ${amount} ${asset} (source: ${source})`);
+      console.log(`🔄 [WALLET] Processing fund change: ${amount} ${asset} (source: ${source})`);
       
       if (asset.toUpperCase() === 'USDT') {
         // Add to USDT asset directly
@@ -163,10 +163,61 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     };
 
+    // NEW: Handle specific collateral locking events
+    const handleLockCollateral = (event: CustomEvent) => {
+      const { asset, amount, source, timestamp } = event.detail;
+      console.log(`🔒 [WALLET] Processing collateral lock: ${amount} ${asset} (source: ${source}, time: ${timestamp})`);
+      
+      // Find the asset and ensure it's actually removed/locked
+      const existingAssetIndex = assetOps.assets.findIndex(a => a.symbol.toUpperCase() === asset.toUpperCase());
+      
+      if (existingAssetIndex >= 0) {
+        const newAssets = [...assetOps.assets];
+        const currentAmount = newAssets[existingAssetIndex].amount;
+        
+        if (currentAmount >= amount) {
+          const newAmount = currentAmount - amount;
+          
+          newAssets[existingAssetIndex] = {
+            ...newAssets[existingAssetIndex],
+            amount: newAmount,
+            value: newAmount // Simplified
+          };
+          
+          assetOps.setAssets(newAssets);
+          console.log(`🔒 [WALLET] Collateral LOCKED: ${asset} ${currentAmount} → ${newAmount} (locked: ${amount})`);
+          
+          // Confirm the lock was successful
+          const confirmEvent = new CustomEvent('collateral-lock-confirmed', {
+            detail: { asset, amount, success: true }
+          });
+          window.dispatchEvent(confirmEvent);
+        } else {
+          console.error(`❌ [WALLET] Insufficient ${asset} for collateral lock. Available: ${currentAmount}, Required: ${amount}`);
+          
+          // Dispatch failure event
+          const failEvent = new CustomEvent('collateral-lock-confirmed', {
+            detail: { asset, amount, success: false, error: 'insufficient_balance' }
+          });
+          window.dispatchEvent(failEvent);
+        }
+      } else {
+        console.error(`❌ [WALLET] Asset ${asset} not found for collateral lock`);
+        
+        // Dispatch failure event
+        const failEvent = new CustomEvent('collateral-lock-confirmed', {
+          detail: { asset, amount, success: false, error: 'asset_not_found' }
+        });
+        window.dispatchEvent(failEvent);
+      }
+    };
+
     window.addEventListener('add-funds-to-wallet', handleAddFunds as EventListener);
+    window.addEventListener('lock-collateral', handleLockCollateral as EventListener);
     
     return () => {
       window.removeEventListener('add-funds-to-wallet', handleAddFunds as EventListener);
+      window.removeEventListener('lock-collateral', handleLockCollateral as EventListener);
     };
   }, [assetOps.assets, assetOps.setAssets]);
   
