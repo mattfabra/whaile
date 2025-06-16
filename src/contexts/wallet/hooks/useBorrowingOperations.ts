@@ -193,8 +193,9 @@ export const useBorrowingOperations = () => {
       window.dispatchEvent(deductFundsEvent);
       console.log("💸 [REPAY] Repayment deducted from wallet:", { asset: position.asset, amount });
       
-      // If fully repaid, return collateral to wallet
+      // If fully repaid, return collateral AND remove the originally borrowed amount
       if (result.removedPosition && position.collateral) {
+        // Return collateral to wallet
         const returnCollateralEvent = new CustomEvent('add-funds-to-wallet', {
           detail: { 
             asset: position.collateral.asset, 
@@ -204,7 +205,18 @@ export const useBorrowingOperations = () => {
         });
         window.dispatchEvent(returnCollateralEvent);
         
+        // CORRECTION: Remove the originally borrowed amount from wallet
+        const removeBorrowedAssetEvent = new CustomEvent('add-funds-to-wallet', {
+          detail: { 
+            asset: position.asset, 
+            amount: -position.amount, // Remove the original borrowed amount
+            source: 'borrowed-asset-removal'
+          }
+        });
+        window.dispatchEvent(removeBorrowedAssetEvent);
+        
         console.log("🔓 [REPAY] Collateral returned to wallet:", position.collateral);
+        console.log("📤 [REPAY] Originally borrowed amount removed from wallet:", { asset: position.asset, amount: position.amount });
         
         setBorrowingPositions(prev => {
           const updated = prev.filter(p => p.id !== id);
@@ -214,7 +226,7 @@ export const useBorrowingOperations = () => {
         
         toast({
           title: "Empréstimo quitado",
-          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${position.collateral.amount} ${position.collateral.asset}.`,
+          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${position.collateral.amount} ${position.collateral.asset}. A moeda emprestada foi removida da sua carteira.`,
         });
       } else if (result.newPosition) {
         setBorrowingPositions(prev => {
