@@ -1,7 +1,6 @@
 
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
-import { clearChartCache } from ".";
 
 const DUST_THRESHOLD = 0.00001;
 
@@ -9,7 +8,8 @@ export const useSellOperations = (
   assets: Asset[],
   setAssets: React.Dispatch<React.SetStateAction<Asset[]>>,
   transactions: Transaction[],
-  setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>
+  setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>,
+  clearChartCache: () => void
 ) => {
   const sellAsset = (symbol: string, amount: number, price: number): boolean => {
     try {
@@ -112,13 +112,12 @@ export const useSellOperations = (
       }
 
       // Clear chart cache after sell operation
-      clearChartCache()
-        .then(() => {
-          console.log("Chart cache cleared after sell operation");
-        })
-        .catch((error) => {
-          console.error("Failed to clear chart cache:", error);
-        });
+      try {
+        clearChartCache();
+        console.log("Chart cache cleared after sell operation");
+      } catch (error) {
+        console.error("Failed to clear chart cache:", error);
+      }
 
       // Broadcast the change with detailed info
       const event = new CustomEvent("portfolio-updated", {

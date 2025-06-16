@@ -1,4 +1,3 @@
-
 import { useState, useCallback } from "react";
 import { Asset, Transaction } from "@/types/wallet";
 import { cleanupAssets, isValidAsset } from "@/services/wallet/assetCleaner";
@@ -31,6 +30,7 @@ export const useUtilityOperations = (initialAssets: Asset[], initialBalance: num
         type: 'deposit',
         amount,
         asset: 'USD',
+        symbol: 'USD', // Add required symbol field
         timestamp: new Date(),
         status: 'completed'
       };
@@ -117,4 +117,3 @@ export const useUtilityOperations = (initialAssets: Asset[], initialBalance: num
     setCachedPrice
   };
 };
-

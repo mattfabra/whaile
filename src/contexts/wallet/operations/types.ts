@@ -8,7 +8,7 @@ export interface AssetOperationsReturn {
   setBalance: React.Dispatch<React.SetStateAction<number>>;
   transactions: Transaction[];
   addFunds: (amount: number) => void;
-  buyAsset: (symbol: string, name: string, amount: number, price: number) => void;
-  sellAsset: (symbol: string, amount: number, price: number) => void;
-  addAssetDirectly: (symbol: string, name: string, amount: number) => void;
+  buyAsset: (symbol: string, name: string, amount: number, price: number) => boolean;
+  sellAsset: (symbol: string, amount: number, price: number) => boolean;
+  addAssetDirectly: (symbol: string, name: string, amount: number) => boolean;
 }
