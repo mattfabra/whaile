@@ -2,7 +2,6 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
-import { AppProviders } from './components/app/AppProviders'
 
 // Log startup information
 console.log("=== Application Starting ===");
@@ -23,13 +22,9 @@ if (!root) {
   document.body.appendChild(errorMessage);
 } else {
   try {
-    // Create the React root and render the App wrapped in AppProviders
+    // Create the React root and render the App
     const reactRoot = createRoot(root);
-    reactRoot.render(
-      <AppProviders>
-        <App />
-      </AppProviders>
-    );
+    reactRoot.render(<App />);
     console.log("Application mounted successfully");
   } catch (error) {
     console.error("Critical Error during application rendering:", error);
