@@ -1,8 +1,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { WalletProvider } from "./contexts/WalletContext";
-import { WalletConnectionProvider } from "./contexts/WalletConnectionContext";
+import { AppProviders } from "./components/app/AppProviders";
 import { AppContent } from "./components/app/AppContent";
 import { applyThemeFromStorage } from "./utils/themeUtils";
 import { useEffect } from "react";
@@ -41,11 +40,9 @@ const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WalletConnectionProvider>
-          <WalletProvider>
-            <AppContent />
-          </WalletProvider>
-        </WalletConnectionProvider>
+        <AppProviders>
+          <AppContent />
+        </AppProviders>
       </TooltipProvider>
     </QueryClientProvider>
   );
