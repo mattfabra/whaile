@@ -2,13 +2,13 @@
 import { Asset } from "@/types/wallet";
 import { Transaction } from "@/components/trading/TransactionHistory";
 import { saveTransactions } from "@/services/crypto/portfolioService";
-import { clearChartCache } from "./utilityOperations";
 
 export const useBuyOperations = (
   assets: Asset[],
   setAssets: React.Dispatch<React.SetStateAction<Asset[]>>,
   transactions: Transaction[],
-  setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>
+  setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>,
+  clearChartCache: () => void
 ) => {
   // Add any asset to wallet directly (for swaps and testing)
   const addAssetDirectly = (symbol: string, name: string, amount: number): boolean => {
@@ -187,3 +187,4 @@ export const useBuyOperations = (
     addAssetDirectly
   };
 };
+

@@ -76,8 +76,8 @@ export function cleanupAssets(assets: Asset[]): CleanupResult {
 export function isValidAsset(asset: Asset): boolean {
   return asset.amount >= DUST_THRESHOLD && 
          asset.value > 0 && 
-         asset.symbol && 
-         asset.name;
+         Boolean(asset.symbol) && 
+         Boolean(asset.name);
 }
 
 /**
@@ -96,3 +96,4 @@ export function updateAssetValue(asset: Asset, currentPrice: number): Asset {
 export function isSameAsset(asset1: Asset, asset2: Asset): boolean {
   return asset1.symbol.toUpperCase() === asset2.symbol.toUpperCase();
 }
+

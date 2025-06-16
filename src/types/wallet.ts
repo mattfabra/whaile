@@ -47,6 +47,7 @@ export interface Transaction {
   type: 'buy' | 'sell' | 'deposit' | 'withdrawal' | 'stake' | 'unstake';
   amount: number;
   asset: string;
+  symbol: string; // Add symbol field for compatibility
   price?: number;
   timestamp: Date;
   status: 'pending' | 'completed' | 'failed';

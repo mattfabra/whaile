@@ -17,8 +17,8 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
     clearChartCache
   } = useUtilityOperations(initialAssets, initialBalance);
   
-  const { buyAsset, addAssetDirectly } = useBuyOperations(assets, setAssets, transactions, setTransactions);
-  const { sellAsset } = useSellOperations(assets, setAssets, transactions, setTransactions);
+  const { buyAsset, addAssetDirectly } = useBuyOperations(assets, setAssets, transactions, setTransactions, clearChartCache);
+  const { sellAsset } = useSellOperations(assets, setAssets, transactions, setTransactions, clearChartCache);
   
   return {
     assets,
@@ -33,4 +33,3 @@ export const useAssetOperations = (initialAssets: Asset[], initialBalance: numbe
   };
 };
 
-export { clearChartCache } from "./utilityOperations";
