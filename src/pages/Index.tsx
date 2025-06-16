@@ -7,11 +7,15 @@ import { FeatureCarousel } from "@/components/dashboard/FeatureCarouselWrapper";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Dialog } from "@/components/ui/dialog";
 import { useLocation } from "react-router-dom";
+import { useWallet } from "@/contexts/WalletContext";
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [showInsuranceDialog, setShowInsuranceDialog] = useState(false);
   const location = useLocation();
+  
+  // Use wallet context to ensure it's available before rendering chat
+  const wallet = useWallet();
   
   useEffect(() => {
     console.log("Index page mounted");
@@ -47,6 +51,9 @@ const Index = () => {
     setShowInsuranceDialog(false);
   };
 
+  // Only render AIChat if wallet context is available
+  const shouldRenderChat = wallet && isLoaded;
+
   return (
     <div className="min-h-screen bg-background pb-20">
       <Header />
@@ -72,7 +79,8 @@ const Index = () => {
         </Dialog>
       )}
 
-      <AIChat />
+      {/* Only render AIChat when wallet context is properly available */}
+      {shouldRenderChat && <AIChat />}
     </div>
   );
 };

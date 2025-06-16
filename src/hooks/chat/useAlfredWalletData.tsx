@@ -20,15 +20,48 @@ function createWalletFingerprint(assets: any[], balance: number) {
  * Hook personalizado para fornecer dados da carteira formatados para o Alfred
  */
 export function useAlfredWalletData() {
-  const wallet = useWallet();
   const [lastRefresh, setLastRefresh] = useState(Date.now());
+  
+  // Add safety check for wallet context
+  let wallet;
+  try {
+    wallet = useWallet();
+  } catch (error) {
+    console.warn("🚨 Alfred: Wallet context not available yet");
+    // Return default values when wallet context is not available
+    return {
+      wallet: null,
+      walletSummary: {
+        totalBalance: 0,
+        hasBalance: false,
+        totalAssets: 0,
+        assets: [],
+        stakingPositions: [],
+        lendingPositions: [],
+        borrowingPositions: []
+      }
+    };
+  }
   
   // CORRIGIDO: Create comprehensive dependency array including balance
   const walletFingerprint = useMemo(() => {
+    if (!wallet) return '';
     return createWalletFingerprint(wallet.assets, wallet.balance);
-  }, [wallet.assets, wallet.balance]);
+  }, [wallet?.assets, wallet?.balance]);
   
   const walletSummary = useMemo(() => {
+    if (!wallet) {
+      return {
+        totalBalance: 0,
+        hasBalance: false,
+        totalAssets: 0,
+        assets: [],
+        stakingPositions: [],
+        lendingPositions: [],
+        borrowingPositions: []
+      };
+    }
+    
     console.log("🧠 Alfred: Recalculating wallet summary...");
     console.log("📊 Current assets:", wallet.assets.map(a => `${a.symbol}: ${a.amount}`));
     console.log("💰 Current effective balance:", wallet.balance);
@@ -44,10 +77,10 @@ export function useAlfredWalletData() {
     
     return summary;
   }, [
-    wallet.balance, // CRÍTICO: Incluir balance como dependência principal
+    wallet?.balance, // CRÍTICO: Incluir balance como dependência principal
     walletFingerprint, // Use fingerprint que agora inclui balance
-    wallet.stakingPositions.length,
-    wallet.lendingPositions.length,
+    wallet?.stakingPositions.length,
+    wallet?.lendingPositions.length,
     lastRefresh // Force refresh trigger
   ]);
   

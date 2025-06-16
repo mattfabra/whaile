@@ -67,6 +67,13 @@ export function useAIChatActions(setMessages: React.Dispatch<React.SetStateActio
   const handleSendMessage = useCallback(async (inputValue: string) => {
     if (!inputValue.trim()) return;
     
+    // Don't send messages if wallet is not available yet
+    if (!wallet) {
+      console.warn("🚨 Alfred: Cannot send message - wallet context not available");
+      if (setIsLoading) setIsLoading(false);
+      return;
+    }
+    
     if (setIsLoading) setIsLoading(true);
     
     // Get current messages before adding the new one
