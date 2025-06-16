@@ -1,6 +1,4 @@
-
-import { Asset, StakingPosition, LendingPosition, BorrowingPosition } from "@/types/wallet";
-import { Transaction } from "@/components/trading/TransactionHistory";
+import { Asset, StakingPosition, LendingPosition, BorrowingPosition, Transaction } from "@/types/wallet";
 
 // Load transactions from localStorage
 export const loadTransactions = (): Transaction[] => {
