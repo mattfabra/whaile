@@ -30,15 +30,22 @@ export function ClosePositionDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [position, setPosition] = useState<any>(null);
+  const [operationDetails, setOperationDetails] = useState<string>("");
   
   // Get position details
   useEffect(() => {
     if (type === "lending") {
       const lendingPosition = lendingPositions.find(p => p.id === positionId);
-      if (lendingPosition) setPosition(lendingPosition);
+      if (lendingPosition) {
+        setPosition(lendingPosition);
+        console.log("📋 [CLOSE DIALOG] Found lending position:", lendingPosition);
+      }
     } else {
       const borrowingPosition = borrowingPositions.find(p => p.id === positionId);
-      if (borrowingPosition) setPosition(borrowingPosition);
+      if (borrowingPosition) {
+        setPosition(borrowingPosition);
+        console.log("📋 [CLOSE DIALOG] Found borrowing position:", borrowingPosition);
+      }
     }
   }, [positionId, type, lendingPositions, borrowingPositions]);
   
@@ -53,14 +60,14 @@ export function ClosePositionDialog({
   const hasEnoughBalance = type === "borrowing" ? 
     (userAsset && userAsset.amount >= totalAmount) : true;
   
-  console.log("Position details:", {
+  console.log("🔍 [CLOSE DIALOG] Validation details:", {
     type,
     symbol,
-    position,
+    position: position?.id,
     totalAmount,
     poolLiquidity,
     hasEnoughLiquidity,
-    userAsset,
+    userAsset: userAsset ? `${userAsset.amount} ${userAsset.symbol}` : 'none',
     hasEnoughBalance
   });
   
@@ -73,41 +80,65 @@ export function ClosePositionDialog({
       
       if (type === "lending" && position) {
         if (!hasEnoughLiquidity) {
+          console.warn("⚠️ [CLOSE DIALOG] Insufficient pool liquidity");
           setError("Liquidez insuficiente no pool no momento. Tente novamente em breve.");
           setLoading(false);
           return;
         }
         
-        console.log("Processing lending withdrawal:", positionId, totalAmount);
+        console.log("🏦 [CLOSE DIALOG] Processing lending withdrawal:", { positionId, totalAmount });
+        setOperationDetails(`Resgatando ${totalAmount.toFixed(6)} ${symbol}...`);
+        
         success = await withdrawLending(positionId, totalAmount);
+        
+        if (success) {
+          console.log("✅ [CLOSE DIALOG] Lending withdrawal successful");
+          setOperationDetails(`${totalAmount.toFixed(6)} ${symbol} creditados na sua carteira`);
+        }
       } else if (type === "borrowing") {
         if (!hasEnoughBalance) {
+          console.warn("⚠️ [CLOSE DIALOG] Insufficient user balance");
           setError(`Saldo insuficiente. Você precisa de ${totalAmount.toFixed(6)} ${symbol} para quitar este empréstimo.`);
           setLoading(false);
           return;
         }
         
-        console.log("Processing borrowing repayment:", positionId, totalAmount);
+        console.log("💳 [CLOSE DIALOG] Processing borrowing repayment:", { positionId, totalAmount });
+        setOperationDetails(`Quitando empréstimo de ${totalAmount.toFixed(6)} ${symbol}...`);
+        
         success = await repayBorrowing(positionId, totalAmount);
+        
+        if (success && position?.collateral) {
+          console.log("✅ [CLOSE DIALOG] Borrowing repayment successful");
+          setOperationDetails(`Empréstimo quitado. Colateral de ${position.collateral.amount.toFixed(6)} ${position.collateral.asset} liberado.`);
+        }
       }
       
       if (!success) {
-        setError(type === "lending" 
+        const errorMsg = type === "lending" 
           ? "Não foi possível processar o resgate. Tente novamente." 
-          : "Não foi possível processar o pagamento. Verifique seu saldo.");
+          : "Não foi possível processar o pagamento. Verifique seu saldo.";
+        
+        console.error("❌ [CLOSE DIALOG] Operation failed");
+        setError(errorMsg);
       } else {
-        console.log("Operation successful, closing dialog");
-        onOpenChange(false);
+        console.log("✅ [CLOSE DIALOG] Operation successful, closing dialog");
+        setTimeout(() => {
+          onOpenChange(false);
+        }, 1500); // Show success message for 1.5 seconds before closing
       }
     } catch (error) {
-      console.error("Error closing position:", error);
+      console.error("❌ [CLOSE DIALOG] Error during operation:", error);
       setError("Ocorreu um erro ao processar sua solicitação.");
     } finally {
-      setLoading(false);
+      if (!operationDetails.includes("creditados") && !operationDetails.includes("liberado")) {
+        setLoading(false);
+      }
     }
   };
 
   const handleCancel = () => {
+    console.log("❌ [CLOSE DIALOG] Operation cancelled by user");
     onOpenChange(false);
   };
   
@@ -161,8 +192,14 @@ export function ClosePositionDialog({
         </div>
       )}
       
+      {operationDetails && !error && (
+        <div className="p-3 bg-primary/10 rounded-md text-primary text-sm mb-4">
+          {operationDetails}
+        </div>
+      )}
+      
       <AlertDialogFooter>
-        <AlertDialogCancel onClick={handleCancel}>
+        <AlertDialogCancel onClick={handleCancel} disabled={loading}>
           Cancelar
         </AlertDialogCancel>
         <Button 

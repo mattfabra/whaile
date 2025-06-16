@@ -1,3 +1,4 @@
+
 import { createContext, useContext, useState, useEffect } from "react";
 import { WalletContextType } from "@/types/wallet";
 import { usePortfolioState } from "./wallet/hooks/usePortfolioState";
@@ -41,9 +42,9 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return assetOps.balance + usdtAmount;
   };
   
-  // Enhanced addFunds that handles both balance and USDT assets
+  // Enhanced addFunds that handles both balance and USDT assets with detailed logging
   const enhancedAddFunds = (amount: number) => {
-    console.log(`DEX Balance Update: ${amount > 0 ? '+' : ''}${amount.toFixed(2)}`);
+    console.log(`💰 [WALLET] Balance Update: ${amount > 0 ? '+' : ''}${amount.toFixed(2)}`);
     
     // If we have negative amount (spending), try to use USDT first
     if (amount < 0) {
@@ -63,7 +64,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           };
           assetOps.setAssets(newAssets);
           
-          console.log(`Deducted ${absAmount} from USDT. New USDT balance: ${newAssets[usdtAssetIndex].amount}`);
+          console.log(`💸 [WALLET] Deducted ${absAmount} from USDT. New USDT balance: ${newAssets[usdtAssetIndex].amount}`);
         } else {
           // Partial deduction from USDT, rest from balance
           const remainingAmount = absAmount - usdtAsset.amount;
@@ -80,7 +81,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           // Deduct remaining from balance
           assetOps.addFunds(-remainingAmount);
           
-          console.log(`Deducted all USDT (${usdtAsset.amount}) and ${remainingAmount} from balance`);
+          console.log(`💸 [WALLET] Deducted all USDT (${usdtAsset.amount}) and ${remainingAmount} from balance`);
         }
       } else {
         // No USDT, use regular balance
@@ -99,11 +100,11 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     window.dispatchEvent(event);
   };
 
-  // NEW: Listen for add-funds-to-wallet events from lending/borrowing operations
+  // Enhanced listener for add-funds-to-wallet events with detailed logging
   useEffect(() => {
     const handleAddFunds = (event: CustomEvent) => {
       const { asset, amount, source } = event.detail;
-      console.log(`Adding funds to wallet: ${amount} ${asset} (source: ${source})`);
+      console.log(`🔄 [WALLET] Adding funds: ${amount} ${asset} (source: ${source})`);
       
       if (asset.toUpperCase() === 'USDT') {
         // Add to USDT asset directly
@@ -120,6 +121,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             value: newAmount
           };
           assetOps.setAssets(newAssets);
+          console.log(`📈 [WALLET] USDT updated: ${currentAmount} → ${newAmount} (${amount > 0 ? '+' : ''}${amount})`);
         } else if (amount > 0) {
           // Create new USDT asset
           assetOps.setAssets([...assetOps.assets, {
@@ -128,10 +130,34 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             amount: amount,
             value: amount
           }]);
+          console.log(`✨ [WALLET] New USDT asset created with ${amount} USDT`);
         }
       } else {
-        // For other assets, add to balance (simplified approach)
-        enhancedAddFunds(amount);
+        // For other assets, handle them properly
+        const existingAssetIndex = assetOps.assets.findIndex(a => a.symbol.toUpperCase() === asset.toUpperCase());
+        
+        if (existingAssetIndex >= 0) {
+          const newAssets = [...assetOps.assets];
+          const currentAmount = newAssets[existingAssetIndex].amount;
+          const newAmount = Math.max(0, currentAmount + amount);
+          
+          newAssets[existingAssetIndex] = {
+            ...newAssets[existingAssetIndex],
+            amount: newAmount,
+            value: newAmount // Simplified - in reality would use market price
+          };
+          assetOps.setAssets(newAssets);
+          console.log(`📈 [WALLET] ${asset} updated: ${currentAmount} → ${newAmount} (${amount > 0 ? '+' : ''}${amount})`);
+        } else if (amount > 0) {
+          // Create new asset
+          assetOps.setAssets([...assetOps.assets, {
+            symbol: asset,
+            name: asset,
+            amount: amount,
+            value: amount // Simplified
+          }]);
+          console.log(`✨ [WALLET] New ${asset} asset created with ${amount} ${asset}`);
+        }
       }
     };
 
@@ -140,11 +166,11 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       window.removeEventListener('add-funds-to-wallet', handleAddFunds as EventListener);
     };
-  }, [assetOps.assets, assetOps.setAssets, enhancedAddFunds]);
+  }, [assetOps.assets, assetOps.setAssets]);
   
   const value: WalletContextType = {
     balance: calculateEffectiveBalance(), // Use calculated effective balance
-    // CRITICAL FIX: Ensure we only expose assets with actual balances
+    // Enhanced asset filtering with better validation
     assets: assetOps.assets.filter(asset => asset.amount > 0.00001),
     stakingPositions: stakingOps.stakingPositions,
     lendingPositions: portfolioState.lendingPositions,
@@ -160,6 +186,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     withdrawLending: portfolioState.withdrawLending,
     repayBorrowing: portfolioState.repayBorrowing,
     addAsset: (symbol: string, amount: number, value: number) => {
+      console.log(`➕ [WALLET] Adding asset: ${amount} ${symbol}`);
       const existingAssetIndex = assetOps.assets.findIndex(a => a.symbol === symbol);
       
       if (existingAssetIndex >= 0) {
@@ -167,6 +194,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         newAssets[existingAssetIndex].amount += amount;
         newAssets[existingAssetIndex].value += value;
         assetOps.setAssets(newAssets);
+        console.log(`📈 [WALLET] ${symbol} increased by ${amount}`);
       } else {
         assetOps.setAssets([...assetOps.assets, { 
           symbol, 
@@ -174,6 +202,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           amount, 
           value 
         }]);
+        console.log(`✨ [WALLET] New ${symbol} asset created`);
       }
     },
     addAssetDirectly: assetOps.addAssetDirectly,
