@@ -1,78 +1,121 @@
 
-import { useState, useEffect } from "react";
-import { Asset } from "@/types/wallet";
-import { Transaction } from "@/components/trading/TransactionHistory";
-import { loadTransactions, saveTransactions } from "@/services/crypto/portfolioService";
+import { useState, useCallback } from "react";
+import { Asset, Transaction } from "@/types/wallet";
+import { cleanupAssets, isValidAsset } from "@/services/wallet/assetCleaner";
+import { errorManager } from "@/services/error/errorManager";
 
-// Helper function to clear chart cache
-export const clearChartCache = () => {
-  // Clear all portfolio-related cache keys
-  localStorage.removeItem('portfolio_chart_data');
-  localStorage.removeItem('portfolio_chart_timestamp');
-  localStorage.removeItem('portfolio_transaction_digest');
-  
-  // Force a delay to ensure DOM updates before any potential rerenders
-  return new Promise<void>(resolve => {
-    setTimeout(() => {
-      resolve();
-    }, 50);
-  });
-};
+// Cache para dados de preços
+const priceCache = new Map<string, { price: number; timestamp: number }>();
+const CACHE_DURATION = 5 * 60 * 1000; // 5 minutos
 
 export const useUtilityOperations = (initialAssets: Asset[], initialBalance: number) => {
   const [assets, setAssets] = useState<Asset[]>(initialAssets);
-  const [balance, setBalance] = useState<number>(initialBalance);
+  const [balance, setBalance] = useState(initialBalance);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  
-  // Load transactions from localStorage on component mount
-  useEffect(() => {
-    const storedTransactions = loadTransactions();
-    if (storedTransactions.length > 0) {
-      setTransactions(storedTransactions);
+
+  /**
+   * MELHORADO: Adiciona fundos com validação e limpeza
+   */
+  const addFunds = useCallback((amount: number) => {
+    try {
+      if (amount <= 0) {
+        throw new Error("Amount must be positive");
+      }
+
+      console.log(`💰 Adding ${amount} funds to balance`);
+      setBalance(prev => prev + amount);
+      
+      // Adicionar transação
+      const transaction: Transaction = {
+        id: Date.now().toString(),
+        type: 'deposit',
+        amount,
+        asset: 'USD',
+        timestamp: new Date(),
+        status: 'completed'
+      };
+      
+      setTransactions(prev => [transaction, ...prev]);
+      
+      errorManager.report('WALLET', 'LOW', `Added ${amount} funds successfully`);
+      
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      errorManager.report('WALLET', 'HIGH', `Failed to add funds: ${errorMessage}`, { amount });
+      throw error;
     }
   }, []);
-  
-  // Add funds to balance
-  const addFunds = (amount: number) => {
-    setBalance(prevBalance => prevBalance + amount);
-  };
-  
-  // Filter out zero balance assets whenever assets change - using smaller threshold
-  useEffect(() => {
-    if (assets.length > 0) {
-      // Use a smaller threshold (0.000001) to handle floating point precision issues
-      const ULTRA_SMALL_DUST = 0.000001;
+
+  /**
+   * NOVO: Atualiza assets com limpeza automática
+   */
+  const setAssetsWithCleanup = useCallback((newAssets: Asset[] | ((prev: Asset[]) => Asset[])) => {
+    setAssets(prev => {
+      const assetsToProcess = typeof newAssets === 'function' ? newAssets(prev) : newAssets;
       
-      // Find assets with dust amounts
-      const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= ULTRA_SMALL_DUST);
+      // Aplicar limpeza
+      const { cleanedAssets, removedDustAssets } = cleanupAssets(assetsToProcess);
       
-      // Only update if we found dust to clean
-      if (dustAssets.length > 0) {
-        console.log("Auto-cleaning ultra-small dust assets:", dustAssets.map(a => a.symbol));
-        const filteredAssets = assets.filter(asset => asset.amount > ULTRA_SMALL_DUST || asset.amount === 0);
-        
-        // Add logging for better debugging
-        console.log(`Removed ${assets.length - filteredAssets.length} dust assets`);
-        
-        setAssets(filteredAssets);
-        
-        // Trigger portfolio update
-        const event = new CustomEvent('portfolio-updated', {
-          detail: { source: 'dust-cleanup', timestamp: Date.now() }
-        });
-        window.dispatchEvent(event);
+      if (removedDustAssets.length > 0) {
+        console.log("🧹 Removed dust assets:", removedDustAssets.map(a => `${a.symbol}: ${a.amount}`));
+        errorManager.report('WALLET', 'LOW', `Cleaned ${removedDustAssets.length} dust assets`);
       }
+      
+      // Validar assets limpos
+      const validAssets = cleanedAssets.filter(isValidAsset);
+      
+      if (validAssets.length !== cleanedAssets.length) {
+        const invalidCount = cleanedAssets.length - validAssets.length;
+        errorManager.report('WALLET', 'MEDIUM', `Filtered ${invalidCount} invalid assets`);
+      }
+      
+      return validAssets;
+    });
+  }, []);
+
+  /**
+   * NOVO: Limpa cache de preços antigos
+   */
+  const clearChartCache = useCallback(() => {
+    try {
+      priceCache.clear();
+      console.log("🗑️ Price cache cleared");
+      errorManager.report('SYSTEM', 'LOW', 'Price cache cleared successfully');
+    } catch (error) {
+      errorManager.report('SYSTEM', 'MEDIUM', 'Failed to clear price cache');
     }
-  }, [assets]);
-  
+  }, []);
+
+  /**
+   * NOVO: Obtem preço com cache
+   */
+  const getCachedPrice = useCallback((symbol: string): number | null => {
+    const cached = priceCache.get(symbol);
+    if (cached && (Date.now() - cached.timestamp) < CACHE_DURATION) {
+      return cached.price;
+    }
+    return null;
+  }, []);
+
+  /**
+   * NOVO: Atualiza cache de preços
+   */
+  const setCachedPrice = useCallback((symbol: string, price: number) => {
+    priceCache.set(symbol, { price, timestamp: Date.now() });
+  }, []);
+
   return {
     assets,
-    setAssets,
+    setAssets: setAssetsWithCleanup,
     balance,
     setBalance,
     transactions,
     setTransactions,
     addFunds,
-    clearChartCache
+    clearChartCache,
+    getCachedPrice,
+    setCachedPrice
   };
 };
+
+export { clearChartCache } from './utilityOperations';

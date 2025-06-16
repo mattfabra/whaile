@@ -1,9 +1,11 @@
+
 import { useState, useEffect } from 'react';
 import { StakingPosition, Asset } from '@/types/wallet';
 import { useToast } from "@/hooks/use-toast";
 import { useBlockchainStaking } from '@/components/staking/hooks/useBlockchainStaking';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { updateAllStakingRewards, formatStakingNumber } from '@/services/crypto/stakingYieldService';
+import { errorManager } from '@/services/error/errorManager';
 
 export const useStakingOperations = (
   initialStakingPositions: StakingPosition[],
@@ -15,52 +17,78 @@ export const useStakingOperations = (
   const { stakeTokens, withdrawTokens } = useBlockchainStaking();
   const { account, isConnected } = useWalletConnection();
 
-  // Update rewards periodically
+  // MELHORADO: Update rewards with error handling
   useEffect(() => {
-    // Initial update
-    if (stakingPositions.length > 0) {
-      setStakingPositions(updateAllStakingRewards(stakingPositions));
-    }
-    
-    // Set up interval to update rewards (every minute instead of 5 minutes for more responsive updates)
-    const intervalId = setInterval(() => {
-      if (stakingPositions.length > 0) {
-        setStakingPositions(prev => updateAllStakingRewards(prev));
+    const updateRewards = () => {
+      try {
+        if (stakingPositions.length > 0) {
+          setStakingPositions(prev => updateAllStakingRewards(prev));
+        }
+      } catch (error) {
+        errorManager.report('STAKING', 'MEDIUM', 'Failed to update staking rewards', { error });
       }
-    }, 60 * 1000); // 1 minute
+    };
+
+    // Initial update
+    updateRewards();
+    
+    // Set up interval - reduced to 1 minute for better UX
+    const intervalId = setInterval(updateRewards, 60 * 1000);
     
     return () => clearInterval(intervalId);
   }, [stakingPositions.length]);
 
   const createStakingPosition = async (asset: string, amount: number, apy: number) => {
-    // Check if the user has enough of the asset
-    const assetIndex = assets.findIndex(a => a.symbol.toUpperCase() === asset.toUpperCase());
-    
-    if (assetIndex < 0 || assets[assetIndex].amount < amount) {
-      throw new Error(`Insufficient ${asset} balance for staking`);
-    }
+    const operationId = errorManager.report('STAKING', 'LOW', `Starting stake operation: ${amount} ${asset}`);
     
     try {
+      // MELHORADO: Validação mais robusta
+      const assetIndex = assets.findIndex(a => a.symbol.toUpperCase() === asset.toUpperCase());
+      
+      if (assetIndex < 0) {
+        throw new Error(`Asset ${asset} not found in wallet`);
+      }
+      
+      if (assets[assetIndex].amount < amount) {
+        throw new Error(`Insufficient ${asset} balance. Available: ${formatStakingNumber(assets[assetIndex].amount)}, Required: ${formatStakingNumber(amount)}`);
+      }
+
+      if (amount <= 0) {
+        throw new Error("Staking amount must be positive");
+      }
+
+      if (apy < 0 || apy > 100) {
+        throw new Error("Invalid APY value");
+      }
+      
       // Call blockchain staking function if connected
       let blockchainSuccess = true;
       
       if (isConnected && account) {
-        blockchainSuccess = await stakeTokens(asset, amount);
+        try {
+          blockchainSuccess = await stakeTokens(asset, amount);
+        } catch (blockchainError) {
+          errorManager.report('STAKING', 'HIGH', 'Blockchain staking failed', { blockchainError, asset, amount });
+          throw new Error(`Blockchain staking failed: ${blockchainError}`);
+        }
       }
       
       if (!blockchainSuccess) {
         throw new Error(`Failed to stake ${asset} on blockchain`);
       }
       
-      // Reduce asset amount immediately
+      // CORRIGIDO: Atualizar assets atomicamente
       const newAssets = [...assets];
-      newAssets[assetIndex].amount -= amount;
+      newAssets[assetIndex] = {
+        ...newAssets[assetIndex],
+        amount: newAssets[assetIndex].amount - amount
+      };
       setAssets(newAssets);
       
-      // Create staking position with unique ID using timestamp
+      // Create staking position with robust ID generation
       const newPosition: StakingPosition = {
-        id: Date.now().toString(),
-        asset,
+        id: `stake_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        asset: asset.toUpperCase(),
         amount,
         apy,
         startDate: new Date().toISOString(),
@@ -69,17 +97,22 @@ export const useStakingOperations = (
       
       setStakingPositions(prev => [...prev, newPosition]);
       
-      // Trigger portfolio update event for real-time UI updates
-      const event = new CustomEvent('portfolio-updated', {
-        detail: { source: 'staking', action: 'create', timestamp: Date.now() }
+      // MELHORADO: Trigger events with detailed data
+      const portfolioEvent = new CustomEvent('portfolio-updated', {
+        detail: { 
+          source: 'staking', 
+          action: 'create', 
+          timestamp: Date.now(),
+          asset,
+          amount
+        }
       });
-      window.dispatchEvent(event);
+      window.dispatchEvent(portfolioEvent);
       
-      // Also dispatch staking-specific event for UI updates
       const stakingEvent = new CustomEvent('staking-position-created', {
         detail: { 
           id: newPosition.id,
-          asset,
+          asset: newPosition.asset,
           amount,
           apy,
           timestamp: Date.now()
@@ -89,15 +122,22 @@ export const useStakingOperations = (
       
       toast({
         title: "Staking Successful",
-        description: `${amount} ${asset} staked at ${apy}% APY`,
+        description: `${formatStakingNumber(amount)} ${asset} staked at ${apy}% APY`,
       });
+
+      errorManager.resolve(operationId);
+      console.log("✅ Staking position created successfully:", newPosition);
       
       return newPosition;
     } catch (error) {
-      console.error("Error in createStakingPosition:", error);
+      console.error("❌ Error in createStakingPosition:", error);
+      const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
+      
+      errorManager.report('STAKING', 'HIGH', `Staking failed: ${errorMessage}`, { asset, amount, apy });
+      
       toast({
         title: "Staking Failed",
-        description: error instanceof Error ? error.message : "Unknown error occurred",
+        description: errorMessage,
         variant: "destructive",
       });
       throw error;
@@ -105,54 +145,65 @@ export const useStakingOperations = (
   };
 
   const withdrawStaking = async (id: string, amount: number) => {
+    const operationId = errorManager.report('STAKING', 'LOW', `Starting withdrawal: ${amount} from position ${id}`);
+    
     try {
-      // Find the staking position
+      // MELHORADO: Validação robusta de entrada
       const positionIndex = stakingPositions.findIndex(p => p.id === id);
       
       if (positionIndex < 0) {
-        throw new Error("Posição de staking não encontrada");
+        throw new Error("Staking position not found");
       }
       
       const position = stakingPositions[positionIndex];
       
+      if (amount <= 0) {
+        throw new Error("Withdrawal amount must be positive");
+      }
+      
       if (position.amount < amount) {
-        throw new Error(`Você tem apenas ${formatStakingNumber(position.amount)} ${position.asset} em staking`);
+        throw new Error(`Insufficient staked amount. Available: ${formatStakingNumber(position.amount)}, Requested: ${formatStakingNumber(amount)}`);
       }
       
       // Call blockchain withdraw function if connected
       let blockchainSuccess = true;
       
       if (isConnected && account) {
-        blockchainSuccess = await withdrawTokens(position.asset, amount);
+        try {
+          blockchainSuccess = await withdrawTokens(position.asset, amount);
+        } catch (blockchainError) {
+          errorManager.report('STAKING', 'HIGH', 'Blockchain withdrawal failed', { blockchainError, id, amount });
+          throw new Error(`Blockchain withdrawal failed: ${blockchainError}`);
+        }
       }
       
       if (!blockchainSuccess) {
         throw new Error(`Failed to withdraw ${position.asset} from blockchain`);
       }
       
-      // Update the position to get the latest rewards calculation
+      // Calculate current rewards
       const updatedPosition = updateAllStakingRewards([position])[0];
       const currentRewards = updatedPosition.rewards || 0;
       
-      // Return the staked asset to the wallet immediately
+      // Calculate rewards proportionally
+      const rewardsToReturn = amount >= position.amount ? currentRewards : 0;
+      
+      // CORRIGIDO: Atualizar assets atomicamente
       const assetIndex = assets.findIndex(a => a.symbol.toUpperCase() === position.asset.toUpperCase());
       const newAssets = [...assets];
       
-      // Calculate rewards based on proportion withdrawn
-      const rewardsToReturn = amount >= position.amount 
-        ? currentRewards // Full withdrawal gets all rewards
-        : 0;             // Partial withdrawal gets no rewards
-      
       if (assetIndex >= 0) {
-        // Add staked amount + rewards
-        newAssets[assetIndex].amount += amount + rewardsToReturn;
+        newAssets[assetIndex] = {
+          ...newAssets[assetIndex],
+          amount: newAssets[assetIndex].amount + amount + rewardsToReturn
+        };
       } else {
-        // If the user doesn't have this asset anymore, create it
+        // If asset doesn't exist, create it
         newAssets.push({
           symbol: position.asset,
-          name: position.asset, // Simplified, ideally would use actual name
+          name: position.asset,
           amount: amount + rewardsToReturn,
-          value: (amount + rewardsToReturn) * 100 // Simplified price calculation
+          value: (amount + rewardsToReturn) * 100
         });
       }
       
@@ -175,34 +226,47 @@ export const useStakingOperations = (
       
       setStakingPositions(newPositions);
       
-      // Trigger portfolio update event for real-time UI updates
-      const event = new CustomEvent('portfolio-updated', {
-        detail: { source: 'staking', action: 'withdraw', timestamp: Date.now() }
+      // MELHORADO: Trigger events with detailed data
+      const portfolioEvent = new CustomEvent('portfolio-updated', {
+        detail: { 
+          source: 'staking', 
+          action: 'withdraw', 
+          timestamp: Date.now(),
+          asset: position.asset,
+          amount
+        }
       });
-      window.dispatchEvent(event);
+      window.dispatchEvent(portfolioEvent);
       
-      // Trigger staking position withdrawn event
       const stakingEvent = new CustomEvent('staking-position-withdrawn', {
         detail: { 
           id: position.id,
           asset: position.asset,
           amount,
+          rewards: rewardsToReturn,
           timestamp: Date.now()
         }
       });
       window.dispatchEvent(stakingEvent);
       
       toast({
-        title: "Saque Bem-sucedido",
-        description: `${formatStakingNumber(amount)} ${position.asset} e ${formatStakingNumber(rewardsToReturn)} em ganhos foram devolvidos à sua carteira`,
+        title: "Withdrawal Successful",
+        description: `${formatStakingNumber(amount)} ${position.asset} and ${formatStakingNumber(rewardsToReturn)} rewards returned to wallet`,
       });
+
+      errorManager.resolve(operationId);
+      console.log("✅ Staking withdrawal completed successfully");
       
       return true;
     } catch (error) {
-      console.error("Error in withdrawStaking:", error);
+      console.error("❌ Error in withdrawStaking:", error);
+      const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
+      
+      errorManager.report('STAKING', 'HIGH', `Withdrawal failed: ${errorMessage}`, { id, amount });
+      
       toast({
-        title: "Falha no Saque",
-        description: error instanceof Error ? error.message : "Ocorreu um erro desconhecido",
+        title: "Withdrawal Failed",
+        description: errorMessage,
         variant: "destructive",
       });
       throw error;
