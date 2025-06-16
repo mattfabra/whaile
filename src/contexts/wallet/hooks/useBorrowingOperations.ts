@@ -6,19 +6,16 @@ import {
   createBorrowingPosition as createBorrowingPositionService,
   repayBorrowingPosition
 } from "@/services/crypto/lending/lendingService";
-import { 
-  calculateRequiredCollateral,
-  FIXED_LTV_RATIO
-} from "@/services/crypto/ltvService";
-import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useToast } from "@/hooks/use-toast";
+import { useBorrowingValidation } from "./borrowing/useBorrowingValidation";
+import { borrowingWalletService } from "./borrowing/borrowingWalletService";
+import { borrowingCalculations } from "./borrowing/borrowingCalculations";
 
 export const useBorrowingOperations = () => {
   const [borrowingPositions, setBorrowingPositions] = useState<BorrowingPosition[]>(initialBorrowingPositions);
   const { toast } = useToast();
-  const { prices } = useCryptoPrices();
+  const { validateCollateral, prices } = useBorrowingValidation();
 
-  // Enhanced borrowing operations with detailed validation and LTV checks
   const createBorrowingPosition = async (
     asset: string, 
     amount: number, 
@@ -35,62 +32,21 @@ export const useBorrowingOperations = () => {
         collateralAmount 
       });
       
-      // Verify the user has enough collateral
-      if (prices.length === 0) {
-        console.error("❌ [BORROWING] No price data available");
-        toast({
-          title: "Erro ao processar",
-          description: "Não foi possível obter os preços dos ativos.",
-          variant: "destructive",
-        });
+      // Validate collateral requirements
+      const validation = validateCollateral(asset, amount, collateralAsset, collateralAmount);
+      if (!validation.isValid) {
         return false;
       }
       
-      // Calculate and validate collateral requirements
-      const minRequiredCollateral = calculateRequiredCollateral(
-        asset,
-        amount,
+      // Calculate collateral value
+      const collateralValue = borrowingCalculations.calculateCollateralValue(
+        collateralAmount,
         collateralAsset,
         prices
       );
       
-      console.log("💎 [BORROWING] Collateral validation:", {
-        provided: collateralAmount,
-        required: minRequiredCollateral,
-        ltvRatio: FIXED_LTV_RATIO,
-        sufficient: collateralAmount >= minRequiredCollateral
-      });
-      
-      if (collateralAmount < minRequiredCollateral) {
-        console.error("❌ [BORROWING] Insufficient collateral");
-        toast({
-          title: "Colateral insuficiente",
-          description: `O colateral mínimo necessário é ${minRequiredCollateral.toFixed(6)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%).`,
-          variant: "destructive"
-        });
-        return false;
-      }
-      
-      // Calculate collateral value in USD for storage
-      const collateralPrice = prices.find(p => p.symbol === collateralAsset)?.price || 1;
-      const collateralValue = collateralAmount * collateralPrice;
-      
-      console.log("💰 [BORROWING] Collateral value calculation:", {
-        price: collateralPrice,
-        amount: collateralAmount,
-        totalValue: collateralValue
-      });
-      
-      // Remove collateral from wallet (it's being locked)
-      const lockCollateralEvent = new CustomEvent('add-funds-to-wallet', {
-        detail: { 
-          asset: collateralAsset, 
-          amount: -collateralAmount, // Negative to deduct/lock
-          source: 'collateral-locked'
-        }
-      });
-      window.dispatchEvent(lockCollateralEvent);
-      console.log("🔒 [BORROWING] Collateral locked:", { collateralAsset, collateralAmount });
+      // Lock collateral
+      borrowingWalletService.lockCollateral(collateralAsset, collateralAmount);
       
       // Create borrowing position
       const newPosition = createBorrowingPositionService(
@@ -112,15 +68,7 @@ export const useBorrowingOperations = () => {
       });
       
       // Add borrowed asset to wallet
-      const addBorrowedAssetEvent = new CustomEvent('add-funds-to-wallet', {
-        detail: { 
-          asset: asset, 
-          amount: amount,
-          source: 'borrowing-created'
-        }
-      });
-      window.dispatchEvent(addBorrowedAssetEvent);
-      console.log("💰 [BORROWING] Borrowed asset added to wallet:", { asset, amount });
+      borrowingWalletService.addBorrowedAsset(asset, amount);
       
       toast({
         title: "Empréstimo tomado",
@@ -155,7 +103,7 @@ export const useBorrowingOperations = () => {
         return false;
       }
       
-      const totalDebt = position.amount + position.interest;
+      const totalDebt = borrowingCalculations.calculateTotalDebt(position.amount, position.interest);
       console.log("💳 [REPAY] Debt details:", {
         principal: position.amount,
         interest: position.interest,
@@ -166,7 +114,7 @@ export const useBorrowingOperations = () => {
       
       // For full repayment, ensure the amount covers the total debt
       if (amount >= totalDebt) {
-        amount = totalDebt; // Ensure we repay exactly the debt amount
+        amount = totalDebt;
         console.log("🎯 [REPAY] Adjusted to full repayment:", amount);
       }
       
@@ -183,40 +131,18 @@ export const useBorrowingOperations = () => {
       }
       
       // Deduct the repayment amount from user's wallet
-      const deductFundsEvent = new CustomEvent('add-funds-to-wallet', {
-        detail: { 
-          asset: position.asset, 
-          amount: -amount, // Negative to deduct
-          source: 'borrowing-repayment'
-        }
-      });
-      window.dispatchEvent(deductFundsEvent);
-      console.log("💸 [REPAY] Repayment deducted from wallet:", { asset: position.asset, amount });
+      borrowingWalletService.deductRepayment(position.asset, amount);
       
-      // If fully repaid, return collateral AND remove the originally borrowed amount
+      // Handle full vs partial repayment
       if (result.removedPosition && position.collateral) {
-        // Return collateral to wallet
-        const returnCollateralEvent = new CustomEvent('add-funds-to-wallet', {
-          detail: { 
-            asset: position.collateral.asset, 
-            amount: position.collateral.amount,
-            source: 'collateral-return'
-          }
-        });
-        window.dispatchEvent(returnCollateralEvent);
+        // Return collateral
+        borrowingWalletService.returnCollateral(
+          position.collateral.asset, 
+          position.collateral.amount
+        );
         
-        // CORRECTION: Remove the originally borrowed amount from wallet
-        const removeBorrowedAssetEvent = new CustomEvent('add-funds-to-wallet', {
-          detail: { 
-            asset: position.asset, 
-            amount: -position.amount, // Remove the original borrowed amount
-            source: 'borrowed-asset-removal'
-          }
-        });
-        window.dispatchEvent(removeBorrowedAssetEvent);
-        
-        console.log("🔓 [REPAY] Collateral returned to wallet:", position.collateral);
-        console.log("📤 [REPAY] Originally borrowed amount removed from wallet:", { asset: position.asset, amount: position.amount });
+        // Remove the originally borrowed amount from wallet
+        borrowingWalletService.removeBorrowedAsset(position.asset, position.amount);
         
         setBorrowingPositions(prev => {
           const updated = prev.filter(p => p.id !== id);
