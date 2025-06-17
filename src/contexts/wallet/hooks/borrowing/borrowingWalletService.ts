@@ -1,4 +1,3 @@
-
 export const borrowingWalletService = {
   // New method to verify collateral is available BEFORE attempting to lock
   validateCollateralAvailability: (collateralAsset: string, collateralAmount: number, assets: any[]): { isValid: boolean; availableAmount: number } => {
