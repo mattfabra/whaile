@@ -8,12 +8,15 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
 import { InsuredAssets } from "./InsuredAssets";
+import { LockedCollateralSection } from "./LockedCollateralSection";
+import { BalanceBreakdown } from "./BalanceBreakdown";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 
 const DUST_THRESHOLD = 0.00001;
 
 export const PersonalPortfolio: React.FC = () => {
-  const { assets, setAssets } = useWallet();
+  const { assets, setAssets, borrowingPositions } = useWallet();
   const { prices, refreshPrices } = useCryptoPrices();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [forceRender, setForceRender] = useState(0);
@@ -43,6 +46,12 @@ export const PersonalPortfolio: React.FC = () => {
       setAssets(cleanedAssets);
     }
   }, [assets, setAssets, refreshTrigger]);
+
+  // Clean up orphaned collateral when borrowing positions change
+  useEffect(() => {
+    const activeBorrowingIds = borrowingPositions.map(p => p.id);
+    collateralManagementService.cleanupOrphanedCollateral(activeBorrowingIds);
+  }, [borrowingPositions]);
 
   // Enhanced portfolio update listener with a more aggressive refresh strategy
   useEffect(() => {
@@ -188,34 +197,40 @@ export const PersonalPortfolio: React.FC = () => {
   };
 
   return (
-    <Card className="bg-card shadow-md border-green-800/20">
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg flex items-center">
-            Personal Portfolio
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={handleRefreshPortfolio}
-              className="h-7 px-2"
-            >
-              <RefreshCw className="h-3 w-3 mr-1" />
-              <span className="text-xs">Refresh</span>
-            </Button>
-            {userImpact.hasEcoMode && (
-              <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30">
-                <Leaf className="h-3 w-3 mr-1" /> WhAiLe Verde
-              </Badge>
-            )}
+    <div className="space-y-4">
+      <Card className="bg-card shadow-md border-green-800/20">
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center">
+              Personal Portfolio
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={handleRefreshPortfolio}
+                className="h-7 px-2"
+              >
+                <RefreshCw className="h-3 w-3 mr-1" />
+                <span className="text-xs">Refresh</span>
+              </Button>
+              {userImpact.hasEcoMode && (
+                <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30">
+                  <Leaf className="h-3 w-3 mr-1" /> WhAiLe Verde
+                </Badge>
+              )}
+            </div>
           </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <AssetList assets={positiveBalanceAssets} prices={prices} />
-        <InsuredAssets />
-      </CardContent>
-    </Card>
+        </CardHeader>
+        <CardContent>
+          <AssetList assets={positiveBalanceAssets} prices={prices} />
+          <InsuredAssets />
+        </CardContent>
+      </Card>
+      
+      {/* New collateral and balance breakdown sections */}
+      <BalanceBreakdown />
+      <LockedCollateralSection />
+    </div>
   );
 };

@@ -4,6 +4,7 @@ import { repayBorrowingPosition } from "@/services/crypto/lending/lendingService
 import { useToast } from "@/hooks/use-toast";
 import { borrowingWalletService } from "./borrowingWalletService";
 import { borrowingCalculations } from "./borrowingCalculations";
+import { collateralManagementService } from "./collateralManagementService";
 import { hasEnoughBalance, formatDecimal } from "@/lib/utils";
 
 export const useRepaymentOperationsService = () => {
@@ -65,11 +66,28 @@ export const useRepaymentOperationsService = () => {
       
       // Handle full vs partial repayment
       if (result.removedPosition && position.collateral) {
-        // Return collateral
-        borrowingWalletService.returnCollateral(
-          position.collateral.asset, 
-          position.collateral.amount
-        );
+        console.log("🔓 [REPAY] Full repayment - unlocking collateral");
+        
+        // Unlock collateral using the management service
+        const unlockedCollateral = collateralManagementService.unlockCollateral(id);
+        
+        if (unlockedCollateral) {
+          // Return collateral to wallet
+          borrowingWalletService.returnCollateral(
+            unlockedCollateral.asset, 
+            unlockedCollateral.amount
+          );
+          
+          console.log("✅ [REPAY] Collateral unlocked and returned:", unlockedCollateral);
+        } else {
+          console.warn("⚠️ [REPAY] No locked collateral found in management service");
+          
+          // Fallback to position data
+          borrowingWalletService.returnCollateral(
+            position.collateral.asset, 
+            position.collateral.amount
+          );
+        }
         
         // Remove the originally borrowed amount from wallet
         borrowingWalletService.removeBorrowedAsset(position.asset, position.amount);
@@ -81,8 +99,8 @@ export const useRepaymentOperationsService = () => {
         });
         
         toast({
-          title: "Empréstimo quitado",
-          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${formatDecimal(position.collateral.amount)} ${position.collateral.asset}. A moeda emprestada foi removida da sua carteira.`,
+          title: "Empréstimo quitado com sucesso!",
+          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${formatDecimal(position.collateral.amount)} ${position.collateral.asset}. O colateral foi desbloqueado e está novamente disponível na sua carteira.`,
         });
       } else if (result.newPosition) {
         setBorrowingPositions(prev => {
@@ -93,7 +111,7 @@ export const useRepaymentOperationsService = () => {
         
         toast({
           title: "Pagamento parcial realizado",
-          description: `Você repagou ${formatDecimal(amount)} ${position.asset} do seu empréstimo.`,
+          description: `Você repagou ${formatDecimal(amount)} ${position.asset} do seu empréstimo. O colateral permanece bloqueado como garantia.`,
         });
       }
       

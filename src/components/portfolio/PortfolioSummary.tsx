@@ -6,6 +6,7 @@ import { PortfolioValueHeader } from "./PortfolioValueHeader";
 import { PortfolioChartSection } from "./PortfolioChartSection";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
 import { usePortfolioChartData } from "./hooks/usePortfolioChartData";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { DAYS_TO_SHOW } from '@/utils/portfolio/constants';
 
 // Helper for Brazilian number formatting
@@ -23,15 +24,17 @@ export const PortfolioSummary = () => {
   const { prices, refreshPrices } = useCryptoPrices();
   const { transactions } = useTransactionHistory();
   const [portfolioValue, setPortfolioValue] = useState(0);
+  const [availableValue, setAvailableValue] = useState(0);
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Improved calculation for portfolio value and 24h change with stricter dust filtering
+  // Improved calculation for portfolio value and 24h change with collateral consideration
   useEffect(() => {
     if (Array.isArray(prices) && prices.length > 0) {
       console.log("Recalculating portfolio value with assets:", assets);
       
       let totalValue = 0;
+      let totalAvailableValue = 0;
       let previousTotalValue = 0;
       
       // Filter out assets with zero or nearly zero balance first
@@ -48,7 +51,13 @@ export const PortfolioSummary = () => {
         if (asset.symbol.toUpperCase() === "USDT") {
           totalValue += asset.amount;
           previousTotalValue += asset.amount;
-          console.log(`USDT: ${asset.amount} = $${asset.amount}`);
+          
+          // Calculate available balance (total - locked as collateral)
+          const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
+          const availableAmount = Math.max(0, asset.amount - lockedAmount);
+          totalAvailableValue += availableAmount;
+          
+          console.log(`USDT: total=${asset.amount}, locked=${lockedAmount}, available=${availableAmount}`);
           return;
         }
         
@@ -59,13 +68,19 @@ export const PortfolioSummary = () => {
           const assetValue = asset.amount * currentPrice;
           totalValue += assetValue;
           
+          // Calculate available value (excluding locked collateral)
+          const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
+          const availableAmount = Math.max(0, asset.amount - lockedAmount);
+          const availableAssetValue = availableAmount * currentPrice;
+          totalAvailableValue += availableAssetValue;
+          
           // Calculate previous value based on 24h change
           // Use change24h if available, otherwise assume no change
           const change24h = priceData.change24h || 0;
           const previousPrice = currentPrice / (1 + (change24h / 100));
           previousTotalValue += asset.amount * previousPrice;
           
-          console.log(`Asset ${asset.symbol}: ${asset.amount} * $${currentPrice} = $${assetValue}`);
+          console.log(`Asset ${asset.symbol}: total=${asset.amount}*$${currentPrice}=$${assetValue}, locked=${lockedAmount}, available=${availableAmount}*$${currentPrice}=$${availableAssetValue}`);
         } else {
           console.log(`No price data for ${asset.symbol}, using a placeholder value.`);
         }
@@ -78,15 +93,19 @@ export const PortfolioSummary = () => {
       console.log("Portfolio calculation complete:", {
         nonZeroAssets: nonZeroAssets.length,
         totalValue,
+        availableValue: totalAvailableValue,
+        lockedValue: totalValue - totalAvailableValue,
         previousTotalValue,
         percentChange
       });
       
       setPortfolioValue(totalValue);
+      setAvailableValue(totalAvailableValue);
       setPortfolioChange(percentChange);
     } else if (assets.length === 0) {
       console.log("No assets, resetting portfolio value to 0");
       setPortfolioValue(0);
+      setAvailableValue(0);
       setPortfolioChange(0);
     }
   }, [prices, assets, refreshTrigger]);
@@ -123,8 +142,10 @@ export const PortfolioSummary = () => {
     window.dispatchEvent(manualRefreshEvent);
   }, [refreshChartData, refreshPrices]);
 
-  // Format the portfolio value to Brazilian number format
+  // Format the portfolio values to Brazilian number format
   const formattedPortfolioValue = formatBrazilianCurrency(portfolioValue);
+  const formattedAvailableValue = formatBrazilianCurrency(availableValue);
+  const lockedValue = portfolioValue - availableValue;
 
   // Enhanced portfolio update listener
   useEffect(() => {
@@ -180,6 +201,9 @@ export const PortfolioSummary = () => {
         onRefresh={handleRefresh}
         isLoading={isLoadingChart}
         formattedPortfolioValue={formattedPortfolioValue}
+        availableValue={availableValue}
+        formattedAvailableValue={formattedAvailableValue}
+        lockedValue={lockedValue}
       />
       <PortfolioChartSection data={chartData} isLoading={isLoadingChart} />
     </div>

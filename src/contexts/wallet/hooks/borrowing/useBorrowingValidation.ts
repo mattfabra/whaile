@@ -5,7 +5,7 @@ import {
   FIXED_LTV_RATIO
 } from "@/services/crypto/ltvService";
 import { useToast } from "@/hooks/use-toast";
-import { collateralReservationService } from "./collateralReservationService";
+import { collateralManagementService } from "./collateralManagementService";
 
 export const useBorrowingValidation = () => {
   const { prices } = useCryptoPrices();
@@ -58,7 +58,7 @@ export const useBorrowingValidation = () => {
     return { isValid: true, minRequired: minRequiredCollateral };
   };
 
-  // Updated validation that uses reservation system
+  // Updated validation that considers locked collateral when checking available balance
   const validateCompleteOperation = (
     asset: string,
     amount: number,
@@ -81,18 +81,26 @@ export const useBorrowingValidation = () => {
       errors.push("Quantidade do colateral deve ser maior que zero");
     }
 
-    // 2. Check if user has enough AVAILABLE collateral (considering existing reservations)
-    const availabilityCheck = collateralReservationService.hasAvailableBalance(
-      collateralAsset, 
-      collateralAmount, 
-      assets
-    );
+    // 2. Check if user has enough AVAILABLE collateral (considering already locked collateral)
+    const userCollateralAsset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
+    const totalBalance = userCollateralAsset?.amount || 0;
     
-    if (!availabilityCheck.hasBalance) {
-      const userCollateralAsset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
-      const totalBalance = userCollateralAsset?.amount || 0;
-      
-      errors.push(`Saldo disponível insuficiente de ${collateralAsset}. Total: ${totalBalance}, Disponível: ${availabilityCheck.availableAmount}, Necessário: ${collateralAmount}`);
+    // Use the collateral management service to check available balance
+    const availableBalance = collateralManagementService.getAvailableBalance(collateralAsset, totalBalance);
+    const hasEnoughAvailable = collateralManagementService.hasAvailableBalance(collateralAsset, collateralAmount, totalBalance);
+    
+    console.log("💰 [BORROWING] Available balance check:", {
+      collateralAsset,
+      totalBalance,
+      alreadyLocked: collateralManagementService.getLockedAmount(collateralAsset),
+      availableBalance,
+      requiredAmount: collateralAmount,
+      hasEnoughAvailable
+    });
+    
+    if (!hasEnoughAvailable) {
+      const lockedAmount = collateralManagementService.getLockedAmount(collateralAsset);
+      errors.push(`Saldo disponível insuficiente de ${collateralAsset}. Total: ${totalBalance}, Já bloqueado: ${lockedAmount}, Disponível: ${availableBalance}, Necessário: ${collateralAmount}`);
     }
 
     // 3. Check collateral requirements

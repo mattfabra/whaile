@@ -1,6 +1,24 @@
 
 export const borrowingWalletService = {
-  // Removed the lockCollateral method since we now use reservations
+  // Lock collateral in wallet (subtract from available balance)
+  lockCollateralInWallet: (asset: string, amount: number) => {
+    console.log("🔒 [BORROWING] Locking collateral in wallet:", { 
+      asset, 
+      amount 
+    });
+    
+    const lockCollateralEvent = new CustomEvent('add-funds-to-wallet', {
+      detail: { 
+        asset: asset, 
+        amount: -amount,
+        source: 'collateral-lock',
+        timestamp: Date.now()
+      }
+    });
+    window.dispatchEvent(lockCollateralEvent);
+    
+    console.log("🔒 [BORROWING] Collateral locked in wallet successfully");
+  },
   
   addBorrowedAsset: (asset: string, amount: number) => {
     console.log("💰 [BORROWING] Adding borrowed asset to wallet:", { 
@@ -49,7 +67,7 @@ export const borrowingWalletService = {
       detail: { 
         asset: collateralAsset, 
         amount: collateralAmount,
-        source: 'collateral-return'
+        source: 'collateral-unlock'
       }
     });
     window.dispatchEvent(returnCollateralEvent);
