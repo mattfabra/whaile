@@ -57,18 +57,33 @@ export function BorrowingActionDialog({
     prices
   );
   
-  // Handle confirm button click
+  // Handle confirm button click with improved error handling
   const handleConfirm = async () => {
     const numAmount = parseFloat(amount);
     const numCollateral = parseFloat(collateralAmount);
     
+    // Basic validation
     if (isNaN(numAmount) || numAmount <= 0) {
+      console.error("❌ [DIALOG] Invalid amount:", amount);
       return;
     }
     
     if (isNaN(numCollateral) || numCollateral < minRequiredCollateral || numCollateral > maxCollateral) {
+      console.error("❌ [DIALOG] Invalid collateral:", { 
+        collateralAmount: numCollateral, 
+        minRequired: minRequiredCollateral, 
+        maxAvailable: maxCollateral 
+      });
       return;
     }
+    
+    console.log("🚀 [DIALOG] Starting borrowing operation:", {
+      token,
+      amount: numAmount,
+      collateralAsset,
+      collateralAmount: numCollateral,
+      apr
+    });
     
     setLoading(true);
     try {
@@ -81,13 +96,29 @@ export function BorrowingActionDialog({
       );
       
       if (success) {
+        console.log("✅ [DIALOG] Operation completed successfully");
         onClose();
+      } else {
+        console.error("❌ [DIALOG] Operation failed");
+        // Error is already handled in the operation, just log here
       }
     } catch (error) {
-      console.error("Error confirming borrowing:", error);
+      console.error("❌ [DIALOG] Error during operation:", error);
+      // Error handling is done in the createBorrowingPosition function
     } finally {
       setLoading(false);
     }
+  };
+  
+  // Determine button state and text
+  const isFormValid = !invalidAmount && amount !== "" && 
+                     !invalidCollateral && collateralAmount !== "" && 
+                     collateralAsset;
+  
+  const getButtonText = () => {
+    if (loading) return "Processando...";
+    if (!isFormValid) return "Preencha todos os campos";
+    return "Confirmar operação";
   };
   
   return (
@@ -126,16 +157,14 @@ export function BorrowingActionDialog({
         />
         
         <DialogFooter>
-          <Button onClick={onClose} variant="outline">
+          <Button onClick={onClose} variant="outline" disabled={loading}>
             Cancelar
           </Button>
           <Button 
             onClick={handleConfirm} 
-            disabled={invalidAmount || amount === "" || 
-                    invalidCollateral || collateralAmount === "" || 
-                    !collateralAsset || loading}>
+            disabled={!isFormValid || loading}>
             {loading && <Spinner className="mr-2 h-4 w-4" />}
-            {loading ? "Processando..." : "Confirmar operação"}
+            {getButtonText()}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,5 +1,21 @@
 
 export const borrowingWalletService = {
+  // New method to verify collateral is available BEFORE attempting to lock
+  validateCollateralAvailability: (collateralAsset: string, collateralAmount: number, assets: any[]): { isValid: boolean; availableAmount: number } => {
+    const asset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
+    const availableAmount = asset?.amount || 0;
+    const isValid = availableAmount >= collateralAmount;
+    
+    console.log("🔍 [BORROWING] Validating collateral availability:", {
+      asset: collateralAsset,
+      required: collateralAmount,
+      available: availableAmount,
+      isValid
+    });
+    
+    return { isValid, availableAmount };
+  },
+
   lockCollateral: (collateralAsset: string, collateralAmount: number) => {
     console.log("🔒 [BORROWING] Starting collateral lock process:", { 
       asset: collateralAsset, 
@@ -30,6 +46,27 @@ export const borrowingWalletService = {
     window.dispatchEvent(addFundsEvent);
     
     console.log("🔒 [BORROWING] Collateral lock events dispatched");
+  },
+
+  // NEW: Rollback function to return collateral if operation fails
+  rollbackCollateral: (collateralAsset: string, collateralAmount: number, reason: string = 'operation-failed') => {
+    console.log("🔄 [BORROWING] Rolling back collateral:", { 
+      asset: collateralAsset, 
+      amount: collateralAmount,
+      reason
+    });
+    
+    const rollbackEvent = new CustomEvent('add-funds-to-wallet', {
+      detail: { 
+        asset: collateralAsset, 
+        amount: collateralAmount,
+        source: 'collateral-rollback',
+        reason: reason
+      }
+    });
+    window.dispatchEvent(rollbackEvent);
+    
+    console.log("🔄 [BORROWING] Collateral rollback completed");
   },
 
   addBorrowedAsset: (asset: string, amount: number) => {
@@ -103,20 +140,5 @@ export const borrowingWalletService = {
     window.dispatchEvent(removeBorrowedAssetEvent);
     
     console.log("📤 [REPAY] Originally borrowed amount removed successfully");
-  },
-
-  // New method to verify collateral was actually locked
-  verifyCollateralLocked: (collateralAsset: string, collateralAmount: number, assets: any[]): boolean => {
-    const asset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
-    const hasEnough = asset && asset.amount >= collateralAmount;
-    
-    console.log("🔍 [BORROWING] Verifying collateral availability:", {
-      asset: collateralAsset,
-      required: collateralAmount,
-      available: asset?.amount || 0,
-      hasEnough
-    });
-    
-    return hasEnough;
   }
 };

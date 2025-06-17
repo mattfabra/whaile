@@ -5,10 +5,12 @@ import {
   FIXED_LTV_RATIO
 } from "@/services/crypto/ltvService";
 import { useToast } from "@/hooks/use-toast";
+import { useWallet } from "@/contexts/WalletContext";
 
 export const useBorrowingValidation = () => {
   const { prices } = useCryptoPrices();
   const { toast } = useToast();
+  const { assets } = useWallet();
 
   const validateCollateral = (
     asset: string,
@@ -57,8 +59,64 @@ export const useBorrowingValidation = () => {
     return { isValid: true, minRequired: minRequiredCollateral };
   };
 
+  // NEW: Comprehensive validation that checks everything before any operations
+  const validateCompleteOperation = (
+    asset: string,
+    amount: number,
+    collateralAsset: string,
+    collateralAmount: number
+  ): { isValid: boolean; errors: string[] } => {
+    const errors: string[] = [];
+    
+    console.log("🔍 [BORROWING] Starting comprehensive validation:", {
+      asset, amount, collateralAsset, collateralAmount
+    });
+
+    // 1. Check if amounts are valid
+    if (!amount || amount <= 0) {
+      errors.push("Quantidade do empréstimo deve ser maior que zero");
+    }
+
+    if (!collateralAmount || collateralAmount <= 0) {
+      errors.push("Quantidade do colateral deve ser maior que zero");
+    }
+
+    // 2. Check if user has enough collateral
+    const userCollateralAsset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
+    if (!userCollateralAsset) {
+      errors.push(`Você não possui ${collateralAsset} na sua carteira`);
+    } else if (userCollateralAsset.amount < collateralAmount) {
+      errors.push(`Saldo insuficiente de ${collateralAsset}. Disponível: ${userCollateralAsset.amount}, Necessário: ${collateralAmount}`);
+    }
+
+    // 3. Check collateral requirements
+    if (prices.length > 0) {
+      const collateralValidation = validateCollateral(asset, amount, collateralAsset, collateralAmount);
+      if (!collateralValidation.isValid) {
+        errors.push(`Colateral insuficiente. Mínimo necessário: ${collateralValidation.minRequired.toFixed(6)} ${collateralAsset}`);
+      }
+    } else {
+      errors.push("Preços dos ativos não disponíveis");
+    }
+
+    const isValid = errors.length === 0;
+    
+    console.log("🔍 [BORROWING] Validation complete:", { isValid, errors });
+    
+    if (!isValid) {
+      toast({
+        title: "Validação falhou",
+        description: errors.join(". "),
+        variant: "destructive"
+      });
+    }
+
+    return { isValid, errors };
+  };
+
   return {
     validateCollateral,
+    validateCompleteOperation,
     prices
   };
 };
