@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useWallet } from "@/contexts/WalletContext";
 import { Spinner } from "../ui/spinner";
 import { getTokenLiquidity } from "@/services/crypto/lending";
+import { hasEnoughBalance, formatDecimal } from "@/lib/utils";
 
 interface ClosePositionDialogProps {
   positionId: string;
@@ -55,7 +56,7 @@ export function ClosePositionDialog({
   const hasEnoughLiquidity = position && 
     ((type === "lending" && totalAmount <= poolLiquidity * 0.5) || type === "borrowing");
   
-  // For borrowing positions, check if user has enough balance (including USDT conversion)
+  // For borrowing positions, check if user has enough balance with decimal tolerance
   const getAvailableBalance = (): number => {
     if (symbol.toUpperCase() === 'USDT') {
       // For USDT, check both USDT assets and balance
@@ -70,17 +71,18 @@ export function ClosePositionDialog({
   };
   
   const availableBalance = getAvailableBalance();
-  const hasEnoughBalance = type === "borrowing" ? availableBalance >= totalAmount : true;
+  const hasSufficientBalance = type === "borrowing" ? hasEnoughBalance(availableBalance, totalAmount) : true;
   
-  console.log("🔍 [CLOSE DIALOG] Balance validation details:", {
+  console.log("🔍 [CLOSE DIALOG] Balance validation with tolerance:", {
     type,
     symbol,
     position: position?.id,
-    totalAmount,
-    availableBalance,
-    hasEnoughBalance,
-    assets: assets.map(a => `${a.symbol}: ${a.amount}`),
-    balance
+    totalAmount: formatDecimal(totalAmount),
+    availableBalance: formatDecimal(availableBalance),
+    hasSufficientBalance,
+    balanceDifference: formatDecimal(availableBalance - totalAmount),
+    assets: assets.map(a => `${a.symbol}: ${formatDecimal(a.amount)}`),
+    balance: formatDecimal(balance)
   });
   
   const handleClose = async () => {
@@ -98,31 +100,40 @@ export function ClosePositionDialog({
           return;
         }
         
-        console.log("🏦 [CLOSE DIALOG] Processing lending withdrawal:", { positionId, totalAmount });
-        setOperationDetails(`Resgatando ${totalAmount.toFixed(6)} ${symbol}...`);
+        console.log("🏦 [CLOSE DIALOG] Processing lending withdrawal:", { positionId, totalAmount: formatDecimal(totalAmount) });
+        setOperationDetails(`Resgatando ${formatDecimal(totalAmount)} ${symbol}...`);
         
         success = await withdrawLending(positionId, totalAmount);
         
         if (success) {
           console.log("✅ [CLOSE DIALOG] Lending withdrawal successful");
-          setOperationDetails(`${totalAmount.toFixed(6)} ${symbol} creditados na sua carteira`);
+          setOperationDetails(`${formatDecimal(totalAmount)} ${symbol} creditados na sua carteira`);
         }
       } else if (type === "borrowing") {
-        if (!hasEnoughBalance) {
-          console.warn("⚠️ [CLOSE DIALOG] Insufficient user balance for repayment");
-          setError(`Saldo insuficiente. Você precisa de ${totalAmount.toFixed(6)} ${symbol} para quitar este empréstimo. Saldo disponível: ${availableBalance.toFixed(6)} ${symbol}.`);
+        if (!hasSufficientBalance) {
+          console.warn("⚠️ [CLOSE DIALOG] Insufficient user balance for repayment:", {
+            availableBalance: formatDecimal(availableBalance),
+            totalAmount: formatDecimal(totalAmount),
+            difference: formatDecimal(availableBalance - totalAmount)
+          });
+          setError(`Saldo insuficiente para quitar este empréstimo. Necessário: ${formatDecimal(totalAmount)} ${symbol}. Disponível: ${formatDecimal(availableBalance)} ${symbol}. Diferença: ${formatDecimal(totalAmount - availableBalance)} ${symbol}.`);
           setLoading(false);
           return;
         }
         
-        console.log("💳 [CLOSE DIALOG] Processing borrowing repayment:", { positionId, totalAmount, availableBalance });
-        setOperationDetails(`Quitando empréstimo de ${totalAmount.toFixed(6)} ${symbol}...`);
+        console.log("💳 [CLOSE DIALOG] Processing borrowing repayment:", { 
+          positionId, 
+          totalAmount: formatDecimal(totalAmount), 
+          availableBalance: formatDecimal(availableBalance),
+          balanceCheck: hasSufficientBalance
+        });
+        setOperationDetails(`Quitando empréstimo de ${formatDecimal(totalAmount)} ${symbol}...`);
         
         success = await repayBorrowing(positionId, totalAmount);
         
         if (success && position?.collateral) {
           console.log("✅ [CLOSE DIALOG] Borrowing repayment successful");
-          setOperationDetails(`Empréstimo quitado. Colateral de ${position.collateral.amount.toFixed(6)} ${position.collateral.asset} liberado.`);
+          setOperationDetails(`Empréstimo quitado. Colateral de ${formatDecimal(position.collateral.amount)} ${position.collateral.asset} liberado.`);
         }
       }
       
@@ -167,14 +178,14 @@ export function ClosePositionDialog({
   
   const operationType = type === "lending" ? "resgate" : "pagamento";
   const operationVerb = type === "lending" ? "resgatar" : "pagar";
-  const canProceed = (type === "lending" && hasEnoughLiquidity) || (type === "borrowing" && hasEnoughBalance);
+  const canProceed = (type === "lending" && hasEnoughLiquidity) || (type === "borrowing" && hasSufficientBalance);
   
   return (
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle>Confirmar {operationType}</AlertDialogTitle>
         <AlertDialogDescription>
-          Você está prestes a {operationVerb} {totalAmount.toFixed(6)} {symbol}.
+          Você está prestes a {operationVerb} {formatDecimal(totalAmount)} {symbol}.
           {type === "lending" && (
             <>
               {" "}Este valor inclui o principal e juros acumulados.
@@ -187,10 +198,10 @@ export function ClosePositionDialog({
           )}
           {type === "borrowing" && (
             <>
-              {" "}Este valor inclui o empréstimo original e juros acumulados. Ao pagar, você receberá de volta seu colateral de {position.collateral?.amount.toFixed(6)} {position.collateral?.asset}.
-              {!hasEnoughBalance && (
+              {" "}Este valor inclui o empréstimo original e juros acumulados. Ao pagar, você receberá de volta seu colateral de {formatDecimal(position.collateral?.amount || 0)} {position.collateral?.asset}.
+              {!hasSufficientBalance && (
                 <p className="text-destructive mt-2">
-                  Atenção: Você não possui saldo suficiente de {symbol} para quitar este empréstimo. Saldo disponível: {availableBalance.toFixed(6)} {symbol}.
+                  Atenção: Saldo insuficiente para quitar este empréstimo. Necessário: {formatDecimal(totalAmount)} {symbol}. Disponível: {formatDecimal(availableBalance)} {symbol}.
                 </p>
               )}
             </>

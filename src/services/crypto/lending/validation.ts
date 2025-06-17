@@ -1,6 +1,6 @@
-
 import { Asset, LendingPosition, BorrowingPosition } from "@/types/wallet";
 import { FIXED_LTV_RATIO } from "@/services/crypto/ltvService";
+import { hasEnoughBalance, formatDecimal } from "@/lib/utils";
 
 // Validation utilities for lending/borrowing operations
 export const validateLendingOperation = (
@@ -49,12 +49,12 @@ export const validateBorrowingOperation = (
     return { valid: false, message: "Valor do colateral deve ser maior que zero" };
   }
   
-  // Check if user has enough collateral
+  // Check if user has enough collateral using decimal tolerance
   const userCollateralAsset = userAssets.find(a => a.symbol === collateralAsset);
-  if (!userCollateralAsset || userCollateralAsset.amount < collateralAmount) {
+  if (!userCollateralAsset || !hasEnoughBalance(userCollateralAsset.amount, collateralAmount)) {
     return {
       valid: false,
-      message: `Colateral insuficiente. Você tem ${userCollateralAsset?.amount || 0} ${collateralAsset}, mas precisa de ${collateralAmount}`
+      message: `Colateral insuficiente. Você tem ${formatDecimal(userCollateralAsset?.amount || 0)} ${collateralAsset}, mas precisa de ${formatDecimal(collateralAmount)}`
     };
   }
   
@@ -70,10 +70,10 @@ export const validateBorrowingOperation = (
   const requiredCollateralValue = borrowValueUsd / FIXED_LTV_RATIO;
   const requiredCollateralAmount = requiredCollateralValue / collateralPrice;
   
-  if (collateralAmount < requiredCollateralAmount) {
+  if (!hasEnoughBalance(collateralAmount, requiredCollateralAmount)) {
     return {
       valid: false,
-      message: `Colateral insuficiente. Necessário: ${requiredCollateralAmount.toFixed(6)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%)`,
+      message: `Colateral insuficiente. Necessário: ${formatDecimal(requiredCollateralAmount)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%)`,
       requiredCollateral: requiredCollateralAmount
     };
   }
@@ -88,7 +88,7 @@ export const validateRepaymentOperation = (
   borrowingPositions: BorrowingPosition[],
   userAssets: Asset[]
 ): { valid: boolean; message?: string; position?: BorrowingPosition } => {
-  console.log("🔍 [VALIDATION] Validating repayment operation:", { positionId, amount });
+  console.log("🔍 [VALIDATION] Validating repayment operation:", { positionId, amount: formatDecimal(amount) });
   
   const position = borrowingPositions.find(p => p.id === positionId);
   if (!position) {
@@ -96,19 +96,25 @@ export const validateRepaymentOperation = (
   }
   
   const totalDebt = position.amount + position.interest;
-  if (amount > totalDebt) {
+  if (amount > totalDebt + 1e-8) { // Allow small tolerance for floating point errors
     return {
       valid: false,
-      message: `Valor de pagamento excede a dívida total de ${totalDebt.toFixed(6)} ${position.asset}`
+      message: `Valor de pagamento excede a dívida total de ${formatDecimal(totalDebt)} ${position.asset}`
     };
   }
   
-  // Check if user has enough asset to repay
+  // Check if user has enough asset to repay using decimal tolerance
   const userAsset = userAssets.find(a => a.symbol === position.asset);
-  if (!userAsset || userAsset.amount < amount) {
+  if (!userAsset || !hasEnoughBalance(userAsset.amount, amount)) {
+    console.log("❌ [VALIDATION] Insufficient balance for repayment:", {
+      userBalance: formatDecimal(userAsset?.amount || 0),
+      requiredAmount: formatDecimal(amount),
+      asset: position.asset,
+      hasEnough: hasEnoughBalance(userAsset?.amount || 0, amount)
+    });
     return {
       valid: false,
-      message: `Saldo insuficiente. Você tem ${userAsset?.amount || 0} ${position.asset}, mas precisa de ${amount}`,
+      message: `Saldo insuficiente. Você tem ${formatDecimal(userAsset?.amount || 0)} ${position.asset}, mas precisa de ${formatDecimal(amount)}`,
       position
     };
   }

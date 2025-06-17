@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { BorrowingPosition } from "@/types/wallet";
 import { initialBorrowingPositions } from "../initialState";
@@ -10,6 +11,7 @@ import { useBorrowingValidation } from "./borrowing/useBorrowingValidation";
 import { borrowingWalletService } from "./borrowing/borrowingWalletService";
 import { borrowingCalculations } from "./borrowing/borrowingCalculations";
 import { collateralReservationService } from "./borrowing/collateralReservationService";
+import { hasEnoughBalance, formatDecimal } from "@/lib/utils";
 
 export const useBorrowingOperations = () => {
   const [borrowingPositions, setBorrowingPositions] = useState<BorrowingPosition[]>(initialBorrowingPositions);
@@ -130,7 +132,7 @@ export const useBorrowingOperations = () => {
   
   const repayBorrowing = async (id: string, amount: number): Promise<boolean> => {
     try {
-      console.log("🏦 [REPAY] Starting repayment:", { id, amount });
+      console.log("🏦 [REPAY] Starting repayment:", { id, amount: formatDecimal(amount) });
       
       const position = borrowingPositions.find(p => p.id === id);
       
@@ -145,18 +147,21 @@ export const useBorrowingOperations = () => {
       }
       
       const totalDebt = borrowingCalculations.calculateTotalDebt(position.amount, position.interest);
+      const isFullRepayment = hasEnoughBalance(amount, totalDebt);
+      
       console.log("💳 [REPAY] Debt details:", {
-        principal: position.amount,
-        interest: position.interest,
-        totalDebt: totalDebt,
-        repaymentAmount: amount,
-        isFullRepayment: amount >= totalDebt
+        principal: formatDecimal(position.amount),
+        interest: formatDecimal(position.interest),
+        totalDebt: formatDecimal(totalDebt),
+        repaymentAmount: formatDecimal(amount),
+        isFullRepayment,
+        balanceCheck: hasEnoughBalance(amount, totalDebt)
       });
       
-      // For full repayment, ensure the amount covers the total debt
-      if (amount >= totalDebt) {
+      // For full repayment, ensure the amount covers the total debt with tolerance
+      if (isFullRepayment) {
         amount = totalDebt;
-        console.log("🎯 [REPAY] Adjusted to full repayment:", amount);
+        console.log("🎯 [REPAY] Adjusted to full repayment:", formatDecimal(amount));
       }
       
       const result = repayBorrowingPosition(id, amount);
@@ -193,7 +198,7 @@ export const useBorrowingOperations = () => {
         
         toast({
           title: "Empréstimo quitado",
-          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${position.collateral.amount} ${position.collateral.asset}. A moeda emprestada foi removida da sua carteira.`,
+          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${formatDecimal(position.collateral.amount)} ${position.collateral.asset}. A moeda emprestada foi removida da sua carteira.`,
         });
       } else if (result.newPosition) {
         setBorrowingPositions(prev => {
@@ -204,7 +209,7 @@ export const useBorrowingOperations = () => {
         
         toast({
           title: "Pagamento parcial realizado",
-          description: `Você repagou ${amount} ${position.asset} do seu empréstimo.`,
+          description: `Você repagou ${formatDecimal(amount)} ${position.asset} do seu empréstimo.`,
         });
       }
       
