@@ -5,12 +5,10 @@ import {
   FIXED_LTV_RATIO
 } from "@/services/crypto/ltvService";
 import { useToast } from "@/hooks/use-toast";
-import { useWallet } from "@/contexts/WalletContext";
 
 export const useBorrowingValidation = () => {
   const { prices } = useCryptoPrices();
   const { toast } = useToast();
-  const { assets } = useWallet();
 
   const validateCollateral = (
     asset: string,
@@ -60,11 +58,13 @@ export const useBorrowingValidation = () => {
   };
 
   // NEW: Comprehensive validation that checks everything before any operations
+  // Now accepts assets as parameter instead of using useWallet
   const validateCompleteOperation = (
     asset: string,
     amount: number,
     collateralAsset: string,
-    collateralAmount: number
+    collateralAmount: number,
+    assets: any[] // Pass assets as parameter to avoid circular dependency
   ): { isValid: boolean; errors: string[] } => {
     const errors: string[] = [];
     

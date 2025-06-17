@@ -8,6 +8,11 @@ export const usePortfolioState = () => {
   const lendingOps = useLendingOperations();
   const borrowingOps = useBorrowingOperations();
 
+  // Create a wrapper for createBorrowingPosition that accepts assets
+  const createBorrowingPositionWrapper = (assets: any[]) => 
+    (asset: string, amount: number, apr: number, collateralAsset: string, collateralAmount: number) =>
+      borrowingOps.createBorrowingPosition(asset, amount, apr, collateralAsset, collateralAmount, assets);
+
   return {
     // Portfolio initialization
     initialized: portfolioInit.initialized,
@@ -24,7 +29,7 @@ export const usePortfolioState = () => {
     // Borrowing operations
     borrowingPositions: borrowingOps.borrowingPositions,
     setBorrowingPositions: borrowingOps.setBorrowingPositions,
-    createBorrowingPosition: borrowingOps.createBorrowingPosition,
+    createBorrowingPositionWrapper, // Return the wrapper instead
     repayBorrowing: borrowingOps.repayBorrowing
   };
 };

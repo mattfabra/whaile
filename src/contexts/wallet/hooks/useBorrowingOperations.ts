@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { BorrowingPosition } from "@/types/wallet";
 import { initialBorrowingPositions } from "../initialState";
@@ -9,20 +10,22 @@ import { useToast } from "@/hooks/use-toast";
 import { useBorrowingValidation } from "./borrowing/useBorrowingValidation";
 import { borrowingWalletService } from "./borrowing/borrowingWalletService";
 import { borrowingCalculations } from "./borrowing/borrowingCalculations";
-import { useWallet } from "@/contexts/WalletContext";
+
+// Remove the useWallet import to break circular dependency
+// Instead, we'll accept assets as parameter in the operations
 
 export const useBorrowingOperations = () => {
   const [borrowingPositions, setBorrowingPositions] = useState<BorrowingPosition[]>(initialBorrowingPositions);
   const { toast } = useToast();
   const { validateCompleteOperation, prices } = useBorrowingValidation();
-  const { assets } = useWallet();
 
   const createBorrowingPosition = async (
     asset: string, 
     amount: number, 
     apr: number,
     collateralAsset: string,
-    collateralAmount: number
+    collateralAmount: number,
+    assets: any[] // Accept assets as parameter instead of using useWallet
   ): Promise<boolean> => {
     let collateralLocked = false; // Track if collateral was locked for rollback
     
@@ -38,7 +41,7 @@ export const useBorrowingOperations = () => {
       console.log("🔍 [BORROWING] Step 1: Complete validation...");
       
       // STEP 1: Complete validation BEFORE any operations
-      const validation = validateCompleteOperation(asset, amount, collateralAsset, collateralAmount);
+      const validation = validateCompleteOperation(asset, amount, collateralAsset, collateralAmount, assets);
       if (!validation.isValid) {
         console.error("❌ [BORROWING] Validation failed:", validation.errors);
         return false;

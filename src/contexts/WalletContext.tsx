@@ -52,6 +52,19 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     assets: assetOps.assets,
     setAssets: assetOps.setAssets
   });
+
+  // Create borrowing position with access to current assets
+  const createBorrowingPosition = (
+    asset: string, 
+    amount: number, 
+    apr: number,
+    collateralAsset: string,
+    collateralAmount: number
+  ) => {
+    return portfolioState.createBorrowingPositionWrapper(assetOps.assets)(
+      asset, amount, apr, collateralAsset, collateralAmount
+    );
+  };
   
   const value: WalletContextType = {
     balance: calculateEffectiveBalance(), // Use calculated effective balance
@@ -66,7 +79,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     sellAsset: assetOps.sellAsset,
     createStakingPosition: stakingOps.createStakingPosition,
     createLendingPosition: portfolioState.createLendingPosition,
-    createBorrowingPosition: portfolioState.createBorrowingPosition,
+    createBorrowingPosition, // Use the wrapper function
     withdrawStaking: stakingOps.withdrawStaking,
     withdrawLending: portfolioState.withdrawLending,
     repayBorrowing: portfolioState.repayBorrowing,
