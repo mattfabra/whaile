@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { BorrowingPosition } from "@/types/wallet";
 import { initialBorrowingPositions } from "../initialState";
@@ -10,9 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useBorrowingValidation } from "./borrowing/useBorrowingValidation";
 import { borrowingWalletService } from "./borrowing/borrowingWalletService";
 import { borrowingCalculations } from "./borrowing/borrowingCalculations";
-
-// Remove the useWallet import to break circular dependency
-// Instead, we'll accept assets as parameter in the operations
+import { collateralReservationService } from "./borrowing/collateralReservationService";
 
 export const useBorrowingOperations = () => {
   const [borrowingPositions, setBorrowingPositions] = useState<BorrowingPosition[]>(initialBorrowingPositions);
@@ -25,12 +22,12 @@ export const useBorrowingOperations = () => {
     apr: number,
     collateralAsset: string,
     collateralAmount: number,
-    assets: any[] // Accept assets as parameter instead of using useWallet
+    assets: any[]
   ): Promise<boolean> => {
-    let collateralLocked = false; // Track if collateral was locked for rollback
+    let reservationId: string | null = null;
     
     try {
-      console.log("🏦 [BORROWING] Starting borrowing operation:", { 
+      console.log("🏦 [BORROWING] Starting two-phase borrowing operation:", { 
         asset, 
         amount, 
         apr, 
@@ -38,69 +35,33 @@ export const useBorrowingOperations = () => {
         collateralAmount 
       });
       
-      console.log("🔍 [BORROWING] Step 1: Complete validation...");
+      console.log("🔍 [BORROWING] Phase 1: Complete validation...");
       
-      // STEP 1: Complete validation BEFORE any operations
+      // PHASE 1: Complete validation BEFORE any reservations
       const validation = validateCompleteOperation(asset, amount, collateralAsset, collateralAmount, assets);
       if (!validation.isValid) {
         console.error("❌ [BORROWING] Validation failed:", validation.errors);
         return false;
       }
       
-      console.log("✅ [BORROWING] All validations passed, proceeding with operation");
+      console.log("✅ [BORROWING] All validations passed");
       
-      // STEP 2: Calculate collateral value
+      // PHASE 1.5: Reserve collateral (no balance subtraction yet)
+      console.log("🔒 [BORROWING] Phase 1.5: Reserving collateral...");
+      reservationId = collateralReservationService.reserveCollateral(collateralAsset, collateralAmount);
+      
+      console.log("✅ [BORROWING] Collateral reserved with ID:", reservationId);
+      
+      // PHASE 2: Calculate collateral value
       const collateralValue = borrowingCalculations.calculateCollateralValue(
         collateralAmount,
         collateralAsset,
         prices
       );
       
-      console.log("🔒 [BORROWING] Step 2: Locking collateral...");
+      console.log("🔒 [BORROWING] Phase 2: Creating borrowing position...");
       
-      // STEP 3: Lock collateral with improved timeout and error handling
-      borrowingWalletService.lockCollateral(collateralAsset, collateralAmount);
-      collateralLocked = true; // Mark as locked for potential rollback
-      
-      // Wait for collateral lock confirmation with longer timeout
-      const collateralLockConfirmed = await new Promise<boolean>((resolve) => {
-        const timeout = setTimeout(() => {
-          console.error("⏰ [BORROWING] Collateral lock timeout after 15 seconds");
-          resolve(false);
-        }, 15000); // Increased to 15 seconds
-        
-        const handleLockConfirm = (event: CustomEvent) => {
-          clearTimeout(timeout);
-          window.removeEventListener('collateral-lock-confirmed', handleLockConfirm as EventListener);
-          
-          const { success, error } = event.detail;
-          console.log("🔒 [BORROWING] Collateral lock result:", { success, error });
-          resolve(success);
-        };
-        
-        window.addEventListener('collateral-lock-confirmed', handleLockConfirm as EventListener);
-      });
-      
-      if (!collateralLockConfirmed) {
-        console.error("❌ [BORROWING] Failed to lock collateral");
-        
-        // Rollback: Return the collateral since lock failed
-        if (collateralLocked) {
-          console.log("🔄 [BORROWING] Rolling back collateral due to lock failure");
-          borrowingWalletService.rollbackCollateral(collateralAsset, collateralAmount, 'lock-failed');
-        }
-        
-        toast({
-          title: "Erro ao bloquear colateral",
-          description: "Não foi possível bloquear o colateral. Verifique se você tem saldo suficiente.",
-          variant: "destructive",
-        });
-        return false;
-      }
-      
-      console.log("✅ [BORROWING] Step 3: Collateral successfully locked, creating position...");
-      
-      // STEP 4: Create borrowing position
+      // PHASE 3: Create borrowing position
       const newPosition = createBorrowingPositionService(
         asset, 
         amount, 
@@ -110,18 +71,35 @@ export const useBorrowingOperations = () => {
         collateralValue
       );
       
-      console.log("✅ [BORROWING] Step 4: Position created:", newPosition.id);
+      console.log("✅ [BORROWING] Position created:", newPosition.id);
       
-      // STEP 5: Update positions list
+      // PHASE 4: Confirm reservation and lock collateral (actually subtract now)
+      console.log("🔒 [BORROWING] Phase 4: Confirming reservation and locking collateral...");
+      
+      const lockSuccessful = collateralReservationService.confirmAndLockCollateral(reservationId);
+      
+      if (!lockSuccessful) {
+        console.error("❌ [BORROWING] Failed to confirm collateral lock");
+        toast({
+          title: "Erro ao bloquear colateral",
+          description: "Não foi possível confirmar o bloqueio do colateral.",
+          variant: "destructive",
+        });
+        return false;
+      }
+      
+      console.log("✅ [BORROWING] Collateral successfully locked");
+      
+      // PHASE 5: Update positions list
       setBorrowingPositions(prev => {
         const updated = [newPosition, ...prev];
         console.log("📊 [BORROWING] Updated positions count:", updated.length);
         return updated;
       });
       
-      console.log("💰 [BORROWING] Step 5: Adding borrowed asset to wallet...");
+      console.log("💰 [BORROWING] Phase 5: Adding borrowed asset to wallet...");
       
-      // STEP 6: Add borrowed asset to wallet
+      // PHASE 6: Add borrowed asset to wallet
       borrowingWalletService.addBorrowedAsset(asset, amount);
       
       toast({
@@ -129,21 +107,21 @@ export const useBorrowingOperations = () => {
         description: `Você tomou emprestado ${amount} ${asset}. O valor foi creditado na sua carteira. Seu colateral de ${collateralAmount} ${collateralAsset} foi bloqueado.`,
       });
       
-      console.log("🎉 [BORROWING] Operation completed successfully!");
+      console.log("🎉 [BORROWING] Two-phase operation completed successfully!");
       return true;
       
     } catch (error) {
       console.error("❌ [BORROWING] Error during operation:", error);
       
-      // IMPORTANT: Rollback collateral if it was locked
-      if (collateralLocked) {
-        console.log("🔄 [BORROWING] Rolling back collateral due to error");
-        borrowingWalletService.rollbackCollateral(collateralAsset, collateralAmount, 'operation-error');
+      // IMPORTANT: Cancel reservation if it exists
+      if (reservationId) {
+        console.log("🔄 [BORROWING] Cancelling reservation due to error:", reservationId);
+        collateralReservationService.cancelReservation(reservationId);
       }
       
       toast({
         title: "Erro ao tomar empréstimo",
-        description: "Não foi possível processar seu pedido. O colateral foi devolvido.",
+        description: "Não foi possível processar seu pedido. Nenhuma alteração foi feita no seu saldo.",
         variant: "destructive",
       });
       return false;

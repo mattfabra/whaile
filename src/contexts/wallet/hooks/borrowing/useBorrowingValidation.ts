@@ -5,6 +5,7 @@ import {
   FIXED_LTV_RATIO
 } from "@/services/crypto/ltvService";
 import { useToast } from "@/hooks/use-toast";
+import { collateralReservationService } from "./collateralReservationService";
 
 export const useBorrowingValidation = () => {
   const { prices } = useCryptoPrices();
@@ -57,14 +58,13 @@ export const useBorrowingValidation = () => {
     return { isValid: true, minRequired: minRequiredCollateral };
   };
 
-  // NEW: Comprehensive validation that checks everything before any operations
-  // Now accepts assets as parameter instead of using useWallet
+  // Updated validation that uses reservation system
   const validateCompleteOperation = (
     asset: string,
     amount: number,
     collateralAsset: string,
     collateralAmount: number,
-    assets: any[] // Pass assets as parameter to avoid circular dependency
+    assets: any[]
   ): { isValid: boolean; errors: string[] } => {
     const errors: string[] = [];
     
@@ -81,12 +81,18 @@ export const useBorrowingValidation = () => {
       errors.push("Quantidade do colateral deve ser maior que zero");
     }
 
-    // 2. Check if user has enough collateral
-    const userCollateralAsset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
-    if (!userCollateralAsset) {
-      errors.push(`Você não possui ${collateralAsset} na sua carteira`);
-    } else if (userCollateralAsset.amount < collateralAmount) {
-      errors.push(`Saldo insuficiente de ${collateralAsset}. Disponível: ${userCollateralAsset.amount}, Necessário: ${collateralAmount}`);
+    // 2. Check if user has enough AVAILABLE collateral (considering existing reservations)
+    const availabilityCheck = collateralReservationService.hasAvailableBalance(
+      collateralAsset, 
+      collateralAmount, 
+      assets
+    );
+    
+    if (!availabilityCheck.hasBalance) {
+      const userCollateralAsset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
+      const totalBalance = userCollateralAsset?.amount || 0;
+      
+      errors.push(`Saldo disponível insuficiente de ${collateralAsset}. Total: ${totalBalance}, Disponível: ${availabilityCheck.availableAmount}, Necessário: ${collateralAmount}`);
     }
 
     // 3. Check collateral requirements
