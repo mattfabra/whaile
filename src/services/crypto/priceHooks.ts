@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { initialPrices } from './initialData';
 import { CryptoPrice } from './types';
@@ -6,7 +5,7 @@ import { fetchCryptoData } from './coingeckoApi';
 
 // Config for the update frequency
 const UPDATE_INTERVAL = 300000; // 5 minutes between regular updates
-const SIGNIFICANT_CHANGE_THRESHOLD = 5; // 5% threshold for significant change
+const SIGNIFICANT_CHANGE_THRESHOLD = 1; // Reduced from 5% to 1% for more responsive updates
 const DEBOUNCE_DELAY = 300; // 300ms debounce delay for refreshing prices
 
 // Create a singleton store for prices to ensure single source of truth

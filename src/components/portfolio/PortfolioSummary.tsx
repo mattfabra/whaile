@@ -47,20 +47,6 @@ export const PortfolioSummary = () => {
         nonZeroAssets.map(a => ({ symbol: a.symbol, amount: a.amount })));
       
       nonZeroAssets.forEach(asset => {
-        // Handle USDT separately with 1:1 value
-        if (asset.symbol.toUpperCase() === "USDT") {
-          totalValue += asset.amount;
-          previousTotalValue += asset.amount;
-          
-          // Calculate available balance (total - locked as collateral)
-          const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
-          const availableAmount = Math.max(0, asset.amount - lockedAmount);
-          totalAvailableValue += availableAmount;
-          
-          console.log(`USDT: total=${asset.amount}, locked=${lockedAmount}, available=${availableAmount}`);
-          return;
-        }
-        
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         if (priceData) {
           const currentPrice = priceData.price;
@@ -141,6 +127,17 @@ export const PortfolioSummary = () => {
     });
     window.dispatchEvent(manualRefreshEvent);
   }, [refreshChartData, refreshPrices]);
+
+  // Auto-refresh portfolio every 30 seconds
+  useEffect(() => {
+    const autoRefreshInterval = setInterval(() => {
+      console.log("🔄 Auto-refreshing portfolio value...");
+      refreshPrices();
+      setRefreshTrigger(prev => prev + 1);
+    }, 30000); // 30 seconds
+
+    return () => clearInterval(autoRefreshInterval);
+  }, [refreshPrices]);
 
   // Format the portfolio values to Brazilian number format
   const formattedPortfolioValue = formatBrazilianCurrency(portfolioValue);
