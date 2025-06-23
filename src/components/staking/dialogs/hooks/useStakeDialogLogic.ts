@@ -28,6 +28,7 @@ export const useStakeDialogLogic = ({ selectedAsset, open }: UseStakeDialogLogic
   // Reset all values when dialog opens
   useEffect(() => {
     if (open) {
+      console.log("🔄 Resetting stake dialog values");
       setAmount("");
       setPercentage(0);
       setLockPeriod(1);
@@ -42,22 +43,38 @@ export const useStakeDialogLogic = ({ selectedAsset, open }: UseStakeDialogLogic
   useEffect(() => {
     if (percentage > 0 && maxAmount > 0) {
       const newAmount = calculatedAmount.toString();
+      console.log(`📊 Updating amount from percentage: ${percentage}% = ${newAmount}`);
       setAmount(newAmount);
     } else if (percentage === 0) {
       setAmount("");
     }
   }, [percentage, maxAmount, calculatedAmount]);
   
-  // Get dynamic APY based on selected asset, amount, and lock period
+  // Calculate effective amount immediately
+  const effectiveAmount = parseFloat(amount) || 0;
+  
+  // Get dynamic APY and calculate projected earnings whenever inputs change
   useEffect(() => {
-    if (selectedAsset && open) {
-      const numAmount = parseFloat(amount) || 0;
-      if (numAmount > 0) {
-        const apy = getDynamicApy(selectedAsset, numAmount, lockPeriod);
-        setDynamicApy(apy);
-      }
+    if (selectedAsset && effectiveAmount > 0) {
+      console.log(`💰 Calculating APY for ${selectedAsset}, amount: ${effectiveAmount}, period: ${lockPeriod}`);
+      const apy = getDynamicApy(selectedAsset, effectiveAmount, lockPeriod);
+      setDynamicApy(apy);
+      console.log(`📈 Dynamic APY calculated: ${apy}%`);
+    } else if (effectiveAmount === 0) {
+      // Reset to default APY when no amount
+      const defaultApy = selectedAsset ? getDynamicApy(selectedAsset, 0, lockPeriod) : 5;
+      setDynamicApy(defaultApy);
     }
-  }, [selectedAsset, amount, lockPeriod, open]);
+  }, [selectedAsset, effectiveAmount, lockPeriod]);
+  
+  // Calculate projected earnings
+  const projectedEarnings = effectiveAmount > 0 ? calculateProjectedEarnings(
+    effectiveAmount,
+    dynamicApy,
+    lockPeriod
+  ) : 0;
+  
+  console.log(`🎯 Projected earnings: ${projectedEarnings} for amount ${effectiveAmount}, APY ${dynamicApy}%, period ${lockPeriod} days`);
   
   const handleStake = async (onClose: () => void) => {
     if (!selectedAsset || !amount) return;
@@ -72,14 +89,6 @@ export const useStakeDialogLogic = ({ selectedAsset, open }: UseStakeDialogLogic
       setIsSubmitting(false);
     }
   };
-  
-  // Calculate effective amount and projected earnings
-  const effectiveAmount = parseFloat(amount) || 0;
-  const projectedEarnings = effectiveAmount > 0 ? calculateProjectedEarnings(
-    effectiveAmount,
-    dynamicApy,
-    lockPeriod
-  ) : 0;
   
   // Get token price
   const getTokenPrice = () => {
