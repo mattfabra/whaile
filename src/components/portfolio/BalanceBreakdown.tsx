@@ -3,14 +3,14 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Info } from "lucide-react";
+import { Info, Target, Lock } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { formatDecimal } from "@/lib/utils";
 
 export const BalanceBreakdown: React.FC = () => {
-  const { assets } = useWallet();
+  const { assets, stakingPositions } = useWallet();
   const { prices } = useCryptoPrices();
 
   // Calculate total portfolio value
@@ -18,26 +18,35 @@ export const BalanceBreakdown: React.FC = () => {
   let availableValue = 0;
 
   assets.forEach(asset => {
-    if (asset.symbol.toUpperCase() === "USDT") {
-      totalValue += asset.amount;
-      const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
-      availableValue += Math.max(0, asset.amount - lockedAmount);
-    } else {
-      const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-      if (priceData) {
-        const assetValue = asset.amount * priceData.price;
-        totalValue += assetValue;
-        
-        const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
-        const availableAmount = Math.max(0, asset.amount - lockedAmount);
-        availableValue += availableAmount * priceData.price;
-      }
-    }
+    const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+    const currentPrice = priceData ? priceData.price : (asset.symbol.toUpperCase() === "USDT" ? 1 : 0);
+    
+    const assetValue = asset.amount * currentPrice;
+    totalValue += assetValue;
+    
+    const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
+    const availableAmount = Math.max(0, asset.amount - lockedAmount);
+    availableValue += availableAmount * currentPrice;
   });
 
-  const lockedValue = totalValue - availableValue;
+  // Calculate staking value
+  let stakingValue = 0;
+  if (stakingPositions && stakingPositions.length > 0) {
+    stakingPositions.forEach(position => {
+      const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
+      const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
+      stakingValue += position.amount * currentPrice;
+    });
+  }
+
+  // Calculate collateral value
+  const collateralValue = collateralManagementService.getTotalLockedValue(prices);
+  
+  // Total blocked value includes both staking and collateral
+  const totalBlockedValue = stakingValue + collateralValue;
+  
   const availablePercentage = totalValue > 0 ? (availableValue / totalValue) * 100 : 0;
-  const lockedPercentage = totalValue > 0 ? (lockedValue / totalValue) * 100 : 0;
+  const blockedPercentage = totalValue > 0 ? (totalBlockedValue / totalValue) * 100 : 0;
 
   if (totalValue === 0) {
     return null;
@@ -55,7 +64,7 @@ export const BalanceBreakdown: React.FC = () => {
               </TooltipTrigger>
               <TooltipContent>
                 <p>Disponível: Saldo livre para operações</p>
-                <p>Bloqueado: Colateral de empréstimos ativos</p>
+                <p>Bloqueado: Ativos em staking + colateral</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -72,27 +81,48 @@ export const BalanceBreakdown: React.FC = () => {
             <Progress value={availablePercentage} className="h-3" />
             <div className="flex justify-between text-xs text-muted-foreground">
               <span>Disponível: {formatDecimal(availablePercentage, 1)}%</span>
-              <span>Bloqueado: {formatDecimal(lockedPercentage, 1)}%</span>
+              <span>Bloqueado: {formatDecimal(blockedPercentage, 1)}%</span>
             </div>
           </div>
 
           {/* Detailed breakdown */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-3">
+            {/* Available Balance */}
             <div className="p-3 bg-green-500/10 rounded-md">
               <div className="text-sm font-medium text-green-400">💰 Disponível</div>
               <div className="text-lg font-bold">${formatDecimal(availableValue, 2)}</div>
               <div className="text-xs text-muted-foreground">Livre para operações</div>
             </div>
             
-            <div className="p-3 bg-orange-500/10 rounded-md">
-              <div className="text-sm font-medium text-orange-400">🔒 Bloqueado</div>
-              <div className="text-lg font-bold">${formatDecimal(lockedValue, 2)}</div>
-              <div className="text-xs text-muted-foreground">Colateral de empréstimos</div>
-            </div>
+            {/* Staking Assets - only show if user has staking positions */}
+            {stakingValue > 0 && (
+              <div className="p-3 bg-blue-500/10 rounded-md">
+                <div className="flex items-center gap-2">
+                  <Target className="h-4 w-4 text-blue-400" />
+                  <div className="text-sm font-medium text-blue-400">Você tem ativos em Staking</div>
+                </div>
+                <div className="text-lg font-bold">${formatDecimal(stakingValue, 2)}</div>
+                <div className="text-xs text-muted-foreground">
+                  {stakingPositions.length} posição{stakingPositions.length !== 1 ? 'ões' : ''} ativa{stakingPositions.length !== 1 ? 's' : ''}
+                </div>
+              </div>
+            )}
+            
+            {/* Collateral Assets - only show if user has collateral locked */}
+            {collateralValue > 0 && (
+              <div className="p-3 bg-orange-500/10 rounded-md">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-orange-400" />
+                  <div className="text-sm font-medium text-orange-400">Você tem ativos como Colateral de Empréstimos</div>
+                </div>
+                <div className="text-lg font-bold">${formatDecimal(collateralValue, 2)}</div>
+                <div className="text-xs text-muted-foreground">Garantia de empréstimos ativos</div>
+              </div>
+            )}
           </div>
 
           {/* Asset-by-asset breakdown if there are locked assets */}
-          {lockedValue > 0 && (
+          {totalBlockedValue > 0 && (
             <div className="pt-2 border-t">
               <div className="text-sm font-medium mb-2">Detalhes por Ativo:</div>
               <div className="space-y-1">
@@ -113,6 +143,22 @@ export const BalanceBreakdown: React.FC = () => {
                     </div>
                   );
                 })}
+                
+                {/* Show staking positions in asset breakdown */}
+                {stakingPositions && stakingPositions.length > 0 && (
+                  <>
+                    <div className="text-xs font-medium text-blue-400 mt-2">Em Staking:</div>
+                    {stakingPositions.map(position => (
+                      <div key={position.id} className="flex justify-between text-xs">
+                        <span>{position.asset}:</span>
+                        <span>
+                          Quantidade: {formatDecimal(position.amount)} | 
+                          APY: {formatDecimal(position.apy)}%
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
             </div>
           )}
