@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { getTokenLiquidity } from "@/services/crypto/lending";
-import { hasEnoughBalanceForLending, formatDecimal } from "@/lib/utils";
+import { hasEnoughBalanceForLending, formatDecimal, isEqualWithTolerance } from "@/lib/utils";
 
 interface UseClosePositionDialogProps {
   positionId: string;
@@ -46,34 +46,52 @@ export function useClosePositionDialog({
   const hasEnoughLiquidity = position && 
     ((type === "lending" && totalAmount <= poolLiquidity * 0.5) || type === "borrowing");
   
-  // For borrowing positions, check if user has enough balance with enhanced tolerance for lending
+  // Enhanced balance calculation for all currencies with consistent logic
   const getAvailableBalance = (): number => {
-    if (symbol.toUpperCase() === 'USDT') {
-      // For USDT, check both USDT assets and balance
+    const symbolUpper = symbol.toUpperCase();
+    
+    console.log("💰 [CLOSE DIALOG] Calculating available balance for:", symbolUpper);
+    
+    if (symbolUpper === 'USDT') {
+      // For USDT, check both USDT assets and USD balance
       const usdtAsset = assets.find(a => a.symbol.toUpperCase() === 'USDT');
       const usdtAmount = usdtAsset ? usdtAsset.amount : 0;
-      return balance + usdtAmount;
+      const totalUsdt = balance + usdtAmount;
+      
+      console.log("💰 [CLOSE DIALOG] USDT balance calculation:", {
+        usdBalance: formatDecimal(balance),
+        usdtAssetAmount: formatDecimal(usdtAmount),
+        totalAvailable: formatDecimal(totalUsdt)
+      });
+      
+      return totalUsdt;
     } else {
       // For other assets, check the specific asset amount
-      const userAsset = assets.find(a => a.symbol.toUpperCase() === symbol.toUpperCase());
-      return userAsset ? userAsset.amount : 0;
+      const userAsset = assets.find(a => a.symbol.toUpperCase() === symbolUpper);
+      const assetAmount = userAsset ? userAsset.amount : 0;
+      
+      console.log("💰 [CLOSE DIALOG] Asset balance calculation:", {
+        asset: symbolUpper,
+        availableAmount: formatDecimal(assetAmount)
+      });
+      
+      return assetAmount;
     }
   };
   
   const availableBalance = getAvailableBalance();
   const hasSufficientBalance = type === "borrowing" ? hasEnoughBalanceForLending(availableBalance, totalAmount) : true;
   
-  console.log("🔍 [CLOSE DIALOG] Balance validation with enhanced tolerance:", {
+  console.log("🔍 [CLOSE DIALOG] Enhanced balance validation:", {
     type,
     symbol,
-    position: position?.id,
+    positionId: position?.id,
     totalAmount: formatDecimal(totalAmount),
     availableBalance: formatDecimal(availableBalance),
     hasSufficientBalance,
     balanceDifference: formatDecimal(availableBalance - totalAmount),
-    assets: assets.map(a => `${a.symbol}: ${formatDecimal(a.amount)}`),
-    balance: formatDecimal(balance),
-    tolerance: "1e-6 (0.000001)"
+    tolerance: "1e-6 (enhanced)",
+    withinTolerance: Math.abs(availableBalance - totalAmount) <= 1e-6
   });
   
   const handleClose = async () => {
@@ -101,14 +119,18 @@ export function useClosePositionDialog({
           setOperationDetails(`${formatDecimal(totalAmount)} ${symbol} creditados na sua carteira`);
         }
       } else if (type === "borrowing") {
-        if (!hasSufficientBalance) {
-          const shortfall = totalAmount - availableBalance;
+        // Enhanced validation with tolerance check
+        const tolerance = 1e-6;
+        const shortfall = totalAmount - availableBalance;
+        
+        if (!hasSufficientBalance && Math.abs(shortfall) > tolerance) {
           console.warn("⚠️ [CLOSE DIALOG] Insufficient user balance for repayment:", {
             availableBalance: formatDecimal(availableBalance),
             totalAmount: formatDecimal(totalAmount),
-            shortfall: formatDecimal(shortfall)
+            shortfall: formatDecimal(shortfall),
+            tolerance
           });
-          setError(`Saldo insuficiente para quitar este empréstimo. Necessário: ${formatDecimal(totalAmount)} ${symbol}. Disponível: ${formatDecimal(availableBalance)} ${symbol}. Faltam: ${formatDecimal(shortfall)} ${symbol}.`);
+          setError(`Saldo insuficiente para quitar este empréstimo. Necessário: ${formatDecimal(totalAmount)} ${symbol}. Disponível: ${formatDecimal(availableBalance)} ${symbol}. Faltam: ${formatDecimal(Math.abs(shortfall))} ${symbol}.`);
           setLoading(false);
           return;
         }
@@ -118,7 +140,7 @@ export function useClosePositionDialog({
           totalAmount: formatDecimal(totalAmount), 
           availableBalance: formatDecimal(availableBalance),
           balanceCheck: hasSufficientBalance,
-          tolerance: "1e-6"
+          tolerance: "1e-6 (enhanced)"
         });
         setOperationDetails(`Quitando empréstimo de ${formatDecimal(totalAmount)} ${symbol}...`);
         
@@ -158,7 +180,9 @@ export function useClosePositionDialog({
     onOpenChange(false);
   };
 
-  const canProceed = (type === "lending" && hasEnoughLiquidity) || (type === "borrowing" && hasSufficientBalance);
+  // Enhanced validation for proceed capability
+  const canProceed = (type === "lending" && hasEnoughLiquidity) || 
+                    (type === "borrowing" && (hasSufficientBalance || Math.abs(totalAmount - availableBalance) <= 1e-6));
 
   return {
     loading,

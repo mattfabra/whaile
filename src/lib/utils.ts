@@ -15,19 +15,39 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-// Decimal precision utilities for financial calculations
+// Enhanced decimal precision utilities for financial calculations
 export function isEqualWithTolerance(a: number, b: number, tolerance: number = 1e-6): boolean {
   return Math.abs(a - b) <= tolerance;
 }
 
 export function hasEnoughBalance(availableBalance: number, requiredAmount: number, tolerance: number = 1e-6): boolean {
-  return availableBalance >= requiredAmount - tolerance;
+  const hasBalance = availableBalance >= requiredAmount - tolerance;
+  console.log("💰 [BALANCE CHECK] Enhanced validation:", {
+    availableBalance: formatDecimal(availableBalance),
+    requiredAmount: formatDecimal(requiredAmount),
+    difference: formatDecimal(availableBalance - requiredAmount),
+    tolerance,
+    hasBalance
+  });
+  return hasBalance;
 }
 
-// Specialized function for lending operations with higher tolerance
+// Enhanced function for lending operations with consistent tolerance and detailed logging
 export function hasEnoughBalanceForLending(availableBalance: number, requiredAmount: number): boolean {
-  const tolerance = 1e-6; // Allow up to 0.000001 difference for lending operations
-  return availableBalance >= requiredAmount - tolerance;
+  const tolerance = 1e-6; // Consistent tolerance for all lending operations
+  const difference = availableBalance - requiredAmount;
+  const hasBalance = difference >= -tolerance; // Allow small negative differences within tolerance
+  
+  console.log("🏦 [LENDING BALANCE] Enhanced validation:", {
+    availableBalance: formatDecimal(availableBalance),
+    requiredAmount: formatDecimal(requiredAmount),
+    difference: formatDecimal(difference),
+    tolerance,
+    hasBalance,
+    withinTolerance: Math.abs(difference) <= tolerance
+  });
+  
+  return hasBalance;
 }
 
 export function formatDecimal(amount: number, decimals: number = 6): string {
