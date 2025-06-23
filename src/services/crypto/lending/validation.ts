@@ -1,6 +1,7 @@
+
 import { Asset, LendingPosition, BorrowingPosition } from "@/types/wallet";
 import { FIXED_LTV_RATIO } from "@/services/crypto/ltvService";
-import { hasEnoughBalance, formatDecimal } from "@/lib/utils";
+import { hasEnoughBalanceForLending, formatDecimal } from "@/lib/utils";
 
 // Validation utilities for lending/borrowing operations
 export const validateLendingOperation = (
@@ -15,10 +16,10 @@ export const validateLendingOperation = (
   }
   
   const userAsset = userAssets.find(a => a.symbol === asset);
-  if (!userAsset || userAsset.amount < amount) {
+  if (!userAsset || !hasEnoughBalanceForLending(userAsset.amount, amount)) {
     return { 
       valid: false, 
-      message: `Saldo insuficiente. Você tem ${userAsset?.amount || 0} ${asset}, mas precisa de ${amount}` 
+      message: `Saldo insuficiente. Você tem ${formatDecimal(userAsset?.amount || 0)} ${asset}, mas precisa de ${formatDecimal(amount)}` 
     };
   }
   
@@ -49,9 +50,9 @@ export const validateBorrowingOperation = (
     return { valid: false, message: "Valor do colateral deve ser maior que zero" };
   }
   
-  // Check if user has enough collateral using decimal tolerance
+  // Check if user has enough collateral using enhanced tolerance for lending
   const userCollateralAsset = userAssets.find(a => a.symbol === collateralAsset);
-  if (!userCollateralAsset || !hasEnoughBalance(userCollateralAsset.amount, collateralAmount)) {
+  if (!userCollateralAsset || !hasEnoughBalanceForLending(userCollateralAsset.amount, collateralAmount)) {
     return {
       valid: false,
       message: `Colateral insuficiente. Você tem ${formatDecimal(userCollateralAsset?.amount || 0)} ${collateralAsset}, mas precisa de ${formatDecimal(collateralAmount)}`
@@ -70,7 +71,7 @@ export const validateBorrowingOperation = (
   const requiredCollateralValue = borrowValueUsd / FIXED_LTV_RATIO;
   const requiredCollateralAmount = requiredCollateralValue / collateralPrice;
   
-  if (!hasEnoughBalance(collateralAmount, requiredCollateralAmount)) {
+  if (!hasEnoughBalanceForLending(collateralAmount, requiredCollateralAmount)) {
     return {
       valid: false,
       message: `Colateral insuficiente. Necessário: ${formatDecimal(requiredCollateralAmount)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%)`,
@@ -96,21 +97,22 @@ export const validateRepaymentOperation = (
   }
   
   const totalDebt = position.amount + position.interest;
-  if (amount > totalDebt + 1e-8) { // Allow small tolerance for floating point errors
+  if (amount > totalDebt + 1e-6) { // Use higher tolerance for debt comparison
     return {
       valid: false,
       message: `Valor de pagamento excede a dívida total de ${formatDecimal(totalDebt)} ${position.asset}`
     };
   }
   
-  // Check if user has enough asset to repay using decimal tolerance
+  // Check if user has enough asset to repay using enhanced tolerance for lending
   const userAsset = userAssets.find(a => a.symbol === position.asset);
-  if (!userAsset || !hasEnoughBalance(userAsset.amount, amount)) {
+  if (!userAsset || !hasEnoughBalanceForLending(userAsset.amount, amount)) {
     console.log("❌ [VALIDATION] Insufficient balance for repayment:", {
       userBalance: formatDecimal(userAsset?.amount || 0),
       requiredAmount: formatDecimal(amount),
       asset: position.asset,
-      hasEnough: hasEnoughBalance(userAsset?.amount || 0, amount)
+      hasEnough: hasEnoughBalanceForLending(userAsset?.amount || 0, amount),
+      difference: formatDecimal((userAsset?.amount || 0) - amount)
     });
     return {
       valid: false,
@@ -136,10 +138,10 @@ export const validateWithdrawalOperation = (
   }
   
   const totalAvailable = position.amount + position.interest;
-  if (amount > totalAvailable) {
+  if (amount > totalAvailable + 1e-6) { // Use higher tolerance for withdrawal comparison
     return {
       valid: false,
-      message: `Valor de resgate excede o disponível de ${totalAvailable.toFixed(6)} ${position.asset}`,
+      message: `Valor de resgate excede o disponível de ${formatDecimal(totalAvailable)} ${position.asset}`,
       position
     };
   }

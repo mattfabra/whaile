@@ -16,11 +16,17 @@ export function formatCurrency(amount: number): string {
 }
 
 // Decimal precision utilities for financial calculations
-export function isEqualWithTolerance(a: number, b: number, tolerance: number = 1e-8): boolean {
+export function isEqualWithTolerance(a: number, b: number, tolerance: number = 1e-6): boolean {
   return Math.abs(a - b) <= tolerance;
 }
 
-export function hasEnoughBalance(availableBalance: number, requiredAmount: number, tolerance: number = 1e-8): boolean {
+export function hasEnoughBalance(availableBalance: number, requiredAmount: number, tolerance: number = 1e-6): boolean {
+  return availableBalance >= requiredAmount - tolerance;
+}
+
+// Specialized function for lending operations with higher tolerance
+export function hasEnoughBalanceForLending(availableBalance: number, requiredAmount: number): boolean {
+  const tolerance = 1e-6; // Allow up to 0.000001 difference for lending operations
   return availableBalance >= requiredAmount - tolerance;
 }
 
