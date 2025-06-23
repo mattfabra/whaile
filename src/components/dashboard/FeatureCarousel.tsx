@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { ChevronRight } from "lucide-react";
@@ -17,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
 import { CryptoTrends } from "@/components/trading/CryptoTrends";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingDialog } from "@/components/lending/LendingDialog";
 
@@ -39,6 +38,7 @@ export interface FeatureCarouselProps {
 
 export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [openDialog, setOpenDialog] = useState(false);
   const [selectedFeature, setSelectedFeature] = useState<FeatureItem | null>(null);
   // Add state for carousel position
@@ -79,6 +79,24 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
       description: "Proteja seus ativos com seguro blockchain e opções de cobertura P2P"
     }
   ];
+  
+  // Check for openTrends parameter and auto-open CryptoTrends modal
+  useEffect(() => {
+    const openTrends = searchParams.get('openTrends');
+    if (openTrends === 'true') {
+      // Find CryptoTrends feature (index 1)
+      const cryptoTrendsFeature = features.find(f => f.id === "trendscrypto");
+      if (cryptoTrendsFeature) {
+        setSelectedFeature(cryptoTrendsFeature);
+        setActiveFeatureIndex(1); // Set carousel to CryptoTrends position
+        setOpenDialog(true);
+        
+        // Clean up the URL parameter
+        searchParams.delete('openTrends');
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+  }, [searchParams, setSearchParams, features]);
   
   // Save position to sessionStorage whenever it changes
   useEffect(() => {

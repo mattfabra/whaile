@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -132,9 +133,9 @@ export const useCryptoPurchase = () => {
     e.preventDefault();
     e.stopPropagation();
     
-    // If purchase came from CryptoTrends, navigate to home page instead of going back
+    // If purchase came from CryptoTrends, navigate to home with parameter to reopen modal
     if (fromTrends) {
-      navigate("/");
+      navigate("/?openTrends=true");
     } else {
       navigate(-1);
     }
