@@ -19,9 +19,8 @@ export const formatCryptoAmount = (amount: number, symbol: string): string => {
       maximumFractionDigits: 2
     });
   } else {
-    return amount.toLocaleString('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 8
-    });
+    // Use the new smart formatting for crypto amounts
+    import { formatCryptoBalanceSimple } from '@/utils/cryptoFormatters';
+    return formatCryptoBalanceSimple(amount, 8);
   }
 };

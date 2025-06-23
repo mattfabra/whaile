@@ -1,10 +1,11 @@
 
 import React from "react";
 import { Asset } from "@/types/wallet";
-import { formatBrazilianCurrency, formatCryptoAmount } from "../utils/formatters";
+import { formatBrazilianCurrency } from "../utils/formatters";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useInsurancePortfolio } from "@/hooks/useInsurancePortfolio";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
+import { CryptoBalanceDisplay } from "@/components/common/CryptoBalanceDisplay";
 import { Shield } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -63,7 +64,12 @@ export const AssetListItem = ({
             )}
           </div>
           <span className="text-sm text-muted-foreground">
-            {formatCryptoAmount(asset.amount, asset.symbol)} {asset.symbol}
+            <CryptoBalanceDisplay 
+              value={asset.amount} 
+              symbol={asset.symbol}
+              maxDecimals={8}
+              className="text-sm text-muted-foreground"
+            />
           </span>
         </div>
       </div>

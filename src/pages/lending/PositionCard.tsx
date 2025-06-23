@@ -1,5 +1,6 @@
 
 import { Card, CardContent } from "@/components/ui/card";
+import { CryptoBalanceDisplay } from "@/components/common/CryptoBalanceDisplay";
 
 interface LendingPosition {
   id: string;
@@ -46,11 +47,25 @@ export function PositionCard({ position, type }: PositionCardProps) {
         <div className="space-y-1 mt-4">
           <div className="flex justify-between">
             <span className="text-sm">{isLending ? "Valor" : "Valor tomado"}</span>
-            <span className="font-medium">{position.amount.toLocaleString()} {position.asset}</span>
+            <span className="font-medium">
+              <CryptoBalanceDisplay 
+                value={position.amount} 
+                symbol={position.asset}
+                maxDecimals={6}
+                className="font-medium"
+              />
+            </span>
           </div>
           <div className="flex justify-between">
             <span className="text-sm">Juros acumulados</span>
-            <span className="font-medium">{position.interest.toLocaleString()} {position.asset}</span>
+            <span className="font-medium">
+              <CryptoBalanceDisplay 
+                value={position.interest} 
+                symbol={position.asset}
+                maxDecimals={6}
+                className="font-medium"
+              />
+            </span>
           </div>
           {isLending ? (
             <div className="flex justify-between">
@@ -61,7 +76,12 @@ export function PositionCard({ position, type }: PositionCardProps) {
             <div className="flex justify-between">
               <span className="text-sm">Colateral</span>
               <span className="font-medium">
-                {borrowingPosition.collateral.amount.toLocaleString()} {borrowingPosition.collateral.asset}
+                <CryptoBalanceDisplay 
+                  value={borrowingPosition.collateral.amount} 
+                  symbol={borrowingPosition.collateral.asset}
+                  maxDecimals={6}
+                  className="font-medium"
+                />
               </span>
             </div>
           )}

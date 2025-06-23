@@ -33,3 +33,6 @@ export function hasEnoughBalanceForLending(availableBalance: number, requiredAmo
 export function formatDecimal(amount: number, decimals: number = 6): string {
   return amount.toFixed(decimals);
 }
+
+// Re-export the new crypto balance formatting for convenience
+export { formatCryptoBalance, formatCryptoBalanceSimple } from "@/utils/cryptoFormatters";
