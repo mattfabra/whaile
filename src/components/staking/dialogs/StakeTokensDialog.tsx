@@ -43,18 +43,26 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
   // Get dynamic APY based on selected asset, amount, and lock period
   useEffect(() => {
     if (selectedAsset && open) {
-      const numAmount = parseFloat(amount) || calculatedAmount;
+      const numAmount = parseFloat(amount) || calculatedAmount || 0;
       const apy = getDynamicApy(selectedAsset, numAmount, lockPeriod);
       setDynamicApy(apy);
     }
   }, [selectedAsset, amount, calculatedAmount, lockPeriod, open]);
   
-  // Update amount when percentage changes
+  // Update amount when percentage changes and initialize with calculated amount
   useEffect(() => {
     if (maxAmount > 0) {
+      const newAmount = calculatedAmount.toString();
+      setAmount(newAmount);
+    }
+  }, [percentage, maxAmount, calculatedAmount]);
+  
+  // Initialize amount when dialog opens
+  useEffect(() => {
+    if (open && maxAmount > 0 && !amount) {
       setAmount(calculatedAmount.toString());
     }
-  }, [percentage, maxAmount]);
+  }, [open, maxAmount, calculatedAmount, amount]);
   
   const handleStake = async () => {
     if (!selectedAsset || !amount) return;
@@ -70,9 +78,10 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
     }
   };
   
-  // Calculate projected earnings
+  // Calculate projected earnings - use calculatedAmount as fallback
+  const effectiveAmount = parseFloat(amount) || calculatedAmount || 0;
   const projectedEarnings = calculateProjectedEarnings(
-    parseFloat(amount) || 0,
+    effectiveAmount,
     dynamicApy,
     lockPeriod
   );
@@ -83,7 +92,6 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
     return priceData?.price || 0;
   };
   
-  // Calculate USD value
   const calculateUsdValue = (tokenAmount: number) => {
     return tokenAmount * getTokenPrice();
   };
@@ -116,9 +124,9 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
               </Button>
             </div>
             
-            {parseFloat(amount) > 0 && (
+            {effectiveAmount > 0 && (
               <div className="text-xs text-muted-foreground mt-1">
-                ≈ ${formatStakingNumber(calculateUsdValue(parseFloat(amount) || 0))} USD
+                ≈ ${formatStakingNumber(calculateUsdValue(effectiveAmount))} USD
               </div>
             )}
             
@@ -211,12 +219,12 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
           <Button
             onClick={handleStake}
             className="w-full"
-            disabled={isSubmitting || parseFloat(amount) <= 0 || !selectedAsset || parseFloat(amount) > maxAmount}
+            disabled={isSubmitting || effectiveAmount <= 0 || !selectedAsset || effectiveAmount > maxAmount}
           >
             {isSubmitting ? "Processando..." : `Stake ${selectedAsset}`}
           </Button>
           
-          {parseFloat(amount) > maxAmount && (
+          {effectiveAmount > maxAmount && (
             <div className="text-center text-destructive text-sm">
               Saldo de {selectedAsset} insuficiente
             </div>
