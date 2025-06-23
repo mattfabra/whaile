@@ -1,3 +1,4 @@
+
 import { useState, useCallback } from "react";
 import { Asset, Transaction } from "@/types/wallet";
 import { cleanupAssets, isValidAsset } from "@/services/wallet/assetCleaner";
@@ -74,15 +75,35 @@ export const useUtilityOperations = (initialAssets: Asset[], initialBalance: num
   }, []);
 
   /**
-   * NOVO: Limpa cache de preços antigos
+   * ENHANCED: Limpa cache de preços e força atualização do gráfico
    */
   const clearChartCache = useCallback(() => {
     try {
+      // Clear price cache
       priceCache.clear();
       console.log("🗑️ Price cache cleared");
-      errorManager.report('SYSTEM', 'LOW', 'Price cache cleared successfully');
+      
+      // Clear localStorage chart cache
+      localStorage.removeItem('portfolio_chart_data');
+      localStorage.removeItem('portfolio_chart_timestamp');
+      localStorage.removeItem('portfolio_transaction_digest');
+      console.log("🗑️ Portfolio chart cache cleared from localStorage");
+      
+      // Force portfolio chart data regeneration
+      const portfolioRefreshEvent = new CustomEvent('portfolio-updated', {
+        detail: {
+          source: 'chart-cache-cleared',
+          timestamp: new Date(),
+          forceRefresh: true
+        }
+      });
+      window.dispatchEvent(portfolioRefreshEvent);
+      console.log("📊 Portfolio refresh event dispatched");
+      
+      errorManager.report('SYSTEM', 'LOW', 'Chart cache cleared and portfolio refresh triggered');
     } catch (error) {
-      errorManager.report('SYSTEM', 'MEDIUM', 'Failed to clear price cache');
+      console.error("❌ Error clearing chart cache:", error);
+      errorManager.report('SYSTEM', 'MEDIUM', 'Failed to clear chart cache');
     }
   }, []);
 

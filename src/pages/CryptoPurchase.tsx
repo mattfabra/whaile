@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -93,12 +94,35 @@ const CryptoPurchase = () => {
     
     // Simulate processing
     setTimeout(() => {
-      // Add the purchased asset to the wallet
-      const crypto = calculateCrypto();
-      buyAsset(safeSymbol, safeSymbol, Number(crypto), Number(amount));
+      // FIXED: Calculate crypto amount and unit price correctly
+      const cryptoAmount = Number(calculateCrypto());
+      const totalUsdAmount = Number(amount);
+      const unitPrice = rate; // Use the exchange rate as unit price
       
-      setShowSuccess(true);
-      setAmount("");
+      console.log(`🛒 [PURCHASE] Attempting to buy:`, {
+        symbol: safeSymbol,
+        cryptoAmount,
+        totalUsdAmount,
+        unitPrice,
+        calculation: `${totalUsdAmount} USD ÷ ${unitPrice} USD/token = ${cryptoAmount} tokens`
+      });
+      
+      // FIXED: Pass correct parameters - (symbol, name, crypto_amount, unit_price)
+      const success = buyAsset(safeSymbol, safeSymbol, cryptoAmount, unitPrice);
+      
+      if (success) {
+        setShowSuccess(true);
+        setAmount("");
+        
+        console.log(`✅ [PURCHASE] Buy operation completed successfully`);
+      } else {
+        console.error(`❌ [PURCHASE] Buy operation failed`);
+        toast({
+          title: "Erro na compra",
+          description: "Não foi possível completar a compra. Verifique seu saldo.",
+          variant: "destructive",
+        });
+      }
     }, 1500);
   };
   
