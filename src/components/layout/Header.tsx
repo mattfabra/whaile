@@ -1,6 +1,6 @@
 
 import { Button } from "@/components/ui/button";
-import { Earth, GraduationCap, Users, Wallet } from "lucide-react";
+import { GraduationCap, Users, Wallet } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useEffect } from "react";
@@ -63,15 +63,6 @@ export const Header = () => {
           >
             <Users className="h-4 w-4" />
             <span className="text-xs">Community</span>
-          </Button>
-          <Button 
-            onClick={() => navigate('/eco')}
-            variant="outline"
-            className={`gap-1 px-3 py-1 ${location.pathname === '/eco' ? 'bg-accent text-accent-foreground' : ''}`}
-            size="sm"
-          >
-            <Earth className="h-4 w-4" />
-            <span className="text-xs">Eco</span>
           </Button>
           <Button 
             onClick={() => navigate('/deposit')}
