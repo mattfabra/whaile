@@ -14,7 +14,7 @@ interface SuccessDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   safeSymbol: string;
-  calculateCrypto: () => string;
+  purchasedAmount: string;
   onComplete: (e: React.MouseEvent) => void;
 }
 
@@ -22,7 +22,7 @@ export const SuccessDialog: React.FC<SuccessDialogProps> = ({
   open,
   onOpenChange,
   safeSymbol,
-  calculateCrypto,
+  purchasedAmount,
   onComplete
 }) => {
   return (
@@ -51,7 +51,7 @@ export const SuccessDialog: React.FC<SuccessDialogProps> = ({
           </div>
           <h3 className="font-medium text-xl mb-2">Parabéns!</h3>
           <p className="text-muted-foreground mb-4">
-            Você acabou de adquirir {calculateCrypto()} {safeSymbol}
+            Você acabou de adquirir {purchasedAmount} {safeSymbol}
           </p>
           <div className="bg-muted p-3 rounded-md inline-block">
             <div className="flex justify-between gap-8">

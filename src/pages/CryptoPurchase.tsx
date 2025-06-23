@@ -30,6 +30,7 @@ const CryptoPurchase = () => {
     fromTrends,
     pricesLoading,
     rate,
+    purchasedAmount,
     calculateCrypto,
     handleBuy,
     confirmPurchase,
@@ -143,7 +144,7 @@ const CryptoPurchase = () => {
         open={showSuccess}
         onOpenChange={setShowSuccess}
         safeSymbol={safeSymbol}
-        calculateCrypto={calculateCrypto}
+        purchasedAmount={purchasedAmount}
         onComplete={completeTransaction}
       />
     </div>

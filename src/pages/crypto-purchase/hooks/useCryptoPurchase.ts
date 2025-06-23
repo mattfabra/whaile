@@ -31,6 +31,7 @@ export const useCryptoPurchase = () => {
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("card");
+  const [purchasedAmount, setPurchasedAmount] = useState("");
   
   const fromTrends = searchParams.get('from') === 'trends';
   const safeSymbol = symbol ? symbol.toUpperCase() : "BTC";
@@ -88,28 +89,35 @@ export const useCryptoPurchase = () => {
     
     setShowConfirmation(false);
     
-    // Simulate processing
+    // Store the purchased amount BEFORE clearing the form
+    const cryptoAmount = calculateCrypto();
+    setPurchasedAmount(cryptoAmount);
+    
+    console.log(`🛒 [PURCHASE] Storing purchased amount: ${cryptoAmount} ${safeSymbol}`);
+    
+    // Simulate processing with reduced delay
     setTimeout(() => {
       const currentPrice = getCurrentPrice();
-      const cryptoAmount = Number(calculateCrypto());
+      const cryptoAmountNumber = Number(cryptoAmount);
       const totalUsdAmount = Number(amount);
       
       console.log(`🛒 [PURCHASE] Attempting to buy with dynamic pricing:`, {
         symbol: safeSymbol,
-        cryptoAmount,
+        cryptoAmount: cryptoAmountNumber,
         totalUsdAmount,
         currentPrice,
         priceSource: getPriceBySymbol(safeSymbol) ? 'dynamic' : 'fallback',
-        calculation: `${totalUsdAmount} USD ÷ ${currentPrice} USD/token = ${cryptoAmount} tokens`
+        calculation: `${totalUsdAmount} USD ÷ ${currentPrice} USD/token = ${cryptoAmountNumber} tokens`
       });
       
       try {
-        buyAsset(safeSymbol, safeSymbol, cryptoAmount, currentPrice);
+        buyAsset(safeSymbol, safeSymbol, cryptoAmountNumber, currentPrice);
         
         setShowSuccess(true);
-        setAmount("");
+        setAmount(""); // Clear form AFTER storing purchased amount
         
         console.log(`✅ [PURCHASE] Buy operation completed successfully with price $${currentPrice}`);
+        console.log(`✅ [PURCHASE] Purchased amount stored: ${cryptoAmount} ${safeSymbol}`);
       } catch (error) {
         console.error(`❌ [PURCHASE] Buy operation failed:`, error);
         toast({
@@ -118,7 +126,7 @@ export const useCryptoPurchase = () => {
           variant: "destructive",
         });
       }
-    }, 1500);
+    }, 500); // Reduced from 1500ms to 500ms
   };
   
   const handleBack = (e: React.MouseEvent) => {
@@ -136,7 +144,7 @@ export const useCryptoPurchase = () => {
     
     toast({
       title: "Compra concluída",
-      description: `Você comprou ${calculateCrypto()} ${safeSymbol} com sucesso!`,
+      description: `Você comprou ${purchasedAmount} ${safeSymbol} com sucesso!`,
     });
   };
   
@@ -159,6 +167,7 @@ export const useCryptoPurchase = () => {
     fromTrends,
     pricesLoading,
     rate,
+    purchasedAmount,
     calculateCrypto,
     handleBuy,
     confirmPurchase,
