@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -132,7 +131,13 @@ export const useCryptoPurchase = () => {
   const handleBack = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    navigate(-1);
+    
+    // If purchase came from CryptoTrends, navigate to home page instead of going back
+    if (fromTrends) {
+      navigate("/");
+    } else {
+      navigate(-1);
+    }
   };
   
   const completeTransaction = (e: React.MouseEvent) => {
