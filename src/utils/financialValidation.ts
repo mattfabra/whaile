@@ -1,8 +1,8 @@
 
 import { formatDecimal } from "@/lib/utils";
 
-// Centralized tolerance for all financial operations
-export const FINANCIAL_TOLERANCE = 1e-6;
+// Increased tolerance for financial operations to handle micro-differences better
+export const FINANCIAL_TOLERANCE = 1e-5; // Increased from 1e-6 to 1e-5
 
 /**
  * Centralized function for all financial balance validations
@@ -38,7 +38,10 @@ export function validateFinancialBalance(
     ...details,
     isValid,
     withinTolerance,
-    context
+    context,
+    rawAvailable: availableBalance,
+    rawRequired: requiredAmount,
+    rawDifference: difference
   });
 
   return {
@@ -70,4 +73,48 @@ export function generateBalanceErrorMessage(
   }
   
   return baseMessage;
+}
+
+/**
+ * Special validation for repayment operations that handles micro-precision issues
+ */
+export function validateRepaymentBalance(
+  availableBalance: number,
+  totalDebt: number,
+  asset: string,
+  context: string = "repayment_validation"
+): {
+  isValid: boolean;
+  adjustedAmount: number;
+  withinTolerance: boolean;
+  message?: string;
+} {
+  const validation = validateFinancialBalance(availableBalance, totalDebt, context);
+  
+  console.log(`🔍 [REPAYMENT VALIDATION] ${context}:`, {
+    asset,
+    availableBalance: formatDecimal(availableBalance),
+    totalDebt: formatDecimal(totalDebt),
+    difference: formatDecimal(validation.difference),
+    withinTolerance: validation.withinTolerance,
+    isValid: validation.isValid
+  });
+
+  // If within tolerance but appears insufficient, allow the payment
+  if (validation.withinTolerance && !validation.isValid) {
+    console.log(`✅ [REPAYMENT VALIDATION] Allowing payment within tolerance for ${asset}`);
+    return {
+      isValid: true,
+      adjustedAmount: Math.min(totalDebt, availableBalance),
+      withinTolerance: true,
+      message: `Pagamento autorizado com diferença mínima de ${formatDecimal(Math.abs(validation.difference))} ${asset}`
+    };
+  }
+
+  return {
+    isValid: validation.isValid,
+    adjustedAmount: totalDebt,
+    withinTolerance: validation.withinTolerance,
+    message: validation.isValid ? undefined : generateBalanceErrorMessage(asset, validation, true)
+  };
 }

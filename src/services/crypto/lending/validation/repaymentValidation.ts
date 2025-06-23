@@ -1,14 +1,14 @@
 
 import { Asset, BorrowingPosition } from "@/types/wallet";
 import { formatDecimal } from "@/lib/utils";
-import { validateFinancialBalance, generateBalanceErrorMessage } from "@/utils/financialValidation";
+import { validateRepaymentBalance, generateBalanceErrorMessage } from "@/utils/financialValidation";
 
 export const validateRepaymentOperation = (
   positionId: string,
   amount: number,
   borrowingPositions: BorrowingPosition[],
   userAssets: Asset[]
-): { valid: boolean; message?: string; position?: BorrowingPosition } => {
+): { valid: boolean; message?: string; position?: BorrowingPosition; adjustedAmount?: number } => {
   console.log("🔍 [REPAYMENT VALIDATION] Starting enhanced validation:", { 
     positionId, 
     amount: formatDecimal(amount),
@@ -29,9 +29,8 @@ export const validateRepaymentOperation = (
     paymentAmount: formatDecimal(amount)
   });
   
-  // Enhanced debt validation using centralized system
-  const debtValidation = validateFinancialBalance(totalDebt, amount, "debt_validation");
-  if (!debtValidation.isValid && !debtValidation.withinTolerance) {
+  // Check if payment exceeds total debt (with tolerance)
+  if (amount > totalDebt + 1e-5) { // Using same tolerance as financial validation
     console.error("❌ [REPAYMENT VALIDATION] Payment exceeds debt:", {
       amount: formatDecimal(amount),
       totalDebt: formatDecimal(totalDebt),
@@ -43,35 +42,43 @@ export const validateRepaymentOperation = (
     };
   }
   
-  // Enhanced balance validation using centralized system
+  // Enhanced balance validation using specialized repayment validation
   const userAsset = userAssets.find(a => a.symbol.toUpperCase() === position.asset.toUpperCase());
   const availableBalance = userAsset?.amount || 0;
   
-  const balanceValidation = validateFinancialBalance(availableBalance, amount, "repayment_balance");
+  const repaymentValidation = validateRepaymentBalance(
+    availableBalance, 
+    amount, 
+    position.asset, 
+    "repayment_operation"
+  );
   
-  if (!balanceValidation.isValid) {
+  if (!repaymentValidation.isValid) {
     console.error("❌ [REPAYMENT VALIDATION] Insufficient balance:", {
       asset: position.asset,
       available: formatDecimal(availableBalance),
       required: formatDecimal(amount),
       shortfall: formatDecimal(amount - availableBalance),
-      withinTolerance: balanceValidation.withinTolerance
+      withinTolerance: repaymentValidation.withinTolerance,
+      adjustedAmount: formatDecimal(repaymentValidation.adjustedAmount)
     });
-    
-    // Generate enhanced error message with exact values when needed
-    const errorMessage = generateBalanceErrorMessage(position.asset, balanceValidation, true);
     
     return {
       valid: false,
-      message: errorMessage,
+      message: repaymentValidation.message || `Saldo insuficiente de ${position.asset}`,
       position
     };
   }
   
-  if (balanceValidation.withinTolerance && !balanceValidation.isValid) {
-    console.log("✅ [REPAYMENT VALIDATION] Within tolerance, allowing payment");
+  if (repaymentValidation.withinTolerance && repaymentValidation.message) {
+    console.log("✅ [REPAYMENT VALIDATION] Payment accepted with tolerance adjustment");
   }
   
   console.log("✅ [REPAYMENT VALIDATION] Validation passed successfully");
-  return { valid: true, position };
+  return { 
+    valid: true, 
+    position,
+    adjustedAmount: repaymentValidation.adjustedAmount,
+    message: repaymentValidation.message
+  };
 };

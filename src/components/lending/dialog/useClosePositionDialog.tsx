@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { getTokenLiquidity } from "@/services/crypto/lending";
 import { formatDecimal } from "@/lib/utils";
-import { validateFinancialBalance, generateBalanceErrorMessage } from "@/utils/financialValidation";
+import { validateRepaymentBalance, generateBalanceErrorMessage } from "@/utils/financialValidation";
 
 interface UseClosePositionDialogProps {
   positionId: string;
@@ -82,22 +82,23 @@ export function useClosePositionDialog({
   
   const availableBalance = getAvailableBalance();
   
-  // Use centralized validation system
-  const balanceValidation = type === "borrowing" 
-    ? validateFinancialBalance(availableBalance, totalAmount, "close_position_balance")
-    : { isValid: true, withinTolerance: true, difference: 0, details: { available: "", required: "", difference: "", tolerance: 0 } };
+  // Enhanced repayment validation with micro-precision handling
+  const repaymentValidation = type === "borrowing" 
+    ? validateRepaymentBalance(availableBalance, totalAmount, symbol, "close_position_repayment")
+    : { isValid: true, withinTolerance: true, adjustedAmount: totalAmount, message: undefined };
   
-  const hasSufficientBalance = type === "borrowing" ? balanceValidation.isValid : true;
+  const hasSufficientBalance = type === "borrowing" ? repaymentValidation.isValid : true;
   
-  console.log("🔍 [CLOSE DIALOG] Enhanced centralized balance validation:", {
+  console.log("🔍 [CLOSE DIALOG] Enhanced repayment validation:", {
     type,
     symbol,
     positionId: position?.id,
     totalAmount: formatDecimal(totalAmount),
     availableBalance: formatDecimal(availableBalance),
     hasSufficientBalance,
-    withinTolerance: balanceValidation.withinTolerance,
-    validationDetails: balanceValidation.details
+    withinTolerance: repaymentValidation.withinTolerance,
+    adjustedAmount: formatDecimal(repaymentValidation.adjustedAmount),
+    validationMessage: repaymentValidation.message
   });
   
   const handleClose = async () => {
@@ -125,32 +126,38 @@ export function useClosePositionDialog({
           setOperationDetails(`${formatDecimal(totalAmount)} ${symbol} creditados na sua carteira`);
         }
       } else if (type === "borrowing") {
-        // Enhanced validation with centralized system
-        if (!balanceValidation.isValid) {
-          console.warn("⚠️ [CLOSE DIALOG] Insufficient user balance for repayment:", {
+        // Enhanced validation with repayment-specific logic
+        if (!repaymentValidation.isValid) {
+          console.warn("⚠️ [CLOSE DIALOG] Insufficient balance for repayment:", {
             availableBalance: formatDecimal(availableBalance),
             totalAmount: formatDecimal(totalAmount),
-            withinTolerance: balanceValidation.withinTolerance,
-            validationDetails: balanceValidation.details
+            withinTolerance: repaymentValidation.withinTolerance,
+            message: repaymentValidation.message
           });
           
-          // Generate enhanced error message
-          const errorMessage = generateBalanceErrorMessage(symbol, balanceValidation, true);
-          setError(errorMessage);
+          setError(repaymentValidation.message || `Saldo insuficiente para pagar ${formatDecimal(totalAmount)} ${symbol}`);
           setLoading(false);
           return;
         }
         
+        // Use adjusted amount for micro-precision cases
+        const paymentAmount = repaymentValidation.adjustedAmount;
+        
         console.log("💳 [CLOSE DIALOG] Processing borrowing repayment:", { 
           positionId, 
-          totalAmount: formatDecimal(totalAmount), 
+          originalAmount: formatDecimal(totalAmount),
+          adjustedAmount: formatDecimal(paymentAmount),
           availableBalance: formatDecimal(availableBalance),
-          balanceCheck: hasSufficientBalance,
-          withinTolerance: balanceValidation.withinTolerance
+          withinTolerance: repaymentValidation.withinTolerance
         });
-        setOperationDetails(`Quitando empréstimo de ${formatDecimal(totalAmount)} ${symbol}...`);
         
-        success = await repayBorrowing(positionId, totalAmount);
+        if (repaymentValidation.withinTolerance && repaymentValidation.message) {
+          setOperationDetails(repaymentValidation.message);
+        } else {
+          setOperationDetails(`Quitando empréstimo de ${formatDecimal(paymentAmount)} ${symbol}...`);
+        }
+        
+        success = await repayBorrowing(positionId, paymentAmount);
         
         if (success && position?.collateral) {
           console.log("✅ [CLOSE DIALOG] Borrowing repayment successful");
@@ -186,9 +193,9 @@ export function useClosePositionDialog({
     onOpenChange(false);
   };
 
-  // Enhanced validation for proceed capability using centralized system
+  // Enhanced validation for proceed capability using repayment-specific validation
   const canProceed = (type === "lending" && hasEnoughLiquidity) || 
-                    (type === "borrowing" && (balanceValidation.isValid || balanceValidation.withinTolerance));
+                    (type === "borrowing" && repaymentValidation.isValid);
 
   return {
     loading,
