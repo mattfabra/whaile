@@ -7,7 +7,11 @@ import { Info, Target, Lock } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
-import { formatDecimal } from "@/lib/utils";
+
+// Helper function to format values with exactly 2 decimal places
+const formatValue = (amount: number): string => {
+  return amount.toFixed(2);
+};
 
 export const BalanceBreakdown: React.FC = () => {
   const { assets, stakingPositions } = useWallet();
@@ -76,12 +80,12 @@ export const BalanceBreakdown: React.FC = () => {
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
               <span>Distribuição de Saldo</span>
-              <span>Total: ${formatDecimal(totalValue, 2)}</span>
+              <span>Total: ${formatValue(totalValue)}</span>
             </div>
             <Progress value={availablePercentage} className="h-3" />
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Disponível: {formatDecimal(availablePercentage, 1)}%</span>
-              <span>Bloqueado: {formatDecimal(blockedPercentage, 1)}%</span>
+              <span>Disponível: {formatValue(availablePercentage)}%</span>
+              <span>Bloqueado: {formatValue(blockedPercentage)}%</span>
             </div>
           </div>
 
@@ -90,7 +94,7 @@ export const BalanceBreakdown: React.FC = () => {
             {/* Available Balance */}
             <div className="p-3 bg-green-500/10 rounded-md">
               <div className="text-sm font-medium text-green-400">💰 Disponível</div>
-              <div className="text-lg font-bold">${formatDecimal(availableValue, 2)}</div>
+              <div className="text-lg font-bold">${formatValue(availableValue)}</div>
               <div className="text-xs text-muted-foreground">Livre para operações</div>
             </div>
             
@@ -101,7 +105,7 @@ export const BalanceBreakdown: React.FC = () => {
                   <Target className="h-4 w-4 text-blue-400" />
                   <div className="text-sm font-medium text-blue-400">Você tem ativos em Staking</div>
                 </div>
-                <div className="text-lg font-bold">${formatDecimal(stakingValue, 2)}</div>
+                <div className="text-lg font-bold">${formatValue(stakingValue)}</div>
                 <div className="text-xs text-muted-foreground">
                   {stakingPositions.length} posição{stakingPositions.length !== 1 ? 'ões' : ''} ativa{stakingPositions.length !== 1 ? 's' : ''}
                 </div>
@@ -115,53 +119,11 @@ export const BalanceBreakdown: React.FC = () => {
                   <Lock className="h-4 w-4 text-orange-400" />
                   <div className="text-sm font-medium text-orange-400">Você tem ativos como Colateral de Empréstimos</div>
                 </div>
-                <div className="text-lg font-bold">${formatDecimal(collateralValue, 2)}</div>
+                <div className="text-lg font-bold">${formatValue(collateralValue)}</div>
                 <div className="text-xs text-muted-foreground">Garantia de empréstimos ativos</div>
               </div>
             )}
           </div>
-
-          {/* Asset-by-asset breakdown if there are locked assets */}
-          {totalBlockedValue > 0 && (
-            <div className="pt-2 border-t">
-              <div className="text-sm font-medium mb-2">Detalhes por Ativo:</div>
-              <div className="space-y-1">
-                {assets.map(asset => {
-                  const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
-                  const availableAmount = Math.max(0, asset.amount - lockedAmount);
-                  
-                  if (asset.amount === 0) return null;
-                  
-                  return (
-                    <div key={asset.symbol} className="flex justify-between text-xs">
-                      <span>{asset.symbol}:</span>
-                      <span>
-                        Disponível: {formatDecimal(availableAmount)} | 
-                        Bloqueado: {formatDecimal(lockedAmount)} | 
-                        Total: {formatDecimal(asset.amount)}
-                      </span>
-                    </div>
-                  );
-                })}
-                
-                {/* Show staking positions in asset breakdown */}
-                {stakingPositions && stakingPositions.length > 0 && (
-                  <>
-                    <div className="text-xs font-medium text-blue-400 mt-2">Em Staking:</div>
-                    {stakingPositions.map(position => (
-                      <div key={position.id} className="flex justify-between text-xs">
-                        <span>{position.asset}:</span>
-                        <span>
-                          Quantidade: {formatDecimal(position.amount)} | 
-                          APY: {formatDecimal(position.apy)}%
-                        </span>
-                      </div>
-                    ))}
-                  </>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </CardContent>
     </Card>
