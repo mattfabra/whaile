@@ -5,7 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { Lock } from "lucide-react";
 import { collateralManagementService, LockedCollateral } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { formatDecimal } from "@/lib/utils";
+
+// Helper function to format values with exactly 2 decimal places
+const formatValue = (amount: number): string => {
+  return amount.toFixed(2);
+};
 
 export const LockedCollateralSection: React.FC = () => {
   const { prices } = useCryptoPrices();
@@ -26,7 +30,7 @@ export const LockedCollateralSection: React.FC = () => {
             Colateral Bloqueado
           </CardTitle>
           <Badge className="bg-orange-500/20 text-orange-400 hover:bg-orange-500/30">
-            ${formatDecimal(totalLockedValue, 2)}
+            ${formatValue(totalLockedValue)}
           </Badge>
         </div>
       </CardHeader>
@@ -51,30 +55,17 @@ interface LockedCollateralItemProps {
 }
 
 const LockedCollateralItem: React.FC<LockedCollateralItemProps> = ({ collateral }) => {
-  const { prices } = useCryptoPrices();
-  
-  const collateralPrice = prices.find(p => p.symbol.toUpperCase() === collateral.asset.toUpperCase())?.price || 0;
-  const collateralValue = collateral.amount * collateralPrice;
-
   return (
     <div className="flex items-center justify-between p-2 bg-muted/50 rounded-md">
       <div className="flex items-center space-x-3">
         <div className="w-2 h-2 bg-orange-500 rounded-full" />
         <div>
           <div className="font-medium text-sm">
-            {formatDecimal(collateral.amount)} {collateral.asset}
+            {formatValue(collateral.amount)} {collateral.asset}
           </div>
           <div className="text-xs text-muted-foreground">
-            Empréstimo: {formatDecimal(collateral.borrowedAmount)} {collateral.borrowedAsset}
+            Empréstimo: {formatValue(collateral.borrowedAmount)} {collateral.borrowedAsset}
           </div>
-        </div>
-      </div>
-      <div className="text-right">
-        <div className="text-sm font-medium">
-          ${formatDecimal(collateralValue, 2)}
-        </div>
-        <div className="text-xs text-muted-foreground">
-          Bloqueado
         </div>
       </div>
     </div>
