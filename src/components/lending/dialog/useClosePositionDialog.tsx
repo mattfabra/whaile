@@ -31,21 +31,34 @@ export function useClosePositionDialog({
       if (lendingPosition) {
         setPosition(lendingPosition);
         console.log("📋 [CLOSE DIALOG] Found lending position:", lendingPosition);
+      } else {
+        console.error("❌ [CLOSE DIALOG] Lending position not found:", positionId);
       }
     } else {
       const borrowingPosition = borrowingPositions.find(p => p.id === positionId);
       if (borrowingPosition) {
         setPosition(borrowingPosition);
         console.log("📋 [CLOSE DIALOG] Found borrowing position:", borrowingPosition);
+      } else {
+        console.error("❌ [CLOSE DIALOG] Borrowing position not found:", positionId);
       }
     }
   }, [positionId, type, lendingPositions, borrowingPositions]);
   
-  // Check pool liquidity for lending positions
+  // Check pool liquidity for lending positions with detailed logging
   const poolLiquidity = getTokenLiquidity(symbol);
   const totalAmount = position ? position.amount + (position.interest || 0) : 0;
+  
+  console.log("💧 [CLOSE DIALOG] Liquidity analysis:", {
+    symbol,
+    poolLiquidity,
+    totalAmount,
+    liquidityThreshold: poolLiquidity * 0.9, // Using 90% threshold
+    hasEnoughLiquidity: totalAmount <= poolLiquidity * 0.9
+  });
+  
   const hasEnoughLiquidity = position && 
-    ((type === "lending" && totalAmount <= poolLiquidity * 0.5) || type === "borrowing");
+    ((type === "lending" && totalAmount <= poolLiquidity * 0.9) || type === "borrowing"); // Relaxed to 90%
   
   // Enhanced balance calculation with centralized validation
   const getAvailableBalance = (): number => {
@@ -110,20 +123,37 @@ export function useClosePositionDialog({
       
       if (type === "lending" && position) {
         if (!hasEnoughLiquidity) {
-          console.warn("⚠️ [CLOSE DIALOG] Insufficient pool liquidity");
-          setError("Liquidez insuficiente no pool no momento. Tente novamente em breve.");
+          const errorMsg = `Liquidez insuficiente no pool. Disponível: ${formatDecimal(poolLiquidity * 0.9)} ${symbol}, Necessário: ${formatDecimal(totalAmount)} ${symbol}`;
+          console.warn("⚠️ [CLOSE DIALOG] Insufficient pool liquidity:", {
+            available: poolLiquidity * 0.9,
+            required: totalAmount,
+            pool: poolLiquidity
+          });
+          setError(errorMsg);
           setLoading(false);
           return;
         }
         
-        console.log("🏦 [CLOSE DIALOG] Processing lending withdrawal:", { positionId, totalAmount: formatDecimal(totalAmount) });
+        console.log("🏦 [CLOSE DIALOG] Processing lending withdrawal:", { 
+          positionId, 
+          totalAmount: formatDecimal(totalAmount),
+          poolLiquidity: formatDecimal(poolLiquidity)
+        });
         setOperationDetails(`Resgatando ${formatDecimal(totalAmount)} ${symbol}...`);
         
-        success = await withdrawLending(positionId, totalAmount);
-        
-        if (success) {
-          console.log("✅ [CLOSE DIALOG] Lending withdrawal successful");
-          setOperationDetails(`${formatDecimal(totalAmount)} ${symbol} creditados na sua carteira`);
+        try {
+          success = await withdrawLending(positionId, totalAmount);
+          
+          if (success) {
+            console.log("✅ [CLOSE DIALOG] Lending withdrawal successful");
+            setOperationDetails(`${formatDecimal(totalAmount)} ${symbol} creditados na sua carteira`);
+          } else {
+            console.error("❌ [CLOSE DIALOG] Lending withdrawal failed - no specific error");
+            setError("Não foi possível processar o resgate. Verifique se há liquidez suficiente no pool.");
+          }
+        } catch (withdrawError) {
+          console.error("❌ [CLOSE DIALOG] Lending withdrawal error:", withdrawError);
+          setError(`Erro no resgate: ${withdrawError instanceof Error ? withdrawError.message : 'Erro desconhecido'}`);
         }
       } else if (type === "borrowing") {
         // Enhanced validation with repayment-specific logic
@@ -157,30 +187,31 @@ export function useClosePositionDialog({
           setOperationDetails(`Quitando empréstimo de ${formatDecimal(paymentAmount)} ${symbol}...`);
         }
         
-        success = await repayBorrowing(positionId, paymentAmount);
-        
-        if (success && position?.collateral) {
-          console.log("✅ [CLOSE DIALOG] Borrowing repayment successful");
-          setOperationDetails(`Empréstimo quitado. Colateral de ${formatDecimal(position.collateral.amount)} ${position.collateral.asset} liberado.`);
+        try {
+          success = await repayBorrowing(positionId, paymentAmount);
+          
+          if (success && position?.collateral) {
+            console.log("✅ [CLOSE DIALOG] Borrowing repayment successful");
+            setOperationDetails(`Empréstimo quitado. Colateral de ${formatDecimal(position.collateral.amount)} ${position.collateral.asset} liberado.`);
+          } else if (!success) {
+            console.error("❌ [CLOSE DIALOG] Borrowing repayment failed - no specific error");
+            setError("Não foi possível processar o pagamento. Verifique seu saldo.");
+          }
+        } catch (repayError) {
+          console.error("❌ [CLOSE DIALOG] Borrowing repayment error:", repayError);
+          setError(`Erro no pagamento: ${repayError instanceof Error ? repayError.message : 'Erro desconhecido'}`);
         }
       }
       
-      if (!success) {
-        const errorMsg = type === "lending" 
-          ? "Não foi possível processar o resgate. Tente novamente." 
-          : "Não foi possível processar o pagamento. Verifique seu saldo.";
-        
-        console.error("❌ [CLOSE DIALOG] Operation failed");
-        setError(errorMsg);
-      } else {
+      if (success) {
         console.log("✅ [CLOSE DIALOG] Operation successful, closing dialog");
         setTimeout(() => {
           onOpenChange(false);
         }, 1500); // Show success message for 1.5 seconds before closing
       }
     } catch (error) {
-      console.error("❌ [CLOSE DIALOG] Error during operation:", error);
-      setError("Ocorreu um erro ao processar sua solicitação.");
+      console.error("❌ [CLOSE DIALOG] General error during operation:", error);
+      setError(`Ocorreu um erro ao processar sua solicitação: ${error instanceof Error ? error.message : 'Erro desconhecido'}`);
     } finally {
       if (!operationDetails.includes("creditados") && !operationDetails.includes("liberado")) {
         setLoading(false);

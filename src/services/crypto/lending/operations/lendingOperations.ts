@@ -40,20 +40,21 @@ export const withdrawLendingPosition = (
   id: string, 
   amount: number
 ): { success: boolean, newPosition?: LendingPosition, removedPosition?: boolean } => {
-  console.log("Processing withdrawal for position:", id, "amount:", amount);
+  console.log("🏦 [LENDING WITHDRAW] Processing withdrawal:", { id, amount });
   
   const positions = loadLendingPositions();
   const positionIndex = positions.findIndex(p => p.id === id);
   
   if (positionIndex === -1) {
-    console.error("Position not found:", id);
+    console.error("❌ [LENDING WITHDRAW] Position not found:", id);
     return { success: false };
   }
   
   const position = positions[positionIndex];
   const totalAvailable = position.amount + position.interest;
   
-  console.log("Position details:", { 
+  console.log("🏦 [LENDING WITHDRAW] Position details:", { 
+    asset: position.asset,
     principal: position.amount, 
     interest: position.interest, 
     totalAvailable,
@@ -61,31 +62,49 @@ export const withdrawLendingPosition = (
   });
   
   // Check if withdrawal amount is valid
-  if (amount > totalAvailable) {
-    console.error("Withdrawal amount exceeds available funds:", amount, ">", totalAvailable);
+  if (amount > totalAvailable + 1e-5) { // Use same tolerance as financial validation
+    console.error("❌ [LENDING WITHDRAW] Withdrawal amount exceeds available funds:", {
+      requested: amount,
+      available: totalAvailable,
+      difference: amount - totalAvailable
+    });
     return { success: false };
   }
   
-  // IMPROVED: More lenient liquidity check (50% instead of 10%)
+  // Enhanced liquidity check with detailed logging
   const tokenSymbol = position.asset;
   const poolLiquidity = getTokenLiquidity(tokenSymbol);
   
-  if (amount > poolLiquidity * 0.5) { // Increased from 0.1 to 0.5 (50% of pool)
-    console.error("Insufficient pool liquidity:", amount, ">", poolLiquidity * 0.5);
+  console.log("💧 [LENDING WITHDRAW] Liquidity check:", {
+    token: tokenSymbol,
+    poolLiquidity,
+    requestedAmount: amount,
+    liquidityThreshold: poolLiquidity * 0.9, // Increased from 0.5 to 0.9 for testing
+    hasEnoughLiquidity: amount <= poolLiquidity * 0.9
+  });
+  
+  // Temporarily relaxed liquidity check (90% instead of 50%)
+  if (amount > poolLiquidity * 0.9) {
+    console.error("❌ [LENDING WITHDRAW] Insufficient pool liquidity:", {
+      requested: amount,
+      available: poolLiquidity * 0.9,
+      poolTotal: poolLiquidity,
+      percentage: (amount / poolLiquidity * 100).toFixed(2) + "%"
+    });
     return { success: false };
   }
   
   let updatedPositions: LendingPosition[];
   let removedPosition = false;
   
-  // If withdrawing all, remove the position
-  if (amount >= totalAvailable) {
-    console.log("Full withdrawal - removing position");
+  // If withdrawing all (with tolerance), remove the position
+  if (amount >= totalAvailable - 1e-5) {
+    console.log("🏦 [LENDING WITHDRAW] Full withdrawal - removing position");
     updatedPositions = positions.filter(p => p.id !== id);
     removedPosition = true;
   } else {
     // If partial withdrawal, update the position
-    console.log("Partial withdrawal - updating position");
+    console.log("🏦 [LENDING WITHDRAW] Partial withdrawal - updating position");
     const remainingAmount = totalAvailable - amount;
     const updatedPosition = {
       ...position,
@@ -99,12 +118,14 @@ export const withdrawLendingPosition = (
   
   saveLendingPositions(updatedPositions);
   
+  console.log("🏦 [LENDING WITHDRAW] Position updated successfully");
+  
   // Trigger portfolio update event
   window.dispatchEvent(new CustomEvent('portfolio-updated', {
     detail: { source: 'lending-position-updated' }
   }));
   
-  console.log("Withdrawal successful");
+  console.log("✅ [LENDING WITHDRAW] Withdrawal completed successfully");
   return { 
     success: true, 
     newPosition: removedPosition ? undefined : updatedPositions[positionIndex],

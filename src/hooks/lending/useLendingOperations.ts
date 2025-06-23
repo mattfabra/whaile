@@ -2,10 +2,6 @@
 import { useToast } from '@/components/ui/use-toast';
 import { LendingPosition } from "@/types/wallet";
 import { useWallet } from '@/contexts/WalletContext';
-import {
-  createLendingPosition as createLendingPositionService,
-  withdrawLendingPosition
-} from '@/services/crypto/lending';
 
 export function useLendingOperations(
   setLendingPositions: React.Dispatch<React.SetStateAction<LendingPosition[]>>,
@@ -14,37 +10,30 @@ export function useLendingOperations(
   const { toast } = useToast();
   const wallet = useWallet();
 
+  // Redirect to the main wallet context operations
   const createLendingPosition = async (asset: string, amount: number, apy: number) => {
     try {
       setLoading(true);
+      console.log("🏦 [HOOKS] Redirecting to wallet context for lending creation:", { asset, amount, apy });
       
-      // Check if user has enough balance
-      const userAsset = wallet.assets.find(a => a.symbol === asset);
-      if (!userAsset || userAsset.amount < amount) {
+      const success = await wallet.createLendingPosition(asset, amount, apy);
+      
+      if (success) {
         toast({
-          title: "Saldo insuficiente",
-          description: `Você não tem ${amount} ${asset} para emprestar.`,
-          variant: "destructive"
+          title: "Empréstimo realizado",
+          description: `Você emprestou ${amount} ${asset} com sucesso.`,
         });
-        return false;
+      } else {
+        toast({
+          title: "Erro ao emprestar",
+          description: "Não foi possível processar seu empréstimo.",
+          variant: "destructive",
+        });
       }
       
-      // Create lending position
-      const newPosition = createLendingPositionService(asset, amount, apy);
-      
-      // Update user's wallet (reduce balance of the asset)
-      wallet.sellAsset(asset, amount, userAsset.value / userAsset.amount);
-      
-      setLendingPositions(prev => [newPosition, ...prev]);
-      
-      toast({
-        title: "Empréstimo realizado",
-        description: `Você emprestou ${amount} ${asset} com sucesso.`,
-      });
-      
-      return true;
+      return success;
     } catch (error) {
-      console.error("Error creating lending position:", error);
+      console.error("❌ [HOOKS] Error creating lending position:", error);
       toast({
         title: "Erro ao emprestar",
         description: "Não foi possível processar seu empréstimo.",
@@ -59,45 +48,26 @@ export function useLendingOperations(
   const withdrawLending = async (id: string, amount: number) => {
     try {
       setLoading(true);
+      console.log("🏦 [HOOKS] Redirecting to wallet context for lending withdrawal:", { id, amount });
       
-      const result = withdrawLendingPosition(id, amount);
+      const success = await wallet.withdrawLending(id, amount);
       
-      if (!result.success) {
+      if (success) {
+        toast({
+          title: "Retirada realizada",
+          description: `Você retirou ${amount} com sucesso.`,
+        });
+      } else {
         toast({
           title: "Erro ao retirar",
           description: "Não foi possível processar sua retirada.",
           variant: "destructive"
         });
-        return false;
       }
       
-      setLendingPositions(prev => {
-        // Find the position to get the asset symbol
-        const position = prev.find(p => p.id === id);
-        
-        if (position) {
-          // Add the withdrawn amount back to the user's wallet
-          wallet.addAsset(position.asset, amount, amount); // Simplified; in reality, we'd use market value
-          
-          // Update positions list
-          if (result.removedPosition) {
-            return prev.filter(p => p.id !== id);
-          } else if (result.newPosition) {
-            return prev.map(p => p.id === id ? result.newPosition! : p);
-          }
-        }
-        
-        return prev;
-      });
-      
-      toast({
-        title: "Retirada realizada",
-        description: `Você retirou ${amount} com sucesso.`,
-      });
-      
-      return result.success;
+      return success;
     } catch (error) {
-      console.error("Error withdrawing lending position:", error);
+      console.error("❌ [HOOKS] Error withdrawing lending position:", error);
       toast({
         title: "Erro ao retirar",
         description: "Não foi possível processar sua retirada.",

@@ -48,10 +48,36 @@ export const getTokenAPR = (symbol: string): number => {
   return Number((baseRate + utilizationBonus).toFixed(2));
 };
 
-// Get available liquidity for a token
+// Get available liquidity for a token with detailed logging
 export const getTokenLiquidity = (symbol: string): number => {
   const tokenUpper = symbol.toUpperCase();
-  return TOKEN_LIQUIDITY[tokenUpper] || 500000; // Default $500k liquidity
+  const baseLiquidity = TOKEN_LIQUIDITY[tokenUpper] || 500000; // Default $500k liquidity
+  
+  // Calculate current pool usage
+  const lendingPositions = loadLendingPositions();
+  const borrowingPositions = loadBorrowingPositions();
+  
+  const totalLent = lendingPositions
+    .filter(p => p.asset.toUpperCase() === tokenUpper)
+    .reduce((sum, p) => sum + p.amount, 0);
+  
+  const totalBorrowed = borrowingPositions
+    .filter(p => p.asset.toUpperCase() === tokenUpper)
+    .reduce((sum, p) => sum + p.amount, 0);
+  
+  // Available liquidity = base pool - currently lent + borrowed back
+  const availableLiquidity = baseLiquidity - totalLent + totalBorrowed;
+  
+  console.log("💧 [LIQUIDITY] Token liquidity calculation:", {
+    token: tokenUpper,
+    baseLiquidity,
+    totalLent,
+    totalBorrowed,
+    availableLiquidity,
+    utilizationRate: totalLent > 0 ? (totalBorrowed / totalLent * 100).toFixed(2) + "%" : "0%"
+  });
+  
+  return Math.max(availableLiquidity, 0);
 };
 
 // Calculate projected earnings using simple interest formula
