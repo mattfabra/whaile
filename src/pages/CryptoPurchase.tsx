@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -40,11 +40,15 @@ const CryptoPurchase = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { buyAsset } = useWallet();
+  const [searchParams] = useSearchParams();
   
   const [amount, setAmount] = useState("");
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("card");
+  
+  // Check if user came from crypto trends
+  const fromTrends = searchParams.get('from') === 'trends';
   
   // Check if the symbol is valid
   useEffect(() => {
@@ -140,12 +144,9 @@ const CryptoPurchase = () => {
         <Card className="p-6">
           <h1 className="text-2xl font-bold mb-6">Comprar {safeSymbol}</h1>
           
-          <Tabs defaultValue="buy" className="mb-6">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="buy">Comprar</TabsTrigger>
-              <TabsTrigger value="sell">Vender</TabsTrigger>
-            </TabsList>
-            <TabsContent value="buy">
+          {fromTrends ? (
+            // Show only buy form when coming from trends
+            <div className="space-y-4">
               <form onSubmit={handleBuy} className="space-y-4 mt-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Valor (USD)</label>
@@ -216,29 +217,109 @@ const CryptoPurchase = () => {
                   <span>Transação segura e criptografada</span>
                 </div>
               </form>
-            </TabsContent>
-            <TabsContent value="sell">
-              <div className="py-12 text-center">
-                <p className="text-muted-foreground">
-                  A funcionalidade de venda estará disponível em breve
-                </p>
-                <Button 
-                  variant="outline" 
-                  className="mt-4"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    toast({
-                      title: "Em breve",
-                      description: "A funcionalidade de venda estará disponível na próxima atualização",
-                    });
-                  }}
-                >
-                  Notifique-me quando disponível
-                </Button>
-              </div>
-            </TabsContent>
-          </Tabs>
+            </div>
+          ) : (
+            // Show tabs when coming from other sources
+            <Tabs defaultValue="buy" className="mb-6">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="buy">Comprar</TabsTrigger>
+                <TabsTrigger value="sell">Vender</TabsTrigger>
+              </TabsList>
+              <TabsContent value="buy">
+                <form onSubmit={handleBuy} className="space-y-4 mt-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Valor (USD)</label>
+                    <Input
+                      type="number"
+                      placeholder="0.00"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                    />
+                  </div>
+                  
+                  <div className="bg-muted p-3 rounded-md">
+                    <div className="flex justify-between text-sm mb-1">
+                      <span>Você receberá aproximadamente:</span>
+                      <span className="font-medium">{calculateCrypto()} {safeSymbol}</span>
+                    </div>
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Taxa de câmbio:</span>
+                      <span>1 {safeSymbol} = ${rate.toLocaleString()}</span>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Método de pagamento</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant={paymentMethod === "card" ? "default" : "outline"}
+                        className="flex items-center justify-center gap-2"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setPaymentMethod("card");
+                        }}
+                      >
+                        <CreditCard className="h-4 w-4" />
+                        Cartão
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={paymentMethod === "wallet" ? "default" : "outline"}
+                        className="flex items-center justify-center gap-2"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setPaymentMethod("wallet");
+                        }}
+                      >
+                        <Wallet className="h-4 w-4" />
+                        Saldo
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-2 text-sm text-muted-foreground border border-border p-3 rounded-md">
+                    <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                    <p>
+                      Compras são processadas instantaneamente. Use seu saldo para transações mais rápidas ou cartão para depósitos maiores.
+                    </p>
+                  </div>
+                  
+                  <Button type="submit" className="w-full">
+                    Comprar {safeSymbol}
+                  </Button>
+                  
+                  <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
+                    <Shield className="h-3 w-3" />
+                    <span>Transação segura e criptografada</span>
+                  </div>
+                </form>
+              </TabsContent>
+              <TabsContent value="sell">
+                <div className="py-12 text-center">
+                  <p className="text-muted-foreground">
+                    A funcionalidade de venda estará disponível em breve
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    className="mt-4"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      toast({
+                        title: "Em breve",
+                        description: "A funcionalidade de venda estará disponível na próxima atualização",
+                      });
+                    }}
+                  >
+                    Notifique-me quando disponível
+                  </Button>
+                </div>
+              </TabsContent>
+            </Tabs>
+          )}
         </Card>
       </main>
       

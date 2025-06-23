@@ -69,7 +69,7 @@ export const CryptoTrends = () => {
   }
 
   const handleBuyClick = (symbol: string) => {
-    navigate(`/buy/${symbol.toLowerCase()}`);
+    navigate(`/buy/${symbol.toLowerCase()}?from=trends`);
   };
 
   return (
