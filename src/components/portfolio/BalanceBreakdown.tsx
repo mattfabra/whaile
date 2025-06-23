@@ -3,10 +3,11 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Info, Target, Lock } from "lucide-react";
+import { Info, Target, Lock, TrendingUp } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
+import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
 
 // Helper function to format values with exactly 2 decimal places
 const formatValue = (amount: number): string => {
@@ -14,7 +15,7 @@ const formatValue = (amount: number): string => {
 };
 
 export const BalanceBreakdown: React.FC = () => {
-  const { assets, stakingPositions } = useWallet();
+  const { assets, stakingPositions, lendingPositions } = useWallet();
   const { prices } = useCryptoPrices();
 
   // Calculate total portfolio value
@@ -43,16 +44,33 @@ export const BalanceBreakdown: React.FC = () => {
     });
   }
 
+  // Calculate lending value (principal + accrued interest)
+  let lendingValue = 0;
+  if (lendingPositions && lendingPositions.length > 0) {
+    lendingPositions.forEach(position => {
+      const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
+      const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
+      
+      // Calculate current interest for this position
+      const currentInterest = calculateAccumulatedInterest(position);
+      const totalPositionValue = (position.amount + currentInterest) * currentPrice;
+      lendingValue += totalPositionValue;
+    });
+  }
+
   // Calculate collateral value
   const collateralValue = collateralManagementService.getTotalLockedValue(prices);
   
-  // Total blocked value includes both staking and collateral
-  const totalBlockedValue = stakingValue + collateralValue;
+  // Total blocked value includes staking, lending, and collateral
+  const totalBlockedValue = stakingValue + lendingValue + collateralValue;
   
-  const availablePercentage = totalValue > 0 ? (availableValue / totalValue) * 100 : 0;
-  const blockedPercentage = totalValue > 0 ? (totalBlockedValue / totalValue) * 100 : 0;
+  // Update total portfolio to include lending
+  const adjustedTotalValue = totalValue + lendingValue;
+  
+  const availablePercentage = adjustedTotalValue > 0 ? (availableValue / adjustedTotalValue) * 100 : 0;
+  const blockedPercentage = adjustedTotalValue > 0 ? (totalBlockedValue / adjustedTotalValue) * 100 : 0;
 
-  if (totalValue === 0) {
+  if (adjustedTotalValue === 0) {
     return null;
   }
 
@@ -68,7 +86,7 @@ export const BalanceBreakdown: React.FC = () => {
               </TooltipTrigger>
               <TooltipContent>
                 <p>Disponível: Saldo livre para operações</p>
-                <p>Bloqueado: Ativos em staking + colateral</p>
+                <p>Bloqueado: Ativos em staking, empréstimos e colateral</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -80,7 +98,7 @@ export const BalanceBreakdown: React.FC = () => {
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
               <span>Distribuição de Saldo</span>
-              <span>Total: ${formatValue(totalValue)}</span>
+              <span>Total: ${formatValue(adjustedTotalValue)}</span>
             </div>
             <Progress value={availablePercentage} className="h-3" />
             <div className="flex justify-between text-xs text-muted-foreground">
@@ -97,6 +115,20 @@ export const BalanceBreakdown: React.FC = () => {
               <div className="text-lg font-bold">${formatValue(availableValue)}</div>
               <div className="text-xs text-muted-foreground">Livre para operações</div>
             </div>
+            
+            {/* Lending Positions - only show if user has lending positions */}
+            {lendingValue > 0 && (
+              <div className="p-3 bg-purple-500/10 rounded-md">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-purple-400" />
+                  <div className="text-sm font-medium text-purple-400">Você tem ativos Emprestados</div>
+                </div>
+                <div className="text-lg font-bold">${formatValue(lendingValue)}</div>
+                <div className="text-xs text-muted-foreground">
+                  {lendingPositions.length} posição{lendingPositions.length !== 1 ? 'ões' : ''} gerando juros
+                </div>
+              </div>
+            )}
             
             {/* Staking Assets - only show if user has staking positions */}
             {stakingValue > 0 && (
