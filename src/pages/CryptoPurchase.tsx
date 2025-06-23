@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -7,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, CreditCard, Wallet, ArrowRight, Info, Shield } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import {
   Tabs,
   TabsContent,
@@ -22,8 +22,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-// Dummy exchange rates against USD
-const exchangeRates: Record<string, number> = {
+// Fallback exchange rates (used only if API fails)
+const fallbackExchangeRates: Record<string, number> = {
   BTC: 50000,
   ETH: 3000,
   SOL: 120,
@@ -41,6 +41,7 @@ const CryptoPurchase = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { buyAsset } = useWallet();
+  const { prices, isLoading: pricesLoading, getPriceBySymbol } = useCryptoPrices();
   const [searchParams] = useSearchParams();
   
   const [amount, setAmount] = useState("");
@@ -51,9 +52,26 @@ const CryptoPurchase = () => {
   // Check if user came from crypto trends
   const fromTrends = searchParams.get('from') === 'trends';
   
+  const safeSymbol = symbol ? symbol.toUpperCase() : "BTC";
+  
+  // Get current price from dynamic prices or fallback
+  const getCurrentPrice = () => {
+    const priceData = getPriceBySymbol(safeSymbol);
+    if (priceData && priceData.price > 0) {
+      console.log(`💰 [PRICE] Using dynamic price for ${safeSymbol}: $${priceData.price}`);
+      return priceData.price;
+    }
+    
+    const fallbackPrice = fallbackExchangeRates[safeSymbol] || 1;
+    console.log(`💰 [PRICE] Using fallback price for ${safeSymbol}: $${fallbackPrice}`);
+    return fallbackPrice;
+  };
+  
+  const rate = getCurrentPrice();
+  
   // Check if the symbol is valid
   useEffect(() => {
-    if (symbol && !exchangeRates[symbol.toUpperCase()]) {
+    if (symbol && !fallbackExchangeRates[symbol.toUpperCase()] && !getPriceBySymbol(symbol.toUpperCase())) {
       toast({
         title: "Criptomoeda não encontrada",
         description: "A criptomoeda solicitada não está disponível para compra",
@@ -61,10 +79,7 @@ const CryptoPurchase = () => {
       });
       navigate("/");
     }
-  }, [symbol, navigate, toast]);
-  
-  const safeSymbol = symbol ? symbol.toUpperCase() : "BTC";
-  const rate = exchangeRates[safeSymbol] || 1;
+  }, [symbol, navigate, toast, getPriceBySymbol]);
   
   const calculateCrypto = () => {
     if (!amount || isNaN(Number(amount))) return "0";
@@ -94,29 +109,30 @@ const CryptoPurchase = () => {
     
     // Simulate processing
     setTimeout(() => {
-      // FIXED: Calculate crypto amount and unit price correctly
+      // Use current dynamic price for purchase
+      const currentPrice = getCurrentPrice();
       const cryptoAmount = Number(calculateCrypto());
       const totalUsdAmount = Number(amount);
-      const unitPrice = rate; // Use the exchange rate as unit price
       
-      console.log(`🛒 [PURCHASE] Attempting to buy:`, {
+      console.log(`🛒 [PURCHASE] Attempting to buy with dynamic pricing:`, {
         symbol: safeSymbol,
         cryptoAmount,
         totalUsdAmount,
-        unitPrice,
-        calculation: `${totalUsdAmount} USD ÷ ${unitPrice} USD/token = ${cryptoAmount} tokens`
+        currentPrice,
+        priceSource: getPriceBySymbol(safeSymbol) ? 'dynamic' : 'fallback',
+        calculation: `${totalUsdAmount} USD ÷ ${currentPrice} USD/token = ${cryptoAmount} tokens`
       });
       
       // FIXED: Pass correct parameters and handle the operation without checking return value
       try {
         // FIXED: Pass unit price instead of total amount as the last parameter
-        buyAsset(safeSymbol, safeSymbol, cryptoAmount, unitPrice);
+        buyAsset(safeSymbol, safeSymbol, cryptoAmount, currentPrice);
         
         // If we reach here, the purchase was successful
         setShowSuccess(true);
         setAmount("");
         
-        console.log(`✅ [PURCHASE] Buy operation completed successfully`);
+        console.log(`✅ [PURCHASE] Buy operation completed successfully with price $${currentPrice}`);
       } catch (error) {
         console.error(`❌ [PURCHASE] Buy operation failed:`, error);
         toast({
@@ -170,6 +186,14 @@ const CryptoPurchase = () => {
         <Card className="p-6">
           <h1 className="text-2xl font-bold mb-6">Comprar {safeSymbol}</h1>
           
+          {/* Show loading state while prices are loading */}
+          {pricesLoading && (
+            <div className="text-center py-4 mb-4">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto mb-2"></div>
+              <p className="text-sm text-muted-foreground">Carregando preços...</p>
+            </div>
+          )}
+          
           {fromTrends ? (
             // Show only buy form when coming from trends
             <div className="space-y-4">
@@ -181,6 +205,7 @@ const CryptoPurchase = () => {
                     placeholder="0.00"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
+                    disabled={pricesLoading}
                   />
                 </div>
                 
@@ -191,8 +216,20 @@ const CryptoPurchase = () => {
                   </div>
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span>Taxa de câmbio:</span>
-                    <span>1 {safeSymbol} = ${rate.toLocaleString()}</span>
+                    <span className="flex items-center gap-1">
+                      1 {safeSymbol} = ${rate.toLocaleString()}
+                      {getPriceBySymbol(safeSymbol) ? (
+                        <span className="text-green-600">●</span>
+                      ) : (
+                        <span className="text-yellow-600">●</span>
+                      )}
+                    </span>
                   </div>
+                  {!getPriceBySymbol(safeSymbol) && (
+                    <div className="text-xs text-yellow-600 mt-1">
+                      Preço offline - será atualizado automaticamente
+                    </div>
+                  )}
                 </div>
                 
                 <div className="space-y-2">
@@ -234,7 +271,7 @@ const CryptoPurchase = () => {
                   </p>
                 </div>
                 
-                <Button type="submit" className="w-full">
+                <Button type="submit" className="w-full" disabled={pricesLoading}>
                   Comprar {safeSymbol}
                 </Button>
                 
@@ -260,6 +297,7 @@ const CryptoPurchase = () => {
                       placeholder="0.00"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
+                      disabled={pricesLoading}
                     />
                   </div>
                   
@@ -270,8 +308,20 @@ const CryptoPurchase = () => {
                     </div>
                     <div className="flex justify-between text-xs text-muted-foreground">
                       <span>Taxa de câmbio:</span>
-                      <span>1 {safeSymbol} = ${rate.toLocaleString()}</span>
+                      <span className="flex items-center gap-1">
+                        1 {safeSymbol} = ${rate.toLocaleString()}
+                        {getPriceBySymbol(safeSymbol) ? (
+                          <span className="text-green-600">●</span>
+                        ) : (
+                          <span className="text-yellow-600">●</span>
+                        )}
+                      </span>
                     </div>
+                    {!getPriceBySymbol(safeSymbol) && (
+                      <div className="text-xs text-yellow-600 mt-1">
+                        Preço offline - será atualizado automaticamente
+                      </div>
+                    )}
                   </div>
                   
                   <div className="space-y-2">
@@ -313,7 +363,7 @@ const CryptoPurchase = () => {
                     </p>
                   </div>
                   
-                  <Button type="submit" className="w-full">
+                  <Button type="submit" className="w-full" disabled={pricesLoading}>
                     Comprar {safeSymbol}
                   </Button>
                   
@@ -365,7 +415,14 @@ const CryptoPurchase = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Preço unitário:</span>
-                <span>${rate.toLocaleString()}</span>
+                <span className="flex items-center gap-1">
+                  ${rate.toLocaleString()}
+                  {getPriceBySymbol(safeSymbol) ? (
+                    <span className="text-green-600 text-xs">●</span>
+                  ) : (
+                    <span className="text-yellow-600 text-xs">●</span>
+                  )}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Método de pagamento:</span>
