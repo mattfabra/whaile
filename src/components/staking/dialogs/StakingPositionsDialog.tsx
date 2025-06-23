@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -27,6 +26,18 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
   const [imageLoading, setImageLoading] = useState<Record<string, boolean>>({});
   const [lastAddedId, setLastAddedId] = useState<string | null>(null);
   const [updatedPositions, setUpdatedPositions] = useState<StakingPosition[]>([]);
+  const [currentTime, setCurrentTime] = useState<Date>(new Date());
+
+  // Update current time every minute for real-time duration display
+  useEffect(() => {
+    if (!open) return;
+    
+    const timeInterval = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 60000); // Update every minute
+    
+    return () => clearInterval(timeInterval);
+  }, [open]);
 
   // Update rewards calculation every minute
   useEffect(() => {
@@ -99,13 +110,27 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
            stakingPositions.find(p => p.id === id);
   };
 
-  // Calculate how long the position has been staked
+  // Calculate how long the position has been staked - UPDATED for real-time
   const calculateStakingDuration = (startDate: string) => {
     const start = new Date(startDate);
-    const now = new Date();
-    const diffTime = Math.abs(now.getTime() - start.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
+    const diffTime = Math.abs(currentTime.getTime() - start.getTime());
+    const totalMinutes = Math.floor(diffTime / (1000 * 60));
+    
+    if (totalMinutes < 60) {
+      return `${totalMinutes} minuto${totalMinutes !== 1 ? 's' : ''}`;
+    } else if (totalMinutes < 1440) { // Less than 24 hours
+      const hours = Math.floor(totalMinutes / 60);
+      const minutes = totalMinutes % 60;
+      return minutes > 0 ? 
+        `${hours}h ${minutes}min` : 
+        `${hours} hora${hours !== 1 ? 's' : ''}`;
+    } else {
+      const days = Math.floor(totalMinutes / 1440);
+      const remainingHours = Math.floor((totalMinutes % 1440) / 60);
+      return remainingHours > 0 ? 
+        `${days}d ${remainingHours}h` : 
+        `${days} dia${days !== 1 ? 's' : ''}`;
+    }
   };
 
   return (
@@ -121,7 +146,7 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
                 // Get position with updated rewards
                 const updatedPosition = updatedPositions.find(p => p.id === position.id) || position;
                 const rewards = updatedPosition?.rewards || position.rewards;
-                const stakingDays = calculateStakingDuration(position.startDate);
+                const stakingDuration = calculateStakingDuration(position.startDate);
                 
                 return (
                   <div 
@@ -161,7 +186,7 @@ export const StakingPositionsDialog: React.FC<StakingPositionsDialogProps> = ({
                       <span>Ganhos: {formatStakingNumber(rewards)} {position.asset}</span>
                     </div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                      Tempo em staking: {stakingDays} dias
+                      Tempo em staking: {stakingDuration}
                     </div>
                     <div className="mt-3 flex gap-2">
                       <Button 
