@@ -63,7 +63,7 @@ export const StakeAmountInput: React.FC<StakeAmountInputProps> = ({
         <Slider
           value={[percentage]}
           onValueChange={(values) => setPercentage(values[0])}
-          min={1}
+          min={0}
           max={100}
           step={1}
           className="my-4"

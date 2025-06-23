@@ -65,6 +65,7 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
               lockPeriod={lockPeriod}
               projectedEarnings={projectedEarnings}
               selectedAsset={selectedAsset}
+              effectiveAmount={effectiveAmount}
             />
           </div>
           

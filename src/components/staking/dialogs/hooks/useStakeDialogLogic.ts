@@ -18,37 +18,46 @@ export const useStakeDialogLogic = ({ selectedAsset, open }: UseStakeDialogLogic
   
   const [amount, setAmount] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [percentage, setPercentage] = useState<number>(100);
-  const [lockPeriod, setLockPeriod] = useState<number>(30);
+  const [percentage, setPercentage] = useState<number>(0);
+  const [lockPeriod, setLockPeriod] = useState<number>(1);
   const [dynamicApy, setDynamicApy] = useState<number>(5);
   
   const asset = assets.find(a => a.symbol === selectedAsset);
   const maxAmount = asset?.amount || 0;
-  const calculatedAmount = (maxAmount * percentage) / 100;
+  
+  // Reset all values when dialog opens
+  useEffect(() => {
+    if (open) {
+      setAmount("");
+      setPercentage(0);
+      setLockPeriod(1);
+      setDynamicApy(5);
+    }
+  }, [open]);
+  
+  // Calculate amount based on percentage
+  const calculatedAmount = maxAmount > 0 ? (maxAmount * percentage) / 100 : 0;
+  
+  // Update amount when percentage changes (only if percentage > 0)
+  useEffect(() => {
+    if (percentage > 0 && maxAmount > 0) {
+      const newAmount = calculatedAmount.toString();
+      setAmount(newAmount);
+    } else if (percentage === 0) {
+      setAmount("");
+    }
+  }, [percentage, maxAmount, calculatedAmount]);
   
   // Get dynamic APY based on selected asset, amount, and lock period
   useEffect(() => {
     if (selectedAsset && open) {
-      const numAmount = parseFloat(amount) || calculatedAmount || 0;
-      const apy = getDynamicApy(selectedAsset, numAmount, lockPeriod);
-      setDynamicApy(apy);
+      const numAmount = parseFloat(amount) || 0;
+      if (numAmount > 0) {
+        const apy = getDynamicApy(selectedAsset, numAmount, lockPeriod);
+        setDynamicApy(apy);
+      }
     }
-  }, [selectedAsset, amount, calculatedAmount, lockPeriod, open]);
-  
-  // Update amount when percentage changes and initialize with calculated amount
-  useEffect(() => {
-    if (maxAmount > 0) {
-      const newAmount = calculatedAmount.toString();
-      setAmount(newAmount);
-    }
-  }, [percentage, maxAmount, calculatedAmount]);
-  
-  // Initialize amount when dialog opens
-  useEffect(() => {
-    if (open && maxAmount > 0 && !amount) {
-      setAmount(calculatedAmount.toString());
-    }
-  }, [open, maxAmount, calculatedAmount, amount]);
+  }, [selectedAsset, amount, lockPeriod, open]);
   
   const handleStake = async (onClose: () => void) => {
     if (!selectedAsset || !amount) return;
@@ -64,13 +73,13 @@ export const useStakeDialogLogic = ({ selectedAsset, open }: UseStakeDialogLogic
     }
   };
   
-  // Calculate projected earnings - use calculatedAmount as fallback
-  const effectiveAmount = parseFloat(amount) || calculatedAmount || 0;
-  const projectedEarnings = calculateProjectedEarnings(
+  // Calculate effective amount and projected earnings
+  const effectiveAmount = parseFloat(amount) || 0;
+  const projectedEarnings = effectiveAmount > 0 ? calculateProjectedEarnings(
     effectiveAmount,
     dynamicApy,
     lockPeriod
-  );
+  ) : 0;
   
   // Get token price
   const getTokenPrice = () => {
