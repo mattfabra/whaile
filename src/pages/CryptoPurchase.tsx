@@ -107,16 +107,18 @@ const CryptoPurchase = () => {
         calculation: `${totalUsdAmount} USD ÷ ${unitPrice} USD/token = ${cryptoAmount} tokens`
       });
       
-      // FIXED: Pass correct parameters - (symbol, name, crypto_amount, unit_price)
-      const success = buyAsset(safeSymbol, safeSymbol, cryptoAmount, unitPrice);
-      
-      if (success) {
+      // FIXED: Pass correct parameters and handle the operation without checking return value
+      try {
+        // FIXED: Pass unit price instead of total amount as the last parameter
+        buyAsset(safeSymbol, safeSymbol, cryptoAmount, unitPrice);
+        
+        // If we reach here, the purchase was successful
         setShowSuccess(true);
         setAmount("");
         
         console.log(`✅ [PURCHASE] Buy operation completed successfully`);
-      } else {
-        console.error(`❌ [PURCHASE] Buy operation failed`);
+      } catch (error) {
+        console.error(`❌ [PURCHASE] Buy operation failed:`, error);
         toast({
           title: "Erro na compra",
           description: "Não foi possível completar a compra. Verifique seu saldo.",
