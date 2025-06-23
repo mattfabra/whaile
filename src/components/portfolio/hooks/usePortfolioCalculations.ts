@@ -15,7 +15,7 @@ export const usePortfolioCalculations = () => {
   // Improved calculation for portfolio value and 24h change with collateral consideration
   useEffect(() => {
     if (Array.isArray(prices) && prices.length > 0) {
-      console.log("Recalculating portfolio value with assets:", assets);
+      console.log("🏦 Portfolio Value calculation - Recalculating with assets:", assets);
       
       let totalValue = 0;
       let totalAvailableValue = 0;
@@ -27,14 +27,14 @@ export const usePortfolioCalculations = () => {
       const nonZeroAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
       
       // Log the filtered assets for debugging
-      console.log("Assets used for portfolio calculation:", 
+      console.log("🏦 Portfolio Value - Assets used for calculation:", 
         nonZeroAssets.map(a => ({ symbol: a.symbol, amount: a.amount })));
       
       nonZeroAssets.forEach(asset => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         if (priceData) {
           const currentPrice = priceData.price;
-          // Calculate asset value based on current amount and price
+          // CONSISTENT CALCULATION: Use amount × current_price for ALL assets
           const assetValue = asset.amount * currentPrice;
           totalValue += assetValue;
           
@@ -50,9 +50,9 @@ export const usePortfolioCalculations = () => {
           const previousPrice = currentPrice / (1 + (change24h / 100));
           previousTotalValue += asset.amount * previousPrice;
           
-          console.log(`Asset ${asset.symbol}: total=${asset.amount}*$${currentPrice}=$${assetValue}, locked=${lockedAmount}, available=${availableAmount}*$${currentPrice}=$${availableAssetValue}`);
+          console.log(`🏦 Portfolio Value - ${asset.symbol}: ${asset.amount} × $${currentPrice} = $${assetValue} (locked: ${lockedAmount}, available: $${availableAssetValue})`);
         } else {
-          console.log(`No price data for ${asset.symbol}, using a placeholder value.`);
+          console.log(`🏦 Portfolio Value - No price data for ${asset.symbol}, using stored value.`);
         }
       });
       
@@ -60,7 +60,7 @@ export const usePortfolioCalculations = () => {
         ? ((totalValue - previousTotalValue) / previousTotalValue) * 100
         : 0;
         
-      console.log("Portfolio calculation complete:", {
+      console.log("🏦 Portfolio Value calculation complete:", {
         nonZeroAssets: nonZeroAssets.length,
         totalValue,
         availableValue: totalAvailableValue,
@@ -73,7 +73,7 @@ export const usePortfolioCalculations = () => {
       setAvailableValue(totalAvailableValue);
       setPortfolioChange(percentChange);
     } else if (assets.length === 0) {
-      console.log("No assets, resetting portfolio value to 0");
+      console.log("🏦 Portfolio Value - No assets, resetting to 0");
       setPortfolioValue(0);
       setAvailableValue(0);
       setPortfolioChange(0);

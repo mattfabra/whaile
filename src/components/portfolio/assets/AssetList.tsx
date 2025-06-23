@@ -32,13 +32,16 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
     );
   }
 
-  // Sort assets by value (descending)
+  // Sort assets by value (descending) - using consistent calculation
   const sortedAssets = [...assets].sort((a, b) => {
     const priceA = prices.find(p => p.symbol.toUpperCase() === a.symbol.toUpperCase())?.price || 0;
     const priceB = prices.find(p => p.symbol.toUpperCase() === b.symbol.toUpperCase())?.price || 0;
     
-    const valueA = a.symbol.toUpperCase() === "USDT" ? a.amount : a.amount * priceA;
-    const valueB = b.symbol.toUpperCase() === "USDT" ? b.amount : b.amount * priceB;
+    // Use consistent calculation: amount × current_price for ALL assets including USDT
+    const valueA = a.amount * priceA;
+    const valueB = b.amount * priceB;
+    
+    console.log(`📊 AssetList sorting - ${a.symbol}: ${a.amount} × $${priceA} = $${valueA}, ${b.symbol}: ${b.amount} × $${priceB} = $${valueB}`);
     
     return valueB - valueA;
   });
@@ -49,9 +52,11 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         const change = priceData ? priceData.change24h || 0 : 0;
         const currentPrice = priceData ? priceData.price : 0;
-        const currentValue = asset.symbol.toUpperCase() === "USDT" ? 
-          asset.amount : 
-          asset.amount * currentPrice;
+        
+        // FIXED: Use consistent calculation for ALL assets including USDT
+        const currentValue = asset.amount * currentPrice;
+        
+        console.log(`💰 AssetList item calculation - ${asset.symbol}: ${asset.amount} × $${currentPrice} = $${currentValue}`);
 
         return (
           <AssetListItem
