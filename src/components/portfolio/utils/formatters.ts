@@ -1,4 +1,6 @@
 
+import { formatCryptoBalanceSimple } from '@/utils/cryptoFormatters';
+
 export const formatBrazilianCurrency = (value: number): string => {
   return value.toLocaleString('pt-BR', {
     style: 'currency',
@@ -20,7 +22,6 @@ export const formatCryptoAmount = (amount: number, symbol: string): string => {
     });
   } else {
     // Use the new smart formatting for crypto amounts
-    import { formatCryptoBalanceSimple } from '@/utils/cryptoFormatters';
     return formatCryptoBalanceSimple(amount, 8);
   }
 };
