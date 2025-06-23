@@ -6,7 +6,8 @@ import {
 } from "@/services/crypto/ltvService";
 import { useToast } from "@/hooks/use-toast";
 import { collateralManagementService } from "./collateralManagementService";
-import { hasEnoughBalanceForLending, formatDecimal } from "@/lib/utils";
+import { formatDecimal } from "@/lib/utils";
+import { validateFinancialBalance, generateBalanceErrorMessage } from "@/utils/financialValidation";
 
 export const useBorrowingValidation = () => {
   const { prices } = useCryptoPrices();
@@ -35,6 +36,13 @@ export const useBorrowingValidation = () => {
       prices
     );
     
+    // Use centralized validation for collateral requirements
+    const collateralValidation = validateFinancialBalance(
+      collateralAmount, 
+      minRequiredCollateral, 
+      "collateral_requirement"
+    );
+    
     console.log("💎 [BORROWING] Collateral validation:", {
       asset,
       amount,
@@ -42,24 +50,34 @@ export const useBorrowingValidation = () => {
       collateralProvided: collateralAmount,
       collateralRequired: minRequiredCollateral,
       ltvRatio: FIXED_LTV_RATIO,
-      isValid: collateralAmount >= minRequiredCollateral
+      isValid: collateralValidation.isValid,
+      withinTolerance: collateralValidation.withinTolerance
     });
     
-    if (collateralAmount < minRequiredCollateral) {
+    if (!collateralValidation.isValid) {
       console.error("❌ [BORROWING] Insufficient collateral provided");
+      
+      const errorMessage = collateralValidation.withinTolerance 
+        ? `Colateral aceito dentro da tolerância: ${formatDecimal(collateralAmount)} ${collateralAsset}`
+        : `O colateral mínimo necessário é ${formatDecimal(minRequiredCollateral)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%). Você forneceu apenas ${formatDecimal(collateralAmount)} ${collateralAsset}.`;
+      
       toast({
-        title: "Colateral insuficiente",
-        description: `O colateral mínimo necessário é ${formatDecimal(minRequiredCollateral)} ${collateralAsset} (LTV de ${FIXED_LTV_RATIO * 100}%). Você forneceu apenas ${formatDecimal(collateralAmount)} ${collateralAsset}.`,
-        variant: "destructive"
+        title: collateralValidation.withinTolerance ? "Colateral aceito" : "Colateral insuficiente",
+        description: errorMessage,
+        variant: collateralValidation.withinTolerance ? "default" : "destructive"
       });
-      return { isValid: false, minRequired: minRequiredCollateral };
+      
+      return { 
+        isValid: collateralValidation.withinTolerance, 
+        minRequired: minRequiredCollateral 
+      };
     }
     
     console.log("✅ [BORROWING] Collateral validation passed");
     return { isValid: true, minRequired: minRequiredCollateral };
   };
 
-  // Enhanced validation with improved balance checking using standardized tolerance
+  // Enhanced validation with centralized balance checking
   const validateCompleteOperation = (
     asset: string,
     amount: number,
@@ -69,7 +87,7 @@ export const useBorrowingValidation = () => {
   ): { isValid: boolean; errors: string[] } => {
     const errors: string[] = [];
     
-    console.log("🔍 [BORROWING] Starting enhanced validation:", {
+    console.log("🔍 [BORROWING] Starting enhanced centralized validation:", {
       asset, amount, collateralAsset, collateralAmount
     });
 
@@ -82,35 +100,34 @@ export const useBorrowingValidation = () => {
       errors.push("Quantidade do colateral deve ser maior que zero");
     }
 
-    // 2. Enhanced balance checking with consistent tolerance
+    // 2. Enhanced balance checking with centralized validation
     const userCollateralAsset = assets.find(a => a.symbol.toUpperCase() === collateralAsset.toUpperCase());
     const totalBalance = userCollateralAsset?.amount || 0;
     
     // Use the collateral management service to check available balance
     const availableBalance = collateralManagementService.getAvailableBalance(collateralAsset, totalBalance);
-    const hasEnoughAvailable = hasEnoughBalanceForLending(availableBalance, collateralAmount);
+    const balanceValidation = validateFinancialBalance(
+      availableBalance, 
+      collateralAmount, 
+      "borrowing_available_balance"
+    );
     
-    console.log("💰 [BORROWING] Enhanced available balance check:", {
-      collateralAsset,
-      totalBalance: formatDecimal(totalBalance),
-      alreadyLocked: formatDecimal(collateralManagementService.getLockedAmount(collateralAsset)),
-      availableBalance: formatDecimal(availableBalance),
-      requiredAmount: formatDecimal(collateralAmount),
-      hasEnoughAvailable,
-      tolerance: "1e-6"
-    });
-    
-    if (!hasEnoughAvailable) {
+    if (!balanceValidation.isValid) {
       const lockedAmount = collateralManagementService.getLockedAmount(collateralAsset);
-      const shortfall = collateralAmount - availableBalance;
       console.error("❌ [BORROWING] Insufficient available balance:", {
-        shortfall: formatDecimal(shortfall),
-        tolerance: "1e-6"
+        shortfall: formatDecimal(collateralAmount - availableBalance),
+        withinTolerance: balanceValidation.withinTolerance
       });
-      errors.push(`Saldo disponível insuficiente de ${collateralAsset}. Total: ${formatDecimal(totalBalance)}, Já bloqueado: ${formatDecimal(lockedAmount)}, Disponível: ${formatDecimal(availableBalance)}, Necessário: ${formatDecimal(collateralAmount)}`);
+      
+      if (balanceValidation.withinTolerance) {
+        console.log("✅ [BORROWING] Balance accepted within tolerance");
+      } else {
+        const errorMessage = `Saldo disponível insuficiente de ${collateralAsset}. Total: ${formatDecimal(totalBalance)}, Já bloqueado: ${formatDecimal(lockedAmount)}, Disponível: ${formatDecimal(availableBalance)}, Necessário: ${formatDecimal(collateralAmount)}`;
+        errors.push(errorMessage);
+      }
     }
 
-    // 3. Check collateral requirements
+    // 3. Check collateral requirements with centralized validation
     if (prices.length > 0) {
       const collateralValidation = validateCollateral(asset, amount, collateralAsset, collateralAmount);
       if (!collateralValidation.isValid) {
@@ -120,9 +137,13 @@ export const useBorrowingValidation = () => {
       errors.push("Preços dos ativos não disponíveis");
     }
 
-    const isValid = errors.length === 0;
+    const isValid = errors.length === 0 || balanceValidation.withinTolerance;
     
-    console.log("🔍 [BORROWING] Enhanced validation complete:", { isValid, errors });
+    console.log("🔍 [BORROWING] Enhanced centralized validation complete:", { 
+      isValid, 
+      errors,
+      withinTolerance: balanceValidation.withinTolerance 
+    });
     
     if (!isValid) {
       toast({

@@ -2,7 +2,8 @@
 import { useState, useEffect } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { getTokenLiquidity } from "@/services/crypto/lending";
-import { hasEnoughBalanceForLending, formatDecimal, isEqualWithTolerance } from "@/lib/utils";
+import { formatDecimal } from "@/lib/utils";
+import { validateFinancialBalance, generateBalanceErrorMessage } from "@/utils/financialValidation";
 
 interface UseClosePositionDialogProps {
   positionId: string;
@@ -46,7 +47,7 @@ export function useClosePositionDialog({
   const hasEnoughLiquidity = position && 
     ((type === "lending" && totalAmount <= poolLiquidity * 0.5) || type === "borrowing");
   
-  // Enhanced balance calculation for all currencies with consistent logic
+  // Enhanced balance calculation with centralized validation
   const getAvailableBalance = (): number => {
     const symbolUpper = symbol.toUpperCase();
     
@@ -80,18 +81,23 @@ export function useClosePositionDialog({
   };
   
   const availableBalance = getAvailableBalance();
-  const hasSufficientBalance = type === "borrowing" ? hasEnoughBalanceForLending(availableBalance, totalAmount) : true;
   
-  console.log("🔍 [CLOSE DIALOG] Enhanced balance validation:", {
+  // Use centralized validation system
+  const balanceValidation = type === "borrowing" 
+    ? validateFinancialBalance(availableBalance, totalAmount, "close_position_balance")
+    : { isValid: true, withinTolerance: true, difference: 0, details: { available: "", required: "", difference: "", tolerance: 0 } };
+  
+  const hasSufficientBalance = type === "borrowing" ? balanceValidation.isValid : true;
+  
+  console.log("🔍 [CLOSE DIALOG] Enhanced centralized balance validation:", {
     type,
     symbol,
     positionId: position?.id,
     totalAmount: formatDecimal(totalAmount),
     availableBalance: formatDecimal(availableBalance),
     hasSufficientBalance,
-    balanceDifference: formatDecimal(availableBalance - totalAmount),
-    tolerance: "1e-6 (enhanced)",
-    withinTolerance: Math.abs(availableBalance - totalAmount) <= 1e-6
+    withinTolerance: balanceValidation.withinTolerance,
+    validationDetails: balanceValidation.details
   });
   
   const handleClose = async () => {
@@ -119,18 +125,18 @@ export function useClosePositionDialog({
           setOperationDetails(`${formatDecimal(totalAmount)} ${symbol} creditados na sua carteira`);
         }
       } else if (type === "borrowing") {
-        // Enhanced validation with tolerance check
-        const tolerance = 1e-6;
-        const shortfall = totalAmount - availableBalance;
-        
-        if (!hasSufficientBalance && Math.abs(shortfall) > tolerance) {
+        // Enhanced validation with centralized system
+        if (!balanceValidation.isValid) {
           console.warn("⚠️ [CLOSE DIALOG] Insufficient user balance for repayment:", {
             availableBalance: formatDecimal(availableBalance),
             totalAmount: formatDecimal(totalAmount),
-            shortfall: formatDecimal(shortfall),
-            tolerance
+            withinTolerance: balanceValidation.withinTolerance,
+            validationDetails: balanceValidation.details
           });
-          setError(`Saldo insuficiente para quitar este empréstimo. Necessário: ${formatDecimal(totalAmount)} ${symbol}. Disponível: ${formatDecimal(availableBalance)} ${symbol}. Faltam: ${formatDecimal(Math.abs(shortfall))} ${symbol}.`);
+          
+          // Generate enhanced error message
+          const errorMessage = generateBalanceErrorMessage(symbol, balanceValidation, true);
+          setError(errorMessage);
           setLoading(false);
           return;
         }
@@ -140,7 +146,7 @@ export function useClosePositionDialog({
           totalAmount: formatDecimal(totalAmount), 
           availableBalance: formatDecimal(availableBalance),
           balanceCheck: hasSufficientBalance,
-          tolerance: "1e-6 (enhanced)"
+          withinTolerance: balanceValidation.withinTolerance
         });
         setOperationDetails(`Quitando empréstimo de ${formatDecimal(totalAmount)} ${symbol}...`);
         
@@ -180,9 +186,9 @@ export function useClosePositionDialog({
     onOpenChange(false);
   };
 
-  // Enhanced validation for proceed capability
+  // Enhanced validation for proceed capability using centralized system
   const canProceed = (type === "lending" && hasEnoughLiquidity) || 
-                    (type === "borrowing" && (hasSufficientBalance || Math.abs(totalAmount - availableBalance) <= 1e-6));
+                    (type === "borrowing" && (balanceValidation.isValid || balanceValidation.withinTolerance));
 
   return {
     loading,
