@@ -1,0 +1,72 @@
+
+import { Card, CardContent } from "@/components/ui/card";
+
+interface LendingPosition {
+  id: string;
+  asset: string;
+  amount: number;
+  apy: number;
+  interest: number;
+  startDate: string;
+}
+
+interface BorrowingPosition {
+  id: string;
+  asset: string;
+  amount: number;
+  apr: number;
+  interest: number;
+  collateral: { asset: string; amount: number };
+}
+
+interface PositionCardProps {
+  position: LendingPosition | BorrowingPosition;
+  type: "lending" | "borrowing";
+}
+
+export function PositionCard({ position, type }: PositionCardProps) {
+  const isLending = type === "lending";
+  const lendingPosition = position as LendingPosition;
+  const borrowingPosition = position as BorrowingPosition;
+  
+  return (
+    <Card className="border-primary/40">
+      <CardContent className="pt-4">
+        <div className="flex items-center mb-2">
+          <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center text-xs font-semibold mr-2">
+            {position.asset.substring(0, 2)}
+          </div>
+          <div>
+            <p className="font-medium">{position.asset}</p>
+            <p className="text-xs text-muted-foreground">
+              {isLending ? lendingPosition.apy : borrowingPosition.apr}% {isLending ? "APY" : "APR"}
+            </p>
+          </div>
+        </div>
+        <div className="space-y-1 mt-4">
+          <div className="flex justify-between">
+            <span className="text-sm">{isLending ? "Valor" : "Valor tomado"}</span>
+            <span className="font-medium">{position.amount.toLocaleString()} {position.asset}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-sm">Juros acumulados</span>
+            <span className="font-medium">{position.interest.toLocaleString()} {position.asset}</span>
+          </div>
+          {isLending ? (
+            <div className="flex justify-between">
+              <span className="text-sm">Data de início</span>
+              <span className="font-medium">{new Date(lendingPosition.startDate).toLocaleDateString()}</span>
+            </div>
+          ) : (
+            <div className="flex justify-between">
+              <span className="text-sm">Colateral</span>
+              <span className="font-medium">
+                {borrowingPosition.collateral.amount.toLocaleString()} {borrowingPosition.collateral.asset}
+              </span>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
