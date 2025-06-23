@@ -1,45 +1,10 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { initialPrices } from './initialData';
+
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { CryptoPrice } from './types';
 import { fetchCryptoData } from './coingeckoApi';
-
-// Config for the update frequency
-const UPDATE_INTERVAL = 300000; // 5 minutes between regular updates
-const SIGNIFICANT_CHANGE_THRESHOLD = 1; // Reduced from 5% to 1% for more responsive updates
-const DEBOUNCE_DELAY = 300; // 300ms debounce delay for refreshing prices
-
-// Create a singleton store for prices to ensure single source of truth
-const priceStore = {
-  prices: initialPrices,
-  isLoading: true,
-  error: null as string | null,
-  lastUpdate: new Date(),
-  listeners: new Set<() => void>(),
-  
-  // Method to notify all listeners of updates
-  notifyListeners() {
-    this.listeners.forEach(listener => listener());
-  },
-  
-  // Update prices and notify listeners
-  updatePrices(newPrices: CryptoPrice[]) {
-    this.prices = newPrices;
-    this.lastUpdate = new Date();
-    this.notifyListeners();
-  },
-  
-  // Set loading state and notify listeners
-  setLoading(loading: boolean) {
-    this.isLoading = loading;
-    this.notifyListeners();
-  },
-  
-  // Set error and notify listeners
-  setError(error: string | null) {
-    this.error = error;
-    this.notifyListeners();
-  }
-};
+import { priceStore } from './price/priceStore';
+import { usePriceUpdateService } from './price/priceUpdateService';
+import { PRICE_CONFIG } from './price/priceConfig';
 
 export const useCryptoPrices = () => {
   // Use local state that will sync with the global store
@@ -48,78 +13,7 @@ export const useCryptoPrices = () => {
   const [error, setError] = useState<string | null>(priceStore.error);
   const [lastUpdate, setLastUpdate] = useState<Date>(priceStore.lastUpdate);
   
-  const updateInProgressRef = useRef(false);
-  const updateTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const refreshDebounceTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Function to fetch and update prices
-  const updatePrices = useCallback(async () => {
-    // Skip if update already in progress
-    if (updateInProgressRef.current) {
-      return;
-    }
-    
-    updateInProgressRef.current = true;
-    priceStore.setLoading(true);
-    
-    try {
-      console.log("Fetching new crypto prices...");
-      const newPrices = await fetchCryptoData();
-      if (newPrices.length > 0) {
-        priceStore.updatePrices(newPrices);
-        console.log("Crypto prices updated successfully");
-      }
-      priceStore.setError(null);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch cryptocurrency data';
-      priceStore.setError(errorMessage);
-      console.error('Error updating prices:', err);
-    } finally {
-      priceStore.setLoading(false);
-      updateInProgressRef.current = false;
-    }
-  }, []);
-
-  // Check if there's a significant change between old and new prices
-  const hasSignificantChange = useCallback((oldPrices: CryptoPrice[], newPrices: CryptoPrice[]): boolean => {
-    for (const newPrice of newPrices) {
-      const oldPrice = oldPrices.find(p => p.symbol === newPrice.symbol);
-      if (!oldPrice) continue;
-      
-      const percentChange = Math.abs((newPrice.price - oldPrice.price) / oldPrice.price * 100);
-      if (percentChange >= SIGNIFICANT_CHANGE_THRESHOLD) {
-        console.log(`Significant price change detected for ${newPrice.symbol}: ${percentChange.toFixed(2)}%`);
-        return true;
-      }
-    }
-    return false;
-  }, []);
-  
-  // Function to refresh prices with debounce
-  const refreshPrices = useCallback(() => {
-    // Clear any pending debounced updates
-    if (refreshDebounceTimerRef.current) {
-      clearTimeout(refreshDebounceTimerRef.current);
-    }
-    
-    // Set loading state immediately for better UX
-    priceStore.setLoading(true);
-    
-    // Set a small delay to avoid multiple calls
-    refreshDebounceTimerRef.current = setTimeout(() => {
-      // Only trigger API call if no update is in progress
-      if (!updateInProgressRef.current) {
-        // Clear any pending scheduled updates
-        if (updateTimeoutRef.current) {
-          clearTimeout(updateTimeoutRef.current);
-          updateTimeoutRef.current = null;
-        }
-        
-        updatePrices();
-      }
-      refreshDebounceTimerRef.current = null;
-    }, DEBOUNCE_DELAY);
-  }, [updatePrices]);
+  const { updatePrices, hasSignificantChange, refreshPrices, cleanup } = usePriceUpdateService();
   
   // Sync local state with global store when it changes
   useEffect(() => {
@@ -140,7 +34,7 @@ export const useCryptoPrices = () => {
         : 0;
       
       const now = new Date().getTime();
-      const isDataStale = (now - lastUpdateTimestamp) > UPDATE_INTERVAL;
+      const isDataStale = (now - lastUpdateTimestamp) > PRICE_CONFIG.UPDATE_INTERVAL;
       
       if (isDataStale) {
         console.log("Initial price data is stale, refreshing...");
@@ -156,24 +50,17 @@ export const useCryptoPrices = () => {
     
     // Cleanup function
     return () => {
-      if (refreshDebounceTimerRef.current) {
-        clearTimeout(refreshDebounceTimerRef.current);
-      }
-      if (updateTimeoutRef.current) {
-        clearTimeout(updateTimeoutRef.current);
-      }
+      cleanup();
       priceStore.listeners.delete(handleStoreUpdate);
     };
-  }, [refreshPrices]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [refreshPrices, cleanup]);
   
   // Less frequent background updates - only using the interval approach for significant changes  
   useEffect(() => {
     const interval = setInterval(async () => {
-      // Skip if update already in progress or if it's been less than UPDATE_INTERVAL since last update
-      if (updateInProgressRef.current) return;
-      
+      // Skip if it's been less than UPDATE_INTERVAL since last update
       const timeSinceLastUpdate = Date.now() - priceStore.lastUpdate.getTime();
-      if (timeSinceLastUpdate < UPDATE_INTERVAL) {
+      if (timeSinceLastUpdate < PRICE_CONFIG.UPDATE_INTERVAL) {
         return;
       }
       
@@ -194,7 +81,7 @@ export const useCryptoPrices = () => {
       } catch (err) {
         console.error('Background price update error:', err);
       }
-    }, UPDATE_INTERVAL);
+    }, PRICE_CONFIG.UPDATE_INTERVAL);
 
     return () => clearInterval(interval);
   }, [hasSignificantChange]);
