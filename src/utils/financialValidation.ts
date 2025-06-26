@@ -1,120 +1,150 @@
 
-import { formatDecimal } from "@/lib/utils";
-
-// Increased tolerance for financial operations to handle micro-differences better
-export const FINANCIAL_TOLERANCE = 1e-5; // Increased from 1e-6 to 1e-5
+// Enhanced financial validation with standardized tolerance and precision handling
+export const FINANCIAL_TOLERANCE = 1e-8; // Ultra-precise tolerance for all financial operations
+export const DISPLAY_PRECISION = 8; // Display precision for user-facing numbers
+export const CALCULATION_PRECISION = 12; // Internal calculation precision
 
 /**
- * Centralized function for all financial balance validations
- * Ensures consistent tolerance handling across the entire application
+ * Validates if a balance is sufficient for an operation with enhanced precision
  */
 export function validateFinancialBalance(
-  availableBalance: number,
-  requiredAmount: number,
-  context: string = "balance_check"
+  availableBalance: number, 
+  requiredAmount: number, 
+  operationId: string = "unknown"
 ): {
   isValid: boolean;
-  difference: number;
   withinTolerance: boolean;
+  adjustedAmount: number;
   details: {
     available: string;
     required: string;
     difference: string;
-    tolerance: number;
   };
+  message?: string;
 } {
+  console.log(`💰 [VALIDATION] ${operationId} - Balance check:`, {
+    available: formatDecimal(availableBalance),
+    required: formatDecimal(requiredAmount),
+    tolerance: FINANCIAL_TOLERANCE
+  });
+  
   const difference = availableBalance - requiredAmount;
   const withinTolerance = Math.abs(difference) <= FINANCIAL_TOLERANCE;
   const isValid = difference >= -FINANCIAL_TOLERANCE;
-
-  const details = {
-    available: formatDecimal(availableBalance),
-    required: formatDecimal(requiredAmount),
-    difference: formatDecimal(difference),
-    tolerance: FINANCIAL_TOLERANCE
-  };
-
-  console.log(`💰 [FINANCIAL VALIDATION] ${context.toUpperCase()}:`, {
-    ...details,
+  
+  // For micro-precision cases, adjust the amount to available balance
+  let adjustedAmount = requiredAmount;
+  let message: string | undefined;
+  
+  if (difference < 0 && withinTolerance) {
+    adjustedAmount = availableBalance;
+    message = `Valor ajustado para ${formatDecimal(adjustedAmount)} devido à precisão numérica`;
+    console.log(`🔧 [VALIDATION] ${operationId} - Micro-precision adjustment:`, {
+      original: formatDecimal(requiredAmount),
+      adjusted: formatDecimal(adjustedAmount),
+      difference: formatDecimal(Math.abs(difference))
+    });
+  }
+  
+  const result = {
     isValid,
     withinTolerance,
-    context,
-    rawAvailable: availableBalance,
-    rawRequired: requiredAmount,
-    rawDifference: difference
+    adjustedAmount,
+    details: {
+      available: formatDecimal(availableBalance),
+      required: formatDecimal(requiredAmount),
+      difference: formatDecimal(difference)
+    },
+    message
+  };
+  
+  console.log(`✅ [VALIDATION] ${operationId} - Result:`, {
+    isValid: result.isValid,
+    withinTolerance: result.withinTolerance,
+    adjustedAmount: formatDecimal(result.adjustedAmount)
   });
-
-  return {
-    isValid,
-    difference,
-    withinTolerance,
-    details
-  };
+  
+  return result;
 }
 
 /**
- * Enhanced error message generator for balance validation failures
- */
-export function generateBalanceErrorMessage(
-  asset: string,
-  validation: ReturnType<typeof validateFinancialBalance>,
-  showExactValues: boolean = false
-): string {
-  const { details, withinTolerance } = validation;
-  
-  if (withinTolerance) {
-    return `Diferença mínima detectada (${details.difference} ${asset}). Operação permitida dentro da tolerância.`;
-  }
-
-  const baseMessage = `Saldo insuficiente. Disponível: ${details.available} ${asset}, Necessário: ${details.required} ${asset}`;
-  
-  if (showExactValues) {
-    return `${baseMessage}. Diferença: ${details.difference} ${asset} (tolerância: ${details.tolerance})`;
-  }
-  
-  return baseMessage;
-}
-
-/**
- * Special validation for repayment operations that handles micro-precision issues
+ * Enhanced validation specifically for repayment operations
  */
 export function validateRepaymentBalance(
   availableBalance: number,
-  totalDebt: number,
+  repaymentAmount: number,
   asset: string,
-  context: string = "repayment_validation"
+  operationId: string = "repayment"
 ): {
   isValid: boolean;
-  adjustedAmount: number;
   withinTolerance: boolean;
+  adjustedAmount: number;
   message?: string;
 } {
-  const validation = validateFinancialBalance(availableBalance, totalDebt, context);
-  
-  console.log(`🔍 [REPAYMENT VALIDATION] ${context}:`, {
+  console.log(`💳 [REPAYMENT VALIDATION] ${operationId}:`, {
     asset,
-    availableBalance: formatDecimal(availableBalance),
-    totalDebt: formatDecimal(totalDebt),
-    difference: formatDecimal(validation.difference),
-    withinTolerance: validation.withinTolerance,
-    isValid: validation.isValid
+    available: formatDecimal(availableBalance),
+    repayment: formatDecimal(repaymentAmount)
   });
-
-  // If within tolerance but appears insufficient, allow the payment
-  if (validation.withinTolerance && !validation.isValid) {
-    console.log(`✅ [REPAYMENT VALIDATION] Allowing payment within tolerance for ${asset}`);
+  
+  const baseValidation = validateFinancialBalance(availableBalance, repaymentAmount, operationId);
+  
+  // Enhanced repayment-specific logic
+  if (!baseValidation.isValid && !baseValidation.withinTolerance) {
     return {
-      isValid: true,
-      adjustedAmount: Math.min(totalDebt, availableBalance),
-      withinTolerance: true,
-      message: `Pagamento autorizado com diferença mínima de ${formatDecimal(Math.abs(validation.difference))} ${asset}`
+      isValid: false,
+      withinTolerance: false,
+      adjustedAmount: repaymentAmount,
+      message: `Saldo insuficiente para pagar ${formatDecimal(repaymentAmount)} ${asset}. Disponível: ${formatDecimal(availableBalance)} ${asset}`
     };
   }
-
+  
   return {
-    isValid: validation.isValid,
-    adjustedAmount: totalDebt,
-    withinTolerance: validation.withinTolerance,
-    message: validation.isValid ? undefined : generateBalanceErrorMessage(asset, validation, true)
+    isValid: baseValidation.isValid,
+    withinTolerance: baseValidation.withinTolerance,
+    adjustedAmount: baseValidation.adjustedAmount,
+    message: baseValidation.message
   };
+}
+
+/**
+ * Formats decimal numbers with consistent precision
+ */
+export function formatDecimal(value: number, precision: number = DISPLAY_PRECISION): string {
+  if (Math.abs(value) < FINANCIAL_TOLERANCE) {
+    return "0";
+  }
+  
+  return value.toFixed(precision).replace(/\.?0+$/, '');
+}
+
+/**
+ * Generates consistent error messages for balance validation failures
+ */
+export function generateBalanceErrorMessage(
+  availableBalance: number,
+  requiredAmount: number,
+  asset: string,
+  operation: string = "operação"
+): string {
+  const shortfall = requiredAmount - availableBalance;
+  
+  return `Saldo insuficiente para ${operation}. ` +
+         `Necessário: ${formatDecimal(requiredAmount)} ${asset}, ` +
+         `Disponível: ${formatDecimal(availableBalance)} ${asset}, ` +
+         `Faltam: ${formatDecimal(shortfall)} ${asset}`;
+}
+
+/**
+ * Checks if two financial values are equal within tolerance
+ */
+export function isFinanciallyEqual(value1: number, value2: number): boolean {
+  return Math.abs(value1 - value2) <= FINANCIAL_TOLERANCE;
+}
+
+/**
+ * Rounds a financial value to avoid floating point precision issues
+ */
+export function roundFinancial(value: number): number {
+  return Math.round(value * (10 ** CALCULATION_PRECISION)) / (10 ** CALCULATION_PRECISION);
 }
