@@ -6,7 +6,7 @@ import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { ConsolidatedLendingOperations } from '@/services/crypto/lending/core/consolidatedOperations';
 import { SystemMonitoring } from '@/services/crypto/lending/core/systemMonitoring';
 import { OperationRollback } from '@/services/crypto/lending/core/operationRollback';
-import { useToast } from '@/components/ui/use-toast';
+import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
 
 export function useConsolidatedLending() {
