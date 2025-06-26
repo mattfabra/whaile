@@ -1,42 +1,25 @@
 
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import { useWallet } from '@/contexts/WalletContext';
-import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { ConsolidatedLendingOperations } from '@/services/crypto/lending/core/consolidatedOperations';
-import { SystemMonitoring } from '@/services/crypto/lending/core/systemMonitoring';
-import { OperationRollback } from '@/services/crypto/lending/core/operationRollback';
 import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
 
-export function useConsolidatedLending() {
-  const { assets, balance, lendingPositions, borrowingPositions, setAssets } = useWallet();
-  const { prices } = useCryptoPrices();
+interface UseConsolidatedLendingOperationsProps {
+  loading: boolean;
+  setLoading: (loading: boolean) => void;
+  setLastIntegrityReport: (report: any) => void;
+  rollbackOperation: (rollbackId: string) => Promise<boolean>;
+}
+
+export function useConsolidatedLendingOperations({
+  loading,
+  setLoading,
+  setLastIntegrityReport,
+  rollbackOperation
+}: UseConsolidatedLendingOperationsProps) {
+  const { assets, balance } = useWallet();
   const { toast } = useToast();
-  const [loading, setLoading] = useState(false);
-  const [lastIntegrityReport, setLastIntegrityReport] = useState<any>(null);
-  const [monitoringActive, setMonitoringActive] = useState(false);
-
-  // Start automatic monitoring
-  const startMonitoring = useCallback(() => {
-    if (!monitoringActive) {
-      SystemMonitoring.startMonitoring(
-        () => assets,
-        () => balance,
-        () => prices
-      );
-      setMonitoringActive(true);
-      console.log("🔍 [CONSOLIDATED HOOK] System monitoring started");
-    }
-  }, [assets, balance, prices, monitoringActive]);
-
-  // Stop monitoring
-  const stopMonitoring = useCallback(() => {
-    if (monitoringActive) {
-      SystemMonitoring.stopMonitoring();
-      setMonitoringActive(false);
-      console.log("🛑 [CONSOLIDATED HOOK] System monitoring stopped");
-    }
-  }, [monitoringActive]);
 
   const createLendingPosition = useCallback(async (
     asset: string, 
@@ -101,7 +84,7 @@ export function useConsolidatedLending() {
     } finally {
       setLoading(false);
     }
-  }, [assets, balance, toast]);
+  }, [assets, balance, toast, setLoading, setLastIntegrityReport, rollbackOperation]);
 
   const withdrawLending = useCallback(async (
     positionId: string, 
@@ -160,7 +143,7 @@ export function useConsolidatedLending() {
     } finally {
       setLoading(false);
     }
-  }, [assets, balance, toast]);
+  }, [assets, balance, toast, setLoading, setLastIntegrityReport, rollbackOperation]);
 
   const repayBorrowing = useCallback(async (
     positionId: string, 
@@ -214,86 +197,11 @@ export function useConsolidatedLending() {
     } finally {
       setLoading(false);
     }
-  }, [assets, balance, toast]);
-
-  const performSystemCheck = useCallback(async (): Promise<any> => {
-    console.log("🔍 [CONSOLIDATED HOOK] Performing system check...");
-    
-    const result = ConsolidatedLendingOperations.performSystemCheck(
-      assets, balance, prices
-    );
-    
-    setLastIntegrityReport(result.integrityReport);
-    
-    toast({
-      title: result.success ? "Sistema íntegro" : "Problemas detectados",
-      description: result.message,
-      variant: result.success ? "default" : "destructive",
-    });
-    
-    return result.integrityReport;
-  }, [assets, balance, prices, toast]);
-
-  const cleanupSystem = useCallback(async (): Promise<boolean> => {
-    console.log("🧹 [CONSOLIDATED HOOK] Cleaning up system...");
-    
-    const result = ConsolidatedLendingOperations.cleanupSystem(assets, balance);
-    
-    toast({
-      title: "Limpeza do sistema",
-      description: result.message,
-    });
-    
-    return result.success;
-  }, [assets, balance, toast]);
-
-  // Rollback operation
-  const rollbackOperation = useCallback(async (rollbackId: string): Promise<boolean> => {
-    console.log("🔄 [CONSOLIDATED HOOK] Rolling back operation:", rollbackId);
-    
-    const result = ConsolidatedLendingOperations.rollbackOperation(
-      rollbackId, setAssets, () => {} // setBalance not available in context
-    );
-    
-    toast({
-      title: result.success ? "Rollback realizado" : "Erro no rollback",
-      description: result.message,
-      variant: result.success ? "default" : "destructive",
-    });
-    
-    return result.success;
-  }, [setAssets, toast]);
-
-  // Get rollback statistics
-  const getRollbackStatistics = useCallback(() => {
-    return OperationRollback.getStatistics();
-  }, []);
+  }, [assets, balance, toast, setLoading, rollbackOperation]);
 
   return {
-    // Operations
     createLendingPosition,
     withdrawLending,
-    repayBorrowing,
-    
-    // System maintenance
-    performSystemCheck,
-    cleanupSystem,
-    rollbackOperation,
-    
-    // Monitoring
-    startMonitoring,
-    stopMonitoring,
-    monitoringActive,
-    
-    // State
-    loading,
-    lastIntegrityReport,
-    
-    // Statistics
-    getRollbackStatistics,
-    
-    // Current positions (from wallet context)
-    lendingPositions,
-    borrowingPositions
+    repayBorrowing
   };
 }
