@@ -1,7 +1,8 @@
 
 import { Asset, LendingPosition, BorrowingPosition } from "@/types/wallet";
+import { SystemIntegrityChecker, SystemIntegrityReport } from "./systemIntegrity";
 
-// Health check for the entire lending/borrowing system
+// Backward compatibility wrapper for existing systemHealthCheck function
 export const systemHealthCheck = (
   assets: Asset[],
   lendingPositions: LendingPosition[],
@@ -17,47 +18,43 @@ export const systemHealthCheck = (
     activeBorrowingPositions: number;
   };
 } => {
-  const issues: string[] = [];
+  console.log("🏥 [LEGACY HEALTH CHECK] Using legacy wrapper - consider migrating to SystemIntegrityChecker");
   
-  // Check for negative balances
-  const negativeBalances = assets.filter(asset => asset.amount < 0);
-  if (negativeBalances.length > 0) {
-    issues.push(`Saldos negativos detectados: ${negativeBalances.map(a => a.symbol).join(', ')}`);
-  }
-  
-  // Check for positions without corresponding assets
-  const orphanedLending = lendingPositions.filter(pos => 
-    !assets.some(asset => asset.symbol === pos.asset) && pos.amount > 0
+  const integrityReport = SystemIntegrityChecker.performFullCheck(
+    assets, lendingPositions, borrowingPositions, 0 // No balance provided in legacy call
   );
-  if (orphanedLending.length > 0) {
-    issues.push(`Posições de empréstimo órfãs: ${orphanedLending.length}`);
-  }
-  
-  const orphanedBorrowing = borrowingPositions.filter(pos => 
-    !assets.some(asset => asset.symbol === pos.collateral.asset) && pos.amount > 0
-  );
-  if (orphanedBorrowing.length > 0) {
-    issues.push(`Posições de colateral órfãs: ${orphanedBorrowing.length}`);
-  }
-  
-  const summary = {
-    totalAssets: assets.reduce((sum, asset) => sum + asset.value, 0),
-    totalLending: lendingPositions.reduce((sum, pos) => sum + pos.amount + pos.interest, 0),
-    totalBorrowing: borrowingPositions.reduce((sum, pos) => sum + pos.amount + pos.interest, 0),
-    activeLendingPositions: lendingPositions.length,
-    activeBorrowingPositions: borrowingPositions.length
-  };
-  
-  console.log("🏥 [HEALTH CHECK] System summary:", summary);
-  if (issues.length > 0) {
-    console.warn("⚠️ [HEALTH CHECK] Issues found:", issues);
-  } else {
-    console.log("✅ [HEALTH CHECK] System healthy");
-  }
   
   return {
-    healthy: issues.length === 0,
-    issues,
-    summary
+    healthy: integrityReport.healthy,
+    issues: [...integrityReport.criticalIssues, ...integrityReport.warnings],
+    summary: {
+      totalAssets: integrityReport.summary.totalAssets,
+      totalLending: integrityReport.summary.totalLending,
+      totalBorrowing: integrityReport.summary.totalBorrowing,
+      activeLendingPositions: integrityReport.summary.activeLendingPositions,
+      activeBorrowingPositions: integrityReport.summary.activeBorrowingPositions
+    }
   };
+};
+
+// New enhanced health check function
+export const performEnhancedHealthCheck = (
+  assets: Asset[],
+  lendingPositions: LendingPosition[],
+  borrowingPositions: BorrowingPosition[],
+  balance: number,
+  prices: { symbol: string; price: number }[] = []
+): SystemIntegrityReport => {
+  return SystemIntegrityChecker.performFullCheck(
+    assets, lendingPositions, borrowingPositions, balance, prices
+  );
+};
+
+// System cleanup function
+export const cleanupSystemHealth = (
+  assets: Asset[],
+  lendingPositions: LendingPosition[],
+  borrowingPositions: BorrowingPosition[]
+) => {
+  return SystemIntegrityChecker.cleanupSystem(assets, lendingPositions, borrowingPositions);
 };
