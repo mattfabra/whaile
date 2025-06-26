@@ -61,17 +61,19 @@ export const useRepaymentOperationsService = () => {
         return false;
       }
       
-      // Deduct the repayment amount from user's wallet
+      console.log("💸 [REPAY] Step 1: Deducting repayment from wallet");
+      // Step 1: Deduct the repayment amount from user's wallet
       borrowingWalletService.deductRepayment(position.asset, amount);
       
       // Handle full vs partial repayment
       if (result.removedPosition && position.collateral) {
-        console.log("🔓 [REPAY] Full repayment - unlocking collateral");
+        console.log("🔓 [REPAY] Full repayment detected - processing collateral unlock and asset removal");
         
-        // Unlock collateral using the management service
+        // Step 2: Unlock collateral using the management service
         const unlockedCollateral = collateralManagementService.unlockCollateral(id);
         
         if (unlockedCollateral) {
+          console.log("🔓 [REPAY] Step 2a: Returning unlocked collateral to wallet");
           // Return collateral to wallet
           borrowingWalletService.returnCollateral(
             unlockedCollateral.asset, 
@@ -80,7 +82,7 @@ export const useRepaymentOperationsService = () => {
           
           console.log("✅ [REPAY] Collateral unlocked and returned:", unlockedCollateral);
         } else {
-          console.warn("⚠️ [REPAY] No locked collateral found in management service");
+          console.warn("⚠️ [REPAY] No locked collateral found in management service, using position data");
           
           // Fallback to position data
           borrowingWalletService.returnCollateral(
@@ -89,24 +91,30 @@ export const useRepaymentOperationsService = () => {
           );
         }
         
-        // 🔧 BUG FIX: Remove the TOTAL debt (principal + interest) from wallet, not just principal
-        console.log("🗑️ [REPAY] Removing total debt from wallet:", {
+        // Step 3: 🔧 CRITICAL BUG FIX - Remove the TOTAL borrowed asset from wallet
+        console.log("🗑️ [REPAY] Step 3: Removing total borrowed asset from wallet:", {
           asset: position.asset,
           totalDebtAmount: formatDecimal(totalDebt),
-          previousPrincipalOnly: formatDecimal(position.amount)
+          previousPrincipalOnly: formatDecimal(position.amount),
+          operation: 'REMOVE_BORROWED_ASSET'
         });
         
-        borrowingWalletService.removeBorrowedAsset(position.asset, totalDebt);
+        // Wait a bit to ensure previous operations complete
+        setTimeout(() => {
+          borrowingWalletService.removeBorrowedAsset(position.asset, totalDebt);
+          console.log("✅ [REPAY] Borrowed asset removal completed");
+        }, 100);
         
+        // Step 4: Update positions state
         setBorrowingPositions(prev => {
           const updated = prev.filter(p => p.id !== id);
-          console.log("🗑️ [REPAY] Position removed, remaining:", updated.length);
+          console.log("🗑️ [REPAY] Position removed from state, remaining positions:", updated.length);
           return updated;
         });
         
         toast({
           title: "Empréstimo quitado com sucesso!",
-          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${formatDecimal(position.collateral.amount)} ${position.collateral.asset}. O colateral foi desbloqueado e está novamente disponível na sua carteira.`,
+          description: `Você repagou completamente seu empréstimo de ${position.asset} e recuperou seu colateral de ${formatDecimal(position.collateral.amount)} ${position.collateral.asset}. O ativo emprestado foi removido da sua carteira.`,
         });
       } else if (result.newPosition) {
         setBorrowingPositions(prev => {
@@ -120,6 +128,12 @@ export const useRepaymentOperationsService = () => {
           description: `Você repagou ${formatDecimal(amount)} ${position.asset} do seu empréstimo. O colateral permanece bloqueado como garantia.`,
         });
       }
+      
+      // Final step: Trigger portfolio update
+      console.log("📊 [REPAY] Triggering portfolio update");
+      window.dispatchEvent(new CustomEvent('portfolio-updated', {
+        detail: { source: 'borrowing-repayment-complete', positionId: id, isFullRepayment }
+      }));
       
       return result.success;
     } catch (error) {

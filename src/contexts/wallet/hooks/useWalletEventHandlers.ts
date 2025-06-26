@@ -20,17 +20,26 @@ export const useWalletEventHandlers = ({ assets, setAssets }: UseWalletEventHand
         if (existingAssetIndex >= 0) {
           const newAssets = [...assets];
           const currentAmount = newAssets[existingAssetIndex].amount;
-          const newAmount = Math.max(0, currentAmount + amount);
+          const newAmount = currentAmount + amount;
           
-          newAssets[existingAssetIndex] = {
-            ...newAssets[existingAssetIndex],
-            amount: newAmount,
-            value: newAmount
-          };
+          console.log(`💰 [WALLET] USDT calculation: ${currentAmount} + ${amount} = ${newAmount}`);
+          
+          // 🔧 BUG FIX: Remove asset completely if amount becomes zero or negative
+          if (newAmount <= 0.00001) {
+            console.log(`🗑️ [WALLET] Removing USDT asset (amount: ${newAmount} <= 0.00001)`);
+            newAssets.splice(existingAssetIndex, 1);
+          } else {
+            newAssets[existingAssetIndex] = {
+              ...newAssets[existingAssetIndex],
+              amount: newAmount,
+              value: newAmount
+            };
+            console.log(`📈 [WALLET] USDT updated: ${currentAmount} → ${newAmount} (${amount > 0 ? '+' : ''}${amount})`);
+          }
+          
           setAssets(newAssets);
-          console.log(`📈 [WALLET] USDT updated: ${currentAmount} → ${newAmount} (${amount > 0 ? '+' : ''}${amount})`);
         } else if (amount > 0) {
-          // Create new USDT asset
+          // Create new USDT asset only if amount is positive
           setAssets([...assets, {
             symbol: 'USDT',
             name: 'Tether',
@@ -46,17 +55,36 @@ export const useWalletEventHandlers = ({ assets, setAssets }: UseWalletEventHand
         if (existingAssetIndex >= 0) {
           const newAssets = [...assets];
           const currentAmount = newAssets[existingAssetIndex].amount;
-          const newAmount = Math.max(0, currentAmount + amount);
+          const newAmount = currentAmount + amount;
           
-          newAssets[existingAssetIndex] = {
-            ...newAssets[existingAssetIndex],
-            amount: newAmount,
-            value: newAmount // Simplified - in reality would use market price
-          };
+          console.log(`💰 [WALLET] ${asset} calculation: ${currentAmount} + ${amount} = ${newAmount}`);
+          
+          // 🔧 BUG FIX: Remove asset completely if amount becomes zero or negative
+          if (newAmount <= 0.00001) {
+            console.log(`🗑️ [WALLET] Removing ${asset} asset (amount: ${newAmount} <= 0.00001)`);
+            newAssets.splice(existingAssetIndex, 1);
+            
+            // Dispatch event to confirm asset removal
+            const assetRemovedEvent = new CustomEvent('asset-removed', {
+              detail: { 
+                asset, 
+                finalAmount: newAmount,
+                source: source || 'fund-change'
+              }
+            });
+            window.dispatchEvent(assetRemovedEvent);
+          } else {
+            newAssets[existingAssetIndex] = {
+              ...newAssets[existingAssetIndex],
+              amount: newAmount,
+              value: newAmount // Simplified - in reality would use market price
+            };
+            console.log(`📈 [WALLET] ${asset} updated: ${currentAmount} → ${newAmount} (${amount > 0 ? '+' : ''}${amount})`);
+          }
+          
           setAssets(newAssets);
-          console.log(`📈 [WALLET] ${asset} updated: ${currentAmount} → ${newAmount} (${amount > 0 ? '+' : ''}${amount})`);
         } else if (amount > 0) {
-          // Create new asset
+          // Create new asset only if amount is positive
           setAssets([...assets, {
             symbol: asset,
             name: asset,
@@ -64,8 +92,16 @@ export const useWalletEventHandlers = ({ assets, setAssets }: UseWalletEventHand
             value: amount // Simplified
           }]);
           console.log(`✨ [WALLET] New ${asset} asset created with ${amount} ${asset}`);
+        } else {
+          console.log(`⚠️ [WALLET] Attempted to create ${asset} with non-positive amount: ${amount}`);
         }
       }
+      
+      // Dispatch portfolio update after asset changes
+      console.log(`📊 [WALLET] Dispatching portfolio update after ${asset} change`);
+      window.dispatchEvent(new CustomEvent('portfolio-updated', {
+        detail: { source: `wallet-${source}`, asset, amount }
+      }));
     };
 
     // Handle specific collateral locking events
@@ -83,14 +119,20 @@ export const useWalletEventHandlers = ({ assets, setAssets }: UseWalletEventHand
         if (currentAmount >= amount) {
           const newAmount = currentAmount - amount;
           
-          newAssets[existingAssetIndex] = {
-            ...newAssets[existingAssetIndex],
-            amount: newAmount,
-            value: newAmount // Simplified
-          };
+          // 🔧 BUG FIX: Remove asset completely if amount becomes zero after locking
+          if (newAmount <= 0.00001) {
+            console.log(`🗑️ [WALLET] Removing ${asset} after collateral lock (amount: ${newAmount} <= 0.00001)`);
+            newAssets.splice(existingAssetIndex, 1);
+          } else {
+            newAssets[existingAssetIndex] = {
+              ...newAssets[existingAssetIndex],
+              amount: newAmount,
+              value: newAmount // Simplified
+            };
+          }
           
           setAssets(newAssets);
-          console.log(`🔒 [WALLET] Collateral LOCKED: ${asset} ${currentAmount} → ${newAmount} (locked: ${amount})`);
+          console.log(`🔒 [WALLET] Collateral LOCKED: ${asset} ${currentAmount} → ${newAmount <= 0.00001 ? 'REMOVED' : newAmount} (locked: ${amount})`);
           
           // Confirm the lock was successful
           const confirmEvent = new CustomEvent('collateral-lock-confirmed', {
