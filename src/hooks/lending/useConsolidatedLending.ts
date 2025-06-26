@@ -1,3 +1,4 @@
+
 import { useState, useCallback } from 'react';
 import { useWallet } from '@/contexts/WalletContext';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
@@ -78,7 +79,7 @@ export function useConsolidatedLending() {
               <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
                 Reverter
               </ToastAction>
-            )
+            ),
           });
         }
         
@@ -142,7 +143,7 @@ export function useConsolidatedLending() {
               <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
                 Reverter
               </ToastAction>
-            )
+            ),
           });
         }
         
@@ -196,7 +197,7 @@ export function useConsolidatedLending() {
               <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
                 Reverter
               </ToastAction>
-            )
+            ),
           });
         }
         
