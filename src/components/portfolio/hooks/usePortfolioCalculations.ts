@@ -3,38 +3,39 @@ import { useState, useEffect } from 'react';
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
+import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
 
 export const usePortfolioCalculations = () => {
-  const { assets } = useWallet();
+  const { assets, stakingPositions, lendingPositions } = useWallet();
   const { prices } = useCryptoPrices();
   const [portfolioValue, setPortfolioValue] = useState(0);
   const [availableValue, setAvailableValue] = useState(0);
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Improved calculation for portfolio value and 24h change with collateral consideration
+  // Enhanced calculation for portfolio value including staking and lending positions
   useEffect(() => {
     if (Array.isArray(prices) && prices.length > 0) {
       console.log("🏦 Portfolio Value calculation - Recalculating with assets:", assets);
+      console.log("🏦 Portfolio Value calculation - Including staking positions:", stakingPositions?.length || 0);
+      console.log("🏦 Portfolio Value calculation - Including lending positions:", lendingPositions?.length || 0);
       
       let totalValue = 0;
       let totalAvailableValue = 0;
       let previousTotalValue = 0;
       
       // Filter out assets with zero or nearly zero balance first
-      // Use a consistent threshold for dust calculation
       const DUST_THRESHOLD = 0.00001;
       const nonZeroAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
       
-      // Log the filtered assets for debugging
       console.log("🏦 Portfolio Value - Assets used for calculation:", 
         nonZeroAssets.map(a => ({ symbol: a.symbol, amount: a.amount })));
       
+      // Calculate value from available assets
       nonZeroAssets.forEach(asset => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         if (priceData) {
           const currentPrice = priceData.price;
-          // CONSISTENT CALCULATION: Use amount × current_price for ALL assets
           const assetValue = asset.amount * currentPrice;
           totalValue += assetValue;
           
@@ -45,16 +46,59 @@ export const usePortfolioCalculations = () => {
           totalAvailableValue += availableAssetValue;
           
           // Calculate previous value based on 24h change
-          // Use change24h if available, otherwise assume no change
           const change24h = priceData.change24h || 0;
           const previousPrice = currentPrice / (1 + (change24h / 100));
           previousTotalValue += asset.amount * previousPrice;
           
           console.log(`🏦 Portfolio Value - ${asset.symbol}: ${asset.amount} × $${currentPrice} = $${assetValue} (locked: ${lockedAmount}, available: $${availableAssetValue})`);
-        } else {
-          console.log(`🏦 Portfolio Value - No price data for ${asset.symbol}, using stored value.`);
         }
       });
+
+      // Calculate staking value
+      let stakingValue = 0;
+      if (stakingPositions && stakingPositions.length > 0) {
+        stakingPositions.forEach(position => {
+          const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
+          const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
+          const positionValue = position.amount * currentPrice;
+          stakingValue += positionValue;
+          totalValue += positionValue;
+          
+          // Calculate previous value for staking positions
+          if (priceData) {
+            const change24h = priceData.change24h || 0;
+            const previousPrice = currentPrice / (1 + (change24h / 100));
+            previousTotalValue += position.amount * previousPrice;
+          }
+          
+          console.log(`🏦 Portfolio Value - Staking ${position.asset}: ${position.amount} × $${currentPrice} = $${positionValue}`);
+        });
+      }
+
+      // Calculate lending value (principal + accrued interest)
+      let lendingValue = 0;
+      if (lendingPositions && lendingPositions.length > 0) {
+        lendingPositions.forEach(position => {
+          const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
+          const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
+          
+          // Calculate current interest for this position
+          const currentInterest = calculateAccumulatedInterest(position);
+          const totalPositionAmount = position.amount + currentInterest;
+          const positionValue = totalPositionAmount * currentPrice;
+          lendingValue += positionValue;
+          totalValue += positionValue;
+          
+          // Calculate previous value for lending positions
+          if (priceData) {
+            const change24h = priceData.change24h || 0;
+            const previousPrice = currentPrice / (1 + (change24h / 100));
+            previousTotalValue += totalPositionAmount * previousPrice;
+          }
+          
+          console.log(`🏦 Portfolio Value - Lending ${position.asset}: ${totalPositionAmount} × $${currentPrice} = $${positionValue}`);
+        });
+      }
       
       const percentChange = previousTotalValue > 0
         ? ((totalValue - previousTotalValue) / previousTotalValue) * 100
@@ -62,7 +106,11 @@ export const usePortfolioCalculations = () => {
         
       console.log("🏦 Portfolio Value calculation complete:", {
         nonZeroAssets: nonZeroAssets.length,
+        stakingPositions: stakingPositions?.length || 0,
+        lendingPositions: lendingPositions?.length || 0,
         totalValue,
+        stakingValue,
+        lendingValue,
         availableValue: totalAvailableValue,
         lockedValue: totalValue - totalAvailableValue,
         previousTotalValue,
@@ -72,13 +120,13 @@ export const usePortfolioCalculations = () => {
       setPortfolioValue(totalValue);
       setAvailableValue(totalAvailableValue);
       setPortfolioChange(percentChange);
-    } else if (assets.length === 0) {
-      console.log("🏦 Portfolio Value - No assets, resetting to 0");
+    } else if (assets.length === 0 && (!stakingPositions || stakingPositions.length === 0) && (!lendingPositions || lendingPositions.length === 0)) {
+      console.log("🏦 Portfolio Value - No assets, staking, or lending positions, resetting to 0");
       setPortfolioValue(0);
       setAvailableValue(0);
       setPortfolioChange(0);
     }
-  }, [prices, assets, refreshTrigger]);
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger]);
 
   return {
     portfolioValue,
