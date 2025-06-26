@@ -89,8 +89,14 @@ export const useRepaymentOperationsService = () => {
           );
         }
         
-        // Remove the originally borrowed amount from wallet
-        borrowingWalletService.removeBorrowedAsset(position.asset, position.amount);
+        // 🔧 BUG FIX: Remove the TOTAL debt (principal + interest) from wallet, not just principal
+        console.log("🗑️ [REPAY] Removing total debt from wallet:", {
+          asset: position.asset,
+          totalDebtAmount: formatDecimal(totalDebt),
+          previousPrincipalOnly: formatDecimal(position.amount)
+        });
+        
+        borrowingWalletService.removeBorrowedAsset(position.asset, totalDebt);
         
         setBorrowingPositions(prev => {
           const updated = prev.filter(p => p.id !== id);
