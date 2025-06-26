@@ -35,28 +35,25 @@ export class SystemIntegrityChecker {
     const warnings: string[] = [];
     const recommendations: string[] = [];
     
-    // 1. Check for negative balances - ENHANCED
+    // 1. Check for negative balances
     const negativeBalances = assets.filter(asset => asset.amount < -FINANCIAL_TOLERANCE);
     if (negativeBalances.length > 0) {
       criticalIssues.push(`Saldos negativos detectados: ${negativeBalances.map(a => `${a.symbol}: ${formatDecimal(a.amount)}`).join(', ')}`);
-      recommendations.push("Execute limpeza automática para corrigir saldos negativos");
     }
     
-    // 2. Check for orphaned lending positions - ENHANCED
+    // 2. Check for orphaned lending positions
     const orphanedLending = lendingPositions.filter(pos => {
-      const correspondingAsset = assets.find(asset => 
+      const hasCorrespondingAsset = assets.some(asset => 
         asset.symbol.toUpperCase() === pos.asset.toUpperCase()
       );
-      // Consider orphaned if no asset exists or asset has insufficient balance
-      return !correspondingAsset || (correspondingAsset.amount <= 0 && pos.amount > FINANCIAL_TOLERANCE);
+      return !hasCorrespondingAsset && pos.amount > FINANCIAL_TOLERANCE;
     });
     
     if (orphanedLending.length > 0) {
-      criticalIssues.push(`Posições de empréstimo órfãs detectadas: ${orphanedLending.length}`);
+      criticalIssues.push(`Posições de empréstimo órfãs (sem ativo correspondente): ${orphanedLending.length}`);
       orphanedLending.forEach(pos => {
-        criticalIssues.push(`  - ${pos.asset}: ${formatDecimal(pos.amount)} (ID: ${pos.id.substring(0, 8)}...)`);
+        criticalIssues.push(`  - ${pos.asset}: ${formatDecimal(pos.amount)} (ID: ${pos.id})`);
       });
-      recommendations.push("Execute limpeza de posições órfãs imediatamente");
     }
     
     // 3. Check for orphaned borrowing positions
@@ -109,14 +106,14 @@ export class SystemIntegrityChecker {
     // 7. Calculate totals
     const totalAssets = assets.reduce((sum, asset) => {
       const price = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase())?.price || 1;
-      return sum + (Math.max(0, asset.amount) * price); // Only count positive amounts
+      return sum + (asset.amount * price);
     }, 0);
     
     const totalLending = lendingPositions.reduce((sum, pos) => sum + pos.amount + (pos.interest || 0), 0);
     const totalBorrowing = borrowingPositions.reduce((sum, pos) => sum + pos.amount + (pos.interest || 0), 0);
     const totalCollateralLocked = collateralManagementService.getTotalLockedValue(prices);
     
-    // 8. Generate enhanced recommendations
+    // 8. Generate recommendations
     if (totalLending > totalAssets * 0.8) {
       recommendations.push("Alto percentual de ativos emprestados. Considere manter mais liquidez.");
     }
@@ -127,11 +124,6 @@ export class SystemIntegrityChecker {
     
     if (lendingPositions.length > 10) {
       recommendations.push("Muitas posições de empréstimo ativas. Considere consolidar.");
-    }
-    
-    // Add critical system state recommendations
-    if (criticalIssues.length > 0) {
-      recommendations.unshift("CRÍTICO: Execute limpeza completa do sistema antes de continuar operações");
     }
     
     const summary = {
@@ -175,26 +167,13 @@ export class SystemIntegrityChecker {
   } {
     const cleanupLog: string[] = [];
     
-    // Clean lending positions with minuscule amounts OR orphaned positions
+    // Clean lending positions with minuscule amounts
     const cleanedLending = lendingPositions.filter(pos => {
       const totalAmount = pos.amount + (pos.interest || 0);
-      
-      // Remove if amount is too small
       if (Math.abs(totalAmount) < FINANCIAL_TOLERANCE) {
         cleanupLog.push(`Removida posição de lending residual: ${pos.asset} ${formatDecimal(totalAmount)}`);
         return false;
       }
-      
-      // Remove if orphaned (no corresponding asset with positive balance)
-      const correspondingAsset = assets.find(asset => 
-        asset.symbol.toUpperCase() === pos.asset.toUpperCase()
-      );
-      
-      if (!correspondingAsset || correspondingAsset.amount <= 0) {
-        cleanupLog.push(`Removida posição de lending órfã: ${pos.asset} ${formatDecimal(totalAmount)} (sem ativo correspondente)`);
-        return false;
-      }
-      
       return true;
     });
     
@@ -217,7 +196,6 @@ export class SystemIntegrityChecker {
     console.log("🧹 [CLEANUP] System cleanup completed:", {
       lendingRemoved: lendingPositions.length - cleanedLending.length,
       borrowingRemoved: borrowingPositions.length - cleanedBorrowing.length,
-      orphanedLendingRemoved: lendingPositions.length - cleanedLending.length,
       cleanupActions: cleanupLog.length
     });
     

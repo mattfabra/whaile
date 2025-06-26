@@ -1,3 +1,4 @@
+
 import { v4 as uuidv4 } from 'uuid';
 import { LendingPosition, BorrowingPosition, Asset } from "@/types/wallet";
 import { 
@@ -7,21 +8,20 @@ import {
   saveBorrowingPositions
 } from "../storage";
 import { getTokenLiquidity, calculateAccumulatedInterest } from "../calculations";
-import { validateFinancialBalance, validateRepaymentBalance, FINANCIAL_TOLERANCE, formatDecimal } from "@/utils/financialValidation";
+import { validateFinancialBalance, validateRepaymentBalance, FINANCIAL_TOLERANCE } from "@/utils/financialValidation";
 import { SystemIntegrityChecker } from "../validation/systemIntegrity";
-import { OperationRollback } from "./operationRollback";
+import { formatDecimal } from "@/lib/utils";
 
 export interface OperationResult {
   success: boolean;
   message?: string;
   data?: any;
   integrityReport?: any;
-  rollbackId?: string;
 }
 
 export class ConsolidatedLendingOperations {
   
-  // Enhanced lending position creation with rollback and integrity checks
+  // Unified lending position creation with full validation
   static createLendingPosition(
     asset: string, 
     amount: number, 
@@ -29,10 +29,7 @@ export class ConsolidatedLendingOperations {
     userAssets: Asset[],
     userBalance: number
   ): OperationResult {
-    console.log("🏦 [CONSOLIDATED] Creating lending position with enhanced validation:", { asset, amount, apy });
-    
-    // Create rollback snapshot
-    const rollbackId = OperationRollback.createSnapshot('lending_creation', userAssets, userBalance);
+    console.log("🏦 [CONSOLIDATED] Creating lending position:", { asset, amount, apy });
     
     try {
       // Pre-operation integrity check
@@ -48,12 +45,11 @@ export class ConsolidatedLendingOperations {
         return {
           success: false,
           message: `Sistema em estado inconsistente: ${preCheck.criticalIssues.join(', ')}`,
-          integrityReport: preCheck,
-          rollbackId
+          integrityReport: preCheck
         };
       }
       
-      // Enhanced balance validation
+      // Validate user has sufficient balance
       const userAsset = userAssets.find(a => a.symbol.toUpperCase() === asset.toUpperCase());
       let availableBalance = 0;
       
@@ -71,11 +67,9 @@ export class ConsolidatedLendingOperations {
       );
       
       if (!balanceValidation.isValid) {
-        OperationRollback.removeSnapshot(rollbackId);
         return {
           success: false,
-          message: `Saldo insuficiente. Disponível: ${balanceValidation.details.available} ${asset}, Necessário: ${balanceValidation.details.required} ${asset}`,
-          rollbackId
+          message: `Saldo insuficiente. Disponível: ${balanceValidation.details.available} ${asset}, Necessário: ${balanceValidation.details.required} ${asset}`
         };
       }
       
@@ -92,53 +86,36 @@ export class ConsolidatedLendingOperations {
       const updatedPositions = [newPosition, ...currentPositions];
       saveLendingPositions(updatedPositions);
       
-      // Post-operation integrity check
-      const postCheck = SystemIntegrityChecker.performFullCheck(
-        userAssets, updatedPositions, borrowingPositions, userBalance
-      );
-      
-      if (!postCheck.healthy) {
-        console.warn("⚠️ [CONSOLIDATED] Post-operation integrity issues detected");
-      }
-      
       // Trigger portfolio update
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
-        detail: { source: 'consolidated-lending-created', positionId: newPosition.id, rollbackId }
+        detail: { source: 'consolidated-lending-created', positionId: newPosition.id }
       }));
-      
-      // Remove rollback snapshot on success
-      OperationRollback.removeSnapshot(rollbackId);
       
       console.log("✅ [CONSOLIDATED] Lending position created successfully:", newPosition.id);
       
       return {
         success: true,
         message: `Posição de empréstimo criada: ${formatDecimal(amount)} ${asset}`,
-        data: newPosition,
-        integrityReport: postCheck
+        data: newPosition
       };
       
     } catch (error) {
       console.error("❌ [CONSOLIDATED] Error creating lending position:", error);
       return {
         success: false,
-        message: `Erro ao criar posição: ${error instanceof Error ? error.message : 'Erro desconhecido'}`,
-        rollbackId
+        message: `Erro ao criar posição: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
       };
     }
   }
   
-  // Enhanced lending withdrawal with rollback and precision handling
+  // Unified lending withdrawal with enhanced validation
   static withdrawLending(
     positionId: string, 
     withdrawAmount: number,
     userAssets: Asset[],
     userBalance: number
   ): OperationResult {
-    console.log("🏦 [CONSOLIDATED] Processing lending withdrawal with enhanced validation:", { positionId, withdrawAmount });
-    
-    // Create rollback snapshot
-    const rollbackId = OperationRollback.createSnapshot('lending_withdrawal', userAssets, userBalance);
+    console.log("🏦 [CONSOLIDATED] Processing lending withdrawal:", { positionId, withdrawAmount });
     
     try {
       const positions = loadLendingPositions();
@@ -146,66 +123,54 @@ export class ConsolidatedLendingOperations {
       const position = positions.find(p => p.id === positionId);
       
       if (!position) {
-        OperationRollback.removeSnapshot(rollbackId);
         return {
           success: false,
-          message: "Posição de empréstimo não encontrada",
-          rollbackId
+          message: "Posição de empréstimo não encontrada"
         };
       }
       
-      // Calculate total available with precision
+      // Calculate total available (principal + current interest)
       const currentInterest = calculateAccumulatedInterest(position);
       const totalAvailable = position.amount + currentInterest;
       
-      console.log("💰 [CONSOLIDATED] Enhanced position analysis:", {
+      console.log("💰 [CONSOLIDATED] Position details:", {
         principal: formatDecimal(position.amount),
         currentInterest: formatDecimal(currentInterest),
         totalAvailable: formatDecimal(totalAvailable),
-        requestedAmount: formatDecimal(withdrawAmount),
-        tolerance: FINANCIAL_TOLERANCE
+        requestedAmount: formatDecimal(withdrawAmount)
       });
       
-      // Enhanced withdrawal validation
-      const withdrawalValidation = validateFinancialBalance(totalAvailable, withdrawAmount, `withdrawal_${positionId}`);
-      
-      if (!withdrawalValidation.isValid) {
-        OperationRollback.removeSnapshot(rollbackId);
+      // Validate withdrawal amount
+      if (withdrawAmount > totalAvailable + FINANCIAL_TOLERANCE) {
         return {
           success: false,
-          message: `Valor de retirada excede o disponível. Máximo: ${formatDecimal(totalAvailable)} ${position.asset}`,
-          rollbackId
+          message: `Valor de retirada excede o disponível. Máximo: ${formatDecimal(totalAvailable)} ${position.asset}`
         };
       }
-      
-      // Use adjusted amount for micro-precision cases
-      const finalWithdrawAmount = withdrawalValidation.adjustedAmount;
       
       // Enhanced liquidity check
       const poolLiquidity = getTokenLiquidity(position.asset);
-      const liquidityThreshold = poolLiquidity * 0.95; // 95% threshold
+      const liquidityThreshold = poolLiquidity * 0.9; // 90% threshold
       
-      if (finalWithdrawAmount > liquidityThreshold) {
-        OperationRollback.removeSnapshot(rollbackId);
+      if (withdrawAmount > liquidityThreshold) {
         return {
           success: false,
-          message: `Liquidez insuficiente no pool. Disponível: ${formatDecimal(liquidityThreshold)} ${position.asset}`,
-          rollbackId
+          message: `Liquidez insuficiente no pool. Disponível: ${formatDecimal(liquidityThreshold)} ${position.asset}`
         };
       }
       
-      // Process withdrawal with precision handling
+      // Process withdrawal
       let updatedPositions: LendingPosition[];
       let isFullWithdrawal = false;
       
-      if (finalWithdrawAmount >= totalAvailable - FINANCIAL_TOLERANCE) {
+      if (withdrawAmount >= totalAvailable - FINANCIAL_TOLERANCE) {
         // Full withdrawal - remove position
         updatedPositions = positions.filter(p => p.id !== positionId);
         isFullWithdrawal = true;
         console.log("🏦 [CONSOLIDATED] Full withdrawal - position removed");
       } else {
         // Partial withdrawal - update position
-        const remainingAmount = totalAvailable - finalWithdrawAmount;
+        const remainingAmount = totalAvailable - withdrawAmount;
         const updatedPosition = {
           ...position,
           amount: remainingAmount,
@@ -218,38 +183,32 @@ export class ConsolidatedLendingOperations {
       
       saveLendingPositions(updatedPositions);
       
-      // Post-operation integrity check
-      const postCheck = SystemIntegrityChecker.performFullCheck(
-        userAssets, updatedPositions, borrowingPositions, userBalance
-      );
-      
       // Trigger portfolio update
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { 
           source: 'consolidated-lending-withdrawal',
           positionId,
-          amount: finalWithdrawAmount,
-          isFullWithdrawal,
-          rollbackId
+          amount: withdrawAmount,
+          isFullWithdrawal
         }
       }));
       
-      // Remove rollback snapshot on success
-      OperationRollback.removeSnapshot(rollbackId);
+      // Post-operation integrity check
+      const postCheck = SystemIntegrityChecker.performFullCheck(
+        userAssets, updatedPositions, borrowingPositions, userBalance
+      );
       
-      const message = isFullWithdrawal 
-        ? `Retirada completa realizada: ${formatDecimal(finalWithdrawAmount)} ${position.asset}`
-        : `Retirada parcial realizada: ${formatDecimal(finalWithdrawAmount)} ${position.asset}`;
-      
-      if (withdrawalValidation.message) {
-        console.log(`🔧 [CONSOLIDATED] ${withdrawalValidation.message}`);
+      if (!postCheck.healthy) {
+        console.warn("⚠️ [CONSOLIDATED] Post-operation integrity issues:", postCheck.warnings);
       }
       
       return {
         success: true,
-        message: withdrawalValidation.message ? `${message} (${withdrawalValidation.message})` : message,
+        message: isFullWithdrawal 
+          ? `Retirada completa realizada: ${formatDecimal(withdrawAmount)} ${position.asset}`
+          : `Retirada parcial realizada: ${formatDecimal(withdrawAmount)} ${position.asset}`,
         data: { 
-          withdrawnAmount: finalWithdrawAmount, 
+          withdrawnAmount: withdrawAmount, 
           isFullWithdrawal,
           remainingPosition: isFullWithdrawal ? null : updatedPositions.find(p => p.id === positionId)
         },
@@ -260,23 +219,19 @@ export class ConsolidatedLendingOperations {
       console.error("❌ [CONSOLIDATED] Error in lending withdrawal:", error);
       return {
         success: false,
-        message: `Erro na retirada: ${error instanceof Error ? error.message : 'Erro desconhecido'}`,
-        rollbackId
+        message: `Erro na retirada: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
       };
     }
   }
   
-  // Enhanced borrowing repayment with rollback and micro-precision handling
+  // Unified borrowing repayment with micro-precision handling
   static repayBorrowing(
     positionId: string,
     repayAmount: number,
     userAssets: Asset[],
     userBalance: number
   ): OperationResult {
-    console.log("🏦 [CONSOLIDATED] Processing borrowing repayment with enhanced validation:", { positionId, repayAmount });
-    
-    // Create rollback snapshot
-    const rollbackId = OperationRollback.createSnapshot('borrowing_repayment', userAssets, userBalance);
+    console.log("🏦 [CONSOLIDATED] Processing borrowing repayment:", { positionId, repayAmount });
     
     try {
       const lendingPositions = loadLendingPositions();
@@ -284,30 +239,26 @@ export class ConsolidatedLendingOperations {
       const position = borrowingPositions.find(p => p.id === positionId);
       
       if (!position) {
-        OperationRollback.removeSnapshot(rollbackId);
         return {
           success: false,
-          message: "Posição de empréstimo não encontrada",
-          rollbackId
+          message: "Posição de empréstimo não encontrada"
         };
       }
       
       const totalDebt = position.amount + (position.interest || 0);
       
-      // Enhanced repayment validation with micro-precision handling
+      // Enhanced repayment validation
       const repaymentValidation = validateRepaymentBalance(
-        userBalance, // Assuming USDT repayment
+        userBalance, // Assuming USDT repayment for now
         repayAmount,
         position.asset,
         `consolidated_repayment_${positionId}`
       );
       
       if (!repaymentValidation.isValid) {
-        OperationRollback.removeSnapshot(rollbackId);
         return {
           success: false,
-          message: repaymentValidation.message || "Saldo insuficiente para pagamento",
-          rollbackId
+          message: repaymentValidation.message || "Saldo insuficiente para pagamento"
         };
       }
       
@@ -336,46 +287,33 @@ export class ConsolidatedLendingOperations {
       
       saveBorrowingPositions(updatedBorrowingPositions);
       
-      // Post-operation integrity check
-      const postCheck = SystemIntegrityChecker.performFullCheck(
-        userAssets, lendingPositions, updatedBorrowingPositions, userBalance
-      );
-      
       // Trigger portfolio update
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { 
           source: 'consolidated-borrowing-repayment',
           positionId,
           amount: finalRepayAmount,
-          isFullRepayment,
-          rollbackId
+          isFullRepayment
         }
       }));
       
-      // Remove rollback snapshot on success
-      OperationRollback.removeSnapshot(rollbackId);
-      
-      const message = isFullRepayment 
-        ? `Empréstimo quitado completamente: ${formatDecimal(finalRepayAmount)} ${position.asset}`
-        : `Pagamento parcial realizado: ${formatDecimal(finalRepayAmount)} ${position.asset}`;
-      
       return {
         success: true,
-        message: repaymentValidation.message ? `${message} (${repaymentValidation.message})` : message,
+        message: isFullRepayment 
+          ? `Empréstimo quitado completamente: ${formatDecimal(finalRepayAmount)} ${position.asset}`
+          : `Pagamento parcial realizado: ${formatDecimal(finalRepayAmount)} ${position.asset}`,
         data: { 
           repaidAmount: finalRepayAmount, 
           isFullRepayment,
           collateralReleased: isFullRepayment ? position.collateral : null
-        },
-        integrityReport: postCheck
+        }
       };
       
     } catch (error) {
       console.error("❌ [CONSOLIDATED] Error in borrowing repayment:", error);
       return {
         success: false,
-        message: `Erro no pagamento: ${error instanceof Error ? error.message : 'Erro desconhecido'}`,
-        rollbackId
+        message: `Erro no pagamento: ${error instanceof Error ? error.message : 'Erro desconhecido'}`
       };
     }
   }
@@ -434,26 +372,6 @@ export class ConsolidatedLendingOperations {
       success: true,
       message: `Limpeza concluída: ${cleanupResult.cleanupLog.length} ações realizadas`,
       data: cleanupResult
-    };
-  }
-  
-  /**
-   * Rollback a failed operation
-   */
-  static rollbackOperation(
-    rollbackId: string,
-    setAssets: (assets: Asset[]) => void,
-    setBalance: (balance: number) => void
-  ): OperationResult {
-    console.log("🔄 [CONSOLIDATED] Attempting rollback:", rollbackId);
-    
-    const success = OperationRollback.rollbackToSnapshot(rollbackId, setAssets, setBalance);
-    
-    return {
-      success,
-      message: success 
-        ? `Operação revertida com sucesso (${rollbackId})`
-        : `Falha ao reverter operação (${rollbackId})`
     };
   }
 }

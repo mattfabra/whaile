@@ -1,25 +1,16 @@
 
-import { useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useWallet } from '@/contexts/WalletContext';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { ConsolidatedLendingOperations } from '@/services/crypto/lending/core/consolidatedOperations';
-import { useToast } from '@/hooks/use-toast';
-import { ToastAction } from '@/components/ui/toast';
+import { useToast } from '@/components/ui/use-toast';
 
-interface UseConsolidatedLendingOperationsProps {
-  loading: boolean;
-  setLoading: (loading: boolean) => void;
-  setLastIntegrityReport: (report: any) => void;
-  rollbackOperation: (rollbackId: string) => Promise<boolean>;
-}
-
-export function useConsolidatedLendingOperations({
-  loading,
-  setLoading,
-  setLastIntegrityReport,
-  rollbackOperation
-}: UseConsolidatedLendingOperationsProps) {
-  const { assets, balance } = useWallet();
+export function useConsolidatedLending() {
+  const { assets, balance, lendingPositions, borrowingPositions } = useWallet();
+  const { prices } = useCryptoPrices();
   const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [lastIntegrityReport, setLastIntegrityReport] = useState<any>(null);
 
   const createLendingPosition = useCallback(async (
     asset: string, 
@@ -53,19 +44,6 @@ export function useConsolidatedLendingOperations({
           variant: "destructive",
         });
         
-        // Offer rollback if available
-        if (result.rollbackId) {
-          toast({
-            title: "Rollback disponível",
-            description: "Clique aqui para reverter as alterações",
-            action: (
-              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
-                Reverter
-              </ToastAction>
-            ),
-          });
-        }
-        
         if (result.integrityReport) {
           setLastIntegrityReport(result.integrityReport);
           console.warn("⚠️ [CONSOLIDATED HOOK] Integrity issues detected:", result.integrityReport);
@@ -84,7 +62,7 @@ export function useConsolidatedLendingOperations({
     } finally {
       setLoading(false);
     }
-  }, [assets, balance, toast, setLoading, setLastIntegrityReport, rollbackOperation]);
+  }, [assets, balance, toast]);
 
   const withdrawLending = useCallback(async (
     positionId: string, 
@@ -116,20 +94,6 @@ export function useConsolidatedLendingOperations({
           description: result.message,
           variant: "destructive",
         });
-        
-        // Offer rollback if available
-        if (result.rollbackId) {
-          toast({
-            title: "Rollback disponível",
-            description: "Clique aqui para reverter as alterações",
-            action: (
-              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
-                Reverter
-              </ToastAction>
-            ),
-          });
-        }
-        
         return false;
       }
     } catch (error) {
@@ -143,7 +107,7 @@ export function useConsolidatedLendingOperations({
     } finally {
       setLoading(false);
     }
-  }, [assets, balance, toast, setLoading, setLastIntegrityReport, rollbackOperation]);
+  }, [assets, balance, toast]);
 
   const repayBorrowing = useCallback(async (
     positionId: string, 
@@ -170,20 +134,6 @@ export function useConsolidatedLendingOperations({
           description: result.message,
           variant: "destructive",
         });
-        
-        // Offer rollback if available
-        if (result.rollbackId) {
-          toast({
-            title: "Rollback disponível",
-            description: "Clique aqui para reverter as alterações",
-            action: (
-              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
-                Reverter
-              </ToastAction>
-            ),
-          });
-        }
-        
         return false;
       }
     } catch (error) {
@@ -197,11 +147,55 @@ export function useConsolidatedLendingOperations({
     } finally {
       setLoading(false);
     }
-  }, [assets, balance, toast, setLoading, rollbackOperation]);
+  }, [assets, balance, toast]);
+
+  const performSystemCheck = useCallback(async (): Promise<any> => {
+    console.log("🔍 [CONSOLIDATED HOOK] Performing system check...");
+    
+    const result = ConsolidatedLendingOperations.performSystemCheck(
+      assets, balance, prices
+    );
+    
+    setLastIntegrityReport(result.integrityReport);
+    
+    toast({
+      title: result.success ? "Sistema íntegro" : "Problemas detectados",
+      description: result.message,
+      variant: result.success ? "default" : "destructive",
+    });
+    
+    return result.integrityReport;
+  }, [assets, balance, prices, toast]);
+
+  const cleanupSystem = useCallback(async (): Promise<boolean> => {
+    console.log("🧹 [CONSOLIDATED HOOK] Cleaning up system...");
+    
+    const result = ConsolidatedLendingOperations.cleanupSystem(assets, balance);
+    
+    toast({
+      title: "Limpeza do sistema",
+      description: result.message,
+    });
+    
+    return result.success;
+  }, [assets, balance, toast]);
 
   return {
+    // Operations
     createLendingPosition,
     withdrawLending,
-    repayBorrowing
+    repayBorrowing,
+    
+    // System maintenance
+    performSystemCheck,
+    cleanupSystem,
+    
+    // State
+    loading,
+    lastIntegrityReport,
+    
+    // Current positions (from wallet context)
+    lendingPositions,
+    borrowingPositions
   };
 }
