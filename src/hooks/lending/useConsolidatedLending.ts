@@ -76,10 +76,7 @@ export function useConsolidatedLending() {
             title: "Rollback disponível",
             description: "Clique aqui para reverter as alterações",
             action: (
-              <ToastAction 
-                altText="Reverter alterações"
-                onClick={() => rollbackOperation(result.rollbackId!)}
-              >
+              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
                 Reverter
               </ToastAction>
             ),
@@ -143,10 +140,7 @@ export function useConsolidatedLending() {
             title: "Rollback disponível",
             description: "Clique aqui para reverter as alterações",
             action: (
-              <ToastAction 
-                altText="Reverter alterações"
-                onClick={() => rollbackOperation(result.rollbackId!)}
-              >
+              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
                 Reverter
               </ToastAction>
             ),
@@ -200,10 +194,7 @@ export function useConsolidatedLending() {
             title: "Rollback disponível",
             description: "Clique aqui para reverter as alterações",
             action: (
-              <ToastAction 
-                altText="Reverter alterações"
-                onClick={() => rollbackOperation(result.rollbackId!)}
-              >
+              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
                 Reverter
               </ToastAction>
             ),
