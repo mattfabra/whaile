@@ -1,4 +1,3 @@
-
 import { useState, useCallback } from 'react';
 import { useWallet } from '@/contexts/WalletContext';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
@@ -6,6 +5,7 @@ import { ConsolidatedLendingOperations } from '@/services/crypto/lending/core/co
 import { SystemMonitoring } from '@/services/crypto/lending/core/systemMonitoring';
 import { OperationRollback } from '@/services/crypto/lending/core/operationRollback';
 import { useToast } from '@/components/ui/use-toast';
+import { ToastAction } from '@/components/ui/toast';
 
 export function useConsolidatedLending() {
   const { assets, balance, lendingPositions, borrowingPositions, setAssets } = useWallet();
@@ -74,10 +74,11 @@ export function useConsolidatedLending() {
           toast({
             title: "Rollback disponível",
             description: "Clique aqui para reverter as alterações",
-            action: {
-              label: "Reverter",
-              onClick: () => rollbackOperation(result.rollbackId!)
-            }
+            action: (
+              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
+                Reverter
+              </ToastAction>
+            )
           });
         }
         
@@ -137,10 +138,11 @@ export function useConsolidatedLending() {
           toast({
             title: "Rollback disponível",
             description: "Clique aqui para reverter as alterações",
-            action: {
-              label: "Reverter",
-              onClick: () => rollbackOperation(result.rollbackId!)
-            }
+            action: (
+              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
+                Reverter
+              </ToastAction>
+            )
           });
         }
         
@@ -190,10 +192,11 @@ export function useConsolidatedLending() {
           toast({
             title: "Rollback disponível",
             description: "Clique aqui para reverter as alterações",
-            action: {
-              label: "Reverter",
-              onClick: () => rollbackOperation(result.rollbackId!)
-            }
+            action: (
+              <ToastAction altText="Reverter alterações" onClick={() => rollbackOperation(result.rollbackId!)}>
+                Reverter
+              </ToastAction>
+            )
           });
         }
         
