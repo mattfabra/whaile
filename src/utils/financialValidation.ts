@@ -25,6 +25,8 @@ export function validateFinancialBalance(
 } {
   const difference = availableBalance - requiredAmount;
   const withinTolerance = Math.abs(difference) <= FINANCIAL_TOLERANCE;
+  
+  // Fix: If balance is clearly sufficient (difference > tolerance), always allow
   const isValid = difference >= -FINANCIAL_TOLERANCE;
 
   const details = {
@@ -41,7 +43,8 @@ export function validateFinancialBalance(
     context,
     rawAvailable: availableBalance,
     rawRequired: requiredAmount,
-    rawDifference: difference
+    rawDifference: difference,
+    clearlyValid: difference > FINANCIAL_TOLERANCE
   });
 
   return {
@@ -76,7 +79,7 @@ export function generateBalanceErrorMessage(
 }
 
 /**
- * Special validation for repayment operations that handles micro-precision issues
+ * Enhanced repayment validation that properly handles sufficient balances
  */
 export function validateRepaymentBalance(
   availableBalance: number,
@@ -97,20 +100,36 @@ export function validateRepaymentBalance(
     totalDebt: formatDecimal(totalDebt),
     difference: formatDecimal(validation.difference),
     withinTolerance: validation.withinTolerance,
-    isValid: validation.isValid
+    isValid: validation.isValid,
+    clearlyValid: validation.difference > FINANCIAL_TOLERANCE
   });
 
-  // If within tolerance but appears insufficient, allow the payment
-  if (validation.withinTolerance && !validation.isValid) {
-    console.log(`✅ [REPAYMENT VALIDATION] Allowing payment within tolerance for ${asset}`);
-    return {
-      isValid: true,
-      adjustedAmount: Math.min(totalDebt, availableBalance),
-      withinTolerance: true,
-      message: `Pagamento autorizado com diferença mínima de ${formatDecimal(Math.abs(validation.difference))} ${asset}`
-    };
+  // Enhanced logic: If balance is clearly sufficient, always allow
+  if (validation.isValid) {
+    // For clearly sufficient balances (difference > tolerance), no special handling needed
+    if (validation.difference > FINANCIAL_TOLERANCE) {
+      console.log(`✅ [REPAYMENT VALIDATION] Balance clearly sufficient for ${asset}`);
+      return {
+        isValid: true,
+        adjustedAmount: totalDebt,
+        withinTolerance: false,
+        message: undefined
+      };
+    }
+    
+    // For balances within tolerance but still valid, allow with message
+    if (validation.withinTolerance) {
+      console.log(`✅ [REPAYMENT VALIDATION] Allowing payment within tolerance for ${asset}`);
+      return {
+        isValid: true,
+        adjustedAmount: Math.min(totalDebt, availableBalance),
+        withinTolerance: true,
+        message: `Pagamento autorizado com diferença mínima de ${formatDecimal(Math.abs(validation.difference))} ${asset}`
+      };
+    }
   }
 
+  // Only block if truly insufficient
   return {
     isValid: validation.isValid,
     adjustedAmount: totalDebt,

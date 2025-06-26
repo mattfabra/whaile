@@ -5,7 +5,8 @@ import { useToast } from "@/hooks/use-toast";
 import { borrowingWalletService } from "./borrowingWalletService";
 import { borrowingCalculations } from "./borrowingCalculations";
 import { collateralManagementService } from "./collateralManagementService";
-import { hasEnoughBalance, formatDecimal } from "@/lib/utils";
+import { formatDecimal } from "@/lib/utils";
+import { validateRepaymentBalance } from "@/utils/financialValidation";
 
 export const useRepaymentOperationsService = () => {
   const { toast } = useToast();
@@ -32,24 +33,40 @@ export const useRepaymentOperationsService = () => {
       }
       
       const totalDebt = borrowingCalculations.calculateTotalDebt(position.amount, position.interest);
-      const isFullRepayment = hasEnoughBalance(amount, totalDebt);
       
       console.log("💳 [REPAY] Debt details:", {
         principal: formatDecimal(position.amount),
         interest: formatDecimal(position.interest),
         totalDebt: formatDecimal(totalDebt),
         repaymentAmount: formatDecimal(amount),
-        isFullRepayment,
-        balanceCheck: hasEnoughBalance(amount, totalDebt)
+        isFullRepayment: amount >= totalDebt - 1e-5 // Using tolerance for comparison
       });
       
-      // For full repayment, ensure the amount covers the total debt with tolerance
-      if (isFullRepayment) {
-        amount = totalDebt;
-        console.log("🎯 [REPAY] Adjusted to full repayment:", formatDecimal(amount));
+      // Enhanced repayment validation
+      const validation = validateRepaymentBalance(amount, totalDebt, position.asset, "repayment_service");
+      
+      if (!validation.isValid) {
+        console.error("❌ [REPAY] Repayment validation failed:", validation);
+        toast({
+          title: "Saldo insuficiente",
+          description: validation.message || "Não foi possível processar o pagamento.",
+          variant: "destructive"
+        });
+        return false;
       }
       
-      const result = repayBorrowingPosition(id, amount);
+      // Use the validated amount
+      const finalAmount = validation.adjustedAmount;
+      const isFullRepayment = finalAmount >= totalDebt - 1e-5;
+      
+      console.log("🎯 [REPAY] Final repayment details:", {
+        originalAmount: formatDecimal(amount),
+        finalAmount: formatDecimal(finalAmount),
+        isFullRepayment,
+        withinTolerance: validation.withinTolerance
+      });
+      
+      const result = repayBorrowingPosition(id, finalAmount);
       
       if (!result.success) {
         console.error("❌ [REPAY] Repayment failed:", result);
@@ -62,7 +79,7 @@ export const useRepaymentOperationsService = () => {
       }
       
       // Deduct the repayment amount from user's wallet
-      borrowingWalletService.deductRepayment(position.asset, amount);
+      borrowingWalletService.deductRepayment(position.asset, finalAmount);
       
       // Handle full vs partial repayment
       if (result.removedPosition && position.collateral) {
@@ -111,7 +128,16 @@ export const useRepaymentOperationsService = () => {
         
         toast({
           title: "Pagamento parcial realizado",
-          description: `Você repagou ${formatDecimal(amount)} ${position.asset} do seu empréstimo. O colateral permanece bloqueado como garantia.`,
+          description: `Você repagou ${formatDecimal(finalAmount)} ${position.asset} do seu empréstimo. O colateral permanece bloqueado como garantia.`,
+        });
+      }
+      
+      // Show tolerance message if applicable
+      if (validation.message && validation.withinTolerance) {
+        toast({
+          title: "Pagamento processado",
+          description: validation.message,
+          variant: "default"
         });
       }
       

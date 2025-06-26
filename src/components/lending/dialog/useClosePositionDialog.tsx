@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { getTokenLiquidity } from "@/services/crypto/lending";
 import { formatDecimal } from "@/lib/utils";
-import { validateRepaymentBalance, generateBalanceErrorMessage } from "@/utils/financialValidation";
+import { validateRepaymentBalance } from "@/utils/financialValidation";
 
 interface UseClosePositionDialogProps {
   positionId: string;
@@ -95,23 +95,21 @@ export function useClosePositionDialog({
   
   const availableBalance = getAvailableBalance();
   
-  // Enhanced repayment validation with micro-precision handling
+  // Simplified repayment validation - use the corrected function
   const repaymentValidation = type === "borrowing" 
-    ? validateRepaymentBalance(availableBalance, totalAmount, symbol, "close_position_repayment")
+    ? validateRepaymentBalance(availableBalance, totalAmount, symbol, "close_position_dialog")
     : { isValid: true, withinTolerance: true, adjustedAmount: totalAmount, message: undefined };
   
-  const hasSufficientBalance = type === "borrowing" ? repaymentValidation.isValid : true;
+  const hasSufficientBalance = repaymentValidation.isValid;
   
-  console.log("🔍 [CLOSE DIALOG] Enhanced repayment validation:", {
+  console.log("🔍 [CLOSE DIALOG] Simplified repayment validation:", {
     type,
     symbol,
     positionId: position?.id,
     totalAmount: formatDecimal(totalAmount),
     availableBalance: formatDecimal(availableBalance),
     hasSufficientBalance,
-    withinTolerance: repaymentValidation.withinTolerance,
-    adjustedAmount: formatDecimal(repaymentValidation.adjustedAmount),
-    validationMessage: repaymentValidation.message
+    validationResult: repaymentValidation
   });
   
   const handleClose = async () => {
@@ -156,13 +154,12 @@ export function useClosePositionDialog({
           setError(`Erro no resgate: ${withdrawError instanceof Error ? withdrawError.message : 'Erro desconhecido'}`);
         }
       } else if (type === "borrowing") {
-        // Enhanced validation with repayment-specific logic
+        // Enhanced validation - block only if truly insufficient
         if (!repaymentValidation.isValid) {
           console.warn("⚠️ [CLOSE DIALOG] Insufficient balance for repayment:", {
             availableBalance: formatDecimal(availableBalance),
             totalAmount: formatDecimal(totalAmount),
-            withinTolerance: repaymentValidation.withinTolerance,
-            message: repaymentValidation.message
+            validationResult: repaymentValidation
           });
           
           setError(repaymentValidation.message || `Saldo insuficiente para pagar ${formatDecimal(totalAmount)} ${symbol}`);
@@ -170,7 +167,7 @@ export function useClosePositionDialog({
           return;
         }
         
-        // Use adjusted amount for micro-precision cases
+        // Use adjusted amount for payment
         const paymentAmount = repaymentValidation.adjustedAmount;
         
         console.log("💳 [CLOSE DIALOG] Processing borrowing repayment:", { 
@@ -181,7 +178,7 @@ export function useClosePositionDialog({
           withinTolerance: repaymentValidation.withinTolerance
         });
         
-        if (repaymentValidation.withinTolerance && repaymentValidation.message) {
+        if (repaymentValidation.message) {
           setOperationDetails(repaymentValidation.message);
         } else {
           setOperationDetails(`Quitando empréstimo de ${formatDecimal(paymentAmount)} ${symbol}...`);
@@ -224,7 +221,7 @@ export function useClosePositionDialog({
     onOpenChange(false);
   };
 
-  // Enhanced validation for proceed capability using repayment-specific validation
+  // Simplified proceed validation
   const canProceed = (type === "lending" && hasEnoughLiquidity) || 
                     (type === "borrowing" && repaymentValidation.isValid);
 
