@@ -183,7 +183,7 @@ export const BalanceBreakdown: React.FC = () => {
                 <div className="text-xs text-muted-foreground">Livre para operações</div>
               </div>
               
-              {/* Staking Assets - show even if small amount to indicate blocked status */}
+              {/* Staking Assets */}
               {stakingValue > 0 && (
                 <div 
                   className="p-3 bg-blue-500/10 rounded-md cursor-pointer hover:bg-blue-500/20 transition-colors border border-blue-500/20 hover:border-blue-500/40"
@@ -198,15 +198,21 @@ export const BalanceBreakdown: React.FC = () => {
                   </div>
                   <div className="text-lg font-bold">${formatValue(stakingValue)}</div>
                   <div className="text-xs text-muted-foreground mb-1">
-                    {stakingPositions.length} posição{stakingPositions.length !== 1 ? 'ões' : ''} ativa{stakingPositions.length !== 1 ? 's' : ''}
+                    {stakingPositions.length === 1 
+                      ? `${stakingPositions[0].asset} gerando rendimento`
+                      : `🎯 Diversificado em ${stakingPositions.length} moedas`
+                    }
                   </div>
                   <div className="text-xs text-blue-300 font-medium">
-                    Você tem staking ativo, vá para a seção para acompanhar
+                    {stakingPositions.length === 1 
+                      ? 'Rendimento ativo, vá para a seção para acompanhar'
+                      : 'Portfolio diversificado gerando rendimentos'
+                    }
                   </div>
                 </div>
               )}
               
-              {/* Lending Positions - only show if user has lending positions */}
+              {/* Lending Positions */}
               {lendingValue > 0 && (
                 <div 
                   className="p-3 bg-purple-500/10 rounded-md cursor-pointer hover:bg-purple-500/20 transition-colors border border-purple-500/20 hover:border-purple-500/40"
@@ -221,10 +227,16 @@ export const BalanceBreakdown: React.FC = () => {
                   </div>
                   <div className="text-lg font-bold">${formatValue(lendingValue)}</div>
                   <div className="text-xs text-muted-foreground mb-1">
-                    {lendingPositions.length} posição{lendingPositions.length !== 1 ? 'ões' : ''} gerando juros
+                    {lendingPositions.length === 1 
+                      ? `${lendingPositions[0].asset} gerando juros`
+                      : `💎 Portfolio de ${lendingPositions.length} empréstimos`
+                    }
                   </div>
                   <div className="text-xs text-purple-300 font-medium">
-                    Você tem empréstimo ativo, vá para a seção para acompanhar
+                    {lendingPositions.length === 1 
+                      ? 'Empréstimo ativo gerando renda passiva'
+                      : 'Renda passiva diversificada e ativa'
+                    }
                   </div>
                 </div>
               )}
@@ -253,11 +265,17 @@ export const BalanceBreakdown: React.FC = () => {
                   </div>
                   
                   <div className="text-xs text-muted-foreground mb-2">
-                    {borrowingPositions.length} posição{borrowingPositions.length !== 1 ? 'ões' : ''} de financiamento
+                    {borrowingPositions.length === 1 
+                      ? `Financiamento de ${borrowingPositions[0].asset}`
+                      : `🏦 ${borrowingPositions.length} financiamentos ativos`
+                    }
                   </div>
                   
                   <div className="text-xs text-orange-200 leading-relaxed">
-                    💼 Este valor está bloqueado como garantia dos seus empréstimos ativos e será automaticamente liberado quando você quitar os empréstimos.
+                    💼 {borrowingPositions.length === 1 
+                      ? 'Este valor está bloqueado como garantia do seu empréstimo ativo.'
+                      : 'Valores bloqueados como garantia dos seus empréstimos diversificados.'
+                    }
                   </div>
                 </div>
               )}
