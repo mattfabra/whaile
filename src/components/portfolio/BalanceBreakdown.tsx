@@ -229,7 +229,7 @@ export const BalanceBreakdown: React.FC = () => {
                 </div>
               )}
 
-              {/* Borrowing Positions - consolidated financing information */}
+              {/* Borrowing Positions - consolidated financing information with collateral highlighted */}
               {borrowingValue > 0 && (
                 <div 
                   className="p-3 bg-orange-500/10 rounded-md cursor-pointer hover:bg-orange-500/20 transition-colors border border-orange-500/20 hover:border-orange-500/40"
@@ -242,13 +242,20 @@ export const BalanceBreakdown: React.FC = () => {
                     </div>
                     <ChevronRight className="h-4 w-4 text-orange-400" />
                   </div>
-                  <div className="text-lg font-bold">${formatValue(borrowingValue)}</div>
-                  <div className="text-xs text-muted-foreground mb-1">
+                  
+                  {/* Collateral value highlighted */}
+                  <div className="text-xl font-bold text-orange-200 mb-1">${formatValue(totalCollateralValue)}</div>
+                  <div className="text-xs text-orange-300 mb-2 font-medium">Colateral bloqueado</div>
+                  
+                  {/* Debt value in secondary position */}
+                  <div className="text-sm text-orange-300/80 mb-2">
+                    Saldo devedor: ${formatValue(borrowingValue)}
+                  </div>
+                  
+                  <div className="text-xs text-muted-foreground mb-2">
                     {borrowingPositions.length} posição{borrowingPositions.length !== 1 ? 'ões' : ''} de financiamento
                   </div>
-                  <div className="text-xs text-orange-300 mb-2">
-                    Colateral bloqueado: ${formatValue(totalCollateralValue)}
-                  </div>
+                  
                   <div className="text-xs text-orange-200 leading-relaxed">
                     💼 Este valor está bloqueado como garantia dos seus empréstimos ativos e será automaticamente liberado quando você quitar os empréstimos.
                   </div>
