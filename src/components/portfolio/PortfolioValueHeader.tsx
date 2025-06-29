@@ -118,7 +118,7 @@ export const PortfolioValueHeader: React.FC<PortfolioValueHeaderProps> = ({
           {hasLockedValue && (
             <div className="text-center">
               <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded-md">
-                🔒 Valores bloqueados são colaterais de empréstimos ativos e serão automaticamente liberados quando os empréstimos forem quitados.
+                🔒 Valores bloqueados incluem ativos em staking, empréstimos ou financiamentos ativos.
               </div>
             </div>
           )}
