@@ -3,7 +3,7 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { RefreshCw, TrendingUp, TrendingDown, Lock } from "lucide-react";
+import { RefreshCw, TrendingUp, TrendingDown } from "lucide-react";
 import { Spinner } from "../ui/spinner";
 import { formatDecimal } from "@/lib/utils";
 
@@ -87,17 +87,20 @@ export const PortfolioValueHeader: React.FC<PortfolioValueHeaderProps> = ({
                 Breakdown de Saldo:
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="text-center p-2 bg-green-500/10 rounded-md">
-                  <div className="text-sm font-medium text-green-400">💰 Disponível</div>
+                <div className="p-4 rounded-xl border border-border/40 hover:border-border/60 transition-all duration-200 bg-transparent">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-2xl">💰</span>
+                    <span className="text-sm font-medium text-foreground">Disponível</span>
+                  </div>
                   <div className="text-lg font-bold">
                     {formattedAvailableValue || formatBrazilianCurrency(availableValue)}
                   </div>
                 </div>
                 
-                <div className="text-center p-2 bg-orange-500/10 rounded-md">
-                  <div className="text-sm font-medium text-orange-400 flex items-center justify-center">
-                    <Lock className="h-3 w-3 mr-1" />
-                    Bloqueado
+                <div className="p-4 rounded-xl border border-border/40 hover:border-border/60 transition-all duration-200 bg-transparent">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-2xl">🔒</span>
+                    <span className="text-sm font-medium text-foreground">Bloqueado</span>
                   </div>
                   <div className="text-lg font-bold">
                     {formatBrazilianCurrency(lockedValue)}
