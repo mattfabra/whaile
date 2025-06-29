@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Info, Target, TrendingUp, ChevronRight, Briefcase } from "lucide-react";
+import { Info, ChevronRight } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
@@ -141,144 +141,141 @@ export const BalanceBreakdown: React.FC = () => {
 
   return (
     <>
-      <Card className="bg-card shadow-md border-green-800/20 mt-4">
-        <CardHeader className="pb-2">
+      <Card className="bg-card shadow-sm border-0 mt-4">
+        <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">Breakdown do Portfolio</CardTitle>
+            <CardTitle className="text-lg font-medium">Breakdown do Portfolio</CardTitle>
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger>
-                  <Info className="h-4 w-4 text-muted-foreground" />
+                  <Info className="h-4 w-4 text-muted-foreground/60" />
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Disponível: Saldo livre para operações</p>
-                  <p>Bloqueado: Ativos em staking e empréstimos</p>
+                  <p>Visualize como seu dinheiro está distribuído</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {/* Progress bar visual */}
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span>Distribuição de Saldo</span>
-                <span>Total: ${formatValue(totalPortfolioValue)}</span>
+        <CardContent className="space-y-4">
+          {/* Simplified Progress Section */}
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-muted-foreground">Distribuição</span>
+              <span className="text-sm font-medium">${formatValue(totalPortfolioValue)}</span>
+            </div>
+            <Progress value={availablePercentage} className="h-2" />
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>💰 {formatValue(availablePercentage)}%</span>
+              <span>🔒 {formatValue(blockedPercentage)}%</span>
+            </div>
+          </div>
+
+          {/* Clean Card Grid */}
+          <div className="grid grid-cols-1 gap-3 mt-6">
+            {/* Available Balance - Clean and Simple */}
+            <div className="p-4 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200/30 dark:border-emerald-800/30">
+              <div className="flex items-center gap-3 mb-2">
+                <span className="text-xl">💰</span>
+                <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">Disponível</span>
               </div>
-              <Progress value={availablePercentage} className="h-3" />
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Disponível: {formatValue(availablePercentage)}%</span>
-                <span>Bloqueado: {formatValue(blockedPercentage)}%</span>
+              <div className="text-2xl font-bold text-emerald-800 dark:text-emerald-300 mb-1">
+                ${formatValue(availableValue)}
+              </div>
+              <div className="text-xs text-emerald-600 dark:text-emerald-400/80">
+                Livre para usar
               </div>
             </div>
-
-            {/* Detailed breakdown */}
-            <div className="grid grid-cols-1 gap-3">
-              {/* Available Balance */}
-              <div className="p-3 bg-green-500/10 rounded-md">
-                <div className="text-sm font-medium text-green-400">💰 Disponível</div>
-                <div className="text-lg font-bold">${formatValue(availableValue)}</div>
-                <div className="text-xs text-muted-foreground">Livre para operações</div>
+            
+            {/* Staking - Interactive and Clear */}
+            {stakingValue > 0 && (
+              <div 
+                className="p-4 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-200/30 dark:border-blue-800/30 cursor-pointer hover:bg-blue-50/80 dark:hover:bg-blue-950/30 transition-all duration-200 group"
+                onClick={handleOpenStakingDialog}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xl">🎯</span>
+                    <span className="text-sm font-medium text-blue-700 dark:text-blue-400">Staking</span>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-blue-500 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+                <div className="text-2xl font-bold text-blue-800 dark:text-blue-300 mb-1">
+                  ${formatValue(stakingValue)}
+                </div>
+                <div className="text-xs text-blue-600 dark:text-blue-400/80">
+                  {stakingPositions.length === 1 
+                    ? `${stakingPositions[0].asset} gerando renda`
+                    : `${stakingPositions.length} ativos gerando renda`
+                  }
+                </div>
               </div>
-              
-              {/* Staking Assets */}
-              {stakingValue > 0 && (
-                <div 
-                  className="p-3 bg-blue-500/10 rounded-md cursor-pointer hover:bg-blue-500/20 transition-colors border border-blue-500/20 hover:border-blue-500/40"
-                  onClick={handleOpenStakingDialog}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Target className="h-4 w-4 text-blue-400" />
-                      <div className="text-sm font-medium text-blue-400">🔒 Bloqueado em Staking</div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-blue-400" />
+            )}
+            
+            {/* Lending - Premium Feel */}
+            {lendingValue > 0 && (
+              <div 
+                className="p-4 bg-purple-50/50 dark:bg-purple-950/20 rounded-xl border border-purple-200/30 dark:border-purple-800/30 cursor-pointer hover:bg-purple-50/80 dark:hover:bg-purple-950/30 transition-all duration-200 group"
+                onClick={handleOpenLendingDialog}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xl">💎</span>
+                    <span className="text-sm font-medium text-purple-700 dark:text-purple-400">Empréstimos</span>
                   </div>
-                  <div className="text-lg font-bold">${formatValue(stakingValue)}</div>
-                  <div className="text-xs text-muted-foreground mb-1">
-                    {stakingPositions.length === 1 
-                      ? `${stakingPositions[0].asset} gerando rendimento`
-                      : `Diversificado em ${stakingPositions.length} moedas`
-                    }
-                  </div>
-                  <div className="text-xs text-blue-300 font-medium">
-                    {stakingPositions.length === 1 
-                      ? 'Rendimento ativo, vá para a seção para acompanhar'
-                      : 'Portfolio diversificado gerando rendimentos'
-                    }
-                  </div>
+                  <ChevronRight className="h-4 w-4 text-purple-500 group-hover:translate-x-0.5 transition-transform" />
                 </div>
-              )}
-              
-              {/* Lending Positions */}
-              {lendingValue > 0 && (
-                <div 
-                  className="p-3 bg-purple-500/10 rounded-md cursor-pointer hover:bg-purple-500/20 transition-colors border border-purple-500/20 hover:border-purple-500/40"
-                  onClick={handleOpenLendingDialog}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className="h-4 w-4 text-purple-400" />
-                      <div className="text-sm font-medium text-purple-400">🔒 Bloqueado em Empréstimos</div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-purple-400" />
-                  </div>
-                  <div className="text-lg font-bold">${formatValue(lendingValue)}</div>
-                  <div className="text-xs text-muted-foreground mb-1">
-                    {lendingPositions.length === 1 
-                      ? `${lendingPositions[0].asset} gerando juros`
-                      : `Portfolio de ${lendingPositions.length} empréstimos`
-                    }
-                  </div>
-                  <div className="text-xs text-purple-300 font-medium">
-                    {lendingPositions.length === 1 
-                      ? 'Empréstimo ativo gerando renda passiva'
-                      : 'Renda passiva diversificada e ativa'
-                    }
-                  </div>
+                <div className="text-2xl font-bold text-purple-800 dark:text-purple-300 mb-1">
+                  ${formatValue(lendingValue)}
                 </div>
-              )}
+                <div className="text-xs text-purple-600 dark:text-purple-400/80">
+                  {lendingPositions.length === 1 
+                    ? `${lendingPositions[0].asset} gerando juros`
+                    : `${lendingPositions.length} empréstimos ativos`
+                  }
+                </div>
+              </div>
+            )}
 
-              {/* Borrowing Positions - consolidated financing information with collateral highlighted */}
-              {borrowingValue > 0 && (
-                <div 
-                  className="p-3 bg-orange-500/10 rounded-md cursor-pointer hover:bg-orange-500/20 transition-colors border border-orange-500/20 hover:border-orange-500/40"
-                  onClick={handleOpenLendingDialog}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Briefcase className="h-4 w-4 text-orange-400" />
-                      <div className="text-sm font-medium text-orange-400">💳 Financiamento</div>
+            {/* Financing - Security Focus */}
+            {borrowingValue > 0 && (
+              <div 
+                className="p-4 bg-amber-50/50 dark:bg-amber-950/20 rounded-xl border border-amber-200/30 dark:border-amber-800/30 cursor-pointer hover:bg-amber-50/80 dark:hover:bg-amber-950/30 transition-all duration-200 group"
+                onClick={handleOpenLendingDialog}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xl">🔐</span>
+                    <span className="text-sm font-medium text-amber-700 dark:text-amber-400">Financiamento</span>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-amber-500 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+                
+                <div className="space-y-2">
+                  <div>
+                    <div className="text-xs text-amber-600 dark:text-amber-400/80 mb-1">
+                      Garantia do empréstimo
                     </div>
-                    <ChevronRight className="h-4 w-4 text-orange-400" />
+                    <div className="text-2xl font-bold text-amber-800 dark:text-amber-300">
+                      ${formatValue(totalCollateralValue)}
+                    </div>
                   </div>
                   
-                  {/* Collateral label first, then value */}
-                  <div className="text-xs text-orange-300 mb-1 font-medium">Colateral bloqueado</div>
-                  <div className="text-xl font-bold text-orange-200 mb-2">${formatValue(totalCollateralValue)}</div>
-                  
-                  {/* Debt value in secondary position */}
-                  <div className="text-sm text-orange-300/80 mb-2">
-                    Saldo devedor: ${formatValue(borrowingValue)}
-                  </div>
-                  
-                  <div className="text-xs text-muted-foreground mb-2">
-                    {borrowingPositions.length === 1 
-                      ? `Financiamento de ${borrowingPositions[0].asset}`
-                      : `${borrowingPositions.length} financiamentos ativos`
-                    }
-                  </div>
-                  
-                  <div className="text-xs text-orange-200 leading-relaxed">
-                    💼 {borrowingPositions.length === 1 
-                      ? 'Este valor está bloqueado como garantia do seu empréstimo ativo.'
-                      : 'Valores bloqueados como garantia dos seus empréstimos diversificados.'
-                    }
+                  <div className="pt-2 border-t border-amber-200/40 dark:border-amber-800/40">
+                    <div className="text-xs text-amber-600/70 dark:text-amber-400/60">
+                      Saldo devedor: ${formatValue(borrowingValue)}
+                    </div>
                   </div>
                 </div>
-              )}
-            </div>
+                
+                <div className="text-xs text-amber-600 dark:text-amber-400/80 mt-2">
+                  {borrowingPositions.length === 1 
+                    ? `Financiamento de ${borrowingPositions[0].asset}`
+                    : `${borrowingPositions.length} financiamentos ativos`
+                  }
+                </div>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -287,7 +284,7 @@ export const BalanceBreakdown: React.FC = () => {
       <Dialog open={stakingDialogOpen} onOpenChange={setStakingDialogOpen}>
         <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Staking 🔒</DialogTitle>
+            <DialogTitle>Staking 🎯</DialogTitle>
           </DialogHeader>
           <StakingCard isInDialog={true} showAlert={false} />
         </DialogContent>
