@@ -1,9 +1,10 @@
+
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Info, Target, TrendingUp, ChevronRight, CreditCard } from "lucide-react";
+import { Info, Target, TrendingUp, ChevronRight, Briefcase } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
@@ -33,6 +34,7 @@ export const BalanceBreakdown: React.FC = () => {
   let stakingValue = 0;
   let lendingValue = 0;
   let borrowingValue = 0;
+  let totalCollateralValue = 0;
 
   console.log("🔍 [BREAKDOWN] Starting calculation with:", {
     assets: assets.length,
@@ -85,7 +87,7 @@ export const BalanceBreakdown: React.FC = () => {
     });
   }
 
-  // Calculate borrowing value (debt amount)
+  // Calculate borrowing value (debt amount) and collateral value
   if (borrowingPositions && borrowingPositions.length > 0) {
     borrowingPositions.forEach(position => {
       const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
@@ -95,7 +97,14 @@ export const BalanceBreakdown: React.FC = () => {
       const debtValue = totalDebt * currentPrice;
       borrowingValue += debtValue;
       
+      // Calculate collateral value
+      const collateralPriceData = prices.find(p => p.symbol.toUpperCase() === position.collateral.asset.toUpperCase());
+      const collateralPrice = collateralPriceData ? collateralPriceData.price : (position.collateral.asset.toUpperCase() === "USDT" ? 1 : 0);
+      const collateralValue = position.collateral.amount * collateralPrice;
+      totalCollateralValue += collateralValue;
+      
       console.log(`💳 [BREAKDOWN] Borrowing ${position.asset}: ${totalDebt} × $${currentPrice} = $${debtValue}`);
+      console.log(`🔒 [BREAKDOWN] Collateral ${position.collateral.asset}: ${position.collateral.amount} × $${collateralPrice} = $${collateralValue}`);
     });
   }
 
@@ -111,6 +120,7 @@ export const BalanceBreakdown: React.FC = () => {
     stakingValue: formatValue(stakingValue),
     lendingValue: formatValue(lendingValue),
     borrowingValue: formatValue(borrowingValue),
+    totalCollateralValue: formatValue(totalCollateralValue),
     totalBlockedValue: formatValue(totalBlockedValue),
     availablePercentage: formatValue(availablePercentage),
     blockedPercentage: formatValue(blockedPercentage)
@@ -219,25 +229,28 @@ export const BalanceBreakdown: React.FC = () => {
                 </div>
               )}
 
-              {/* Borrowing Positions - show if user has borrowing positions (debt to pay) */}
+              {/* Borrowing Positions - consolidated financing information */}
               {borrowingValue > 0 && (
                 <div 
-                  className="p-3 bg-red-500/10 rounded-md cursor-pointer hover:bg-red-500/20 transition-colors border border-red-500/20 hover:border-red-500/40"
+                  className="p-3 bg-orange-500/10 rounded-md cursor-pointer hover:bg-orange-500/20 transition-colors border border-orange-500/20 hover:border-orange-500/40"
                   onClick={handleOpenLendingDialog}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-red-400" />
-                      <div className="text-sm font-medium text-red-400">💳 Dívida de Financiamento</div>
+                      <Briefcase className="h-4 w-4 text-orange-400" />
+                      <div className="text-sm font-medium text-orange-400">💳 Financiamento</div>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-red-400" />
+                    <ChevronRight className="h-4 w-4 text-orange-400" />
                   </div>
                   <div className="text-lg font-bold">${formatValue(borrowingValue)}</div>
                   <div className="text-xs text-muted-foreground mb-1">
                     {borrowingPositions.length} posição{borrowingPositions.length !== 1 ? 'ões' : ''} de financiamento
                   </div>
-                  <div className="text-xs text-red-300 font-medium">
-                    Você tem financiamento ativo, vá para a seção para acompanhar
+                  <div className="text-xs text-orange-300 mb-2">
+                    Colateral bloqueado: ${formatValue(totalCollateralValue)}
+                  </div>
+                  <div className="text-xs text-orange-200 leading-relaxed">
+                    💼 Este valor está bloqueado como garantia dos seus empréstimos ativos e será automaticamente liberado quando você quitar os empréstimos.
                   </div>
                 </div>
               )}
