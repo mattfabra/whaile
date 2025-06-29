@@ -171,39 +171,39 @@ export const BalanceBreakdown: React.FC = () => {
             </div>
           </div>
 
-          {/* Clean Card Grid */}
-          <div className="grid grid-cols-1 gap-3 mt-6">
-            {/* Available Balance - Clean and Simple */}
-            <div className="p-4 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200/30 dark:border-emerald-800/30">
-              <div className="flex items-center gap-3 mb-2">
-                <span className="text-xl">💰</span>
-                <span className="text-sm font-medium text-emerald-700 dark:text-emerald-400">Disponível</span>
+          {/* Clean Transparent Card Grid */}
+          <div className="grid grid-cols-1 gap-4 mt-6">
+            {/* Available Balance - Clean and Transparent */}
+            <div className="p-5 rounded-xl border border-border/40 hover:border-border/60 transition-all duration-200 bg-transparent">
+              <div className="flex items-center gap-3 mb-3">
+                <span className="text-2xl">💰</span>
+                <span className="text-sm font-medium text-foreground">Disponível</span>
               </div>
-              <div className="text-2xl font-bold text-emerald-800 dark:text-emerald-300 mb-1">
+              <div className="text-3xl font-bold text-foreground mb-2">
                 ${formatValue(availableValue)}
               </div>
-              <div className="text-xs text-emerald-600 dark:text-emerald-400/80">
+              <div className="text-xs text-muted-foreground">
                 Livre para usar
               </div>
             </div>
             
-            {/* Staking - Interactive and Clear */}
+            {/* Staking - Interactive and Clean */}
             {stakingValue > 0 && (
               <div 
-                className="p-4 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-200/30 dark:border-blue-800/30 cursor-pointer hover:bg-blue-50/80 dark:hover:bg-blue-950/30 transition-all duration-200 group"
+                className="p-5 rounded-xl border border-border/40 hover:border-border/60 cursor-pointer hover:bg-muted/20 transition-all duration-200 group bg-transparent"
                 onClick={handleOpenStakingDialog}
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-3">
-                    <span className="text-xl">🎯</span>
-                    <span className="text-sm font-medium text-blue-700 dark:text-blue-400">Staking</span>
+                    <span className="text-2xl">🎯</span>
+                    <span className="text-sm font-medium text-foreground">Staking</span>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-blue-500 group-hover:translate-x-0.5 transition-transform" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
                 </div>
-                <div className="text-2xl font-bold text-blue-800 dark:text-blue-300 mb-1">
+                <div className="text-3xl font-bold text-foreground mb-2">
                   ${formatValue(stakingValue)}
                 </div>
-                <div className="text-xs text-blue-600 dark:text-blue-400/80">
+                <div className="text-xs text-muted-foreground">
                   {stakingPositions.length === 1 
                     ? `${stakingPositions[0].asset} gerando renda`
                     : `${stakingPositions.length} ativos gerando renda`
@@ -215,20 +215,20 @@ export const BalanceBreakdown: React.FC = () => {
             {/* Lending - Premium Feel */}
             {lendingValue > 0 && (
               <div 
-                className="p-4 bg-purple-50/50 dark:bg-purple-950/20 rounded-xl border border-purple-200/30 dark:border-purple-800/30 cursor-pointer hover:bg-purple-50/80 dark:hover:bg-purple-950/30 transition-all duration-200 group"
+                className="p-5 rounded-xl border border-border/40 hover:border-border/60 cursor-pointer hover:bg-muted/20 transition-all duration-200 group bg-transparent"
                 onClick={handleOpenLendingDialog}
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-3">
-                    <span className="text-xl">💎</span>
-                    <span className="text-sm font-medium text-purple-700 dark:text-purple-400">Empréstimos</span>
+                    <span className="text-2xl">💎</span>
+                    <span className="text-sm font-medium text-foreground">Empréstimos</span>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-purple-500 group-hover:translate-x-0.5 transition-transform" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
                 </div>
-                <div className="text-2xl font-bold text-purple-800 dark:text-purple-300 mb-1">
+                <div className="text-3xl font-bold text-foreground mb-2">
                   ${formatValue(lendingValue)}
                 </div>
-                <div className="text-xs text-purple-600 dark:text-purple-400/80">
+                <div className="text-xs text-muted-foreground">
                   {lendingPositions.length === 1 
                     ? `${lendingPositions[0].asset} gerando juros`
                     : `${lendingPositions.length} empréstimos ativos`
@@ -240,35 +240,35 @@ export const BalanceBreakdown: React.FC = () => {
             {/* Financing - Security Focus */}
             {borrowingValue > 0 && (
               <div 
-                className="p-4 bg-amber-50/50 dark:bg-amber-950/20 rounded-xl border border-amber-200/30 dark:border-amber-800/30 cursor-pointer hover:bg-amber-50/80 dark:hover:bg-amber-950/30 transition-all duration-200 group"
+                className="p-5 rounded-xl border border-border/40 hover:border-border/60 cursor-pointer hover:bg-muted/20 transition-all duration-200 group bg-transparent"
                 onClick={handleOpenLendingDialog}
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-3">
-                    <span className="text-xl">🔐</span>
-                    <span className="text-sm font-medium text-amber-700 dark:text-amber-400">Financiamento</span>
+                    <span className="text-2xl">🔐</span>
+                    <span className="text-sm font-medium text-foreground">Financiamento</span>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-amber-500 group-hover:translate-x-0.5 transition-transform" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
                 </div>
                 
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <div>
-                    <div className="text-xs text-amber-600 dark:text-amber-400/80 mb-1">
+                    <div className="text-xs text-muted-foreground mb-1">
                       Garantia do empréstimo
                     </div>
-                    <div className="text-2xl font-bold text-amber-800 dark:text-amber-300">
+                    <div className="text-3xl font-bold text-foreground">
                       ${formatValue(totalCollateralValue)}
                     </div>
                   </div>
                   
-                  <div className="pt-2 border-t border-amber-200/40 dark:border-amber-800/40">
-                    <div className="text-xs text-amber-600/70 dark:text-amber-400/60">
+                  <div className="pt-3 border-t border-border/40">
+                    <div className="text-xs text-muted-foreground/70">
                       Saldo devedor: ${formatValue(borrowingValue)}
                     </div>
                   </div>
                 </div>
                 
-                <div className="text-xs text-amber-600 dark:text-amber-400/80 mt-2">
+                <div className="text-xs text-muted-foreground mt-3">
                   {borrowingPositions.length === 1 
                     ? `Financiamento de ${borrowingPositions[0].asset}`
                     : `${borrowingPositions.length} financiamentos ativos`
