@@ -3,7 +3,7 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Info, Target, Lock, TrendingUp, ChevronRight, CreditCard } from "lucide-react";
+import { Info, Target, TrendingUp, ChevronRight, CreditCard } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -27,7 +27,6 @@ export const BalanceBreakdown: React.FC = () => {
   let stakingValue = 0;
   let lendingValue = 0;
   let borrowingValue = 0;
-  let collateralValue = 0;
 
   console.log("🔍 [BREAKDOWN] Starting calculation with:", {
     assets: assets.length,
@@ -94,11 +93,8 @@ export const BalanceBreakdown: React.FC = () => {
     });
   }
 
-  // Calculate collateral value
-  collateralValue = collateralManagementService.getTotalLockedValue(prices);
-  
-  // Total blocked value includes staking, lending, and collateral
-  const totalBlockedValue = stakingValue + lendingValue + collateralValue;
+  // Total blocked value includes only staking and lending (not collateral separately)
+  const totalBlockedValue = stakingValue + lendingValue;
   
   const availablePercentage = totalPortfolioValue > 0 ? (availableValue / totalPortfolioValue) * 100 : 0;
   const blockedPercentage = totalPortfolioValue > 0 ? (totalBlockedValue / totalPortfolioValue) * 100 : 0;
@@ -109,7 +105,6 @@ export const BalanceBreakdown: React.FC = () => {
     stakingValue: formatValue(stakingValue),
     lendingValue: formatValue(lendingValue),
     borrowingValue: formatValue(borrowingValue),
-    collateralValue: formatValue(collateralValue),
     totalBlockedValue: formatValue(totalBlockedValue),
     availablePercentage: formatValue(availablePercentage),
     blockedPercentage: formatValue(blockedPercentage)
@@ -141,7 +136,7 @@ export const BalanceBreakdown: React.FC = () => {
               </TooltipTrigger>
               <TooltipContent>
                 <p>Disponível: Saldo livre para operações</p>
-                <p>Bloqueado: Ativos em staking, empréstimos e colateral</p>
+                <p>Bloqueado: Ativos em staking e empréstimos</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -217,7 +212,7 @@ export const BalanceBreakdown: React.FC = () => {
               </div>
             )}
 
-            {/* Borrowing Positions - show if user has borrowing positions */}
+            {/* Borrowing Positions - show if user has borrowing positions (debt to pay) */}
             {borrowingValue > 0 && (
               <div 
                 className="p-3 bg-red-500/10 rounded-md cursor-pointer hover:bg-red-500/20 transition-colors border border-red-500/20 hover:border-red-500/40"
@@ -226,7 +221,7 @@ export const BalanceBreakdown: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <CreditCard className="h-4 w-4 text-red-400" />
-                    <div className="text-sm font-medium text-red-400">🔒 Bloqueado em Financiamentos</div>
+                    <div className="text-sm font-medium text-red-400">💳 Dívida de Financiamento</div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-red-400" />
                 </div>
@@ -237,18 +232,6 @@ export const BalanceBreakdown: React.FC = () => {
                 <div className="text-xs text-red-300 font-medium">
                   Você tem financiamento ativo, vá para a seção para acompanhar
                 </div>
-              </div>
-            )}
-            
-            {/* Collateral Assets - only show if user has collateral locked */}
-            {collateralValue > 0 && (
-              <div className="p-3 bg-orange-500/10 rounded-md">
-                <div className="flex items-center gap-2">
-                  <Lock className="h-4 w-4 text-orange-400" />
-                  <div className="text-sm font-medium text-orange-400">🔒 Bloqueado como Colateral</div>
-                </div>
-                <div className="text-lg font-bold">${formatValue(collateralValue)}</div>
-                <div className="text-xs text-muted-foreground">Garantia de empréstimos ativos</div>
               </div>
             )}
           </div>
