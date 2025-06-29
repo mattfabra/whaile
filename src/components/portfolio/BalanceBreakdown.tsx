@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -200,7 +199,7 @@ export const BalanceBreakdown: React.FC = () => {
                   <div className="text-xs text-muted-foreground mb-1">
                     {stakingPositions.length === 1 
                       ? `${stakingPositions[0].asset} gerando rendimento`
-                      : `🎯 Diversificado em ${stakingPositions.length} moedas`
+                      : `Diversificado em ${stakingPositions.length} moedas`
                     }
                   </div>
                   <div className="text-xs text-blue-300 font-medium">
@@ -229,7 +228,7 @@ export const BalanceBreakdown: React.FC = () => {
                   <div className="text-xs text-muted-foreground mb-1">
                     {lendingPositions.length === 1 
                       ? `${lendingPositions[0].asset} gerando juros`
-                      : `💎 Portfolio de ${lendingPositions.length} empréstimos`
+                      : `Portfolio de ${lendingPositions.length} empréstimos`
                     }
                   </div>
                   <div className="text-xs text-purple-300 font-medium">
@@ -255,9 +254,9 @@ export const BalanceBreakdown: React.FC = () => {
                     <ChevronRight className="h-4 w-4 text-orange-400" />
                   </div>
                   
-                  {/* Collateral value highlighted */}
-                  <div className="text-xl font-bold text-orange-200 mb-1">${formatValue(totalCollateralValue)}</div>
-                  <div className="text-xs text-orange-300 mb-2 font-medium">Colateral bloqueado</div>
+                  {/* Collateral label first, then value */}
+                  <div className="text-xs text-orange-300 mb-1 font-medium">Colateral bloqueado</div>
+                  <div className="text-xl font-bold text-orange-200 mb-2">${formatValue(totalCollateralValue)}</div>
                   
                   {/* Debt value in secondary position */}
                   <div className="text-sm text-orange-300/80 mb-2">
@@ -267,7 +266,7 @@ export const BalanceBreakdown: React.FC = () => {
                   <div className="text-xs text-muted-foreground mb-2">
                     {borrowingPositions.length === 1 
                       ? `Financiamento de ${borrowingPositions[0].asset}`
-                      : `🏦 ${borrowingPositions.length} financiamentos ativos`
+                      : `${borrowingPositions.length} financiamentos ativos`
                     }
                   </div>
                   
