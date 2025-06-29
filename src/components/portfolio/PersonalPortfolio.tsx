@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +7,6 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
 import { InsuredAssets } from "./InsuredAssets";
-import { LockedCollateralSection } from "./LockedCollateralSection";
 import { BalanceBreakdown } from "./BalanceBreakdown";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
@@ -228,9 +226,8 @@ export const PersonalPortfolio: React.FC = () => {
         </CardContent>
       </Card>
       
-      {/* New collateral and balance breakdown sections */}
+      {/* Only balance breakdown section now */}
       <BalanceBreakdown />
-      <LockedCollateralSection />
     </div>
   );
 };
