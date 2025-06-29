@@ -20,57 +20,82 @@ export const BalanceBreakdown: React.FC = () => {
   const { assets, stakingPositions, lendingPositions } = useWallet();
   const { prices } = useCryptoPrices();
 
-  // Calculate total portfolio value
-  let totalValue = 0;
+  // Calculate total portfolio value including all positions
+  let totalPortfolioValue = 0;
   let availableValue = 0;
+  let stakingValue = 0;
+  let lendingValue = 0;
+  let collateralValue = 0;
 
+  console.log("🔍 [BREAKDOWN] Starting calculation with:", {
+    assets: assets.length,
+    stakingPositions: stakingPositions?.length || 0,
+    lendingPositions: lendingPositions?.length || 0
+  });
+
+  // Calculate value from wallet assets (available balance)
   assets.forEach(asset => {
     const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
     const currentPrice = priceData ? priceData.price : (asset.symbol.toUpperCase() === "USDT" ? 1 : 0);
     
     const assetValue = asset.amount * currentPrice;
-    totalValue += assetValue;
+    totalPortfolioValue += assetValue;
     
     const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
     const availableAmount = Math.max(0, asset.amount - lockedAmount);
-    availableValue += availableAmount * currentPrice;
+    const availableAssetValue = availableAmount * currentPrice;
+    availableValue += availableAssetValue;
+    
+    console.log(`💰 [BREAKDOWN] Asset ${asset.symbol}: ${asset.amount} × $${currentPrice} = $${assetValue} (available: $${availableAssetValue})`);
   });
 
-  // Calculate staking value
-  let stakingValue = 0;
+  // Calculate staking value (these are assets moved from wallet to staking)
   if (stakingPositions && stakingPositions.length > 0) {
     stakingPositions.forEach(position => {
       const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
       const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
-      stakingValue += position.amount * currentPrice;
+      const positionValue = position.amount * currentPrice;
+      stakingValue += positionValue;
+      totalPortfolioValue += positionValue;
+      
+      console.log(`🎯 [BREAKDOWN] Staking ${position.asset}: ${position.amount} × $${currentPrice} = $${positionValue}`);
     });
   }
 
   // Calculate lending value (principal + accrued interest)
-  let lendingValue = 0;
   if (lendingPositions && lendingPositions.length > 0) {
     lendingPositions.forEach(position => {
       const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
       const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
       
-      // Calculate current interest for this position
       const currentInterest = calculateAccumulatedInterest(position);
       const totalPositionValue = (position.amount + currentInterest) * currentPrice;
       lendingValue += totalPositionValue;
+      totalPortfolioValue += totalPositionValue;
+      
+      console.log(`📈 [BREAKDOWN] Lending ${position.asset}: ${position.amount + currentInterest} × $${currentPrice} = $${totalPositionValue}`);
     });
   }
 
   // Calculate collateral value
-  const collateralValue = collateralManagementService.getTotalLockedValue(prices);
+  collateralValue = collateralManagementService.getTotalLockedValue(prices);
   
   // Total blocked value includes staking, lending, and collateral
   const totalBlockedValue = stakingValue + lendingValue + collateralValue;
   
-  // Update total portfolio to include lending
-  const adjustedTotalValue = totalValue + lendingValue;
-  
-  const availablePercentage = adjustedTotalValue > 0 ? (availableValue / adjustedTotalValue) * 100 : 0;
-  const blockedPercentage = adjustedTotalValue > 0 ? (totalBlockedValue / adjustedTotalValue) * 100 : 0;
+  const availablePercentage = totalPortfolioValue > 0 ? (availableValue / totalPortfolioValue) * 100 : 0;
+  const blockedPercentage = totalPortfolioValue > 0 ? (totalBlockedValue / totalPortfolioValue) * 100 : 0;
+
+  console.log("📊 [BREAKDOWN] Final calculations:", {
+    totalPortfolioValue: formatValue(totalPortfolioValue),
+    availableValue: formatValue(availableValue),
+    stakingValue: formatValue(stakingValue),
+    lendingValue: formatValue(lendingValue),
+    collateralValue: formatValue(collateralValue),
+    totalBlockedValue: formatValue(totalBlockedValue),
+    availablePercentage: formatValue(availablePercentage),
+    blockedPercentage: formatValue(blockedPercentage)
+  });
 
   const handleNavigateToStaking = () => {
     console.log("🔄 [BREAKDOWN] Navigating to staking page");
@@ -82,7 +107,7 @@ export const BalanceBreakdown: React.FC = () => {
     navigate('/lending');
   };
 
-  if (adjustedTotalValue === 0) {
+  if (totalPortfolioValue === 0) {
     return null;
   }
 
@@ -110,7 +135,7 @@ export const BalanceBreakdown: React.FC = () => {
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
               <span>Distribuição de Saldo</span>
-              <span>Total: ${formatValue(adjustedTotalValue)}</span>
+              <span>Total: ${formatValue(totalPortfolioValue)}</span>
             </div>
             <Progress value={availablePercentage} className="h-3" />
             <div className="flex justify-between text-xs text-muted-foreground">
@@ -128,30 +153,7 @@ export const BalanceBreakdown: React.FC = () => {
               <div className="text-xs text-muted-foreground">Livre para operações</div>
             </div>
             
-            {/* Lending Positions - only show if user has lending positions */}
-            {lendingValue > 0 && (
-              <div 
-                className="p-3 bg-purple-500/10 rounded-md cursor-pointer hover:bg-purple-500/20 transition-colors border border-purple-500/20 hover:border-purple-500/40"
-                onClick={handleNavigateToLending}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="h-4 w-4 text-purple-400" />
-                    <div className="text-sm font-medium text-purple-400">Você tem ativos Emprestados</div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-purple-400" />
-                </div>
-                <div className="text-lg font-bold">${formatValue(lendingValue)}</div>
-                <div className="text-xs text-muted-foreground mb-1">
-                  {lendingPositions.length} posição{lendingPositions.length !== 1 ? 'ões' : ''} gerando juros
-                </div>
-                <div className="text-xs text-purple-300 font-medium">
-                  Clique aqui para gerenciar suas posições de empréstimo
-                </div>
-              </div>
-            )}
-            
-            {/* Staking Assets - only show if user has staking positions */}
+            {/* Staking Assets - show even if small amount to indicate blocked status */}
             {stakingValue > 0 && (
               <div 
                 className="p-3 bg-blue-500/10 rounded-md cursor-pointer hover:bg-blue-500/20 transition-colors border border-blue-500/20 hover:border-blue-500/40"
@@ -160,7 +162,7 @@ export const BalanceBreakdown: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Target className="h-4 w-4 text-blue-400" />
-                    <div className="text-sm font-medium text-blue-400">Você tem ativos em Staking</div>
+                    <div className="text-sm font-medium text-blue-400">🔒 Bloqueado em Staking</div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-blue-400" />
                 </div>
@@ -174,12 +176,35 @@ export const BalanceBreakdown: React.FC = () => {
               </div>
             )}
             
+            {/* Lending Positions - only show if user has lending positions */}
+            {lendingValue > 0 && (
+              <div 
+                className="p-3 bg-purple-500/10 rounded-md cursor-pointer hover:bg-purple-500/20 transition-colors border border-purple-500/20 hover:border-purple-500/40"
+                onClick={handleNavigateToLending}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-purple-400" />
+                    <div className="text-sm font-medium text-purple-400">🔒 Bloqueado em Empréstimos</div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-purple-400" />
+                </div>
+                <div className="text-lg font-bold">${formatValue(lendingValue)}</div>
+                <div className="text-xs text-muted-foreground mb-1">
+                  {lendingPositions.length} posição{lendingPositions.length !== 1 ? 'ões' : ''} gerando juros
+                </div>
+                <div className="text-xs text-purple-300 font-medium">
+                  Clique aqui para gerenciar suas posições de empréstimo
+                </div>
+              </div>
+            )}
+            
             {/* Collateral Assets - only show if user has collateral locked */}
             {collateralValue > 0 && (
               <div className="p-3 bg-orange-500/10 rounded-md">
                 <div className="flex items-center gap-2">
                   <Lock className="h-4 w-4 text-orange-400" />
-                  <div className="text-sm font-medium text-orange-400">Você tem ativos como Colateral de Empréstimos</div>
+                  <div className="text-sm font-medium text-orange-400">🔒 Bloqueado como Colateral</div>
                 </div>
                 <div className="text-lg font-bold">${formatValue(collateralValue)}</div>
                 <div className="text-xs text-muted-foreground">Garantia de empréstimos ativos</div>
