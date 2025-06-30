@@ -44,19 +44,21 @@ const LendingPage = () => {
   const { totals, lendingPositions, borrowingPositions } = mockData;
   
   return (
-    <div className="container mx-auto p-4">
-      <LendingPageHeader />
-      
-      <LendingOverviewCards
-        totalLent={totals.totalLent}
-        totalBorrowed={totals.totalBorrowed}
-        lendingPositionsCount={lendingPositions.length}
-        borrowingPositionsCount={borrowingPositions.length}
-      />
-      
-      <div className="space-y-8">
-        <LendingPositionsSection lendingPositions={lendingPositions} />
-        <BorrowingPositionsSection borrowingPositions={borrowingPositions} />
+    <div className="min-h-screen overflow-y-auto">
+      <div className="container mx-auto p-4">
+        <LendingPageHeader />
+        
+        <LendingOverviewCards
+          totalLent={totals.totalLent}
+          totalBorrowed={totals.totalBorrowed}
+          lendingPositionsCount={lendingPositions.length}
+          borrowingPositionsCount={borrowingPositions.length}
+        />
+        
+        <div className="space-y-8">
+          <LendingPositionsSection lendingPositions={lendingPositions} />
+          <BorrowingPositionsSection borrowingPositions={borrowingPositions} />
+        </div>
       </div>
     </div>
   );

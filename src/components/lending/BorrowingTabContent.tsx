@@ -12,9 +12,6 @@ export function BorrowingTabContent() {
   const { borrowingPositions } = useWallet();
   const dropdownRef = useRef<HTMLDivElement>(null);
   
-  // Default tokens to show
-  const defaultTokens = ["BTC", "ETH", "USDT", "SOL"];
-  
   // All available tokens
   const allTokens = Object.keys(TOKEN_LENDING_RATES);
   
@@ -71,7 +68,7 @@ export function BorrowingTabContent() {
       <div className="space-y-2">
         <h3 className="text-sm font-medium">Principais tokens</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {defaultTokens.map((token) => {
+          {allTokens.map((token) => {
             // Skip if already shown in active positions
             if (activeTokens.includes(token)) return null;
             

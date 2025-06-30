@@ -72,7 +72,7 @@ export function LendingTabContent() {
       
       {/* Main Tokens */}
       <div className="space-y-2">
-        <h3 className="text-sm font-medium">Tokens disponíveis para empréstimo</h3>
+        <h3 className="text-sm font-medium">Principais tokens</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {allTokens.map((token) => {
             // Skip if already shown in active positions
