@@ -9,9 +9,6 @@ export function LendingDialog() {
       <DialogHeader>
         <DialogTitle className="text-xl font-bold text-center">
           📦 Empréstimos e Financiamentos 💸
-          <p className="text-sm font-normal text-muted-foreground mt-1">
-            Empreste cripto para ganhar juros ou tome emprestado com colateral
-          </p>
         </DialogTitle>
       </DialogHeader>
       <LendingTabs />
