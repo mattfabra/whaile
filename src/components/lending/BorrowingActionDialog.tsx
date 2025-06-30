@@ -8,6 +8,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useWallet } from "@/contexts/WalletContext";
 import { Spinner } from "../ui/spinner";
 import { useBorrowingForm } from "./borrowing/useBorrowingForm";
@@ -123,40 +124,44 @@ export function BorrowingActionDialog({
   
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-md max-h-[90vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle>Tomar empréstimo de {token}</DialogTitle>
         </DialogHeader>
         
-        <BorrowingFormInputs
-          token={token}
-          amount={amount}
-          invalidAmount={invalidAmount}
-          collateralAsset={collateralAsset}
-          collateralAmount={collateralAmount}
-          invalidCollateral={invalidCollateral}
-          minRequiredCollateral={minRequiredCollateral}
-          maxCollateral={maxCollateral}
-          collateralOptions={collateralOptions}
-          onAmountChange={handleAmountChange}
-          onCollateralAssetChange={setCollateralAsset}
-          onCollateralChange={handleCollateralChange}
-          onMinCollateralClick={handleMinCollateralClick}
-          onMaxCollateralClick={handleMaxCollateralClick}
-        />
+        <ScrollArea className="flex-1 -mx-6 px-6">
+          <div className="space-y-4 py-2">
+            <BorrowingFormInputs
+              token={token}
+              amount={amount}
+              invalidAmount={invalidAmount}
+              collateralAsset={collateralAsset}
+              collateralAmount={collateralAmount}
+              invalidCollateral={invalidCollateral}
+              minRequiredCollateral={minRequiredCollateral}
+              maxCollateral={maxCollateral}
+              collateralOptions={collateralOptions}
+              onAmountChange={handleAmountChange}
+              onCollateralAssetChange={setCollateralAsset}
+              onCollateralChange={handleCollateralChange}
+              onMinCollateralClick={handleMinCollateralClick}
+              onMaxCollateralClick={handleMaxCollateralClick}
+            />
+            
+            <BorrowingLoanDetails
+              token={token}
+              amount={amount}
+              apr={apr}
+              projectedCost={projectedCost}
+              collateralRatio={collateralRatio}
+              prices={prices}
+              collateralAsset={collateralAsset}
+              collateralAmount={collateralAmount}
+            />
+          </div>
+        </ScrollArea>
         
-        <BorrowingLoanDetails
-          token={token}
-          amount={amount}
-          apr={apr}
-          projectedCost={projectedCost}
-          collateralRatio={collateralRatio}
-          prices={prices}
-          collateralAsset={collateralAsset}
-          collateralAmount={collateralAmount}
-        />
-        
-        <DialogFooter>
+        <DialogFooter className="flex-shrink-0">
           <Button onClick={onClose} variant="outline" disabled={loading}>
             Cancelar
           </Button>

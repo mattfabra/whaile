@@ -8,6 +8,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "../ui/spinner";
 import { LiquidityInfo } from "./dialog/LiquidityInfo";
 import { LendingAmountInput } from "./dialog/LendingAmountInput";
@@ -43,34 +44,36 @@ export function LendingActionDialog({
   
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-md max-h-[90vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle>Emprestar {token}</DialogTitle>
         </DialogHeader>
         
-        <div className="space-y-4 py-2">
-          <LiquidityInfo formattedLiquidity={formattedLiquidity} />
-          
-          <LendingAmountInput 
-            amount={amount}
-            handleAmountChange={handleAmountChange}
-            invalidAmount={invalidAmount}
-            maxAmount={maxAmount}
-            token={token}
-            handleMaxClick={handleMaxClick}
-            amountUSD={amountUSD}
-            formattedAmountUSD={formattedAmountUSD}
-          />
-          
-          <ProjectedEarnings 
-            projectedEarnings={projectedEarnings}
-            token={token}
-            formatNumber={formatNumber}
-            totalAfterYear={totalAfterYear}
-          />
-        </div>
+        <ScrollArea className="flex-1 -mx-6 px-6">
+          <div className="space-y-4 py-2">
+            <LiquidityInfo formattedLiquidity={formattedLiquidity} />
+            
+            <LendingAmountInput 
+              amount={amount}
+              handleAmountChange={handleAmountChange}
+              invalidAmount={invalidAmount}
+              maxAmount={maxAmount}
+              token={token}
+              handleMaxClick={handleMaxClick}
+              amountUSD={amountUSD}
+              formattedAmountUSD={formattedAmountUSD}
+            />
+            
+            <ProjectedEarnings 
+              projectedEarnings={projectedEarnings}
+              token={token}
+              formatNumber={formatNumber}
+              totalAfterYear={totalAfterYear}
+            />
+          </div>
+        </ScrollArea>
         
-        <DialogFooter>
+        <DialogFooter className="flex-shrink-0">
           <Button onClick={onClose} variant="outline">
             Cancelar
           </Button>
