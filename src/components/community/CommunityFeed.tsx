@@ -90,24 +90,25 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <Card className="p-4">
-        <div className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Avatar className="h-10 w-10">
-              <AvatarFallback>{userInitials}</AvatarFallback>
+    <div className="space-y-4 sm:space-y-6 w-full overflow-x-hidden">
+      <Card className="p-3 sm:p-4 w-full overflow-hidden">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="flex items-start gap-2 sm:gap-3">
+            <Avatar className="h-8 w-8 sm:h-10 sm:w-10 flex-shrink-0">
+              <AvatarFallback className="text-xs sm:text-sm">{userInitials}</AvatarFallback>
             </Avatar>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <Textarea
                 value={newPost}
                 onChange={(e) => setNewPost(e.target.value)}
                 placeholder="O que você está pensando?"
-                className="mb-2"
+                className="mb-2 min-h-[60px] sm:min-h-[80px] text-sm sm:text-base resize-none"
               />
               <div className="flex justify-end">
                 <Button 
                   onClick={handleAddPost}
                   disabled={!newPost.trim()}
+                  className="min-h-[44px] px-4 sm:px-6"
                 >
                   Publicar
                 </Button>
@@ -118,19 +119,19 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
       </Card>
 
       {posts.map((post) => (
-        <Card key={post.id} className="p-4">
-          <div className="flex items-start gap-3">
-            <Avatar className="h-10 w-10">
-              <AvatarFallback>
+        <Card key={post.id} className="p-3 sm:p-4 w-full overflow-hidden">
+          <div className="flex items-start gap-2 sm:gap-3">
+            <Avatar className="h-8 w-8 sm:h-10 sm:w-10 flex-shrink-0">
+              <AvatarFallback className="text-xs sm:text-sm">
                 {post.author.name.split(' ').map(part => part[0]).join('').toUpperCase().substring(0, 2)}
               </AvatarFallback>
             </Avatar>
             
-            <div className="flex-1">
-              <div className="flex justify-between items-start">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">{post.author.name}</span>
+            <div className="flex-1 min-w-0">
+              <div className="flex justify-between items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1 sm:gap-2 flex-wrap">
+                    <span className="font-semibold text-sm sm:text-base truncate">{post.author.name}</span>
                     {renderTierBadge(post.author.tier)}
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -140,7 +141,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -153,62 +154,62 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                 </DropdownMenu>
               </div>
               
-              <p className="mt-2 whitespace-pre-wrap">{post.content}</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm sm:text-base break-words">{post.content}</p>
               
-              <div className="flex items-center gap-4 mt-4">
+              <div className="flex items-center gap-2 sm:gap-4 mt-3 sm:mt-4">
                 <Button 
                   variant="ghost" 
                   size="sm"
-                  className="text-muted-foreground flex items-center gap-1"
+                  className="text-muted-foreground flex items-center gap-1 min-h-[44px] px-2 sm:px-3"
                   onClick={() => handleLikePost(post.id)}
                 >
                   <ThumbsUp className="h-4 w-4" />
-                  <span>{post.likes > 0 ? post.likes : ''}</span>
+                  <span className="text-xs sm:text-sm">{post.likes > 0 ? post.likes : ''}</span>
                 </Button>
                 
                 <Button 
                   variant="ghost" 
                   size="sm"
-                  className="text-muted-foreground flex items-center gap-1"
+                  className="text-muted-foreground flex items-center gap-1 min-h-[44px] px-2 sm:px-3"
                   onClick={() => toggleExpandComments(post.id)}
                 >
                   <MessageSquare className="h-4 w-4" />
-                  <span>{post.comments && post.comments.length > 0 ? post.comments.length : ''}</span>
+                  <span className="text-xs sm:text-sm">{post.comments && post.comments.length > 0 ? post.comments.length : ''}</span>
                 </Button>
               </div>
               
               {expandedComments[post.id] && (
-                <div className="mt-4 space-y-4">
+                <div className="mt-3 sm:mt-4 space-y-3 sm:space-y-4">
                   <Separator />
                   
                   {post.comments && post.comments.length > 0 && (
-                    <div className="space-y-4">
+                    <div className="space-y-3 sm:space-y-4">
                       {post.comments.map((comment) => (
                         <div key={comment.id} className="flex gap-2">
-                          <Avatar className="h-6 w-6">
+                          <Avatar className="h-6 w-6 flex-shrink-0">
                             <AvatarFallback className="text-xs">
                               {comment.author.name.split(' ').map(part => part[0]).join('').toUpperCase().substring(0, 2)}
                             </AvatarFallback>
                           </Avatar>
-                          <div className="flex-1">
-                            <div className="bg-muted p-2 rounded-md">
-                              <div className="flex justify-between items-start">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-sm">{comment.author.name}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="bg-muted p-2 sm:p-3 rounded-md">
+                              <div className="flex justify-between items-start gap-2">
+                                <div className="flex items-center gap-1 sm:gap-2 flex-wrap min-w-0 flex-1">
+                                  <span className="font-semibold text-xs sm:text-sm truncate">{comment.author.name}</span>
                                   {renderTierBadge(comment.author.tier, "xs")}
                                 </div>
-                                <span className="text-xs text-muted-foreground">
+                                <span className="text-xs text-muted-foreground flex-shrink-0">
                                   {format(new Date(comment.date), 'Pp')}
                                 </span>
                               </div>
-                              <p className="text-sm mt-1">{comment.content}</p>
+                              <p className="text-xs sm:text-sm mt-1 break-words">{comment.content}</p>
                             </div>
                             
                             <div className="flex items-center gap-2 mt-1 ml-1">
                               <Button 
                                 variant="ghost" 
                                 size="sm"
-                                className="h-6 px-1 text-xs text-muted-foreground"
+                                className="h-8 px-1 text-xs text-muted-foreground min-h-[44px] sm:min-h-[32px]"
                                 onClick={() => handleLikeComment(post.id, comment.id)}
                               >
                                 <ThumbsUp className="h-3 w-3 mr-1" />
@@ -218,7 +219,7 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                               <Button 
                                 variant="ghost" 
                                 size="sm"
-                                className="h-6 px-1 text-xs text-muted-foreground"
+                                className="h-8 px-1 text-xs text-muted-foreground min-h-[44px] sm:min-h-[32px]"
                                 onClick={() => toggleReplyInput(post.id, comment.id)}
                               >
                                 Responder
@@ -231,11 +232,11 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                                   value={replyInputs[`${post.id}-${comment.id}`]}
                                   onChange={(e) => handleReplyInputChange(post.id, comment.id, e.target.value)}
                                   placeholder="Escreva uma resposta..."
-                                  className="min-h-[60px] text-sm"
+                                  className="min-h-[60px] text-xs sm:text-sm resize-none"
                                 />
                                 <Button 
                                   size="icon" 
-                                  className="h-8 w-8"
+                                  className="h-10 w-10 flex-shrink-0"
                                   onClick={() => handleReplyToComment(post.id, comment.id)}
                                 >
                                   <Send className="h-4 w-4" />
@@ -244,26 +245,26 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                             )}
                             
                             {comment.replies && comment.replies.length > 0 && (
-                              <div className="ml-4 mt-2 space-y-2">
+                              <div className="ml-2 sm:ml-4 mt-2 space-y-2">
                                 {comment.replies.map((reply) => (
                                   <div key={reply.id} className="flex gap-2">
-                                    <Avatar className="h-5 w-5">
+                                    <Avatar className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0">
                                       <AvatarFallback className="text-[10px]">
                                         {reply.author.name.split(' ').map(part => part[0]).join('').toUpperCase().substring(0, 2)}
                                       </AvatarFallback>
                                     </Avatar>
-                                    <div className="flex-1">
+                                    <div className="flex-1 min-w-0">
                                       <div className="bg-muted p-2 rounded-md">
-                                        <div className="flex justify-between items-start">
-                                          <div className="flex items-center gap-1">
-                                            <span className="font-semibold text-xs">{reply.author.name}</span>
+                                        <div className="flex justify-between items-start gap-2">
+                                          <div className="flex items-center gap-1 min-w-0 flex-1">
+                                            <span className="font-semibold text-xs truncate">{reply.author.name}</span>
                                             {renderTierBadge(reply.author.tier, "xs")}
                                           </div>
-                                          <span className="text-xs text-muted-foreground">
+                                          <span className="text-xs text-muted-foreground flex-shrink-0">
                                             {format(new Date(reply.date), 'Pp')}
                                           </span>
                                         </div>
-                                        <p className="text-xs mt-1">{reply.content}</p>
+                                        <p className="text-xs mt-1 break-words">{reply.content}</p>
                                       </div>
                                     </div>
                                   </div>
@@ -277,19 +278,19 @@ export const CommunityFeed: React.FC<CommunityFeedProps> = ({
                   )}
                   
                   <div className="flex gap-2 mt-2">
-                    <Avatar className="h-6 w-6 relative">
+                    <Avatar className="h-6 w-6 flex-shrink-0">
                       <AvatarFallback className="text-xs">{userInitials}</AvatarFallback>
                     </Avatar>
-                    <div className="flex-1 flex gap-2">
+                    <div className="flex-1 flex gap-2 min-w-0">
                       <Textarea
                         value={commentInputs[post.id] || ''}
                         onChange={(e) => handleCommentInputChange(post.id, e.target.value)}
                         placeholder="Escreva um comentário..."
-                        className="min-h-[60px] text-sm"
+                        className="min-h-[60px] text-xs sm:text-sm resize-none"
                       />
                       <Button 
                         size="icon" 
-                        className="h-8 w-8"
+                        className="h-10 w-10 flex-shrink-0"
                         onClick={() => handleAddComment(post.id)}
                         disabled={!commentInputs[post.id]?.trim()}
                       >

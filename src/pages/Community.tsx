@@ -215,11 +215,11 @@ const Community = () => {
   );
 
   return (
-    <div className="container mx-auto p-4 pb-20">
+    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 pb-20 max-w-full overflow-x-hidden">
       <Button
         variant="ghost"
         onClick={handleBack}
-        className="mb-6"
+        className="mb-4 sm:mb-6 min-h-[44px]"
         size="sm"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
@@ -227,37 +227,41 @@ const Community = () => {
       </Button>
 
       <main className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-          <div>
-            <h1 className="text-3xl font-bold">Comunidade</h1>
-            <p className="text-muted-foreground">Compartilhe, aprenda e conecte-se com outros entusiastas de cripto.</p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6 gap-3">
+          <div className="text-center sm:text-left">
+            <h1 className="text-2xl sm:text-3xl font-bold">Comunidade</h1>
+            <p className="text-sm sm:text-base text-muted-foreground mt-1">
+              Compartilhe, aprenda e conecte-se com outros entusiastas de cripto.
+            </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
             <Button 
               variant="outline"
               onClick={() => setShowHowItWorks(true)}
-              className="flex items-center gap-2"
+              className="flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto"
             >
               <Info className="h-4 w-4" />
-              Como Funciona?
+              <span className="sm:hidden">Como Funciona</span>
+              <span className="hidden sm:inline">Como Funciona?</span>
             </Button>
             <Button 
               variant="default"
               onClick={navigateToRewards}
-              className="flex items-center gap-2"
+              className="flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto"
             >
               <Gift className="h-4 w-4" />
-              Clube de Vantagens
+              <span className="sm:hidden">Vantagens</span>
+              <span className="hidden sm:inline">Clube de Vantagens</span>
             </Button>
           </div>
         </div>
         
-        <Card className="mb-6 p-4 bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20">
-          <div className="flex items-center gap-3">
-            <Users className="h-5 w-5 text-primary" />
-            <div>
-              <h2 className="font-semibold">Faça parte da nossa comunidade</h2>
-              <p className="text-sm text-muted-foreground">
+        <Card className="mb-4 sm:mb-6 p-3 sm:p-4 bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 overflow-hidden">
+          <div className="flex items-start gap-3">
+            <Users className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <h2 className="font-semibold text-sm sm:text-base">Faça parte da nossa comunidade</h2>
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1">
                 Compartilhe conhecimento, faça perguntas e conecte-se com outros entusiastas de crypto.
                 <span className="hidden sm:inline"> Ganhe pontos e desbloqueie benefícios exclusivos.</span>
               </p>
@@ -265,20 +269,20 @@ const Community = () => {
           </div>
         </Card>
         
-        <div className="relative mb-6">
+        <div className="relative mb-4 sm:mb-6">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={searchQuery}
             onChange={handleSearch}
-            placeholder="Buscar por temas, hashtags ou palavras-chave..."
-            className="pl-10"
+            placeholder="Buscar por temas, hashtags..."
+            className="pl-10 min-h-[44px]"
           />
         </div>
         
-        <Tabs defaultValue="feed" className="mb-6">
-          <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="feed">Feed</TabsTrigger>
-            <TabsTrigger value="questions">Dúvidas & Respostas</TabsTrigger>
+        <Tabs defaultValue="feed" className="mb-4 sm:mb-6">
+          <TabsList className="grid w-full grid-cols-2 mb-4 sm:mb-6 h-auto">
+            <TabsTrigger value="feed" className="min-h-[44px] text-sm">Feed</TabsTrigger>
+            <TabsTrigger value="questions" className="min-h-[44px] text-sm">Dúvidas & Respostas</TabsTrigger>
           </TabsList>
           
           <TabsContent value="feed">
