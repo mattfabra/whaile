@@ -26,7 +26,7 @@ export const P2PInsuranceHeader: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold">Seguro P2P</h1>
           <p className="text-sm text-muted-foreground">
-            Proteção descentralizada com rendimentos passivos
+            Proteção comunitária com rendimentos passivos
           </p>
         </div>
       </div>
