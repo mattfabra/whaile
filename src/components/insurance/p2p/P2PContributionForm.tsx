@@ -50,28 +50,28 @@ export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
   };
   
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
+    <div className="space-y-4 w-full">
+      <div className="space-y-2 w-full">
         <label className="text-sm font-medium">Valor da Contribuição</label>
-        <div className="relative">
+        <div className="relative w-full">
           <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="number"
             value={contributionAmount}
             onChange={(e) => setContributionAmount(e.target.value)}
-            className={`pl-10 ${isBelowMinimum() ? 'border-red-500' : ''}`}
+            className={`pl-10 w-full min-h-[44px] ${isBelowMinimum() ? 'border-red-500' : ''}`}
             placeholder="Digite o valor da sua contribuição"
           />
         </div>
         {isBelowMinimum() && (
           <div className="text-red-500 text-xs flex items-center mt-1">
-            <AlertCircle className="h-3 w-3 mr-1" />
+            <AlertCircle className="h-3 w-3 mr-1 flex-shrink-0" />
             <span>Mínimo de {MIN_CONTRIBUTION[selectedToken]} {selectedToken} necessário</span>
           </div>
         )}
       </div>
       
-      <div className="space-y-2">
+      <div className="space-y-2 w-full">
         <label className="text-sm font-medium">Token</label>
         <Select 
           value={selectedToken} 
@@ -83,33 +83,45 @@ export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
             }
           }}
         >
-          <SelectTrigger>
+          <SelectTrigger className="w-full min-h-[44px]">
             <SelectValue placeholder="Selecione o token" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="USDC">USDC (min. {MIN_CONTRIBUTION.USDC})</SelectItem>
-            <SelectItem value="USDT">USDT (min. {MIN_CONTRIBUTION.USDT})</SelectItem>
-            <SelectItem value="DAI">DAI (min. {MIN_CONTRIBUTION.DAI})</SelectItem>
-            <SelectItem value="ETH">ETH (min. {MIN_CONTRIBUTION.ETH})</SelectItem>
-            <SelectItem value="BTC">BTC (min. {MIN_CONTRIBUTION.BTC})</SelectItem>
+          <SelectContent className="z-[9999] max-h-[200px] overflow-y-auto">
+            <SelectItem value="USDC" className="text-sm">
+              USDC (min. {MIN_CONTRIBUTION.USDC})
+            </SelectItem>
+            <SelectItem value="USDT" className="text-sm">
+              USDT (min. {MIN_CONTRIBUTION.USDT})
+            </SelectItem>
+            <SelectItem value="DAI" className="text-sm">
+              DAI (min. {MIN_CONTRIBUTION.DAI})
+            </SelectItem>
+            <SelectItem value="ETH" className="text-sm">
+              ETH (min. {MIN_CONTRIBUTION.ETH})
+            </SelectItem>
+            <SelectItem value="BTC" className="text-sm">
+              BTC (min. {MIN_CONTRIBUTION.BTC})
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
       
-      <div className="space-y-4">
+      <div className="space-y-4 w-full">
         <div className="flex justify-between items-center">
           <label className="text-sm font-medium">Período de Bloqueio</label>
           <span className="text-sm text-muted-foreground">{lockPeriod} dias</span>
         </div>
-        <Slider
-          value={[lockPeriod]}
-          min={30}
-          max={365}
-          step={30}
-          onValueChange={(values) => setLockPeriod(values[0])}
-          className="py-4"
-        />
-        <div className="flex justify-between text-sm text-muted-foreground">
+        <div className="px-2">
+          <Slider
+            value={[lockPeriod]}
+            min={30}
+            max={365}
+            step={30}
+            onValueChange={(values) => setLockPeriod(values[0])}
+            className="py-4 w-full"
+          />
+        </div>
+        <div className="flex justify-between text-sm text-muted-foreground px-2">
           <span>1 mês</span>
           <span>12 meses</span>
         </div>

@@ -39,37 +39,37 @@ const BlockchainInsurance = () => {
   const { balance } = useWallet();
   
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background overflow-x-hidden">
       <Header />
-      <main className="container max-w-3xl py-6 space-y-6">
-        <div className="flex items-center justify-between">
+      <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-3xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <BlockchainInsuranceHeader />
           
           {isDemoMode && (
-            <Badge variant="warning" className="flex items-center gap-1">
+            <Badge variant="warning" className="flex items-center gap-1 self-start sm:self-center">
               <Laptop className="h-3 w-3" />
               <span>Modo Demo Ativo</span>
             </Badge>
           )}
         </div>
         
-        <p className="text-muted-foreground">
+        <p className="text-muted-foreground text-sm sm:text-base">
           Proteja seus ativos contra eventos específicos via smart contracts com verificação automatizada por oracles.
         </p>
         
-        <div className="grid md:grid-cols-3 gap-6">
-          <div className="md:col-span-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+          <div className="lg:col-span-2 w-full">
+            <Card className="w-full">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                   <Shield className="h-5 w-5" />
                   Nova Apólice
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-sm">
                   Configure sua apólice de seguro baseada em blockchain
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 px-4 sm:px-6">
                 <BlockchainInputForm 
                   coverageAmount={coverageAmount}
                   setCoverageAmount={setCoverageAmount}
@@ -91,7 +91,7 @@ const BlockchainInsurance = () => {
             </Card>
           </div>
           
-          <div className="space-y-6">
+          <div className="w-full space-y-4 sm:space-y-6">
             <BlockchainBenefits />
           </div>
         </div>

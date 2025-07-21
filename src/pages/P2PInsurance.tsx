@@ -46,44 +46,49 @@ const P2PInsurance = () => {
   const isButtonDisabled = isLoading || !contributionAmount || isNaN(amount) || amount <= 0 || !isAmountValid();
   
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background overflow-x-hidden">
       <Header />
-      <main className="container max-w-3xl py-6 space-y-6">
+      <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-3xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
         <P2PInsuranceHeader />
         
-        <p className="text-muted-foreground">
-          Contribua para pools de seguros P2P e ganhe rendimentos passivos enquanto ajuda a comunidade.
+        <div className="text-muted-foreground text-sm sm:text-base">
+          <p className="mb-2">
+            Contribua para pools de seguros P2P e ganhe rendimentos passivos enquanto ajuda a comunidade.
+          </p>
           {userPoolShare > 0 && (
-            <span className="ml-1 font-medium text-green-600">
+            <p className="font-medium text-green-600 text-sm">
               Sua participação atual: {userPoolShare.toFixed(2)}% do pool
-            </span>
+            </p>
           )}
-        </p>
+        </div>
         
         <Tabs defaultValue="join-pool" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="join-pool">
-              <Users className="h-4 w-4 mr-2" />
-              Contribuir para Pool
+          <TabsList className="grid w-full grid-cols-2 mb-4 h-auto">
+            <TabsTrigger value="join-pool" className="text-xs sm:text-sm py-2 sm:py-3">
+              <Users className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              <span className="hidden sm:inline">Contribuir para Pool</span>
+              <span className="sm:hidden">Pool</span>
             </TabsTrigger>
-            <TabsTrigger value="pool-status">
-              <Activity className="h-4 w-4 mr-2" />
-              Status dos Pools
+            <TabsTrigger value="pool-status" className="text-xs sm:text-sm py-2 sm:py-3">
+              <Activity className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              <span className="hidden sm:inline">Status dos Pools</span>
+              <span className="sm:hidden">Status</span>
             </TabsTrigger>
           </TabsList>
           
           <TabsContent value="join-pool" className="mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+            <Card className="w-full">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
                   <Users className="h-5 w-5" />
-                  Contribuir para Pool P2P
+                  <span className="hidden sm:inline">Contribuir para Pool P2P</span>
+                  <span className="sm:hidden">Pool P2P</span>
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-sm">
                   Forneça liquidez e ganhe rendimentos de prêmios de seguros
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 px-4 sm:px-6">
                 <P2PContributionForm 
                   contributionAmount={contributionAmount}
                   setContributionAmount={setContributionAmount}
@@ -97,9 +102,9 @@ const P2PInsurance = () => {
                 
                 <YieldDetailsCard yieldDetails={yieldDetails} />
               </CardContent>
-              <CardFooter>
+              <CardFooter className="px-4 sm:px-6">
                 <Button 
-                  className="w-full" 
+                  className="w-full min-h-[44px] text-sm sm:text-base" 
                   onClick={handleJoinPool}
                   disabled={isButtonDisabled}
                 >
@@ -108,12 +113,14 @@ const P2PInsurance = () => {
                   ) : isButtonDisabled && contributionAmount && !isAmountValid() ? (
                     <>
                       <AlertTriangle className="mr-2 h-4 w-4" />
-                      Valor mínimo não atingido
+                      <span className="hidden sm:inline">Valor mínimo não atingido</span>
+                      <span className="sm:hidden">Valor mínimo</span>
                     </>
                   ) : (
                     <>
                       <Users className="mr-2 h-4 w-4" />
-                      Join Insurance Pool
+                      <span className="hidden sm:inline">Join Insurance Pool</span>
+                      <span className="sm:hidden">Contribuir</span>
                     </>
                   )}
                 </Button>
@@ -122,17 +129,19 @@ const P2PInsurance = () => {
           </TabsContent>
           
           <TabsContent value="pool-status" className="mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Status dos Pools</CardTitle>
-                <CardDescription>
+            <Card className="w-full">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-lg sm:text-xl">Status dos Pools</CardTitle>
+                <CardDescription className="text-sm">
                   Visão detalhada de todos os pools de seguro P2P disponíveis
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <PoolStatusTable pools={pools} loading={loading} />
+              <CardContent className="px-2 sm:px-6">
+                <div className="w-full overflow-x-auto">
+                  <PoolStatusTable pools={pools} loading={loading} />
+                </div>
                 
-                <div className="mt-4 text-xs text-muted-foreground">
+                <div className="mt-4 text-xs text-muted-foreground px-2">
                   <ul className="space-y-1">
                     <li><strong>Liquidez Total:</strong> Total de ativos depositados no pool</li>
                     <li><strong>APY:</strong> Rendimento anual percentual estimado</li>

@@ -26,40 +26,56 @@ export const PoolStatusTable: React.FC<PoolStatusTableProps> = ({ pools, loading
 
   if (pools.length === 0) {
     return (
-      <div className="text-center p-8 border rounded-lg bg-muted/10">
-        <p className="text-muted-foreground">Nenhum pool de seguro disponível no momento.</p>
+      <div className="text-center p-6 sm:p-8 border rounded-lg bg-muted/10">
+        <p className="text-muted-foreground text-sm">Nenhum pool de seguro disponível no momento.</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[180px]">Pool</TableHead>
-            <TableHead className="text-right">Liquidez Total</TableHead>
-            <TableHead className="text-right">APY</TableHead>
-            <TableHead className="text-right">Contribuintes</TableHead>
-            <TableHead className="text-right">Cobertura</TableHead>
-            <TableHead className="text-right">Risco</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {pools.map((pool) => (
-            <TableRow key={pool.id}>
-              <TableCell className="font-medium">{pool.name}</TableCell>
-              <TableCell className="text-right">${pool.totalValue.toLocaleString()}</TableCell>
-              <TableCell className="text-right">{pool.averageAPY.toFixed(1)}%</TableCell>
-              <TableCell className="text-right">{pool.activeContributors}</TableCell>
-              <TableCell className="text-right">{pool.coverageRatio}%</TableCell>
-              <TableCell className="text-right">
-                <RiskBadge score={pool.riskScore} />
-              </TableCell>
+    <div className="w-full">
+      <div className="rounded-md border overflow-x-auto">
+        <Table className="min-w-[600px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[140px] sm:w-[180px] text-xs sm:text-sm">Pool</TableHead>
+              <TableHead className="text-right text-xs sm:text-sm">Liquidez</TableHead>
+              <TableHead className="text-right text-xs sm:text-sm">APY</TableHead>
+              <TableHead className="text-right text-xs sm:text-sm hidden sm:table-cell">Contrib.</TableHead>
+              <TableHead className="text-right text-xs sm:text-sm">Cobertura</TableHead>
+              <TableHead className="text-right text-xs sm:text-sm">Risco</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {pools.map((pool) => (
+              <TableRow key={pool.id}>
+                <TableCell className="font-medium text-xs sm:text-sm p-2 sm:p-4">
+                  <div className="truncate max-w-[120px] sm:max-w-none" title={pool.name}>
+                    {pool.name}
+                  </div>
+                </TableCell>
+                <TableCell className="text-right text-xs sm:text-sm p-2 sm:p-4">
+                  <div className="whitespace-nowrap">
+                    ${pool.totalValue.toLocaleString()}
+                  </div>
+                </TableCell>
+                <TableCell className="text-right text-xs sm:text-sm p-2 sm:p-4">
+                  {pool.averageAPY.toFixed(1)}%
+                </TableCell>
+                <TableCell className="text-right text-xs sm:text-sm p-2 sm:p-4 hidden sm:table-cell">
+                  {pool.activeContributors}
+                </TableCell>
+                <TableCell className="text-right text-xs sm:text-sm p-2 sm:p-4">
+                  {pool.coverageRatio}%
+                </TableCell>
+                <TableCell className="text-right p-2 sm:p-4">
+                  <RiskBadge score={pool.riskScore} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 };
@@ -77,7 +93,7 @@ const RiskBadge: React.FC<{ score: number }> = ({ score }) => {
   }
 
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-white ${color}`}>
+    <span className={`inline-flex items-center px-1.5 sm:px-2.5 py-0.5 rounded-full text-xs font-medium text-white ${color}`}>
       {text}
     </span>
   );
