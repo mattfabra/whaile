@@ -151,7 +151,7 @@ const P2PInsurance = () => {
                       <span>Contribuir para Pool</span>
                     </CardTitle>
                     <CardDescription className="text-sm">
-                      Deposite seus ativos para ganhar rendimentos e obter proteção
+                      Escolha um pool e contribua para ganhar rendimentos e proteção
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4 px-4 sm:px-6">
@@ -162,6 +162,9 @@ const P2PInsurance = () => {
                       setSelectedToken={setSelectedToken}
                       lockPeriod={lockPeriod}
                       setLockPeriod={setLockPeriod}
+                      selectedPool={selectedPool}
+                      setSelectedPool={setSelectedPool}
+                      pools={pools}
                     />
                   </CardContent>
                   <CardFooter className="px-4 sm:px-6">

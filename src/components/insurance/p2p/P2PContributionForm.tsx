@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { DollarSign, AlertCircle } from "lucide-react";
 import { InsurancePool } from "@/services/insurance/types";
+import { PoolSelectorCard } from "./PoolSelectorCard";
 
 // Minimum contribution amount per token - just for the helper text
 const MIN_CONTRIBUTION = {
@@ -28,6 +29,9 @@ interface P2PContributionFormProps {
   setSelectedToken: (value: string) => void;
   lockPeriod: number;
   setLockPeriod: (value: number) => void;
+  selectedPool: string;
+  setSelectedPool: (value: string) => void;
+  pools: InsurancePool[];
 }
 
 export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
@@ -36,7 +40,10 @@ export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
   selectedToken,
   setSelectedToken,
   lockPeriod,
-  setLockPeriod
+  setLockPeriod,
+  selectedPool,
+  setSelectedPool,
+  pools
 }) => {
   // Check if amount is below minimum
   const isBelowMinimum = () => {
@@ -48,9 +55,35 @@ export const P2PContributionForm: React.FC<P2PContributionFormProps> = ({
     
     return amount < minAmount;
   };
+
+  const selectedPoolData = pools.find(p => p.id === selectedPool);
   
   return (
-    <div className="space-y-4 w-full">
+    <div className="space-y-6 w-full">
+      {/* Pool Selection */}
+      <div className="space-y-3 w-full">
+        <label className="text-sm font-medium">Escolher Pool de Seguro</label>
+        <div className="grid gap-2">
+          {pools.map((pool) => (
+            <PoolSelectorCard
+              key={pool.id}
+              pool={pool}
+              isSelected={selectedPool === pool.id}
+              onClick={() => setSelectedPool(pool.id)}
+            />
+          ))}
+        </div>
+        {selectedPoolData && (
+          <div className="bg-muted/30 p-3 rounded-lg">
+            <p className="text-xs text-muted-foreground">
+              Pool selecionado: <span className="font-medium text-foreground">{selectedPoolData.name}</span>
+              {" • APY de "}
+              <span className="font-medium text-green-600">{selectedPoolData.averageAPY}%</span>
+            </p>
+          </div>
+        )}
+      </div>
+
       <div className="space-y-2 w-full">
         <label className="text-sm font-medium">Valor da Contribuição</label>
         <div className="relative w-full">
