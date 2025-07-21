@@ -55,7 +55,6 @@ export const CreateProposalDialog: React.FC<CreateProposalDialogProps> = ({
     setIsSubmitting(true);
     
     try {
-      // Here you would implement the actual proposal creation logic
       console.log("Creating proposal:", { title, description, type });
       
       toast({
@@ -64,7 +63,6 @@ export const CreateProposalDialog: React.FC<CreateProposalDialogProps> = ({
       });
       
       onOpenChange(false);
-      // Reset form
       setTitle("");
       setDescription("");
       setType("");
@@ -139,7 +137,7 @@ export const CreateProposalDialog: React.FC<CreateProposalDialogProps> = ({
                   <li>• Mínimo de 10,000 votes de poder de voto</li>
                   <li>• Proposta será votada por 7 dias</li>
                   <li>• Quórum mínimo de 25% de participação</li>
-                  <li>• Maioria simples (>50%) para aprovação</li>
+                  <li>• Maioria simples (mais de 50%) para aprovação</li>
                 </ul>
               </div>
             </div>
