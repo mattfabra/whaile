@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -102,52 +101,52 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   // Render the confirmation dialog
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle className="text-center text-xl flex items-center justify-center gap-2">
+      <DialogContent className="sm:max-w-[425px] mx-4 max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto">
+        <DialogHeader className="space-y-3">
+          <DialogTitle className="text-center text-lg md:text-xl flex items-center justify-center gap-2">
             <CircleDollarSign className="h-5 w-5" />
             Confirmar {getTradeActionLabel()}
           </DialogTitle>
         </DialogHeader>
         
         <div className="py-4 space-y-4">
-          <div className="bg-accent/30 p-4 rounded-md space-y-2">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{getPaymentLabel()}</span>
-              <span className="font-medium">{formattedFromAmount} {tradeDetails.fromCrypto}</span>
+          <div className="bg-accent/30 p-4 rounded-md space-y-3">
+            <div className="flex justify-between items-start">
+              <span className="text-muted-foreground text-sm">{getPaymentLabel()}</span>
+              <span className="font-medium text-right text-sm">{formattedFromAmount} {tradeDetails.fromCrypto}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{getReceiveLabel()}</span>
-              <span className="font-medium">{formattedToAmount} {tradeDetails.toCrypto}</span>
+            <div className="flex justify-between items-start">
+              <span className="text-muted-foreground text-sm">{getReceiveLabel()}</span>
+              <span className="font-medium text-right text-sm">{formattedToAmount} {tradeDetails.toCrypto}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Taxa de câmbio</span>
-              <span className="font-medium">
+            <div className="flex justify-between items-start">
+              <span className="text-muted-foreground text-sm">Taxa de câmbio</span>
+              <span className="font-medium text-right text-sm">
                 1 {tradeDetails.toCrypto} = {formattedPrice} {tradeDetails.fromCrypto}
               </span>
             </div>
             {tradeDetails.fee > 0 && (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Taxa</span>
-                <span className="font-medium">{formattedFee} {tradeDetails.fromCrypto}</span>
+              <div className="flex justify-between items-start">
+                <span className="text-muted-foreground text-sm">Taxa</span>
+                <span className="font-medium text-right text-sm">{formattedFee} {tradeDetails.fromCrypto}</span>
               </div>
             )}
           </div>
         </div>
         
-        <DialogFooter>
+        <DialogFooter className="flex-col sm:flex-row gap-3 sm:gap-2">
           <Button
             variant="outline"
             onClick={handleCancel}
             disabled={isExecuting}
-            className="flex-1"
+            className="w-full sm:flex-1 h-12 sm:h-10 order-2 sm:order-1"
           >
             Cancelar
           </Button>
           <Button
             onClick={handleConfirm}
             disabled={isExecuting}
-            className="flex-1"
+            className="w-full sm:flex-1 h-12 sm:h-10 order-1 sm:order-2"
           >
             {isExecuting ? (
               <>

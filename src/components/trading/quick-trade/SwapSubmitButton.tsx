@@ -21,7 +21,7 @@ export const SwapSubmitButton: React.FC<SwapSubmitButtonProps> = ({
   isLoading = false
 }) => (
   <Button 
-    className="w-full"
+    className="w-full h-12 md:h-10 text-base md:text-sm font-medium mobile-button"
     disabled={disabled}
     onClick={onClick}
   >

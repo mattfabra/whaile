@@ -98,7 +98,7 @@
     z-index: 9999 !important;
   }
   
-  /* Melhorias para dropdowns */
+  /* Melhorias para dropdowns - Mobile optimized */
   .dropdown-container {
     position: relative;
     z-index: 10000;
@@ -110,11 +110,14 @@
     left: 0;
     z-index: 10000;
     width: 100%;
+    min-width: 100%;
     background-color: hsl(var(--background));
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
     overflow: hidden;
+    max-height: 300px;
+    overflow-y: auto;
   }
   
   /* Mobile optimizations */
@@ -157,8 +160,56 @@
     @apply visible opacity-100;
   }
   
-  /* Mobile-first buttons */
+  /* Mobile-first buttons - DEX optimized */
   .mobile-button {
-    @apply rounded-full w-full py-3 flex justify-center items-center gap-2 text-sm font-medium;
+    @apply rounded-lg w-full flex justify-center items-center gap-2 text-sm font-medium
+           min-h-[48px] md:min-h-[40px] px-4 py-3 md:py-2
+           transition-all duration-200 active:scale-[0.98];
+  }
+  
+  /* Mobile touch targets - ensure minimum 44px height */
+  @media (max-width: 768px) {
+    .mobile-touch-target {
+      min-height: 44px !important;
+      min-width: 44px !important;
+    }
+    
+    /* Better spacing for mobile forms */
+    .mobile-form-spacing {
+      @apply space-y-6;
+    }
+    
+    /* Improved dropdown behavior on mobile */
+    .dropdown-container [role="combobox"],
+    .dropdown-container button {
+      @apply min-h-[48px] text-base;
+    }
+    
+    /* Better input sizing for mobile */
+    input[type="text"], 
+    input[type="number"],
+    .mobile-input {
+      @apply h-12 text-base px-4;
+    }
+    
+    /* Ensure dialogs are mobile friendly */
+    [role="dialog"] {
+      @apply mx-4 max-w-[calc(100vw-2rem)];
+    }
+  }
+  
+  /* Enhanced mobile dialog styling */
+  @media (max-width: 640px) {
+    .mobile-dialog-content {
+      @apply mx-2 max-w-[calc(100vw-1rem)] rounded-lg;
+    }
+    
+    .mobile-dialog-footer {
+      @apply flex-col gap-3 px-6 pb-6;
+    }
+    
+    .mobile-dialog-footer button {
+      @apply w-full h-12 text-base;
+    }
   }
 }

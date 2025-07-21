@@ -14,7 +14,7 @@ interface BuySellActionSectionProps {
   prices: CryptoPrice[];
   onConfirm: () => void;
   isLoading?: boolean;
-  canCalculate?: boolean; // Add this prop
+  canCalculate?: boolean;
 }
 
 export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
@@ -28,7 +28,7 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
   isLoading = false,
   canCalculate = false
 }) => (
-  <>
+  <div className="space-y-4">
     {/* Only show price info when all required data is available */}
     {canCalculate && parsedAmount > 0 && selectedCrypto && (
       <PriceInfo 
@@ -41,7 +41,7 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
       />
     )}
     <Button
-      className="w-full"
+      className="w-full h-12 md:h-10 text-base md:text-sm font-medium mobile-button"
       disabled={!selectedCrypto || parsedAmount <= 0 || !isSufficientBalance || cryptoPrice <= 0 || isLoading}
       onClick={onConfirm}
     >
@@ -58,5 +58,5 @@ export const BuySellActionSection: React.FC<BuySellActionSectionProps> = ({
             ? `Comprar ${selectedCrypto}` 
             : `Vender ${selectedCrypto}`}
     </Button>
-  </>
+  </div>
 );

@@ -14,7 +14,7 @@ export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"buy-sell" | "swap">("buy-sell");
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0); // Add this to force refresh of child components
+  const [refreshKey, setRefreshKey] = useState(0);
   const { prices, refreshPrices } = useCryptoPrices();
   const { assets, setAssets } = useWallet();
   
@@ -135,20 +135,24 @@ export const QuickTrade = () => {
   };
 
   return (
-    <Card className="w-full">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-xl font-bold">Quick Trade</CardTitle>
+    <Card className="w-full mobile-card">
+      <CardHeader className="pb-2 mobile-container">
+        <CardTitle className="text-xl font-bold mobile-section-heading">Quick Trade</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="mobile-container">
         <Tabs
           defaultValue="buy-sell"
           value={activeTab}
           onValueChange={(value) => setActiveTab(value as "buy-sell" | "swap")}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-2 mb-4">
-            <TabsTrigger value="buy-sell">Comprar / Vender</TabsTrigger>
-            <TabsTrigger value="swap">Swap</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-2 mb-4 h-11 md:h-10">
+            <TabsTrigger value="buy-sell" className="min-h-[44px] md:min-h-auto text-sm">
+              Comprar / Vender
+            </TabsTrigger>
+            <TabsTrigger value="swap" className="min-h-[44px] md:min-h-auto text-sm">
+              Swap
+            </TabsTrigger>
           </TabsList>
           
           <TabsContent value="buy-sell" className="space-y-4">

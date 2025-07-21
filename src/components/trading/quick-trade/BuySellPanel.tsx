@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useWallet } from "@/contexts/WalletContext";
@@ -11,7 +10,6 @@ import debounce from 'lodash/debounce';
 
 export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   const [isBuying, setIsBuying] = useState(true);
-  // REMOVED preset selection - use empty string instead
   const [selectedCrypto, setSelectedCrypto] = useState<string>("");
   const [amount, setAmount] = useState<string>("");
   const [parsedAmount, setParsedAmount] = useState<number>(0);
@@ -145,18 +143,22 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
   const canCalculate = Boolean(selectedCrypto && parsedAmount > 0);
 
   return (
-    <Card>
+    <Card className="mobile-card">
       <CardContent className="p-4 space-y-4">
-        <div className="flex justify-center space-x-2 mb-4">
+        <div className="flex justify-center space-x-1 mb-4">
           <button
-            className={`w-1/2 px-4 py-2 rounded ${isBuying ? "bg-primary text-white" : "bg-background border"}`}
+            className={`flex-1 min-h-[48px] px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+              isBuying ? "bg-primary text-white" : "bg-background border border-border hover:bg-muted/30"
+            }`}
             onClick={() => setIsBuying(true)}
             type="button"
           >
             Comprar
           </button>
           <button
-            className={`w-1/2 px-4 py-2 rounded ${!isBuying ? "bg-primary text-white" : "bg-background border"}`}
+            className={`flex-1 min-h-[48px] px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+              !isBuying ? "bg-primary text-white" : "bg-background border border-border hover:bg-muted/30"
+            }`}
             onClick={() => setIsBuying(false)}
             type="button"
           >

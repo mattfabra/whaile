@@ -27,13 +27,15 @@ export const SwapInputs: React.FC<SwapInputsProps> = ({
   onSwitch,
   fromCryptoBalance,
 }) => (
-  <div className="space-y-4">
-    <SwapCryptoSelector
-      label="De:"
-      value={fromCrypto}
-      onChange={onFromCryptoChange}
-      excludeSymbols={[toCrypto]}
-    />
+  <div className="space-y-5 md:space-y-4">
+    <div className="dropdown-container">
+      <SwapCryptoSelector
+        label="De:"
+        value={fromCrypto}
+        onChange={onFromCryptoChange}
+        excludeSymbols={[toCrypto]}
+      />
+    </div>
     <SwapAmountInput
       amount={amount}
       balance={fromCryptoBalance}
@@ -41,12 +43,16 @@ export const SwapInputs: React.FC<SwapInputsProps> = ({
       onMaxClick={onMaxClick}
       cryptoSymbol={fromCrypto}
     />
-    <SwapSwitchButton onClick={onSwitch} />
-    <SwapCryptoSelector
-      label="Para:"
-      value={toCrypto}
-      onChange={onToCryptoChange}
-      excludeSymbols={[fromCrypto]}
-    />
+    <div className="flex justify-center py-2">
+      <SwapSwitchButton onClick={onSwitch} />
+    </div>
+    <div className="dropdown-container">
+      <SwapCryptoSelector
+        label="Para:"
+        value={toCrypto}
+        onChange={onToCryptoChange}
+        excludeSymbols={[fromCrypto]}
+      />
+    </div>
   </div>
 );
