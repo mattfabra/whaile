@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Shield, Users, ShieldCheck } from "lucide-react";
+import { Shield, Users } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 
 interface InsuranceOptionsProps {
@@ -35,7 +35,7 @@ export const InsuranceOptions: React.FC<InsuranceOptionsProps> = ({ onClose }) =
   };
   
   return (
-    <DialogContent className="sm:max-w-[550px] max-h-[85vh] overflow-y-auto">
+    <DialogContent className="sm:max-w-[450px] max-h-[85vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>Opções de Seguro</DialogTitle>
         <DialogDescription>
@@ -44,7 +44,7 @@ export const InsuranceOptions: React.FC<InsuranceOptionsProps> = ({ onClose }) =
       </DialogHeader>
       
       <div className="mt-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <InsuranceOption
             icon={<Shield className="h-10 w-10 text-primary" />}
             title="Blockchain Insurance"
@@ -57,13 +57,6 @@ export const InsuranceOptions: React.FC<InsuranceOptionsProps> = ({ onClose }) =
             title="P2P Insurance"
             description="Soluções de seguro descentralizado peer-to-peer com alta rentabilidade"
             onClick={() => handleOptionSelect('/p2p-insurance')}
-          />
-          
-          <InsuranceOption
-            icon={<ShieldCheck className="h-10 w-10 text-primary" />}
-            title="Full Coverage Pack"
-            description="Proteção completa combinando blockchain e P2P com desconto"
-            onClick={() => handleOptionSelect('/full-coverage')}
           />
         </div>
       </div>

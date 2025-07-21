@@ -1,5 +1,4 @@
 
-
 import { 
   InsurancePolicy,
   InsuranceClaim,
@@ -25,7 +24,6 @@ export interface InsuranceContextType {
     amount: number,
     token: string
   ) => Promise<InsuranceContribution | null>;
-  createFullCoverage: (coverageAmount: number) => Promise<InsurancePolicy | null>;
   cancelPolicy: (policyId: string) => Promise<boolean>;
   withdrawContribution: (contributionId: string, amount: number) => Promise<boolean>;
   createClaim: (

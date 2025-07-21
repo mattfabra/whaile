@@ -59,7 +59,7 @@ export interface InsuranceContribution {
   poolShare: number;
 }
 
-export type InsuranceType = 'blockchain' | 'p2p' | 'fullCoverage';
+export type InsuranceType = 'blockchain' | 'p2p';
 
 export type RiskType = 
   | 'smartContract' 

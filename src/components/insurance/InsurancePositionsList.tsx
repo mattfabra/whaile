@@ -94,7 +94,6 @@ export const InsurancePositionsList = () => {
     switch (type) {
       case 'blockchain': return 'Blockchain Insurance';
       case 'p2p': return 'P2P Insurance';
-      case 'fullCoverage': return 'Full Coverage Pack';
       default: return type;
     }
   };
@@ -196,8 +195,6 @@ export const InsurancePositionsList = () => {
                         <TableCell>
                           {policy.type === 'blockchain' ? (
                             <>Risco: {riskTypeNames[policy.riskType]}</>
-                          ) : policy.type === 'fullCoverage' ? (
-                            <>Cobertura completa</>
                           ) : (
                             <>P2P Insurance</>
                           )}

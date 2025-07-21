@@ -1,3 +1,4 @@
+
 export interface CryptoPrice {
   symbol: string;
   name: string;
@@ -63,7 +64,7 @@ export interface InsurancePolicy {
   endDate: string;
   active: boolean;
   coverageAssets: string[];
-  riskType: 'exchange' | 'smart_contract' | 'private_key' | 'trading' | 'full_coverage';
+  riskType: 'exchange' | 'smart_contract' | 'private_key' | 'trading';
 }
 
 export interface InsuranceContribution {

@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext } from 'react';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { useWallet } from '@/contexts/WalletContext';
@@ -5,7 +6,6 @@ import { toast } from "@/components/ui/use-toast";
 import { useInsuranceData } from './useInsuranceData';
 import { createBlockchainPolicy } from './operations/blockchainPolicy';
 import { createP2PContribution, withdrawContribution } from './operations/p2pContribution';
-import { createFullCoveragePolicy } from './operations/fullCoveragePolicy';
 import { cancelPolicy, createClaim } from './operations/policyManagement';
 import { InsuranceContextType } from './types';
 
@@ -88,26 +88,6 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
   
-  const handleCreateFullCoverage = async (coverageAmount: number) => {
-    if (!isConnected && !isDemoMode) {
-      toast({
-        title: "Carteira não conectada",
-        description: "Conecte sua carteira para criar uma apólice.",
-        variant: "destructive",
-      });
-      return null;
-    }
-    
-    return createFullCoveragePolicy({
-      account: effectiveAccount,
-      coverageAmount,
-      balance: effectiveBalance,
-      addFunds,
-      policies,
-      setPolicies
-    });
-  };
-  
   const handleCancelPolicy = async (policyId: string) => {
     return cancelPolicy({
       policyId,
@@ -164,7 +144,6 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     isDemoMode,
     createBlockchainPolicy: handleCreateBlockchainPolicy,
     createP2PContribution: handleCreateP2PContribution,
-    createFullCoverage: handleCreateFullCoverage,
     cancelPolicy: handleCancelPolicy,
     withdrawContribution: handleWithdrawContribution,
     createClaim: handleCreateClaim
