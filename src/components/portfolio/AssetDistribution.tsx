@@ -5,11 +5,12 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useState, useEffect } from "react";
 import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
+import { AssetDistributionTooltip } from "./AssetDistributionTooltip";
 
-// Define colors for different cryptocurrencies
+// Define colors for different cryptocurrencies with gradients
 const CRYPTO_COLORS: Record<string, string> = {
   BTC: "#F7931A",
-  ETH: "#627EEA",
+  ETH: "#627EEA", 
   SOL: "#00FFA3",
   XRP: "#23292F",
   ADA: "#0033AD",
@@ -17,17 +18,44 @@ const CRYPTO_COLORS: Record<string, string> = {
   AVAX: "#E84142",
   MATIC: "#8247E5",
   LINK: "#2A5ADA",
-  // Add more colors for other cryptocurrencies
+  USDT: "#26A17B",
+  // Add more vibrant colors
+  USDC: "#2775CA",
+  BNB: "#F3BA2F",
+  ATOM: "#2E3148",
+  LUNA: "#FFD83D",
+  NEAR: "#00C08B",
 };
 
 // Default color for cryptocurrencies not in the above list
 const DEFAULT_COLOR = "#38BDF8";
+
+// Custom active shape component for hover effects
+const renderActiveShape = (props: any) => {
+  const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill } = props;
+  
+  return (
+    <g>
+      <Pie
+        cx={cx}
+        cy={cy}
+        innerRadius={innerRadius}
+        outerRadius={outerRadius + 8}
+        startAngle={startAngle}
+        endAngle={endAngle}
+        fill={fill}
+        className="drop-shadow-lg transition-all duration-300"
+      />
+    </g>
+  );
+};
 
 export const AssetDistribution = () => {
   const { assets } = useWallet();
   const { prices } = useCryptoPrices();
   const [distributionData, setDistributionData] = useState<any[]>([]);
   const [totalValue, setTotalValue] = useState(0);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   // Calculate asset distribution whenever assets or prices change
   useEffect(() => {
@@ -80,64 +108,108 @@ export const AssetDistribution = () => {
     }
   }, [assets, prices]);
 
+  const onPieEnter = (_: any, index: number) => {
+    setActiveIndex(index);
+  };
+
+  const onPieLeave = () => {
+    setActiveIndex(null);
+  };
+
   return (
     <div>
-      <h2 className="mb-2 text-sm font-semibold">Asset Distribution</h2>
+      <h2 className="mb-3 text-sm font-semibold text-foreground">Asset Distribution</h2>
       
       {distributionData.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <div className="h-[140px] w-full">
+        <div className="flex flex-col gap-2">
+          <div className="h-[160px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+              <PieChart margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
+                <defs>
+                  {distributionData.map((entry, index) => (
+                    <linearGradient
+                      key={`gradient-${index}`}
+                      id={`gradient-${index}`}
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%"
+                    >
+                      <stop offset="0%" stopColor={entry.color} stopOpacity={0.8} />
+                      <stop offset="100%" stopColor={entry.color} stopOpacity={1} />
+                    </linearGradient>
+                  ))}
+                </defs>
                 <Pie
                   data={distributionData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={30}
-                  outerRadius={50}
-                  paddingAngle={4}
+                  innerRadius={35}
+                  outerRadius={65}
+                  paddingAngle={2}
                   dataKey="value"
+                  onMouseEnter={onPieEnter}
+                  onMouseLeave={onPieLeave}
+                  className="cursor-pointer outline-none"
                 >
                   {distributionData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
+                    <Cell 
+                      key={`cell-${index}`} 
+                      fill={`url(#gradient-${index})`}
+                      stroke={activeIndex === index ? "hsl(var(--primary))" : "transparent"}
+                      strokeWidth={activeIndex === index ? 2 : 0}
+                      className={`transition-all duration-300 ${
+                        activeIndex === index ? 'drop-shadow-lg' : ''
+                      }`}
+                      style={{
+                        filter: activeIndex === index ? 'brightness(1.1)' : 'brightness(1)',
+                        transform: activeIndex === index ? 'scale(1.02)' : 'scale(1)',
+                        transformOrigin: 'center',
+                      }}
+                    />
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{
-                    backgroundColor: "rgba(0, 0, 0, 0.8)",
-                    border: "none",
-                    borderRadius: "8px",
-                    color: "#ffffff",
-                  }}
-                  formatter={(value: number, name: string, entry: any) => {
-                    return [
-                      `$${entry.payload.actualValue.toLocaleString('en-US', {maximumFractionDigits: 2})} (${value.toFixed(1)}%)`,
-                      entry.payload.name
-                    ];
-                  }}
+                  content={<AssetDistributionTooltip />}
+                  cursor={false}
                 />
               </PieChart>
             </ResponsiveContainer>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-1 mt-1">
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 mt-2">
             {distributionData.map((asset, index) => (
-              <div key={index} className="flex items-center justify-between">
-                <div className="flex items-center gap-1">
+              <div 
+                key={index} 
+                className={`flex items-center justify-between p-2 rounded-lg transition-all duration-200 hover:bg-muted/50 cursor-pointer ${
+                  activeIndex === index ? 'bg-muted/70 scale-105' : ''
+                }`}
+                onMouseEnter={() => setActiveIndex(index)}
+                onMouseLeave={() => setActiveIndex(null)}
+              >
+                <div className="flex items-center gap-2">
                   <div
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: asset.color }}
+                    className="h-3 w-3 rounded-full shadow-sm"
+                    style={{ 
+                      backgroundColor: asset.color,
+                      boxShadow: activeIndex === index ? `0 0 8px ${asset.color}40` : 'none'
+                    }}
                   />
-                  <span className="text-[10px]">{asset.name}</span>
+                  <span className="text-xs font-medium text-foreground">{asset.name}</span>
                 </div>
-                <span className="text-[10px] font-medium">{asset.value.toFixed(1)}%</span>
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {asset.value.toFixed(1)}%
+                </span>
               </div>
             ))}
           </div>
         </div>
       ) : (
-        <div className="flex items-center justify-center h-[140px] text-xs text-muted-foreground">
-          No assets in portfolio
+        <div className="flex items-center justify-center h-[160px] text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-muted-foreground/30">
+          <div className="text-center">
+            <div className="text-2xl mb-2 opacity-50">📊</div>
+            <div>No assets in portfolio</div>
+          </div>
         </div>
       )}
     </div>
