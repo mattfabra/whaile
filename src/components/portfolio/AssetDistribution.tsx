@@ -30,25 +30,6 @@ const CRYPTO_COLORS: Record<string, string> = {
 // Default color for cryptocurrencies not in the above list
 const DEFAULT_COLOR = "#38BDF8";
 
-// Custom active shape component for hover effects
-const renderActiveShape = (props: any) => {
-  const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill } = props;
-  
-  return (
-    <g>
-      <Pie
-        cx={cx}
-        cy={cy}
-        innerRadius={innerRadius}
-        outerRadius={outerRadius + 8}
-        startAngle={startAngle}
-        endAngle={endAngle}
-        fill={fill}
-        className="drop-shadow-lg transition-all duration-300"
-      />
-    </g>
-  );
-};
 
 export const AssetDistribution = () => {
   const { assets } = useWallet();
