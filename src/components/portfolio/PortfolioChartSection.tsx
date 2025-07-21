@@ -15,10 +15,11 @@ interface PortfolioChartSectionProps {
 }
 
 export const PortfolioChartSection = ({ data, isLoading }: PortfolioChartSectionProps) => (
-  <div className="h-[180px] w-full mt-4">
-    {isLoading
-      ? <PortfolioChartSpinner />
-      : <PortfolioLineChart data={data} isLoading={false} />
-    }
+  <div className="h-[200px] w-full mt-4 rounded-lg overflow-hidden">
+    {isLoading ? (
+      <PortfolioChartSpinner />
+    ) : (
+      <PortfolioLineChart data={data} isLoading={false} />
+    )}
   </div>
 );
