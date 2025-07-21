@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Users, Activity, AlertTriangle } from "lucide-react";
+import { Users, Activity, AlertTriangle, FileText, Vote, BarChart3 } from "lucide-react";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PoolStatusTable } from "@/components/insurance/components/PoolStatusTable";
@@ -19,6 +19,9 @@ import { P2PInsuranceHeader } from "@/components/insurance/p2p/P2PInsuranceHeade
 import { P2PContributionForm } from "@/components/insurance/p2p/P2PContributionForm";
 import { YieldDetailsCard } from "@/components/insurance/p2p/YieldDetailsCard";
 import { InsuranceConfirmationDialog } from "@/components/insurance/dialogs/InsuranceConfirmationDialog";
+import { ClaimsManagement } from "@/components/insurance/claims/ClaimsManagement";
+import { GovernancePanel } from "@/components/insurance/governance/GovernancePanel";
+import { PoolAnalytics } from "@/components/insurance/analytics/PoolAnalytics";
 import { useP2PInsurance } from "@/hooks/insurance/useP2PInsurance";
 
 const P2PInsurance = () => {
@@ -48,7 +51,7 @@ const P2PInsurance = () => {
   return (
     <div className="min-h-screen bg-background overflow-x-hidden">
       <Header />
-      <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-3xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
+      <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-6xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
         <P2PInsuranceHeader />
         
         <div className="text-muted-foreground text-sm sm:text-base">
@@ -62,21 +65,36 @@ const P2PInsurance = () => {
           )}
         </div>
         
-        <Tabs defaultValue="join-pool" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-4 h-auto">
-            <TabsTrigger value="join-pool" className="text-xs sm:text-sm py-2 sm:py-3">
+        <Tabs defaultValue="contribute" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5 mb-4 h-auto">
+            <TabsTrigger value="contribute" className="text-xs sm:text-sm py-2 sm:py-3">
               <Users className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
-              <span className="hidden sm:inline">Contribuir para Pool</span>
+              <span className="hidden sm:inline">Contribuir</span>
               <span className="sm:hidden">Pool</span>
             </TabsTrigger>
-            <TabsTrigger value="pool-status" className="text-xs sm:text-sm py-2 sm:py-3">
+            <TabsTrigger value="claims" className="text-xs sm:text-sm py-2 sm:py-3">
+              <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              <span className="hidden sm:inline">Sinistros</span>
+              <span className="sm:hidden">Claims</span>
+            </TabsTrigger>
+            <TabsTrigger value="governance" className="text-xs sm:text-sm py-2 sm:py-3">
+              <Vote className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              <span className="hidden sm:inline">Governança</span>
+              <span className="sm:hidden">Gov</span>
+            </TabsTrigger>
+            <TabsTrigger value="analytics" className="text-xs sm:text-sm py-2 sm:py-3">
+              <BarChart3 className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              <span className="hidden sm:inline">Analytics</span>
+              <span className="sm:hidden">Data</span>
+            </TabsTrigger>
+            <TabsTrigger value="pools" className="text-xs sm:text-sm py-2 sm:py-3">
               <Activity className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
-              <span className="hidden sm:inline">Status dos Pools</span>
+              <span className="hidden sm:inline">Status</span>
               <span className="sm:hidden">Status</span>
             </TabsTrigger>
           </TabsList>
           
-          <TabsContent value="join-pool" className="mt-4">
+          <TabsContent value="contribute" className="mt-4">
             <Card className="w-full">
               <CardHeader className="pb-4">
                 <CardTitle className="flex items-center gap-2 text-lg sm:text-xl">
@@ -119,7 +137,7 @@ const P2PInsurance = () => {
                   ) : (
                     <>
                       <Users className="mr-2 h-4 w-4" />
-                      <span className="hidden sm:inline">Join Insurance Pool</span>
+                      <span className="hidden sm:inline">Contribuir para Pool</span>
                       <span className="sm:hidden">Contribuir</span>
                     </>
                   )}
@@ -128,7 +146,19 @@ const P2PInsurance = () => {
             </Card>
           </TabsContent>
           
-          <TabsContent value="pool-status" className="mt-4">
+          <TabsContent value="claims" className="mt-4">
+            <ClaimsManagement />
+          </TabsContent>
+          
+          <TabsContent value="governance" className="mt-4">
+            <GovernancePanel />
+          </TabsContent>
+          
+          <TabsContent value="analytics" className="mt-4">
+            <PoolAnalytics />
+          </TabsContent>
+          
+          <TabsContent value="pools" className="mt-4">
             <Card className="w-full">
               <CardHeader className="pb-4">
                 <CardTitle className="text-lg sm:text-xl">Status dos Pools</CardTitle>
