@@ -9,7 +9,7 @@ import { usePortfolioRefresh } from "./hooks/usePortfolioRefresh";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
 import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { PortfolioLineChartReal } from "./PortfolioLineChartReal";
+import { PortfolioLineChartElegant } from "./PortfolioLineChartElegant";
 
 export const PortfolioSummary = () => {
   const { assets, stakingPositions, lendingPositions } = useWallet();
@@ -37,8 +37,7 @@ export const PortfolioSummary = () => {
   const { 
     chartData, 
     isLoading: isLoadingChart, 
-    refreshChart, 
-    trend,
+    refreshChart,
     hasTransactions,
     firstTransactionDate
   } = useRealPortfolioHistory({
@@ -97,21 +96,12 @@ export const PortfolioSummary = () => {
       />
       
       <div className="h-[200px] w-full mt-4 rounded-lg overflow-hidden">
-        <PortfolioLineChartReal 
+        <PortfolioLineChartElegant 
           data={chartData} 
           isLoading={isLoadingChart}
           hasTransactions={hasTransactions}
         />
       </div>
-      
-      {/* Debug info in development */}
-      {process.env.NODE_ENV === 'development' && (
-        <div className="mt-2 p-2 bg-muted/50 rounded text-xs text-muted-foreground">
-          📊 Debug: {chartData.length} pontos | Valor: R$ {portfolioValue.toFixed(2)} | 
-          Trend: {trend.isPositive ? '📈' : '📉'} {trend.change.toFixed(2)}% |
-          Primeira transação: {firstTransactionDate?.toLocaleDateString('pt-BR') || 'Nenhuma'}
-        </div>
-      )}
     </div>
   );
 };
