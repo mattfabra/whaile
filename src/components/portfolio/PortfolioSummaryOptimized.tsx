@@ -1,10 +1,10 @@
 
 import { useWallet } from "@/contexts/WalletContext";
 import { PortfolioValueHeader } from "./PortfolioValueHeader";
-import { PortfolioChartSection } from "./PortfolioChartSection";
+import { PortfolioLineChartElegant } from "./PortfolioLineChartElegant";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
 import { usePortfolioCalculations } from "./hooks/usePortfolioCalculations";
-import { usePortfolioChartOptimized } from "./hooks/usePortfolioChartOptimized";
+import { useRealPortfolioHistory } from "./hooks/useRealPortfolioHistory";
 import { usePortfolioDataValidator } from "./hooks/usePortfolioDataValidator";
 import { usePortfolioRefresh } from "./hooks/usePortfolioRefresh";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
@@ -33,8 +33,8 @@ export const PortfolioSummaryOptimized = () => {
     prices
   });
 
-  // Use the optimized chart hook
-  const { chartData, isLoading: isLoadingChart, refreshChart, trend } = usePortfolioChartOptimized({
+  // Use the real portfolio history hook
+  const { chartData, isLoading: isLoadingChart, refreshChart } = useRealPortfolioHistory({
     portfolioValue,
     assets,
     transactions
@@ -71,8 +71,7 @@ export const PortfolioSummaryOptimized = () => {
   console.log("📊 PortfolioSummary render:", {
     portfolioValue,
     chartDataPoints: chartData.length,
-    isLoadingChart,
-    trend
+    isLoadingChart
   });
 
   return (
@@ -87,13 +86,18 @@ export const PortfolioSummaryOptimized = () => {
         formattedAvailableValue={formattedAvailableValue}
         lockedValue={lockedValue}
       />
-      <PortfolioChartSection data={chartData} isLoading={isLoadingChart} />
+      <div className="h-[200px] w-full mt-4 rounded-lg overflow-hidden border border-border/50">
+        <PortfolioLineChartElegant 
+          data={chartData} 
+          isLoading={isLoadingChart}
+          hasTransactions={true}
+        />
+      </div>
       
       {/* Debug info in development */}
       {process.env.NODE_ENV === 'development' && (
         <div className="mt-2 p-2 bg-muted/50 rounded text-xs text-muted-foreground">
-          📊 Debug: {chartData.length} pontos | Valor: R$ {portfolioValue.toFixed(2)} | 
-          Trend: {trend.isPositive ? '📈' : '📉'} {trend.change.toFixed(2)}%
+          📊 Debug: {chartData.length} pontos | Valor: R$ {portfolioValue.toFixed(2)}
         </div>
       )}
     </div>
