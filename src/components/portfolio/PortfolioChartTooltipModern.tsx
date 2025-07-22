@@ -7,7 +7,7 @@ interface CustomTooltipProps extends TooltipProps<number, string> {
   data?: Array<{ name: string; timestamp: number; value: number }>;
 }
 
-export const PortfolioChartTooltipReal = ({ 
+export const PortfolioChartTooltipModern = ({ 
   active, 
   payload, 
   label,
@@ -20,27 +20,20 @@ export const PortfolioChartTooltipReal = ({
   const currentValue = payload[0].value;
   const currentIndex = data.findIndex(item => item.name === label);
   
-  // Calculate percentage change from first day (not previous day)
+  // Calculate percentage change from previous day
   let percentageChange = 0;
   let isPositive = true;
-  let changeLabel = "Desde o início";
   
-  if (currentIndex >= 0 && data.length > 1) {
-    const firstValue = data[0].value;
-    if (firstValue > 0) {
-      percentageChange = ((currentValue! - firstValue) / firstValue) * 100;
-      isPositive = percentageChange >= 0;
-    }
+  if (currentIndex > 0 && data[currentIndex - 1]) {
+    const previousValue = data[currentIndex - 1].value;
+    percentageChange = ((currentValue! - previousValue) / previousValue) * 100;
+    isPositive = percentageChange >= 0;
   }
 
-  // Format the date properly
+  // Format the date in Portuguese
   const formatDate = (dateStr: string) => {
     try {
-      // dateStr is already in DD/MM format from the chart data
-      const [day, month] = dateStr.split('/');
-      const year = new Date().getFullYear();
-      const date = new Date(year, parseInt(month) - 1, parseInt(day));
-      
+      const date = new Date(dateStr);
       return date.toLocaleDateString('pt-BR', {
         day: '2-digit',
         month: 'short',
@@ -72,8 +65,8 @@ export const PortfolioChartTooltipReal = ({
         </div>
       </div>
 
-      {/* Percentage change from start */}
-      {data.length > 1 && (
+      {/* Percentage change */}
+      {currentIndex > 0 && (
         <div className="flex items-center gap-2">
           {isPositive ? (
             <TrendingUp className="w-4 h-4 text-green-500" />
@@ -81,7 +74,7 @@ export const PortfolioChartTooltipReal = ({
             <TrendingDown className="w-4 h-4 text-red-500" />
           )}
           <div>
-            <p className="text-xs text-muted-foreground">{changeLabel}</p>
+            <p className="text-xs text-muted-foreground">Variação</p>
             <p className={`text-sm font-semibold ${
               isPositive ? 'text-green-500' : 'text-red-500'
             }`}>

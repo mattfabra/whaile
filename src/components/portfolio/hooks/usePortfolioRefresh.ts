@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect } from 'react';
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { useRealPortfolioHistory } from "./useRealPortfolioHistory";
+import { usePortfolioChartData } from "./usePortfolioChartData";
 
 interface UsePortfolioRefreshProps {
   assets: any[];
@@ -17,7 +17,7 @@ export const usePortfolioRefresh = ({
   setRefreshTrigger 
 }: UsePortfolioRefreshProps) => {
   const { refreshPrices } = useCryptoPrices();
-  const { refreshChart } = useRealPortfolioHistory({
+  const { refreshChartData } = usePortfolioChartData({
     assets,
     transactions,
     portfolioValue
@@ -36,7 +36,7 @@ export const usePortfolioRefresh = ({
     refreshPrices();
     
     // Then trigger chart data refresh
-    refreshChart();
+    refreshChartData();
     
     // Finally increment the refresh trigger to force portfolio value recalculation
     setRefreshTrigger(prev => prev + 1);
@@ -46,7 +46,7 @@ export const usePortfolioRefresh = ({
       detail: { timestamp: Date.now() }
     });
     window.dispatchEvent(manualRefreshEvent);
-  }, [refreshChart, refreshPrices, setRefreshTrigger]);
+  }, [refreshChartData, refreshPrices, setRefreshTrigger]);
 
   // Auto-refresh portfolio every 30 seconds
   useEffect(() => {
@@ -62,6 +62,6 @@ export const usePortfolioRefresh = ({
   return { 
     handleRefresh, 
     refreshPrices,
-    refreshChart 
+    refreshChartData 
   };
 };
