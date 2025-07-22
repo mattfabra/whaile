@@ -45,7 +45,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
     data[data.length - 1].value >= data[0].value : true;
 
   // Debug log to see what data we're receiving
-  console.log("📊 PortfolioLineChart rendering with data:", data);
+  console.log("📊 PortfolioLineChart rendering with", data.length, "data points:", data.map(d => `${d.name}: $${d.value}`));
   
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -70,6 +70,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
             dy: 5
           }}
           tickMargin={8}
+          interval="preserveStartEnd"
         />
         
         <Tooltip 
@@ -82,21 +83,26 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
         />
         
         <Line
-          type="monotone"
+          type="monotoneX"
           dataKey="value"
           stroke={`hsl(${hslColor})`}
-          strokeWidth={3}
+          strokeWidth={2.5}
           connectNulls={true}
-          dot={false}
+          dot={data.length <= 5 ? { 
+            r: 3, 
+            strokeWidth: 2,
+            stroke: `hsl(${hslColor})`,
+            fill: `hsl(${hslColor})`
+          } : false}
           activeDot={{ 
-            r: 6, 
-            strokeWidth: 3,
+            r: 5, 
+            strokeWidth: 2,
             stroke: "hsl(var(--background))",
             fill: `hsl(${hslColor})`,
             className: "drop-shadow-lg"
           }}
-          animationDuration={1000}
-          animationBegin={200}
+          animationDuration={1200}
+          animationBegin={100}
         />
       </LineChart>
     </ResponsiveContainer>
