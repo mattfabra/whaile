@@ -1,15 +1,17 @@
 
 import {
-  AreaChart,
-  Area,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  ReferenceLine,
+  Area,
+  AreaChart,
 } from "recharts";
 import { PortfolioChartTooltipModern } from "./PortfolioChartTooltipModern";
+import { usePortfolioTheme } from "./hooks/usePortfolioTheme";
 
 interface HistoricalDataPoint {
   name: string;
@@ -23,6 +25,8 @@ interface PortfolioLineChartProps {
 }
 
 export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps) => {
+  const { hslColor, themeColor } = usePortfolioTheme();
+
   if (isLoading) {
     return (
       <div className="h-full w-full flex items-center justify-center">
@@ -34,7 +38,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
   if (!data || data.length === 0) {
     return (
       <div className="h-full w-full flex items-center justify-center">
-        <p className="text-muted-foreground text-sm">Sem dados disponíveis</p>
+        <p className="text-muted-foreground text-sm">Faça seu primeiro aporte para ver o gráfico</p>
       </div>
     );
   }
@@ -53,25 +57,13 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
           <linearGradient id="portfolioGradient" x1="0" y1="0" x2="0" y2="1">
             <stop 
               offset="5%" 
-              stopColor={isPositiveTrend ? "hsl(var(--primary))" : "hsl(var(--destructive))"} 
+              stopColor={`hsl(${hslColor})`}
               stopOpacity={0.3}
             />
             <stop 
               offset="95%" 
-              stopColor={isPositiveTrend ? "hsl(var(--primary))" : "hsl(var(--destructive))"} 
+              stopColor={`hsl(${hslColor})`}
               stopOpacity={0.05}
-            />
-          </linearGradient>
-          <linearGradient id="lineGradient" x1="0" y1="0" x2="1" y2="0">
-            <stop 
-              offset="0%" 
-              stopColor={isPositiveTrend ? "hsl(var(--primary))" : "hsl(var(--destructive))"} 
-              stopOpacity={0.8}
-            />
-            <stop 
-              offset="100%" 
-              stopColor={isPositiveTrend ? "hsl(var(--primary))" : "hsl(var(--destructive))"} 
-              stopOpacity={1}
             />
           </linearGradient>
         </defs>
@@ -118,7 +110,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
         <Area
           type="monotone"
           dataKey="value"
-          stroke="url(#lineGradient)"
+          stroke={`hsl(${hslColor})`}
           strokeWidth={3}
           fill="url(#portfolioGradient)"
           connectNulls={true}
@@ -127,7 +119,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
             r: 6, 
             strokeWidth: 3,
             stroke: "hsl(var(--background))",
-            fill: isPositiveTrend ? "hsl(var(--primary))" : "hsl(var(--destructive))",
+            fill: `hsl(${hslColor})`,
             className: "drop-shadow-lg"
           }}
           animationDuration={1000}

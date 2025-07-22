@@ -1,6 +1,5 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { DAYS_TO_SHOW } from '@/utils/portfolio/constants';
 
 interface HistoricalDataPoint {
   name: string;
@@ -14,9 +13,9 @@ interface UsePortfolioChartDataParams {
   portfolioValue: number;
 }
 
-const CHART_DATA_KEY = 'portfolio_chart_data';
-const CHART_TIMESTAMP_KEY = 'portfolio_chart_timestamp';
-const TRANSACTION_DIGEST_KEY = 'portfolio_transaction_digest';
+const CHART_DATA_KEY = 'portfolio_chart_data_v2';
+const CHART_TIMESTAMP_KEY = 'portfolio_chart_timestamp_v2';
+const TRANSACTION_DIGEST_KEY = 'portfolio_transaction_digest_v2';
 
 export function usePortfolioChartData({ assets, transactions, portfolioValue }: UsePortfolioChartDataParams) {
   const [chartData, setChartData] = useState<HistoricalDataPoint[]>([]);
@@ -28,8 +27,7 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
 
   const createTransactionDigest = useCallback(() => {
     if (!transactions || transactions.length === 0) return "";
-    const transactionsToUse = transactions.slice(0, 3);
-    return transactionsToUse.map(tx => 
+    return transactions.map(tx => 
       `${tx.type}-${tx.symbol}-${tx.amount}-${tx.timestamp instanceof Date ? tx.timestamp.getTime() : new Date(tx.timestamp).getTime()}`
     ).join('|');
   }, [transactions]);
@@ -71,31 +69,10 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
     }
   }, []);
 
-  const generateMockChartData = () => {
-    const today = new Date();
-    const data: HistoricalDataPoint[] = [];
-    for (let i = DAYS_TO_SHOW; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(today.getDate() - i);
-      const dayFactor = 1 + (DAYS_TO_SHOW - i) / (DAYS_TO_SHOW * 2);
-      const mockValue = portfolioValue * dayFactor;
-      const formattedDate = `${date.getDate().toString().padStart(2, '0')}/${(date.getMonth() + 1).toString().padStart(2, '0')}`;
-      data.push({
-        name: formattedDate,
-        timestamp: date.getTime(),
-        value: Number(mockValue.toFixed(2))
-      });
-    }
-    if (data.length > 0) {
-      data[data.length - 1].value = portfolioValue;
-    }
-    setChartData(data);
-  };
-
   useEffect(() => {
     const generateHistoricalData = async () => {
-      // Skip if no assets
-      if (assets.length === 0) {
+      // Skip if no assets or transactions
+      if (assets.length === 0 || transactions.length === 0) {
         setChartData([]);
         return;
       }
@@ -118,41 +95,84 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
       }
       
       setIsLoadingChart(true);
-      console.log("Generating new chart data, portfolio value:", portfolioValue);
+      console.log("Generating real chart data from transactions");
       
       try {
+        // Sort transactions by date
         const sortedTransactions = [...transactions].sort((a, b) => 
           new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
         );
+
+        if (sortedTransactions.length === 0) {
+          setChartData([]);
+          return;
+        }
+
+        // Get first transaction date
+        const firstTransactionDate = new Date(sortedTransactions[0].timestamp);
         const today = new Date();
+        
+        // Calculate days between first transaction and today
+        const daysBetween = Math.ceil((today.getTime() - firstTransactionDate.getTime()) / (1000 * 60 * 60 * 24));
+        const daysToShow = Math.max(7, Math.min(daysBetween + 1, 30)); // Show at least 7 days, max 30
+
         const dataPoints: HistoricalDataPoint[] = [];
-        for (let i = DAYS_TO_SHOW; i >= 0; i--) {
-          const date = new Date();
-          date.setDate(today.getDate() - i);
+        
+        // Build portfolio value progression day by day from first transaction
+        for (let i = 0; i <= daysToShow; i++) {
+          const date = new Date(firstTransactionDate);
+          date.setDate(firstTransactionDate.getDate() + i);
+          
+          // Don't show future dates
+          if (date > today) break;
+          
           const timestamp = date.getTime();
-          let portfolioValueAtTime = portfolioValue;
-          const daysSinceEpoch = Math.floor(timestamp / (1000 * 60 * 60 * 24));
-          const pseudoRandomFactor = Math.sin(daysSinceEpoch * 0.3) * 0.05;
+          
+          // Calculate portfolio value at this point in time
+          let portfolioValueAtTime = 0;
+          
+          // Get all transactions up to this date
           const relevantTransactions = sortedTransactions.filter(
             tx => new Date(tx.timestamp).getTime() <= timestamp
           );
-          if (relevantTransactions.length > 0 && i > 0) {
-            const transactionFactor = 1 - (relevantTransactions.length / sortedTransactions.length) * 0.1;
-            portfolioValueAtTime *= (transactionFactor + pseudoRandomFactor);
-          } else {
-            portfolioValueAtTime *= (1 + pseudoRandomFactor);
+          
+          // Calculate the accumulated value based on actual transactions
+          const assetBalances: { [symbol: string]: number } = {};
+          
+          relevantTransactions.forEach(tx => {
+            if (tx.type === 'buy' || tx.type === 'deposit') {
+              assetBalances[tx.symbol] = (assetBalances[tx.symbol] || 0) + tx.amount;
+            } else if (tx.type === 'sell') {
+              assetBalances[tx.symbol] = (assetBalances[tx.symbol] || 0) - tx.amount;
+            }
+          });
+          
+          // Calculate total value (simplified - using current prices for historical estimation)
+          Object.entries(assetBalances).forEach(([symbol, amount]) => {
+            if (amount > 0) {
+              const currentAsset = assets.find(a => a.symbol === symbol);
+              if (currentAsset) {
+                // For historical accuracy, we could get price from the transaction
+                const relevantPrice = relevantTransactions
+                  .filter(tx => tx.symbol === symbol && tx.price)
+                  .pop()?.price || currentAsset.value;
+                portfolioValueAtTime += amount * relevantPrice;
+              }
+            }
+          });
+          
+          // If this is the last point (today), use the actual current portfolio value
+          if (i === daysToShow || date.toDateString() === today.toDateString()) {
+            portfolioValueAtTime = portfolioValue;
           }
+          
           const formattedDate = `${date.getDate().toString().padStart(2, '0')}/${(date.getMonth() + 1).toString().padStart(2, '0')}`;
+          
           dataPoints.push({
             name: formattedDate,
             timestamp,
             value: Number(portfolioValueAtTime.toFixed(2))
           });
-        }
-        
-        // Always ensure the last point shows current value
-        if (dataPoints.length > 0) {
-          dataPoints[dataPoints.length - 1].value = Number(portfolioValue.toFixed(2));
         }
         
         setChartData(dataPoints);
@@ -161,7 +181,7 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
         lastTransactionDigestRef.current = currentTransactionDigest;
       } catch (error) {
         console.error("Error generating chart data:", error);
-        generateMockChartData();
+        setChartData([]);
       } finally {
         setIsLoadingChart(false);
       }
@@ -188,5 +208,5 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
     setRefreshCounter(prev => prev + 1);
   }, []);
 
-  return { chartData, isLoadingChart, refreshChartData, generateMockChartData };
+  return { chartData, isLoadingChart, refreshChartData };
 }

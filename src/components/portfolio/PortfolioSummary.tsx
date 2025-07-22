@@ -21,7 +21,7 @@ export const PortfolioSummary = () => {
     setRefreshTrigger
   } = usePortfolioCalculations();
 
-  // Use the extracted chart data hook
+  // Use the updated chart data hook with real data
   const { chartData, isLoadingChart } = usePortfolioChartData({
     assets,
     transactions,
