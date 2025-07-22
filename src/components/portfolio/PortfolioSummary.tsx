@@ -10,12 +10,32 @@ import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
 import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { PortfolioLineChartElegant } from "./PortfolioLineChartElegant";
+import { useEffect } from "react";
 
 export const PortfolioSummary = () => {
   const { assets, stakingPositions, lendingPositions } = useWallet();
   const { transactions } = useTransactionHistory();
   const { prices } = useCryptoPrices();
   
+  // Limpar cache ao carregar o componente
+  useEffect(() => {
+    console.log("🧹 Limpando cache do portfolio...");
+    
+    // Limpar localStorage relacionado ao gráfico
+    const keysToRemove = [
+      'portfolio_chart_data',
+      'portfolio_chart_timestamp', 
+      'portfolio_transaction_digest'
+    ];
+    
+    keysToRemove.forEach(key => {
+      if (localStorage.getItem(key)) {
+        localStorage.removeItem(key);
+        console.log(`🗑️ Cache removido: ${key}`);
+      }
+    });
+  }, []);
+
   // Use the extracted calculation hook
   const {
     portfolioValue,
@@ -74,7 +94,7 @@ export const PortfolioSummary = () => {
   const formattedAvailableValue = formatBrazilianCurrency(availableValue);
   const lockedValue = portfolioValue - availableValue;
 
-  console.log("📊 PortfolioSummary render:", {
+  console.log("📊 PortfolioSummary render - USANDO LINECHART ELEGANTE:", {
     portfolioValue,
     chartDataPoints: chartData.length,
     isLoadingChart,
@@ -95,7 +115,7 @@ export const PortfolioSummary = () => {
         lockedValue={lockedValue}
       />
       
-      <div className="h-[200px] w-full mt-4 rounded-lg overflow-hidden">
+      <div className="h-[200px] w-full mt-4 rounded-lg overflow-hidden border border-border/50">
         <PortfolioLineChartElegant 
           data={chartData} 
           isLoading={isLoadingChart}
