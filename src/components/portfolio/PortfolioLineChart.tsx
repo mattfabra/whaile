@@ -3,12 +3,9 @@ import {
   LineChart,
   Line,
   XAxis,
-  YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Area,
-  AreaChart,
 } from "recharts";
 import { PortfolioChartTooltipModern } from "./PortfolioChartTooltipModern";
 import { usePortfolioTheme } from "./hooks/usePortfolioTheme";
@@ -52,25 +49,10 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
   
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart 
+      <LineChart 
         data={data} 
         margin={{ top: 10, right: 5, bottom: 20, left: 0 }}
       >
-        <defs>
-          <linearGradient id="portfolioGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop 
-              offset="5%" 
-              stopColor={`hsl(${hslColor})`}
-              stopOpacity={0.3}
-            />
-            <stop 
-              offset="95%" 
-              stopColor={`hsl(${hslColor})`}
-              stopOpacity={0.05}
-            />
-          </linearGradient>
-        </defs>
-        
         <CartesianGrid 
           strokeDasharray="3 3" 
           stroke="hsl(var(--border))"
@@ -99,12 +81,11 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
           }}
         />
         
-        <Area
+        <Line
           type="monotone"
           dataKey="value"
           stroke={`hsl(${hslColor})`}
           strokeWidth={3}
-          fill="url(#portfolioGradient)"
           connectNulls={true}
           dot={false}
           activeDot={{ 
@@ -117,7 +98,7 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
           animationDuration={1000}
           animationBegin={200}
         />
-      </AreaChart>
+      </LineChart>
     </ResponsiveContainer>
   );
 };
