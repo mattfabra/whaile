@@ -47,6 +47,9 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
   const isPositiveTrend = data.length > 1 ? 
     data[data.length - 1].value >= data[0].value : true;
 
+  // Debug log to see what data we're receiving
+  console.log("📊 PortfolioLineChart rendering with data:", data);
+  
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart 
@@ -85,17 +88,6 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
             dy: 5
           }}
           tickMargin={8}
-        />
-        
-        <YAxis 
-          axisLine={false}
-          tickLine={false}
-          tick={{ 
-            fontSize: 10, 
-            fill: "hsl(var(--muted-foreground))"
-          }}
-          width={50}
-          tickFormatter={(value) => `$${value.toLocaleString('en-US', {notation: 'compact'})}`}
         />
         
         <Tooltip 

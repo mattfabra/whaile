@@ -93,9 +93,9 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
       console.log("📊 Generating chart data...");
       console.log("Assets:", assets.length, "Transactions:", transactions.length, "Portfolio Value:", portfolioValue);
 
-      // Skip if no assets
-      if (assets.length === 0) {
-        console.log("📊 No assets found, clearing chart");
+      // If no assets and no portfolio value, clear chart
+      if (assets.length === 0 && portfolioValue <= 0) {
+        console.log("📊 No assets and no portfolio value, clearing chart");
         setChartData([]);
         return;
       }
@@ -131,20 +131,31 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
       console.log("📊 Generating fresh chart data");
       
       try {
-        // If no transactions but we have assets, create a simple data point for today
+        // If no transactions but we have portfolio value, create data points
         if (transactions.length === 0 && portfolioValue > 0) {
           const today = new Date();
-          const formattedDate = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}`;
+          const yesterday = new Date(today);
+          yesterday.setDate(yesterday.getDate() - 1);
           
-          const singleDataPoint = [{
-            name: formattedDate,
-            timestamp: today.getTime(),
-            value: Number(portfolioValue.toFixed(2))
-          }];
+          const todayFormatted = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}`;
+          const yesterdayFormatted = `${yesterday.getDate().toString().padStart(2, '0')}/${(yesterday.getMonth() + 1).toString().padStart(2, '0')}`;
           
-          console.log("📊 Created single data point for today:", singleDataPoint);
-          setChartData(singleDataPoint);
-          cacheChartData(singleDataPoint, currentTransactionDigest);
+          const dataPoints = [
+            {
+              name: yesterdayFormatted,
+              timestamp: yesterday.getTime(),
+              value: Number(portfolioValue.toFixed(2))
+            },
+            {
+              name: todayFormatted,
+              timestamp: today.getTime(),
+              value: Number(portfolioValue.toFixed(2))
+            }
+          ];
+          
+          console.log("📊 Created data points for portfolio without transactions:", dataPoints);
+          setChartData(dataPoints);
+          cacheChartData(dataPoints, currentTransactionDigest);
           dataFetchedRef.current = true;
           lastTransactionDigestRef.current = currentTransactionDigest;
           lastPortfolioValueRef.current = portfolioValue;
