@@ -25,9 +25,10 @@ export const usePortfolioEvents = ({
            event.detail?.source === 'swap-operation')) {
         console.log("Swap operation detected in PortfolioSummary, performing thorough refresh");
         
-        // Clear chart cache for swap operations
+        // Clear chart cache for swap operations - SYNCHRONIZED KEYS
         localStorage.removeItem('portfolio_chart_data');
         localStorage.removeItem('portfolio_chart_timestamp');
+        localStorage.removeItem('portfolio_transaction_digest');
         
         // Immediate refresh
         refreshPrices();
@@ -52,11 +53,27 @@ export const usePortfolioEvents = ({
         handleRefresh();
       }
     };
+
+    // ENHANCED: Listen to both portfolio-updated and swap-transaction events
+    const handleSwapTransaction = (event: Event) => {
+      console.log("Swap transaction event received, forcing chart update");
+      
+      // Clear chart cache immediately
+      localStorage.removeItem('portfolio_chart_data');
+      localStorage.removeItem('portfolio_chart_timestamp');
+      localStorage.removeItem('portfolio_transaction_digest');
+      
+      // Force immediate chart refresh
+      refreshChartData();
+      setRefreshTrigger(prev => prev + 1);
+    };
     
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
+    window.addEventListener('swap-transaction', handleSwapTransaction);
     
     return () => {
       window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
+      window.removeEventListener('swap-transaction', handleSwapTransaction);
     };
   }, [handleRefresh, refreshChartData, refreshPrices, setRefreshTrigger]);
 };

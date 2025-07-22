@@ -61,8 +61,21 @@ export const useTradeActions = () => {
           };
         }
         
-        // Call buyAsset and store the result
         success = Boolean(buyAsset(toCrypto, toCryptoName, toAmount, price));
+        
+        if (success) {
+          // Dispatch swap-transaction event for chart updates
+          const swapTransactionEvent = new CustomEvent('swap-transaction', {
+            detail: {
+              type: 'buy',
+              symbol: toCrypto,
+              amount: toAmount,
+              price: price,
+              timestamp: Date.now()
+            }
+          });
+          window.dispatchEvent(swapTransactionEvent);
+        }
         
         if (!success) {
           return {
@@ -80,8 +93,21 @@ export const useTradeActions = () => {
           };
         }
         
-        // Call sellAsset and store the result
         success = Boolean(sellAsset(fromCrypto, fromAmount, price));
+        
+        if (success) {
+          // Dispatch swap-transaction event for chart updates
+          const swapTransactionEvent = new CustomEvent('swap-transaction', {
+            detail: {
+              type: 'sell',
+              symbol: fromCrypto,
+              amount: fromAmount,
+              price: price,
+              timestamp: Date.now()
+            }
+          });
+          window.dispatchEvent(swapTransactionEvent);
+        }
         
         if (!success) {
           return {
@@ -185,6 +211,23 @@ export const useTradeActions = () => {
         
         // Force a small delay to ensure state update completes
         await new Promise(resolve => setTimeout(resolve, 50));
+        
+        // ENHANCED: Dispatch both events for maximum compatibility
+        const swapTransactionEvent = new CustomEvent('swap-transaction', {
+          detail: {
+            type: 'swap',
+            symbol: toCrypto,
+            targetSymbol: toCrypto,
+            fromSymbol: fromCrypto,
+            amount: targetAmount,
+            fromAmount: fromAmount,
+            price: toCryptoPrice,
+            fromPrice: fromCryptoPrice,
+            timestamp: Date.now(),
+            usdValue: usdValue
+          }
+        });
+        window.dispatchEvent(swapTransactionEvent);
         
         // Dispatch comprehensive swap completion event
         const portfolioUpdateEvent = new CustomEvent('portfolio-updated', {

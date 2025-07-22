@@ -27,7 +27,7 @@ export const usePortfolioRefresh = ({
   const handleRefresh = useCallback(() => {
     console.log("=== Full portfolio refresh requested ===");
     
-    // Clear cached chart data to force complete recalculation
+    // Clear cached chart data to force complete recalculation - SYNCHRONIZED KEYS
     localStorage.removeItem('portfolio_chart_data');
     localStorage.removeItem('portfolio_chart_timestamp');
     localStorage.removeItem('portfolio_transaction_digest');

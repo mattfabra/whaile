@@ -13,9 +13,9 @@ interface UsePortfolioChartDataParams {
   portfolioValue: number;
 }
 
-const CHART_DATA_KEY = 'portfolio_chart_data_v2';
-const CHART_TIMESTAMP_KEY = 'portfolio_chart_timestamp_v2';
-const TRANSACTION_DIGEST_KEY = 'portfolio_transaction_digest_v2';
+const CHART_DATA_KEY = 'portfolio_chart_data';
+const CHART_TIMESTAMP_KEY = 'portfolio_chart_timestamp';
+const TRANSACTION_DIGEST_KEY = 'portfolio_transaction_digest';
 
 export function usePortfolioChartData({ assets, transactions, portfolioValue }: UsePortfolioChartDataParams) {
   const [chartData, setChartData] = useState<HistoricalDataPoint[]>([]);
@@ -24,13 +24,14 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
 
   const dataFetchedRef = useRef(false);
   const lastTransactionDigestRef = useRef<string>("");
+  const lastPortfolioValueRef = useRef<number>(0);
 
   const createTransactionDigest = useCallback(() => {
-    if (!transactions || transactions.length === 0) return "";
+    if (!transactions || transactions.length === 0) return `empty-${portfolioValue}-${assets.length}`;
     return transactions.map(tx => 
       `${tx.type}-${tx.symbol}-${tx.amount}-${tx.timestamp instanceof Date ? tx.timestamp.getTime() : new Date(tx.timestamp).getTime()}`
-    ).join('|');
-  }, [transactions]);
+    ).join('|') + `-pv-${portfolioValue}`;
+  }, [transactions, portfolioValue, assets]);
 
   const getCachedChartData = useCallback((): { 
     data: HistoricalDataPoint[], 
@@ -44,8 +45,8 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
       if (cachedDataStr && cachedTimestampStr && cachedTransactionDigest) {
         const timestamp = parseInt(cachedTimestampStr);
         const now = Date.now();
-        const oneHour = 60 * 60 * 1000;
-        if (now - timestamp < oneHour) {
+        const fiveMinutes = 5 * 60 * 1000; // Reduced from 1 hour to 5 minutes
+        if (now - timestamp < fiveMinutes) {
           return {
             data: JSON.parse(cachedDataStr),
             timestamp,
@@ -69,35 +70,87 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
     }
   }, []);
 
+  // Listen for trading operations to force immediate refresh
+  useEffect(() => {
+    const handleTradingOperation = (event: Event) => {
+      console.log("🔄 Chart detected trading operation, forcing refresh");
+      dataFetchedRef.current = false;
+      lastTransactionDigestRef.current = "";
+      setRefreshCounter(prev => prev + 1);
+    };
+
+    window.addEventListener('portfolio-updated', handleTradingOperation);
+    window.addEventListener('swap-transaction', handleTradingOperation);
+    
+    return () => {
+      window.removeEventListener('portfolio-updated', handleTradingOperation);
+      window.removeEventListener('swap-transaction', handleTradingOperation);
+    };
+  }, []);
+
   useEffect(() => {
     const generateHistoricalData = async () => {
-      // Skip if no assets or transactions
-      if (assets.length === 0 || transactions.length === 0) {
+      console.log("📊 Generating chart data...");
+      console.log("Assets:", assets.length, "Transactions:", transactions.length, "Portfolio Value:", portfolioValue);
+
+      // Skip if no assets
+      if (assets.length === 0) {
+        console.log("📊 No assets found, clearing chart");
         setChartData([]);
         return;
       }
 
       const currentTransactionDigest = createTransactionDigest();
+      const portfolioValueChanged = Math.abs(lastPortfolioValueRef.current - portfolioValue) > 0.01;
       
-      // Skip if data is already fetched and transaction digest hasn't changed
-      if (lastTransactionDigestRef.current === currentTransactionDigest && dataFetchedRef.current) {
+      console.log("📊 Transaction digest:", currentTransactionDigest);
+      console.log("📊 Portfolio value changed:", portfolioValueChanged);
+      
+      // Skip if data is already fetched and nothing changed
+      if (lastTransactionDigestRef.current === currentTransactionDigest && 
+          !portfolioValueChanged && 
+          dataFetchedRef.current) {
+        console.log("📊 No changes detected, using existing data");
         return;
       }
       
-      // Check cache first
-      const cachedData = getCachedChartData();
-      if (cachedData && cachedData.transactionDigest === currentTransactionDigest) {
-        console.log("Using cached chart data");
-        setChartData(cachedData.data);
-        dataFetchedRef.current = true;
-        lastTransactionDigestRef.current = currentTransactionDigest;
-        return;
+      // Check cache first (but only if portfolio value didn't change significantly)
+      if (!portfolioValueChanged) {
+        const cachedData = getCachedChartData();
+        if (cachedData && cachedData.transactionDigest === currentTransactionDigest) {
+          console.log("📊 Using cached chart data");
+          setChartData(cachedData.data);
+          dataFetchedRef.current = true;
+          lastTransactionDigestRef.current = currentTransactionDigest;
+          lastPortfolioValueRef.current = portfolioValue;
+          return;
+        }
       }
       
       setIsLoadingChart(true);
-      console.log("Generating real chart data from transactions");
+      console.log("📊 Generating fresh chart data");
       
       try {
+        // If no transactions but we have assets, create a simple data point for today
+        if (transactions.length === 0 && portfolioValue > 0) {
+          const today = new Date();
+          const formattedDate = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}`;
+          
+          const singleDataPoint = [{
+            name: formattedDate,
+            timestamp: today.getTime(),
+            value: Number(portfolioValue.toFixed(2))
+          }];
+          
+          console.log("📊 Created single data point for today:", singleDataPoint);
+          setChartData(singleDataPoint);
+          cacheChartData(singleDataPoint, currentTransactionDigest);
+          dataFetchedRef.current = true;
+          lastTransactionDigestRef.current = currentTransactionDigest;
+          lastPortfolioValueRef.current = portfolioValue;
+          return;
+        }
+
         // Sort transactions by date
         const sortedTransactions = [...transactions].sort((a, b) => 
           new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
@@ -114,7 +167,7 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
         
         // Calculate days between first transaction and today
         const daysBetween = Math.ceil((today.getTime() - firstTransactionDate.getTime()) / (1000 * 60 * 60 * 24));
-        const daysToShow = Math.max(7, Math.min(daysBetween + 1, 30)); // Show at least 7 days, max 30
+        const daysToShow = Math.max(1, Math.min(daysBetween + 1, 30)); // Show at least 1 day, max 30
 
         const dataPoints: HistoricalDataPoint[] = [];
         
@@ -147,15 +200,14 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
             }
           });
           
-          // Calculate total value (simplified - using current prices for historical estimation)
+          // Calculate total value using current prices for simplicity
           Object.entries(assetBalances).forEach(([symbol, amount]) => {
             if (amount > 0) {
               const currentAsset = assets.find(a => a.symbol === symbol);
               if (currentAsset) {
-                // For historical accuracy, we could get price from the transaction
                 const relevantPrice = relevantTransactions
                   .filter(tx => tx.symbol === symbol && tx.price)
-                  .pop()?.price || currentAsset.value;
+                  .pop()?.price || (currentAsset.value / currentAsset.amount);
                 portfolioValueAtTime += amount * relevantPrice;
               }
             }
@@ -175,10 +227,13 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
           });
         }
         
+        console.log("📊 Generated", dataPoints.length, "data points:", dataPoints);
+        
         setChartData(dataPoints);
         cacheChartData(dataPoints, currentTransactionDigest);
         dataFetchedRef.current = true;
         lastTransactionDigestRef.current = currentTransactionDigest;
+        lastPortfolioValueRef.current = portfolioValue;
       } catch (error) {
         console.error("Error generating chart data:", error);
         setChartData([]);
@@ -199,12 +254,13 @@ export function usePortfolioChartData({ assets, transactions, portfolioValue }: 
   ]);
 
   const refreshChartData = useCallback(() => {
-    console.log("Forcing chart data refresh");
+    console.log("🔄 Forcing chart data refresh");
     dataFetchedRef.current = false;
     localStorage.removeItem(CHART_DATA_KEY);
     localStorage.removeItem(CHART_TIMESTAMP_KEY);
     localStorage.removeItem(TRANSACTION_DIGEST_KEY);
     lastTransactionDigestRef.current = "";
+    lastPortfolioValueRef.current = 0;
     setRefreshCounter(prev => prev + 1);
   }, []);
 
