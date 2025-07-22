@@ -1,17 +1,20 @@
 
 import { useWallet } from "@/contexts/WalletContext";
 import { PortfolioValueHeader } from "./PortfolioValueHeader";
-import { PortfolioChartSection } from "./PortfolioChartSection";
+import { PortfolioChartSectionImproved } from "./PortfolioChartSectionImproved";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
-import { usePortfolioChartData } from "./hooks/usePortfolioChartData";
 import { usePortfolioCalculations } from "./hooks/usePortfolioCalculations";
+import { usePortfolioChartOptimized } from "./hooks/usePortfolioChartOptimized";
+import { usePortfolioDataValidator } from "./hooks/usePortfolioDataValidator";
 import { usePortfolioRefresh } from "./hooks/usePortfolioRefresh";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
 import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 export const PortfolioSummary = () => {
-  const { assets } = useWallet();
+  const { assets, stakingPositions, lendingPositions } = useWallet();
   const { transactions } = useTransactionHistory();
+  const { prices } = useCryptoPrices();
   
   // Use the extracted calculation hook
   const {
@@ -21,26 +24,42 @@ export const PortfolioSummary = () => {
     setRefreshTrigger
   } = usePortfolioCalculations();
 
-  // Use the extracted chart data hook
-  const { chartData, isLoadingChart } = usePortfolioChartData({
+  // Validate portfolio data integrity
+  usePortfolioDataValidator({
     assets,
-    transactions,
-    portfolioValue
+    portfolioValue,
+    stakingPositions,
+    lendingPositions,
+    prices
+  });
+
+  // Use the optimized chart hook
+  const { chartData, isLoading: isLoadingChart, refreshChart } = usePortfolioChartOptimized({
+    portfolioValue,
+    assets,
+    transactions
   });
 
   // Use the extracted refresh hook
-  const { handleRefresh, refreshPrices, refreshChartData } = usePortfolioRefresh({
+  const { handleRefresh } = usePortfolioRefresh({
     assets,
     transactions,
     portfolioValue,
     setRefreshTrigger
   });
 
+  // Enhanced refresh that includes chart refresh
+  const handleFullRefresh = () => {
+    console.log("🔄 Full portfolio refresh triggered");
+    handleRefresh();
+    refreshChart();
+  };
+
   // Use the extracted events hook
   usePortfolioEvents({
-    handleRefresh,
-    refreshChartData,
-    refreshPrices,
+    handleRefresh: handleFullRefresh,
+    refreshChartData: refreshChart,
+    refreshPrices: () => {}, // Will be handled by refresh hook
     setRefreshTrigger
   });
 
@@ -49,19 +68,25 @@ export const PortfolioSummary = () => {
   const formattedAvailableValue = formatBrazilianCurrency(availableValue);
   const lockedValue = portfolioValue - availableValue;
 
+  console.log("📊 PortfolioSummary render:", {
+    portfolioValue,
+    chartDataPoints: chartData.length,
+    isLoadingChart
+  });
+
   return (
     <div>
       <PortfolioValueHeader
         portfolioValue={portfolioValue}
         portfolioChange={portfolioChange}
-        onRefresh={handleRefresh}
+        onRefresh={handleFullRefresh}
         isLoading={isLoadingChart}
         formattedPortfolioValue={formattedPortfolioValue}
         availableValue={availableValue}
         formattedAvailableValue={formattedAvailableValue}
         lockedValue={lockedValue}
       />
-      <PortfolioChartSection data={chartData} isLoading={isLoadingChart} />
+      <PortfolioChartSectionImproved data={chartData} isLoading={isLoadingChart} />
     </div>
   );
 };
