@@ -2,19 +2,33 @@ import { MultiChainWallet } from "@/components/web3/MultiChainWallet";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Wallet, Globe, Coins, ArrowLeftRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Wallet, Globe, Coins, ArrowLeftRight, ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const Web3Dashboard = () => {
+  const navigate = useNavigate();
+
   return (
     <main className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-            Web3 Dashboard
-          </h1>
-          <p className="text-muted-foreground">
-            Multi-chain wallet management and cross-chain operations
-          </p>
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate('/')}
+            className="h-8 w-8 p-0"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+              Web3 Dashboard
+            </h1>
+            <p className="text-muted-foreground">
+              Multi-chain wallet management and cross-chain operations
+            </p>
+          </div>
         </div>
         <Badge variant="secondary" className="px-3 py-1">
           <Globe className="w-4 h-4 mr-2" />
