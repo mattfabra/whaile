@@ -509,6 +509,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      calculate_swap_output: {
+        Args: { p_pool_id: string; p_amount_in: number; p_token_in: string }
+        Returns: {
+          amount_out: number
+          price_impact: number
+          fee: number
+        }[]
+      }
       calculate_user_portfolio_value: {
         Args: { p_user_id: string }
         Returns: number
@@ -516,6 +524,24 @@ export type Database = {
       get_current_user_id: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      get_pool_by_tokens: {
+        Args: { p_token0: string; p_token1: string }
+        Returns: {
+          id: string
+          name: string
+          pool_type: Database["public"]["Enums"]["pool_type"]
+          token0_address: string
+          token0_symbol: string
+          token1_address: string
+          token1_symbol: string
+          reserve0: number
+          reserve1: number
+          total_value_locked: number
+          volume_24h: number
+          apy: number
+          fee_rate: number
+        }[]
       }
       get_recent_transactions: {
         Args: { p_user_id: string; p_limit?: number }
