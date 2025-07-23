@@ -1,0 +1,186 @@
+import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { User, Session } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
+import { useWalletConnection } from './WalletConnectionContext';
+import { toast } from 'sonner';
+
+interface AuthContextType {
+  user: User | null;
+  session: Session | null;
+  profile: any | null;
+  isLoading: boolean;
+  signInWithWallet: () => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+interface AuthProviderProps {
+  children: ReactNode;
+}
+
+export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<any | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const { isConnected, account } = useWalletConnection();
+
+  // Auto-create user profile when wallet connects
+  const createUserProfile = async (walletAddress: string) => {
+    try {
+      // Check if profile already exists
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('wallet_address', walletAddress)
+        .maybeSingle();
+
+      if (existingProfile) {
+        setProfile(existingProfile);
+        return existingProfile;
+      }
+
+      // Create anonymous user
+      const { data: authData, error: authError } = await supabase.auth.signInAnonymously();
+      
+      if (authError) throw authError;
+
+      // Create profile with wallet address
+      const { data: newProfile, error: profileError } = await supabase
+        .from('profiles')
+        .insert({
+          user_id: authData.user.id,
+          wallet_address: walletAddress,
+          display_name: `User ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`,
+          preferences: {
+            theme: 'system',
+            notifications: true,
+            autoSync: true
+          }
+        })
+        .select()
+        .single();
+
+      if (profileError) throw profileError;
+
+      setProfile(newProfile);
+      toast.success('Perfil criado com sucesso!');
+      return newProfile;
+    } catch (error) {
+      console.error('Erro ao criar perfil:', error);
+      toast.error('Erro ao criar perfil do usuário');
+      return null;
+    }
+  };
+
+  // Sign in with wallet
+  const signInWithWallet = async () => {
+    if (!account) {
+      toast.error('Conecte sua carteira primeiro');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      await createUserProfile(account);
+    } catch (error) {
+      console.error('Erro no login com carteira:', error);
+      toast.error('Erro ao fazer login com carteira');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Sign out
+  const signOut = async () => {
+    try {
+      await supabase.auth.signOut();
+      setProfile(null);
+      toast.success('Logout realizado com sucesso!');
+    } catch (error) {
+      console.error('Erro no logout:', error);
+      toast.error('Erro ao fazer logout');
+    }
+  };
+
+  // Refresh profile data
+  const refreshProfile = async () => {
+    if (!user) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('user_id', user.id)
+        .single();
+
+      if (error) throw error;
+      setProfile(data);
+    } catch (error) {
+      console.error('Erro ao atualizar perfil:', error);
+    }
+  };
+
+  // Initialize auth state
+  useEffect(() => {
+    // Set up auth state listener FIRST
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        
+        // Defer profile loading
+        if (session?.user) {
+          setTimeout(async () => {
+            await refreshProfile();
+          }, 0);
+        } else {
+          setProfile(null);
+        }
+        
+        setIsLoading(false);
+      }
+    );
+
+    // THEN check for existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  // Auto-sign in when wallet connects
+  useEffect(() => {
+    if (isConnected && account && !user) {
+      signInWithWallet();
+    }
+  }, [isConnected, account, user]);
+
+  const value = {
+    user,
+    session,
+    profile,
+    isLoading,
+    signInWithWallet,
+    signOut,
+    refreshProfile
+  };
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};

@@ -1,0 +1,186 @@
+import { useState } from "react";
+import { UserData } from "../types";
+import { useAuth } from "@/contexts/AuthContext";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+export const useUserProfile = () => {
+  const { profile, refreshProfile, signOut } = useAuth();
+  const { disconnect } = useWalletConnection();
+  
+  // Transform profile data to UserData format
+  const userData: UserData = {
+    name: profile?.display_name || "Usuário Anônimo",
+    email: profile?.email || "",
+    avatar: profile?.avatar_url || null,
+    emoji: profile?.preferences?.emoji || "👤",
+    theme: profile?.preferences?.theme || "dark",
+    customThemeColor: profile?.preferences?.customThemeColor || "#3B82F6"
+  };
+
+  // Simplified dialog states
+  const [showSecurityDialog, setShowSecurityDialog] = useState(false);
+  const [showThemeDialog, setShowThemeDialog] = useState(false);
+  const [showProfileDialog, setShowProfileDialog] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+
+  // Simplified handlers that use the existing pattern
+  const [nameInput, setNameInput] = useState(userData.name);
+  const [bioInput, setBioInput] = useState("");
+  const [newTrustedAddress, setNewTrustedAddress] = useState("");
+
+  const handleNameSubmit = async () => {
+    if (!nameInput.trim()) return;
+    
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ display_name: nameInput })
+        .eq('user_id', profile?.user_id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Nome atualizado!');
+    } catch (error) {
+      toast.error('Erro ao atualizar nome');
+    }
+  };
+
+  const handleBioSubmit = async () => {
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ bio: bioInput })
+        .eq('user_id', profile?.user_id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Bio atualizada!');
+    } catch (error) {
+      toast.error('Erro ao atualizar bio');
+    }
+  };
+
+  const handleEmojiSelect = async (emoji: string) => {
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: {
+            ...profile?.preferences,
+            emoji
+          }
+        })
+        .eq('user_id', profile?.user_id);
+
+      if (error) throw error;
+      await refreshProfile();
+      setShowEmojiPicker(false);
+      toast.success('Emoji atualizado!');
+    } catch (error) {
+      toast.error('Erro ao atualizar emoji');
+    }
+  };
+
+  const handleThemeChange = async (theme: "light" | "dark" | "system" | "custom") => {
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: {
+            ...profile?.preferences,
+            theme
+          }
+        })
+        .eq('user_id', profile?.user_id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Tema atualizado!');
+    } catch (error) {
+      toast.error('Erro ao atualizar tema');
+    }
+  };
+
+  const handleColorChange = async (color: string) => {
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: {
+            ...profile?.preferences,
+            customThemeColor: color,
+            theme: 'custom'
+          }
+        })
+        .eq('user_id', profile?.user_id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Cor do tema atualizada!');
+    } catch (error) {
+      toast.error('Erro ao atualizar cor do tema');
+    }
+  };
+
+  // Simplified security handlers (mock for now)
+  const handleBiometricsToggle = () => {
+    toast.info('Configuração de biometria em desenvolvimento');
+  };
+
+  const handlePinToggle = () => {
+    toast.info('Configuração de PIN em desenvolvimento');
+  };
+
+  const handleTwoFAToggle = () => {
+    toast.info('Configuração de 2FA em desenvolvimento');
+  };
+
+  const handleAddTrustedAddress = () => {
+    toast.info('Gestão de endereços confiáveis em desenvolvimento');
+  };
+
+  const handleRemoveTrustedAddress = () => {
+    toast.info('Gestão de endereços confiáveis em desenvolvimento');
+  };
+
+  const handleVisibilityToggle = () => {
+    toast.info('Configurações de visibilidade em desenvolvimento');
+  };
+
+  const handleDisconnect = async () => {
+    await signOut();
+    disconnect();
+  };
+
+  return {
+    userData,
+    showSecurityDialog,
+    setShowSecurityDialog,
+    showThemeDialog,
+    setShowThemeDialog,
+    showProfileDialog,
+    setShowProfileDialog,
+    showEmojiPicker,
+    setShowEmojiPicker,
+    nameInput,
+    setNameInput,
+    bioInput,
+    setBioInput,
+    newTrustedAddress,
+    setNewTrustedAddress,
+    handleNameSubmit,
+    handleBioSubmit,
+    handleEmojiSelect,
+    handleThemeChange,
+    handleColorChange,
+    handleBiometricsToggle,
+    handlePinToggle,
+    handleTwoFAToggle,
+    handleAddTrustedAddress,
+    handleRemoveTrustedAddress,
+    handleVisibilityToggle,
+    disconnect: handleDisconnect
+  };
+};

@@ -1,27 +1,29 @@
 
 export type UserData = {
   name: string,
+  email?: string,
+  avatar?: string | null,
   emoji: string,
   theme: "light" | "dark" | "system" | "custom",
-  proBulder: boolean,
-  useBiometrics: boolean,
-  usePin: boolean,
-  use2FA: boolean,
-  favoriteWallets: string[],
-  trustedAddresses: string[],
+  proBulder?: boolean,
+  useBiometrics?: boolean,
+  usePin?: boolean,
+  use2FA?: boolean,
+  favoriteWallets?: string[],
+  trustedAddresses?: string[],
   customThemeColor: string,
-  enableAnimations: boolean,
-  visibility: {
+  enableAnimations?: boolean,
+  visibility?: {
     profile: boolean,
     activity: boolean
   },
-  bio: string,
-  layout: "minimal" | "detailed",
-  fontSize: number,
-  customShortcuts: any[],
-  marketAlerts: any[],
-  connectedApps: string[],
-  socialAccounts: {
+  bio?: string,
+  layout?: "minimal" | "detailed",
+  fontSize?: number,
+  customShortcuts?: any[],
+  marketAlerts?: any[],
+  connectedApps?: string[],
+  socialAccounts?: {
     twitter: string | null
   }
 };

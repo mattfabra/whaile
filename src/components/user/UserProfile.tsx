@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { UserData } from "./types";
 import { ProfileHeader } from "./profile/ProfileHeader";
 import { ProfileOption } from "./profile/ProfileOption";
@@ -35,7 +35,7 @@ export const UserProfile: React.FC = () => {
     disconnect
   } = useUserProfile();
   
-  const { isConnected } = useWalletConnection();
+  const { user } = useAuth();
   
   return (
     <Sheet>
@@ -53,7 +53,7 @@ export const UserProfile: React.FC = () => {
         <div className="space-y-6 py-3">
           <ProfileHeader 
             userData={userData}
-            isConnected={isConnected}
+            isConnected={!!user}
             showEmojiPicker={showEmojiPicker}
             setShowEmojiPicker={setShowEmojiPicker}
           />
@@ -76,7 +76,7 @@ export const UserProfile: React.FC = () => {
               onOpenChange={setShowProfileDialog} 
             />
 
-            {isConnected && (
+            {user && (
               <ProfileOption 
                 icon={<X className="h-5 w-5" />}
                 label="Disconnect Wallet"

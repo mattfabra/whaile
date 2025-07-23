@@ -117,7 +117,7 @@ export const SecurityDialog: React.FC<SecurityDialogProps> = ({ open, onOpenChan
                   <Button 
                     variant="ghost" 
                     size="icon" 
-                    onClick={() => handleRemoveTrustedAddress(address)}
+                    onClick={() => handleRemoveTrustedAddress()}
                   >
                     <X className="h-4 w-4" />
                   </Button>
