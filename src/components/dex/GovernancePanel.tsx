@@ -208,13 +208,13 @@ export const GovernancePanel: React.FC = () => {
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">For Votes</span>
                         <span className="font-medium text-green-600">
-                          {formatCurrency(parseFloat(proposal.forVotes), 0)}
+                          {formatCurrency(parseFloat(proposal.for_votes), 0)}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Against Votes</span>
                         <span className="font-medium text-red-600">
-                          {formatCurrency(parseFloat(proposal.againstVotes), 0)}
+                          {formatCurrency(parseFloat(proposal.against_votes), 0)}
                         </span>
                       </div>
                       
@@ -224,16 +224,16 @@ export const GovernancePanel: React.FC = () => {
                           className="bg-green-500 h-2 rounded-full transition-all"
                           style={{
                             width: `${
-                              (parseFloat(proposal.forVotes) / 
-                               (parseFloat(proposal.forVotes) + parseFloat(proposal.againstVotes))) * 100
+                              (parseFloat(proposal.for_votes) / 
+                               (parseFloat(proposal.for_votes) + parseFloat(proposal.against_votes))) * 100
                             }%`
                           }}
                         />
                       </div>
                       
                       <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Block {proposal.startBlock}</span>
-                        <span>Ends at block {proposal.endBlock}</span>
+                        <span>Block {proposal.start_block}</span>
+                        <span>Ends at block {proposal.end_block}</span>
                       </div>
                     </div>
                   </CardContent>

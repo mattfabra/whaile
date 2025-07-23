@@ -46,12 +46,37 @@ export interface GovernanceProposal {
   title: string;
   description: string;
   proposer: string;
+  proposer_id: string;
   status: 'active' | 'succeeded' | 'defeated' | 'executed';
-  forVotes: string;
-  againstVotes: string;
-  startBlock: number;
-  endBlock: number;
-  executionDelay: number;
+  for_votes: string;
+  against_votes: string;
+  total_votes: string;
+  start_block: number;
+  end_block: number;
+  execution_delay: number;
+  actions: any[];
+  created_at: string;
+  updated_at: string;
+  executed_at?: string;
+}
+
+export interface GovernanceVote {
+  id: string;
+  proposal_id: string;
+  voter_id: string;
+  support: boolean;
+  voting_power: number;
+  reason?: string;
+  created_at: string;
+}
+
+export interface GovernanceDelegation {
+  id: string;
+  delegator_id: string;
+  delegate_id: string;
+  voting_power: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ContractConfig {

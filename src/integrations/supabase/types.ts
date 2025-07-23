@@ -53,6 +53,128 @@ export type Database = {
         }
         Relationships: []
       }
+      governance_delegations: {
+        Row: {
+          created_at: string
+          delegate_id: string
+          delegator_id: string
+          id: string
+          updated_at: string
+          voting_power: number
+        }
+        Insert: {
+          created_at?: string
+          delegate_id: string
+          delegator_id: string
+          id?: string
+          updated_at?: string
+          voting_power?: number
+        }
+        Update: {
+          created_at?: string
+          delegate_id?: string
+          delegator_id?: string
+          id?: string
+          updated_at?: string
+          voting_power?: number
+        }
+        Relationships: []
+      }
+      governance_proposals: {
+        Row: {
+          actions: Json | null
+          against_votes: number | null
+          created_at: string
+          description: string
+          end_block: number
+          executed_at: string | null
+          execution_delay: number | null
+          execution_eta: string | null
+          for_votes: number | null
+          id: string
+          proposer_id: string
+          start_block: number
+          status: string
+          title: string
+          total_votes: number | null
+          updated_at: string
+        }
+        Insert: {
+          actions?: Json | null
+          against_votes?: number | null
+          created_at?: string
+          description: string
+          end_block?: number
+          executed_at?: string | null
+          execution_delay?: number | null
+          execution_eta?: string | null
+          for_votes?: number | null
+          id?: string
+          proposer_id: string
+          start_block?: number
+          status?: string
+          title: string
+          total_votes?: number | null
+          updated_at?: string
+        }
+        Update: {
+          actions?: Json | null
+          against_votes?: number | null
+          created_at?: string
+          description?: string
+          end_block?: number
+          executed_at?: string | null
+          execution_delay?: number | null
+          execution_eta?: string | null
+          for_votes?: number | null
+          id?: string
+          proposer_id?: string
+          start_block?: number
+          status?: string
+          title?: string
+          total_votes?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      governance_votes: {
+        Row: {
+          created_at: string
+          id: string
+          proposal_id: string
+          reason: string | null
+          support: boolean
+          voter_id: string
+          voting_power: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          proposal_id: string
+          reason?: string | null
+          support: boolean
+          voter_id: string
+          voting_power?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          proposal_id?: string
+          reason?: string | null
+          support?: boolean
+          voter_id?: string
+          voting_power?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "governance_votes_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "governance_proposals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           action_url: string | null
@@ -407,6 +529,10 @@ export type Database = {
           to_amount: number
           created_at: string
         }[]
+      }
+      get_user_voting_power: {
+        Args: { p_user_id: string }
+        Returns: number
       }
     }
     Enums: {

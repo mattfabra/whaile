@@ -1,187 +1,268 @@
-import { GovernanceProposal } from "@/types/contracts";
+import { supabase } from '@/integrations/supabase/client';
+import { GovernanceProposal, GovernanceVote, GovernanceDelegation } from '@/types/contracts';
 
 class GovernanceService {
-  private mockProposals: GovernanceProposal[] = [
-    {
-      id: "1",
-      title: "Reduce Trading Fees to 0.25%",
-      description: "Proposal to reduce the current trading fee from 0.3% to 0.25% to increase trading volume and competitiveness.",
-      proposer: "0x742d35Cc6aBE38532E68b84cf0e3c8c2D3E7",
-      status: "active",
-      forVotes: "450000",
-      againstVotes: "120000",
-      startBlock: 18500000,
-      endBlock: 18520000,
-      executionDelay: 172800 // 2 days
-    },
-    {
-      id: "2",
-      title: "Add LINK/ETH Pool Incentives",
-      description: "Allocate 10,000 governance tokens as liquidity mining rewards for the LINK/ETH pool over 30 days.",
-      proposer: "0x8ba1f109551bD432803012645Hac136c01c27",
-      status: "succeeded",
-      forVotes: "780000",
-      againstVotes: "45000",
-      startBlock: 18480000,
-      endBlock: 18500000,
-      executionDelay: 172800
-    },
-    {
-      id: "3",
-      title: "Treasury Diversification",
-      description: "Diversify 20% of treasury holdings into stablecoins (USDC/DAI) to reduce volatility risk.",
-      proposer: "0x1a2b3c4d5e6f7g8h9i0j1k2l3m4n5o6p7q8r9",
-      status: "defeated",
-      forVotes: "220000",
-      againstVotes: "520000",
-      startBlock: 18460000,
-      endBlock: 18480000,
-      executionDelay: 172800
-    }
-  ];
 
   async getAllProposals(): Promise<GovernanceProposal[]> {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    return this.mockProposals;
+    try {
+      const { data, error } = await supabase
+        .from('governance_proposals')
+        .select(`
+          *,
+          profiles:proposer_id(display_name, wallet_address)
+        `)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      return (data || []).map(proposal => ({
+        ...proposal,
+        proposer: 'Unknown',
+        proposer_id: proposal.proposer_id,
+        status: proposal.status as 'active' | 'succeeded' | 'defeated' | 'executed',
+        for_votes: proposal.for_votes?.toString() || '0',
+        against_votes: proposal.against_votes?.toString() || '0',
+        total_votes: proposal.total_votes?.toString() || '0',
+        start_block: proposal.start_block,
+        end_block: proposal.end_block,
+        execution_delay: proposal.execution_delay,
+        actions: Array.isArray(proposal.actions) ? proposal.actions : [],
+        created_at: proposal.created_at,
+        updated_at: proposal.updated_at,
+        executed_at: proposal.executed_at
+      }));
+    } catch (error) {
+      console.error('Error fetching proposals:', error);
+      return [];
+    }
   }
 
   async getProposal(id: string): Promise<GovernanceProposal | null> {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    return this.mockProposals.find(proposal => proposal.id === id) || null;
+    try {
+      const { data, error } = await supabase
+        .from('governance_proposals')
+        .select(`
+          *,
+          profiles:proposer_id(display_name, wallet_address)
+        `)
+        .eq('id', id)
+        .single();
+
+      if (error) throw error;
+
+      return {
+        ...data,
+        proposer: 'Unknown',
+        proposer_id: data.proposer_id,
+        status: data.status as 'active' | 'succeeded' | 'defeated' | 'executed',
+        for_votes: data.for_votes?.toString() || '0',
+        against_votes: data.against_votes?.toString() || '0',
+        total_votes: data.total_votes?.toString() || '0',
+        start_block: data.start_block,
+        end_block: data.end_block,
+        execution_delay: data.execution_delay,
+        actions: Array.isArray(data.actions) ? data.actions : [],
+        created_at: data.created_at,
+        updated_at: data.updated_at,
+        executed_at: data.executed_at
+      };
+    } catch (error) {
+      console.error('Error fetching proposal:', error);
+      return null;
+    }
   }
 
   async createProposal(
-    title: string,
-    description: string,
+    title: string, 
+    description: string, 
     actions: any[]
   ): Promise<{ success: boolean; proposalId?: string; error?: string }> {
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    const success = Math.random() > 0.1; // 90% success rate
-    
-    if (success) {
-      const newProposal: GovernanceProposal = {
-        id: (this.mockProposals.length + 1).toString(),
-        title,
-        description,
-        proposer: "0x1234567890123456789012345678901234567890", // Mock user address
-        status: "active",
-        forVotes: "0",
-        againstVotes: "0",
-        startBlock: 18520000,
-        endBlock: 18540000,
-        executionDelay: 172800
-      };
-      
-      this.mockProposals.unshift(newProposal);
-      
-      return {
-        success: true,
-        proposalId: newProposal.id
-      };
-    } else {
-      return {
-        success: false,
-        error: "Failed to create proposal: Insufficient voting power or invalid parameters"
-      };
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        return { success: false, error: 'User not authenticated' };
+      }
+
+      const currentBlock = Math.floor(Date.now() / 1000); // Mock block number
+      const endBlock = currentBlock + 100800; // ~7 days in blocks (12s per block)
+
+      const { data, error } = await supabase
+        .from('governance_proposals')
+        .insert({
+          title,
+          description,
+          proposer_id: user.id,
+          actions,
+          start_block: currentBlock,
+          end_block: endBlock,
+          execution_delay: 86400
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      return { success: true, proposalId: data.id };
+    } catch (error) {
+      console.error('Error creating proposal:', error);
+      return { success: false, error: 'Failed to create proposal' };
     }
   }
 
   async vote(
-    proposalId: string,
-    support: boolean,
+    proposalId: string, 
+    support: boolean, 
     votingPower: string
   ): Promise<{ success: boolean; txHash?: string; error?: string }> {
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    const success = Math.random() > 0.05; // 95% success rate
-    
-    if (success) {
-      const proposal = this.mockProposals.find(p => p.id === proposalId);
-      if (proposal) {
-        if (support) {
-          proposal.forVotes = (parseFloat(proposal.forVotes) + parseFloat(votingPower)).toString();
-        } else {
-          proposal.againstVotes = (parseFloat(proposal.againstVotes) + parseFloat(votingPower)).toString();
-        }
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        return { success: false, error: 'User not authenticated' };
       }
+
+      // Check if user already voted
+      const { data: existingVote } = await supabase
+        .from('governance_votes')
+        .select('id')
+        .eq('proposal_id', proposalId)
+        .eq('voter_id', user.id)
+        .single();
+
+      if (existingVote) {
+        return { success: false, error: 'You have already voted on this proposal' };
+      }
+
+      // Get user's voting power
+      const userVotingPower = await this.getUserVotingPower(user.id);
+
+      const { error } = await supabase
+        .from('governance_votes')
+        .insert({
+          proposal_id: proposalId,
+          voter_id: user.id,
+          support,
+          voting_power: parseFloat(userVotingPower)
+        });
+
+      if (error) throw error;
+
+      // Mock transaction hash
+      const txHash = '0x' + Math.random().toString(16).substr(2, 64);
       
-      window.dispatchEvent(new CustomEvent('governance-vote-cast', {
-        detail: { proposalId, support, votingPower }
-      }));
-      
-      return {
-        success: true,
-        txHash: "0x" + Math.random().toString(16).substr(2, 64)
-      };
-    } else {
-      return {
-        success: false,
-        error: "Vote failed: Already voted or proposal not active"
-      };
+      return { success: true, txHash };
+    } catch (error) {
+      console.error('Error voting:', error);
+      return { success: false, error: 'Failed to cast vote' };
     }
   }
 
   async executeProposal(proposalId: string): Promise<{ success: boolean; txHash?: string; error?: string }> {
-    await new Promise(resolve => setTimeout(resolve, 3000));
-    
-    const proposal = this.mockProposals.find(p => p.id === proposalId);
-    if (!proposal) {
-      return { success: false, error: "Proposal not found" };
-    }
-    
-    if (proposal.status !== "succeeded") {
-      return { success: false, error: "Proposal must be in succeeded state to execute" };
-    }
-    
-    const success = Math.random() > 0.05; // 95% success rate
-    
-    if (success) {
-      proposal.status = "executed";
-      
-      window.dispatchEvent(new CustomEvent('governance-proposal-executed', {
-        detail: { proposalId }
-      }));
-      
-      return {
-        success: true,
-        txHash: "0x" + Math.random().toString(16).substr(2, 64)
-      };
-    } else {
-      return {
-        success: false,
-        error: "Execution failed: Timelock not expired or invalid state"
-      };
+    try {
+      const { data: proposal, error: fetchError } = await supabase
+        .from('governance_proposals')
+        .select('status, for_votes, against_votes')
+        .eq('id', proposalId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      if (proposal.status !== 'succeeded') {
+        return { success: false, error: 'Proposal must be in succeeded status to execute' };
+      }
+
+      const { error } = await supabase
+        .from('governance_proposals')
+        .update({ 
+          status: 'executed',
+          executed_at: new Date().toISOString()
+        })
+        .eq('id', proposalId);
+
+      if (error) throw error;
+
+      const txHash = '0x' + Math.random().toString(16).substr(2, 64);
+      return { success: true, txHash };
+    } catch (error) {
+      console.error('Error executing proposal:', error);
+      return { success: false, error: 'Failed to execute proposal' };
     }
   }
 
-  async getUserVotingPower(address: string): Promise<string> {
-    await new Promise(resolve => setTimeout(resolve, 400));
-    // Mock voting power based on governance token holdings
-    return "25000"; // Mock 25,000 voting power
+  async getUserVotingPower(userId: string): Promise<string> {
+    try {
+      const { data, error } = await supabase
+        .rpc('get_user_voting_power', { p_user_id: userId });
+
+      if (error) throw error;
+
+      return data?.toString() || '0';
+    } catch (error) {
+      console.error('Error getting voting power:', error);
+      return '1000'; // Default voting power
+    }
   }
 
-  async getDelegates(address: string): Promise<string> {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    // Return self if not delegated
-    return address;
+  async getDelegates(userId: string): Promise<string> {
+    try {
+      const { data, error } = await supabase
+        .from('governance_delegations')
+        .select('delegate_id')
+        .eq('delegator_id', userId)
+        .single();
+
+      if (error || !data) return '0x0000000000000000000000000000000000000000';
+
+      return data.delegate_id;
+    } catch (error) {
+      console.error('Error getting delegates:', error);
+      return '0x0000000000000000000000000000000000000000';
+    }
   }
 
   async delegate(to: string): Promise<{ success: boolean; txHash?: string; error?: string }> {
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    const success = Math.random() > 0.05; // 95% success rate
-    
-    if (success) {
-      return {
-        success: true,
-        txHash: "0x" + Math.random().toString(16).substr(2, 64)
-      };
-    } else {
-      return {
-        success: false,
-        error: "Delegation failed: Invalid address or insufficient gas"
-      };
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        return { success: false, error: 'User not authenticated' };
+      }
+
+      const votingPower = await this.getUserVotingPower(user.id);
+
+      const { error } = await supabase
+        .from('governance_delegations')
+        .upsert({
+          delegator_id: user.id,
+          delegate_id: to,
+          voting_power: parseFloat(votingPower)
+        });
+
+      if (error) throw error;
+
+      const txHash = '0x' + Math.random().toString(16).substr(2, 64);
+      return { success: true, txHash };
+    } catch (error) {
+      console.error('Error delegating:', error);
+      return { success: false, error: 'Failed to delegate voting power' };
+    }
+  }
+
+  async getUserVotes(userId: string): Promise<GovernanceVote[]> {
+    try {
+      const { data, error } = await supabase
+        .from('governance_votes')
+        .select('*')
+        .eq('voter_id', userId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      return (data || []).map(vote => ({
+        ...vote,
+        voting_power: vote.voting_power
+      }));
+    } catch (error) {
+      console.error('Error fetching user votes:', error);
+      return [];
     }
   }
 }
