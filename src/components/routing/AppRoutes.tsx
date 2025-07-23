@@ -12,6 +12,7 @@ import BlockchainInsurance from "../../pages/BlockchainInsurance";
 import P2PInsurance from "../../pages/P2PInsurance";
 import DEX from "../../pages/DEX";
 import ProDashboard from "../../pages/ProDashboard";
+import MobileDashboard from "../../pages/MobileDashboard";
 
 export const AppRoutes = () => {
   return (
@@ -27,6 +28,7 @@ export const AppRoutes = () => {
       <Route path="/lending" element={<LendingPage />} />
       <Route path="/dex" element={<DEX />} />
       <Route path="/pro" element={<ProDashboard />} />
+      <Route path="/mobile" element={<MobileDashboard />} />
       
       {/* Insurance routes */}
       <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />

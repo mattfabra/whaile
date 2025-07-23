@@ -6,6 +6,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { WalletProvider } from '@/contexts/WalletContext';
 import { StakingProvider } from '@/contexts/StakingContext';
 import { InsuranceProvider } from '@/contexts/insurance/InsuranceProvider';
+import { MobileProvider } from '@/contexts/MobileContext';
 
 interface AppProvidersProps {
   children: React.ReactNode;
@@ -14,17 +15,19 @@ interface AppProvidersProps {
 export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
   return (
     <BrowserRouter>
-      <WalletConnectionProvider>
-        <AuthProvider>
-          <WalletProvider>
-            <StakingProvider>
-              <InsuranceProvider>
-                {children}
-              </InsuranceProvider>
-            </StakingProvider>
-          </WalletProvider>
-        </AuthProvider>
-      </WalletConnectionProvider>
+      <MobileProvider>
+        <WalletConnectionProvider>
+          <AuthProvider>
+            <WalletProvider>
+              <StakingProvider>
+                <InsuranceProvider>
+                  {children}
+                </InsuranceProvider>
+              </StakingProvider>
+            </WalletProvider>
+          </AuthProvider>
+        </WalletConnectionProvider>
+      </MobileProvider>
     </BrowserRouter>
   );
 };
