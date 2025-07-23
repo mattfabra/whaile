@@ -6,7 +6,7 @@ import { Wallet, Globe, Coins, ArrowLeftRight } from "lucide-react";
 
 const Web3Dashboard = () => {
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <main className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
@@ -88,7 +88,7 @@ const Web3Dashboard = () => {
           </Card>
         </TabsContent>
       </Tabs>
-    </div>
+    </main>
   );
 };
 
