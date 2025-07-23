@@ -1,0 +1,91 @@
+import React, { useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DEXSwap } from "@/components/dex/DEXSwap";
+import { LiquidityPools } from "@/components/dex/LiquidityPools";
+import { GovernancePanel } from "@/components/dex/GovernancePanel";
+import { DEXAnalytics } from "@/components/dex/DEXAnalytics";
+import { TrendingUp, Droplets, Vote, BarChart3 } from "lucide-react";
+
+export default function DEX() {
+  const [activeTab, setActiveTab] = useState("swap");
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-4xl font-bold text-foreground mb-2">
+            Decentralized Exchange
+          </h1>
+          <p className="text-lg text-muted-foreground">
+            Trade, provide liquidity, and participate in governance
+          </p>
+        </div>
+
+        {/* Main DEX Interface */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:grid-cols-4">
+            <TabsTrigger value="swap" className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4" />
+              Swap
+            </TabsTrigger>
+            <TabsTrigger value="liquidity" className="flex items-center gap-2">
+              <Droplets className="h-4 w-4" />
+              Liquidity
+            </TabsTrigger>
+            <TabsTrigger value="governance" className="flex items-center gap-2">
+              <Vote className="h-4 w-4" />
+              Governance
+            </TabsTrigger>
+            <TabsTrigger value="analytics" className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4" />
+              Analytics
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="swap" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2">
+                <DEXSwap />
+              </div>
+              <div className="space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Market Stats</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">24h Volume</span>
+                      <span className="font-medium">$12.5M</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Total Value Locked</span>
+                      <span className="font-medium">$45.2M</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Active Pairs</span>
+                      <span className="font-medium">156</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="liquidity" className="space-y-6">
+            <LiquidityPools />
+          </TabsContent>
+
+          <TabsContent value="governance" className="space-y-6">
+            <GovernancePanel />
+          </TabsContent>
+
+          <TabsContent value="analytics" className="space-y-6">
+            <DEXAnalytics />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}

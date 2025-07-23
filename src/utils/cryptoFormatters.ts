@@ -64,3 +64,17 @@ export function formatCryptoBalance(
 export function formatCryptoBalanceSimple(value: number, maxDecimals: number = 6): string {
   return formatCryptoBalance(value, maxDecimals).displayValue;
 }
+
+export const formatCurrency = (value: number, decimals: number = 2): string => {
+  if (value === 0) return "0";
+  
+  if (value >= 1000000) {
+    return `${(value / 1000000).toFixed(1)}M`;
+  }
+  
+  if (value >= 1000) {
+    return `${(value / 1000).toFixed(1)}K`;
+  }
+  
+  return value.toFixed(decimals);
+};

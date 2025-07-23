@@ -1,4 +1,3 @@
-
 import { Routes, Route, Navigate } from "react-router-dom";
 import Index from "../../pages/Index";
 import NotFound from "../../pages/NotFound";
@@ -11,6 +10,7 @@ import Staking from "../../pages/Staking";
 import LendingPage from "../../pages/LendingPage";
 import BlockchainInsurance from "../../pages/BlockchainInsurance";
 import P2PInsurance from "../../pages/P2PInsurance";
+import DEX from "../../pages/DEX";
 
 export const AppRoutes = () => {
   return (
@@ -24,6 +24,7 @@ export const AppRoutes = () => {
       <Route path="/rewards" element={<RewardsCenter />} />
       <Route path="/staking" element={<Staking />} />
       <Route path="/lending" element={<LendingPage />} />
+      <Route path="/dex" element={<DEX />} />
       
       {/* Insurance routes */}
       <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
