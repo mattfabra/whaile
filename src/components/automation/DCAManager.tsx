@@ -47,10 +47,14 @@ export const DCAManager: React.FC = () => {
     }
   ]);
 
-  const [newStrategy, setNewStrategy] = useState({
+  const [newStrategy, setNewStrategy] = useState<{
+    crypto: string;
+    amount: string;
+    frequency: 'daily' | 'weekly' | 'monthly';
+  }>({
     crypto: '',
     amount: '',
-    frequency: 'weekly' as const
+    frequency: 'weekly'
   });
 
   const { toast } = useToast();
