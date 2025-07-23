@@ -11,6 +11,7 @@ import LendingPage from "../../pages/LendingPage";
 import BlockchainInsurance from "../../pages/BlockchainInsurance";
 import P2PInsurance from "../../pages/P2PInsurance";
 import DEX from "../../pages/DEX";
+import ProDashboard from "../../pages/ProDashboard";
 
 export const AppRoutes = () => {
   return (
@@ -25,6 +26,7 @@ export const AppRoutes = () => {
       <Route path="/staking" element={<Staking />} />
       <Route path="/lending" element={<LendingPage />} />
       <Route path="/dex" element={<DEX />} />
+      <Route path="/pro" element={<ProDashboard />} />
       
       {/* Insurance routes */}
       <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
