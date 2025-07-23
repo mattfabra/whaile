@@ -38,11 +38,8 @@ export const AppRoutes = () => {
       <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
       <Route path="/p2p-insurance" element={<P2PInsurance />} />
       
-      {/* Phase 5 - Advanced Features */}
+      {/* Web3 Dashboard */}
       <Route path="/web3" element={<Web3Dashboard />} />
-      <Route path="/advanced-trading" element={<AdvancedTrading />} />
-      <Route path="/ai-analytics" element={<AIAnalytics />} />
-      <Route path="/social-trading" element={<SocialTrading />} />
       
       <Route path="/index" element={<Navigate to="/" replace />} />
       <Route path="/home" element={<Navigate to="/" replace />} />

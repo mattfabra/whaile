@@ -1,21 +1,14 @@
 
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, ChevronDown } from "lucide-react";
+import { GraduationCap, Users, Wallet } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { hexToHslConverter } from "@/utils/themeUtils";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 export const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [showAdvanced, setShowAdvanced] = useState(false);
   
   // Ensure theme is applied whenever Header is rendered or route changes
   useEffect(() => {
@@ -80,33 +73,6 @@ export const Header = () => {
             <Wallet className="h-4 w-4" />
             <span className="text-xs">Deposit</span>
           </Button>
-          
-          <DropdownMenu open={showAdvanced} onOpenChange={setShowAdvanced}>
-            <DropdownMenuTrigger asChild>
-              <Button 
-                variant="outline"
-                className="gap-1 px-3 py-1"
-                size="sm"
-              >
-                <span className="text-xs">Advanced</span>
-                <ChevronDown className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" className="w-48">
-              <DropdownMenuItem onClick={() => navigate('/web3')}>
-                🌐 Web3 Dashboard
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/advanced-trading')}>
-                📈 Advanced Trading
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/ai-analytics')}>
-                🤖 AI Analytics
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/social-trading')}>
-                👥 Social Trading
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       </div>
     </header>

@@ -83,18 +83,6 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
       title: "Web3 Dashboard 🌐", 
       description: "Multi-chain wallet management and Web3 operations",
       redirectPath: "/web3"
-    },
-    { 
-      id: "ai-analytics", 
-      title: "AI Analytics 🤖", 
-      description: "AI-powered portfolio insights and market predictions",
-      redirectPath: "/ai-analytics"
-    },
-    { 
-      id: "social-trading", 
-      title: "Social Trading 👥", 
-      description: "Connect with traders and share strategies",
-      redirectPath: "/social-trading"
     }
   ];
   

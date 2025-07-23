@@ -12,10 +12,6 @@ import {
   HelpCircle, 
   Edit, 
   X,
-  TrendingUp,
-  Bot,
-  Users,
-  Globe,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -83,31 +79,6 @@ export const UserProfile: React.FC = () => {
               onOpenChange={setShowProfileDialog} 
             />
 
-            <Separator className="my-4" />
-            
-            <div className="space-y-1">
-              <h4 className="text-sm font-medium text-muted-foreground mb-2">Advanced Features</h4>
-              <ProfileOption 
-                icon={<TrendingUp className="h-5 w-5" />}
-                label="Advanced Trading"
-                onClick={() => navigate('/advanced-trading')}
-              />
-              <ProfileOption 
-                icon={<Bot className="h-5 w-5" />}
-                label="AI Analytics"
-                onClick={() => navigate('/ai-analytics')}
-              />
-              <ProfileOption 
-                icon={<Users className="h-5 w-5" />}
-                label="Social Trading"
-                onClick={() => navigate('/social-trading')}
-              />
-              <ProfileOption 
-                icon={<Globe className="h-5 w-5" />}
-                label="Web3 Dashboard"
-                onClick={() => navigate('/web3')}
-              />
-            </div>
 
             {user && (
               <>
