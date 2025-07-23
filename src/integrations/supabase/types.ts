@@ -14,16 +14,433 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      analytics: {
+        Row: {
+          created_at: string | null
+          currency: string | null
+          event_data: Json | null
+          event_name: string
+          id: string
+          ip_address: unknown | null
+          session_id: string | null
+          user_agent: string | null
+          user_id: string | null
+          value: number | null
+        }
+        Insert: {
+          created_at?: string | null
+          currency?: string | null
+          event_data?: Json | null
+          event_name: string
+          id?: string
+          ip_address?: unknown | null
+          session_id?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+          value?: number | null
+        }
+        Update: {
+          created_at?: string | null
+          currency?: string | null
+          event_data?: Json | null
+          event_name?: string
+          id?: string
+          ip_address?: unknown | null
+          session_id?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+          value?: number | null
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          action_url: string | null
+          created_at: string | null
+          id: string
+          is_important: boolean | null
+          is_read: boolean | null
+          message: string
+          metadata: Json | null
+          notification_type: Database["public"]["Enums"]["notification_type"]
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          action_url?: string | null
+          created_at?: string | null
+          id?: string
+          is_important?: boolean | null
+          is_read?: boolean | null
+          message: string
+          metadata?: Json | null
+          notification_type: Database["public"]["Enums"]["notification_type"]
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          action_url?: string | null
+          created_at?: string | null
+          id?: string
+          is_important?: boolean | null
+          is_read?: boolean | null
+          message?: string
+          metadata?: Json | null
+          notification_type?: Database["public"]["Enums"]["notification_type"]
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      pools: {
+        Row: {
+          apy: number | null
+          created_at: string | null
+          fee_rate: number | null
+          fees_24h: number | null
+          id: string
+          is_active: boolean | null
+          is_verified: boolean | null
+          name: string
+          pool_address: string | null
+          pool_type: Database["public"]["Enums"]["pool_type"]
+          reserve0: number | null
+          reserve1: number | null
+          token0_address: string
+          token0_symbol: string
+          token1_address: string | null
+          token1_symbol: string | null
+          total_value_locked: number | null
+          updated_at: string | null
+          volume_24h: number | null
+        }
+        Insert: {
+          apy?: number | null
+          created_at?: string | null
+          fee_rate?: number | null
+          fees_24h?: number | null
+          id?: string
+          is_active?: boolean | null
+          is_verified?: boolean | null
+          name: string
+          pool_address?: string | null
+          pool_type: Database["public"]["Enums"]["pool_type"]
+          reserve0?: number | null
+          reserve1?: number | null
+          token0_address: string
+          token0_symbol: string
+          token1_address?: string | null
+          token1_symbol?: string | null
+          total_value_locked?: number | null
+          updated_at?: string | null
+          volume_24h?: number | null
+        }
+        Update: {
+          apy?: number | null
+          created_at?: string | null
+          fee_rate?: number | null
+          fees_24h?: number | null
+          id?: string
+          is_active?: boolean | null
+          is_verified?: boolean | null
+          name?: string
+          pool_address?: string | null
+          pool_type?: Database["public"]["Enums"]["pool_type"]
+          reserve0?: number | null
+          reserve1?: number | null
+          token0_address?: string
+          token0_symbol?: string
+          token1_address?: string | null
+          token1_symbol?: string | null
+          total_value_locked?: number | null
+          updated_at?: string | null
+          volume_24h?: number | null
+        }
+        Relationships: []
+      }
+      positions: {
+        Row: {
+          amount: number
+          apy: number | null
+          asset_symbol: string
+          closed_at: string | null
+          collateral_amount: number | null
+          collateral_asset: string | null
+          coverage_amount: number | null
+          created_at: string | null
+          current_value: number | null
+          earned_rewards: number | null
+          expiry_date: string | null
+          health_factor: number | null
+          id: string
+          initial_value: number
+          is_active: boolean | null
+          liquidation_threshold: number | null
+          opened_at: string | null
+          pending_rewards: number | null
+          pool_id: string | null
+          position_type: Database["public"]["Enums"]["position_type"]
+          premium_paid: number | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          apy?: number | null
+          asset_symbol: string
+          closed_at?: string | null
+          collateral_amount?: number | null
+          collateral_asset?: string | null
+          coverage_amount?: number | null
+          created_at?: string | null
+          current_value?: number | null
+          earned_rewards?: number | null
+          expiry_date?: string | null
+          health_factor?: number | null
+          id?: string
+          initial_value: number
+          is_active?: boolean | null
+          liquidation_threshold?: number | null
+          opened_at?: string | null
+          pending_rewards?: number | null
+          pool_id?: string | null
+          position_type: Database["public"]["Enums"]["position_type"]
+          premium_paid?: number | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          apy?: number | null
+          asset_symbol?: string
+          closed_at?: string | null
+          collateral_amount?: number | null
+          collateral_asset?: string | null
+          coverage_amount?: number | null
+          created_at?: string | null
+          current_value?: number | null
+          earned_rewards?: number | null
+          expiry_date?: string | null
+          health_factor?: number | null
+          id?: string
+          initial_value?: number
+          is_active?: boolean | null
+          liquidation_threshold?: number | null
+          opened_at?: string | null
+          pending_rewards?: number | null
+          pool_id?: string | null
+          position_type?: Database["public"]["Enums"]["position_type"]
+          premium_paid?: number | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "positions_pool_id_fkey"
+            columns: ["pool_id"]
+            isOneToOne: false
+            referencedRelation: "pools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      price_history: {
+        Row: {
+          asset_symbol: string
+          id: string
+          market_cap: number | null
+          price: number
+          timestamp: string | null
+          volume_24h: number | null
+        }
+        Insert: {
+          asset_symbol: string
+          id?: string
+          market_cap?: number | null
+          price: number
+          timestamp?: string | null
+          volume_24h?: number | null
+        }
+        Update: {
+          asset_symbol?: string
+          id?: string
+          market_cap?: number | null
+          price?: number
+          timestamp?: string | null
+          volume_24h?: number | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          created_at: string | null
+          display_name: string | null
+          email: string | null
+          id: string
+          is_active: boolean | null
+          preferences: Json | null
+          updated_at: string | null
+          user_id: string
+          wallet_address: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string | null
+          display_name?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean | null
+          preferences?: Json | null
+          updated_at?: string | null
+          user_id: string
+          wallet_address?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string | null
+          display_name?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean | null
+          preferences?: Json | null
+          updated_at?: string | null
+          user_id?: string
+          wallet_address?: string | null
+        }
+        Relationships: []
+      }
+      transactions: {
+        Row: {
+          block_number: number | null
+          block_timestamp: string | null
+          chain_id: number | null
+          created_at: string | null
+          from_amount: number | null
+          from_asset: string | null
+          gas_fee: number | null
+          id: string
+          metadata: Json | null
+          price: number | null
+          protocol_fee: number | null
+          slippage: number | null
+          status: Database["public"]["Enums"]["transaction_status"] | null
+          to_amount: number | null
+          to_asset: string | null
+          transaction_type: Database["public"]["Enums"]["transaction_type"]
+          tx_hash: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          block_number?: number | null
+          block_timestamp?: string | null
+          chain_id?: number | null
+          created_at?: string | null
+          from_amount?: number | null
+          from_asset?: string | null
+          gas_fee?: number | null
+          id?: string
+          metadata?: Json | null
+          price?: number | null
+          protocol_fee?: number | null
+          slippage?: number | null
+          status?: Database["public"]["Enums"]["transaction_status"] | null
+          to_amount?: number | null
+          to_asset?: string | null
+          transaction_type: Database["public"]["Enums"]["transaction_type"]
+          tx_hash?: string | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          block_number?: number | null
+          block_timestamp?: string | null
+          chain_id?: number | null
+          created_at?: string | null
+          from_amount?: number | null
+          from_asset?: string | null
+          gas_fee?: number | null
+          id?: string
+          metadata?: Json | null
+          price?: number | null
+          protocol_fee?: number | null
+          slippage?: number | null
+          status?: Database["public"]["Enums"]["transaction_status"] | null
+          to_amount?: number | null
+          to_asset?: string | null
+          transaction_type?: Database["public"]["Enums"]["transaction_type"]
+          tx_hash?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      calculate_user_portfolio_value: {
+        Args: { p_user_id: string }
+        Returns: number
+      }
+      get_current_user_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_recent_transactions: {
+        Args: { p_user_id: string; p_limit?: number }
+        Returns: {
+          id: string
+          transaction_type: Database["public"]["Enums"]["transaction_type"]
+          status: Database["public"]["Enums"]["transaction_status"]
+          from_asset: string
+          to_asset: string
+          from_amount: number
+          to_amount: number
+          created_at: string
+        }[]
+      }
     }
     Enums: {
-      [_ in never]: never
+      notification_type:
+        | "transaction"
+        | "position_update"
+        | "price_alert"
+        | "liquidation_warning"
+        | "governance"
+        | "system"
+      pool_type: "swap" | "lending" | "staking" | "insurance"
+      position_type:
+        | "lending"
+        | "borrowing"
+        | "staking"
+        | "liquidity"
+        | "insurance"
+      transaction_status: "pending" | "confirmed" | "failed" | "cancelled"
+      transaction_type:
+        | "swap"
+        | "buy"
+        | "sell"
+        | "deposit"
+        | "withdraw"
+        | "stake"
+        | "unstake"
+        | "lend"
+        | "borrow"
+        | "repay"
+        | "claim_rewards"
+        | "add_liquidity"
+        | "remove_liquidity"
+        | "insurance_contribute"
+        | "insurance_claim"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +567,41 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      notification_type: [
+        "transaction",
+        "position_update",
+        "price_alert",
+        "liquidation_warning",
+        "governance",
+        "system",
+      ],
+      pool_type: ["swap", "lending", "staking", "insurance"],
+      position_type: [
+        "lending",
+        "borrowing",
+        "staking",
+        "liquidity",
+        "insurance",
+      ],
+      transaction_status: ["pending", "confirmed", "failed", "cancelled"],
+      transaction_type: [
+        "swap",
+        "buy",
+        "sell",
+        "deposit",
+        "withdraw",
+        "stake",
+        "unstake",
+        "lend",
+        "borrow",
+        "repay",
+        "claim_rewards",
+        "add_liquidity",
+        "remove_liquidity",
+        "insurance_contribute",
+        "insurance_claim",
+      ],
+    },
   },
 } as const
