@@ -8,11 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { multiChainService, SUPPORTED_CHAINS } from "@/services/web3/multiChainService";
-import { Zap, ArrowLeftRight, Wallet, Globe, Shield, TrendingUp } from "lucide-react";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
+import { Zap, ArrowLeftRight, Wallet, Globe, Shield, TrendingUp, AlertCircle } from "lucide-react";
 
 export const MultiChainWallet: React.FC = () => {
   const [selectedChain, setSelectedChain] = useState('ethereum');
   const [balance, setBalance] = useState('0.00');
+  const [isLoadingBalance, setIsLoadingBalance] = useState(false);
   const [bridgeForm, setBridgeForm] = useState({
     fromChain: 'ethereum',
     toChain: 'polygon',
@@ -20,21 +23,37 @@ export const MultiChainWallet: React.FC = () => {
     amount: ''
   });
   const [bridgeQuote, setBridgeQuote] = useState<any>(null);
-  const [isConnected, setIsConnected] = useState(false);
   const { toast } = useToast();
+  const { account, chainId, provider, isConnected, isConnecting } = useWalletConnection();
 
   useEffect(() => {
-    // Simulate wallet connection
-    setIsConnected(true);
-    loadBalance();
-  }, [selectedChain]);
+    if (isConnected && account && provider) {
+      loadBalance();
+    } else {
+      setBalance('0.00');
+    }
+  }, [selectedChain, isConnected, account, provider]);
 
   const loadBalance = async () => {
+    if (!isConnected || !account) {
+      setBalance('0.00');
+      return;
+    }
+
     try {
-      // Simulate balance fetch
-      setBalance((Math.random() * 10).toFixed(4));
+      setIsLoadingBalance(true);
+      const realBalance = await multiChainService.getBalance(account, selectedChain);
+      setBalance(parseFloat(realBalance).toFixed(4));
     } catch (error) {
       console.error('Failed to load balance:', error);
+      setBalance('0.00');
+      toast({
+        title: "Erro ao carregar saldo",
+        description: "Não foi possível obter o saldo da carteira",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingBalance(false);
     }
   };
 
@@ -93,6 +112,36 @@ export const MultiChainWallet: React.FC = () => {
 
   const currentChain = SUPPORTED_CHAINS[selectedChain];
 
+  if (!isConnected) {
+    return (
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Globe className="h-5 w-5" />
+              Multi-Chain Wallet
+            </CardTitle>
+            <CardDescription>
+              Conecte sua carteira para acessar recursos Web3
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="text-center py-8">
+            <div className="space-y-4">
+              <AlertCircle className="h-12 w-12 mx-auto text-muted-foreground" />
+              <div>
+                <h3 className="text-lg font-semibold mb-2">Carteira não conectada</h3>
+                <p className="text-muted-foreground mb-4">
+                  Para visualizar seus ativos e usar recursos de bridge, conecte sua carteira Web3.
+                </p>
+                <WalletConnectButton variant="default" size="lg" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <Card>
@@ -102,7 +151,7 @@ export const MultiChainWallet: React.FC = () => {
             Multi-Chain Wallet
           </CardTitle>
           <CardDescription>
-            Manage assets across multiple blockchains
+            Gerencie ativos em múltiplas blockchains
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -123,15 +172,15 @@ export const MultiChainWallet: React.FC = () => {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Native Balance</Label>
+              <Label>Saldo Nativo</Label>
               <div className="text-2xl font-bold text-primary">
-                {balance} {currentChain.nativeCurrency.symbol}
+                {isLoadingBalance ? "..." : balance} {currentChain.nativeCurrency.symbol}
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Connection Status</Label>
+              <Label>Status da Conexão</Label>
               <Badge variant={isConnected ? "default" : "secondary"}>
-                {isConnected ? "Connected" : "Disconnected"}
+                {isConnecting ? "Conectando..." : isConnected ? "Conectada" : "Desconectada"}
               </Badge>
             </div>
           </div>
@@ -160,9 +209,9 @@ export const MultiChainWallet: React.FC = () => {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-medium">{balance}</div>
+                      <div className="font-medium">{isLoadingBalance ? "..." : balance}</div>
                       <div className="text-sm text-muted-foreground">
-                        ${(parseFloat(balance) * 3600).toFixed(2)}
+                        ${isLoadingBalance ? "..." : (parseFloat(balance) * 3600).toFixed(2)}
                       </div>
                     </div>
                   </div>
@@ -179,9 +228,9 @@ export const MultiChainWallet: React.FC = () => {
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-medium">{(Math.random() * 1000).toFixed(2)}</div>
+                        <div className="font-medium">0.00</div>
                         <div className="text-sm text-muted-foreground">
-                          ${(Math.random() * 5000).toFixed(2)}
+                          $0.00
                         </div>
                       </div>
                     </div>
@@ -288,17 +337,17 @@ export const MultiChainWallet: React.FC = () => {
                     <Button 
                       variant="outline" 
                       onClick={getBridgeQuote}
-                      disabled={!bridgeForm.amount}
+                      disabled={!bridgeForm.amount || !isConnected}
                     >
-                      Get Quote
+                      Obter Cotação
                     </Button>
                     <Button 
                       onClick={executeBridge}
-                      disabled={!bridgeForm.amount}
+                      disabled={!bridgeForm.amount || !isConnected}
                       className="flex-1"
                     >
                       <Zap className="h-4 w-4 mr-2" />
-                      {bridgeQuote ? 'Execute Bridge' : 'Quote & Bridge'}
+                      {bridgeQuote ? 'Executar Bridge' : 'Cotar e Executar'}
                     </Button>
                   </div>
                 </CardContent>
@@ -338,10 +387,11 @@ export const MultiChainWallet: React.FC = () => {
                           <Button 
                             size="sm" 
                             onClick={() => handleChainSwitch(key)}
+                            disabled={!isConnected}
                             className="w-full"
                           >
                             <Shield className="h-4 w-4 mr-2" />
-                            Switch Network
+                            Trocar Rede
                           </Button>
                         )}
                       </div>

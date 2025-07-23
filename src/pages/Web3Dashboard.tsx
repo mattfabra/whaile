@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Wallet, Globe, Coins, ArrowLeftRight, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 
 const Web3Dashboard = () => {
   const navigate = useNavigate();
@@ -30,10 +31,13 @@ const Web3Dashboard = () => {
             </p>
           </div>
         </div>
-        <Badge variant="secondary" className="px-3 py-1">
-          <Globe className="w-4 h-4 mr-2" />
-          Multi-Chain
-        </Badge>
+        <div className="flex items-center gap-3">
+          <WalletConnectButton variant="outline" size="sm" />
+          <Badge variant="secondary" className="px-3 py-1">
+            <Globe className="w-4 h-4 mr-2" />
+            Multi-Chain
+          </Badge>
+        </div>
       </div>
 
       <Tabs defaultValue="wallet" className="space-y-6">
