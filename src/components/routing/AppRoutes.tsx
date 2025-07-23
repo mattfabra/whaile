@@ -13,6 +13,10 @@ import P2PInsurance from "../../pages/P2PInsurance";
 import DEX from "../../pages/DEX";
 import ProDashboard from "../../pages/ProDashboard";
 import MobileDashboard from "../../pages/MobileDashboard";
+import Web3Dashboard from "../../pages/Web3Dashboard";
+import AdvancedTrading from "../../pages/AdvancedTrading";
+import AIAnalytics from "../../pages/AIAnalytics";
+import SocialTrading from "../../pages/SocialTrading";
 
 export const AppRoutes = () => {
   return (
@@ -33,6 +37,12 @@ export const AppRoutes = () => {
       {/* Insurance routes */}
       <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
       <Route path="/p2p-insurance" element={<P2PInsurance />} />
+      
+      {/* Phase 5 - Advanced Features */}
+      <Route path="/web3" element={<Web3Dashboard />} />
+      <Route path="/advanced-trading" element={<AdvancedTrading />} />
+      <Route path="/ai-analytics" element={<AIAnalytics />} />
+      <Route path="/social-trading" element={<SocialTrading />} />
       
       <Route path="/index" element={<Navigate to="/" replace />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
