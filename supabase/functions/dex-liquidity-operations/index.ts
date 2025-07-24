@@ -1,0 +1,194 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders })
+  }
+
+  try {
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+    )
+
+    const authHeader = req.headers.get('Authorization')
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: 'Authorization header required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const { operation, poolId, token0Amount, token1Amount, lpTokens } = await req.json()
+
+    console.log('Liquidity operation:', { operation, poolId, token0Amount, token1Amount, lpTokens })
+
+    // Get user from auth header
+    const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''))
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'User not authenticated' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Get pool data
+    const { data: pool, error: poolError } = await supabase
+      .from('pools')
+      .select('*')
+      .eq('id', poolId)
+      .single()
+
+    if (poolError || !pool) {
+      return new Response(
+        JSON.stringify({ error: 'Pool not found' }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (operation === 'add') {
+      // Add liquidity
+      const lpTokensCalculated = Math.sqrt(parseFloat(token0Amount) * parseFloat(token1Amount))
+
+      // Create position record
+      const { error: positionError } = await supabase
+        .from('positions')
+        .insert({
+          user_id: user.id,
+          pool_id: poolId,
+          position_type: 'liquidity',
+          asset_symbol: `${pool.token0_symbol}/${pool.token1_symbol}`,
+          amount: lpTokensCalculated,
+          initial_value: parseFloat(token0Amount) + parseFloat(token1Amount),
+          current_value: parseFloat(token0Amount) + parseFloat(token1Amount)
+        })
+
+      if (positionError) {
+        console.error('Position creation error:', positionError)
+        throw positionError
+      }
+
+      // Update pool reserves
+      const newReserve0 = parseFloat(pool.reserve0.toString()) + parseFloat(token0Amount)
+      const newReserve1 = parseFloat(pool.reserve1.toString()) + parseFloat(token1Amount)
+
+      const { error: updateError } = await supabase
+        .from('pools')
+        .update({
+          reserve0: newReserve0,
+          reserve1: newReserve1,
+          total_value_locked: newReserve0 + newReserve1,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', poolId)
+
+      if (updateError) {
+        console.error('Pool update error:', updateError)
+        throw updateError
+      }
+
+      // Record transaction
+      await supabase
+        .from('transactions')
+        .insert({
+          user_id: user.id,
+          transaction_type: 'swap',
+          from_asset: pool.token0_symbol,
+          to_asset: pool.token1_symbol,
+          from_amount: parseFloat(token0Amount),
+          to_amount: parseFloat(token1Amount),
+          status: 'confirmed'
+        })
+
+      console.log('Liquidity added successfully')
+
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          lpTokens: lpTokensCalculated.toString() 
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+
+    } else if (operation === 'remove') {
+      // Remove liquidity
+      const lpTokensFloat = parseFloat(lpTokens)
+      const totalSupply = parseFloat(pool.reserve0.toString()) + parseFloat(pool.reserve1.toString())
+      const share = lpTokensFloat / totalSupply
+      
+      const token0AmountCalculated = parseFloat(pool.reserve0.toString()) * share
+      const token1AmountCalculated = parseFloat(pool.reserve1.toString()) * share
+
+      // Update position
+      const { error: positionError } = await supabase
+        .from('positions')
+        .update({
+          is_active: false,
+          closed_at: new Date().toISOString()
+        })
+        .eq('user_id', user.id)
+        .eq('pool_id', poolId)
+        .eq('position_type', 'liquidity')
+
+      if (positionError) {
+        console.error('Position update error:', positionError)
+        throw positionError
+      }
+
+      // Update pool reserves
+      const { error: updateError } = await supabase
+        .from('pools')
+        .update({
+          reserve0: parseFloat(pool.reserve0.toString()) - token0AmountCalculated,
+          reserve1: parseFloat(pool.reserve1.toString()) - token1AmountCalculated,
+          total_value_locked: (parseFloat(pool.reserve0.toString()) - token0AmountCalculated) + (parseFloat(pool.reserve1.toString()) - token1AmountCalculated),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', poolId)
+
+      if (updateError) {
+        console.error('Pool update error:', updateError)
+        throw updateError
+      }
+
+      // Record transaction
+      await supabase
+        .from('transactions')
+        .insert({
+          user_id: user.id,
+          transaction_type: 'swap',
+          from_asset: `${pool.token0_symbol}/${pool.token1_symbol}`,
+          from_amount: lpTokensFloat,
+          status: 'confirmed'
+        })
+
+      console.log('Liquidity removed successfully')
+
+      return new Response(
+        JSON.stringify({ 
+          success: true, 
+          token0Amount: token0AmountCalculated.toString(),
+          token1Amount: token1AmountCalculated.toString()
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    return new Response(
+      JSON.stringify({ error: 'Invalid operation' }),
+      { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  } catch (error) {
+    console.error('Error in dex-liquidity-operations:', error)
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  }
+})

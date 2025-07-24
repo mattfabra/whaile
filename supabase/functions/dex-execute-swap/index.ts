@@ -1,0 +1,151 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { headers: corsHeaders })
+  }
+
+  try {
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+    )
+
+    const authHeader = req.headers.get('Authorization')
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: 'Authorization header required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const { tokenIn, tokenOut, amountIn, minimumAmountOut } = await req.json()
+
+    console.log('Executing swap:', { tokenIn, tokenOut, amountIn, minimumAmountOut })
+
+    // Get user from auth header
+    const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''))
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'User not authenticated' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Get swap quote first
+    const quoteResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/dex-swap-quote`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${Deno.env.get('SUPABASE_ANON_KEY')}`
+      },
+      body: JSON.stringify({ tokenIn, tokenOut, amountIn })
+    })
+
+    const quote = await quoteResponse.json()
+    if (!quoteResponse.ok || quote.error) {
+      return new Response(
+        JSON.stringify({ error: quote.error || 'Unable to get swap quote' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Check slippage
+    if (parseFloat(quote.amountOut) < parseFloat(minimumAmountOut)) {
+      return new Response(
+        JSON.stringify({ error: 'Slippage tolerance exceeded' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Get pool data
+    const { data: pools } = await supabase
+      .rpc('get_pool_by_tokens', { 
+        p_token0: tokenIn, 
+        p_token1: tokenOut 
+      })
+
+    if (!pools || pools.length === 0) {
+      return new Response(
+        JSON.stringify({ error: 'Pool not found' }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const pool = pools[0]
+
+    // Calculate new reserves
+    let newReserve0: number, newReserve1: number
+    
+    if (pool.token0_symbol === tokenIn) {
+      newReserve0 = pool.reserve0 + parseFloat(amountIn)
+      newReserve1 = pool.reserve1 - parseFloat(quote.amountOut)
+    } else {
+      newReserve0 = pool.reserve0 - parseFloat(quote.amountOut)
+      newReserve1 = pool.reserve1 + parseFloat(amountIn)
+    }
+
+    // Update pool reserves
+    const { error: updateError } = await supabase
+      .from('pools')
+      .update({
+        reserve0: newReserve0,
+        reserve1: newReserve1,
+        volume_24h: pool.volume_24h + parseFloat(amountIn),
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', pool.id)
+
+    if (updateError) {
+      console.error('Pool update error:', updateError)
+      throw updateError
+    }
+
+    // Record transaction
+    const { error: transactionError } = await supabase
+      .from('transactions')
+      .insert({
+        user_id: user.id,
+        transaction_type: 'swap',
+        from_asset: tokenIn,
+        to_asset: tokenOut,
+        from_amount: parseFloat(amountIn),
+        to_amount: parseFloat(quote.amountOut),
+        price: parseFloat(quote.amountOut) / parseFloat(amountIn),
+        gas_fee: parseFloat(quote.fee),
+        slippage: quote.slippage,
+        status: 'confirmed',
+        metadata: {
+          pool_id: pool.id,
+          price_impact: quote.priceImpact
+        }
+      })
+
+    if (transactionError) {
+      console.error('Transaction record error:', transactionError)
+      throw transactionError
+    }
+
+    // Mock transaction hash
+    const txHash = '0x' + Math.random().toString(16).substr(2, 64)
+
+    console.log('Swap executed successfully:', { txHash, user: user.id })
+
+    return new Response(
+      JSON.stringify({ success: true, txHash }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  } catch (error) {
+    console.error('Error in dex-execute-swap:', error)
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  }
+})
