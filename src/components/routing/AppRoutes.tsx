@@ -17,11 +17,14 @@ import Web3Dashboard from "../../pages/Web3Dashboard";
 import AdvancedTrading from "../../pages/AdvancedTrading";
 import AIAnalytics from "../../pages/AIAnalytics";
 import SocialTrading from "../../pages/SocialTrading";
+import Auth from "../../pages/Auth";
+import { ProtectedRoute } from "../auth/ProtectedRoute";
 
 export const AppRoutes = () => {
   return (
     <Routes>
       <Route path="/" element={<Index />} />
+      <Route path="/auth" element={<Auth />} />
       
       <Route path="/buy/:symbol" element={<CryptoPurchase />} />
       <Route path="/deposit" element={<DepositPage />} />
@@ -30,7 +33,11 @@ export const AppRoutes = () => {
       <Route path="/rewards" element={<RewardsCenter />} />
       <Route path="/staking" element={<Staking />} />
       <Route path="/lending" element={<LendingPage />} />
-      <Route path="/dex" element={<DEX />} />
+      <Route path="/dex" element={
+        <ProtectedRoute requireWallet={true}>
+          <DEX />
+        </ProtectedRoute>
+      } />
       <Route path="/pro" element={<ProDashboard />} />
       <Route path="/mobile" element={<MobileDashboard />} />
       

@@ -1,13 +1,24 @@
 
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, Globe } from "lucide-react";
+import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
+import { useAuth } from "@/contexts/AuthContext";
+import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 import { useEffect } from "react";
 import { hexToHslConverter } from "@/utils/themeUtils";
 
 export const Header = () => {
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+
+  const handleAuthAction = () => {
+    if (user) {
+      signOut();
+    } else {
+      navigate('/auth');
+    }
+  };
   const location = useLocation();
   
   // Ensure theme is applied whenever Header is rendered or route changes
@@ -42,7 +53,32 @@ export const Header = () => {
               <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto Wallet</p>
             </div>
-            <UserProfile />
+            <div className="flex items-center space-x-2">
+              {user ? (
+                <>
+                  <WalletConnectButton variant="outline" size="sm" />
+                  <UserProfile />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleAuthAction}
+                    className="gap-1"
+                  >
+                    <LogOut className="h-3 w-3" />
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={handleAuthAction}
+                  className="gap-1"
+                >
+                  <LogIn className="h-3 w-3" />
+                  <span className="text-xs">Entrar</span>
+                </Button>
+              )}
+            </div>
           </div>
         </div>
         <div className="flex justify-center items-center gap-2 mt-3 flex-wrap">

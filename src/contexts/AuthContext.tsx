@@ -84,6 +84,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     setIsLoading(true);
     try {
+      // Check if user is already connected with this wallet
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('wallet_address', account)
+        .maybeSingle();
+
+      if (existingProfile && user) {
+        toast.success('Carteira já conectada!');
+        return;
+      }
+
       await createUserProfile(account);
     } catch (error) {
       console.error('Erro no login com carteira:', error);
@@ -153,12 +165,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Auto-sign in when wallet connects
+  // Auto-sign in when wallet connects (but only if no user is logged in)
   useEffect(() => {
-    if (isConnected && account && !user) {
+    if (isConnected && account && !user && !isLoading) {
+      console.log('Auto-signing in with wallet:', account);
       signInWithWallet();
     }
-  }, [isConnected, account, user]);
+  }, [isConnected, account, user, isLoading]);
 
   const value = {
     user,
