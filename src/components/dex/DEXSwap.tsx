@@ -95,28 +95,34 @@ export const DEXSwap: React.FC = () => {
         // Update wallet balances after successful swap
         const amountOut = parseFloat(quote.amountOut);
         
-        // Deduct from asset and add to asset
-        sellAsset(fromToken, amountIn, 1); // Price doesn't matter for internal swap
+        // Deduct from source asset
+        sellAsset(fromToken, amountIn, 1);
         
-        // Find or create the target asset
+        // Add to target asset - find existing asset or create new one
         const targetAsset = assets.find(a => a.symbol.toUpperCase() === toToken.toUpperCase());
+        const tokenInfo = tokens.find(t => t.symbol === toToken);
+        
         if (targetAsset) {
+          // Asset exists, just add to it
           buyAsset(toToken, targetAsset.name, amountOut, 1);
         } else {
-          // Create new asset if it doesn't exist
-          const tokenInfo = tokens.find(t => t.symbol === toToken);
-          buyAsset(toToken, tokenInfo?.name || toToken, amountOut, 1);
+          // Create new asset with proper name
+          const assetName = tokenInfo?.name || toToken;
+          buyAsset(toToken, assetName, amountOut, 1);
         }
 
-        toast.success(`Swap successful! TX: ${result.txHash?.slice(0, 10)}...`);
+        toast.success(`Swap successful! Received ${formatCurrency(amountOut, 6)} ${toToken}`);
         setFromAmount("");
         setQuote(null);
+        
+        // Trigger portfolio refresh
+        window.dispatchEvent(new CustomEvent('refresh-portfolio'));
       } else {
         toast.error(result.error || "Swap failed");
       }
     } catch (error) {
       console.error("Swap error:", error);
-      toast.error("Swap failed");
+      toast.error("Swap failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
