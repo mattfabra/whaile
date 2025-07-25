@@ -8,8 +8,12 @@ import { dexService } from "@/services/contracts/dexService";
 import { SwapQuote, TokenInfo } from "@/types/contracts";
 import { toast } from "sonner";
 import { formatCurrency } from "@/utils/cryptoFormatters";
+import { useWallet } from "@/contexts/WalletContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 export const DEXSwap: React.FC = () => {
+  const { user } = useAuth();
+  const { assets, buyAsset, sellAsset } = useWallet();
   const [tokens] = useState<TokenInfo[]>(dexService.getSupportedTokens());
   const [fromToken, setFromToken] = useState<string>(tokens[0]?.symbol || "");
   const [toToken, setToToken] = useState<string>(tokens[1]?.symbol || "");
@@ -17,6 +21,15 @@ export const DEXSwap: React.FC = () => {
   const [quote, setQuote] = useState<SwapQuote | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [slippage, setSlippage] = useState<number>(0.5);
+
+  // Get real balances from wallet
+  const getTokenBalance = (symbol: string): number => {
+    const asset = assets.find(a => a.symbol.toUpperCase() === symbol.toUpperCase());
+    return asset?.amount || 0;
+  };
+
+  const fromTokenBalance = getTokenBalance(fromToken);
+  const toTokenBalance = getTokenBalance(toToken);
 
   const getTokenBySymbol = (symbol: string) => tokens.find(t => t.symbol === symbol);
 
@@ -52,8 +65,19 @@ export const DEXSwap: React.FC = () => {
   };
 
   const handleSwap = async () => {
+    if (!user) {
+      toast.error("Please connect your wallet first");
+      return;
+    }
+
     if (!quote || !fromToken || !toToken) {
       toast.error("Please get a quote first");
+      return;
+    }
+
+    const amountIn = parseFloat(quote.amountIn);
+    if (amountIn > fromTokenBalance) {
+      toast.error(`Insufficient ${fromToken} balance`);
       return;
     }
 
@@ -68,6 +92,22 @@ export const DEXSwap: React.FC = () => {
       );
 
       if (result.success) {
+        // Update wallet balances after successful swap
+        const amountOut = parseFloat(quote.amountOut);
+        
+        // Deduct from asset and add to asset
+        sellAsset(fromToken, amountIn, 1); // Price doesn't matter for internal swap
+        
+        // Find or create the target asset
+        const targetAsset = assets.find(a => a.symbol.toUpperCase() === toToken.toUpperCase());
+        if (targetAsset) {
+          buyAsset(toToken, targetAsset.name, amountOut, 1);
+        } else {
+          // Create new asset if it doesn't exist
+          const tokenInfo = tokens.find(t => t.symbol === toToken);
+          buyAsset(toToken, tokenInfo?.name || toToken, amountOut, 1);
+        }
+
         toast.success(`Swap successful! TX: ${result.txHash?.slice(0, 10)}...`);
         setFromAmount("");
         setQuote(null);
@@ -116,17 +156,30 @@ export const DEXSwap: React.FC = () => {
                   ))}
               </SelectContent>
             </Select>
-            <Input
-              type="number"
-              placeholder="0.0"
-              value={fromAmount}
-              onChange={(e) => setFromAmount(e.target.value)}
-              className="flex-1"
-            />
+            <div className="flex-1 relative">
+              <Input
+                type="number"
+                placeholder="0.0"
+                value={fromAmount}
+                onChange={(e) => setFromAmount(e.target.value)}
+                className="pr-12"
+              />
+              {fromTokenBalance > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-7 px-2 text-xs"
+                  onClick={() => setFromAmount(fromTokenBalance.toString())}
+                >
+                  MAX
+                </Button>
+              )}
+            </div>
           </div>
           {fromTokenInfo && (
             <p className="text-xs text-muted-foreground">
-              Balance: 100.0 {fromTokenInfo.symbol}
+              Balance: {formatCurrency(fromTokenBalance, 6)} {fromTokenInfo.symbol}
             </p>
           )}
         </div>
@@ -173,7 +226,7 @@ export const DEXSwap: React.FC = () => {
           </div>
           {toTokenInfo && (
             <p className="text-xs text-muted-foreground">
-              Balance: 50.0 {toTokenInfo.symbol}
+              Balance: {formatCurrency(toTokenBalance, 6)} {toTokenInfo.symbol}
             </p>
           )}
         </div>
@@ -205,11 +258,21 @@ export const DEXSwap: React.FC = () => {
         {/* Swap Button */}
         <Button
           onClick={handleSwap}
-          disabled={!quote || isLoading || !fromAmount || parseFloat(fromAmount) <= 0}
+          disabled={
+            !user || 
+            !quote || 
+            isLoading || 
+            !fromAmount || 
+            parseFloat(fromAmount) <= 0 ||
+            parseFloat(quote?.amountIn || "0") > fromTokenBalance
+          }
           className="w-full"
           size="lg"
         >
-          {isLoading ? "Processing..." : "Swap"}
+          {!user ? "Connect Wallet" : 
+           isLoading ? "Processing..." : 
+           parseFloat(quote?.amountIn || "0") > fromTokenBalance ? "Insufficient Balance" :
+           "Swap"}
         </Button>
 
         {/* Warning for high price impact */}
