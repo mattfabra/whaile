@@ -54,6 +54,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           user_id: authData.user.id,
           wallet_address: walletAddress,
           display_name: `User ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`,
+          auth_method: 'wallet',
+          wallet_verified: true,
+          last_wallet_connection: new Date().toISOString(),
           preferences: {
             theme: 'system',
             notifications: true,
