@@ -398,6 +398,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          auth_method: string | null
           avatar_url: string | null
           bio: string | null
           created_at: string | null
@@ -405,12 +406,15 @@ export type Database = {
           email: string | null
           id: string
           is_active: boolean | null
+          last_wallet_connection: string | null
           preferences: Json | null
           updated_at: string | null
           user_id: string
           wallet_address: string | null
+          wallet_verified: boolean | null
         }
         Insert: {
+          auth_method?: string | null
           avatar_url?: string | null
           bio?: string | null
           created_at?: string | null
@@ -418,12 +422,15 @@ export type Database = {
           email?: string | null
           id?: string
           is_active?: boolean | null
+          last_wallet_connection?: string | null
           preferences?: Json | null
           updated_at?: string | null
           user_id: string
           wallet_address?: string | null
+          wallet_verified?: boolean | null
         }
         Update: {
+          auth_method?: string | null
           avatar_url?: string | null
           bio?: string | null
           created_at?: string | null
@@ -431,10 +438,12 @@ export type Database = {
           email?: string | null
           id?: string
           is_active?: boolean | null
+          last_wallet_connection?: string | null
           preferences?: Json | null
           updated_at?: string | null
           user_id?: string
           wallet_address?: string | null
+          wallet_verified?: boolean | null
         }
         Relationships: []
       }
@@ -559,6 +568,14 @@ export type Database = {
       get_user_voting_power: {
         Args: { p_user_id: string }
         Returns: number
+      }
+      verify_wallet_ownership: {
+        Args: {
+          p_wallet_address: string
+          p_signature: string
+          p_message: string
+        }
+        Returns: boolean
       }
     }
     Enums: {
