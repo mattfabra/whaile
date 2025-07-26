@@ -62,88 +62,52 @@ export class SwapService {
     minimumAmountOut: string
   ): Promise<{ success: boolean; txHash?: string; error?: string }> {
     try {
+      // Use the new real swap edge function
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         return { success: false, error: 'User not authenticated' };
       }
 
-      // Get swap quote
-      const quote = await this.getSwapQuote(tokenIn, tokenOut, amountIn);
-      if (!quote) {
-        return { success: false, error: 'Unable to get swap quote' };
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session?.access_token) {
+        return { success: false, error: 'No valid session' };
       }
 
-      // Check slippage
-      if (parseFloat(quote.amountOut) < parseFloat(minimumAmountOut)) {
-        return { success: false, error: 'Slippage tolerance exceeded' };
+      const response = await supabase.functions.invoke('dex-real-swap', {
+        body: {
+          tokenIn,
+          tokenOut,
+          amountIn,
+          minimumAmountOut,
+          walletAddress: user.id, // Using user ID as wallet address for now
+          slippage: 0.5
+        },
+        headers: {
+          Authorization: `Bearer ${session.session.access_token}`,
+        }
+      });
+
+      if (response.error) {
+        console.error('Swap function error:', response.error);
+        return { 
+          success: false, 
+          error: response.error.message || 'Swap execution failed' 
+        };
       }
 
-      // Find and update pool reserves
-      const { data: pools } = await supabase
-        .rpc('get_pool_by_tokens', { 
-          p_token0: tokenIn, 
-          p_token1: tokenOut 
-        });
+      const result = response.data;
+      return { 
+        success: result.success,
+        txHash: result.txHash,
+        error: result.error
+      };
 
-      if (!pools || pools.length === 0) {
-        return { success: false, error: 'Pool not found' };
-      }
-
-      const pool = pools[0];
-
-      // Determine which token is being swapped
-      let newReserve0: number, newReserve1: number;
-      
-      if (pool.token0_symbol === tokenIn) {
-        newReserve0 = pool.reserve0 + parseFloat(amountIn);
-        newReserve1 = pool.reserve1 - parseFloat(quote.amountOut);
-      } else {
-        newReserve0 = pool.reserve0 - parseFloat(quote.amountOut);
-        newReserve1 = pool.reserve1 + parseFloat(amountIn);
-      }
-
-      // Update pool reserves
-      const { error: updateError } = await supabase
-        .from('pools')
-        .update({
-          reserve0: newReserve0,
-          reserve1: newReserve1,
-          volume_24h: pool.volume_24h + parseFloat(amountIn),
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', pool.id);
-
-      if (updateError) throw updateError;
-
-      // Record transaction
-      const { error: transactionError } = await supabase
-        .from('transactions')
-        .insert({
-          user_id: user.id,
-          transaction_type: 'swap',
-          from_asset: tokenIn,
-          to_asset: tokenOut,
-          from_amount: parseFloat(amountIn),
-          to_amount: parseFloat(quote.amountOut),
-          price: parseFloat(quote.amountOut) / parseFloat(amountIn),
-          gas_fee: parseFloat(quote.fee),
-          slippage: quote.slippage,
-          status: 'confirmed',
-          metadata: {
-            pool_id: pool.id,
-            price_impact: quote.priceImpact
-          }
-        });
-
-      if (transactionError) throw transactionError;
-
-      // Mock transaction hash
-      const txHash = '0x' + Math.random().toString(16).substr(2, 64);
-
-      return { success: true, txHash };
     } catch (error) {
-      console.error('Error executing swap:', error);
-      return { success: false, error: 'Swap execution failed' };
+      console.error('Swap execution error:', error);
+      return { 
+        success: false, 
+        error: 'Network error: ' + error.message 
+      };
     }
   }
 

@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { formatCurrency } from "@/utils/cryptoFormatters";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { securityService } from "@/services/dex/securityService";
+import { priceService } from "@/services/dex/priceService";
 
 export const DEXSwap: React.FC = () => {
   const { user } = useAuth();
