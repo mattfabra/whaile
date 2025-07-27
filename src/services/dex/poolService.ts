@@ -13,7 +13,7 @@ export class PoolService {
 
       if (error) throw error;
 
-      return (data || []).map(pool => ({
+      const poolsWithUserData = await Promise.all((data || []).map(async (pool) => ({
         id: pool.id,
         token0: {
           address: pool.token0_address,
@@ -34,9 +34,11 @@ export class PoolService {
         apy: pool.apy || 0,
         tvl: pool.total_value_locked || 0,
         volume24h: pool.volume_24h || 0,
-        myLiquidity: '0', // Will be calculated per user
-        myShare: 0
-      }));
+        myLiquidity: await this.getUserLiquidityInPool(pool.id),
+        myShare: await this.getUserShareInPool(pool.id)
+      })));
+      
+      return poolsWithUserData;
     } catch (error) {
       console.error('Error fetching pools:', error);
       return [];
@@ -75,8 +77,8 @@ export class PoolService {
         apy: pool.apy || 0,
         tvl: pool.total_value_locked || 0,
         volume24h: pool.volume_24h || 0,
-        myLiquidity: '0',
-        myShare: 0
+        myLiquidity: await this.getUserLiquidityInPool(pool.id),
+        myShare: await this.getUserShareInPool(pool.id)
       };
     } catch (error) {
       console.error('Error getting pool by tokens:', error);
@@ -258,6 +260,60 @@ export class PoolService {
     } catch (error) {
       console.error('Error fetching user positions:', error);
       return [];
+    }
+  }
+
+  private async getUserLiquidityInPool(poolId: string): Promise<string> {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return '0';
+
+      const { data, error } = await supabase
+        .from('positions')
+        .select('current_value')
+        .eq('user_id', user.id)
+        .eq('pool_id', poolId)
+        .eq('position_type', 'liquidity')
+        .eq('is_active', true);
+
+      if (error) throw error;
+
+      const totalLiquidity = data.reduce((sum, pos) => sum + (pos.current_value || 0), 0);
+      return totalLiquidity.toString();
+    } catch (error) {
+      console.error('Error getting user liquidity:', error);
+      return '0';
+    }
+  }
+
+  private async getUserShareInPool(poolId: string): Promise<number> {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return 0;
+
+      const { data: userPositions, error: userError } = await supabase
+        .from('positions')
+        .select('amount')
+        .eq('user_id', user.id)
+        .eq('pool_id', poolId)
+        .eq('position_type', 'liquidity')
+        .eq('is_active', true);
+
+      const { data: pool, error: poolError } = await supabase
+        .from('pools')
+        .select('total_value_locked')
+        .eq('id', poolId)
+        .single();
+
+      if (userError || poolError || !pool) return 0;
+
+      const userAmount = userPositions.reduce((sum, pos) => sum + (pos.amount || 0), 0);
+      const totalSupply = pool.total_value_locked || 1;
+      
+      return (userAmount / totalSupply) * 100;
+    } catch (error) {
+      console.error('Error calculating user share:', error);
+      return 0;
     }
   }
 }

@@ -10,6 +10,7 @@ import { formatCurrency } from "@/utils/cryptoFormatters";
 import { AddLiquidityDialog } from "./dialogs/AddLiquidityDialog";
 import { RemoveLiquidityDialog } from "./dialogs/RemoveLiquidityDialog";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 export const LiquidityPools: React.FC = () => {
   const [pools, setPools] = useState<LiquidityPool[]>([]);
@@ -26,9 +27,12 @@ export const LiquidityPools: React.FC = () => {
   const loadData = async () => {
     setLoading(true);
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const userAddress = user?.id || '';
+      
       const [poolsData, positionsData] = await Promise.all([
         dexService.getAllPools(),
-        dexService.getUserLiquidityPositions("0x1234567890123456789012345678901234567890")
+        dexService.getUserLiquidityPositions(userAddress)
       ]);
       setPools(poolsData);
       setUserPositions(positionsData);
@@ -140,7 +144,7 @@ export const LiquidityPools: React.FC = () => {
                       <p className="text-muted-foreground">My Liquidity</p>
                       <p className="font-medium">
                         {parseFloat(pool.myLiquidity || "0") > 0 
-                          ? `$${formatCurrency(parseFloat(pool.myLiquidity) * 3400, 2)}`
+                          ? `$${formatCurrency(parseFloat(pool.myLiquidity), 2)}`
                           : "-"
                         }
                       </p>
