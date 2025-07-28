@@ -70,32 +70,6 @@ const P2PInsurance = () => {
         <div className="space-y-4">
           <P2PInsuranceHeader />
           
-          {/* Compact Stats Bar */}
-          <div className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/20 dark:to-purple-950/20 p-4 rounded-lg border">
-            <div className="flex items-center justify-between flex-wrap gap-4">
-              <div className="flex items-center gap-6 text-sm">
-                <div className="flex items-center gap-1">
-                  <TrendingUp className="h-4 w-4 text-green-600" />
-                  <span className="font-medium">APY: 8.6%</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Users className="h-4 w-4 text-blue-600" />
-                  <span>483 participantes</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Shield className="h-4 w-4 text-purple-600" />
-                  <span>$4.5M protegidos</span>
-                </div>
-              </div>
-              
-              {pendingVotes > 0 && (
-                <Badge variant="destructive" className="animate-pulse">
-                  <Bell className="h-3 w-3 mr-1" />
-                  {pendingVotes} votações pendentes
-                </Badge>
-              )}
-            </div>
-          </div>
 
           {/* User Position Status */}
           {userPoolShare > 0 && (

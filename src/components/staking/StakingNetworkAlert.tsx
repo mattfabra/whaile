@@ -11,24 +11,24 @@ export const StakingNetworkAlert: React.FC = () => {
   const { isConnected, chainId, connect } = useWalletConnection();
   const { isTestNetwork, getCurrentNetworkName } = useBlockchainStaking();
   
-  // Se não estiver conectado, mostrar alerta de modo de demonstração
+  // Se não estiver conectado, mostrar apenas um prompt para conectar
   if (!isConnected) {
     return (
-      <Alert variant="default" className="mb-4 bg-amber-50 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800">
+      <Alert variant="default" className="mb-4 bg-blue-50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-800">
         <div className="flex items-start gap-2">
-          <Info className="h-5 w-5 text-amber-500 mt-0.5" />
+          <Info className="h-5 w-5 text-blue-500 mt-0.5" />
           <div className="flex-1">
-            <AlertTitle className="text-amber-700 dark:text-amber-400">
-              Modo de Demonstração Ativo
+            <AlertTitle className="text-blue-700 dark:text-blue-400">
+              Conectar Carteira
             </AlertTitle>
-            <AlertDescription className="text-amber-600 dark:text-amber-300">
-              Você está usando o recurso de staking em modo de demonstração. Conecte sua carteira para interagir com redes blockchain reais ou de teste.
+            <AlertDescription className="text-blue-600 dark:text-blue-300">
+              Conecte sua carteira para fazer staking e gerenciar suas posições.
             </AlertDescription>
             <Button 
               variant="outline" 
               size="sm" 
               onClick={connect} 
-              className="mt-2 bg-amber-100 border-amber-300 hover:bg-amber-200 dark:bg-amber-900/30 dark:border-amber-700 dark:hover:bg-amber-800/40 text-amber-800 dark:text-amber-300"
+              className="mt-2 bg-blue-100 border-blue-300 hover:bg-blue-200 dark:bg-blue-900/30 dark:border-blue-700 dark:hover:bg-blue-800/40 text-blue-800 dark:text-blue-300"
             >
               Conectar Carteira
             </Button>

@@ -1,5 +1,7 @@
 import { MultiChainWallet } from "@/components/web3/MultiChainWallet";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NFTCollection } from "@/components/web3/NFTCollection";
+import { CrossChainBridge } from "@/components/web3/CrossChainBridge";
+import { Web3Analytics } from "@/components/web3/Web3Analytics";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,45 +67,15 @@ const Web3Dashboard = () => {
         </TabsContent>
 
         <TabsContent value="nfts" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>NFT Collection</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12">
-                <Coins className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">NFT management coming soon</p>
-              </div>
-            </CardContent>
-          </Card>
+          <NFTCollection />
         </TabsContent>
 
         <TabsContent value="bridge" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Cross-Chain Bridge</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12">
-                <ArrowLeftRight className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">Cross-chain bridging coming soon</p>
-              </div>
-            </CardContent>
-          </Card>
+          <CrossChainBridge />
         </TabsContent>
 
         <TabsContent value="analytics" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Web3 Analytics</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12">
-                <Globe className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">Web3 analytics coming soon</p>
-              </div>
-            </CardContent>
-          </Card>
+          <Web3Analytics />
         </TabsContent>
       </Tabs>
     </main>

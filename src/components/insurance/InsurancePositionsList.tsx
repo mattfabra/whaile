@@ -121,11 +121,6 @@ export const InsurancePositionsList = () => {
           <CardTitle className="flex items-center gap-2">
             <Shield className="h-5 w-5" />
             Minhas Posições de Seguro
-            {isDemoMode && (
-              <Badge variant="outline" className="ml-2 text-xs bg-yellow-100 text-yellow-800">
-                Modo Demo
-              </Badge>
-            )}
           </CardTitle>
           <CardDescription>
             Você ainda não possui nenhuma posição de seguro ativa.
@@ -147,12 +142,6 @@ export const InsurancePositionsList = () => {
         <CardTitle className="flex items-center gap-2">
           <Shield className="h-5 w-5" />
           Minhas Posições de Seguro
-          {isDemoMode && (
-            <Badge variant="outline" className="ml-2 text-xs bg-yellow-100 text-yellow-800">
-              <Laptop className="h-3 w-3 mr-1" />
-              Modo Demo
-            </Badge>
-          )}
         </CardTitle>
         <CardDescription>
           Total de {policies.length + contributions.length} 
