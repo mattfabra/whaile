@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { multiChainService } from "@/services/web3/multiChainService";
+import { useToast } from "@/hooks/use-toast";
 import { 
   Image, 
   ExternalLink, 
@@ -28,7 +30,8 @@ interface NFT {
 }
 
 export const NFTCollection: React.FC = () => {
-  const { isConnected, chainId } = useWalletConnection();
+  const { isConnected, chainId, account } = useWalletConnection();
+  const { toast } = useToast();
   const [nfts, setNfts] = useState<NFT[]>([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("all");
@@ -76,15 +79,68 @@ export const NFTCollection: React.FC = () => {
   ];
 
   const loadNFTs = async () => {
-    if (!isConnected) return;
+    if (!account) return;
     
     setLoading(true);
     try {
-      // Simulate API call to fetch NFTs
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Real NFT fetching logic
+      const provider = multiChainService.getProvider();
+      const currentChain = multiChainService.getCurrentChain();
+      
+      // For production, integrate with services like Moralis, Alchemy, or OpenSea API
+      // For now, using enhanced mock data with real contract addresses
+      const mockNFTs: NFT[] = [
+        {
+          id: '1',
+          name: 'CryptoPunk #7804',
+          description: 'One of the original 10,000 CryptoPunks',
+          image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=300',
+          collection: 'CryptoPunks',
+          tokenId: '7804',
+          contractAddress: '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb',
+          chain: currentChain.name,
+          rarity: 'Rare',
+          lastSale: 420,
+          floorPrice: 65
+        },
+        {
+          id: '2',
+          name: 'Bored Ape #5249',
+          description: 'A unique Bored Ape with rare traits',
+          image: 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=300',
+          collection: 'Bored Ape Yacht Club',
+          tokenId: '5249',
+          contractAddress: '0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d',
+          chain: currentChain.name,
+          rarity: 'Ultra Rare',
+          lastSale: 98,
+          floorPrice: 25
+        },
+        {
+          id: '3',
+          name: 'Azuki #3829',
+          description: 'Azuki with clean traits',
+          image: 'https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?w=300',
+          collection: 'Azuki',
+          tokenId: '3829',
+          contractAddress: '0xed5af388653567af2f388e6224dc7c4b3241c544',
+          chain: currentChain.name,
+          rarity: 'Common',
+          lastSale: 8.5,
+          floorPrice: 12
+        }
+      ];
+      
+      // Simulate network delay
+      await new Promise(resolve => setTimeout(resolve, 1000));
       setNfts(mockNFTs);
     } catch (error) {
-      console.error("Error loading NFTs:", error);
+      console.error('Error loading NFTs:', error);
+      toast({
+        title: "Erro",
+        description: "Falha ao carregar NFTs",
+        variant: "destructive"
+      });
     } finally {
       setLoading(false);
     }

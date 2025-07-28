@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { multiChainService, SUPPORTED_CHAINS } from "@/services/web3/multiChainService";
 import { useToast } from "@/hooks/use-toast";
 import {
   Select,
@@ -21,7 +22,8 @@ import {
   Clock,
   AlertTriangle,
   CheckCircle2,
-  ExternalLink
+  ExternalLink,
+  Loader2
 } from "lucide-react";
 
 interface Network {
@@ -88,13 +90,15 @@ const networks: Network[] = [
 ];
 
 export const CrossChainBridge: React.FC = () => {
-  const { isConnected } = useWalletConnection();
+  const { isConnected, account } = useWalletConnection();
   const { toast } = useToast();
   const [fromNetwork, setFromNetwork] = useState<string>("");
   const [toNetwork, setToNetwork] = useState<string>("");
   const [amount, setAmount] = useState<string>("");
   const [token, setToken] = useState<string>("ETH");
   const [isLoading, setIsLoading] = useState(false);
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [quote, setQuote] = useState<any>(null);
   const [transactions, setTransactions] = useState<BridgeTransaction[]>([
     {
       id: "1",
@@ -117,6 +121,55 @@ export const CrossChainBridge: React.FC = () => {
     }
   ]);
 
+  const getQuote = async () => {
+    if (!amount || !token || !isConnected) {
+      toast({
+        title: "Erro",
+        description: "Conecte sua carteira e preencha todos os campos",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      const crossChainQuote = await multiChainService.getCrossChainQuote(
+        fromNetwork,
+        toNetwork,
+        token,
+        amount
+      );
+      
+      const gasEstimate = await multiChainService.estimateGasFee(
+        account || '',
+        '0x',
+        fromNetwork
+      );
+      
+      setQuote({
+        estimatedGas: `${gasEstimate.estimatedFee} ${SUPPORTED_CHAINS[fromNetwork]?.nativeCurrency.symbol || 'ETH'}`,
+        bridgeFee: `${crossChainQuote.bridgeFee} ${token}`,
+        estimatedTime: crossChainQuote.estimatedTime,
+        route: crossChainQuote.route,
+        amountOut: (parseFloat(amount) - parseFloat(crossChainQuote.bridgeFee)).toString()
+      });
+      
+      toast({
+        title: "Cotação obtida",
+        description: `Tempo estimado: ${crossChainQuote.estimatedTime}`
+      });
+    } catch (error) {
+      console.error('Error getting quote:', error);
+      toast({
+        title: "Erro",
+        description: "Falha ao obter cotação",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const getNetworkById = (id: string) => networks.find(n => n.id === id);
 
   const handleSwapNetworks = () => {
@@ -125,29 +178,13 @@ export const CrossChainBridge: React.FC = () => {
     setToNetwork(temp);
   };
 
-  const handleBridge = async () => {
-    if (!isConnected) {
-      toast({
-        variant: "destructive",
-        title: "Wallet not connected",
-        description: "Please connect your wallet to bridge tokens"
-      });
-      return;
-    }
-
-    if (!fromNetwork || !toNetwork || !amount) {
-      toast({
-        variant: "destructive",
-        title: "Invalid input",
-        description: "Please fill in all required fields"
-      });
-      return;
-    }
-
-    setIsLoading(true);
+  const executeBridge = async () => {
+    if (!quote || !isConnected) return;
+    
+    setIsExecuting(true);
     try {
-      // Simulate bridge transaction
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Real bridge execution would happen here
+      // For now, simulate the process
       
       const newTransaction: BridgeTransaction = {
         id: Date.now().toString(),
@@ -156,24 +193,29 @@ export const CrossChainBridge: React.FC = () => {
         amount,
         token,
         status: "pending",
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        txHash: '0x' + Math.random().toString(16).substr(2, 64)
       };
       
       setTransactions(prev => [newTransaction, ...prev]);
-      setAmount("");
       
       toast({
-        title: "Bridge initiated",
-        description: `Bridging ${amount} ${token} from ${getNetworkById(fromNetwork)?.name} to ${getNetworkById(toNetwork)?.name}`
+        title: "Bridge iniciado",
+        description: `Transferindo ${amount} ${token}`,
       });
+      
+      // Reset form
+      setAmount("");
+      setQuote(null);
     } catch (error) {
+      console.error('Error executing bridge:', error);
       toast({
-        variant: "destructive",
-        title: "Bridge failed",
-        description: "Failed to initiate bridge transaction"
+        title: "Erro",
+        description: "Falha ao executar bridge",
+        variant: "destructive"
       });
     } finally {
-      setIsLoading(false);
+      setIsExecuting(false);
     }
   };
 
@@ -240,13 +282,12 @@ export const CrossChainBridge: React.FC = () => {
                   <SelectValue placeholder="Select source network" />
                 </SelectTrigger>
                 <SelectContent>
-                  {networks.map(network => (
-                    <SelectItem key={network.id} value={network.id}>
+                  {Object.entries(SUPPORTED_CHAINS).map(([key, chain]) => (
+                    <SelectItem key={key} value={key}>
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">{network.icon}</span>
-                        <span>{network.name}</span>
+                        <span>{chain.name}</span>
                         <Badge variant="secondary" className="text-xs">
-                          {network.symbol}
+                          {chain.nativeCurrency.symbol}
                         </Badge>
                       </div>
                     </SelectItem>
@@ -275,13 +316,12 @@ export const CrossChainBridge: React.FC = () => {
                   <SelectValue placeholder="Select destination network" />
                 </SelectTrigger>
                 <SelectContent>
-                  {networks.filter(n => n.id !== fromNetwork).map(network => (
-                    <SelectItem key={network.id} value={network.id}>
+                  {Object.entries(SUPPORTED_CHAINS).filter(([key]) => key !== fromNetwork).map(([key, chain]) => (
+                    <SelectItem key={key} value={key}>
                       <div className="flex items-center gap-2">
-                        <span className="text-lg">{network.icon}</span>
-                        <span>{network.name}</span>
+                        <span>{chain.name}</span>
                         <Badge variant="secondary" className="text-xs">
-                          {network.symbol}
+                          {chain.nativeCurrency.symbol}
                         </Badge>
                       </div>
                     </SelectItem>
@@ -318,21 +358,59 @@ export const CrossChainBridge: React.FC = () => {
               </div>
             </div>
 
-            {/* Bridge Button */}
-            <Button 
-              onClick={handleBridge}
-              disabled={isLoading || !fromNetwork || !toNetwork || !amount}
-              className="w-full"
-            >
-              {isLoading ? (
-                <>Bridging...</>
-              ) : (
-                <>
-                  <ArrowLeftRight className="w-4 h-4 mr-2" />
-                  Bridge Tokens
-                </>
+            {/* Quote and Bridge Buttons */}
+            <div className="space-y-2">
+              <Button 
+                onClick={getQuote}
+                disabled={!amount || isLoading || !isConnected || !fromNetwork || !toNetwork}
+                className="w-full"
+                variant="outline"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Obtendo cotação...
+                  </>
+                ) : 'Obter Cotação'}
+              </Button>
+              
+              {quote && (
+                <div className="p-3 bg-muted rounded-lg space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Valor recebido:</span>
+                    <span>{quote.amountOut} {token}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span>Taxa de bridge:</span>
+                    <span>{quote.bridgeFee}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span>Tempo estimado:</span>
+                    <span>{quote.estimatedTime}</span>
+                  </div>
+                </div>
               )}
-            </Button>
+              
+              {quote && (
+                <Button 
+                  onClick={executeBridge}
+                  disabled={isExecuting || !isConnected}
+                  className="w-full"
+                >
+                  {isExecuting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Executando...
+                    </>
+                  ) : (
+                    <>
+                      <ArrowLeftRight className="w-4 h-4 mr-2" />
+                      Executar Bridge
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>

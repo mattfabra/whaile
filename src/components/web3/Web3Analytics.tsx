@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { multiChainService, SUPPORTED_CHAINS } from "@/services/web3/multiChainService";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar } from "recharts";
 import {
   TrendingUp,
@@ -70,19 +71,68 @@ const mockData: PortfolioData = {
 };
 
 export const Web3Analytics: React.FC = () => {
-  const { isConnected } = useWalletConnection();
+  const { isConnected, account } = useWalletConnection();
   const [data, setData] = useState<PortfolioData>(mockData);
   const [loading, setLoading] = useState(false);
   const [timeframe, setTimeframe] = useState("7d");
 
   const loadAnalytics = async () => {
+    if (!isConnected || !account) return;
+    
     setLoading(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      setData(mockData);
+      // Real analytics would aggregate data from multiple chains
+      const chainBalances = await Promise.all(
+        Object.entries(SUPPORTED_CHAINS).map(async ([key, chain]) => {
+          try {
+            const balance = await multiChainService.getBalance(account, key);
+            return {
+              chain: chain.name,
+              balance: parseFloat(balance),
+              value: parseFloat(balance) * 2000, // Mock price
+              symbol: chain.nativeCurrency.symbol
+            };
+          } catch (error) {
+            console.error(`Error fetching balance for ${chain.name}:`, error);
+            return {
+              chain: chain.name,
+              balance: 0,
+              value: 0,
+              symbol: chain.nativeCurrency.symbol
+            };
+          }
+        })
+      );
+
+      const totalValue = chainBalances.reduce((sum, chain) => sum + chain.value, 0);
+      
+      const updatedData = {
+        ...mockData,
+        totalValue,
+        totalValueChange: Math.random() * 10 - 5, // Mock change
+        chains: chainBalances.map((chain, index) => ({
+          name: chain.chain,
+          value: chain.value,
+          percentage: totalValue > 0 ? (chain.value / totalValue) * 100 : 0,
+          color: ['#627EEA', '#8247E5', '#28A0F0', '#F3BA2F'][index % 4]
+        })).filter(chain => chain.value > 0),
+        topTokens: chainBalances
+          .filter(chain => chain.balance > 0)
+          .sort((a, b) => b.value - a.value)
+          .slice(0, 5)
+          .map(chain => ({
+            symbol: chain.symbol,
+            name: chain.chain,
+            value: chain.value,
+            change: Math.random() * 20 - 10,
+            chain: chain.chain
+          }))
+      };
+      
+      setData(updatedData);
     } catch (error) {
-      console.error("Error loading analytics:", error);
+      console.error('Error loading analytics:', error);
+      setData(mockData);
     } finally {
       setLoading(false);
     }
@@ -92,7 +142,7 @@ export const Web3Analytics: React.FC = () => {
     if (isConnected) {
       loadAnalytics();
     }
-  }, [isConnected, timeframe]);
+  }, [isConnected, account, timeframe]);
 
   if (!isConnected) {
     return (
