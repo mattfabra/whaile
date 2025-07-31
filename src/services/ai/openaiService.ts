@@ -1,9 +1,8 @@
-
 import { ChatMessage } from "./types";
 import { WalletContextType } from "@/types/wallet";
 import { processWithAlfredBrain } from "./alfredBrain";
 
-const OPENAI_API_KEY = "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";
+// Removed hardcoded API key for security - now using Supabase Edge Function
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
 
 interface OpenAIMessage {
@@ -52,79 +51,41 @@ Responda sempre em português brasileiro, seja útil e mantenha o foco em cripto
 `;
 
 /**
- * Envia mensagem para a OpenAI API
+ * Envia mensagem para o Alfred AI via Supabase Edge Function
  */
-export async function sendMessageToOpenAI(
-  messages: ChatMessage[],
-  wallet?: WalletContextType
-): Promise<string> {
+export async function sendMessageToOpenAI(messages: ChatMessage[], wallet?: WalletContextType): Promise<string> {
+  console.log("🤖 OpenAI Service: Using secure Supabase Edge Function");
+  
   try {
-    console.log("🤖 OpenAI Service: Processando mensagem");
-
-    // Preparar mensagens para OpenAI
-    const openaiMessages: OpenAIMessage[] = [
-      {
-        role: "system",
-        content: ALFRED_SYSTEM_PROMPT
-      }
-    ];
-
-    // Adicionar contexto da carteira se disponível
-    if (wallet) {
-      const walletContext = formatWalletContext(wallet);
-      console.log("💰 Alfred: Contexto da carteira formatado:", walletContext);
-      openaiMessages.push({
-        role: "system",
-        content: `Contexto da carteira do usuário: ${walletContext}`
-      });
-    }
-
-    // Converter mensagens do chat
-    messages.forEach(msg => {
-      if (msg.role !== 'system') {
-        openaiMessages.push({
-          role: msg.role as "user" | "assistant",
-          content: msg.content
-        });
-      }
-    });
-
-    // Fazer chamada para OpenAI
-    const response = await fetch(OPENAI_API_URL, {
-      method: "POST",
+    // Use Supabase Edge Function instead of direct OpenAI call
+    const response = await fetch('https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/alfred-ai', {
+      method: 'POST',
       headers: {
-        "Authorization": `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json"
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc`
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages: openaiMessages,
-        temperature: 0.7,
-        max_tokens: 1000,
-        presence_penalty: 0.6,
-        frequency_penalty: 0.5
+        messages: messages,
+        walletData: wallet
       })
     });
 
-    if (!response.ok) {
-      throw new Error(`OpenAI API error: ${response.status}`);
-    }
-
     const data = await response.json();
-    const aiResponse = data.choices[0]?.message?.content;
-
-    if (!aiResponse) {
-      throw new Error("Resposta vazia da OpenAI");
-    }
-
-    console.log("✅ OpenAI Response:", aiResponse);
-    return aiResponse;
-
-  } catch (error) {
-    console.error("❌ Erro na OpenAI API:", error);
     
-    // Fallback para o sistema Alfred Brain em caso de erro
-    console.log("🔄 Usando fallback Alfred Brain");
+    if (data.error && !data.message) {
+      throw new Error(data.error);
+    }
+    
+    const responseMessage = data.message || data.fallbackResponse || "Desculpe, não consegui processar sua mensagem.";
+    
+    console.log("✅ Secure AI Response recebida, tamanho:", responseMessage.length);
+    return responseMessage;
+    
+  } catch (error) {
+    console.error("💥 Erro no Alfred AI Service:", error);
+    
+    // Fallback para Alfred Brain local em caso de erro
+    console.log("🔄 Fazendo fallback para Alfred Brain local...");
     return await fallbackToAlfredBrain(messages, wallet);
   }
 }
@@ -215,22 +176,21 @@ async function fallbackToAlfredBrain(
  */
 export async function testOpenAIConnection(): Promise<boolean> {
   try {
-    const response = await fetch(OPENAI_API_URL, {
-      method: "POST",
+    const response = await fetch('https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/alfred-ai', {
+      method: 'POST',
       headers: {
-        "Authorization": `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json"
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc`
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages: [{ role: "user", content: "teste" }],
-        max_tokens: 5
+        messages: [{ role: "user", content: "teste" }]
       })
     });
 
-    return response.ok;
+    const data = await response.json();
+    return response.ok && (data.message || data.fallbackResponse);
   } catch (error) {
-    console.error("Erro ao testar conexão OpenAI:", error);
+    console.error("Erro ao testar conexão Alfred AI:", error);
     return false;
   }
 }
