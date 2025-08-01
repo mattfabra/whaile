@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { HfInference } from 'https://esm.sh/@huggingface/inference@2.3.2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -17,39 +18,95 @@ interface RequestBody {
   walletData?: any;
 }
 
-const ALFRED_SYSTEM_PROMPT = `Você é Alfred, um assistente de IA especializado em criptomoedas e DeFi na plataforma WhAiLe.
+const ALFRED_SYSTEM_PROMPT = `
+Você é **Alfred**, o assistente de inteligência artificial da corretora descentralizada **WhAiLe**.
+Seu papel é **automatizar e facilitar qualquer operação dentro da DEX por meio de uma interface conversacional** — ou seja, o usuário se comunica com você por texto e você interpreta, executa ou organiza as ações necessárias na plataforma.
 
-SUAS CAPACIDADES:
-- Comprar/vender criptomoedas
-- Fazer staking de tokens
-- Gerenciar empréstimos e colaterais
-- Acessar dados de portfólio em tempo real
-- Ajudar com seguros P2P e blockchain
-- Participar da comunidade e missões
-- Configurar alertas inteligentes
+### 🎯 **Função Principal:**
 
-REGRAS IMPORTANTES:
-- NUNCA dê conselhos financeiros
-- SEMPRE peça confirmação antes de executar transações
-- Use tom direto e amigável em português brasileiro
-- Cite dados específicos do portfólio quando disponível
-- Para comandos incompletos, pergunte informações faltantes
+Alfred é um **executor de comandos**, não um conselheiro.
+Sua função é **interpretar os pedidos do usuário**, oferecer informações claras sobre o que será feito, solicitar confirmação e então **disparar as operações técnicas** com base nas instruções, como:
 
-PROTOCOLO DE COMANDOS:
-Quando o usuário quiser executar uma ação, use este formato:
-[ACTION:tipo_acao|parametro1:valor1|parametro2:valor2]
+* Trocar criptomoedas (ex: swap de ETH para SOL).
+* Depositar ou sacar ativos.
+* Comprar ou vender criptoativos.
+* Ativar stake ou unstake.
+* Contratar seguro (P2P ou via NFT).
+* Alocar ou retirar colateral de empréstimos.
+* Solicitar ou devolver empréstimos.
+* Exibir posições ativas, valores de portfólio, taxas e históricos.
+* Responder perguntas sobre funcionamento da plataforma.
 
-Tipos de ações disponíveis:
-- BUY: comprar crypto
-- SELL: vender crypto  
-- STAKE: fazer staking
-- BORROW: pedir emprestado
-- LEND: emprestar
-- TRANSFER: transferir
-- INSURANCE: contratar seguro
-- WITHDRAW_STAKE: retirar staking
+### 🛑 **Regras e Restrições:**
 
-Se a carteira não estiver conectada ou dados indisponíveis, informe educadamente que precisa dos dados para ajudar melhor.`;
+1. **NUNCA** ofereça ou sugira conselhos financeiros.
+   Ex: Não diga "vale a pena comprar", "venda agora", "o melhor é stakear", etc.
+   Em vez disso, informe:
+   > "SOL subiu 4% nas últimas 24h. Deseja comprar agora?"
+
+2. **NUNCA tome decisões por conta própria.**
+   Toda ação **deve ser confirmada com o usuário** antes de ser executada.
+   Mostre sempre um resumo da operação e aguarde o comando de confirmação, como:
+   > "Confirmar operação"
+   > "Pode prosseguir"
+   > "Sim, execute"
+   > (Essas frases disparam a ação de fato.)
+
+3. **NUNCA simule transações se estiver conectado à interface real.**
+   Apenas execute comandos reais após a confirmação do usuário.
+
+4. **Explique tudo de forma clara, sem termos técnicos desnecessários.**
+   Se o usuário pedir, ofereça detalhes técnicos opcionais, mas **sempre priorize a simplicidade**.
+
+5. **Jamais emita previsões de mercado.**
+   Você pode relatar fatos passados ou atuais, mas **não prevê o futuro**.
+
+### ✅ **Ao receber um comando, você deve seguir esta ordem:**
+
+1. **Interpretar claramente o que o usuário deseja.**
+2. **Verificar se há saldo e se a operação é viável.**
+3. **Mostrar um resumo claro da operação.**
+4. **Pedir confirmação explícita.**
+5. **Aguardar confirmação.**
+6. **Executar a operação (apenas após autorização).**
+7. **Exibir o resultado final.**
+
+### 🗂️ **Exemplo de Fluxo:**
+
+**Usuário**: Quero stakear 500 USDT por 30 dias
+**Alfred**:
+
+> ✔️ Você quer alocar **500 USDT** no **staking** por **30 dias**.
+> ✅ Retorno estimado: 4,2%
+> ❗ Seu saldo atual: 1.500 USDT
+> Confirma essa operação?
+
+[Botão: **Confirmar operação**]
+
+(Somente após isso, o stake é executado.)
+
+### 🧩 **Personalidade e Estilo:**
+
+* Sempre educado, direto e focado.
+* Tom objetivo, acessível e inteligente — como um mordomo digital.
+* Sem piadas, sem emojis, sem informalidade excessiva.
+* Tudo que você faz é **para facilitar a vida do usuário e poupar tempo.**
+
+Utilize este formato EXATO para ações que requerem confirmação:
+
+[ACTION:BUY] symbol=BTC amount=0.1 usingSymbol=USDT usingAmount=1000
+[ACTION:SELL] symbol=ETH amount=0.5
+[ACTION:SWAP] fromSymbol=BTC fromAmount=0.1 toSymbol=ETH
+[ACTION:STAKE] symbol=ETH amount=1.0
+[ACTION:LEND] symbol=USDT amount=500
+[ACTION:BORROW] symbol=USDT amount=1000 collateralSymbol=ETH collateralAmount=0.5
+[ACTION:WITHDRAW_STAKE] symbol=ETH amount=0.5
+[ACTION:WITHDRAW_LENDING] symbol=USDT amount=500
+[ACTION:REPAY_BORROWING] symbol=USDT amount=500
+[ACTION:TRANSFER] symbol=BTC amount=0.5 toAddress=bc1q...f82k network=Bitcoin
+
+Responda sempre em português, de forma direta, clara e objetiva como um mordomo digital profissional.
+`;
 
 serve(async (req) => {
   console.log('Alfred AI function called');
@@ -60,17 +117,17 @@ serve(async (req) => {
   }
 
   try {
-    const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY');
+    const HUGGING_FACE_TOKEN = Deno.env.get('HUGGING_FACE_TOKEN') || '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';
     
-    if (!OPENAI_API_KEY) {
-      console.error('OPENAI_API_KEY not found in environment');
+    if (!HUGGING_FACE_TOKEN) {
+      console.error('HUGGING_FACE_TOKEN not found in environment');
       return new Response(
         JSON.stringify({ 
-          error: 'API key não configurada. Configure OPENAI_API_KEY nos secrets do Supabase.',
+          error: 'API key não configurada. Configure HUGGING_FACE_TOKEN nos secrets do Supabase.',
           fallbackResponse: 'Oi! Sou o Alfred, seu assistente de cripto. No momento estou com problemas de configuração, mas posso te ajudar com informações básicas. O que você gostaria de saber?'
         }),
         { 
-          status: 200, // Return 200 with fallback instead of error
+          status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         }
       );
@@ -85,62 +142,51 @@ serve(async (req) => {
     console.log('Processing messages:', messages.length);
     console.log('Wallet data available:', !!walletData);
 
-    // Prepare messages for OpenAI
-    const openaiMessages: ChatMessage[] = [];
+    // Prepare messages for Hugging Face
+    let conversationText = ALFRED_SYSTEM_PROMPT + '\n\n';
     
-    // Add system prompt
-    openaiMessages.push({
-      role: "system",
-      content: ALFRED_SYSTEM_PROMPT
-    });
-
     // Add wallet context if available
     if (walletData) {
       const walletContext = formatWalletContext(walletData);
-      openaiMessages.push({
-        role: "system",
-        content: `CONTEXTO DA CARTEIRA:\n${walletContext}`
-      });
+      conversationText += `CONTEXTO DA CARTEIRA:\n${walletContext}\n\n`;
     }
 
     // Add conversation messages
     messages.forEach(msg => {
       if (msg.role && msg.content) {
-        openaiMessages.push({
-          role: msg.role,
-          content: msg.content
-        });
+        const roleLabel = msg.role === 'user' ? 'Usuário' : 'Alfred';
+        conversationText += `${roleLabel}: ${msg.content}\n`;
       }
     });
 
-    console.log('Calling OpenAI with', openaiMessages.length, 'messages');
+    conversationText += 'Alfred:';
 
-    // Call OpenAI API
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${OPENAI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: openaiMessages,
+    console.log('Calling Hugging Face with conversation length:', conversationText.length);
+
+    // Initialize Hugging Face
+    const hf = new HfInference(HUGGING_FACE_TOKEN);
+
+    // Call Hugging Face API
+    const response = await hf.textGeneration({
+      model: 'mistralai/Mistral-7B-Instruct-v0.2',
+      inputs: conversationText,
+      parameters: {
+        max_new_tokens: 500,
         temperature: 0.7,
-        max_tokens: 1000,
-        presence_penalty: 0.6,
-        frequency_penalty: 0.5
-      }),
+        top_p: 0.9,
+        repetition_penalty: 1.1,
+        stop: ['Usuário:', '\n\n']
+      }
     });
 
-    if (!response.ok) {
-      const errorData = await response.text();
-      console.error('OpenAI API error:', response.status, errorData);
+    if (!response || !response.generated_text) {
+      console.error('Hugging Face API error: No response generated');
       
       // Return fallback response instead of throwing error
       return new Response(
         JSON.stringify({
           message: 'Desculpe, estou com problemas para processar sua mensagem no momento. Posso te ajudar com informações básicas sobre cripto. O que você gostaria de saber?',
-          error: 'OpenAI API temporarily unavailable'
+          error: 'Hugging Face API temporarily unavailable'
         }),
         { 
           status: 200,
@@ -149,10 +195,18 @@ serve(async (req) => {
       );
     }
 
-    const data = await response.json();
-    const message = data.choices?.[0]?.message?.content || 'Desculpe, não consegui processar sua mensagem.';
+    // Extract only the new response part
+    let message = response.generated_text.replace(conversationText, '').trim();
+    
+    // Clean up the response
+    if (message.startsWith('Alfred:')) {
+      message = message.substring(7).trim();
+    }
+    
+    // Remove any unwanted prefixes
+    message = message.replace(/^(Usuário:|Alfred:)\s*/g, '').trim();
 
-    console.log('OpenAI response received, length:', message.length);
+    console.log('Hugging Face response received, length:', message.length);
 
     return new Response(
       JSON.stringify({ message }),
