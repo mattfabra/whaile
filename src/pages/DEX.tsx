@@ -25,7 +25,7 @@ export default function DEX() {
 
         {/* Main DEX Interface */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 gap-1 md:grid-cols-4 lg:w-auto">
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 lg:w-auto">
             <TabsTrigger value="swap" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
               <TrendingUp className="h-3 w-3 md:h-4 md:w-4" />
               <span className="truncate">Swap</span>

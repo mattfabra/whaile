@@ -144,7 +144,7 @@ export const GovernancePanel: React.FC = () => {
 
       {/* Proposals */}
       <Tabs defaultValue="active" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 gap-1 md:grid-cols-4">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
           <TabsTrigger value="active" className="text-xs md:text-sm">
             <span className="truncate">Active</span>
           </TabsTrigger>
