@@ -144,11 +144,19 @@ export const GovernancePanel: React.FC = () => {
 
       {/* Proposals */}
       <Tabs defaultValue="active" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="active">Active</TabsTrigger>
-          <TabsTrigger value="succeeded">Succeeded</TabsTrigger>
-          <TabsTrigger value="defeated">Defeated</TabsTrigger>
-          <TabsTrigger value="executed">Executed</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 gap-1 md:grid-cols-4">
+          <TabsTrigger value="active" className="text-xs md:text-sm">
+            <span className="truncate">Active</span>
+          </TabsTrigger>
+          <TabsTrigger value="succeeded" className="text-xs md:text-sm">
+            <span className="truncate">Succeeded</span>
+          </TabsTrigger>
+          <TabsTrigger value="defeated" className="text-xs md:text-sm">
+            <span className="truncate">Defeated</span>
+          </TabsTrigger>
+          <TabsTrigger value="executed" className="text-xs md:text-sm">
+            <span className="truncate">Executed</span>
+          </TabsTrigger>
         </TabsList>
 
         {["active", "succeeded", "defeated", "executed"].map((status) => (

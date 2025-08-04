@@ -87,9 +87,13 @@ export const LiquidityPools: React.FC = () => {
   return (
     <div className="space-y-6">
       <Tabs defaultValue="all-pools" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="all-pools">All Pools</TabsTrigger>
-          <TabsTrigger value="my-positions">My Positions</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 gap-1">
+          <TabsTrigger value="all-pools" className="text-xs md:text-sm">
+            <span className="truncate">All Pools</span>
+          </TabsTrigger>
+          <TabsTrigger value="my-positions" className="text-xs md:text-sm">
+            <span className="truncate">My Positions</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="all-pools" className="space-y-4">

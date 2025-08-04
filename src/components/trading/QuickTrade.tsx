@@ -146,9 +146,13 @@ export const QuickTrade = () => {
           onValueChange={(value) => setActiveTab(value as "buy-sell" | "swap")}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-2 mb-4">
-            <TabsTrigger value="buy-sell">Comprar / Vender</TabsTrigger>
-            <TabsTrigger value="swap">Swap</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-2 gap-1 mb-4">
+            <TabsTrigger value="buy-sell" className="text-xs md:text-sm">
+              <span className="truncate">Comprar / Vender</span>
+            </TabsTrigger>
+            <TabsTrigger value="swap" className="text-xs md:text-sm">
+              <span className="truncate">Swap</span>
+            </TabsTrigger>
           </TabsList>
           
           <TabsContent value="buy-sell" className="space-y-4">

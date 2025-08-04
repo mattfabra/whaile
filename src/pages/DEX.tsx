@@ -25,22 +25,22 @@ export default function DEX() {
 
         {/* Main DEX Interface */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:grid-cols-4">
-            <TabsTrigger value="swap" className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Swap
+          <TabsList className="grid w-full grid-cols-2 gap-1 md:grid-cols-4 lg:w-auto">
+            <TabsTrigger value="swap" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
+              <TrendingUp className="h-3 w-3 md:h-4 md:w-4" />
+              <span className="truncate">Swap</span>
             </TabsTrigger>
-            <TabsTrigger value="liquidity" className="flex items-center gap-2">
-              <Droplets className="h-4 w-4" />
-              Liquidity
+            <TabsTrigger value="liquidity" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
+              <Droplets className="h-3 w-3 md:h-4 md:w-4" />
+              <span className="truncate">Liquidity</span>
             </TabsTrigger>
-            <TabsTrigger value="governance" className="flex items-center gap-2">
-              <Vote className="h-4 w-4" />
-              Governance
+            <TabsTrigger value="governance" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
+              <Vote className="h-3 w-3 md:h-4 md:w-4" />
+              <span className="truncate">Governance</span>
             </TabsTrigger>
-            <TabsTrigger value="analytics" className="flex items-center gap-2">
-              <BarChart3 className="h-4 w-4" />
-              Analytics
+            <TabsTrigger value="analytics" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
+              <BarChart3 className="h-3 w-3 md:h-4 md:w-4" />
+              <span className="truncate">Analytics</span>
             </TabsTrigger>
           </TabsList>
 
