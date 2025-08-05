@@ -70,7 +70,7 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
             asset={asset}
             currentPrice={currentPrice}
             change={change}
-            currentValue={currentValue}
+            currentValue={availableValue}
             availableBalance={availableBalance}
             lockedAmount={lockedAmount}
           />

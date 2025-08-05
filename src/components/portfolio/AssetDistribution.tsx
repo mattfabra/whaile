@@ -6,6 +6,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useState, useEffect } from "react";
 import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 import { AssetDistributionTooltip } from "./AssetDistributionTooltip";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 
 // Define colors for different cryptocurrencies with gradients
 const CRYPTO_COLORS: Record<string, string> = {
@@ -46,15 +47,24 @@ export const AssetDistribution = () => {
       return;
     }
 
-    // Calculate total portfolio value
-    const { currentValue } = calculatePortfolioValue(assets, prices);
-    setTotalValue(currentValue);
+    // Calculate total available portfolio value
+    let totalAvailableValue = 0;
+    assets.forEach(asset => {
+      const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
+      const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
+      const availableAmount = Math.max(0, asset.amount - lockedAmount);
+      const value = priceData ? availableAmount * priceData.price : 0;
+      totalAvailableValue += value;
+    });
+    setTotalValue(totalAvailableValue);
 
-    // Calculate percentage for each asset
+    // Calculate percentage for each asset using available balance
     const distribution = assets.map(asset => {
       const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-      const value = priceData ? asset.amount * priceData.price : asset.value;
-      const percentage = (value / currentValue) * 100;
+      const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
+      const availableAmount = Math.max(0, asset.amount - lockedAmount);
+      const value = priceData ? availableAmount * priceData.price : 0;
+      const percentage = totalAvailableValue > 0 ? (value / totalAvailableValue) * 100 : 0;
 
       return {
         name: asset.symbol,
