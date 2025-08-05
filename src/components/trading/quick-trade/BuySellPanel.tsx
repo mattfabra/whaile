@@ -7,6 +7,7 @@ import { TradeFormProps, TradeType } from "../types";
 import { parseFormattedNumber, formatCurrency } from "../utils/formatters";
 import { BuySellInputs } from "./BuySellInputs";
 import { BuySellActionSection } from "./BuySellActionSection";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import debounce from 'lodash/debounce';
 
 export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
@@ -32,8 +33,8 @@ export const BuySellPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
     [assets, selectedCrypto]
   );
 
-  const usdtBalance = usdtAsset?.amount || 0;
-  const selectedCryptoBalance = selectedAsset?.amount || 0;
+  const usdtBalance = usdtAsset ? collateralManagementService.getAvailableBalance("USDT", usdtAsset.amount) : 0;
+  const selectedCryptoBalance = selectedAsset ? collateralManagementService.getAvailableBalance(selectedAsset.symbol, selectedAsset.amount) : 0;
 
   const selectedPrice = useMemo(() => 
     selectedCrypto ? prices.find(p => p.symbol.toUpperCase() === selectedCrypto.toUpperCase()) : undefined,

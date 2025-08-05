@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { TradeDetails, TradeResult } from "../types";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 
 export const useTradeActions = () => {
@@ -29,13 +30,25 @@ export const useTradeActions = () => {
       
       console.log(`Executing ${type} trade:`, tradeDetails);
       
-      // Validate if the user has enough balance
+      // Validate if the user has enough available balance (excluding locked collateral)
       const fromAsset = assets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
       
-      if (!fromAsset || fromAsset.amount < fromAmount) {
+      if (!fromAsset) {
         return {
           success: false,
-          message: `Saldo insuficiente de ${fromCrypto}`,
+          message: `Ativo ${fromCrypto} não encontrado na carteira`,
+        };
+      }
+      
+      const availableBalance = collateralManagementService.getAvailableBalance(fromAsset.symbol, fromAsset.amount);
+      const lockedAmount = collateralManagementService.getLockedAmount(fromAsset.symbol);
+      
+      if (availableBalance < fromAmount) {
+        return {
+          success: false,
+          message: lockedAmount > 0 
+            ? `Saldo insuficiente de ${fromCrypto}. Disponível: ${availableBalance.toFixed(6)}, Bloqueado como colateral: ${lockedAmount.toFixed(6)}`
+            : `Saldo insuficiente de ${fromCrypto}. Disponível: ${availableBalance.toFixed(6)}`,
         };
       }
       

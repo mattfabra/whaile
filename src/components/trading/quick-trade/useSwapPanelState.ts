@@ -4,6 +4,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { formatCurrency, parseFormattedNumber } from "../utils/formatters";
 import { TradeFormProps } from "../types";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import debounce from 'lodash/debounce';
 
 export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
@@ -24,7 +25,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
     [assets, fromCrypto]
   );
   
-  const fromCryptoBalance = fromAsset?.amount || 0;
+  const fromCryptoBalance = fromAsset ? collateralManagementService.getAvailableBalance(fromAsset.symbol, fromAsset.amount) : 0;
 
   const fromPrice = useMemo(() => 
     fromCrypto ? prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase()) : undefined,
@@ -94,10 +95,11 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
 
   const handleMaxClick = useCallback(() => {
     if (fromCrypto && fromCryptoBalance > 0) {
-      setAmount(formatCurrency(fromCryptoBalance, 8));
-      setParsedAmount(fromCryptoBalance);
+      const maxAvailableBalance = fromAsset ? collateralManagementService.getAvailableBalance(fromAsset.symbol, fromAsset.amount) : 0;
+      setAmount(formatCurrency(maxAvailableBalance, 8));
+      setParsedAmount(maxAvailableBalance);
     }
-  }, [fromCryptoBalance, fromCrypto]);
+  }, [fromCryptoBalance, fromCrypto, fromAsset]);
 
   const handleConfirm = useCallback(() => {
     if (

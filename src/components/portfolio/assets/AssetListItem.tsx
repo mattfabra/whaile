@@ -6,7 +6,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useInsurancePortfolio } from "@/hooks/useInsurancePortfolio";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { CryptoBalanceDisplay } from "@/components/common/CryptoBalanceDisplay";
-import { Shield } from "lucide-react";
+import { Shield, Lock } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface AssetListItemProps {
@@ -14,13 +14,17 @@ interface AssetListItemProps {
   currentPrice: number;
   change: number;
   currentValue: number;
+  availableBalance: number;
+  lockedAmount: number;
 }
 
 export const AssetListItem = ({ 
   asset, 
   currentPrice,
   change,
-  currentValue 
+  currentValue,
+  availableBalance,
+  lockedAmount
 }: AssetListItemProps) => {
   const { prices } = useCryptoPrices();
   const { insuredAssets, hasActiveInsurance } = useInsurancePortfolio();
@@ -63,20 +67,30 @@ export const AssetListItem = ({
               </TooltipProvider>
             )}
           </div>
-          <span className="text-sm text-muted-foreground">
+          <div className="text-muted-foreground text-sm">
+            <span className="text-foreground">Disponível: </span>
             <CryptoBalanceDisplay 
-              value={asset.amount} 
+              value={availableBalance} 
               symbol={asset.symbol}
-              maxDecimals={8}
-              className="text-sm text-muted-foreground"
+              maxDecimals={6}
             />
-          </span>
+          </div>
         </div>
       </div>
       <div className="text-right">
         <div className="font-medium">
           {formatBrazilianCurrency(currentValue)}
         </div>
+        {lockedAmount > 0 && (
+          <div className="text-xs text-orange-400 flex items-center justify-end gap-1">
+            <Lock className="h-3 w-3" />
+            <CryptoBalanceDisplay 
+              value={lockedAmount} 
+              symbol={asset.symbol}
+              maxDecimals={4}
+            /> bloqueado
+          </div>
+        )}
         <div className="text-sm flex items-center justify-end gap-1">
           <span className={change >= 0 ? "text-green-500" : "text-red-500"}>
             {change > 0 ? "+" : ""}{change.toFixed(2)}%

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Asset } from "@/types/wallet";
 import { AssetListItem } from "./AssetListItem";
 import { CryptoPrice } from "@/services/crypto/types";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 
 interface AssetListProps {
   assets: Asset[];
@@ -53,10 +54,15 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
         const change = priceData ? priceData.change24h || 0 : 0;
         const currentPrice = priceData ? priceData.price : 0;
         
+        // Calculate available balance (excluding locked collateral)
+        const availableBalance = collateralManagementService.getAvailableBalance(asset.symbol, asset.amount);
+        const lockedAmount = collateralManagementService.getLockedAmount(asset.symbol);
+        
         // FIXED: Use consistent calculation for ALL assets including USDT
         const currentValue = asset.amount * currentPrice;
+        const availableValue = availableBalance * currentPrice;
         
-        console.log(`💰 AssetList item calculation - ${asset.symbol}: ${asset.amount} × $${currentPrice} = $${currentValue}`);
+        console.log(`💰 AssetList item calculation - ${asset.symbol}: Total: ${asset.amount}, Available: ${availableBalance}, Locked: ${lockedAmount}, Value: $${currentValue}`);
 
         return (
           <AssetListItem
@@ -65,6 +71,8 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
             currentPrice={currentPrice}
             change={change}
             currentValue={currentValue}
+            availableBalance={availableBalance}
+            lockedAmount={lockedAmount}
           />
         );
       })}
