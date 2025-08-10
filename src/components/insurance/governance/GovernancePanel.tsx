@@ -95,14 +95,15 @@ export const GovernancePanel = () => {
   return (
     <Card className="w-full">
       <CardHeader>
-        <div className="flex justify-between items-center">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
             <Vote className="h-5 w-5" />
             Governança do Protocolo
           </CardTitle>
           <Button 
+            size="sm"
             onClick={() => setShowCreateProposal(true)}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 w-full sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             Nova Proposta
@@ -111,7 +112,7 @@ export const GovernancePanel = () => {
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="proposals">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="w-full flex flex-wrap gap-2">
             <TabsTrigger value="proposals">Propostas</TabsTrigger>
             <TabsTrigger value="voting-power">Poder de Voto</TabsTrigger>
             <TabsTrigger value="history">Histórico</TabsTrigger>
@@ -134,7 +135,7 @@ export const GovernancePanel = () => {
                       </Badge>
                     </div>
                     
-                    <p className="text-sm text-muted-foreground mb-3">
+                    <p className="hidden sm:block text-sm text-muted-foreground mb-3">
                       {proposal.description}
                     </p>
                     
@@ -154,7 +155,7 @@ export const GovernancePanel = () => {
                       </div>
                     </div>
                     
-                    <div className="flex justify-between items-center">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Clock className="h-4 w-4" />
                         {proposal.status === 'active' ? (
@@ -164,11 +165,11 @@ export const GovernancePanel = () => {
                         )}
                       </div>
                       {proposal.status === 'active' && (
-                        <div className="flex gap-2">
-                          <Button size="sm" variant="outline">
+                        <div className="flex gap-2 w-full sm:w-auto">
+                          <Button size="sm" variant="outline" className="w-full sm:w-auto">
                             Votar Contra
                           </Button>
-                          <Button size="sm">
+                          <Button size="sm" className="w-full sm:w-auto">
                             Votar A Favor
                           </Button>
                         </div>

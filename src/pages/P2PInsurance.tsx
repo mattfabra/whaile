@@ -63,7 +63,7 @@ const P2PInsurance = () => {
   const pendingVotes = 2;
 
   return (
-    <div className="min-h-screen bg-background overflow-x-hidden">
+    <div className="min-h-screen bg-background">
       <Header />
       <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-6xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
         {/* Clean Header */}
@@ -89,7 +89,7 @@ const P2PInsurance = () => {
         
         {/* Main Tabs - All visible for everyone */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 mb-2 sm:mb-4 h-auto gap-2">
+          <TabsList className="w-full mb-2 sm:mb-4 gap-2">
             <TabsTrigger value="participate" className="text-xs sm:text-sm py-2 sm:py-3">
               <Users className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
               <span>Participar</span>
