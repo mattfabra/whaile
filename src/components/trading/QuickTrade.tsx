@@ -1,8 +1,6 @@
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BuySellPanel } from "./quick-trade/BuySellPanel";
 import { SwapPanel } from "./quick-trade/SwapPanel";
 import { TradingConfirmationDialog } from "./quick-trade/TradingConfirmationDialog";
 import { TradeDetails } from "./types";
@@ -12,16 +10,16 @@ import { toast } from "sonner";
 
 export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"buy-sell" | "swap">("buy-sell");
+  
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
   const [refreshKey, setRefreshKey] = useState(0); // Add this to force refresh of child components
-  const { prices, refreshPrices } = useCryptoPrices();
+  const { refreshPrices } = useCryptoPrices();
   const { assets, setAssets } = useWallet();
   
   // Refresh prices on initial load and tab change
   useEffect(() => {
     refreshPrices();
-  }, [refreshPrices, activeTab]);
+  }, [refreshPrices]);
   
   // Function to open confirmation dialog with trade details
   const handleConfirmTrade = (details: TradeDetails) => {
@@ -140,29 +138,9 @@ export const QuickTrade = () => {
         <CardTitle className="text-xl font-bold">Quick Trade</CardTitle>
       </CardHeader>
       <CardContent>
-        <Tabs
-          defaultValue="buy-sell"
-          value={activeTab}
-          onValueChange={(value) => setActiveTab(value as "buy-sell" | "swap")}
-          className="w-full"
-        >
-          <TabsList className="grid w-full grid-cols-2 mb-4">
-            <TabsTrigger value="buy-sell" className="text-xs md:text-sm">
-              <span className="truncate">Comprar / Vender</span>
-            </TabsTrigger>
-            <TabsTrigger value="swap" className="text-xs md:text-sm">
-              <span className="truncate">Swap</span>
-            </TabsTrigger>
-          </TabsList>
-          
-          <TabsContent value="buy-sell" className="space-y-4">
-            <BuySellPanel key={`buy-sell-${refreshKey}`} onConfirm={handleConfirmTrade} />
-          </TabsContent>
-          
-          <TabsContent value="swap" className="space-y-4">
-            <SwapPanel key={`swap-${refreshKey}`} onConfirm={handleConfirmTrade} />
-          </TabsContent>
-        </Tabs>
+        <div className="w-full">
+          <SwapPanel key={`swap-${refreshKey}`} onConfirm={handleConfirmTrade} />
+        </div>
       </CardContent>
 
       {tradeDetails && (

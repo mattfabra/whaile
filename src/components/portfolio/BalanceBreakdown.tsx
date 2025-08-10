@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Info, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
@@ -143,33 +143,9 @@ export const BalanceBreakdown: React.FC = () => {
     <>
       <Card className="bg-card shadow-sm border-0 mt-4">
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-medium">Breakdown do Portfolio</CardTitle>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger>
-                  <Info className="h-4 w-4 text-muted-foreground/60" />
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Visualize como seu dinheiro está distribuído</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
+          <CardTitle className="text-lg font-medium">Breakdown do Portfolio</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Simplified Progress Section */}
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-muted-foreground">Distribuição</span>
-              <span className="text-sm font-medium">${formatValue(totalPortfolioValue)}</span>
-            </div>
-            <Progress value={availablePercentage} className="h-2" />
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>💰 {formatValue(availablePercentage)}%</span>
-              <span>🔒 {formatValue(blockedPercentage)}%</span>
-            </div>
-          </div>
 
           {/* Clean Transparent Card Grid */}
           <div className="grid grid-cols-1 gap-4 mt-6">
