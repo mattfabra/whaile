@@ -63,7 +63,7 @@ export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorPr
         ) : (
           <>
             <Zap className="mr-2 h-4 w-4" />
-            Purchase Insurance & Mint Policy NFT
+            Comprar Seguro
           </>
         )}
       </Button>

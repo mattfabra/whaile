@@ -53,7 +53,7 @@ const BlockchainInsurance = () => {
           )}
         </div>
         
-        <p className="text-muted-foreground text-sm sm:text-base">
+        <p className="hidden sm:block text-muted-foreground text-sm sm:text-base">
           Proteja seus ativos contra eventos específicos via smart contracts com verificação automatizada por oracles.
         </p>
         
@@ -65,7 +65,7 @@ const BlockchainInsurance = () => {
                   <Shield className="h-5 w-5" />
                   Nova Apólice
                 </CardTitle>
-                <CardDescription className="text-sm">
+                <CardDescription className="text-sm hidden sm:block">
                   Configure sua apólice de seguro baseada em blockchain
                 </CardDescription>
               </CardHeader>

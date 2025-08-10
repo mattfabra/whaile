@@ -79,7 +79,7 @@ const P2PInsurance = () => {
                   <Shield className="h-3 w-3 mr-1" />
                   Participação ativa: {userPoolShare.toFixed(2)}%
                 </Badge>
-                <span className="text-sm text-green-700 dark:text-green-400">
+                <span className="hidden sm:inline text-sm text-green-700 dark:text-green-400">
                   Protegido e gerando rendimentos
                 </span>
               </div>
@@ -89,7 +89,7 @@ const P2PInsurance = () => {
         
         {/* Main Tabs - All visible for everyone */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 mb-4 h-auto">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 mb-2 sm:mb-4 h-auto gap-2">
             <TabsTrigger value="participate" className="text-xs sm:text-sm py-2 sm:py-3">
               <Users className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
               <span>Participar</span>
@@ -124,7 +124,7 @@ const P2PInsurance = () => {
                       <Users className="h-5 w-5" />
                       <span>Contribuir para Pool</span>
                     </CardTitle>
-                    <CardDescription className="text-sm">
+                    <CardDescription className="text-sm hidden sm:block">
                       Escolha um pool e contribua para ganhar rendimentos e proteção
                     </CardDescription>
                   </CardHeader>
@@ -195,7 +195,7 @@ const P2PInsurance = () => {
                     <FileText className="h-5 w-5" />
                     Meus Sinistros
                   </CardTitle>
-                  <CardDescription>
+                  <CardDescription className="hidden sm:block">
                     Solicite compensação por perdas cobertas
                   </CardDescription>
                 </CardHeader>
