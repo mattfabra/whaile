@@ -552,6 +552,24 @@ export type Database = {
           fee_rate: number
         }[]
       }
+      get_public_profile_by_wallet: {
+        Args: { p_wallet_address: string }
+        Returns: {
+          user_id: string
+          wallet_address: string
+          display_name: string
+          avatar_url: string
+        }[]
+      }
+      get_public_profiles_by_users: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          user_id: string
+          wallet_address: string
+          display_name: string
+          avatar_url: string
+        }[]
+      }
       get_recent_transactions: {
         Args: { p_user_id: string; p_limit?: number }
         Returns: {

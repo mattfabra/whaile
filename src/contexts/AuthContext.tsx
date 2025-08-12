@@ -32,9 +32,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       // Check if profile already exists
       const { data: existingProfile } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('wallet_address', walletAddress)
+        .rpc('get_public_profile_by_wallet', { p_wallet_address: walletAddress })
         .maybeSingle();
 
       if (existingProfile) {
@@ -89,9 +87,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       // Check if user is already connected with this wallet
       const { data: existingProfile } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('wallet_address', account)
+        .rpc('get_public_profile_by_wallet', { p_wallet_address: account })
         .maybeSingle();
 
       if (existingProfile && user) {

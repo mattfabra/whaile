@@ -7,30 +7,42 @@ class GovernanceService {
     try {
       const { data, error } = await supabase
         .from('governance_proposals')
-        .select(`
-          *,
-          profiles:proposer_id(display_name, wallet_address)
-        `)
+        .select('*')
         .order('created_at', { ascending: false });
+
+      // Fetch minimal proposer profiles without exposing emails
+      const proposerIds = Array.from(new Set((data || []).map((p: any) => p.proposer_id)));
+      let profilesMap: Record<string, { display_name: string | null; wallet_address: string | null; avatar_url: string | null }> = {};
+      if (proposerIds.length > 0) {
+        const { data: publicProfiles } = await supabase
+          .rpc('get_public_profiles_by_users', { p_user_ids: proposerIds });
+        (publicProfiles || []).forEach((pp: any) => {
+          profilesMap[pp.user_id] = { display_name: pp.display_name, wallet_address: pp.wallet_address, avatar_url: pp.avatar_url };
+        });
+      }
 
       if (error) throw error;
 
-      return (data || []).map(proposal => ({
-        ...proposal,
-        proposer: 'Unknown',
-        proposer_id: proposal.proposer_id,
-        status: proposal.status as 'active' | 'succeeded' | 'defeated' | 'executed',
-        for_votes: proposal.for_votes?.toString() || '0',
-        against_votes: proposal.against_votes?.toString() || '0',
-        total_votes: proposal.total_votes?.toString() || '0',
-        start_block: proposal.start_block,
-        end_block: proposal.end_block,
-        execution_delay: proposal.execution_delay,
-        actions: Array.isArray(proposal.actions) ? proposal.actions : [],
-        created_at: proposal.created_at,
-        updated_at: proposal.updated_at,
-        executed_at: proposal.executed_at
-      }));
+      return (data || []).map((proposal: any) => {
+        const pp = profilesMap[proposal.proposer_id];
+        const shortWallet = pp?.wallet_address ? `${pp.wallet_address.slice(0, 6)}...${pp.wallet_address.slice(-4)}` : 'Unknown';
+        return {
+          ...proposal,
+          proposer: pp?.display_name || shortWallet,
+          proposer_id: proposal.proposer_id,
+          status: proposal.status as 'active' | 'succeeded' | 'defeated' | 'executed',
+          for_votes: proposal.for_votes?.toString() || '0',
+          against_votes: proposal.against_votes?.toString() || '0',
+          total_votes: proposal.total_votes?.toString() || '0',
+          start_block: proposal.start_block,
+          end_block: proposal.end_block,
+          execution_delay: proposal.execution_delay,
+          actions: Array.isArray(proposal.actions) ? proposal.actions : [],
+          created_at: proposal.created_at,
+          updated_at: proposal.updated_at,
+          executed_at: proposal.executed_at
+        };
+      });
     } catch (error) {
       console.error('Error fetching proposals:', error);
       return [];
@@ -41,18 +53,26 @@ class GovernanceService {
     try {
       const { data, error } = await supabase
         .from('governance_proposals')
-        .select(`
-          *,
-          profiles:proposer_id(display_name, wallet_address)
-        `)
+        .select('*')
         .eq('id', id)
         .single();
+
+      // Fetch minimal proposer profile without exposing emails
+      let proposerName = 'Unknown';
+      if (data?.proposer_id) {
+        const { data: publicProfiles } = await supabase
+          .rpc('get_public_profiles_by_users', { p_user_ids: [data.proposer_id] });
+        const pp = (publicProfiles || [])[0];
+        if (pp) {
+          proposerName = pp.display_name || (pp.wallet_address ? `${pp.wallet_address.slice(0, 6)}...${pp.wallet_address.slice(-4)}` : 'Unknown');
+        }
+      }
 
       if (error) throw error;
 
       return {
         ...data,
-        proposer: 'Unknown',
+        proposer: proposerName,
         proposer_id: data.proposer_id,
         status: data.status as 'active' | 'succeeded' | 'defeated' | 'executed',
         for_votes: data.for_votes?.toString() || '0',
