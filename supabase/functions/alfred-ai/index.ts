@@ -149,6 +149,7 @@ serve(async (req) => {
     ];
 
     console.log('📝 Enviando mensagens para GPT local...');
+    console.log(`🔗 Endpoint: ${gptApiBase}/chat/completions`);
     
     try {
       const response = await fetch(`${gptApiBase}/chat/completions`, {
@@ -168,6 +169,7 @@ serve(async (req) => {
       });
 
       if (!response.ok) {
+        console.error(`❌ HTTP error! status: ${response.status}`);
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
@@ -193,7 +195,8 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ 
           message: cleanResponse,
-          success: true 
+          success: true,
+          model: gptModel
         }),
         { 
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
@@ -203,23 +206,40 @@ serve(async (req) => {
     } catch (localError) {
       console.error('❌ Erro na API do GPT local:', localError);
       
-      // Verificar se é erro de conexão (servidor offline)
-      const isConnectionError = localError.message.includes('fetch') || 
-                               localError.message.includes('ECONNREFUSED') ||
-                               localError.message.includes('Failed to fetch') ||
-                               localError.message.includes('TypeError');
+      // Verificar se é erro de conexão específico (servidor offline)
+      const errorMessage = localError.message || '';
+      const isConnectionError = errorMessage.includes('Connection refused') || 
+                               errorMessage.includes('ECONNREFUSED') ||
+                               errorMessage.includes('Failed to fetch') ||
+                               errorMessage.includes('fetch failed') ||
+                               errorMessage.includes('TypeError') ||
+                               localError.code === 'ECONNREFUSED';
       
-      const fallbackResponse = isConnectionError 
-        ? 'O servidor de IA local está indisponível no momento.'
-        : 'Opa, estou com um probleminha técnico agora. Mas estou aqui pra te ajudar! Pode tentar de novo em um minutinho?';
+      if (isConnectionError) {
+        console.log('🔌 Servidor local não está disponível');
+        return new Response(
+          JSON.stringify({ 
+            message: 'O servidor de IA local está indisponível no momento. Por favor, verifique se o servidor está rodando em http://localhost:8000 e tente novamente.',
+            success: false,
+            error: 'local_server_unavailable'
+          }),
+          { 
+            status: 503,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+          }
+        );
+      }
       
+      // Outros erros técnicos
+      console.log('⚠️ Outro erro detectado:', errorMessage);
       return new Response(
         JSON.stringify({ 
-          message: fallbackResponse,
+          message: 'Opa, estou com um probleminha técnico agora. Mas estou aqui pra te ajudar! Pode tentar de novo em um minutinho?',
           success: false,
-          error: isConnectionError ? 'Servidor local offline' : 'Serviço de IA temporariamente indisponível'
+          error: 'technical_error'
         }),
         { 
+          status: 500,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
         }
       );

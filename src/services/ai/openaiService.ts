@@ -54,10 +54,10 @@ Responda sempre em português brasileiro, seja útil e mantenha o foco em cripto
  * Envia mensagem para o Alfred AI via Supabase Edge Function
  */
 export async function sendMessageToOpenAI(messages: ChatMessage[], wallet?: WalletContextType): Promise<string> {
-  console.log("🤖 OpenAI Service: Using secure Supabase Edge Function");
+  console.log("🤖 OpenAI Service: Using GPT Local via Supabase Edge Function");
   
   try {
-    // Use Supabase Edge Function instead of direct OpenAI call
+    // Use Supabase Edge Function que agora chama o GPT local
     const response = await fetch('https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/alfred-ai', {
       method: 'POST',
       headers: {
@@ -72,13 +72,22 @@ export async function sendMessageToOpenAI(messages: ChatMessage[], wallet?: Wall
 
     const data = await response.json();
     
+    // Verificar se houve erro específico de servidor local indisponível
+    if (data.error === 'local_server_unavailable') {
+      console.log('🔌 Servidor GPT local está offline, retornando mensagem específica');
+      return data.message;
+    }
+    
+    // Se houve erro mas sem mensagem, lançar exceção para fallback
     if (data.error && !data.message) {
       throw new Error(data.error);
     }
     
-    const responseMessage = data.message || data.fallbackResponse || "Desculpe, não consegui processar sua mensagem.";
+    const responseMessage = data.message || "Desculpe, não consegui processar sua mensagem.";
     
-    console.log("✅ Secure AI Response recebida, tamanho:", responseMessage.length);
+    console.log("✅ GPT Local Response recebida via Supabase, tamanho:", responseMessage.length);
+    console.log("📊 Modelo usado:", data.model || 'não informado');
+    
     return responseMessage;
     
   } catch (error) {
@@ -176,7 +185,7 @@ async function fallbackToAlfredBrain(
  */
 export async function testOpenAIConnection(): Promise<boolean> {
   try {
-    console.log('🔍 Testando conexão GPT local...');
+    console.log('🧪 Testando conexão com servidor GPT local...');
     
     const response = await fetch('https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/alfred-ai', {
       method: 'POST',
@@ -185,21 +194,33 @@ export async function testOpenAIConnection(): Promise<boolean> {
         'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc`
       },
       body: JSON.stringify({
-        messages: [{ role: "user", content: "teste" }],
+        messages: [{ role: "user", content: "test connection" }],
         walletData: null
       })
     });
 
     const data = await response.json();
     
-    // Verificar se a resposta indica servidor offline
-    if (data?.error === 'Servidor local offline') {
-      console.error('❌ Servidor GPT local está offline');
+    // Verificar se a resposta indica servidor local offline
+    if (data?.error === 'local_server_unavailable') {
+      console.error('🔌 Servidor GPT local está offline detectado');
+      return false;
+    }
+    
+    // Outros erros também indicam problema
+    if (data?.error && data.error !== 'technical_error') {
+      console.error('❌ Erro no servidor:', data.error);
       return false;
     }
 
-    console.log('✅ Conexão GPT local OK');
-    return response.ok && (data.message || data.fallbackResponse);
+    const isAvailable = response.ok && (data.message || data.success);
+    console.log(`✅ Teste de conexão GPT local: ${isAvailable ? 'Sucesso' : 'Falha'}`);
+    
+    if (isAvailable && data.model) {
+      console.log(`🤖 Modelo ativo: ${data.model}`);
+    }
+    
+    return isAvailable;
   } catch (error) {
     console.error('❌ Falha no teste de conexão GPT local:', error);
     return false;
