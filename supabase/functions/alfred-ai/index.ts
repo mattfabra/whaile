@@ -1,7 +1,10 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
-import { HfInference } from 'https://esm.sh/@huggingface/inference@2.3.2';
+
+// Local GPT model configuration
+const gptApiBase = Deno.env.get('GPT_LOCAL_API_BASE') || 'http://localhost:8000/v1';
+const gptApiKey = Deno.env.get('GPT_LOCAL_API_KEY') || 'local-key';
+const gptModel = Deno.env.get('GPT_LOCAL_MODEL') || 'gpt-oss-120b';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -109,7 +112,7 @@ Responda sempre em português, de forma direta, clara e objetiva como um mordomo
 `;
 
 serve(async (req) => {
-  console.log('Alfred AI function called');
+  console.log('Alfred AI function called - GPT Local');
   
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -117,111 +120,118 @@ serve(async (req) => {
   }
 
   try {
-    const HUGGING_FACE_TOKEN = Deno.env.get('HUGGING_FACE_TOKEN') || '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';
-    
-    if (!HUGGING_FACE_TOKEN) {
-      console.error('HUGGING_FACE_TOKEN not found in environment');
-      return new Response(
-        JSON.stringify({ 
-          error: 'API key não configurada. Configure HUGGING_FACE_TOKEN nos secrets do Supabase.',
-          fallbackResponse: 'Oi! Sou o Alfred, seu assistente de cripto. No momento estou com problemas de configuração, mas posso te ajudar com informações básicas. O que você gostaria de saber?'
-        }),
-        { 
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      );
-    }
-
     const { messages, walletData }: RequestBody = await req.json();
     
     if (!messages || !Array.isArray(messages)) {
       throw new Error('Messages array is required');
     }
 
-    console.log('Processing messages:', messages.length);
-    console.log('Wallet data available:', !!walletData);
-
-    // Prepare messages for Hugging Face
-    let conversationText = ALFRED_SYSTEM_PROMPT + '\n\n';
+    console.log('🤖 Alfred AI recebeu mensagens:', messages.length);
+    console.log('🔧 Usando GPT local:', gptModel);
     
-    // Add wallet context if available
+    // Preparar o contexto da carteira se fornecido
+    let walletContext = '';
     if (walletData) {
-      const walletContext = formatWalletContext(walletData);
-      conversationText += `CONTEXTO DA CARTEIRA:\n${walletContext}\n\n`;
+      walletContext = formatWalletContext(walletData);
+      console.log('💰 Contexto da carteira adicionado');
     }
 
-    // Add conversation messages
-    messages.forEach(msg => {
-      if (msg.role && msg.content) {
-        const roleLabel = msg.role === 'user' ? 'Usuário' : 'Alfred';
-        conversationText += `${roleLabel}: ${msg.content}\n`;
+    // Construir mensagens para o formato OpenAI
+    const formattedMessages = [
+      { 
+        role: 'system', 
+        content: `${ALFRED_SYSTEM_PROMPT}\n\n${walletContext}` 
+      },
+      ...messages.map((msg: ChatMessage) => ({
+        role: msg.role,
+        content: msg.content
+      }))
+    ];
+
+    console.log('📝 Enviando mensagens para GPT local...');
+    
+    try {
+      const response = await fetch(`${gptApiBase}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${gptApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: gptModel,
+          messages: formattedMessages,
+          temperature: 0.7,
+          max_tokens: 500,
+          top_p: 0.95,
+          stop: ['\nUsuário:', '\nHumano:', '\n---']
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-    });
 
-    conversationText += 'Alfred:';
-
-    console.log('Calling Hugging Face with conversation length:', conversationText.length);
-
-    // Initialize Hugging Face
-    const hf = new HfInference(HUGGING_FACE_TOKEN);
-
-    // Call Hugging Face API
-    const response = await hf.textGeneration({
-      model: 'mistralai/Mistral-7B-Instruct-v0.2',
-      inputs: conversationText,
-      parameters: {
-        max_new_tokens: 500,
-        temperature: 0.7,
-        top_p: 0.9,
-        repetition_penalty: 1.1,
-        stop: ['Usuário:', '\n\n']
-      }
-    });
-
-    if (!response || !response.generated_text) {
-      console.error('Hugging Face API error: No response generated');
+      const data = await response.json();
+      console.log('✅ Resposta recebida do GPT local');
       
-      // Return fallback response instead of throwing error
+      const generatedText = data.choices?.[0]?.message?.content || '';
+      
+      // Limpar e formatar a resposta
+      let cleanResponse = generatedText
+        .trim()
+        .replace(/^(Alfred|AI):\s*/i, '')
+        .replace(/\n(Usuário|User|Human):.*/g, '')
+        .replace(/\n---.*/g, '')
+        .trim();
+
+      if (!cleanResponse) {
+        cleanResponse = 'Opa, parece que não consegui processar sua mensagem direito. Pode tentar de novo?';
+      }
+
+      console.log('🎯 Resposta processada e limpa');
+
       return new Response(
-        JSON.stringify({
-          message: 'Desculpe, estou com problemas para processar sua mensagem no momento. Posso te ajudar com informações básicas sobre cripto. O que você gostaria de saber?',
-          error: 'Hugging Face API temporarily unavailable'
+        JSON.stringify({ 
+          message: cleanResponse,
+          success: true 
         }),
         { 
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+        }
+      );
+
+    } catch (localError) {
+      console.error('❌ Erro na API do GPT local:', localError);
+      
+      // Verificar se é erro de conexão (servidor offline)
+      const isConnectionError = localError.message.includes('fetch') || 
+                               localError.message.includes('ECONNREFUSED') ||
+                               localError.message.includes('Failed to fetch') ||
+                               localError.message.includes('TypeError');
+      
+      const fallbackResponse = isConnectionError 
+        ? 'O servidor de IA local está indisponível no momento.'
+        : 'Opa, estou com um probleminha técnico agora. Mas estou aqui pra te ajudar! Pode tentar de novo em um minutinho?';
+      
+      return new Response(
+        JSON.stringify({ 
+          message: fallbackResponse,
+          success: false,
+          error: isConnectionError ? 'Servidor local offline' : 'Serviço de IA temporariamente indisponível'
+        }),
+        { 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
         }
       );
     }
 
-    // Extract only the new response part
-    let message = response.generated_text.replace(conversationText, '').trim();
-    
-    // Clean up the response
-    if (message.startsWith('Alfred:')) {
-      message = message.substring(7).trim();
-    }
-    
-    // Remove any unwanted prefixes
-    message = message.replace(/^(Usuário:|Alfred:)\s*/g, '').trim();
-
-    console.log('Hugging Face response received, length:', message.length);
-
-    return new Response(
-      JSON.stringify({ message }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    );
-
   } catch (error) {
-    console.error('Error in alfred-ai function:', error);
+    console.error('❌ Erro geral na função Alfred AI:', error);
     
-    // Return graceful fallback instead of error
     return new Response(
       JSON.stringify({
         message: 'Oi! Sou o Alfred, seu assistente de cripto. No momento estou passando por uma manutenção rápida, mas ainda posso te ajudar com informações básicas. O que você gostaria de saber sobre o mundo cripto?',
+        success: false,
         error: error.message
       }),
       {
