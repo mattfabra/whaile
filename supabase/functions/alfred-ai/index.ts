@@ -161,10 +161,9 @@ serve(async (req) => {
         body: JSON.stringify({
           model: gptModel,
           messages: formattedMessages,
-          temperature: 0.7,
           max_tokens: 500,
           top_p: 0.95,
-          stop: ['\nUsuário:', '\nHumano:', '\n---']
+          stream: false
         }),
       });
 
