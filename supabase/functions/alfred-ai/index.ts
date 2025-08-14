@@ -1,10 +1,10 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-// Local GPT model configuration
-const gptApiBase = Deno.env.get('GPT_LOCAL_API_BASE') || 'http://localhost:8000/v1';
-const gptApiKey = Deno.env.get('GPT_LOCAL_API_KEY') || 'local-key';
-const gptModel = Deno.env.get('GPT_LOCAL_MODEL') || 'gpt-oss-120b';
+// Hugging Face GPT-OSS 20B configuration
+const gptApiBase = 'https://router.huggingface.co/v1';
+const gptApiKey = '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';
+const gptModel = 'openai/gpt-oss-20b:fireworks-ai';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -112,7 +112,7 @@ Responda sempre em português, de forma direta, clara e objetiva como um mordomo
 `;
 
 serve(async (req) => {
-  console.log('Alfred AI function called - GPT Local');
+  console.log('Alfred AI function called - Hugging Face GPT-OSS 20B');
   
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -127,7 +127,7 @@ serve(async (req) => {
     }
 
     console.log('🤖 Alfred AI recebeu mensagens:', messages.length);
-    console.log('🔧 Usando GPT local:', gptModel);
+    console.log('🔧 Usando Hugging Face GPT-OSS 20B:', gptModel);
     
     // Preparar o contexto da carteira se fornecido
     let walletContext = '';
@@ -148,7 +148,7 @@ serve(async (req) => {
       }))
     ];
 
-    console.log('📝 Enviando mensagens para GPT local...');
+    console.log('📝 Enviando mensagens para Hugging Face...');
     console.log(`🔗 Endpoint: ${gptApiBase}/chat/completions`);
     
     try {
@@ -174,7 +174,7 @@ serve(async (req) => {
       }
 
       const data = await response.json();
-      console.log('✅ Resposta recebida do GPT local');
+      console.log('✅ Resposta recebida do Hugging Face GPT-OSS 20B');
       
       const generatedText = data.choices?.[0]?.message?.content || '';
       
@@ -203,40 +203,14 @@ serve(async (req) => {
         }
       );
 
-    } catch (localError) {
-      console.error('❌ Erro na API do GPT local:', localError);
+    } catch (apiError) {
+      console.error('❌ Erro na API do Hugging Face:', apiError);
       
-      // Verificar se é erro de conexão específico (servidor offline)
-      const errorMessage = localError.message || '';
-      const isConnectionError = errorMessage.includes('Connection refused') || 
-                               errorMessage.includes('ECONNREFUSED') ||
-                               errorMessage.includes('Failed to fetch') ||
-                               errorMessage.includes('fetch failed') ||
-                               errorMessage.includes('TypeError') ||
-                               localError.code === 'ECONNREFUSED';
-      
-      if (isConnectionError) {
-        console.log('🔌 Servidor local não está disponível');
-        return new Response(
-          JSON.stringify({ 
-            message: 'O servidor de IA local está indisponível no momento. Por favor, verifique se o servidor está rodando em http://localhost:8000 e tente novamente.',
-            success: false,
-            error: 'local_server_unavailable'
-          }),
-          { 
-            status: 503,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
-          }
-        );
-      }
-      
-      // Outros erros técnicos
-      console.log('⚠️ Outro erro detectado:', errorMessage);
       return new Response(
         JSON.stringify({ 
           message: 'Opa, estou com um probleminha técnico agora. Mas estou aqui pra te ajudar! Pode tentar de novo em um minutinho?',
           success: false,
-          error: 'technical_error'
+          error: 'api_error'
         }),
         { 
           status: 500,

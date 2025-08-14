@@ -41,10 +41,10 @@ export async function sendMessageToHuggingFace(
       return response.message;
     }
     
-    // Verificar perguntas educacionais primeiro (podem usar OpenAI para respostas mais ricas)
+    // Verificar perguntas educacionais primeiro (podem usar Hugging Face para respostas mais ricas)
     if (isEducationalQuestion(lastUserMessage)) {
       try {
-        // Tentar usar OpenAI para perguntas educacionais
+        // Tentar usar Hugging Face GPT-OSS 20B para perguntas educacionais
         return await sendMessageToOpenAI(messages, wallet);
       } catch (error) {
         // Fallback para sistema local
@@ -58,14 +58,14 @@ export async function sendMessageToHuggingFace(
       return "Opa! Preciso acessar sua carteira para te ajudar melhor. Que tal recarregar a página?";
     }
     
-    // Tentar usar OpenAI primeiro para outros casos
+    // Usar o serviço principal Hugging Face GPT-OSS 20B
     try {
-      console.log("🤖 Tentando OpenAI...");
-      const openaiResponse = await sendMessageToOpenAI(messages, wallet);
-      console.log("✅ OpenAI funcionou!");
-      return openaiResponse;
+      console.log("🤖 Usando Hugging Face GPT-OSS 20B...");
+      const hfResponse = await sendMessageToOpenAI(messages, wallet);
+      console.log("✅ Hugging Face GPT-OSS 20B funcionou!");
+      return hfResponse;
     } catch (error) {
-      console.warn("⚠️ OpenAI falhou, usando Alfred Brain local:", error);
+      console.warn("⚠️ Hugging Face falhou, usando Alfred Brain local:", error);
       
       // Fallback para o Alfred Brain local
       const brainContext = {

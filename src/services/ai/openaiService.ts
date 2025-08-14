@@ -54,10 +54,10 @@ Responda sempre em português brasileiro, seja útil e mantenha o foco em cripto
  * Envia mensagem para o Alfred AI via Supabase Edge Function
  */
 export async function sendMessageToOpenAI(messages: ChatMessage[], wallet?: WalletContextType): Promise<string> {
-  console.log("🤖 OpenAI Service: Using GPT Local via Supabase Edge Function");
+  console.log("🤖 Alfred AI Service: Using Hugging Face GPT-OSS 20B via Supabase Edge Function");
   
   try {
-    // Use Supabase Edge Function que agora chama o GPT local
+    // Use Supabase Edge Function que agora chama o Hugging Face GPT-OSS 20B
     const response = await fetch('https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/alfred-ai', {
       method: 'POST',
       headers: {
@@ -72,10 +72,10 @@ export async function sendMessageToOpenAI(messages: ChatMessage[], wallet?: Wall
 
     const data = await response.json();
     
-    // Verificar se houve erro específico de servidor local indisponível
-    if (data.error === 'local_server_unavailable') {
-      console.log('🔌 Servidor GPT local está offline, retornando mensagem específica');
-      return data.message;
+    // Verificar se houve erro da API
+    if (data.error) {
+      console.log('❌ Erro na API Hugging Face:', data.error);
+      throw new Error(data.error);
     }
     
     // Se houve erro mas sem mensagem, lançar exceção para fallback
@@ -85,7 +85,7 @@ export async function sendMessageToOpenAI(messages: ChatMessage[], wallet?: Wall
     
     const responseMessage = data.message || "Desculpe, não consegui processar sua mensagem.";
     
-    console.log("✅ GPT Local Response recebida via Supabase, tamanho:", responseMessage.length);
+    console.log("✅ Hugging Face GPT-OSS 20B Response recebida via Supabase, tamanho:", responseMessage.length);
     console.log("📊 Modelo usado:", data.model || 'não informado');
     
     return responseMessage;
@@ -185,7 +185,7 @@ async function fallbackToAlfredBrain(
  */
 export async function testOpenAIConnection(): Promise<boolean> {
   try {
-    console.log('🧪 Testando conexão com servidor GPT local...');
+    console.log('🧪 Testando conexão com Hugging Face GPT-OSS 20B...');
     
     const response = await fetch('https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/alfred-ai', {
       method: 'POST',
@@ -201,20 +201,14 @@ export async function testOpenAIConnection(): Promise<boolean> {
 
     const data = await response.json();
     
-    // Verificar se a resposta indica servidor local offline
-    if (data?.error === 'local_server_unavailable') {
-      console.error('🔌 Servidor GPT local está offline detectado');
-      return false;
-    }
-    
-    // Outros erros também indicam problema
-    if (data?.error && data.error !== 'technical_error') {
-      console.error('❌ Erro no servidor:', data.error);
+    // Verificar se houve erro da API
+    if (data?.error) {
+      console.error('❌ Erro na API Hugging Face:', data.error);
       return false;
     }
 
     const isAvailable = response.ok && (data.message || data.success);
-    console.log(`✅ Teste de conexão GPT local: ${isAvailable ? 'Sucesso' : 'Falha'}`);
+    console.log(`✅ Teste de conexão Hugging Face GPT-OSS 20B: ${isAvailable ? 'Sucesso' : 'Falha'}`);
     
     if (isAvailable && data.model) {
       console.log(`🤖 Modelo ativo: ${data.model}`);
@@ -222,7 +216,7 @@ export async function testOpenAIConnection(): Promise<boolean> {
     
     return isAvailable;
   } catch (error) {
-    console.error('❌ Falha no teste de conexão GPT local:', error);
+    console.error('❌ Falha no teste de conexão Hugging Face GPT-OSS 20B:', error);
     return false;
   }
 }
