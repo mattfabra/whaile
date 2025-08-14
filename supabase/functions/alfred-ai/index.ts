@@ -2,9 +2,9 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 // Hugging Face GPT-OSS 20B configuration
-const gptApiBase = 'https://router.huggingface.co/v1';
+const gptApiBase = 'https://api-inference.huggingface.co/models';
 const gptApiKey = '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';
-const gptModel = 'openai/gpt-oss-20b:fireworks-ai';
+const gptModel = 'openai/gpt-oss-20b';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
