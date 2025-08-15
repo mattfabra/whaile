@@ -39,9 +39,8 @@ export const SupportDialog: React.FC = () => {
   const openAIChat = () => {
     toast({
       title: "AI Assistant",
-      description: "Opening AI chat helper",
+      description: "AI chat temporarily unavailable",
     });
-    // Trigger AI chat
   };
 
   return (

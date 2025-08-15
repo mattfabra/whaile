@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { mlPortfolioOptimizer } from "@/services/ai/mlPortfolioOptimizer";
+// ML service temporarily removed
 import { Brain, TrendingUp, Target, Zap, Activity, BarChart3, Shield, Sparkles } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
 
@@ -28,22 +28,12 @@ export const MLDashboard: React.FC = () => {
       setLoading(true);
       const assets = ['BTC', 'ETH', 'SOL', 'AVAX', 'LINK'];
       
-      const [
-        predictionsData,
-        optimizationData,
-        sentimentData,
-        strategiesData,
-        regimeData
-      ] = await Promise.all([
-        mlPortfolioOptimizer.getPricePredictions(assets),
-        mlPortfolioOptimizer.optimizePortfolio(
-          { BTC: 5000, ETH: 3000, SOL: 1500, AVAX: 1000, LINK: 500 },
-          { riskTolerance: 'medium', maxAssetWeight: 0.4, minAssetWeight: 0.1 }
-        ),
-        mlPortfolioOptimizer.getSentimentAnalysis(assets),
-        mlPortfolioOptimizer.getAutoTradingStrategies(),
-        mlPortfolioOptimizer.getMarketRegimeDetection()
-      ]);
+      // ML service temporarily removed - using mock data
+      const predictionsData: any[] = [];
+      const optimizationData: any = null;
+      const sentimentData: any[] = [];
+      const strategiesData: any[] = [];
+      const regimeData: any = null;
 
       setPredictions(predictionsData);
       setOptimization(optimizationData);
@@ -64,11 +54,8 @@ export const MLDashboard: React.FC = () => {
 
   const enableStrategy = async (strategyId: string) => {
     try {
-      const result = await mlPortfolioOptimizer.enableAutoTrading(strategyId, 5000, {
-        maxPositionSize: 1000,
-        stopLoss: 5,
-        maxDailyTrades: 10
-      });
+      // ML service temporarily removed
+      const result = { success: false, message: "ML service temporarily unavailable" };
 
       if (result.success) {
         toast({

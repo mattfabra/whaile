@@ -12,7 +12,7 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { AlfredHelpSection } from "@/components/education/AlfredHelpSection";
+// Alfred help section removed
 import { CommunityFeed } from "@/components/community/CommunityFeed";
 import { HowItWorksModal } from "@/components/community/HowItWorksModal";
 import { communityPosts, communityQuestions, getUserTier, getNextTierInfo } from "@/components/community/data";
@@ -318,7 +318,7 @@ const Community = () => {
         onOpenChange={setShowHowItWorks}
       />
       
-      <AlfredHelpSection />
+      {/* Alfred help section removed */}
     </div>
   );
 };

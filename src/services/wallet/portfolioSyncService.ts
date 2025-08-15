@@ -54,7 +54,7 @@ export class PortfolioSyncService {
           status: 'confirmed',
           metadata: {
             wallet_transaction: true,
-            alfred_initiated: transaction.alfredInitiated || false
+            ai_initiated: false
           }
         });
 

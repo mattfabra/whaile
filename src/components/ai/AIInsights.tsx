@@ -5,13 +5,13 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Brain, TrendingUp, Shield, Lightbulb, Target, AlertTriangle } from 'lucide-react';
-import { AIInsights as AIService, AIRecommendation, MarketPrediction } from '@/services/ai/aiInsights';
+// AI service temporarily removed
 import { useWallet } from '@/contexts/WalletContext';
 
 export const AIInsights = () => {
   const { assets } = useWallet();
-  const [recommendations, setRecommendations] = useState<AIRecommendation[]>([]);
-  const [predictions, setPredictions] = useState<MarketPrediction[]>([]);
+  const [recommendations, setRecommendations] = useState<any[]>([]);
+  const [predictions, setPredictions] = useState<any[]>([]);
   const [optimization, setOptimization] = useState<any>(null);
   const [riskFactors, setRiskFactors] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -26,10 +26,11 @@ export const AIInsights = () => {
       const userRiskTolerance = 'moderate'; // This could come from user preferences
       const assetSymbols = assets.map(asset => asset.symbol);
       
-      const aiRecommendations = AIService.generateRecommendations(assets, userRiskTolerance);
-      const marketPredictions = AIService.generateMarketPredictions(assetSymbols);
-      const portfolioOptimization = AIService.optimizePortfolio(assets);
-      const riskAnalysis = AIService.analyzeRiskFactors(assets);
+      // AI service temporarily removed - using empty arrays
+      const aiRecommendations: any[] = [];
+      const marketPredictions: any[] = [];
+      const portfolioOptimization: any = null;
+      const riskAnalysis: any[] = [];
       
       setRecommendations(aiRecommendations);
       setPredictions(marketPredictions);

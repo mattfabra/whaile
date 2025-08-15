@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { SearchBar } from "@/components/education/SearchBar";
 import { ExperienceLevelFilter } from "@/components/education/ExperienceLevelFilter";
 import { ContentTabs } from "@/components/education/ContentTabs";
-import { AlfredHelpSection } from "@/components/education/AlfredHelpSection";
+// Alfred help section removed
 import { EducationHeader } from "@/components/education/EducationHeader";
 import { 
   courses, 
@@ -84,11 +84,10 @@ const EducationPage = () => {
           openExternalLink={openExternalLink}
         />
         
-        {/* O botão flutuante do Alfred substitui a seção estática */}
+        {/* AI assistant section removed */}
       </main>
       
-      {/* Botão flutuante do Alfred que acompanha a rolagem */}
-      <AlfredHelpSection />
+      {/* Alfred help section removed */}
     </div>
   );
 };

@@ -45,7 +45,7 @@ const WELCOME_STEPS = [
   },
   {
     id: 3,
-    title: "Alfred AI Assistant 🤖",
+    title: "AI Assistant 🤖",
     description: "Seu assistente pessoal para DeFi",
     icon: <TrendingUp className="h-12 w-12 text-primary" />,
     features: [

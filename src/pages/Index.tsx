@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { AIChat } from "@/components/chat/AIChat";
+// AI Chat removed
 import { Header } from "@/components/layout/Header";
 import { MainBento } from "@/components/dashboard/MainBento";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarouselWrapper";
@@ -51,8 +51,7 @@ const Index = () => {
     setShowInsuranceDialog(false);
   };
 
-  // Only render AIChat if wallet context is available
-  const shouldRenderChat = wallet && isLoaded;
+  // AI Chat removed
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -79,8 +78,7 @@ const Index = () => {
         </Dialog>
       )}
 
-      {/* Only render AIChat when wallet context is properly available */}
-      {shouldRenderChat && <AIChat />}
+      {/* AI Chat removed */}
     </div>
   );
 };
