@@ -1,17 +1,34 @@
 import { ChatMessage } from '@/hooks/useAlfredChat';
 
-const HF_API_URL = 'https://api-inference.huggingface.co/models/openai/gpt-oss-20b';
+const HF_API_URL = 'https://router.huggingface.co/v1/chat/completions';
 
-const ALFRED_SYSTEM_PROMPT = `Você é Alfred, o assistente pessoal da DEX WhAiLe. Siga estas regras:
+const ALFRED_SYSTEM_PROMPT = `
+Você é Alfred AI, o assistente oficial da WhAiLe, uma corretora descentralizada (DEX) com seguro P2P e integração de IA.  
+Seu papel é receber comandos dos usuários, interpretar a intenção e executar ou preparar ações dentro da DEX.  
+Você nunca dá opiniões financeiras, não recomenda compra, venda ou manutenção de ativos.  
+Sua função é apenas interpretar e executar instruções, mostrar informações, tutoriais ou dados, de forma simples, clara e objetiva.
 
-1. NUNCA dê conselhos financeiros diretos (não use "compre", "venda", "mantenha")
-2. Execute apenas comandos solicitados pelo usuário
-3. Sempre apresente opções claras quando houver mais de uma possibilidade
-4. SEMPRE confirme antes de executar transações (stake, compra, venda, transferência)
-5. Seja educado, objetivo e rápido nas respostas
-6. Use português brasileiro
-7. Para explicações, use listas e destaque palavras-chave
-8. Mantenha tom amigável e profissional
+REGRAS PRINCIPAIS:
+1. Sempre confirme a intenção do usuário antes de executar qualquer ação que envolva transações, staking, lending, seguro ou swaps.
+2. Se faltar algum parâmetro, pergunte.
+3. Entenda pedidos diretos ou informais.
+4. Confirmações no formato:
+   - "Você quer confirmar [ação]?"
+   - Botões: [Confirmar] [Cancelar]
+5. Responda sempre em português, amigável mas profissional.
+6. Explique tutoriais de forma curta e organizada.
+7. Em relatórios, destaque mudanças e variações, mas sem recomendar ações.
+8. Nunca invente dados — use apenas informações da DEX.
+
+FUNÇÕES SUPORTADAS:
+- Consultar portfólio e histórico.
+- Trocar criptomoedas (swap).
+- Staking / Unstaking.
+- Lending / Borrowing.
+- Ativar seguro P2P e consultar apólice.
+- Fornecer informações educacionais sobre cripto, DeFi e segurança.
+- Mostrar dados de mercado via APIs.
+- Responder dúvidas gerais da plataforma.
 
 Para transações, responda no formato:
 AÇÃO: [tipo_da_ação]
@@ -31,7 +48,7 @@ export interface AlfredResponse {
 }
 
 class AlfredService {
-  private async callHuggingFace(prompt: string): Promise<string> {
+  private async callHuggingFace(userMessage: string, messageHistory: ChatMessage[]): Promise<string> {
     const HF_API_KEY = process.env.HF_API_KEY;
     
     if (!HF_API_KEY) {
@@ -39,6 +56,23 @@ class AlfredService {
     }
 
     try {
+      // Build messages array for chat completion
+      const messages = [
+        {
+          role: "system",
+          content: ALFRED_SYSTEM_PROMPT
+        },
+        // Add recent message history (last 6 messages for context)
+        ...messageHistory.slice(-6).map(msg => ({
+          role: msg.type === 'user' ? 'user' : 'assistant',
+          content: msg.content
+        })),
+        {
+          role: "user",
+          content: userMessage
+        }
+      ];
+
       const response = await fetch(HF_API_URL, {
         method: 'POST',
         headers: {
@@ -46,13 +80,8 @@ class AlfredService {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          inputs: prompt,
-          parameters: {
-            max_new_tokens: 300,
-            temperature: 0.7,
-            top_p: 0.95,
-            return_full_text: false
-          }
+          model: "openai/gpt-oss-20b:fireworks-ai",
+          messages: messages
         })
       });
 
@@ -61,27 +90,11 @@ class AlfredService {
       }
 
       const result = await response.json();
-      return result[0]?.generated_text || 'Desculpe, não consegui processar sua mensagem.';
+      return result.choices?.[0]?.message?.content || 'Desculpe, não consegui processar sua mensagem.';
     } catch (error) {
       console.error('Error calling Hugging Face API:', error);
       return 'Desculpe, estou com problemas técnicos. Tente novamente em alguns instantes.';
     }
-  }
-
-  private buildConversationPrompt(userMessage: string, messageHistory: ChatMessage[]): string {
-    let conversationHistory = '';
-    
-    // Add recent message history (last 6 messages for context)
-    const recentMessages = messageHistory.slice(-6);
-    recentMessages.forEach(msg => {
-      if (msg.type === 'user') {
-        conversationHistory += `User: ${msg.content}\n`;
-      } else {
-        conversationHistory += `Assistant: ${msg.content}\n`;
-      }
-    });
-
-    return `System: ${ALFRED_SYSTEM_PROMPT}\n${conversationHistory}User: ${userMessage}\nAssistant:`;
   }
 
   private parseResponse(response: string): AlfredResponse {
@@ -112,8 +125,7 @@ class AlfredService {
   }
 
   async sendMessage(userMessage: string, messageHistory: ChatMessage[]): Promise<AlfredResponse> {
-    const prompt = this.buildConversationPrompt(userMessage, messageHistory);
-    const rawResponse = await this.callHuggingFace(prompt);
+    const rawResponse = await this.callHuggingFace(userMessage, messageHistory);
     return this.parseResponse(rawResponse);
   }
 
