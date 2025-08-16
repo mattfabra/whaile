@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+// AI Chat removed
 import { Header } from "@/components/layout/Header";
 import { MainBento } from "@/components/dashboard/MainBento";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarouselWrapper";
@@ -7,7 +8,6 @@ import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Dialog } from "@/components/ui/dialog";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
-import { AlfredChat } from "@/components/alfred/AlfredChat";
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -78,8 +78,7 @@ const Index = () => {
         </Dialog>
       )}
 
-      {/* Alfred AI Chat */}
-      <AlfredChat />
+      {/* AI Chat removed */}
     </div>
   );
 };
