@@ -8,6 +8,7 @@ import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Dialog } from "@/components/ui/dialog";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
+import { AlfredChat } from "@/components/alfred/AlfredChat";
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -78,7 +79,8 @@ const Index = () => {
         </Dialog>
       )}
 
-      {/* AI Chat removed */}
+      {/* Alfred AI Chat */}
+      <AlfredChat />
     </div>
   );
 };
