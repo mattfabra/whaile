@@ -1,48 +1,100 @@
 async function queryAlfred(userMessage) {
+    const headers = {
+        Authorization: `Bearer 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`,
+        "Content-Type": "application/json",
+    };
+
+    const systemPrompt = `
+Você é Alfred AI, o assistente oficial da WhAiLe, uma corretora descentralizada (DEX) com seguro P2P e integração de IA.  
+Responda como um chat GPT em português, de forma clara, objetiva e amigável.  
+Não dê recomendações financeiras, apenas interprete a mensagem do usuário e forneça resposta ou instruções dentro do contexto da WhAiLe.
+`;
+
     try {
         const response = await fetch(
             "https://router.huggingface.co/v1/chat/completions",
             {
-                headers: {
-                    Authorization: `Bearer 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`,
-                    "Content-Type": "application/json",
-                },
+                headers,
                 method: "POST",
                 body: JSON.stringify({
                     model: "openai/gpt-oss-20b:fireworks-ai",
                     messages: [
                         {
                             role: "system",
-                            content: `
-Você é Alfred AI, o assistente oficial da WhAiLe, uma corretora descentralizada (DEX) com seguro P2P e integração de IA.  
-Responda como um chat GPT em português, de forma clara, objetiva e amigável.  
-Não dê recomendações financeiras, apenas interprete a mensagem do usuário e forneça resposta ou instruções dentro do contexto da WhAiLe.
-`
+                            content: systemPrompt,
                         },
                         {
                             role: "user",
-                            content: userMessage
-                        }
-                    ]
+                            content: userMessage,
+                        },
+                    ],
                 }),
             }
         );
 
-        const result = await response.json();
-
-        // Retorna a resposta do modelo
-        if (result.choices && result.choices[0] && result.choices[0].message) {
-            return { reply: result.choices[0].message.content };
-        } else {
-            return { error: "Resposta inválida da API" };
+        // Tenta analisar a resposta do endpoint de chat
+        let result: any = null;
+        try {
+            result = await response.json();
+        } catch (parseErr) {
+            console.error(
+                "Alfred API parse error (/v1/chat/completions):",
+                (parseErr as any)?.message || parseErr
+            );
         }
 
-    } catch (error) {
-        console.error("Erro ao chamar API do Alfred AI:", error);
-        return { error: error.message };
-    }
-}
+        if (response.ok) {
+            const content = result?.choices?.[0]?.message?.content;
+            if (content && typeof content === "string") {
+                return { reply: content };
+            }
 
+            // Formato inesperado — faz fallback
+            console.warn(
+                "Alfred API unexpected format (/v1/chat/completions):",
+                result
+            );
+            const fb = await generateFallback(systemPrompt, userMessage, headers);
+            if (fb?.choices?.[0]?.message?.content) {
+                return { reply: fb.choices[0].message.content };
+            }
+            if (fb?.error) return { error: fb.error };
+            return { error: "Resposta inválida da API" };
+        } else {
+            // Falha HTTP — log detalhado e fallback
+            console.error(
+                "Alfred API error (/v1/chat/completions):",
+                response.status,
+                response.statusText,
+                result
+            );
+            const fb = await generateFallback(systemPrompt, userMessage, headers);
+            if (fb?.choices?.[0]?.message?.content) {
+                return { reply: fb.choices[0].message.content };
+            }
+            if (fb?.error) return { error: fb.error };
+            return { error: "Falha no endpoint /v1/chat/completions" };
+        }
+    } catch (error) {
+        console.error(
+            "Erro ao chamar API do Alfred AI (/v1/chat/completions):",
+            (error as any)?.message || error
+        );
+        try {
+            const fb = await generateFallback(systemPrompt, userMessage, headers);
+            if (fb?.choices?.[0]?.message?.content) {
+                return { reply: fb.choices[0].message.content };
+            }
+            if (fb?.error) return { error: fb.error };
+        } catch (fbErr) {
+            console.error(
+                "Erro no fallback (/generate):",
+                (fbErr as any)?.message || fbErr
+            );
+        }
+        return { error: (error as any)?.message || "Erro desconhecido" };
+}
+}
 async function generateFallback(systemPrompt: string, userMessage: string, headers: Record<string, string>) {
   const generateUrl =
     "https://api-inference.huggingface.co/models/openai/gpt-oss-20b:fireworks-ai/generate";
