@@ -45,21 +45,35 @@ export const useAlfredChat = () => {
       const response = await queryAlfred(text.trim());
       
       if (response.reply) {
-        const alfredResponse = response.reply;
-        
-        const alfredMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: alfredResponse,
-          isUser: false,
-          timestamp: new Date(),
-        };
-
-        setMessages(prev => [...prev, alfredMessage]);
-
-        // Check if the response requires transaction confirmation
-        if (isTransactionResponse(alfredResponse)) {
-          const confirmation = parseTransactionConfirmation(alfredResponse, text.trim());
-          setPendingConfirmation(confirmation);
+        // Try to parse as JSON first (for structured commands)
+        try {
+          const parsedCommand = JSON.parse(response.reply);
+          
+          if (parsedCommand.action) {
+            // It's a structured command - show confirmation dialog
+            const confirmation = createTransactionConfirmation(parsedCommand);
+            setPendingConfirmation(confirmation);
+            
+            // Add a confirmation message to chat
+            const botMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: `Entendi! Você quer fazer ${getActionDescription(parsedCommand)}. Clique em confirmar para prosseguir.`,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, botMessage]);
+          } else {
+            throw new Error("Not a command");
+          }
+        } catch (parseError) {
+          // It's a regular text response
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: response.reply,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
         }
       } else if (response.error) {
         const errorMessage: Message = {
@@ -103,65 +117,63 @@ export const useAlfredChat = () => {
   };
 };
 
-function isTransactionResponse(response: string): boolean {
-  const transactionKeywords = [
-    'confirmar',
-    'stake',
-    'swap',
-    'trocar',
-    'emprestar',
-    'lending',
-    'borrowing',
-    'seguro',
-    'transação'
-  ];
-  
-  const lowerResponse = response.toLowerCase();
-  return transactionKeywords.some(keyword => lowerResponse.includes(keyword)) &&
-         lowerResponse.includes('você quer');
-}
-
-function parseTransactionConfirmation(response: string, originalMessage: string): TransactionConfirmation {
+// Helper function to create transaction confirmation from parsed command
+function createTransactionConfirmation(command: any): TransactionConfirmation {
   return {
-    action: extractAction(originalMessage),
-    details: extractDetails(originalMessage),
+    action: getActionDescription(command),
+    details: command,
     onConfirm: () => {
-      console.log('Transação confirmada:', originalMessage);
-      // Here you would integrate with actual transaction logic
+      console.log("Transaction confirmed:", command);
+      // Here you would integrate with actual transaction execution based on action type
+      if (command.action === 'swap') {
+        executeSwap(command);
+      } else if (command.action === 'staking') {
+        executeStaking(command);
+      } else if (command.action === 'lending') {
+        executeLending(command);
+      } else if (command.action === 'borrowing') {
+        executeBorrowing(command);
+      }
     },
     onCancel: () => {
-      console.log('Transação cancelada');
-    },
+      console.log("Transaction cancelled");
+    }
   };
 }
 
-function extractAction(message: string): string {
-  const lowerMessage = message.toLowerCase();
-  
-  if (lowerMessage.includes('stake')) return 'Staking';
-  if (lowerMessage.includes('swap') || lowerMessage.includes('trocar')) return 'Swap';
-  if (lowerMessage.includes('emprestar') || lowerMessage.includes('lending')) return 'Lending';
-  if (lowerMessage.includes('borrowing') || lowerMessage.includes('pegar emprestado')) return 'Borrowing';
-  if (lowerMessage.includes('seguro')) return 'Seguro P2P';
-  
-  return 'Transação';
+// Helper function to get action description in Portuguese
+function getActionDescription(command: any): string {
+  switch (command.action) {
+    case 'swap':
+      return `um swap de ${command.amount} ${command.fromToken} para ${command.toToken}`;
+    case 'staking':
+      return `staking de ${command.amount} ${command.token}${command.period ? ` por ${command.period}` : ''}`;
+    case 'lending':
+      return `empréstimo de ${command.amount} ${command.token}`;
+    case 'borrowing':
+      return `empréstimo de ${command.amount} ${command.token} usando ${command.collateral} como garantia`;
+    default:
+      return command.action;
+  }
 }
 
-function extractDetails(message: string): Record<string, any> {
-  const details: Record<string, any> = {};
-  
-  // Extract amount and currency
-  const amountMatch = message.match(/(\d+\.?\d*)\s*(eth|btc|usdt|usdc|bnb)/i);
-  if (amountMatch) {
-    details.amount = amountMatch[1];
-    details.currency = amountMatch[2].toUpperCase();
-  }
-  
-  // Extract time period
-  const timeMatch = message.match(/(\d+)\s*(dias?|meses?|anos?)/i);
-  if (timeMatch) {
-    details.period = `${timeMatch[1]} ${timeMatch[2]}`;
-  }
-  
-  return details;
+// Placeholder functions for transaction execution - integrate with your existing services
+function executeSwap(command: any) {
+  console.log("Executing swap:", command);
+  // TODO: Integrate with DEX swap service
+}
+
+function executeStaking(command: any) {
+  console.log("Executing staking:", command);
+  // TODO: Integrate with staking service
+}
+
+function executeLending(command: any) {
+  console.log("Executing lending:", command);
+  // TODO: Integrate with lending service
+}
+
+function executeBorrowing(command: any) {
+  console.log("Executing borrowing:", command);
+  // TODO: Integrate with borrowing service
 }
