@@ -44,8 +44,8 @@ export const useAlfredChat = () => {
     try {
       const response = await queryAlfred(text.trim());
       
-      if (response.choices && response.choices[0] && response.choices[0].message) {
-        const alfredResponse = response.choices[0].message.content;
+      if (response.reply) {
+        const alfredResponse = response.reply;
         
         const alfredMessage: Message = {
           id: (Date.now() + 1).toString(),
@@ -61,6 +61,14 @@ export const useAlfredChat = () => {
           const confirmation = parseTransactionConfirmation(alfredResponse, text.trim());
           setPendingConfirmation(confirmation);
         }
+      } else if (response.error) {
+        const errorMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: `Erro: ${response.error}`,
+          isUser: false,
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, errorMessage]);
       }
     } catch (error) {
       console.error('Erro ao comunicar com Alfred:', error);

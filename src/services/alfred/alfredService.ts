@@ -1,89 +1,46 @@
 async function queryAlfred(userMessage) {
-  const systemPrompt = `
+    try {
+        const response = await fetch(
+            "https://router.huggingface.co/v1/chat/completions",
+            {
+                headers: {
+                    Authorization: `Bearer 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`,
+                    "Content-Type": "application/json",
+                },
+                method: "POST",
+                body: JSON.stringify({
+                    model: "openai/gpt-oss-20b:fireworks-ai",
+                    messages: [
+                        {
+                            role: "system",
+                            content: `
 Você é Alfred AI, o assistente oficial da WhAiLe, uma corretora descentralizada (DEX) com seguro P2P e integração de IA.  
-Seu papel é receber comandos dos usuários, interpretar a intenção e executar ou preparar ações dentro da DEX.  
-Você nunca dá opiniões financeiras, não recomenda compra, venda ou manutenção de ativos.  
-Sua função é apenas interpretar e executar instruções, mostrar informações, tutoriais ou dados, de forma simples, clara e objetiva.
+Responda como um chat GPT em português, de forma clara, objetiva e amigável.  
+Não dê recomendações financeiras, apenas interprete a mensagem do usuário e forneça resposta ou instruções dentro do contexto da WhAiLe.
+`
+                        },
+                        {
+                            role: "user",
+                            content: userMessage
+                        }
+                    ]
+                }),
+            }
+        );
 
-REGRAS PRINCIPAIS:
-1. Sempre confirme a intenção do usuário antes de executar qualquer ação que envolva transações, staking, lending, seguro ou swaps.
-2. Se faltar algum parâmetro, pergunte.
-3. Entenda pedidos diretos ou informais.
-4. Confirmações no formato:
-   - "Você quer confirmar [ação]?"
-   - Botões: [Confirmar] [Cancelar]
-5. Responda sempre em português, amigável mas profissional.
-6. Explique tutoriais de forma curta e organizada.
-7. Em relatórios, destaque mudanças e variações, mas sem recomendar ações.
-8. Nunca invente dados — use apenas informações da DEX.
+        const result = await response.json();
 
-FUNÇÕES SUPORTADAS:
-- Consultar portfólio e histórico.
-- Trocar criptomoedas (swap).
-- Staking / Unstaking.
-- Lending / Borrowing.
-- Ativar seguro P2P e consultar apólice.
-- Fornecer informações educacionais sobre cripto, DeFi e segurança.
-- Mostrar dados de mercado via APIs.
-- Responder dúvidas gerais da plataforma.
-`;
+        // Retorna a resposta do modelo
+        if (result.choices && result.choices[0] && result.choices[0].message) {
+            return { reply: result.choices[0].message.content };
+        } else {
+            return { error: "Resposta inválida da API" };
+        }
 
-  const headers = {
-    Authorization: `Bearer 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`,
-    "Content-Type": "application/json",
-  };
-
-  const chatUrl = "https://router.huggingface.co/v1/chat/completions";
-  const chatPayload = {
-    model: "openai/gpt-oss-20b:fireworks-ai",
-    messages: [
-      {
-        role: "system",
-        content: systemPrompt,
-      },
-      {
-        role: "user",
-        content: userMessage,
-      },
-    ],
-  };
-
-  try {
-    const response = await fetch(chatUrl, {
-      headers,
-      method: "POST",
-      body: JSON.stringify(chatPayload),
-    });
-
-    let result: any = null;
-    try {
-      result = await response.json();
-    } catch (parseErr) {
-      console.error("Alfred API parse error (chat/completions):", (parseErr as any)?.message || parseErr);
+    } catch (error) {
+        console.error("Erro ao chamar API do Alfred AI:", error);
+        return { error: error.message };
     }
-
-    if (!response.ok) {
-      console.error(
-        "Alfred API error (chat/completions):",
-        response.status,
-        response.statusText,
-        result
-      );
-      // Fallback para o endpoint /generate do Hugging Face
-      return await generateFallback(systemPrompt, userMessage, headers);
-    }
-
-    return result;
-  } catch (error: any) {
-    console.error("Alfred API exception (chat/completions):", error?.message || error);
-    try {
-      // Fallback para o endpoint /generate do Hugging Face
-      return await generateFallback(systemPrompt, userMessage, headers);
-    } catch (e2: any) {
-      console.error("Alfred API exception (generate):", e2?.message || e2);
-      return { error: e2?.message || "Erro ao comunicar com Alfred" };
-    }
-  }
 }
 
 async function generateFallback(systemPrompt: string, userMessage: string, headers: Record<string, string>) {
