@@ -35,6 +35,114 @@ export const TransactionConfirmationDialog: React.FC<TransactionConfirmationDial
     onClose();
   };
 
+  const renderValue = (value: any): string => {
+    if (typeof value === 'object' && value !== null) {
+      return JSON.stringify(value);
+    }
+    return String(value);
+  };
+
+  const formatKey = (key: string): string => {
+    // Convert camelCase to readable format
+    return key
+      .replace(/([A-Z])/g, ' $1')
+      .replace(/^./, str => str.toUpperCase())
+      .replace(/Token/g, ' Token')
+      .replace(/Amount/g, ' Amount')
+      .trim();
+  };
+
+  const renderTransactionDetails = () => {
+    const { action, fromToken, toToken, amount, token, period, collateral, details } = confirmation.details;
+    
+    switch (action) {
+      case 'swap':
+        return (
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="font-medium">De:</span>
+              <span className="text-foreground">{fromToken || confirmation.details.fromTokenName}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Para:</span>
+              <span className="text-foreground">{toToken || confirmation.details.toTokenName}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Quantidade:</span>
+              <span className="text-foreground">{amount}</span>
+            </div>
+          </div>
+        );
+      
+      case 'staking':
+        return (
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Token:</span>
+              <span className="text-foreground">{token}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Quantidade:</span>
+              <span className="text-foreground">{amount}</span>
+            </div>
+            {period && (
+              <div className="flex justify-between items-center">
+                <span className="font-medium">Período:</span>
+                <span className="text-foreground">{period}</span>
+              </div>
+            )}
+          </div>
+        );
+      
+      case 'lending':
+        return (
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Token:</span>
+              <span className="text-foreground">{token}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Quantidade:</span>
+              <span className="text-foreground">{amount}</span>
+            </div>
+          </div>
+        );
+      
+      case 'borrowing':
+        return (
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Token:</span>
+              <span className="text-foreground">{token}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-medium">Quantidade:</span>
+              <span className="text-foreground">{amount}</span>
+            </div>
+            {collateral && (
+              <div className="flex justify-between items-center">
+                <span className="font-medium">Garantia:</span>
+                <span className="text-foreground">{collateral}</span>
+              </div>
+            )}
+          </div>
+        );
+      
+      default:
+        // Fallback: render all properties safely
+        return (
+          <div className="space-y-2">
+            {Object.entries(confirmation.details).map(([key, value]) => (
+              <div key={key} className="flex justify-between items-center">
+                <span className="font-medium">{formatKey(key)}:</span>
+                <span className="text-foreground">{renderValue(value)}</span>
+              </div>
+            ))}
+          </div>
+        );
+    }
+  };
+
   return (
     <Dialog open={true} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
@@ -56,12 +164,7 @@ export const TransactionConfirmationDialog: React.FC<TransactionConfirmationDial
               <span className="text-primary">{confirmation.action}</span>
             </div>
             
-            {Object.entries(confirmation.details).map(([key, value]) => (
-              <div key={key} className="flex justify-between items-center">
-                <span className="font-medium capitalize">{key}:</span>
-                <span className="text-foreground">{value}</span>
-              </div>
-            ))}
+            {renderTransactionDetails()}
           </div>
         </div>
 
