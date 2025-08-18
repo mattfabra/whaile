@@ -179,25 +179,35 @@ export const useAlfredChat = () => {
 
   // Helper function to create transaction confirmation from parsed command
   const createTransactionConfirmation = (command: any): TransactionConfirmation => {
+    // Create a fresh copy of the command to avoid closure issues
+    const freshCommand = { ...command };
+    
     return {
-      action: getActionDescription(command),
-      details: command,
+      action: getActionDescription(freshCommand),
+      details: freshCommand,
       onConfirm: async () => {
-        console.log("Transaction confirmed:", command);
+        console.log("Transaction confirmed:", freshCommand);
         
-        // Execute the transaction based on action type
-        if (command.action === 'swap') {
-          await executeSwap(command, addMessage);
-        } else if (command.action === 'staking') {
-          await executeStaking(command, addMessage);
-        } else if (command.action === 'lending') {
-          await executeLending(command, addMessage);
-        } else if (command.action === 'borrowing') {
-          await executeBorrowing(command, addMessage);
+        // Clear confirmation immediately to reset state
+        setPendingConfirmation(null);
+        
+        // Execute the transaction based on action type with fresh data
+        if (freshCommand.action === 'swap') {
+          await executeSwap(freshCommand, addMessage);
+        } else if (freshCommand.action === 'staking') {
+          await executeStaking(freshCommand, addMessage);
+        } else if (freshCommand.action === 'lending') {
+          await executeLending(freshCommand, addMessage);
+        } else if (freshCommand.action === 'borrowing') {
+          await executeBorrowing(freshCommand, addMessage);
         }
       },
       onCancel: () => {
         console.log("Transaction cancelled");
+        
+        // Clear confirmation state
+        setPendingConfirmation(null);
+        
         const cancelMessage: Message = {
           id: Date.now().toString(),
           text: 'Operação cancelada pelo usuário.',
@@ -284,6 +294,7 @@ export const useAlfredChat = () => {
   }, []);
 
   const clearConfirmation = useCallback(() => {
+    console.log("Clearing confirmation state");
     setPendingConfirmation(null);
   }, []);
 
