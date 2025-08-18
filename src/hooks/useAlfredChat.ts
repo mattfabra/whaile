@@ -1,5 +1,9 @@
 import { useState, useCallback } from 'react';
 import { queryAlfred } from '@/services/alfred/alfredService';
+import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
+import { useStaking } from '@/contexts/StakingContext';
+import { useLending } from '@/hooks/useLending';
+import { useBorrowing } from '@/hooks/useBorrowing';
 
 interface Message {
   id: string;
@@ -15,6 +19,145 @@ interface TransactionConfirmation {
   onCancel: () => void;
 }
 
+// Create execution functions with actual integrations
+const useTransactionExecutor = () => {
+  const { executeTrade } = useTradeActions();
+  const { stake } = useStaking();
+  const { createLendingPosition } = useLending();
+  const { createBorrowingPosition } = useBorrowing();
+
+  const executeSwap = async (command: any, addMessage: (message: any) => void) => {
+    try {
+      console.log("Executing swap:", command);
+      
+      const tradeDetails = {
+        type: 'SWAP' as const,
+        fromCrypto: command.fromToken || command.fromTokenName,
+        toCrypto: command.toToken || command.toTokenName,
+        fromAmount: command.amount,
+        toAmount: 0,
+        price: 0,
+        fromCryptoName: command.fromTokenName,
+        toCryptoName: command.toTokenName,
+        fee: 0.003,
+        availableBalance: 0
+      };
+      
+      const result = await executeTrade(tradeDetails);
+      
+      if (result.success) {
+        const successMessage = {
+          id: Date.now().toString(),
+          text: `✅ Swap executado com sucesso!\n\n📊 **Detalhes da operação:**\n• Valor: ${command.amount} ${command.fromToken || command.fromTokenName}\n• Convertido para: ${command.toToken || command.toTokenName}\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Confirmado`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(successMessage);
+      } else {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Erro no swap: ${result.message}`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+      }
+    } catch (error) {
+      console.error("Swap execution error:", error);
+      const errorMessage = {
+        id: Date.now().toString(),
+        text: `❌ Erro inesperado durante o swap. Tente novamente.`,
+        isUser: false,
+        timestamp: new Date()
+      };
+      addMessage(errorMessage);
+    }
+  };
+
+  const executeStaking = async (command: any, addMessage: (message: any) => void) => {
+    try {
+      console.log("Executing staking:", command);
+      
+      await stake(command.token, command.amount, command.apy || 12);
+      
+      const successMessage = {
+        id: Date.now().toString(),
+        text: `✅ Staking iniciado com sucesso!\n\n📊 **Detalhes da operação:**\n• Token: ${command.token}\n• Quantidade: ${command.amount}\n• Período: ${command.period || 'Flexível'}\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Ativo`,
+        isUser: false,
+        timestamp: new Date()
+      };
+      addMessage(successMessage);
+    } catch (error) {
+      console.error("Staking execution error:", error);
+      const errorMessage = {
+        id: Date.now().toString(),
+        text: `❌ Erro no staking: ${error.message || 'Erro desconhecido'}`,
+        isUser: false,
+        timestamp: new Date()
+      };
+      addMessage(errorMessage);
+    }
+  };
+
+  const executeLending = async (command: any, addMessage: (message: any) => void) => {
+    try {
+      console.log("Executing lending:", command);
+      
+      await createLendingPosition(command.token, command.amount, command.apy || 8);
+      
+      const successMessage = {
+        id: Date.now().toString(),
+        text: `✅ Empréstimo criado com sucesso!\n\n📊 **Detalhes da operação:**\n• Token emprestado: ${command.token}\n• Quantidade: ${command.amount}\n• APY: ${command.apy || 8}%\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Ativo`,
+        isUser: false,
+        timestamp: new Date()
+      };
+      addMessage(successMessage);
+    } catch (error) {
+      console.error("Lending execution error:", error);
+      const errorMessage = {
+        id: Date.now().toString(),
+        text: `❌ Erro no empréstimo: ${error.message || 'Erro desconhecido'}`,
+        isUser: false,
+        timestamp: new Date()
+      };
+      addMessage(errorMessage);
+    }
+  };
+
+  const executeBorrowing = async (command: any, addMessage: (message: any) => void) => {
+    try {
+      console.log("Executing borrowing:", command);
+      
+      await createBorrowingPosition(
+        command.token, 
+        command.amount, 
+        command.apr || 10,
+        command.collateral || 'ETH',
+        command.collateralAmount || command.amount * 1.5
+      );
+      
+      const successMessage = {
+        id: Date.now().toString(),
+        text: `✅ Empréstimo realizado com sucesso!\n\n📊 **Detalhes da operação:**\n• Token emprestado: ${command.token}\n• Quantidade: ${command.amount}\n• Garantia: ${command.collateral || 'ETH'}\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Ativo`,
+        isUser: false,
+        timestamp: new Date()
+      };
+      addMessage(successMessage);
+    } catch (error) {
+      console.error("Borrowing execution error:", error);
+      const errorMessage = {
+        id: Date.now().toString(),
+        text: `❌ Erro no empréstimo: ${error.message || 'Erro desconhecido'}`,
+        isUser: false,
+        timestamp: new Date()
+      };
+      addMessage(errorMessage);
+    }
+  };
+
+  return { executeSwap, executeStaking, executeLending, executeBorrowing };
+};
+
 export const useAlfredChat = () => {
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -27,6 +170,44 @@ export const useAlfredChat = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isMinimized, setIsMinimized] = useState(true);
   const [pendingConfirmation, setPendingConfirmation] = useState<TransactionConfirmation | null>(null);
+  
+  const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
+
+  const addMessage = (message: Message) => {
+    setMessages(prev => [...prev, message]);
+  };
+
+  // Helper function to create transaction confirmation from parsed command
+  const createTransactionConfirmation = (command: any): TransactionConfirmation => {
+    return {
+      action: getActionDescription(command),
+      details: command,
+      onConfirm: async () => {
+        console.log("Transaction confirmed:", command);
+        
+        // Execute the transaction based on action type
+        if (command.action === 'swap') {
+          await executeSwap(command, addMessage);
+        } else if (command.action === 'staking') {
+          await executeStaking(command, addMessage);
+        } else if (command.action === 'lending') {
+          await executeLending(command, addMessage);
+        } else if (command.action === 'borrowing') {
+          await executeBorrowing(command, addMessage);
+        }
+      },
+      onCancel: () => {
+        console.log("Transaction cancelled");
+        const cancelMessage: Message = {
+          id: Date.now().toString(),
+          text: 'Operação cancelada pelo usuário.',
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(cancelMessage);
+      }
+    };
+  };
 
   const sendMessage = useCallback(async (text: string) => {
     if (!text.trim()) return;
@@ -96,7 +277,7 @@ export const useAlfredChat = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [executeSwap, executeStaking, executeLending, executeBorrowing, addMessage]);
 
   const toggleMinimized = useCallback(() => {
     setIsMinimized(prev => !prev);
@@ -117,30 +298,6 @@ export const useAlfredChat = () => {
   };
 };
 
-// Helper function to create transaction confirmation from parsed command
-function createTransactionConfirmation(command: any): TransactionConfirmation {
-  return {
-    action: getActionDescription(command),
-    details: command,
-    onConfirm: () => {
-      console.log("Transaction confirmed:", command);
-      // Here you would integrate with actual transaction execution based on action type
-      if (command.action === 'swap') {
-        executeSwap(command);
-      } else if (command.action === 'staking') {
-        executeStaking(command);
-      } else if (command.action === 'lending') {
-        executeLending(command);
-      } else if (command.action === 'borrowing') {
-        executeBorrowing(command);
-      }
-    },
-    onCancel: () => {
-      console.log("Transaction cancelled");
-    }
-  };
-}
-
 // Helper function to get action description in Portuguese
 function getActionDescription(command: any): string {
   switch (command.action) {
@@ -155,25 +312,4 @@ function getActionDescription(command: any): string {
     default:
       return command.action;
   }
-}
-
-// Placeholder functions for transaction execution - integrate with your existing services
-function executeSwap(command: any) {
-  console.log("Executing swap:", command);
-  // TODO: Integrate with DEX swap service
-}
-
-function executeStaking(command: any) {
-  console.log("Executing staking:", command);
-  // TODO: Integrate with staking service
-}
-
-function executeLending(command: any) {
-  console.log("Executing lending:", command);
-  // TODO: Integrate with lending service
-}
-
-function executeBorrowing(command: any) {
-  console.log("Executing borrowing:", command);
-  // TODO: Integrate with borrowing service
 }
