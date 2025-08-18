@@ -236,28 +236,42 @@ export const useAlfredChat = () => {
       const response = await queryAlfred(text.trim());
       
       if (response.reply) {
-        // Try to parse as JSON first (for structured commands)
+        // Check if response contains a JSON command (might be wrapped in text)
+        let parsedCommand = null;
+        
         try {
-          const parsedCommand = JSON.parse(response.reply);
-          
-          if (parsedCommand.action) {
-            // It's a structured command - show confirmation dialog
-            const confirmation = createTransactionConfirmation(parsedCommand);
-            setPendingConfirmation(confirmation);
-            
-            // Add a confirmation message to chat
-            const botMessage: Message = {
-              id: (Date.now() + 1).toString(),
-              text: `Entendi! Você quer fazer ${getActionDescription(parsedCommand)}. Clique em confirmar para prosseguir.`,
-              isUser: false,
-              timestamp: new Date()
-            };
-            setMessages(prev => [...prev, botMessage]);
-          } else {
-            throw new Error("Not a command");
-          }
+          // First try: direct JSON parse
+          parsedCommand = JSON.parse(response.reply);
         } catch (parseError) {
-          // It's a regular text response
+          // Second try: extract JSON from text using regex
+          const jsonMatch = response.reply.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            try {
+              parsedCommand = JSON.parse(jsonMatch[0]);
+            } catch (innerParseError) {
+              console.log("Failed to parse extracted JSON:", innerParseError);
+            }
+          }
+        }
+        
+        // Check if we have a valid command with action
+        if (parsedCommand && parsedCommand.action) {
+          console.log("Detected command:", parsedCommand);
+          
+          // Create confirmation dialog
+          const confirmation = createTransactionConfirmation(parsedCommand);
+          setPendingConfirmation(confirmation);
+          
+          // Add a confirmation message to chat (not the JSON)
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: `Entendi! Você quer fazer ${getActionDescription(parsedCommand)}. Clique em confirmar para prosseguir.`,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
+        } else {
+          // It's a regular text response - display as normal
           const botMessage: Message = {
             id: (Date.now() + 1).toString(),
             text: response.reply,
