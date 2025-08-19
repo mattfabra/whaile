@@ -63,7 +63,7 @@ const P2PInsurance = () => {
   const pendingVotes = 2;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-20">
       <Header />
       <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-6xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
         {/* Clean Header */}

@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { MessageCircle, Send, X, Minimize2, Maximize2 } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { MessageCircle, Send, ChevronUp, ChevronDown } from 'lucide-react';
 import { useAlfredChat } from '@/hooks/useAlfredChat';
 import { TransactionConfirmationDialog } from './TransactionConfirmationDialog';
 import { cn } from '@/lib/utils';
@@ -19,6 +20,7 @@ export const AlfredChat = () => {
   } = useAlfredChat();
   
   const [inputValue, setInputValue] = useState('');
+  const [isExpanded, setIsExpanded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -33,6 +35,10 @@ export const AlfredChat = () => {
     if (inputValue.trim() && !isLoading) {
       sendMessage(inputValue);
       setInputValue('');
+      // Auto-expand chat when user sends message
+      if (!isExpanded) {
+        setIsExpanded(true);
+      }
     }
   };
 
@@ -43,44 +49,46 @@ export const AlfredChat = () => {
     }
   };
 
+  const toggleExpanded = () => {
+    setIsExpanded(!isExpanded);
+  };
+
   return (
     <>
-      <div className={cn(
-        "fixed bottom-4 right-4 z-50 transition-all duration-300 ease-in-out",
-        isMinimized ? "w-16 h-16" : "w-96 h-[500px]"
-      )}>
-        <Card className={cn(
-          "bg-background/95 backdrop-blur-sm border-primary/20 shadow-xl",
-          isMinimized ? "rounded-full" : "rounded-lg"
+      {/* Alfred Footer Bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border/50">
+        {/* Expanded Chat Messages */}
+        <div className={cn(
+          "transition-all duration-300 ease-in-out overflow-hidden",
+          isExpanded ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
         )}>
-          {isMinimized ? (
-            <Button
-              onClick={toggleMinimized}
-              className="w-full h-full rounded-full bg-primary hover:bg-primary/90 text-primary-foreground"
-              size="icon"
-            >
-              <MessageCircle className="h-6 w-6" />
-            </Button>
-          ) : (
-            <div className="flex flex-col h-full">
-              {/* Header */}
-              <div className="flex items-center justify-between p-4 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <MessageCircle className="h-5 w-5 text-primary" />
-                  <span className="font-medium text-foreground">Alfred AI</span>
-                </div>
-                <Button
-                  onClick={toggleMinimized}
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                >
-                  <Minimize2 className="h-4 w-4" />
-                </Button>
+          <div className="p-4 border-b border-border/30">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <MessageCircle className="h-5 w-5 text-primary" />
+                <span className="font-medium text-foreground">Alfred AI - Seu Co-piloto</span>
               </div>
-
-              {/* Messages */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <Button
+                onClick={toggleExpanded}
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 hover:bg-muted"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </Button>
+            </div>
+            
+            {/* Messages with proper scrolling */}
+            <ScrollArea className="h-64 pr-4">
+              <div className="space-y-3">
+                {messages.length === 0 && (
+                  <div className="text-center text-muted-foreground text-sm py-8">
+                    <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p>Olá! Sou Alfred, seu assistente de trading.</p>
+                    <p className="text-xs mt-1">Digite comandos como "swap 100 USDT para BTC" ou "stake 50 ETH"</p>
+                  </div>
+                )}
+                
                 {messages.map((message) => (
                   <div
                     key={message.id}
@@ -91,10 +99,10 @@ export const AlfredChat = () => {
                   >
                     <div
                       className={cn(
-                        "max-w-[80%] rounded-lg px-3 py-2 text-sm",
+                        "max-w-[75%] rounded-lg px-3 py-2 text-sm break-words",
                         message.isUser
                           ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground"
+                          : "bg-muted text-foreground border border-border/50"
                       )}
                     >
                       {message.text}
@@ -104,7 +112,7 @@ export const AlfredChat = () => {
                 
                 {isLoading && (
                   <div className="flex justify-start">
-                    <div className="bg-muted text-muted-foreground rounded-lg px-3 py-2 text-sm">
+                    <div className="bg-muted text-muted-foreground rounded-lg px-3 py-2 text-sm border border-border/50">
                       <div className="flex items-center gap-1">
                         <div className="w-2 h-2 bg-current rounded-full animate-bounce"></div>
                         <div className="w-2 h-2 bg-current rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
@@ -116,30 +124,54 @@ export const AlfredChat = () => {
                 
                 <div ref={messagesEndRef} />
               </div>
+            </ScrollArea>
+          </div>
+        </div>
 
-              {/* Input */}
-              <div className="p-4 border-t border-border">
-                <div className="flex gap-2">
-                  <Input
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyPress={handleKeyPress}
-                    placeholder="Digite sua mensagem..."
-                    disabled={isLoading}
-                    className="flex-1"
-                  />
-                  <Button
-                    onClick={handleSendMessage}
-                    disabled={isLoading || !inputValue.trim()}
-                    size="icon"
-                  >
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </div>
+        {/* Always Visible Input Bar */}
+        <div className="p-4">
+          <div className="max-w-4xl mx-auto">
+            <div className="flex items-center gap-3">
+              <Button
+                onClick={toggleExpanded}
+                variant="ghost"
+                size="icon"
+                className="shrink-0 hover:bg-muted"
+              >
+                {isExpanded ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronUp className="h-4 w-4" />
+                )}
+              </Button>
+              
+              <div className="flex items-center gap-2 flex-1">
+                <MessageCircle className="h-5 w-5 text-primary shrink-0" />
+                <Input
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  placeholder="Pergunte ao Alfred: 'swap 100 USDT para ETH', 'meu saldo', 'stake SOL'..."
+                  disabled={isLoading}
+                  className="flex-1 bg-muted/50 border-border/50 focus:bg-background"
+                  onClick={() => {
+                    if (!isExpanded && messages.length > 0) {
+                      setIsExpanded(true);
+                    }
+                  }}
+                />
+                <Button
+                  onClick={handleSendMessage}
+                  disabled={isLoading || !inputValue.trim()}
+                  size="icon"
+                  className="shrink-0"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
               </div>
             </div>
-          )}
-        </Card>
+          </div>
+        </div>
       </div>
 
       {/* Transaction Confirmation Dialog */}

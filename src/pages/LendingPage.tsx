@@ -44,7 +44,7 @@ const LendingPage = () => {
   const { totals, lendingPositions, borrowingPositions } = mockData;
   
   return (
-    <div className="min-h-screen overflow-y-auto">
+    <div className="min-h-screen overflow-y-auto pb-20">
       <div className="container mx-auto p-4">
         <LendingPageHeader />
         
