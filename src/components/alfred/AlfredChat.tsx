@@ -48,17 +48,33 @@ export const AlfredChat = () => {
   const updateDynamicPlaceholder = (value: string) => {
     const lowerValue = value.toLowerCase().trim();
     
-    if (lowerValue.startsWith('swap')) {
-      setDynamicPlaceholder('[quantidade] [token de origem] para [token de destino]');
-    } else if (lowerValue.startsWith('staking')) {
-      setDynamicPlaceholder('[quantidade] [token]');
-    } else if (lowerValue.includes('tomar emprestado') || lowerValue.includes('emprestar de')) {
-      setDynamicPlaceholder('[quantidade] [token]');
-    } else if (lowerValue.includes('emprestar') || lowerValue.includes('lending')) {
-      setDynamicPlaceholder('[quantidade] [token]');
-    } else if (lowerValue.includes('comprar seguro') || lowerValue.includes('seguro')) {
-      setDynamicPlaceholder('[quantidade] [token]');
-    } else if (value.length === 0) {
+    // Swap variations
+    if (lowerValue.includes('swap') || lowerValue.includes('trocar') || lowerValue.includes('converter') || 
+        lowerValue.includes('mudar') || lowerValue.includes('transformar')) {
+      setDynamicPlaceholder('Swap [quantidade] [token de origem] para [token de destino]');
+    } 
+    // Staking variations
+    else if (lowerValue.includes('stak') || lowerValue.includes('apostar') || lowerValue.includes('bloquear') ||
+             lowerValue.includes('rendimento') || lowerValue.includes('render')) {
+      setDynamicPlaceholder('Staking [quantidade] [token]');
+    } 
+    // Borrowing variations
+    else if (lowerValue.includes('tomar emprestado') || lowerValue.includes('pegar emprestado') || 
+             lowerValue.includes('pedir emprestado') || lowerValue.includes('emprestar de') ||
+             lowerValue.includes('borrow') || lowerValue.includes('solicitar empréstimo')) {
+      setDynamicPlaceholder('Tomar emprestado [quantidade] [token], usando [colateral]');
+    } 
+    // Lending variations
+    else if (lowerValue.includes('emprestar') || lowerValue.includes('lending') || 
+             lowerValue.includes('aplicar') || lowerValue.includes('investir')) {
+      setDynamicPlaceholder('Emprestar [quantidade] [token]');
+    } 
+    // Insurance variations
+    else if (lowerValue.includes('seguro') || lowerValue.includes('insurance') || 
+             lowerValue.includes('proteção') || lowerValue.includes('cobertura')) {
+      setDynamicPlaceholder('Ativar seguro para [token/quantidade]');
+    } 
+    else if (value.length === 0) {
       setDynamicPlaceholder('Digite sua pergunta...');
     } else {
       setDynamicPlaceholder('Digite sua pergunta...');

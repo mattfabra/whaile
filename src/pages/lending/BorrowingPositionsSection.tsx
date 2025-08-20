@@ -1,15 +1,7 @@
 
 import { PositionCard } from "./PositionCard";
 import { EmptyPositionsCard } from "./EmptyPositionsCard";
-
-interface BorrowingPosition {
-  id: string;
-  asset: string;
-  amount: number;
-  apr: number;
-  interest: number;
-  collateral: { asset: string; amount: number };
-}
+import { BorrowingPosition } from "@/types/wallet";
 
 interface BorrowingPositionsSectionProps {
   borrowingPositions: BorrowingPosition[];
