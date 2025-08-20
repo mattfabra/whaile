@@ -21,6 +21,7 @@ export const AlfredChat = () => {
   
   const [inputValue, setInputValue] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
+  const [dynamicPlaceholder, setDynamicPlaceholder] = useState('Digite sua pergunta...');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -35,11 +36,39 @@ export const AlfredChat = () => {
     if (inputValue.trim() && !isLoading) {
       sendMessage(inputValue);
       setInputValue('');
+      setDynamicPlaceholder('Digite sua pergunta...');
       // Auto-expand chat when user sends message
       if (!isExpanded) {
         setIsExpanded(true);
       }
     }
+  };
+
+  // Função para atualizar o placeholder dinâmico baseado na palavra-chave
+  const updateDynamicPlaceholder = (value: string) => {
+    const lowerValue = value.toLowerCase().trim();
+    
+    if (lowerValue.startsWith('swap')) {
+      setDynamicPlaceholder('[quantidade] [token de origem] para [token de destino]');
+    } else if (lowerValue.startsWith('staking')) {
+      setDynamicPlaceholder('[quantidade] [token]');
+    } else if (lowerValue.includes('tomar emprestado') || lowerValue.includes('emprestar de')) {
+      setDynamicPlaceholder('[quantidade] [token]');
+    } else if (lowerValue.includes('emprestar') || lowerValue.includes('lending')) {
+      setDynamicPlaceholder('[quantidade] [token]');
+    } else if (lowerValue.includes('comprar seguro') || lowerValue.includes('seguro')) {
+      setDynamicPlaceholder('[quantidade] [token]');
+    } else if (value.length === 0) {
+      setDynamicPlaceholder('Digite sua pergunta...');
+    } else {
+      setDynamicPlaceholder('Digite sua pergunta...');
+    }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setInputValue(value);
+    updateDynamicPlaceholder(value);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -147,19 +176,26 @@ export const AlfredChat = () => {
               
               <div className="flex items-center gap-2 flex-1">
                 <MessageCircle className="h-5 w-5 text-primary shrink-0" />
-                <Input
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Pergunte ao Alfred: 'swap 100 USDT para ETH', 'meu saldo', 'stake SOL'..."
-                  disabled={isLoading}
-                  className="flex-1 bg-muted/50 border-border/50 focus:bg-background"
-                  onClick={() => {
-                    if (!isExpanded && messages.length > 0) {
-                      setIsExpanded(true);
-                    }
-                  }}
-                />
+                <div className="relative flex-1">
+                  <Input
+                    value={inputValue}
+                    onChange={handleInputChange}
+                    onKeyPress={handleKeyPress}
+                    placeholder={dynamicPlaceholder}
+                    disabled={isLoading}
+                    className="w-full bg-muted/50 border-border/50 focus:bg-background pr-20"
+                    onClick={() => {
+                      if (!isExpanded && messages.length > 0) {
+                        setIsExpanded(true);
+                      }
+                    }}
+                  />
+                  {inputValue && dynamicPlaceholder !== 'Digite sua pergunta...' && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground/60 pointer-events-none">
+                      Formato: {dynamicPlaceholder}
+                    </div>
+                  )}
+                </div>
                 <Button
                   onClick={handleSendMessage}
                   disabled={isLoading || !inputValue.trim()}

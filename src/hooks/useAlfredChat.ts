@@ -4,6 +4,8 @@ import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
 import { useStaking } from '@/contexts/StakingContext';
 import { useLending } from '@/hooks/useLending';
 import { useBorrowing } from '@/hooks/useBorrowing';
+import { useWallet } from '@/contexts/WalletContext';
+import { validateFinancialBalance } from '@/utils/financialValidation';
 
 interface Message {
   id: string;
@@ -25,10 +27,38 @@ const useTransactionExecutor = () => {
   const { stake } = useStaking();
   const { createLendingPosition } = useLending();
   const { createBorrowingPosition } = useBorrowing();
+  const { assets } = useWallet();
 
   const executeSwap = async (command: any, addMessage: (message: any) => void) => {
     try {
       console.log("Executing swap:", command);
+      
+      // Validar saldo antes do swap
+      const fromToken = command.fromToken || command.fromTokenName;
+      const userAsset = assets.find(asset => asset.symbol === fromToken);
+      
+      if (!userAsset) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${fromToken} em sua carteira.`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+      
+      const validation = validateFinancialBalance(userAsset.amount, command.amount, 'swap_validation');
+      if (!validation.isValid) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Saldo insuficiente para realizar esta operação. Disponível: ${validation.details.available} ${fromToken}, Necessário: ${validation.details.required} ${fromToken}`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
       
       const tradeDetails = {
         type: 'SWAP' as const,
@@ -40,7 +70,7 @@ const useTransactionExecutor = () => {
         fromCryptoName: command.fromTokenName,
         toCryptoName: command.toTokenName,
         fee: 0.003,
-        availableBalance: 0
+        availableBalance: userAsset.amount
       };
       
       const result = await executeTrade(tradeDetails);
@@ -78,6 +108,32 @@ const useTransactionExecutor = () => {
     try {
       console.log("Executing staking:", command);
       
+      // Validar saldo antes do staking
+      const userAsset = assets.find(asset => asset.symbol === command.token);
+      
+      if (!userAsset) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${command.token} em sua carteira.`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+      
+      const validation = validateFinancialBalance(userAsset.amount, command.amount, 'staking_validation');
+      if (!validation.isValid) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Saldo insuficiente para realizar esta operação. Disponível: ${validation.details.available} ${command.token}, Necessário: ${validation.details.required} ${command.token}`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+      
       await stake(command.token, command.amount, command.apy || 12);
       
       const successMessage = {
@@ -102,6 +158,32 @@ const useTransactionExecutor = () => {
   const executeLending = async (command: any, addMessage: (message: any) => void) => {
     try {
       console.log("Executing lending:", command);
+      
+      // Validar saldo antes do empréstimo
+      const userAsset = assets.find(asset => asset.symbol === command.token);
+      
+      if (!userAsset) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${command.token} em sua carteira.`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+      
+      const validation = validateFinancialBalance(userAsset.amount, command.amount, 'lending_validation');
+      if (!validation.isValid) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Saldo insuficiente para realizar esta operação. Disponível: ${validation.details.available} ${command.token}, Necessário: ${validation.details.required} ${command.token}`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
       
       await createLendingPosition(command.token, command.amount, command.apy || 8);
       
@@ -128,12 +210,40 @@ const useTransactionExecutor = () => {
     try {
       console.log("Executing borrowing:", command);
       
+      // Validar se tem o colateral necessário
+      const collateralAsset = command.collateral || 'ETH';
+      const collateralAmount = command.collateralAmount || command.amount * 1.5;
+      const userCollateral = assets.find(asset => asset.symbol === collateralAsset);
+      
+      if (!userCollateral) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${collateralAsset} para usar como garantia.`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+      
+      const validation = validateFinancialBalance(userCollateral.amount, collateralAmount, 'borrowing_validation');
+      if (!validation.isValid) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Garantia insuficiente para realizar esta operação. Disponível: ${validation.details.available} ${collateralAsset}, Necessário: ${validation.details.required} ${collateralAsset}`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+      
       await createBorrowingPosition(
         command.token, 
         command.amount, 
         command.apr || 10,
-        command.collateral || 'ETH',
-        command.collateralAmount || command.amount * 1.5
+        collateralAsset,
+        collateralAmount
       );
       
       const successMessage = {

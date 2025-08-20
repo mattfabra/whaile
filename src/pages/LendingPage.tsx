@@ -3,45 +3,22 @@ import { LendingPageHeader } from "./lending/LendingPageHeader";
 import { LendingOverviewCards } from "./lending/LendingOverviewCards";
 import { LendingPositionsSection } from "./lending/LendingPositionsSection";
 import { BorrowingPositionsSection } from "./lending/BorrowingPositionsSection";
+import { useWallet } from "@/contexts/WalletContext";
+import { useMemo } from "react";
 
 const LendingPage = () => {
-  // Mock data to replace what was coming from useInsurance
-  const mockData = {
-    totals: {
-      totalLent: 5000,
-      totalBorrowed: 2500
-    },
-    lendingPositions: [
-      {
-        id: "lend-1",
-        asset: "USDC",
-        amount: 3000,
-        apy: 5.2,
-        interest: 156,
-        startDate: new Date().toISOString()
-      },
-      {
-        id: "lend-2",
-        asset: "ETH",
-        amount: 2,
-        apy: 3.8,
-        interest: 0.076,
-        startDate: new Date().toISOString()
-      }
-    ],
-    borrowingPositions: [
-      {
-        id: "borr-1",
-        asset: "USDT",
-        amount: 2500,
-        apr: 7.5,
-        interest: 187.5,
-        collateral: { asset: "ETH", amount: 3 }
-      }
-    ]
-  };
+  const { lendingPositions, borrowingPositions } = useWallet();
   
-  const { totals, lendingPositions, borrowingPositions } = mockData;
+  // Calculate totals from real data
+  const totals = useMemo(() => {
+    const totalLent = lendingPositions.reduce((sum, pos) => sum + pos.amount, 0);
+    const totalBorrowed = borrowingPositions.reduce((sum, pos) => sum + pos.amount, 0);
+    
+    return {
+      totalLent,
+      totalBorrowed
+    };
+  }, [lendingPositions, borrowingPositions]);
   
   return (
     <div className="min-h-screen overflow-y-auto pb-20">

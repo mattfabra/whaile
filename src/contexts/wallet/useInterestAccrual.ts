@@ -38,11 +38,11 @@ export const useInterestAccrual = (
         positions.map(position => {
           const daysSinceStart = (Date.now() - new Date(position.startDate).getTime()) / (1000 * 60 * 60 * 24);
           const dailyInterestRate = position.apy / 365 / 100;
-          const newInterest = position.amount * dailyInterestRate * daysSinceStart - position.interest;
+          const totalInterest = position.amount * dailyInterestRate * daysSinceStart;
           
           return {
             ...position,
-            interest: position.interest + newInterest
+            interest: Math.max(0, totalInterest) // Ensure interest is never negative
           };
         })
       );
@@ -52,11 +52,11 @@ export const useInterestAccrual = (
         positions.map(position => {
           const daysSinceStart = (Date.now() - new Date(position.startDate).getTime()) / (1000 * 60 * 60 * 24);
           const dailyInterestRate = position.apr / 365 / 100;
-          const newInterest = position.amount * dailyInterestRate * daysSinceStart - position.interest;
+          const totalInterest = position.amount * dailyInterestRate * daysSinceStart;
           
           return {
             ...position,
-            interest: position.interest + newInterest
+            interest: Math.max(0, totalInterest) // Ensure interest is never negative
           };
         })
       );
