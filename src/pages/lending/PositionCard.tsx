@@ -41,7 +41,7 @@ export function PositionCard({ position, type }: PositionCardProps) {
           </div>
           
           <div className="flex justify-between">
-            <span className="text-sm">Taxa aplicada</span>
+            <span className="text-sm">{isLending ? "Rendimento estimado" : "Taxa de juros"}</span>
             <span className="font-medium text-primary">
               {isLending ? `${lendingPosition.apy}% ao ano` : `${borrowingPosition.apr}% ao ano`}
             </span>
@@ -50,6 +50,7 @@ export function PositionCard({ position, type }: PositionCardProps) {
           <div className="flex justify-between">
             <span className="text-sm">{isLending ? "Rendimento acumulado" : "Juros devidos"}</span>
             <span className={`font-medium ${isLending ? "text-green-500" : "text-red-500"}`}>
+              {isLending ? "+" : ""}
               <CryptoBalanceDisplay 
                 value={position.interest} 
                 symbol={position.asset}
@@ -58,6 +59,15 @@ export function PositionCard({ position, type }: PositionCardProps) {
               />
             </span>
           </div>
+          
+          {!isLending && (
+            <div className="flex justify-between">
+              <span className="text-sm">Prazo do empréstimo</span>
+              <span className="font-medium">
+                {borrowingPosition.duration ? `${borrowingPosition.duration} dias` : "Sem prazo definido"}
+              </span>
+            </div>
+          )}
           
           {isLending && (
             <div className="flex justify-between">

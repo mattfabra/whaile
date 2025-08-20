@@ -48,30 +48,42 @@ export const AlfredChat = () => {
   const updateDynamicPlaceholder = (value: string) => {
     const lowerValue = value.toLowerCase().trim();
     
-    // Swap variations
+    // Swap variations - mais natural language patterns
     if (lowerValue.includes('swap') || lowerValue.includes('trocar') || lowerValue.includes('converter') || 
-        lowerValue.includes('mudar') || lowerValue.includes('transformar')) {
+        lowerValue.includes('mudar') || lowerValue.includes('transformar') || 
+        lowerValue.includes('quero fazer um swap') || lowerValue.includes('faça um swap') ||
+        lowerValue.includes('você pode swapar') || lowerValue.includes('fazer swap') ||
+        lowerValue.includes('pode trocar') || lowerValue.includes('vou trocar')) {
       setDynamicPlaceholder('Swap [quantidade] [token de origem] para [token de destino]');
     } 
-    // Staking variations
+    // Staking variations - mais natural language patterns
     else if (lowerValue.includes('stak') || lowerValue.includes('apostar') || lowerValue.includes('bloquear') ||
-             lowerValue.includes('rendimento') || lowerValue.includes('render')) {
+             lowerValue.includes('rendimento') || lowerValue.includes('render') ||
+             lowerValue.includes('faça staking') || lowerValue.includes('quero stakear') ||
+             lowerValue.includes('você pode stakear') || lowerValue.includes('fazer staking') ||
+             lowerValue.includes('aplicar em staking') || lowerValue.includes('vou stakear')) {
       setDynamicPlaceholder('Staking [quantidade] [token]');
     } 
-    // Borrowing variations
+    // Borrowing variations - mais natural language patterns
     else if (lowerValue.includes('tomar emprestado') || lowerValue.includes('pegar emprestado') || 
              lowerValue.includes('pedir emprestado') || lowerValue.includes('emprestar de') ||
-             lowerValue.includes('borrow') || lowerValue.includes('solicitar empréstimo')) {
+             lowerValue.includes('borrow') || lowerValue.includes('solicitar empréstimo') ||
+             lowerValue.includes('quero emprestar') || lowerValue.includes('vou tomar emprestado') ||
+             lowerValue.includes('preciso de empréstimo') || lowerValue.includes('fazer empréstimo')) {
       setDynamicPlaceholder('Tomar emprestado [quantidade] [token], usando [colateral]');
     } 
-    // Lending variations
-    else if (lowerValue.includes('emprestar') || lowerValue.includes('lending') || 
-             lowerValue.includes('aplicar') || lowerValue.includes('investir')) {
+    // Lending variations - mais natural language patterns
+    else if (lowerValue.includes('emprestar para') || lowerValue.includes('lending') || 
+             lowerValue.includes('aplicar') || lowerValue.includes('investir') ||
+             lowerValue.includes('quero emprestar') || lowerValue.includes('vou emprestar') ||
+             lowerValue.includes('aplicar dinheiro') || lowerValue.includes('render dinheiro')) {
       setDynamicPlaceholder('Emprestar [quantidade] [token]');
     } 
-    // Insurance variations
+    // Insurance variations - mais natural language patterns
     else if (lowerValue.includes('seguro') || lowerValue.includes('insurance') || 
-             lowerValue.includes('proteção') || lowerValue.includes('cobertura')) {
+             lowerValue.includes('proteção') || lowerValue.includes('cobertura') ||
+             lowerValue.includes('ativar seguro') || lowerValue.includes('comprar seguro') ||
+             lowerValue.includes('você pode ativar') || lowerValue.includes('preciso de seguro')) {
       setDynamicPlaceholder('Ativar seguro para [token/quantidade]');
     } 
     else if (value.length === 0) {

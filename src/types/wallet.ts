@@ -33,6 +33,7 @@ export interface BorrowingPosition {
   apr: number;
   startDate: string;
   endDate?: string;
+  duration?: number; // Duration in days
   interest: number;
   collateral: {
     asset: string;
