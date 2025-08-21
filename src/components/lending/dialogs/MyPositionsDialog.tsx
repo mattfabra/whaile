@@ -5,9 +5,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CryptoBalanceDisplay } from '@/components/common/CryptoBalanceDisplay';
+import { CryptoLogo } from '@/components/common/CryptoLogo';
 import { useWallet } from '@/contexts/WalletContext';
 import { LendingPosition, BorrowingPosition } from '@/types/wallet';
-import { TrendingUp, TrendingDown, AlertTriangle, PlusCircle, MinusCircle, Eye } from 'lucide-react';
+import { TrendingUp, TrendingDown, AlertTriangle, Wallet, DollarSign } from 'lucide-react';
 
 interface MyPositionsDialogProps {
   open: boolean;
@@ -43,10 +44,12 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
     <Card key={position.id} className="border-primary/20">
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center text-xs font-semibold">
-              {position.asset.substring(0, 2)}
-            </div>
+          <div className="flex items-center gap-3">
+            <CryptoLogo 
+              symbol={position.asset} 
+              size="md"
+              className="shrink-0"
+            />
             <div>
               <h4 className="font-medium">{position.asset}</h4>
               <p className="text-xs text-muted-foreground">{position.apy}% APY</p>
@@ -100,16 +103,9 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
         </div>
 
         <div className="flex gap-2 mt-4">
-          <Button variant="outline" size="sm" className="flex-1">
-            <MinusCircle className="w-4 h-4 mr-1" />
-            Resgatar juros
-          </Button>
-          <Button variant="outline" size="sm" className="flex-1">
-            <MinusCircle className="w-4 h-4 mr-1" />
-            Retirar principal
-          </Button>
-          <Button variant="ghost" size="sm">
-            <Eye className="w-4 h-4" />
+          <Button variant="default" size="sm" className="flex-1">
+            <Wallet className="w-4 h-4 mr-1" />
+            Sacar
           </Button>
         </div>
       </CardContent>
@@ -122,14 +118,27 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
       ? (position.amount / position.collateral.amount) * 100 
       : 0;
     
+    // Calculate health factor (simplified: based on LTV)
+    const healthFactor = position.collateral 
+      ? ((position.collateral.value || position.collateral.amount) / currentDebt) * 100
+      : 0;
+    
+    const getHealthFactorColor = (hf: number) => {
+      if (hf > 150) return 'text-green-500';
+      if (hf > 120) return 'text-yellow-500';
+      return 'text-red-500';
+    };
+    
     return (
       <Card key={position.id} className="border-orange-200">
         <CardContent className="p-4">
           <div className="flex items-start justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center text-xs font-semibold">
-                {position.asset.substring(0, 2)}
-              </div>
+            <div className="flex items-center gap-3">
+              <CryptoLogo 
+                symbol={position.asset} 
+                size="md"
+                className="shrink-0"
+              />
               <div>
                 <h4 className="font-medium">{position.asset}</h4>
                 <p className="text-xs text-muted-foreground">{position.apr}% APR</p>
@@ -140,7 +149,7 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
                 <TrendingDown className="w-3 h-3 mr-1" />
                 Ativo
               </Badge>
-              {ltv > 40 && (
+              {healthFactor < 120 && (
                 <Badge variant="destructive" className="text-xs">
                   <AlertTriangle className="w-3 h-3 mr-1" />
                   Alto risco
@@ -176,7 +185,11 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
               <>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Colateral:</span>
-                  <span className="font-medium text-blue-500">
+                  <span className="font-medium text-blue-500 flex items-center gap-1">
+                    <CryptoLogo 
+                      symbol={position.collateral.asset} 
+                      size="sm"
+                    />
                     <CryptoBalanceDisplay 
                       value={position.collateral.amount} 
                       symbol={position.collateral.asset}
@@ -190,6 +203,13 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
                   <span className="text-muted-foreground">LTV:</span>
                   <span className={`font-medium ${getLTVColor(ltv)}`}>
                     {ltv.toFixed(1)}%
+                  </span>
+                </div>
+                
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Health Factor:</span>
+                  <span className={`font-medium ${getHealthFactorColor(healthFactor)}`}>
+                    {healthFactor.toFixed(2)}
                   </span>
                 </div>
               </>
@@ -209,16 +229,9 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
           </div>
 
           <div className="flex gap-2 mt-4">
-            <Button variant="outline" size="sm" className="flex-1">
-              <MinusCircle className="w-4 h-4 mr-1" />
-              Quitar/Amortizar
-            </Button>
-            <Button variant="outline" size="sm" className="flex-1">
-              <PlusCircle className="w-4 h-4 mr-1" />
-              Adicionar colateral
-            </Button>
-            <Button variant="ghost" size="sm">
-              <Eye className="w-4 h-4" />
+            <Button variant="default" size="sm" className="flex-1">
+              <DollarSign className="w-4 h-4 mr-1" />
+              Quitar
             </Button>
           </div>
         </CardContent>
