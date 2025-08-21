@@ -4,12 +4,16 @@ import { CryptoDropdown } from "../trading/quick-trade/CryptoDropdown";
 import { CryptoCard } from "./CryptoCard";
 import { TOKEN_LENDING_RATES, getTokenAPY } from "@/services/crypto/lending";  // Updated import
 import { LendingActionDialog } from "./LendingActionDialog";
+import { MyPositionsDialog } from "./dialogs/MyPositionsDialog";
 import { useWallet } from "@/contexts/WalletContext";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Eye } from "lucide-react";
 
 export function LendingTabContent() {
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [showActionDialog, setShowActionDialog] = useState(false);
+  const [showPositionsDialog, setShowPositionsDialog] = useState(false);
   const { lendingPositions } = useWallet();
   const dropdownRef = useRef<HTMLDivElement>(null);
   
@@ -35,13 +39,23 @@ export function LendingTabContent() {
   
   return (
     <div className="space-y-4">
-      {/* CryptoDropdown */}
-      <div className="w-full">
-        <CryptoDropdown
-          value={selectedToken || ""}
-          onChange={handleSelectToken}
-          placeholder="Buscar token para emprestar"
-        />
+      {/* Header with My Positions button */}
+      <div className="flex items-center justify-between">
+        <div className="w-full">
+          <CryptoDropdown
+            value={selectedToken || ""}
+            onChange={handleSelectToken}
+            placeholder="Buscar token para emprestar"
+          />
+        </div>
+        <Button 
+          variant="outline" 
+          onClick={() => setShowPositionsDialog(true)}
+          className="ml-3 shrink-0"
+        >
+          <Eye className="w-4 h-4 mr-1" />
+          Minhas Posições
+        </Button>
       </div>
       
       {/* Active Positions */}
@@ -102,6 +116,13 @@ export function LendingTabContent() {
           }}
         />
       )}
+
+      {/* My Positions Dialog */}
+      <MyPositionsDialog
+        open={showPositionsDialog}
+        onClose={() => setShowPositionsDialog(false)}
+        type="lending"
+      />
     </div>
   );
 }
