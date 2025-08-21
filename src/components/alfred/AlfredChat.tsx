@@ -44,51 +44,61 @@ export const AlfredChat = () => {
     }
   };
 
-  // Função para atualizar o placeholder dinâmico baseado na palavra-chave
+  // Função para atualizar o placeholder dinâmico baseado na palavra-chave (estilo Google)
   const updateDynamicPlaceholder = (value: string) => {
     const lowerValue = value.toLowerCase().trim();
     
-    // Swap variations - mais natural language patterns
+    // Se o campo está vazio, mostra o placeholder padrão
+    if (value.length === 0) {
+      setDynamicPlaceholder('Digite sua pergunta...');
+      return;
+    }
+    
+    // Swap variations - reconhece várias formas de expressar swap
     if (lowerValue.includes('swap') || lowerValue.includes('trocar') || lowerValue.includes('converter') || 
-        lowerValue.includes('mudar') || lowerValue.includes('transformar') || 
+        lowerValue.includes('mudar') || lowerValue.includes('transformar') || lowerValue.includes('cambiar') ||
         lowerValue.includes('quero fazer um swap') || lowerValue.includes('faça um swap') ||
         lowerValue.includes('você pode swapar') || lowerValue.includes('fazer swap') ||
-        lowerValue.includes('pode trocar') || lowerValue.includes('vou trocar')) {
-      setDynamicPlaceholder('Swap [quantidade] [token de origem] para [token de destino]');
+        lowerValue.includes('pode trocar') || lowerValue.includes('vou trocar') ||
+        lowerValue.includes('fazer uma troca') || lowerValue.includes('trocar por')) {
+      setDynamicPlaceholder('[quantidade] [token de origem] para [token de destino]');
     } 
-    // Staking variations - mais natural language patterns
+    // Staking variations - reconhece várias formas de expressar staking
     else if (lowerValue.includes('stak') || lowerValue.includes('apostar') || lowerValue.includes('bloquear') ||
-             lowerValue.includes('rendimento') || lowerValue.includes('render') ||
+             lowerValue.includes('rendimento') || lowerValue.includes('render') || lowerValue.includes('aplicar') ||
              lowerValue.includes('faça staking') || lowerValue.includes('quero stakear') ||
              lowerValue.includes('você pode stakear') || lowerValue.includes('fazer staking') ||
-             lowerValue.includes('aplicar em staking') || lowerValue.includes('vou stakear')) {
-      setDynamicPlaceholder('Staking [quantidade] [token]');
+             lowerValue.includes('aplicar em staking') || lowerValue.includes('vou stakear') ||
+             lowerValue.includes('stake de') || lowerValue.includes('apostar em')) {
+      setDynamicPlaceholder('[quantidade] [token]');
     } 
-    // Borrowing variations - mais natural language patterns
+    // Borrowing variations - reconhece várias formas de expressar empréstimo
     else if (lowerValue.includes('tomar emprestado') || lowerValue.includes('pegar emprestado') || 
              lowerValue.includes('pedir emprestado') || lowerValue.includes('emprestar de') ||
              lowerValue.includes('borrow') || lowerValue.includes('solicitar empréstimo') ||
-             lowerValue.includes('quero emprestar') || lowerValue.includes('vou tomar emprestado') ||
-             lowerValue.includes('preciso de empréstimo') || lowerValue.includes('fazer empréstimo')) {
-      setDynamicPlaceholder('Tomar emprestado [quantidade] [token], usando [colateral]');
+             lowerValue.includes('vou tomar emprestado') || lowerValue.includes('preciso de empréstimo') ||
+             lowerValue.includes('fazer empréstimo') || lowerValue.includes('empréstimo de') ||
+             lowerValue.includes('tomar um empréstimo') || lowerValue.includes('pedir um empréstimo')) {
+      setDynamicPlaceholder('[quantidade] [token], usando [colateral]');
     } 
-    // Lending variations - mais natural language patterns
+    // Lending variations - reconhece várias formas de expressar empréstimo (dar dinheiro)
     else if (lowerValue.includes('emprestar para') || lowerValue.includes('lending') || 
-             lowerValue.includes('aplicar') || lowerValue.includes('investir') ||
              lowerValue.includes('quero emprestar') || lowerValue.includes('vou emprestar') ||
-             lowerValue.includes('aplicar dinheiro') || lowerValue.includes('render dinheiro')) {
-      setDynamicPlaceholder('Emprestar [quantidade] [token]');
+             lowerValue.includes('aplicar dinheiro') || lowerValue.includes('render dinheiro') ||
+             lowerValue.includes('emprestar dinheiro') || lowerValue.includes('dar emprestado') ||
+             lowerValue.includes('fazer um empréstimo para') || lowerValue.includes('investir em empréstimo')) {
+      setDynamicPlaceholder('[quantidade] [token]');
     } 
-    // Insurance variations - mais natural language patterns
+    // Insurance variations - reconhece várias formas de expressar seguro
     else if (lowerValue.includes('seguro') || lowerValue.includes('insurance') || 
              lowerValue.includes('proteção') || lowerValue.includes('cobertura') ||
              lowerValue.includes('ativar seguro') || lowerValue.includes('comprar seguro') ||
-             lowerValue.includes('você pode ativar') || lowerValue.includes('preciso de seguro')) {
-      setDynamicPlaceholder('Ativar seguro para [token/quantidade]');
+             lowerValue.includes('você pode ativar') || lowerValue.includes('preciso de seguro') ||
+             lowerValue.includes('contratar seguro') || lowerValue.includes('fazer seguro')) {
+      setDynamicPlaceholder('[valor] [token] contra [risco]');
     } 
-    else if (value.length === 0) {
-      setDynamicPlaceholder('Digite sua pergunta...');
-    } else {
+    // Se não reconhece nenhum comando, mantém o placeholder padrão
+    else {
       setDynamicPlaceholder('Digite sua pergunta...');
     }
   };
@@ -205,24 +215,28 @@ export const AlfredChat = () => {
               <div className="flex items-center gap-2 flex-1">
                 <MessageCircle className="h-5 w-5 text-primary shrink-0" />
                 <div className="relative flex-1">
-                  <Input
-                    value={inputValue}
-                    onChange={handleInputChange}
-                    onKeyPress={handleKeyPress}
-                    placeholder={dynamicPlaceholder}
-                    disabled={isLoading}
-                    className="w-full bg-muted/50 border-border/50 focus:bg-background pr-20"
-                    onClick={() => {
-                      if (!isExpanded && messages.length > 0) {
-                        setIsExpanded(true);
-                      }
-                    }}
-                  />
-                  {inputValue && dynamicPlaceholder !== 'Digite sua pergunta...' && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground/60 pointer-events-none">
-                      Formato: {dynamicPlaceholder}
-                    </div>
-                  )}
+                  <div className="relative">
+                    <Input
+                      value={inputValue}
+                      onChange={handleInputChange}
+                      onKeyPress={handleKeyPress}
+                      placeholder="Digite sua pergunta..."
+                      disabled={isLoading}
+                      className="w-full bg-muted/50 border-border/50 focus:bg-background"
+                      onClick={() => {
+                        if (!isExpanded && messages.length > 0) {
+                          setIsExpanded(true);
+                        }
+                      }}
+                    />
+                    {/* Placeholder dinâmico estilo Google - aparece quando o usuário está digitando */}
+                    {inputValue && dynamicPlaceholder !== 'Digite sua pergunta...' && (
+                      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/40 pointer-events-none z-10">
+                        <span className="invisible">{inputValue}</span>
+                        <span className="text-muted-foreground/30">{dynamicPlaceholder.substring(inputValue.length)}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <Button
                   onClick={handleSendMessage}
