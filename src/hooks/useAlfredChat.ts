@@ -21,6 +21,96 @@ interface TransactionConfirmation {
   onCancel: () => void;
 }
 
+interface LoanIntent {
+  borrowAsset: string;
+  borrowAmount: number;
+  collateralAsset?: string;
+  collateralAmount?: number;
+  isOperation: boolean;
+}
+
+// Helper function to parse loan operations directly from text
+const parseLoanIntent = (text: string): LoanIntent | null => {
+  const lowerText = text.toLowerCase().trim();
+  
+  // Check if it's a status query first
+  const isStatusQuery = lowerText.includes('meus empréstimos') ||
+                       lowerText.includes('status de empréstimos') ||
+                       lowerText.includes('quanto tenho emprestado') ||
+                       lowerText.includes('empréstimos ativos') ||
+                       lowerText.includes('posições de empréstimo') ||
+                       (lowerText.includes('empréstimo') && (lowerText.includes('status') || lowerText.includes('situação')));
+  
+  // Check if it's a borrowing operation intent
+  const isBorrowingOperation = lowerText.includes('tomar emprestado') || 
+                             lowerText.includes('pegar emprestado') || 
+                             lowerText.includes('pedir emprestado') || 
+                             lowerText.includes('borrow') ||
+                             lowerText.includes('solicitar empréstimo') ||
+                             lowerText.includes('fazer empréstimo') ||
+                             lowerText.includes('tomar um empréstimo') ||
+                             lowerText.includes('preciso de empréstimo') ||
+                             lowerText.includes('quero pegar') ||
+                             lowerText.includes('quero tomar') ||
+                             lowerText.includes('empréstimo') ||
+                             (lowerText.includes('emprestar') && (lowerText.includes('de') || lowerText.includes('preciso')));
+  
+  // If it's a status query, return early with no parsing
+  if (isStatusQuery && !isBorrowingOperation) return null;
+  
+  if (!isBorrowingOperation && !isStatusQuery) return null;
+
+  // Detect token immediately when borrowing operation is mentioned
+  const tokenMatch = text.match(/(?:tomar emprestado|pegar emprestado|quero pegar|quero tomar|borrow|empréstimo)\s+(?:de\s+)?(\d+(?:\.\d+)?)?\s*([A-Z]{2,10})/i);
+  
+  if (tokenMatch) {
+    const [, amountStr, asset] = tokenMatch;
+    const amount = amountStr ? parseFloat(amountStr) : 1;
+    
+    // Return intent only for complete operations (with amount specified)
+    if (amount <= 0 || !amountStr) return null;
+    
+    const result: LoanIntent = {
+      borrowAsset: asset.toUpperCase(),
+      borrowAmount: amount,
+      isOperation: true
+    };
+
+    // Check for collateral in the same text
+    const collateralMatch = text.match(/(?:com|colateral|colocando)\s+(\d+(?:\.\d+)?)\s+([A-Z]{2,10})/i);
+    if (collateralMatch) {
+      const [, collateralAmountStr, collateralAsset] = collateralMatch;
+      const collateralAmount = parseFloat(collateralAmountStr);
+      if (!isNaN(collateralAmount) && collateralAmount > 0) {
+        result.collateralAsset = collateralAsset.toUpperCase();
+        result.collateralAmount = collateralAmount;
+      }
+    }
+
+    return result;
+  }
+
+  return null;
+};
+
+// Helper function to convert loan intent to command object
+const checkForLoanOperationCommand = (text: string): any | null => {
+  const loanIntent = parseLoanIntent(text);
+  
+  if (!loanIntent || !loanIntent.isOperation || !loanIntent.borrowAmount) {
+    return null;
+  }
+
+  return {
+    action: 'borrowing',
+    token: loanIntent.borrowAsset,
+    amount: loanIntent.borrowAmount,
+    collateral: loanIntent.collateralAsset || 'USDT', // Default collateral
+    collateralAmount: loanIntent.collateralAmount,
+    apr: 10 // Default APR
+  };
+};
+
 // Create execution functions with actual integrations
 const useTransactionExecutor = () => {
   const { executeTrade } = useTradeActions();
@@ -357,6 +447,27 @@ export const useAlfredChat = () => {
         const botMessage: Message = {
           id: (Date.now() + 1).toString(),
           text: statusResponse,
+          isUser: false,
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, botMessage]);
+        setIsLoading(false);
+        return;
+      }
+      
+      // Check for immediate loan operation confirmation - NEW LOGIC
+      const loanOperationCommand = checkForLoanOperationCommand(text.trim());
+      if (loanOperationCommand) {
+        console.log("Detected immediate loan operation:", loanOperationCommand);
+        
+        // Create confirmation dialog directly
+        const confirmation = createTransactionConfirmation(loanOperationCommand);
+        setPendingConfirmation(confirmation);
+        
+        // Add a confirmation message to chat
+        const botMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: `Entendi! Você quer fazer ${getActionDescription(loanOperationCommand)}. Clique em confirmar para prosseguir.`,
           isUser: false,
           timestamp: new Date()
         };

@@ -29,10 +29,12 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
   prices, 
   userAssets 
 }) => {
-  if (!intent || !intent.borrowAsset || !intent.borrowAmount) return null;
+  if (!intent || !intent.borrowAsset) return null;
 
+  // Use the specified amount or default to 1 for calculation purposes
+  const borrowAmount = intent.borrowAmount || 1;
   const borrowPrice = prices.find(p => p.symbol === intent.borrowAsset)?.price || 0;
-  const borrowValueUSD = intent.borrowAmount * borrowPrice;
+  const borrowValueUSD = borrowAmount * borrowPrice;
 
   // Calculate requirements for different collateral options (only show tokens user has)
   const collateralOptions = Object.keys(ASSET_RISK_FACTORS)
@@ -43,7 +45,7 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
     .map(asset => {
       const requiredAmount = calculateRequiredCollateral(
         intent.borrowAsset,
-        intent.borrowAmount,
+        borrowAmount,
         asset,
         prices.map(p => ({ ...p, name: '', change24h: 0, volume24h: 0, marketCap: 0, lastUpdated: '' }))
       );
@@ -65,7 +67,7 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
   if (intent.collateralAsset && intent.collateralAmount) {
     const requiredCollateral = calculateRequiredCollateral(
       intent.borrowAsset,
-      intent.borrowAmount,
+      borrowAmount,
       intent.collateralAsset,
       prices.map(p => ({ ...p, name: '', change24h: 0, volume24h: 0, marketCap: 0, lastUpdated: '' }))
     );
@@ -91,7 +93,7 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
         <div className="flex items-center gap-2">
           <Lock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           <span className="font-medium text-sm text-blue-900 dark:text-blue-100">
-            💰 Para tomar <strong>{intent.borrowAmount} {intent.borrowAsset}</strong> 
+            💰 Para tomar <strong>{borrowAmount} {intent.borrowAsset}</strong> 
             <span className="text-blue-700 dark:text-blue-300 ml-1">
               (~${borrowValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 0 })})
             </span>, você precisa de colateral:

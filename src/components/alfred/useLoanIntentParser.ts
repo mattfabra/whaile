@@ -34,6 +34,7 @@ export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
                                  lowerText.includes('preciso de empréstimo') ||
                                  lowerText.includes('quero pegar') ||
                                  lowerText.includes('quero tomar') ||
+                                 lowerText.includes('empréstimo') ||
                                  (lowerText.includes('emprestar') && (lowerText.includes('de') || lowerText.includes('preciso')));
       
       // If it's a status query, return early with no parsing
@@ -41,10 +42,36 @@ export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
       
       if (!isBorrowingOperation && !isStatusQuery) return null;
 
-      // Priority: if phrase contains quantity + token + collateral, it's always operation
-      const hasQuantityAndToken = /\d+(?:\.\d+)?\s+[A-Z]{2,10}/i.test(text);
-      const hasCollateralMention = lowerText.includes('colateral') || lowerText.includes('com ') || lowerText.includes('colocando');
+      // Detect token immediately when borrowing operation is mentioned
+      const tokenMatch = text.match(/(?:tomar emprestado|pegar emprestado|quero pegar|quero tomar|borrow|empréstimo)\s+(?:de\s+)?(\d+(?:\.\d+)?)?\s*([A-Z]{2,10})/i);
       
+      if (tokenMatch) {
+        const [, amountStr, asset] = tokenMatch;
+        const amount = amountStr ? parseFloat(amountStr) : 0;
+        
+        // Return intent even without amount specified - this triggers the banner
+        const result: LoanIntent = {
+          borrowAsset: asset.toUpperCase(),
+          borrowAmount: amount > 0 ? amount : 1, // Default to 1 if no amount specified
+          isOperation: true
+        };
+
+        // Check for collateral in the same text
+        const collateralMatch = text.match(/(?:com|colateral|colocando)\s+(\d+(?:\.\d+)?)\s+([A-Z]{2,10})/i);
+        if (collateralMatch) {
+          const [, collateralAmountStr, collateralAsset] = collateralMatch;
+          const collateralAmount = parseFloat(collateralAmountStr);
+          if (!isNaN(collateralAmount) && collateralAmount > 0) {
+            result.collateralAsset = collateralAsset.toUpperCase();
+            result.collateralAmount = collateralAmount;
+          }
+        }
+
+        return result;
+      }
+
+      // Fallback to original parsing logic for complete phrases
+      const hasQuantityAndToken = /\d+(?:\.\d+)?\s+[A-Z]{2,10}/i.test(text);
       const isOperation = isBorrowingOperation && hasQuantityAndToken;
       
       if (!isOperation) return null;
