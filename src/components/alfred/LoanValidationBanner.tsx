@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ASSET_RISK_FACTORS, calculateRequiredCollateral } from '@/services/crypto/ltvService';
 import { CryptoLogo } from '@/components/common/CryptoLogo';
+import { formatCryptoBalanceSimple } from '@/utils/cryptoFormatters';
 
 interface LoanIntent {
   borrowAsset: string;
@@ -53,11 +54,12 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
       
       return {
         asset,
-        requiredAmount: Math.max(requiredAmount, 0.01),
+        requiredAmount,
         userBalance,
         hasSufficient: userBalance >= requiredAmount
       };
     })
+    .filter(option => option.requiredAmount > 0) // Filter out invalid calculations
     .sort((a, b) => a.requiredAmount - b.requiredAmount);
 
   // Check if user provided specific collateral
@@ -76,10 +78,10 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
     
     if (intent.collateralAmount < requiredCollateral) {
       validationStatus = 'insufficient';
-      validationMessage = `Colateral insuficiente. Você precisa de pelo menos ${requiredCollateral.toFixed(4)} ${intent.collateralAsset}.`;
+      validationMessage = `Colateral insuficiente. Você precisa de pelo menos ${formatCryptoBalanceSimple(requiredCollateral)} ${intent.collateralAsset}.`;
     } else if (userBalance < intent.collateralAmount) {
       validationStatus = 'insufficient';
-      validationMessage = `Saldo insuficiente. Você tem apenas ${userBalance.toFixed(4)} ${intent.collateralAsset}.`;
+      validationMessage = `Saldo insuficiente. Você tem apenas ${formatCryptoBalanceSimple(userBalance)} ${intent.collateralAsset}.`;
     } else {
       validationStatus = 'valid';
       validationMessage = `✅ Colateral suficiente para o empréstimo.`;
@@ -118,7 +120,7 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
               </div>
               <div className="flex items-center gap-2">
                 <span className="font-mono font-bold">
-                  {option.requiredAmount.toFixed(4)} {option.asset}
+                  {formatCryptoBalanceSimple(option.requiredAmount)} {option.asset}
                 </span>
                 {option.hasSufficient ? (
                   <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
