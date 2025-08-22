@@ -37,8 +37,15 @@ export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
                                  lowerText.includes('empréstimo') ||
                                  (lowerText.includes('emprestar') && (lowerText.includes('de') || lowerText.includes('preciso')));
       
-      // If it's a status query, return early with no parsing
-      if (isStatusQuery && !isBorrowingOperation) return null;
+      // Priority: if text contains quantity + token + collateral, always treat as operation
+      const hasQuantityTokenPattern = /\d+(?:\.\d+)?\s+[A-Z]{2,10}/i.test(text);
+      const hasCollateralReference = lowerText.includes('com') || lowerText.includes('colateral') || lowerText.includes('colocando');
+      
+      if (hasQuantityTokenPattern && hasCollateralReference && isBorrowingOperation) {
+        // Force operation, not status query
+      } else if (isStatusQuery && !isBorrowingOperation) {
+        return null;
+      }
       
       if (!isBorrowingOperation && !isStatusQuery) return null;
 

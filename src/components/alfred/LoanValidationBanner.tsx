@@ -32,9 +32,13 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
 }) => {
   if (!intent || !intent.borrowAsset) return null;
 
-  // Use the specified amount or default to 1 for calculation purposes
-  const borrowAmount = intent.borrowAmount || 1;
+  // Use the specified amount - don't show banner without proper amount
+  const borrowAmount = intent.borrowAmount;
+  if (!borrowAmount || borrowAmount <= 0) return null;
+  
   const borrowPrice = prices.find(p => p.symbol === intent.borrowAsset)?.price || 0;
+  if (borrowPrice <= 0) return null;
+  
   const borrowValueUSD = borrowAmount * borrowPrice;
 
   // Calculate requirements for different collateral options (only show tokens user has)
@@ -62,9 +66,10 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
     .filter(option => option.requiredAmount > 0) // Filter out invalid calculations
     .sort((a, b) => a.requiredAmount - b.requiredAmount);
 
-  // Check if user provided specific collateral
-  let validationStatus: 'valid' | 'insufficient' | 'invalid' = 'valid';
+  // Check if user provided specific collateral - strict validation
+  let validationStatus: 'valid' | 'insufficient' | 'invalid' = 'insufficient';
   let validationMessage = '';
+  let hasValidCollateral = false;
 
   if (intent.collateralAsset && intent.collateralAmount) {
     const requiredCollateral = calculateRequiredCollateral(
@@ -78,15 +83,19 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
     
     if (intent.collateralAmount < requiredCollateral) {
       validationStatus = 'insufficient';
-      validationMessage = `Colateral insuficiente. Você precisa de pelo menos ${formatCryptoBalanceSimple(requiredCollateral)} ${intent.collateralAsset}.`;
+      validationMessage = `Colateral insuficiente. Ajuste o valor para continuar. Mínimo necessário: ${formatCryptoBalanceSimple(requiredCollateral)} ${intent.collateralAsset}`;
     } else if (userBalance < intent.collateralAmount) {
       validationStatus = 'insufficient';
-      validationMessage = `Saldo insuficiente. Você tem apenas ${formatCryptoBalanceSimple(userBalance)} ${intent.collateralAsset}.`;
+      validationMessage = `Saldo insuficiente. Você tem apenas ${formatCryptoBalanceSimple(userBalance)} ${intent.collateralAsset} disponível.`;
     } else {
       validationStatus = 'valid';
       validationMessage = `✅ Colateral suficiente para o empréstimo.`;
+      hasValidCollateral = true;
     }
   }
+
+  // Hide banner if valid collateral is provided (let confirmation dialog appear)
+  if (hasValidCollateral) return null;
 
   return (
     <Card className="mx-4 mb-3 p-4 bg-blue-50 border-blue-200 dark:bg-blue-950/30 dark:border-blue-800/50">
@@ -102,30 +111,30 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
           </span>
         </div>
 
-        {/* Collateral Options - Clean and Simple */}
+        {/* Collateral Options - Show minimum required */}
         <div className="space-y-1">
           {collateralOptions.slice(0, 3).map((option) => (
             <div
               key={option.asset}
               className={cn(
-                "flex items-center justify-between p-2 rounded-lg text-sm",
+                "flex items-center justify-between p-3 rounded-lg text-sm border-2",
                 option.hasSufficient 
-                  ? "bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-700/50 dark:text-emerald-200" 
-                  : "bg-orange-50 border border-orange-200 text-orange-800 dark:bg-orange-950/30 dark:border-orange-700/50 dark:text-orange-200"
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-600/50 dark:text-emerald-100" 
+                  : "bg-red-50 border-red-300 text-red-900 dark:bg-red-950/40 dark:border-red-600/50 dark:text-red-100"
               )}
             >
               <div className="flex items-center gap-2">
-                <CryptoLogo symbol={option.asset} className="w-4 h-4" />
-                <span className="font-semibold">{option.asset}:</span>
+                <CryptoLogo symbol={option.asset} className="w-5 h-5" />
+                <span className="font-bold">{option.asset}:</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-bold">
+              <div className="flex items-center gap-3">
+                <span className="font-mono font-bold text-base">
                   {formatCryptoBalanceSimple(option.requiredAmount)} {option.asset}
                 </span>
                 {option.hasSufficient ? (
-                  <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <AlertCircle className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                  <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
                 )}
               </div>
             </div>

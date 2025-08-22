@@ -7,6 +7,7 @@ import { useBorrowing } from '@/hooks/useBorrowing';
 import { useWallet } from '@/contexts/WalletContext';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { validateFinancialBalance } from '@/utils/financialValidation';
+import { ASSET_RISK_FACTORS } from '@/services/crypto/ltvService';
 
 interface Message {
   id: string;
@@ -119,6 +120,7 @@ const useTransactionExecutor = () => {
   const { createLendingPosition } = useLending();
   const { createBorrowingPosition } = useBorrowing();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
+  const { prices } = useCryptoPrices();
 
   const executeSwap = async (command: any, addMessage: (message: any) => void) => {
     try {
@@ -304,15 +306,58 @@ const useTransactionExecutor = () => {
     try {
       console.log("Executing borrowing:", command);
       
-      // Validar se tem o colateral necessário
-      const collateralAsset = command.collateral || 'ETH';
-      const collateralAmount = command.collateralAmount || command.amount * 1.5;
+      // Validação rigorosa do colateral usando cálculos corretos
+      const collateralAsset = command.collateral || 'USDT';
+      const collateralAmount = command.collateralAmount;
+      
+      if (!collateralAmount || collateralAmount <= 0) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Quantidade de colateral não especificada. Use o formato: "tomar 1 ETH emprestado com 3500 USDT"`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+      
       const userCollateral = assets.find(asset => asset.symbol === collateralAsset);
       
       if (!userCollateral) {
         const errorMessage = {
           id: Date.now().toString(),
-          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${collateralAsset} para usar como garantia.`,
+          text: `❌ Você não possui ${collateralAsset} para usar como colateral.`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+
+      // Calcular colateral mínimo necessário usando os preços atuais
+      const borrowPrice = prices.find(p => p.symbol === command.token)?.price || 0;
+      const collateralPrice = prices.find(p => p.symbol === collateralAsset)?.price || 0;
+      
+      if (borrowPrice <= 0 || collateralPrice <= 0) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Não foi possível obter preços atualizados. Tente novamente.`,
+          isUser: false,
+          timestamp: new Date()
+        };
+        addMessage(errorMessage);
+        return;
+      }
+
+      const borrowValueUSD = command.amount * borrowPrice;
+      const ltvRatio = ASSET_RISK_FACTORS[collateralAsset] || 0.5;
+      const requiredCollateralValueUSD = borrowValueUSD / ltvRatio;
+      const requiredCollateralAmount = requiredCollateralValueUSD / collateralPrice;
+
+      if (collateralAmount < requiredCollateralAmount) {
+        const errorMessage = {
+          id: Date.now().toString(),
+          text: `❌ Colateral insuficiente. Ajuste o valor para continuar.\nNecessário: ${requiredCollateralAmount.toFixed(4)} ${collateralAsset}\nFornecido: ${collateralAmount} ${collateralAsset}`,
           isUser: false,
           timestamp: new Date()
         };
@@ -324,7 +369,7 @@ const useTransactionExecutor = () => {
       if (!validation.isValid) {
         const errorMessage = {
           id: Date.now().toString(),
-          text: `❌ Garantia insuficiente para realizar esta operação. Disponível: ${validation.details.available} ${collateralAsset}, Necessário: ${validation.details.required} ${collateralAsset}`,
+          text: `❌ Saldo insuficiente. Disponível: ${validation.details.available} ${collateralAsset}, Necessário: ${validation.details.required} ${collateralAsset}`,
           isUser: false,
           timestamp: new Date()
         };
@@ -459,7 +504,7 @@ export const useAlfredChat = () => {
       
       // Check for immediate loan operation confirmation with validation
       const loanOperationCommand = checkForLoanOperationCommand(text.trim());
-      if (loanOperationCommand) {
+      if (loanOperationCommand && loanOperationCommand.collateralAmount) {
         console.log("Detected immediate loan operation:", loanOperationCommand);
         
         // Import validation functions
