@@ -6,7 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageCircle, Send, ChevronUp, ChevronDown } from 'lucide-react';
 import { useAlfredChat } from '@/hooks/useAlfredChat';
 import { TransactionConfirmationDialog } from './TransactionConfirmationDialog';
-import { DynamicPlaceholder } from './DynamicPlaceholder';
+import { IntelligentGhostText } from './IntelligentGhostText';
 import { LoanValidationBanner } from './LoanValidationBanner';
 import { useLoanIntentParser } from './useLoanIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
@@ -27,7 +27,6 @@ export const AlfredChat = () => {
   const { assets } = useWallet();
   const [inputValue, setInputValue] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
-  const [dynamicPlaceholder, setDynamicPlaceholder] = useState('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   // Parse loan intent from input
@@ -49,7 +48,6 @@ export const AlfredChat = () => {
     if (inputValue.trim() && !isLoading) {
       sendMessage(inputValue);
       setInputValue('');
-      setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
       // Auto-expand chat when user sends message
       if (!isExpanded) {
         setIsExpanded(true);
@@ -57,76 +55,9 @@ export const AlfredChat = () => {
     }
   };
 
-  // Função para atualizar o placeholder dinâmico baseado na palavra-chave (estilo Google inline)
-  const updateDynamicPlaceholder = (value: string) => {
-    const lowerValue = value.toLowerCase().trim();
-    
-    // Se o campo está vazio, mostra o placeholder padrão
-    if (value.length === 0) {
-      setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
-      return;
-    }
-    
-    // Detectar intenções em linguagem natural (PT + EN + sinônimos)
-    
-    // Swap variations - amplo reconhecimento
-    if (lowerValue.includes('swap') || lowerValue.includes('trocar') || lowerValue.includes('converter') || 
-        lowerValue.includes('exchange') || lowerValue.includes('swapar') || lowerValue.includes('convert') ||
-        lowerValue.includes('quero fazer um swap') || lowerValue.includes('faça um swap') ||
-        lowerValue.includes('você pode swapar') || lowerValue.includes('fazer swap') ||
-        lowerValue.includes('pode trocar') || lowerValue.includes('vou trocar') ||
-        lowerValue.includes('fazer uma troca') || lowerValue.includes('trocar por') ||
-        lowerValue.includes('cambiar') || lowerValue.includes('transformar')) {
-      setDynamicPlaceholder(' [quantidade] [token de origem] para [token de destino]');
-    } 
-    // Staking variations - amplo reconhecimento
-    else if (lowerValue.includes('stak') || lowerValue.includes('apostar') || lowerValue.includes('bloquear') ||
-             lowerValue.includes('travar') || lowerValue.includes('render') || lowerValue.includes('aplicar') ||
-             lowerValue.includes('faça staking') || lowerValue.includes('quero stakear') ||
-             lowerValue.includes('você pode stakear') || lowerValue.includes('fazer staking') ||
-             lowerValue.includes('aplicar em staking') || lowerValue.includes('vou stakear') ||
-             lowerValue.includes('stake de') || lowerValue.includes('apostar em') || lowerValue.includes('stake')) {
-      setDynamicPlaceholder(' [quantidade] [token]');
-    } 
-    // Borrowing/Tomar emprestado variations
-    else if (lowerValue.includes('tomar emprestado') || lowerValue.includes('pegar emprestado') || 
-             lowerValue.includes('pedir emprestado') || lowerValue.includes('borrow') ||
-             lowerValue.includes('solicitar empréstimo') || lowerValue.includes('vou tomar emprestado') ||
-             lowerValue.includes('preciso de empréstimo') || lowerValue.includes('fazer empréstimo') ||
-             lowerValue.includes('tomar um empréstimo') || lowerValue.includes('pedir um empréstimo') ||
-             lowerValue.includes('quero um empréstimo') || lowerValue.includes('preciso emprestar') ||
-             (lowerValue.includes('emprestar') && (lowerValue.includes('de') || lowerValue.includes('preciso')))) {
-      setDynamicPlaceholder(' [quantidade] [token] com colateral [quantidade] [token]');
-    } 
-    // Lending/Emprestar variations (dar dinheiro emprestado)
-    else if (lowerValue.includes('emprestar para') || lowerValue.includes('lending') || 
-             lowerValue.includes('quero emprestar') || lowerValue.includes('vou emprestar') ||
-             lowerValue.includes('aplicar dinheiro') || lowerValue.includes('render dinheiro') ||
-             lowerValue.includes('emprestar dinheiro') || lowerValue.includes('dar emprestado') ||
-             lowerValue.includes('fazer um empréstimo para') || lowerValue.includes('investir em empréstimo') ||
-             lowerValue.includes('fornecer liquidez') || lowerValue.includes('colocar para render') ||
-             (lowerValue.includes('emprestar') && !lowerValue.includes('tomar') && !lowerValue.includes('pegar') && 
-              !lowerValue.includes('pedir') && !lowerValue.includes('preciso'))) {
-      setDynamicPlaceholder(' [quantidade] [token]');
-    } 
-    // Insurance variations
-    else if (lowerValue.includes('seguro') || lowerValue.includes('insurance') || 
-             lowerValue.includes('proteção') || lowerValue.includes('cobertura') ||
-             lowerValue.includes('ativar seguro') || lowerValue.includes('comprar seguro') ||
-             lowerValue.includes('você pode ativar') || lowerValue.includes('preciso de seguro') ||
-             lowerValue.includes('contratar seguro') || lowerValue.includes('fazer seguro')) {
-      setDynamicPlaceholder(' [quantidade] [token] contra [risco]');
-    } 
-    // Se não reconhece nenhum comando, não mostra placeholder
-    else {
-      setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
-    }
-  };
-
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setInputValue(value);
-    updateDynamicPlaceholder(value);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -249,7 +180,7 @@ export const AlfredChat = () => {
                       value={inputValue}
                       onChange={handleInputChange}
                       onKeyPress={handleKeyPress}
-                      placeholder={dynamicPlaceholder}
+                      placeholder="Digite seu comando..."
                       disabled={isLoading}
                       className="w-full bg-muted/50 border-border/50 focus:bg-background pr-4"
                       onClick={() => {
@@ -258,10 +189,9 @@ export const AlfredChat = () => {
                         }
                       }}
                     />
-                    {/* Placeholder dinâmico inline estilo Google */}
-                    <DynamicPlaceholder 
+                    {/* Intelligent Ghost Text */}
+                    <IntelligentGhostText 
                       inputValue={inputValue}
-                      placeholder={dynamicPlaceholder}
                       className="text-sm"
                     />
                   </div>

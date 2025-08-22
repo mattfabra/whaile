@@ -33,14 +33,13 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
   const borrowPrice = prices.find(p => p.symbol === intent.borrowAsset)?.price || 0;
   const borrowValueUSD = intent.borrowAmount * borrowPrice;
 
-  // Calculate requirements for different collateral options
+  // Calculate requirements for different collateral options (only show tokens user has)
   const collateralOptions = Object.keys(ASSET_RISK_FACTORS)
     .filter(asset => {
       const userAsset = userAssets.find(ua => ua.symbol === asset);
       return userAsset && userAsset.amount > 0;
     })
     .map(asset => {
-      const ltv = ASSET_RISK_FACTORS[asset];
       const requiredAmount = calculateRequiredCollateral(
         intent.borrowAsset,
         intent.borrowAmount,
@@ -48,13 +47,10 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
         prices.map(p => ({ ...p, name: '', change24h: 0, volume24h: 0, marketCap: 0, lastUpdated: '' }))
       );
       const userBalance = userAssets.find(ua => ua.symbol === asset)?.amount || 0;
-      const price = prices.find(p => p.symbol === asset)?.price || 1;
       
       return {
         asset,
-        ltv: ltv * 100,
-        requiredAmount: Math.max(requiredAmount, 0.01), // Ensure minimum display value
-        requiredValueUSD: Math.max(requiredAmount * price, 0.01),
+        requiredAmount: Math.max(requiredAmount, 0.01),
         userBalance,
         hasSufficient: userBalance >= requiredAmount
       };
@@ -101,40 +97,30 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
           </span>
         </div>
 
-        {/* Collateral Options */}
-        <div className="space-y-2">
+        {/* Collateral Options - Clean and Simple */}
+        <div className="space-y-1">
           {collateralOptions.slice(0, 3).map((option) => (
             <div
               key={option.asset}
               className={cn(
-                "flex items-center justify-between p-3 rounded-lg border text-sm font-medium",
+                "flex items-center justify-between p-2 rounded-lg text-sm",
                 option.hasSufficient 
-                  ? "bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-700/50 dark:text-emerald-200" 
-                  : "bg-orange-50 border-orange-300 text-orange-800 dark:bg-orange-950/30 dark:border-orange-700/50 dark:text-orange-200"
+                  ? "bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-700/50 dark:text-emerald-200" 
+                  : "bg-orange-50 border border-orange-200 text-orange-800 dark:bg-orange-950/30 dark:border-orange-700/50 dark:text-orange-200"
               )}
             >
-              <div className="flex items-center gap-3">
-                <CryptoLogo symbol={option.asset} className="w-5 h-5" />
-                <div className="flex flex-col">
-                  <span className="font-semibold">{option.asset}</span>
-                  <span className="text-xs opacity-75">
-                    LTV {option.ltv.toFixed(0)}% • Precisa mínimo
-                  </span>
-                </div>
+              <div className="flex items-center gap-2">
+                <CryptoLogo symbol={option.asset} className="w-4 h-4" />
+                <span className="font-semibold">{option.asset}:</span>
               </div>
-              <div className="flex items-center gap-3 text-right">
-                <div className="flex flex-col">
-                  <span className="font-mono font-bold">
-                    {option.requiredAmount.toFixed(2)} {option.asset}
-                  </span>
-                  <span className="text-xs opacity-75">
-                    ~${option.requiredValueUSD.toFixed(0)}
-                  </span>
-                </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-bold">
+                  {option.requiredAmount.toFixed(4)} {option.asset}
+                </span>
                 {option.hasSufficient ? (
-                  <CheckCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <AlertCircle className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+                  <AlertCircle className="h-4 w-4 text-orange-600 dark:text-orange-400" />
                 )}
               </div>
             </div>
