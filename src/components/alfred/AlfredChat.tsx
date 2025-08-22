@@ -7,6 +7,10 @@ import { MessageCircle, Send, ChevronUp, ChevronDown } from 'lucide-react';
 import { useAlfredChat } from '@/hooks/useAlfredChat';
 import { TransactionConfirmationDialog } from './TransactionConfirmationDialog';
 import { DynamicPlaceholder } from './DynamicPlaceholder';
+import { LoanValidationBanner } from './LoanValidationBanner';
+import { useLoanIntentParser } from './useLoanIntentParser';
+import { useWallet } from '@/contexts/WalletContext';
+import { initialPrices } from '@/services/crypto/initialData';
 import { cn } from '@/lib/utils';
 
 export const AlfredChat = () => {
@@ -20,10 +24,18 @@ export const AlfredChat = () => {
     clearConfirmation,
   } = useAlfredChat();
   
+  const { assets } = useWallet();
   const [inputValue, setInputValue] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const [dynamicPlaceholder, setDynamicPlaceholder] = useState('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  // Parse loan intent from input
+  const loanIntent = useLoanIntentParser(inputValue);
+  
+  // Convert initial prices to simple format
+  const simplePrices = initialPrices.map(p => ({ symbol: p.symbol, price: p.price }));
+  const userAssets = assets.map(a => ({ symbol: a.symbol, amount: a.amount }));
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -132,6 +144,15 @@ export const AlfredChat = () => {
     <>
       {/* Alfred Footer Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border/50">
+        {/* Loan Validation Banner */}
+        {loanIntent && (
+          <LoanValidationBanner 
+            intent={loanIntent}
+            prices={simplePrices}
+            userAssets={userAssets}
+          />
+        )}
+        
         {/* Expanded Chat Messages */}
         <div className={cn(
           "transition-all duration-300 ease-in-out overflow-hidden",
