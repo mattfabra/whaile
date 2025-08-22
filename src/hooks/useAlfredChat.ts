@@ -437,13 +437,35 @@ export const useAlfredChat = () => {
 
   // Helper functions for portfolio status queries
   const isPortfolioStatusQuery = (text: string): boolean => {
-    const statusKeywords = [
+    const lowerText = text.toLowerCase();
+    
+    // Check for lending status queries specifically
+    const isLendingStatusQuery = lowerText.includes('meus empréstimos') ||
+                                lowerText.includes('status de empréstimos') ||
+                                lowerText.includes('quanto tenho emprestado') ||
+                                lowerText.includes('empréstimos ativos') ||
+                                lowerText.includes('posições de empréstimo') ||
+                                (lowerText.includes('empréstimo') && (lowerText.includes('status') || lowerText.includes('situação')));
+    
+    // Check for operation intents - if it has quantity + token, it's NOT a status query
+    const hasOperationIntent = /\d+(?:\.\d+)?\s+[A-Z]{2,10}/i.test(text) && 
+                              (lowerText.includes('tomar emprestado') || 
+                               lowerText.includes('pegar emprestado') ||
+                               lowerText.includes('quero pegar') ||
+                               lowerText.includes('quero tomar') ||
+                               lowerText.includes('emprestimo') ||
+                               lowerText.includes('empréstimo'));
+    
+    // If has operation intent, it's NOT a status query (priority rule)
+    if (hasOperationIntent) return false;
+    
+    const generalStatusKeywords = [
       'como está', 'status', 'situação', 'posições', 'portfólio', 'portfolio',
-      'staking', 'empréstimo', 'emprestimo', 'seguro', 'insurance',
-      'meu staking', 'meu empréstimo', 'meu seguro', 'meu portfólio'
+      'staking', 'seguro', 'insurance',
+      'meu staking', 'meu seguro', 'meu portfólio'
     ];
     
-    return statusKeywords.some(keyword => text.includes(keyword));
+    return isLendingStatusQuery || generalStatusKeywords.some(keyword => lowerText.includes(keyword));
   };
 
   const generatePortfolioStatusResponse = (query: string): string => {
@@ -462,8 +484,8 @@ export const useAlfredChat = () => {
       return `📊 **Status do Staking**\n\n• **Total em staking:** ${totalStaked.toFixed(4)} tokens\n• **Recompensas acumuladas:** ${totalRewards.toFixed(6)} tokens\n• **APY médio:** ${avgAPY.toFixed(1)}%\n• **Posições ativas:** ${stakingPositions.length}\n\nSuas posições estão rendendo automaticamente. Continue acumulando recompensas!`;
     }
     
-    // Lending status
-    if (query.includes('empréstimo') || query.includes('emprestimo')) {
+    // Lending status (borrowing positions)
+    if (query.includes('empréstimo') || query.includes('emprestimo') || query.includes('meus empréstimos')) {
       if (lendingPositions.length === 0 && borrowingPositions.length === 0) {
         return "📊 **Status de Empréstimos**\n\nVocê não possui empréstimos ativos (nem emprestando nem tomando emprestado). Explore as oportunidades de rendimento no mercado de empréstimos!";
       }

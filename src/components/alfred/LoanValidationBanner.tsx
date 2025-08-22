@@ -10,6 +10,7 @@ interface LoanIntent {
   borrowAmount: number;
   collateralAsset?: string;
   collateralAmount?: number;
+  isOperation: boolean; // true for operations, false for status queries
 }
 
 interface SimplePrice {

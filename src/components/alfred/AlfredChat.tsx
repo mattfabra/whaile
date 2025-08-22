@@ -76,7 +76,7 @@ export const AlfredChat = () => {
       {/* Alfred Footer Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border/50">
         {/* Loan Validation Banner */}
-        {loanIntent && (
+        {loanIntent && loanIntent.isOperation && (
           <LoanValidationBanner 
             intent={loanIntent}
             prices={simplePrices}
