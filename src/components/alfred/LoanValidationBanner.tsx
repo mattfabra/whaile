@@ -48,13 +48,13 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
         prices.map(p => ({ ...p, name: '', change24h: 0, volume24h: 0, marketCap: 0, lastUpdated: '' }))
       );
       const userBalance = userAssets.find(ua => ua.symbol === asset)?.amount || 0;
-      const price = prices.find(p => p.symbol === asset)?.price || 0;
+      const price = prices.find(p => p.symbol === asset)?.price || 1;
       
       return {
         asset,
         ltv: ltv * 100,
-        requiredAmount,
-        requiredValueUSD: requiredAmount * price,
+        requiredAmount: Math.max(requiredAmount, 0.01), // Ensure minimum display value
+        requiredValueUSD: Math.max(requiredAmount * price, 0.01),
         userBalance,
         hasSufficient: userBalance >= requiredAmount
       };
@@ -125,10 +125,10 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
               <div className="flex items-center gap-3 text-right">
                 <div className="flex flex-col">
                   <span className="font-mono font-bold">
-                    {option.requiredAmount.toFixed(4)} {option.asset}
+                    {option.requiredAmount.toFixed(2)} {option.asset}
                   </span>
                   <span className="text-xs opacity-75">
-                    ~${option.requiredValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}
+                    ~${option.requiredValueUSD.toFixed(0)}
                   </span>
                 </div>
                 {option.hasSufficient ? (
@@ -157,11 +157,6 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
             <span>{validationMessage}</span>
           </div>
         )}
-
-        {/* Quick tip */}
-        <div className="text-xs text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/30 p-2 rounded-lg">
-          💡 <strong>Dica:</strong> Stablecoins (USDT/USDC) têm menor exigência de colateral devido ao menor risco.
-        </div>
       </div>
     </Card>
   );
