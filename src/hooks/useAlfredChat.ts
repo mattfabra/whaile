@@ -5,6 +5,7 @@ import { useStaking } from '@/contexts/StakingContext';
 import { useLending } from '@/hooks/useLending';
 import { useBorrowing } from '@/hooks/useBorrowing';
 import { useWallet } from '@/contexts/WalletContext';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { validateFinancialBalance } from '@/utils/financialValidation';
 
 interface Message {
@@ -379,6 +380,7 @@ export const useAlfredChat = () => {
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
+  const { prices } = useCryptoPrices();
 
   const addMessage = (message: Message) => {
     setMessages(prev => [...prev, message]);
@@ -455,19 +457,69 @@ export const useAlfredChat = () => {
         return;
       }
       
-      // Check for immediate loan operation confirmation - NEW LOGIC
+      // Check for immediate loan operation confirmation with validation
       const loanOperationCommand = checkForLoanOperationCommand(text.trim());
       if (loanOperationCommand) {
         console.log("Detected immediate loan operation:", loanOperationCommand);
         
-        // Create confirmation dialog directly
+        // Import validation functions
+        const { calculateRequiredCollateral } = await import('@/services/crypto/ltvService');
+        const { formatCryptoBalanceSimple } = await import('@/utils/cryptoFormatters');
+        
+        // If collateral is specified, validate it
+        if (loanOperationCommand.collateralAmount && loanOperationCommand.collateral) {
+          const requiredCollateral = calculateRequiredCollateral(
+            loanOperationCommand.token,
+            loanOperationCommand.amount,
+            loanOperationCommand.collateral,
+            prices
+          );
+          
+          // Check if user has enough balance
+          const userBalance = assets.find(a => a.symbol === loanOperationCommand.collateral)?.amount || 0;
+          
+          // Validate collateral amount
+          if (loanOperationCommand.collateralAmount < requiredCollateral) {
+            const errorMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: `❌ **Colateral insuficiente!** 
+
+Para tomar emprestado ${loanOperationCommand.amount} ${loanOperationCommand.token}, você precisa de pelo menos **${formatCryptoBalanceSimple(requiredCollateral)} ${loanOperationCommand.collateral}** como colateral.
+
+Você especificou apenas ${formatCryptoBalanceSimple(loanOperationCommand.collateralAmount)} ${loanOperationCommand.collateral}. Ajuste o valor para continuar.`,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, errorMessage]);
+            setIsLoading(false);
+            return;
+          }
+          
+          if (userBalance < loanOperationCommand.collateralAmount) {
+            const errorMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: `❌ **Saldo insuficiente!** 
+
+Você tem apenas **${formatCryptoBalanceSimple(userBalance)} ${loanOperationCommand.collateral}** em sua carteira, mas precisa de **${formatCryptoBalanceSimple(loanOperationCommand.collateralAmount)} ${loanOperationCommand.collateral}** para esta operação.`,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, errorMessage]);
+            setIsLoading(false);
+            return;
+          }
+        }
+        
+        // If validation passes or no collateral specified, proceed with confirmation
         const confirmation = createTransactionConfirmation(loanOperationCommand);
         setPendingConfirmation(confirmation);
         
         // Add a confirmation message to chat
         const botMessage: Message = {
           id: (Date.now() + 1).toString(),
-          text: `Entendi! Você quer fazer ${getActionDescription(loanOperationCommand)}. Clique em confirmar para prosseguir.`,
+          text: `✅ **Validação aprovada!** 
+
+Você quer fazer ${getActionDescription(loanOperationCommand)}. Clique em confirmar para prosseguir.`,
           isUser: false,
           timestamp: new Date()
         };

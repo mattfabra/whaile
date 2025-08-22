@@ -42,7 +42,7 @@ export const calculateCollateralValue = (
   return collateralAmount * assetPrice.price;
 };
 
-// Calculate minimum required collateral based on fixed 45% LTV
+// Calculate minimum required collateral based on asset-specific LTV
 export const calculateRequiredCollateral = (
   borrowAsset: string,
   borrowAmount: number,
@@ -57,8 +57,11 @@ export const calculateRequiredCollateral = (
   // Calculate USD value of borrow amount
   const borrowValueUSD = borrowAmount * borrowPrice.price;
   
-  // Calculate minimum collateral value in USD using fixed 45% LTV
-  const minCollateralValueUSD = borrowValueUSD / FIXED_LTV_RATIO;
+  // Use asset-specific risk factor (LTV) for collateral asset
+  const collateralLTV = getAssetRiskFactor(collateralAsset);
+  
+  // Calculate minimum collateral value in USD using asset-specific LTV
+  const minCollateralValueUSD = borrowValueUSD / collateralLTV;
   
   // Convert back to collateral asset amount
   return minCollateralValueUSD / collateralPrice.price;
