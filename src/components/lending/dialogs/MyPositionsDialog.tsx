@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -18,9 +18,33 @@ interface MyPositionsDialogProps {
 
 export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProps) {
   const { lendingPositions, borrowingPositions } = useWallet();
+  const [forceUpdate, setForceUpdate] = useState(0);
   
   const positions = type === 'lending' ? lendingPositions : borrowingPositions;
   const isLending = type === 'lending';
+  
+  // Listen for real-time updates
+  useEffect(() => {
+    const handleLendingUpdate = () => {
+      if (type === 'lending') {
+        setForceUpdate(prev => prev + 1);
+      }
+    };
+    
+    const handleBorrowingUpdate = () => {
+      if (type === 'borrowing') {
+        setForceUpdate(prev => prev + 1);
+      }
+    };
+    
+    window.addEventListener('lending-position-updated', handleLendingUpdate);
+    window.addEventListener('borrowing-position-updated', handleBorrowingUpdate);
+    
+    return () => {
+      window.removeEventListener('lending-position-updated', handleLendingUpdate);
+      window.removeEventListener('borrowing-position-updated', handleBorrowingUpdate);
+    };
+  }, [type]);
 
   const calculateTotalPrincipal = () => {
     return positions.reduce((total, position) => total + position.amount, 0);

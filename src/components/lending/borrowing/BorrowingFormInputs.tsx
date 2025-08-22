@@ -93,6 +93,33 @@ export function BorrowingFormInputs({
             Você não tem ativos disponíveis para usar como colateral.
           </p>
         )}
+        
+        {/* Dynamic LTV Warning */}
+        {token && parseFloat(amount) > 0 && collateralAsset && (
+          <div className="bg-muted/50 p-3 rounded-lg border">
+            <div className="space-y-2">
+              <div className="text-sm">
+                <span className="text-muted-foreground">Para tomar </span>
+                <span className="font-medium text-primary">{amount} {token}</span>
+                <span className="text-muted-foreground"> emprestado, você precisa de pelo menos </span>
+                <span className="font-medium text-primary">{minRequiredCollateral.toFixed(4)} {collateralAsset}</span>
+                <span className="text-muted-foreground"> em colateral (LTV 66%)</span>
+              </div>
+              {parseFloat(collateralAmount) > 0 && (
+                <div className={`text-sm font-medium ${
+                  parseFloat(collateralAmount) >= minRequiredCollateral 
+                    ? 'text-green-600' 
+                    : 'text-red-600'
+                }`}>
+                  {parseFloat(collateralAmount) >= minRequiredCollateral 
+                    ? '✅ Colateral suficiente para garantir o empréstimo'
+                    : '⚠️ Colateral insuficiente. Aumente o valor para garantir o empréstimo'
+                  }
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
       
       {/* Collateral amount */}

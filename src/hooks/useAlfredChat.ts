@@ -27,7 +27,7 @@ const useTransactionExecutor = () => {
   const { stake } = useStaking();
   const { createLendingPosition } = useLending();
   const { createBorrowingPosition } = useBorrowing();
-  const { assets } = useWallet();
+  const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
 
   const executeSwap = async (command: any, addMessage: (message: any) => void) => {
     try {
@@ -187,6 +187,9 @@ const useTransactionExecutor = () => {
       
       await createLendingPosition(command.token, command.amount, command.apy || 8);
       
+      // Dispatch event for real-time updates
+      window.dispatchEvent(new CustomEvent('lending-position-updated'));
+      
       const successMessage = {
         id: Date.now().toString(),
         text: `✅ Empréstimo criado com sucesso!\n\n📊 **Detalhes da operação:**\n• Token emprestado: ${command.token}\n• Quantidade: ${command.amount}\n• APY: ${command.apy || 8}%\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Ativo`,
@@ -246,6 +249,9 @@ const useTransactionExecutor = () => {
         collateralAmount
       );
       
+      // Dispatch event for real-time updates
+      window.dispatchEvent(new CustomEvent('borrowing-position-updated'));
+      
       const successMessage = {
         id: Date.now().toString(),
         text: `✅ Empréstimo realizado com sucesso!\n\n📊 **Detalhes da operação:**\n• Token emprestado: ${command.token}\n• Quantidade: ${command.amount}\n• Garantia: ${command.collateral || 'ETH'}\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Ativo`,
@@ -282,6 +288,7 @@ export const useAlfredChat = () => {
   const [pendingConfirmation, setPendingConfirmation] = useState<TransactionConfirmation | null>(null);
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
+  const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
 
   const addMessage = (message: Message) => {
     setMessages(prev => [...prev, message]);
@@ -343,6 +350,21 @@ export const useAlfredChat = () => {
     setIsLoading(true);
 
     try {
+      // Check for portfolio status queries first
+      const lowerText = text.trim().toLowerCase();
+      if (isPortfolioStatusQuery(lowerText)) {
+        const statusResponse = generatePortfolioStatusResponse(lowerText);
+        const botMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: statusResponse,
+          isUser: false,
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, botMessage]);
+        setIsLoading(false);
+        return;
+      }
+      
       const response = await queryAlfred(text.trim());
       
       if (response.reply) {
@@ -412,6 +434,90 @@ export const useAlfredChat = () => {
       setIsLoading(false);
     }
   }, [executeSwap, executeStaking, executeLending, executeBorrowing, addMessage]);
+
+  // Helper functions for portfolio status queries
+  const isPortfolioStatusQuery = (text: string): boolean => {
+    const statusKeywords = [
+      'como está', 'status', 'situação', 'posições', 'portfólio', 'portfolio',
+      'staking', 'empréstimo', 'emprestimo', 'seguro', 'insurance',
+      'meu staking', 'meu empréstimo', 'meu seguro', 'meu portfólio'
+    ];
+    
+    return statusKeywords.some(keyword => text.includes(keyword));
+  };
+
+  const generatePortfolioStatusResponse = (query: string): string => {
+    const now = new Date();
+    
+    // Staking status
+    if (query.includes('staking')) {
+      if (stakingPositions.length === 0) {
+        return "📊 **Status do Staking**\n\nVocê não possui posições de staking ativas no momento. Que tal começar a stakear para ganhar recompensas passivas?";
+      }
+      
+      const totalStaked = stakingPositions.reduce((sum, pos) => sum + pos.amount, 0);
+      const totalRewards = stakingPositions.reduce((sum, pos) => sum + pos.rewards, 0);
+      const avgAPY = stakingPositions.reduce((sum, pos) => sum + pos.apy, 0) / stakingPositions.length;
+      
+      return `📊 **Status do Staking**\n\n• **Total em staking:** ${totalStaked.toFixed(4)} tokens\n• **Recompensas acumuladas:** ${totalRewards.toFixed(6)} tokens\n• **APY médio:** ${avgAPY.toFixed(1)}%\n• **Posições ativas:** ${stakingPositions.length}\n\nSuas posições estão rendendo automaticamente. Continue acumulando recompensas!`;
+    }
+    
+    // Lending status
+    if (query.includes('empréstimo') || query.includes('emprestimo')) {
+      if (lendingPositions.length === 0 && borrowingPositions.length === 0) {
+        return "📊 **Status de Empréstimos**\n\nVocê não possui empréstimos ativos (nem emprestando nem tomando emprestado). Explore as oportunidades de rendimento no mercado de empréstimos!";
+      }
+      
+      let response = "📊 **Status de Empréstimos**\n\n";
+      
+      if (lendingPositions.length > 0) {
+        const totalLent = lendingPositions.reduce((sum, pos) => sum + pos.amount, 0);
+        const totalInterest = lendingPositions.reduce((sum, pos) => sum + pos.interest, 0);
+        const avgAPY = lendingPositions.reduce((sum, pos) => sum + pos.apy, 0) / lendingPositions.length;
+        
+        response += `**💰 Emprestando (Lender):**\n• Total emprestado: ${totalLent.toFixed(2)} USDT\n• Rendimento acumulado: ${totalInterest.toFixed(6)} USDT\n• APY médio: ${avgAPY.toFixed(1)}%\n\n`;
+      }
+      
+      if (borrowingPositions.length > 0) {
+        const totalBorrowed = borrowingPositions.reduce((sum, pos) => sum + pos.amount, 0);
+        const totalDebt = borrowingPositions.reduce((sum, pos) => sum + pos.amount + pos.interest, 0);
+        const avgAPR = borrowingPositions.reduce((sum, pos) => sum + pos.apr, 0) / borrowingPositions.length;
+        
+        response += `**🏦 Tomando emprestado (Borrower):**\n• Total emprestado: ${totalBorrowed.toFixed(2)} USDT\n• Dívida atual: ${totalDebt.toFixed(2)} USDT\n• APR médio: ${avgAPR.toFixed(1)}%\n\n`;
+        
+        // Check for high-risk positions
+        const riskyPositions = borrowingPositions.filter(pos => {
+          const healthFactor = pos.collateral ? ((pos.collateral.value || pos.collateral.amount) / (pos.amount + pos.interest)) * 100 : 0;
+          return healthFactor < 120;
+        });
+        
+        if (riskyPositions.length > 0) {
+          response += `⚠️ **Atenção:** ${riskyPositions.length} posição(ões) com health factor baixo. Considere adicionar mais colateral.`;
+        }
+      }
+      
+      return response;
+    }
+    
+    // Portfolio overview
+    if (query.includes('portfólio') || query.includes('portfolio')) {
+      const totalAssets = assets.reduce((sum, asset) => sum + asset.value, 0);
+      const totalStaked = stakingPositions.reduce((sum, pos) => sum + pos.amount, 0);
+      const totalLent = lendingPositions.reduce((sum, pos) => sum + pos.amount, 0);
+      const totalBorrowed = borrowingPositions.reduce((sum, pos) => sum + pos.amount, 0);
+      
+      // Find biggest position
+      const biggestAsset = assets.reduce((max, asset) => 
+        asset.value > max.value ? asset : max, assets[0] || { symbol: 'N/A', value: 0 });
+      
+      const biggestPercentage = totalAssets > 0 ? (biggestAsset.value / totalAssets * 100) : 0;
+      
+      return `📊 **Resumo do Portfólio**\n\n• **Valor total:** ${totalAssets.toFixed(2)} USDT\n• **Em staking:** ${totalStaked.toFixed(2)} USDT\n• **Emprestado:** ${totalLent.toFixed(2)} USDT\n• **Tomado emprestado:** ${totalBorrowed.toFixed(2)} USDT\n\n• **Maior posição:** ${biggestAsset.symbol} (${biggestPercentage.toFixed(1)}% da carteira)\n\n📈 Seu portfólio está diversificado e gerando rendimentos passivos através das estratégias DeFi.`;
+    }
+    
+    // Generic status
+    return "📊 **Status Geral**\n\nPara informações específicas, pergunte sobre:\n• 'Como está meu staking?'\n• 'Como está meu empréstimo?'\n• 'Como está meu portfólio?'\n\nEstou aqui para ajudar com relatórios detalhados!";
+  };
 
   const toggleMinimized = useCallback(() => {
     setIsMinimized(prev => !prev);

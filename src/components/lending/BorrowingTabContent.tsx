@@ -1,5 +1,5 @@
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { CryptoDropdown } from "../trading/quick-trade/CryptoDropdown";
 import { CryptoCard } from "./CryptoCard";
 import { TOKEN_LENDING_RATES, getTokenAPR } from "@/services/crypto/lending/lendingService";
@@ -13,8 +13,22 @@ export function BorrowingTabContent() {
   const [selectedToken, setSelectedToken] = useState<string | null>(null);
   const [showActionDialog, setShowActionDialog] = useState(false);
   const [showPositionsDialog, setShowPositionsDialog] = useState(false);
+  const [forceUpdate, setForceUpdate] = useState(0);
   const { borrowingPositions } = useWallet();
   const dropdownRef = useRef<HTMLDivElement>(null);
+  
+  // Listen for real-time updates
+  useEffect(() => {
+    const handleBorrowingUpdate = () => {
+      setForceUpdate(prev => prev + 1);
+    };
+    
+    window.addEventListener('borrowing-position-updated', handleBorrowingUpdate);
+    
+    return () => {
+      window.removeEventListener('borrowing-position-updated', handleBorrowingUpdate);
+    };
+  }, []);
   
   // All available tokens
   const allTokens = Object.keys(TOKEN_LENDING_RATES);
