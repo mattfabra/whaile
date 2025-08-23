@@ -88,79 +88,26 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
   }
 
   return (
-    <Card className="mx-4 mb-3 p-4 bg-blue-50 border-blue-200 dark:bg-blue-950/30 dark:border-blue-800/50">
+    <Card className="mx-4 mb-3 p-4 bg-muted border border-red-500 shadow-lg">
       <div className="space-y-3">
         {/* Header */}
         <div className="flex items-center gap-2">
-          <Lock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          <span className="font-medium text-sm text-blue-900 dark:text-blue-100">
+          <Lock className="h-4 w-4 text-red-500" />
+          <span className="font-medium text-sm text-foreground">
             💰 Para tomar <strong>{intent.borrowAmount} {intent.borrowAsset}</strong> 
-            <span className="text-blue-700 dark:text-blue-300 ml-1">
+            <span className="text-muted-foreground ml-1">
               (~${borrowValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 0 })})
             </span>, você precisa de colateral:
           </span>
         </div>
 
-        {/* Collateral Options */}
-        <div className="space-y-2">
-          {collateralOptions.slice(0, 3).map((option) => (
-            <div
-              key={option.asset}
-              className={cn(
-                "flex items-center justify-between p-3 rounded-lg border text-sm font-medium",
-                option.hasSufficient 
-                  ? "bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-700/50 dark:text-emerald-200" 
-                  : "bg-orange-50 border-orange-300 text-orange-800 dark:bg-orange-950/30 dark:border-orange-700/50 dark:text-orange-200"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <CryptoLogo symbol={option.asset} className="w-5 h-5" />
-                <div className="flex flex-col">
-                  <span className="font-semibold">{option.asset}</span>
-                  <span className="text-xs opacity-75">
-                    LTV {option.ltv.toFixed(0)}% • Precisa mínimo
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 text-right">
-                <div className="flex flex-col">
-                  <span className="font-mono font-bold">
-                    {option.requiredAmount.toFixed(4)} {option.asset}
-                  </span>
-                  <span className="text-xs opacity-75">
-                    ~${option.requiredValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}
-                  </span>
-                </div>
-                {option.hasSufficient ? (
-                  <CheckCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <AlertCircle className="h-5 w-5 text-orange-600 dark:text-orange-400" />
-                )}
-              </div>
+        {/* Simplified Collateral Requirements */}
+        <div className="space-y-1 pl-6">
+          {collateralOptions.map((option) => (
+            <div key={option.asset} className="text-sm font-medium text-foreground">
+              <span className="text-red-500 font-semibold">{option.asset}:</span> {option.requiredAmount.toFixed(0)} {option.asset}
             </div>
           ))}
-        </div>
-
-        {/* Validation Status */}
-        {intent.collateralAsset && intent.collateralAmount && (
-          <div className={cn(
-            "flex items-center gap-2 p-2 rounded-lg text-sm",
-            validationStatus === 'valid' 
-              ? "bg-green-50 border border-green-200 text-green-800 dark:bg-green-950/20 dark:border-green-800/30 dark:text-green-400"
-              : "bg-red-50 border border-red-200 text-red-800 dark:bg-red-950/20 dark:border-red-800/30 dark:text-red-400"
-          )}>
-            {validationStatus === 'valid' ? (
-              <CheckCircle className="h-4 w-4" />
-            ) : (
-              <AlertCircle className="h-4 w-4" />
-            )}
-            <span>{validationMessage}</span>
-          </div>
-        )}
-
-        {/* Quick tip */}
-        <div className="text-xs text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/30 p-2 rounded-lg">
-          💡 <strong>Dica:</strong> Stablecoins (USDT/USDC) têm menor exigência de colateral devido ao menor risco.
         </div>
       </div>
     </Card>
