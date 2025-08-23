@@ -29,9 +29,7 @@ export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
 
       // Regex patterns to extract amounts and assets
       const patterns = {
-        // "tomar emprestado 2 SOL com USDT" (without collateral amount)
-        borrowWithCollateralAsset: /(?:tomar emprestado|pegar emprestado|borrow)\s+(\d+(?:\.\d+)?)\s+([A-Z]{2,10})\s+com\s+([A-Z]{2,10})/i,
-        // "tomar emprestado 2 SOL com 1000 USDT" (with collateral amount)
+        // "tomar emprestado 2 SOL com 1000 USDT"
         borrowWithCollateral: /(?:tomar emprestado|pegar emprestado|borrow)\s+(\d+(?:\.\d+)?)\s+([A-Z]{2,10})(?:\s+com(?:\s+colateral)?\s+(\d+(?:\.\d+)?)\s+([A-Z]{2,10}))?/i,
         // "2 SOL com colateral 1000 USDT"
         amountWithCollateral: /(\d+(?:\.\d+)?)\s+([A-Z]{2,10})(?:\s+com(?:\s+colateral)?\s+(\d+(?:\.\d+)?)\s+([A-Z]{2,10}))?/i,
@@ -40,20 +38,6 @@ export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
       for (const [patternName, regex] of Object.entries(patterns)) {
         const match = text.match(regex);
         if (match) {
-          // Handle "tomar emprestado X TOKEN com COLLATERAL_TOKEN" pattern
-          if (patternName === 'borrowWithCollateralAsset') {
-            const [, borrowAmountStr, borrowAsset, collateralAsset] = match;
-            const borrowAmount = parseFloat(borrowAmountStr);
-            if (isNaN(borrowAmount) || borrowAmount <= 0) continue;
-
-            return {
-              borrowAsset: borrowAsset.toUpperCase(),
-              borrowAmount,
-              collateralAsset: collateralAsset.toUpperCase()
-            };
-          }
-          
-          // Handle other patterns
           const [, borrowAmountStr, borrowAsset, collateralAmountStr, collateralAsset] = match;
           
           const borrowAmount = parseFloat(borrowAmountStr);
