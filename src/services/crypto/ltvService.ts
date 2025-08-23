@@ -60,8 +60,8 @@ export const calculateRequiredCollateral = (
   // Use asset-specific risk factor (LTV) for collateral asset
   const collateralLTV = getAssetRiskFactor(collateralAsset);
   
-  // Calculate minimum collateral value in USD using asset-specific LTV
-  const minCollateralValueUSD = borrowValueUSD / collateralLTV;
+  // Calculate minimum collateral value in USD using asset-specific LTV with 1.25x safety margin
+  const minCollateralValueUSD = (borrowValueUSD / collateralLTV) * 1.25;
   
   // Convert back to collateral asset amount
   return minCollateralValueUSD / collateralPrice.price;

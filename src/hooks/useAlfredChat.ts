@@ -8,7 +8,7 @@ import { useWallet } from '@/contexts/WalletContext';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { validateFinancialBalance } from '@/utils/financialValidation';
 import { ASSET_RISK_FACTORS } from '@/services/crypto/ltvService';
-import { useIntentParser, Intent } from '@/components/alfred/useIntentParser';
+import { parseIntentFromText, Intent } from '@/components/alfred/useIntentParser';
 
 interface Message {
   id: string;
@@ -352,7 +352,7 @@ const useTransactionExecutor = () => {
 
       const borrowValueUSD = command.amount * borrowPrice;
       const ltvRatio = ASSET_RISK_FACTORS[collateralAsset] || 0.5;
-      const requiredCollateralValueUSD = borrowValueUSD / ltvRatio;
+      const requiredCollateralValueUSD = (borrowValueUSD / ltvRatio) * 1.25; // 1.25x safety margin
       const requiredCollateralAmount = requiredCollateralValueUSD / collateralPrice;
 
       if (collateralAmount < requiredCollateralAmount) {
@@ -447,26 +447,39 @@ export const useAlfredChat = () => {
         // Clear confirmation immediately to reset state
         setPendingConfirmation(null);
         
-        // Execute the transaction based on action type with fresh data
-        if (freshCommand.action === 'swap') {
-          await executeSwap(freshCommand, addMessage);
-        } else if (freshCommand.action === 'staking') {
-          await executeStaking(freshCommand, addMessage);
-        } else if (freshCommand.action === 'lending') {
-          await executeLending(freshCommand, addMessage);
-        } else if (freshCommand.action === 'borrowing') {
-          await executeBorrowing(freshCommand, addMessage);
+        try {
+          switch (freshCommand.action) {
+            case 'swap':
+              await executeSwap(freshCommand, addMessage);
+              break;
+            case 'staking':
+              await executeStaking(freshCommand, addMessage);
+              break;
+            case 'lending':
+              await executeLending(freshCommand, addMessage);
+              break;
+            case 'borrowing':
+              await executeBorrowing(freshCommand, addMessage);
+              break;
+            default:
+              console.error("Unknown action:", freshCommand.action);
+          }
+        } catch (error) {
+          console.error("Transaction execution error:", error);
+          const errorMessage = {
+            id: Date.now().toString(),
+            text: `❌ Erro na execução da transação: ${error.message || 'Erro desconhecido'}`,
+            isUser: false,
+            timestamp: new Date()
+          };
+          addMessage(errorMessage);
         }
       },
       onCancel: () => {
-        console.log("Transaction cancelled");
-        
-        // Clear confirmation state
         setPendingConfirmation(null);
-        
-        const cancelMessage: Message = {
+        const cancelMessage = {
           id: Date.now().toString(),
-          text: 'Operação cancelada pelo usuário.',
+          text: "Operação cancelada pelo usuário.",
           isUser: false,
           timestamp: new Date()
         };
@@ -477,10 +490,8 @@ export const useAlfredChat = () => {
 
   const sendMessage = useCallback(async (text: string) => {
     if (!text.trim()) return;
-    
-    // Check if we have loan intent first
-    const loanIntent = parseLoanIntent(text);
-    
+
+    console.log("Sending message:", text);
     setIsLoading(true);
     
     const userMessage: Message = {
@@ -489,53 +500,88 @@ export const useAlfredChat = () => {
       isUser: true,
       timestamp: new Date(),
     };
+
+    // Add user message immediately
+    setMessages(prev => [...prev, userMessage]);
     
-    addMessage(userMessage);
-    
+    let response = '';
+
     try {
-      let response = '';
+      // Parse loan intent from the message
+      const loanIntent = parseLoanIntent(text);
       
-      // Handle loan-related queries with immediate validation
-      if (loanIntent && loanIntent.isOperation) {
-        // For borrowing operations, provide clear guidance
-        const borrowPrice = prices.find(p => p.symbol === loanIntent.borrowAsset)?.price || 0;
-        const borrowValueUSD = loanIntent.borrowAmount * borrowPrice;
-        
-        if (borrowPrice > 0) {
-          // Calculate available collateral options
-          const availableAssets = assets.filter(asset => 
-            asset.amount > 0 && 
-            ASSET_RISK_FACTORS[asset.symbol] &&
-            asset.symbol !== loanIntent.borrowAsset
-          );
-          
-          if (availableAssets.length === 0) {
-            response = `Para tomar ${loanIntent.borrowAmount} ${loanIntent.borrowAsset} emprestado, você precisa ter ativos disponíveis como colateral. Atualmente você não possui ativos suficientes em sua carteira.`;
-          } else {
-            // If collateral specified, validate and proceed
-            if (loanIntent.collateralAsset && loanIntent.collateralAmount) {
-              response = `Validando colateral especificado: ${loanIntent.collateralAmount} ${loanIntent.collateralAsset}...`;
-              
-              // Process the full command
-              const command = checkForLoanOperationCommand(text);
-              if (command) {
-                const confirmation = createTransactionConfirmation(command);
-                setPendingConfirmation(confirmation);
-                response = `✅ Empréstimo configurado. Aguardando confirmação para tomar ${loanIntent.borrowAmount} ${loanIntent.borrowAsset} com ${loanIntent.collateralAmount} ${loanIntent.collateralAsset} de colateral.`;
-              }
-            } else {
-              response = `Ok! Para tomar ${loanIntent.borrowAmount} ${loanIntent.borrowAsset} (~$${borrowValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}), você precisa escolher um colateral.\n\nResponda com a quantidade e o ativo desejado (ex: "3500 USDT").`;
-            }
-          }
-        } else {
-          response = `Não foi possível obter o preço atual de ${loanIntent.borrowAsset}. Tente novamente.`;
-        }
+      // Handle commands first
+      const command = checkForLoanOperationCommand(text);
+      if (command) {
+        const confirmation = createTransactionConfirmation(command);
+        setPendingConfirmation(confirmation);
+        setIsLoading(false);
+        return;
+      }
+
+      // Check if it's a portfolio status query
+      const isStatusQuery = isPortfolioStatusQuery(text);
+      if (isStatusQuery) {
+        response = generatePortfolioStatusResponse(text);
       } else {
         // Handle sequential conversation for missing information
-        const intentParser = useIntentParser(text);
+        if (conversationContext?.type === 'awaiting_collateral' && conversationContext?.loanIntent) {
+          const collateralMatch = text.match(/(\d+(?:\.\d+)?)?\s*([A-Z]{2,10})/i);
+          if (collateralMatch) {
+            const [, amountStr, asset] = collateralMatch;
+            const amount = amountStr ? parseFloat(amountStr) : null;
+            const collateralAsset = asset.toUpperCase();
+            
+            // If amount not specified, provide the required amount
+            if (!amount) {
+              const loanIntent = conversationContext.loanIntent;
+              const borrowPrice = prices.find(p => p.symbol === loanIntent.borrowAsset)?.price || 0;
+              const collateralPrice = prices.find(p => p.symbol === collateralAsset)?.price || 0;
+              
+              if (borrowPrice > 0 && collateralPrice > 0) {
+                const borrowValueUSD = loanIntent.borrowAmount * borrowPrice;
+                const ltvRatio = ASSET_RISK_FACTORS[collateralAsset] || 0.5;
+                const requiredAmount = (borrowValueUSD / ltvRatio * 1.25) / collateralPrice;
+                
+                const command = {
+                  action: 'borrowing',
+                  token: loanIntent.borrowAsset,
+                  amount: loanIntent.borrowAmount,
+                  collateral: collateralAsset,
+                  collateralAmount: requiredAmount,
+                  apr: 10
+                };
+                
+                const confirmation = createTransactionConfirmation(command);
+                setPendingConfirmation(confirmation);
+                setConversationContext(null);
+                return;
+              }
+            } else {
+              // User provided specific amount
+              const command = {
+                action: 'borrowing',
+                token: conversationContext.loanIntent.borrowAsset,
+                amount: conversationContext.loanIntent.borrowAmount,
+                collateral: collateralAsset,
+                collateralAmount: amount,
+                apr: 10
+              };
+              
+              const confirmation = createTransactionConfirmation(command);
+              setPendingConfirmation(confirmation);
+              setConversationContext(null);
+              return;
+            }
+          }
+        }
+
+        // Use Alfred AI for general queries
+        const intent = parseIntentFromText(text);
         
-        // Check if user is responding to a previous request
-        const lowerText = text.toLowerCase().trim();
+        if (intent) {
+          setConversationContext(intent);
+        }
         
         // Handle simple collateral responses (e.g., "3500 USDT", "0.05 BTC")
         const collateralMatch = text.match(/(\d+(?:\.\d+)?)\s+([A-Z]{2,10})/i);
@@ -561,143 +607,133 @@ export const useAlfredChat = () => {
           response = alfredResponse.reply || alfredResponse.error || 'Desculpe, ocorreu um erro.';
         }
       }
-      
-      const botMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: response,
-        isUser: false,
-        timestamp: new Date(),
-      };
-      
-      addMessage(botMessage);
-    } catch (error) {
-      console.error('Error in Alfred chat:', error);
-      const errorMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: 'Desculpe, ocorreu um erro. Tente novamente.',
-        isUser: false,
-        timestamp: new Date(),
-      };
-      addMessage(errorMessage);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [messages, prices, assets]);
 
-  // Helper functions for portfolio status queries
-  const isPortfolioStatusQuery = (text: string): boolean => {
-    const lowerText = text.toLowerCase();
+    } catch (error) {
+      console.error("Chat error:", error);
+      response = 'Desculpe, ocorreu um erro. Tente novamente.';
+    }
+
+    // Add bot response
+    const botMessage: Message = {
+      id: (Date.now() + 1).toString(),
+      text: response,
+      isUser: false,
+      timestamp: new Date(),
+    };
     
-    // Check for lending status queries specifically
-    const isLendingStatusQuery = lowerText.includes('meus empréstimos') ||
-                                lowerText.includes('status de empréstimos') ||
-                                lowerText.includes('quanto tenho emprestado') ||
-                                lowerText.includes('empréstimos ativos') ||
-                                lowerText.includes('posições de empréstimo') ||
-                                (lowerText.includes('empréstimo') && (lowerText.includes('status') || lowerText.includes('situação')));
+    setMessages(prev => [...prev, botMessage]);
+    setIsLoading(false);
+  }, [messages, assets, prices, conversationContext]);
+
+  // Helper function to check if a query is about portfolio status
+  const isPortfolioStatusQuery = (query: string): boolean => {
+    const lowerQuery = query.toLowerCase();
     
-    // Check for operation intents - if it has quantity + token, it's NOT a status query
-    const hasOperationIntent = /\d+(?:\.\d+)?\s+[A-Z]{2,10}/i.test(text) && 
-                              (lowerText.includes('tomar emprestado') || 
-                               lowerText.includes('pegar emprestado') ||
-                               lowerText.includes('quero pegar') ||
-                               lowerText.includes('quero tomar') ||
-                               lowerText.includes('emprestimo') ||
-                               lowerText.includes('empréstimo'));
+    const portfolioKeywords = ['portfolio', 'carteira', 'saldo', 'balanço', 'posições', 'ativos', 'investimentos'];
+    const stakingKeywords = ['staking', 'staked', 'stake', 'aplicado', 'aplicação'];
+    const lendingKeywords = ['empréstimos', 'lending', 'emprestado', 'lend', 'emprestar'];
+    const borrowingKeywords = ['borrowed', 'borrow', 'borrowing', 'pegado emprestado', 'tomado emprestado'];
     
-    // If has operation intent, it's NOT a status query (priority rule)
-    if (hasOperationIntent) return false;
-    
-    const generalStatusKeywords = [
-      'como está', 'status', 'situação', 'posições', 'portfólio', 'portfolio',
-      'staking', 'seguro', 'insurance',
-      'meu staking', 'meu seguro', 'meu portfólio'
-    ];
-    
-    return isLendingStatusQuery || generalStatusKeywords.some(keyword => lowerText.includes(keyword));
+    return portfolioKeywords.some(keyword => lowerQuery.includes(keyword)) ||
+           stakingKeywords.some(keyword => lowerQuery.includes(keyword)) ||
+           lendingKeywords.some(keyword => lowerQuery.includes(keyword)) ||
+           borrowingKeywords.some(keyword => lowerQuery.includes(keyword));
   };
 
+  // Helper function to generate portfolio status responses
   const generatePortfolioStatusResponse = (query: string): string => {
-    const now = new Date();
+    const lowerQuery = query.toLowerCase();
     
-    // Staking status
-    if (query.includes('staking')) {
-      if (stakingPositions.length === 0) {
-        return "📊 **Status do Staking**\n\nVocê não possui posições de staking ativas no momento. Que tal começar a stakear para ganhar recompensas passivas?";
-      }
-      
-      const totalStaked = stakingPositions.reduce((sum, pos) => sum + pos.amount, 0);
-      const totalRewards = stakingPositions.reduce((sum, pos) => sum + pos.rewards, 0);
-      const avgAPY = stakingPositions.reduce((sum, pos) => sum + pos.apy, 0) / stakingPositions.length;
-      
-      return `📊 **Status do Staking**\n\n• **Total em staking:** ${totalStaked.toFixed(4)} tokens\n• **Recompensas acumuladas:** ${totalRewards.toFixed(6)} tokens\n• **APY médio:** ${avgAPY.toFixed(1)}%\n• **Posições ativas:** ${stakingPositions.length}\n\nSuas posições estão rendendo automaticamente. Continue acumulando recompensas!`;
-    }
-    
-    // Lending status (borrowing positions)
-    if (query.includes('empréstimo') || query.includes('emprestimo') || query.includes('meus empréstimos')) {
-      if (lendingPositions.length === 0 && borrowingPositions.length === 0) {
-        return "📊 **Status de Empréstimos**\n\nVocê não possui empréstimos ativos (nem emprestando nem tomando emprestado). Explore as oportunidades de rendimento no mercado de empréstimos!";
-      }
-      
-      let response = "📊 **Status de Empréstimos**\n\n";
-      
-      if (lendingPositions.length > 0) {
-        const totalLent = lendingPositions.reduce((sum, pos) => sum + pos.amount, 0);
-        const totalInterest = lendingPositions.reduce((sum, pos) => sum + pos.interest, 0);
-        const avgAPY = lendingPositions.reduce((sum, pos) => sum + pos.apy, 0) / lendingPositions.length;
-        
-        response += `**💰 Emprestando (Lender):**\n• Total emprestado: ${totalLent.toFixed(2)} USDT\n• Rendimento acumulado: ${totalInterest.toFixed(6)} USDT\n• APY médio: ${avgAPY.toFixed(1)}%\n\n`;
-      }
-      
-      if (borrowingPositions.length > 0) {
-        const totalBorrowed = borrowingPositions.reduce((sum, pos) => sum + pos.amount, 0);
-        const totalDebt = borrowingPositions.reduce((sum, pos) => sum + pos.amount + pos.interest, 0);
-        const avgAPR = borrowingPositions.reduce((sum, pos) => sum + pos.apr, 0) / borrowingPositions.length;
-        
-        response += `**🏦 Tomando emprestado (Borrower):**\n• Total emprestado: ${totalBorrowed.toFixed(2)} USDT\n• Dívida atual: ${totalDebt.toFixed(2)} USDT\n• APR médio: ${avgAPR.toFixed(1)}%\n\n`;
-        
-        // Check for high-risk positions
-        const riskyPositions = borrowingPositions.filter(pos => {
-          const healthFactor = pos.collateral ? ((pos.collateral.value || pos.collateral.amount) / (pos.amount + pos.interest)) * 100 : 0;
-          return healthFactor < 120;
-        });
-        
-        if (riskyPositions.length > 0) {
-          response += `⚠️ **Atenção:** ${riskyPositions.length} posição(ões) com health factor baixo. Considere adicionar mais colateral.`;
-        }
-      }
-      
-      return response;
-    }
+    let response = "📊 **Status da sua carteira:**\n\n";
     
     // Portfolio overview
-    if (query.includes('portfólio') || query.includes('portfolio')) {
-      const totalAssets = assets.reduce((sum, asset) => sum + asset.value, 0);
-      const totalStaked = stakingPositions.reduce((sum, pos) => sum + pos.amount, 0);
-      const totalLent = lendingPositions.reduce((sum, pos) => sum + pos.amount, 0);
-      const totalBorrowed = borrowingPositions.reduce((sum, pos) => sum + pos.amount, 0);
-      
-      // Find biggest position
-      const biggestAsset = assets.reduce((max, asset) => 
-        asset.value > max.value ? asset : max, assets[0] || { symbol: 'N/A', value: 0 });
-      
-      const biggestPercentage = totalAssets > 0 ? (biggestAsset.value / totalAssets * 100) : 0;
-      
-      return `📊 **Resumo do Portfólio**\n\n• **Valor total:** ${totalAssets.toFixed(2)} USDT\n• **Em staking:** ${totalStaked.toFixed(2)} USDT\n• **Emprestado:** ${totalLent.toFixed(2)} USDT\n• **Tomado emprestado:** ${totalBorrowed.toFixed(2)} USDT\n\n• **Maior posição:** ${biggestAsset.symbol} (${biggestPercentage.toFixed(1)}% da carteira)\n\n📈 Seu portfólio está diversificado e gerando rendimentos passivos através das estratégias DeFi.`;
+    const totalBalance = assets.reduce((sum, asset) => {
+      const price = prices.find(p => p.symbol === asset.symbol)?.price || 0;
+      return sum + (asset.amount * price);
+    }, 0);
+    
+    response += `💰 **Saldo total:** $${totalBalance.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}\n\n`;
+    
+    // Assets breakdown
+    if (assets.length > 0) {
+      response += "🏦 **Seus ativos:**\n";
+      assets.forEach(asset => {
+        if (asset.amount > 0) {
+          const price = prices.find(p => p.symbol === asset.symbol)?.price || 0;
+          const value = asset.amount * price;
+          response += `• ${asset.amount.toFixed(6)} ${asset.symbol} (~$${value.toFixed(2)})\n`;
+        }
+      });
+      response += "\n";
     }
     
-    // Generic status
-    return "📊 **Status Geral**\n\nPara informações específicas, pergunte sobre:\n• 'Como está meu staking?'\n• 'Como está meu empréstimo?'\n• 'Como está meu portfólio?'\n\nEstou aqui para ajudar com relatórios detalhados!";
+    // Staking positions
+    if (lowerQuery.includes('staking') || lowerQuery.includes('stake') || stakingPositions.length > 0) {
+      response += "⚡ **Posições de staking:**\n";
+      if (stakingPositions.length > 0) {
+        stakingPositions.forEach(position => {
+          response += `• ${position.amount} ${position.asset} (APY: ${position.apy}%)\n`;
+        });
+      } else {
+        response += "Nenhuma posição de staking ativa\n";
+      }
+      response += "\n";
+    }
+    
+    // Lending positions  
+    if (lowerQuery.includes('empréstimo') || lowerQuery.includes('lending') || lendingPositions.length > 0) {
+      response += "📈 **Posições de empréstimo (você empresta):**\n";
+      if (lendingPositions.length > 0) {
+        lendingPositions.forEach(position => {
+          const total = position.amount + position.interest;
+          response += `• ${position.amount} ${position.asset} (Juros: +${position.interest.toFixed(6)}) = ${total.toFixed(6)} ${position.asset}\n`;
+        });
+      } else {
+        response += "Nenhuma posição de empréstimo ativa\n";
+      }
+      response += "\n";
+    }
+    
+    // Borrowing positions
+    if (lowerQuery.includes('borrowed') || lowerQuery.includes('emprestado') || borrowingPositions.length > 0) {
+      response += "📉 **Posições de colateral (você toma emprestado):**\n";
+      if (borrowingPositions.length > 0) {
+        borrowingPositions.forEach(position => {
+          const total = position.amount + position.interest;
+          response += `• Emprestado: ${position.amount} ${position.asset} (Juros: +${position.interest.toFixed(6)})\n`;
+          response += `  Colateral: ${position.collateral.amount} ${position.collateral.asset}\n`;
+        });
+      } else {
+        response += "Nenhuma posição de colateral ativa\n";
+      }
+    }
+    
+    return response;
   };
 
-  const toggleMinimized = useCallback(() => {
-    setIsMinimized(prev => !prev);
-  }, []);
+  // Helper function to get action description for confirmation dialog
+  const getActionDescription = (command: any): string => {
+    switch (command.action) {
+      case 'swap':
+        return `Trocar ${command.amount} ${command.fromToken || command.fromTokenName} por ${command.toToken || command.toTokenName}`;
+      case 'staking':
+        return `Fazer staking de ${command.amount} ${command.token}`;
+      case 'lending':
+        return `Emprestar ${command.amount} ${command.token}`;
+      case 'borrowing':
+        return `Tomar emprestado ${command.amount} ${command.token}`;
+      default:
+        return 'Executar operação';
+    }
+  };
 
-  const clearConfirmation = useCallback(() => {
-    console.log("Clearing confirmation state");
+  const toggleMinimized = () => {
+    setIsMinimized(!isMinimized);
+  };
+
+  const clearConfirmation = () => {
     setPendingConfirmation(null);
-  }, []);
+  };
 
   return {
     messages,
@@ -707,21 +743,8 @@ export const useAlfredChat = () => {
     sendMessage,
     toggleMinimized,
     clearConfirmation,
+    conversationContext,
+    assets,
+    prices
   };
 };
-
-// Helper function to get action description in Portuguese
-function getActionDescription(command: any): string {
-  switch (command.action) {
-    case 'swap':
-      return `um swap de ${command.amount} ${command.fromToken} para ${command.toToken}`;
-    case 'staking':
-      return `staking de ${command.amount} ${command.token}${command.period ? ` por ${command.period}` : ''}`;
-    case 'lending':
-      return `empréstimo de ${command.amount} ${command.token}`;
-    case 'borrowing':
-      return `empréstimo de ${command.amount} ${command.token} usando ${command.collateral} como garantia`;
-    default:
-      return command.action;
-  }
-}
