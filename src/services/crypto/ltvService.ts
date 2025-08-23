@@ -42,7 +42,7 @@ export const calculateCollateralValue = (
   return collateralAmount * assetPrice.price;
 };
 
-// Calculate minimum required collateral based on fixed 45% LTV
+// Calculate minimum required collateral with 1.25x safety margin
 export const calculateRequiredCollateral = (
   borrowAsset: string,
   borrowAmount: number,
@@ -57,11 +57,53 @@ export const calculateRequiredCollateral = (
   // Calculate USD value of borrow amount
   const borrowValueUSD = borrowAmount * borrowPrice.price;
   
-  // Calculate minimum collateral value in USD using fixed 45% LTV
-  const minCollateralValueUSD = borrowValueUSD / FIXED_LTV_RATIO;
+  // Apply 1.25x safety margin as per new requirements
+  const safetyMargin = 1.25;
+  const requiredCollateralValueUSD = borrowValueUSD * safetyMargin;
   
   // Convert back to collateral asset amount
-  return minCollateralValueUSD / collateralPrice.price;
+  return requiredCollateralValueUSD / collateralPrice.price;
+};
+
+// New function to calculate collateral requirements for all user assets
+export const calculateCollateralOptionsForUser = (
+  borrowAsset: string,
+  borrowAmount: number,
+  userAssets: Array<{ symbol: string; amount: number }>,
+  prices: CryptoPrice[]
+): Array<{
+  asset: string;
+  requiredAmount: number;
+  requiredValueUSD: number;
+  userBalance: number;
+  hasSufficient: boolean;
+}> => {
+  const borrowPrice = prices.find(p => p.symbol === borrowAsset);
+  if (!borrowPrice) return [];
+
+  // Calculate total value needed with safety margin
+  const borrowValueUSD = borrowAmount * borrowPrice.price;
+  const safetyMargin = 1.25;
+  const requiredCollateralValueUSD = borrowValueUSD * safetyMargin;
+
+  return userAssets
+    .filter(asset => asset.amount > 0 && asset.symbol !== borrowAsset) // Only show assets user has, exclude borrow asset
+    .map(userAsset => {
+      const assetPrice = prices.find(p => p.symbol === userAsset.symbol);
+      if (!assetPrice) return null;
+
+      const requiredAmount = requiredCollateralValueUSD / assetPrice.price;
+      
+      return {
+        asset: userAsset.symbol,
+        requiredAmount,
+        requiredValueUSD: requiredCollateralValueUSD,
+        userBalance: userAsset.amount,
+        hasSufficient: userAsset.amount >= requiredAmount
+      };
+    })
+    .filter(Boolean) // Remove null values
+    .sort((a, b) => a!.requiredAmount - b!.requiredAmount); // Sort by required amount (ascending)
 };
 
 // Calculate max borrow amount based on collateral
