@@ -42,13 +42,6 @@ export const AlfredChat = () => {
   const simplePrices = initialPrices.map(p => ({ symbol: p.symbol, price: p.price }));
   const userAssets = assets.map(a => ({ symbol: a.symbol, amount: a.amount }));
 
-  // Show borrowing dialog when loan intent is detected with collateral asset but no amount
-  useEffect(() => {
-    if (loanIntent && loanIntent.collateralAsset && !loanIntent.collateralAmount) {
-      setShowBorrowingDialog(true);
-      setInputValue(''); // Clear input when dialog opens
-    }
-  }, [loanIntent]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -60,6 +53,15 @@ export const AlfredChat = () => {
 
   const handleSendMessage = () => {
     if (inputValue.trim() && !isLoading) {
+      // Check if it's a borrowing intent with collateral asset but no amount
+      const currentLoanIntent = loanIntent;
+      if (currentLoanIntent && currentLoanIntent.collateralAsset && !currentLoanIntent.collateralAmount) {
+        // Show borrowing dialog instead of sending message
+        setShowBorrowingDialog(true);
+        setInputValue(''); // Clear input when dialog opens
+        return;
+      }
+      
       sendMessage(inputValue);
       setInputValue('');
       setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
