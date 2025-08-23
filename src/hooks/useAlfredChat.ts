@@ -390,14 +390,17 @@ export const useAlfredChat = () => {
         if (parsedCommand && parsedCommand.action) {
           console.log("Detected command:", parsedCommand);
           
-          // Create confirmation dialog
-          const confirmation = createTransactionConfirmation(parsedCommand);
-          setPendingConfirmation(confirmation);
+          // For borrowing actions, don't set pendingConfirmation - let AlfredChat handle it
+          if (parsedCommand.action !== 'borrowing') {
+            // Create confirmation dialog only for non-borrowing actions
+            const confirmation = createTransactionConfirmation(parsedCommand);
+            setPendingConfirmation(confirmation);
+          }
           
           // Add a confirmation message to chat (not the JSON)
           const botMessage: Message = {
             id: (Date.now() + 1).toString(),
-            text: `Entendi! Você quer fazer ${getActionDescription(parsedCommand)}. Clique em confirmar para prosseguir.`,
+            text: `Entendi! Você quer fazer ${getActionDescription(parsedCommand)}. ${parsedCommand.action === 'borrowing' ? 'Vou abrir o diálogo de confirmação para você.' : 'Clique em confirmar para prosseguir.'}`,
             isUser: false,
             timestamp: new Date()
           };

@@ -46,6 +46,8 @@ export const AlfredChat = () => {
     if (inputValue.trim() && !isLoading) {
       // Check if this is a borrowing intent with collateral asset specified
       if (currentLoanIntent && currentLoanIntent.collateralAsset && !currentLoanIntent.collateralAmount) {
+        // Clear any pending confirmation from Alfred since we're handling this specially
+        clearConfirmation();
         // This triggers the borrowing dialog
         setLastBorrowingIntent(currentLoanIntent);
         setShowBorrowingDialog(true);
@@ -276,8 +278,8 @@ export const AlfredChat = () => {
         </div>
       </div>
 
-      {/* Transaction Confirmation Dialog */}
-      {pendingConfirmation && (
+      {/* Transaction Confirmation Dialog - only show if not a borrowing action */}
+      {pendingConfirmation && pendingConfirmation.details?.action !== 'borrowing' && !showBorrowingDialog && (
         <TransactionConfirmationDialog
           confirmation={pendingConfirmation}
           onClose={clearConfirmation}
