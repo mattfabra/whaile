@@ -30,6 +30,9 @@ export const AlfredChat = () => {
   const [showBorrowingDialog, setShowBorrowingDialog] = useState(false);
   const [lastBorrowingIntent, setLastBorrowingIntent] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  // Parse loan intent from input - move hook back to component level
+  const currentLoanIntent = useLoanIntentParser(inputValue);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -42,11 +45,9 @@ export const AlfredChat = () => {
   const handleSendMessage = () => {
     if (inputValue.trim() && !isLoading) {
       // Check if this is a borrowing intent with collateral asset specified
-      const loanIntent = useLoanIntentParser(inputValue);
-      
-      if (loanIntent && loanIntent.collateralAsset && !loanIntent.collateralAmount) {
+      if (currentLoanIntent && currentLoanIntent.collateralAsset && !currentLoanIntent.collateralAmount) {
         // This triggers the borrowing dialog
-        setLastBorrowingIntent(loanIntent);
+        setLastBorrowingIntent(currentLoanIntent);
         setShowBorrowingDialog(true);
       }
       
