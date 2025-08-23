@@ -6,12 +6,6 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { MessageCircle, Send, ChevronUp, ChevronDown } from 'lucide-react';
 import { useAlfredChat } from '@/hooks/useAlfredChat';
 import { TransactionConfirmationDialog } from './TransactionConfirmationDialog';
-import { IntelligentGhostText } from './IntelligentGhostText';
-import { LoanValidationBanner } from './LoanValidationBanner';
-import { useIntentParser, Intent, BorrowIntent } from './useIntentParser';
-import { useLoanIntentParser } from './useLoanIntentParser';
-import { useWallet } from '@/contexts/WalletContext';
-import { initialPrices } from '@/services/crypto/initialData';
 import { cn } from '@/lib/utils';
 
 export const AlfredChat = () => {
@@ -25,18 +19,9 @@ export const AlfredChat = () => {
     clearConfirmation,
   } = useAlfredChat();
   
-  const { assets } = useWallet();
   const [inputValue, setInputValue] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  
-  // Parse loan intent from input
-  const intent = useIntentParser(inputValue);
-  const loanIntent = useLoanIntentParser(inputValue);
-  
-  // Convert initial prices to simple format
-  const simplePrices = initialPrices.map(p => ({ symbol: p.symbol, price: p.price }));
-  const userAssets = assets.map(a => ({ symbol: a.symbol, amount: a.amount }));
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -77,14 +62,6 @@ export const AlfredChat = () => {
     <>
       {/* Alfred Footer Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border/50">
-        {/* Loan Validation Banner */}
-        {loanIntent && loanIntent.isOperation && loanIntent.borrowAsset && loanIntent.borrowAmount > 0 && (
-          <LoanValidationBanner
-            intent={loanIntent}
-            prices={simplePrices}
-            userAssets={userAssets}
-          />
-        )}
         
         {/* Expanded Chat Messages */}
         <div className={cn(
@@ -182,7 +159,7 @@ export const AlfredChat = () => {
                       value={inputValue}
                       onChange={handleInputChange}
                       onKeyPress={handleKeyPress}
-                      placeholder="Digite seu comando..."
+                      placeholder=""
                       disabled={isLoading}
                       className="w-full bg-muted/50 border-border/50 focus:bg-background pr-4"
                       onClick={() => {
@@ -190,11 +167,6 @@ export const AlfredChat = () => {
                           setIsExpanded(true);
                         }
                       }}
-                    />
-                    {/* Intelligent Ghost Text */}
-                    <IntelligentGhostText 
-                      inputValue={inputValue}
-                      className="text-sm"
                     />
                   </div>
                 </div>
