@@ -1,0 +1,197 @@
+import React, { useState, useMemo } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AlertTriangle, Info } from 'lucide-react';
+import { calculateRequiredCollateral } from '@/services/crypto/ltvService';
+import { useBorrowingOperations } from '@/contexts/wallet/hooks/useBorrowingOperations';
+import { useWallet } from '@/contexts/WalletContext';
+import { initialPrices } from '@/services/crypto/initialData';
+import { useToast } from '@/hooks/use-toast';
+
+interface BorrowingConfirmationDialogProps {
+  borrowAsset: string;
+  borrowAmount: number;
+  collateralAsset: string;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogProps> = ({
+  borrowAsset,
+  borrowAmount,
+  collateralAsset,
+  isOpen,
+  onClose,
+}) => {
+  const { assets } = useWallet();
+  const { createBorrowingPosition } = useBorrowingOperations();
+  const { toast } = useToast();
+  
+  
+  // Calculate minimum required collateral
+  const minRequiredCollateral = useMemo(() => {
+    return calculateRequiredCollateral(borrowAsset, borrowAmount, collateralAsset, initialPrices);
+  }, [borrowAsset, borrowAmount, collateralAsset]);
+
+  const [collateralAmount, setCollateralAmount] = useState(minRequiredCollateral.toFixed(6));
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Get user's balance of the collateral asset
+  const userCollateralBalance = useMemo(() => {
+    const asset = assets.find(a => a.symbol === collateralAsset);
+    return asset?.amount || 0;
+  }, [assets, collateralAsset]);
+
+  // Validation
+  const collateralValue = parseFloat(collateralAmount) || 0;
+  const isInsufficientCollateral = collateralValue < minRequiredCollateral;
+  const isInsufficientBalance = collateralValue > userCollateralBalance;
+  const canProceed = collateralValue >= minRequiredCollateral && collateralValue <= userCollateralBalance && collateralValue > 0;
+
+  // Calculate USD values for display
+  const borrowPrice = initialPrices.find(p => p.symbol === borrowAsset)?.price || 0;
+  const collateralPrice = initialPrices.find(p => p.symbol === collateralAsset)?.price || 0;
+  const borrowValueUSD = borrowAmount * borrowPrice;
+  const collateralValueUSD = collateralValue * collateralPrice;
+
+  const handleConfirm = async () => {
+    if (!canProceed) return;
+
+    setIsLoading(true);
+    try {
+      // Get dynamic APR (you can enhance this with real-time rates)
+      const apr = 8.5; // This should come from your lending service
+      
+      const success = await createBorrowingPosition(
+        borrowAsset,
+        borrowAmount,
+        apr,
+        collateralAsset,
+        collateralValue,
+        assets
+      );
+
+      if (success) {
+        toast({
+          title: "Empréstimo realizado com sucesso!",
+          description: `Você tomou emprestado ${borrowAmount} ${borrowAsset}. Colateral de ${collateralValue} ${collateralAsset} foi bloqueado.`,
+        });
+        onClose();
+      }
+    } catch (error) {
+      console.error('Error creating borrowing position:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Info className="h-5 w-5 text-primary" />
+            Confirmação de Empréstimo
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {/* Borrow Asset Info */}
+          <div className="space-y-2">
+            <Label>Token a tomar emprestado</Label>
+            <div className="p-3 bg-muted/50 rounded-lg">
+              <div className="flex items-center justify-between">
+                <span className="font-medium">{borrowAmount} {borrowAsset}</span>
+                <span className="text-sm text-muted-foreground">
+                  ~${borrowValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Collateral Asset Info */}
+          <div className="space-y-2">
+            <Label>Token de colateral</Label>
+            <div className="p-3 bg-muted/50 rounded-lg">
+              <div className="flex items-center justify-between">
+                <span className="font-medium">{collateralAsset}</span>
+                <span className="text-sm text-muted-foreground">
+                  Saldo: {userCollateralBalance.toLocaleString('pt-BR', { maximumFractionDigits: 6 })}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Collateral Amount Input */}
+          <div className="space-y-2">
+            <Label htmlFor="collateralAmount">
+              Quantidade de colateral
+              <span className="text-sm text-muted-foreground ml-2">
+                (Mínimo: {minRequiredCollateral.toFixed(6)})
+              </span>
+            </Label>
+            <Input
+              id="collateralAmount"
+              type="number"
+              value={collateralAmount}
+              onChange={(e) => setCollateralAmount(e.target.value)}
+              placeholder="Digite a quantidade"
+              min={minRequiredCollateral}
+              max={userCollateralBalance}
+              step="0.000001"
+            />
+            {collateralValue > 0 && (
+              <div className="text-sm text-muted-foreground">
+                Valor: ~${collateralValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
+              </div>
+            )}
+          </div>
+
+          {/* Validation Alerts */}
+          {isInsufficientCollateral && (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                Quantidade de colateral insuficiente. Por favor, aumente para o mínimo necessário.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {isInsufficientBalance && !isInsufficientCollateral && (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                Saldo insuficiente de {collateralAsset}. Você possui apenas {userCollateralBalance.toFixed(6)}.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Safety Info */}
+          {canProceed && (
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                Margem de segurança aplicada (125%). Seu colateral será bloqueado até o pagamento completo.
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isLoading}>
+            Cancelar
+          </Button>
+          <Button 
+            onClick={handleConfirm} 
+            disabled={!canProceed || isLoading}
+          >
+            {isLoading ? 'Processando...' : 'Confirmar Empréstimo'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};

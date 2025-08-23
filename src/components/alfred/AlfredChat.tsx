@@ -7,10 +7,9 @@ import { MessageCircle, Send, ChevronUp, ChevronDown } from 'lucide-react';
 import { useAlfredChat } from '@/hooks/useAlfredChat';
 import { TransactionConfirmationDialog } from './TransactionConfirmationDialog';
 import { DynamicPlaceholder } from './DynamicPlaceholder';
-import { LoanValidationBanner } from './LoanValidationBanner';
+import { BorrowingConfirmationDialog } from './BorrowingConfirmationDialog';
 import { useLoanIntentParser } from './useLoanIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
-import { initialPrices } from '@/services/crypto/initialData';
 import { cn } from '@/lib/utils';
 
 export const AlfredChat = () => {
@@ -28,14 +27,9 @@ export const AlfredChat = () => {
   const [inputValue, setInputValue] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const [dynamicPlaceholder, setDynamicPlaceholder] = useState('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
+  const [showBorrowingDialog, setShowBorrowingDialog] = useState(false);
+  const [lastBorrowingIntent, setLastBorrowingIntent] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  
-  // Parse loan intent from input
-  const loanIntent = useLoanIntentParser(inputValue);
-  
-  // Convert initial prices to simple format
-  const simplePrices = initialPrices.map(p => ({ symbol: p.symbol, price: p.price }));
-  const userAssets = assets.map(a => ({ symbol: a.symbol, amount: a.amount }));
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -47,6 +41,15 @@ export const AlfredChat = () => {
 
   const handleSendMessage = () => {
     if (inputValue.trim() && !isLoading) {
+      // Check if this is a borrowing intent with collateral asset specified
+      const loanIntent = useLoanIntentParser(inputValue);
+      
+      if (loanIntent && loanIntent.collateralAsset && !loanIntent.collateralAmount) {
+        // This triggers the borrowing dialog
+        setLastBorrowingIntent(loanIntent);
+        setShowBorrowingDialog(true);
+      }
+      
       sendMessage(inputValue);
       setInputValue('');
       setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
@@ -87,7 +90,7 @@ export const AlfredChat = () => {
              lowerValue.includes('aplicar em staking') || lowerValue.includes('vou stakear') ||
              lowerValue.includes('stake de') || lowerValue.includes('apostar em') || lowerValue.includes('stake')) {
       setDynamicPlaceholder(' [quantidade] [token]');
-    } 
+     } 
     // Borrowing/Tomar emprestado variations
     else if (lowerValue.includes('tomar emprestado') || lowerValue.includes('pegar emprestado') || 
              lowerValue.includes('pedir emprestado') || lowerValue.includes('borrow') ||
@@ -96,8 +99,8 @@ export const AlfredChat = () => {
              lowerValue.includes('tomar um empréstimo') || lowerValue.includes('pedir um empréstimo') ||
              lowerValue.includes('quero um empréstimo') || lowerValue.includes('preciso emprestar') ||
              (lowerValue.includes('emprestar') && (lowerValue.includes('de') || lowerValue.includes('preciso')))) {
-      setDynamicPlaceholder(' [quantidade] [token] com colateral [quantidade] [token]');
-    } 
+      setDynamicPlaceholder(' [quantidade] [token] com [token colateral]');
+    }
     // Lending/Emprestar variations (dar dinheiro emprestado)
     else if (lowerValue.includes('emprestar para') || lowerValue.includes('lending') || 
              lowerValue.includes('quero emprestar') || lowerValue.includes('vou emprestar') ||
@@ -144,14 +147,6 @@ export const AlfredChat = () => {
     <>
       {/* Alfred Footer Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border/50">
-        {/* Loan Validation Banner */}
-        {loanIntent && (
-          <LoanValidationBanner 
-            intent={loanIntent}
-            prices={simplePrices}
-            userAssets={userAssets}
-          />
-        )}
         
         {/* Expanded Chat Messages */}
         <div className={cn(
@@ -285,6 +280,20 @@ export const AlfredChat = () => {
         <TransactionConfirmationDialog
           confirmation={pendingConfirmation}
           onClose={clearConfirmation}
+        />
+      )}
+
+      {/* Borrowing Confirmation Dialog */}
+      {showBorrowingDialog && lastBorrowingIntent && (
+        <BorrowingConfirmationDialog
+          borrowAsset={lastBorrowingIntent.borrowAsset}
+          borrowAmount={lastBorrowingIntent.borrowAmount}
+          collateralAsset={lastBorrowingIntent.collateralAsset}
+          isOpen={showBorrowingDialog}
+          onClose={() => {
+            setShowBorrowingDialog(false);
+            setLastBorrowingIntent(null);
+          }}
         />
       )}
     </>
