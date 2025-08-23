@@ -8,6 +8,7 @@ import { useWallet } from '@/contexts/WalletContext';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { validateFinancialBalance } from '@/utils/financialValidation';
 import { ASSET_RISK_FACTORS } from '@/services/crypto/ltvService';
+import { useIntentParser, Intent } from '@/components/alfred/useIntentParser';
 
 interface Message {
   id: string;
@@ -414,7 +415,7 @@ export const useAlfredChat = () => {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      text: 'Olá! Sou o Alfred AI, seu assistente da WhAiLe. Como posso ajudá-lo hoje?',
+      text: 'Olá! Sou o Alfred AI, seu assistente da WhAiLe. Como posso ajudá-lo hoje?\n\n💡 **O que posso fazer por você:**\n• 🔄 Swaps e trocas de criptomoedas\n• 💰 Empréstimos com colateral\n• 🏦 Staking e rendimentos\n• 📊 Consultas sobre suas posições',
       isUser: false,
       timestamp: new Date(),
     },
@@ -422,6 +423,7 @@ export const useAlfredChat = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isMinimized, setIsMinimized] = useState(true);
   const [pendingConfirmation, setPendingConfirmation] = useState<TransactionConfirmation | null>(null);
+  const [conversationContext, setConversationContext] = useState<any>(null);
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();

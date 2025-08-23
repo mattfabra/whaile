@@ -8,6 +8,7 @@ import { useAlfredChat } from '@/hooks/useAlfredChat';
 import { TransactionConfirmationDialog } from './TransactionConfirmationDialog';
 import { IntelligentGhostText } from './IntelligentGhostText';
 import { LoanValidationBanner } from './LoanValidationBanner';
+import { useIntentParser, Intent, BorrowIntent } from './useIntentParser';
 import { useLoanIntentParser } from './useLoanIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
 import { initialPrices } from '@/services/crypto/initialData';
@@ -30,6 +31,7 @@ export const AlfredChat = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   // Parse loan intent from input
+  const intent = useIntentParser(inputValue);
   const loanIntent = useLoanIntentParser(inputValue);
   
   // Convert initial prices to simple format
@@ -76,8 +78,8 @@ export const AlfredChat = () => {
       {/* Alfred Footer Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border/50">
         {/* Loan Validation Banner */}
-        {loanIntent && loanIntent.isOperation && (
-          <LoanValidationBanner 
+        {loanIntent && loanIntent.isOperation && loanIntent.borrowAsset && loanIntent.borrowAmount > 0 && (
+          <LoanValidationBanner
             intent={loanIntent}
             prices={simplePrices}
             userAssets={userAssets}
