@@ -8,6 +8,8 @@ import { RouteLogger } from "@/components/routing/RouteLogger";
 import { AppRoutes } from "@/components/routing/AppRoutes";
 import { applyThemeFromStorage } from "@/utils/themeUtils";
 import { ThemeManager } from "@/components/theme/ThemeManager";
+import { WelcomeModal } from "@/components/onboarding/WelcomeModal";
+
 export const AppContent = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -51,6 +53,7 @@ export const AppContent = () => {
     <ErrorBoundary>
       <ThemeManager />
       <RouteLogger />
+      <WelcomeModal />
       <AppRoutes />
       <Toaster />
       <Sonner />
