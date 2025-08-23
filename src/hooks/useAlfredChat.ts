@@ -415,7 +415,7 @@ export const useAlfredChat = () => {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      text: 'Olá! Sou o Alfred AI, seu assistente da WhAiLe. Como posso ajudá-lo hoje?\n\n💡 **O que posso fazer por você:**\n• 🔄 Swaps e trocas de criptomoedas\n• 💰 Empréstimos com colateral\n• 🏦 Staking e rendimentos\n• 📊 Consultas sobre suas posições',
+      text: 'Olá! Sou o Alfred AI, seu co-piloto financeiro 🚀\n\nPosso ajudá-lo com:\n• Swaps e trocas: "trocar 100 USDT para BTC"\n• Empréstimos: "tomar emprestado 1 ETH"\n• Staking: "fazer staking de 1000 USDT"\n• Consultar posições: "meus empréstimos"',
       isUser: false,
       timestamp: new Date(),
     },
@@ -477,173 +477,112 @@ export const useAlfredChat = () => {
 
   const sendMessage = useCallback(async (text: string) => {
     if (!text.trim()) return;
-
+    
+    // Check if we have loan intent first
+    const loanIntent = parseLoanIntent(text);
+    
+    setIsLoading(true);
+    
     const userMessage: Message = {
       id: Date.now().toString(),
-      text: text.trim(),
+      text,
       isUser: true,
       timestamp: new Date(),
     };
-
-    setMessages(prev => [...prev, userMessage]);
-    setIsLoading(true);
-
+    
+    addMessage(userMessage);
+    
     try {
-      // Check for portfolio status queries first
-      const lowerText = text.trim().toLowerCase();
-      if (isPortfolioStatusQuery(lowerText)) {
-        const statusResponse = generatePortfolioStatusResponse(lowerText);
-        const botMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: statusResponse,
-          isUser: false,
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, botMessage]);
-        setIsLoading(false);
-        return;
-      }
+      let response = '';
       
-      // Check for immediate loan operation confirmation with validation
-      const loanOperationCommand = checkForLoanOperationCommand(text.trim());
-      if (loanOperationCommand && loanOperationCommand.collateralAmount) {
-        console.log("Detected immediate loan operation:", loanOperationCommand);
+      // Handle loan-related queries with immediate validation
+      if (loanIntent && loanIntent.isOperation) {
+        // For borrowing operations, provide clear guidance
+        const borrowPrice = prices.find(p => p.symbol === loanIntent.borrowAsset)?.price || 0;
+        const borrowValueUSD = loanIntent.borrowAmount * borrowPrice;
         
-        // Import validation functions
-        const { calculateRequiredCollateral } = await import('@/services/crypto/ltvService');
-        const { formatCryptoBalanceSimple } = await import('@/utils/cryptoFormatters');
-        
-        // If collateral is specified, validate it
-        if (loanOperationCommand.collateralAmount && loanOperationCommand.collateral) {
-          const requiredCollateral = calculateRequiredCollateral(
-            loanOperationCommand.token,
-            loanOperationCommand.amount,
-            loanOperationCommand.collateral,
-            prices
+        if (borrowPrice > 0) {
+          // Calculate available collateral options
+          const availableAssets = assets.filter(asset => 
+            asset.amount > 0 && 
+            ASSET_RISK_FACTORS[asset.symbol] &&
+            asset.symbol !== loanIntent.borrowAsset
           );
           
-          // Check if user has enough balance
-          const userBalance = assets.find(a => a.symbol === loanOperationCommand.collateral)?.amount || 0;
-          
-          // Validate collateral amount
-          if (loanOperationCommand.collateralAmount < requiredCollateral) {
-            const errorMessage: Message = {
-              id: (Date.now() + 1).toString(),
-              text: `❌ **Colateral insuficiente!** 
-
-Para tomar emprestado ${loanOperationCommand.amount} ${loanOperationCommand.token}, você precisa de pelo menos **${formatCryptoBalanceSimple(requiredCollateral)} ${loanOperationCommand.collateral}** como colateral.
-
-Você especificou apenas ${formatCryptoBalanceSimple(loanOperationCommand.collateralAmount)} ${loanOperationCommand.collateral}. Ajuste o valor para continuar.`,
-              isUser: false,
-              timestamp: new Date()
-            };
-            setMessages(prev => [...prev, errorMessage]);
-            setIsLoading(false);
-            return;
-          }
-          
-          if (userBalance < loanOperationCommand.collateralAmount) {
-            const errorMessage: Message = {
-              id: (Date.now() + 1).toString(),
-              text: `❌ **Saldo insuficiente!** 
-
-Você tem apenas **${formatCryptoBalanceSimple(userBalance)} ${loanOperationCommand.collateral}** em sua carteira, mas precisa de **${formatCryptoBalanceSimple(loanOperationCommand.collateralAmount)} ${loanOperationCommand.collateral}** para esta operação.`,
-              isUser: false,
-              timestamp: new Date()
-            };
-            setMessages(prev => [...prev, errorMessage]);
-            setIsLoading(false);
-            return;
-          }
-        }
-        
-        // If validation passes or no collateral specified, proceed with confirmation
-        const confirmation = createTransactionConfirmation(loanOperationCommand);
-        setPendingConfirmation(confirmation);
-        
-        // Add a confirmation message to chat
-        const botMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: `✅ **Validação aprovada!** 
-
-Você quer fazer ${getActionDescription(loanOperationCommand)}. Clique em confirmar para prosseguir.`,
-          isUser: false,
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, botMessage]);
-        setIsLoading(false);
-        return;
-      }
-      
-      const response = await queryAlfred(text.trim());
-      
-      if (response.reply) {
-        // Check if response contains a JSON command (might be wrapped in text)
-        let parsedCommand = null;
-        
-        try {
-          // First try: direct JSON parse
-          parsedCommand = JSON.parse(response.reply);
-        } catch (parseError) {
-          // Second try: extract JSON from text using regex
-          const jsonMatch = response.reply.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            try {
-              parsedCommand = JSON.parse(jsonMatch[0]);
-            } catch (innerParseError) {
-              console.log("Failed to parse extracted JSON:", innerParseError);
+          if (availableAssets.length === 0) {
+            response = `Para tomar ${loanIntent.borrowAmount} ${loanIntent.borrowAsset} emprestado, você precisa ter ativos disponíveis como colateral. Atualmente você não possui ativos suficientes em sua carteira.`;
+          } else {
+            // If collateral specified, validate and proceed
+            if (loanIntent.collateralAsset && loanIntent.collateralAmount) {
+              response = `Validando colateral especificado: ${loanIntent.collateralAmount} ${loanIntent.collateralAsset}...`;
+              
+              // Process the full command
+              const command = checkForLoanOperationCommand(text);
+              if (command) {
+                const confirmation = createTransactionConfirmation(command);
+                setPendingConfirmation(confirmation);
+                response = `✅ Empréstimo configurado. Aguardando confirmação para tomar ${loanIntent.borrowAmount} ${loanIntent.borrowAsset} com ${loanIntent.collateralAmount} ${loanIntent.collateralAsset} de colateral.`;
+              }
+            } else {
+              response = `Ok! Para tomar ${loanIntent.borrowAmount} ${loanIntent.borrowAsset} (~$${borrowValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}), você precisa escolher um colateral.\n\nResponda com a quantidade e o ativo desejado (ex: "3500 USDT").`;
             }
           }
-        }
-        
-        // Check if we have a valid command with action
-        if (parsedCommand && parsedCommand.action) {
-          console.log("Detected command:", parsedCommand);
-          
-          // Create confirmation dialog
-          const confirmation = createTransactionConfirmation(parsedCommand);
-          setPendingConfirmation(confirmation);
-          
-          // Add a confirmation message to chat (not the JSON)
-          const botMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            text: `Entendi! Você quer fazer ${getActionDescription(parsedCommand)}. Clique em confirmar para prosseguir.`,
-            isUser: false,
-            timestamp: new Date()
-          };
-          setMessages(prev => [...prev, botMessage]);
         } else {
-          // It's a regular text response - display as normal
-          const botMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            text: response.reply,
-            isUser: false,
-            timestamp: new Date()
-          };
-          setMessages(prev => [...prev, botMessage]);
+          response = `Não foi possível obter o preço atual de ${loanIntent.borrowAsset}. Tente novamente.`;
         }
-      } else if (response.error) {
-        const errorMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: `Erro: ${response.error}`,
-          isUser: false,
-          timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, errorMessage]);
+      } else {
+        // Handle sequential conversation for missing information
+        const intentParser = useIntentParser(text);
+        
+        // Check if user is responding to a previous request
+        const lowerText = text.toLowerCase().trim();
+        
+        // Handle simple collateral responses (e.g., "3500 USDT", "0.05 BTC")
+        const collateralMatch = text.match(/(\d+(?:\.\d+)?)\s+([A-Z]{2,10})/i);
+        if (collateralMatch) {
+          const [, amountStr, asset] = collateralMatch;
+          const amount = parseFloat(amountStr);
+          
+          // Look for context in previous messages to understand what they're responding to
+          const recentMessages = messages.slice(-3);
+          const hasLoanContext = recentMessages.some(msg => 
+            !msg.isUser && msg.text.includes('emprestado') && msg.text.includes('colateral')
+          );
+          
+          if (hasLoanContext) {
+            response = `Entendi. Você quer usar ${amount} ${asset} como colateral. Por favor, especifique também qual ativo e quantidade deseja tomar emprestado.\n\nExemplo: "tomar emprestado 1 ETH com ${amount} ${asset}"`;
+          } else {
+            const alfredResponse = await queryAlfred(text);
+            response = alfredResponse.reply || alfredResponse.error || 'Não entendi. Pode repetir?';
+          }
+        } else {
+          // Use Alfred AI for general queries
+          const alfredResponse = await queryAlfred(text);
+          response = alfredResponse.reply || alfredResponse.error || 'Desculpe, ocorreu um erro.';
+        }
       }
-    } catch (error) {
-      console.error('Erro ao comunicar com Alfred:', error);
-      const errorMessage: Message = {
+      
+      const botMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: 'Desculpe, ocorreu um erro. Tente novamente em alguns momentos.',
+        text: response,
         isUser: false,
         timestamp: new Date(),
       };
-      setMessages(prev => [...prev, errorMessage]);
+      
+      addMessage(botMessage);
+    } catch (error) {
+      console.error('Error in Alfred chat:', error);
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: 'Desculpe, ocorreu um erro. Tente novamente.',
+        isUser: false,
+        timestamp: new Date(),
+      };
+      addMessage(errorMessage);
     } finally {
       setIsLoading(false);
     }
-  }, [executeSwap, executeStaking, executeLending, executeBorrowing, addMessage]);
+  }, [messages, prices, assets]);
 
   // Helper functions for portfolio status queries
   const isPortfolioStatusQuery = (text: string): boolean => {

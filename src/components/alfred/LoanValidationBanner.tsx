@@ -42,25 +42,31 @@ export const LoanValidationBanner: React.FC<LoanValidationBannerProps> = ({
   const borrowValueUSD = borrowAmount * borrowPrice;
 
   // Calculate requirements for different collateral options (only show tokens user has)
-  const collateralOptions = Object.keys(ASSET_RISK_FACTORS)
-    .filter(asset => {
-      const userAsset = userAssets.find(ua => ua.symbol === asset);
-      return userAsset && userAsset.amount > 0;
-    })
-    .map(asset => {
+  const collateralOptions = userAssets
+    .filter(userAsset => userAsset.amount > 0 && ASSET_RISK_FACTORS[userAsset.symbol])
+    .map(userAsset => {
+      const asset = userAsset.symbol;
       const requiredAmount = calculateRequiredCollateral(
         intent.borrowAsset,
         borrowAmount,
         asset,
         prices.map(p => ({ ...p, name: '', change24h: 0, volume24h: 0, marketCap: 0, lastUpdated: '' }))
       );
-      const userBalance = userAssets.find(ua => ua.symbol === asset)?.amount || 0;
+      
+      console.log(`Calculating collateral for ${asset}:`, {
+        borrowAsset: intent.borrowAsset,
+        borrowAmount,
+        borrowValueUSD: borrowValueUSD,
+        requiredAmount,
+        userBalance: userAsset.amount,
+        ltv: ASSET_RISK_FACTORS[asset]
+      });
       
       return {
         asset,
         requiredAmount,
-        userBalance,
-        hasSufficient: userBalance >= requiredAmount
+        userBalance: userAsset.amount,
+        hasSufficient: userAsset.amount >= requiredAmount
       };
     })
     .filter(option => option.requiredAmount > 0) // Filter out invalid calculations
