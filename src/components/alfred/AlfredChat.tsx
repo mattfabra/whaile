@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import { BorrowingConfirmationDialog } from './BorrowingConfirmationDialog';
 import { useLoanIntentParser } from './useLoanIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
 import { cn } from '@/lib/utils';
+import { useNavigate } from 'react-router-dom';
 
 export const AlfredChat = () => {
   const {
@@ -24,6 +25,7 @@ export const AlfredChat = () => {
   } = useAlfredChat();
   
   const { assets } = useWallet();
+  const navigate = useNavigate();
   const [inputValue, setInputValue] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const [dynamicPlaceholder, setDynamicPlaceholder] = useState('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
@@ -33,6 +35,26 @@ export const AlfredChat = () => {
   
   // Parse loan intent from input - move hook back to component level
   const currentLoanIntent = useLoanIntentParser(inputValue);
+
+  // Parse insurance intent from input
+  const currentInsuranceIntent = useMemo(() => {
+    const lowerValue = inputValue.toLowerCase().trim();
+    if (lowerValue.includes('seguro') || lowerValue.includes('insurance') || 
+        lowerValue.includes('proteção') || lowerValue.includes('cobertura') ||
+        lowerValue.includes('ativar seguro') || lowerValue.includes('comprar seguro')) {
+      
+      // Extract amount and token if possible
+      const amountMatch = lowerValue.match(/(\d+(?:[.,]\d+)?)/);
+      const tokenMatch = lowerValue.match(/\b(eth|btc|usdt|usdc|sol|ada|dot|avax)\b/i);
+      
+      return {
+        amount: amountMatch ? parseFloat(amountMatch[1].replace(',', '.')) : null,
+        token: tokenMatch ? tokenMatch[1].toUpperCase() : null,
+        action: 'insurance'
+      };
+    }
+    return null;
+  }, [inputValue]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -44,6 +66,19 @@ export const AlfredChat = () => {
 
   const handleSendMessage = () => {
     if (inputValue.trim() && !isLoading) {
+      // Check if this is an insurance intent first
+      if (currentInsuranceIntent) {
+        // Clear any pending confirmation
+        clearConfirmation();
+        // Navigate to insurance options
+        navigate('/', { state: { showInsuranceOptions: true } });
+        // Send message to chat for confirmation
+        sendMessage(inputValue);
+        setInputValue('');
+        setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
+        return;
+      }
+      
       // Check if this is a borrowing intent with collateral asset specified
       if (currentLoanIntent && currentLoanIntent.collateralAsset && !currentLoanIntent.collateralAmount) {
         // Clear any pending confirmation from Alfred since we're handling this specially
@@ -278,8 +313,8 @@ export const AlfredChat = () => {
         </div>
       </div>
 
-      {/* Transaction Confirmation Dialog - only show if not a borrowing action */}
-      {pendingConfirmation && pendingConfirmation.details?.action !== 'borrowing' && !showBorrowingDialog && (
+      {/* Transaction Confirmation Dialog - only show if not a borrowing or insurance action */}
+      {pendingConfirmation && pendingConfirmation.details?.action !== 'borrowing' && pendingConfirmation.details?.action !== 'insurance' && !showBorrowingDialog && (
         <TransactionConfirmationDialog
           confirmation={pendingConfirmation}
           onClose={clearConfirmation}
