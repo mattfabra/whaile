@@ -6,6 +6,115 @@ import { useLending } from '@/hooks/useLending';
 import { useBorrowing } from '@/hooks/useBorrowing';
 import { useWallet } from '@/contexts/WalletContext';
 import { validateFinancialBalance } from '@/utils/financialValidation';
+import { priceStore } from '@/services/crypto/price/priceStore';
+
+// Token normalizer helper functions
+const stripAccents = (str: string): string => {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+};
+
+const extractTokenSymbolFromText = (text: string): string | null => {
+  if (!text) return null;
+  
+  // Clean and normalize the text
+  const cleaned = stripAccents(text.toLowerCase().trim());
+  
+  // Remove auxiliary words that might be part of the response
+  const auxiliaryWords = [
+    'para', 'pra', 'por', 'to', 'em', 'no', 'na', 'ao', 'a', 'de', 'do', 'da', 'dos', 'das',
+    'usar', 'usando', 'quero', 'queria', 'gostaria', 'converter', 'trocar', 'moeda', 'token',
+    'cripto', 'criptomoeda', 'coin', 'é', 'eh', 'seria', 'vai', 'ser', 'com', 'que', 'o', 'os'
+  ];
+  
+  // Split text into words and filter out auxiliary words
+  const words = cleaned.split(/\s+/).filter(word => 
+    word.length > 0 && !auxiliaryWords.includes(word)
+  );
+  
+  if (words.length === 0) return null;
+  
+  // Get available tokens from price store
+  const availableTokens = priceStore.prices || [];
+  
+  // Create token mapping with symbols and names
+  const tokenMap = new Map<string, string>();
+  
+  // Add symbols
+  availableTokens.forEach(token => {
+    tokenMap.set(token.symbol.toLowerCase(), token.symbol);
+  });
+  
+  // Add full names
+  availableTokens.forEach(token => {
+    tokenMap.set(token.name.toLowerCase(), token.symbol);
+  });
+  
+  // Add common aliases
+  const aliases = {
+    'bitcoin': 'BTC',
+    'ether': 'ETH',
+    'ethereum': 'ETH',
+    'ripple': 'XRP',
+    'tether': 'USDT',
+    'usd': 'USDT',
+    'dolar': 'USDT',
+    'dollar': 'USDT',
+    'binance coin': 'BNB',
+    'bnb': 'BNB',
+    'solana': 'SOL',
+    'cardano': 'ADA',
+    'polkadot': 'DOT',
+    'dogecoin': 'DOGE',
+    'avalanche': 'AVAX',
+    'chainlink': 'LINK',
+    'uniswap': 'UNI',
+    'litecoin': 'LTC',
+    'tron': 'TRX',
+    'stellar': 'XLM',
+    'monero': 'XMR',
+    'cosmos': 'ATOM',
+    'aave': 'AAVE',
+    'polygon': 'MATIC'
+  };
+  
+  Object.entries(aliases).forEach(([alias, symbol]) => {
+    tokenMap.set(alias, symbol);
+  });
+  
+  // Strategy 1: Check if any single word matches a known token
+  for (const word of words) {
+    if (tokenMap.has(word)) {
+      return tokenMap.get(word)!;
+    }
+  }
+  
+  // Strategy 2: Check if combination of words matches (for multi-word names like "binance coin")
+  if (words.length > 1) {
+    const combined = words.join(' ');
+    if (tokenMap.has(combined)) {
+      return tokenMap.get(combined)!;
+    }
+    
+    // Try pairs of words
+    for (let i = 0; i < words.length - 1; i++) {
+      const pair = `${words[i]} ${words[i + 1]}`;
+      if (tokenMap.has(pair)) {
+        return tokenMap.get(pair)!;
+      }
+    }
+  }
+  
+  // Strategy 3: Partial matching for symbols (if text contains a known symbol)
+  for (const word of words) {
+    for (const [key, symbol] of tokenMap.entries()) {
+      if (key.length <= 5 && word.includes(key) && key.length > 2) { // Only for symbols, not full names
+        return symbol;
+      }
+    }
+  }
+  
+  return null;
+};
 
 interface Message {
   id: string;
@@ -537,6 +646,11 @@ export const useAlfredChat = () => {
       
       // Token responses (for collateral, toToken, fromToken, token)
       if (['collateral', 'toToken', 'fromToken', 'token'].includes(currentSlot)) {
+        // Use token normalizer to check if this text contains a valid token
+        const extractedToken = extractTokenSymbolFromText(text);
+        if (extractedToken) return true;
+        
+        // Fallback to simple token regex for backwards compatibility
         const isSimpleToken = /^[a-z]{2,10}$/i.test(text.trim());
         if (isSimpleToken) return true;
       }
@@ -575,15 +689,29 @@ export const useAlfredChat = () => {
       const currentSlot = operationContext.missingSlots[0];
       const newSlots = { ...operationContext.slots };
       
-      // Fill the current missing slot
-      if (currentSlot === 'toToken' && /^[a-z]{2,10}$/i.test(text.trim())) {
-        newSlots.toToken = text.trim().toUpperCase();
-      } else if (currentSlot === 'fromToken' && /^[a-z]{2,10}$/i.test(text.trim())) {
-        newSlots.fromToken = text.trim().toUpperCase();
-      } else if (currentSlot === 'token' && /^[a-z]{2,10}$/i.test(text.trim())) {
-        newSlots.token = text.trim().toUpperCase();
-      } else if (currentSlot === 'collateral' && /^[a-z]{2,10}$/i.test(text.trim())) {
-        newSlots.collateral = text.trim().toUpperCase();
+      // Fill the current missing slot using the token normalizer for token slots
+      if (['toToken', 'fromToken', 'token', 'collateral'].includes(currentSlot)) {
+        // Use token normalizer first
+        const extractedToken = extractTokenSymbolFromText(text);
+        if (extractedToken) {
+          newSlots[currentSlot] = extractedToken;
+        } else {
+          // Fallback to simple regex for backwards compatibility
+          const isSimpleToken = /^[a-z]{2,10}$/i.test(text.trim());
+          if (isSimpleToken) {
+            newSlots[currentSlot] = text.trim().toUpperCase();
+          } else {
+            // Token not recognized - ask for clarification
+            const botMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: 'Não reconheci essa moeda. Por favor, informe o símbolo (ex.: BTC) ou nome (ex.: Bitcoin) de uma moeda válida.',
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, botMessage]);
+            return 'TOKEN_NOT_RECOGNIZED';
+          }
+        }
       } else if (currentSlot === 'period' && /^\d+/.test(text.trim())) {
         newSlots.period = text.trim().match(/^\d+/)[0]; // Extract just the number
       } else if (currentSlot === 'amount' && /^\d+([.,]\d+)?/.test(text.trim())) {
@@ -737,6 +865,12 @@ export const useAlfredChat = () => {
             timestamp: new Date()
           };
           setMessages(prev => [...prev, botMessage]);
+          setIsLoading(false);
+          return;
+        }
+        
+        if (processedText === 'TOKEN_NOT_RECOGNIZED') {
+          // Token not recognized, error message already added by processContextualResponse
           setIsLoading(false);
           return;
         }
