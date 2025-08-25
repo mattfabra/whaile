@@ -59,12 +59,16 @@ const extractTokenSymbolFromText = (text: string): string | null => {
     'usd': 'USDT',
     'dolar': 'USDT',
     'dollar': 'USDT',
+    'dólar': 'USDT',
+    'usdc': 'USDC', 
+    'usd coin': 'USDC',
     'binance coin': 'BNB',
     'bnb': 'BNB',
     'solana': 'SOL',
     'cardano': 'ADA',
     'polkadot': 'DOT',
     'dogecoin': 'DOGE',
+    'doge': 'DOGE',
     'avalanche': 'AVAX',
     'chainlink': 'LINK',
     'uniswap': 'UNI',
@@ -74,7 +78,9 @@ const extractTokenSymbolFromText = (text: string): string | null => {
     'monero': 'XMR',
     'cosmos': 'ATOM',
     'aave': 'AAVE',
-    'polygon': 'MATIC'
+    'polygon': 'MATIC',
+    'matic': 'MATIC',
+    'binance': 'BNB'
   };
   
   Object.entries(aliases).forEach(([alias, symbol]) => {
@@ -403,6 +409,7 @@ export const useAlfredChat = () => {
   const [isMinimized, setIsMinimized] = useState(true);
   const [pendingConfirmation, setPendingConfirmation] = useState<TransactionConfirmation | null>(null);
   const [operationContext, setOperationContext] = useState<OperationContext | null>(null);
+  const [pendingBorrowingIntent, setPendingBorrowingIntent] = useState<any>(null);
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
@@ -558,17 +565,24 @@ export const useAlfredChat = () => {
       /(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+(?:para|por|to)\s*$/i,
       // "swap de 1000 USDT" - missing "para" and toToken
       /(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s*$/i,
+      // "swap de 1000" - missing token and toToken
+      /(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*$/i,
     ];
     
     for (const pattern of swapIncompletePatterns) {
       const match = text.match(pattern);
       if (match) {
-        return {
+        const result: any = {
           action: 'swap',
-          fromToken: match[2].toUpperCase(),
           amount: normalizeNumber(match[1])
-          // toToken is missing - will be filled via context
         };
+        
+        // Check if we have a token in the match
+        if (match[2]) {
+          result.fromToken = match[2].toUpperCase();
+        }
+        
+        return result;
       }
     }
     
@@ -609,7 +623,7 @@ export const useAlfredChat = () => {
     }
     
     // Staking operations
-    if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('travar') || lowerText.includes('alocar')) {
+    if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('travar') || lowerText.includes('alocar') || lowerText.includes('fazer staking')) {
       return 'staking';
     }
     
@@ -684,51 +698,87 @@ export const useAlfredChat = () => {
       return 'OPERATION_CANCELLED';
     }
     
-    // Process response based on missing slots
+    // Process response - IMPROVED: Fill ANY recognizable missing slot, not just the first one
     if (operationContext.missingSlots.length > 0) {
-      const currentSlot = operationContext.missingSlots[0];
       const newSlots = { ...operationContext.slots };
+      let slotsFilledThisRound = 0;
       
-      // Fill the current missing slot using the token normalizer for token slots
-      if (['toToken', 'fromToken', 'token', 'collateral'].includes(currentSlot)) {
-        // Use token normalizer first
-        const extractedToken = extractTokenSymbolFromText(text);
-        if (extractedToken) {
-          newSlots[currentSlot] = extractedToken;
-        } else {
-          // Fallback to simple regex for backwards compatibility
-          const isSimpleToken = /^[a-z]{2,10}$/i.test(text.trim());
-          if (isSimpleToken) {
-            newSlots[currentSlot] = text.trim().toUpperCase();
-          } else {
-            // Token not recognized - ask for clarification
-            const botMessage: Message = {
-              id: (Date.now() + 1).toString(),
-              text: 'Não reconheci essa moeda. Por favor, informe o símbolo (ex.: BTC) ou nome (ex.: Bitcoin) de uma moeda válida.',
-              isUser: false,
-              timestamp: new Date()
-            };
-            setMessages(prev => [...prev, botMessage]);
-            return 'TOKEN_NOT_RECOGNIZED';
+      // Try to extract multiple pieces of information from the response
+      const extractedToken = extractTokenSymbolFromText(text);
+      const extractedAmount = /(\d+(?:[.,]\d+)?)/.exec(text);
+      const extractedPeriod = /(\d+)\s*(?:dias?|day)/.exec(text);
+      
+      // Fill token slots if we found a token
+      if (extractedToken) {
+        for (const slot of ['toToken', 'fromToken', 'token', 'collateral']) {
+          if (operationContext.missingSlots.includes(slot) && !newSlots[slot]) {
+            newSlots[slot] = extractedToken;
+            slotsFilledThisRound++;
+            break; // Fill only one token slot per response to avoid confusion
           }
-        }
-      } else if (currentSlot === 'period' && /^\d+/.test(text.trim())) {
-        newSlots.period = text.trim().match(/^\d+/)[0]; // Extract just the number
-      } else if (currentSlot === 'amount' && /^\d+([.,]\d+)?/.test(text.trim())) {
-        newSlots.amount = normalizeNumber(text.trim());
-      } else if (currentSlot === 'collateralAmount' && /^\d+([.,]\d+)?/.test(text.trim())) {
-        newSlots.collateralAmount = normalizeNumber(text.trim());
-      } else {
-        // Generic slot filling with normalization for numbers
-        if (/^\d+([.,]\d+)?/.test(text.trim())) {
-          newSlots[currentSlot] = normalizeNumber(text.trim());
-        } else {
-          newSlots[currentSlot] = text.trim().toUpperCase();
         }
       }
       
-      // Update context with new slot
-      const updatedMissingSlots = operationContext.missingSlots.slice(1);
+      // Fill amount if we found a number and amount is missing
+      if (extractedAmount && operationContext.missingSlots.includes('amount') && !newSlots.amount) {
+        newSlots.amount = normalizeNumber(extractedAmount[1]);
+        slotsFilledThisRound++;
+      }
+      
+      // Fill period if we found days and period is missing
+      if (extractedPeriod && operationContext.missingSlots.includes('period') && !newSlots.period) {
+        newSlots.period = extractedPeriod[1];
+        slotsFilledThisRound++;
+      }
+      
+      // If no intelligent extraction worked, try to fill the first missing slot with the raw input
+      if (slotsFilledThisRound === 0) {
+        const currentSlot = operationContext.missingSlots[0];
+        
+        // Handle token slots with enhanced error checking
+        if (['toToken', 'fromToken', 'token', 'collateral'].includes(currentSlot)) {
+          // Try direct token matching first
+          if (extractedToken) {
+            newSlots[currentSlot] = extractedToken;
+            slotsFilledThisRound++;
+          } else {
+            // Fallback for simple token patterns
+            const isSimpleToken = /^[a-z]{2,10}$/i.test(text.trim());
+            if (isSimpleToken) {
+              newSlots[currentSlot] = text.trim().toUpperCase();
+              slotsFilledThisRound++;
+            } else {
+              // Token not recognized - ask for clarification
+              const botMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: 'Não reconheci essa moeda. Por favor, informe o símbolo (ex.: BTC) ou nome (ex.: Bitcoin) de uma moeda válida.',
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, botMessage]);
+              return 'TOKEN_NOT_RECOGNIZED';
+            }
+          }
+        } else if (currentSlot === 'period' && /^\d+/.test(text.trim())) {
+          newSlots.period = text.trim().match(/^\d+/)[0];
+          slotsFilledThisRound++;
+        } else if (['amount', 'collateralAmount'].includes(currentSlot) && /^\d+([.,]\d+)?/.test(text.trim())) {
+          newSlots[currentSlot] = normalizeNumber(text.trim());
+          slotsFilledThisRound++;
+        } else {
+          // Generic slot filling with normalization for numbers
+          if (/^\d+([.,]\d+)?/.test(text.trim())) {
+            newSlots[currentSlot] = normalizeNumber(text.trim());
+            slotsFilledThisRound++;
+          } else {
+            newSlots[currentSlot] = text.trim().toUpperCase();
+            slotsFilledThisRound++;
+          }
+        }
+      }
+      
+      // Update context - remove filled slots from missing slots
+      const updatedMissingSlots = operationContext.missingSlots.filter(slot => !newSlots[slot]);
       const updatedContext = {
         ...operationContext,
         slots: newSlots,
@@ -819,7 +869,11 @@ export const useAlfredChat = () => {
               questionText = 'Qual valor deseja para esta operação?';
               break;
             case 'token':
-              questionText = 'Qual token deseja usar?';
+              if (operationContext?.action === 'staking') {
+                questionText = 'Qual token deseja fazer staking?';
+              } else {
+                questionText = 'Qual token deseja usar?';
+              }
               break;
             default:
               questionText = `Por favor, informe: ${missingSlots[0]}`;
@@ -836,7 +890,9 @@ export const useAlfredChat = () => {
           return;
         } else {
           // Operation is complete - handle directly
-          if (parsedOperation.action !== 'borrowing' && parsedOperation.action !== 'insurance') {
+          if (parsedOperation.action === 'borrowing') {
+            setPendingBorrowingIntent(parsedOperation);
+          } else if (parsedOperation.action !== 'insurance') {
             const confirmation = createTransactionConfirmation(parsedOperation);
             setPendingConfirmation(confirmation);
           }
@@ -883,7 +939,9 @@ export const useAlfredChat = () => {
           setOperationContext(null);
           
           // Handle the completed operation
-          if (parsedCommand.action !== 'borrowing' && parsedCommand.action !== 'insurance') {
+          if (parsedCommand.action === 'borrowing') {
+            setPendingBorrowingIntent(parsedCommand);
+          } else if (parsedCommand.action !== 'insurance') {
             const confirmation = createTransactionConfirmation(parsedCommand);
             setPendingConfirmation(confirmation);
           }
@@ -1030,8 +1088,9 @@ export const useAlfredChat = () => {
             setMessages(prev => [...prev, botMessage]);
           } else {
             // Operation is complete
-            // For borrowing and insurance actions, don't set pendingConfirmation - let AlfredChat handle them specially
-            if (parsedCommand.action !== 'borrowing' && parsedCommand.action !== 'insurance') {
+            if (parsedCommand.action === 'borrowing') {
+              setPendingBorrowingIntent(parsedCommand);
+            } else if (parsedCommand.action !== 'insurance') {
               // Create confirmation dialog only for non-borrowing/non-insurance actions
               const confirmation = createTransactionConfirmation(parsedCommand);
               setPendingConfirmation(confirmation);
@@ -1047,10 +1106,16 @@ export const useAlfredChat = () => {
             setMessages(prev => [...prev, botMessage]);
           }
         } else {
-          // It's a regular text response - display as normal
+          // It's a regular text response - sanitize language and display
+          let sanitizedReply = response.reply;
+          
+          // Replace problematic language
+          sanitizedReply = sanitizedReply.replace(/\bapostar\b/gi, 'fazer staking');
+          sanitizedReply = sanitizedReply.replace(/\baposta\b/gi, 'staking');
+          
           const botMessage: Message = {
             id: (Date.now() + 1).toString(),
-            text: response.reply,
+            text: sanitizedReply,
             isUser: false,
             timestamp: new Date()
           };
@@ -1204,11 +1269,13 @@ export const useAlfredChat = () => {
     isLoading,
     isMinimized,
     pendingConfirmation,
+    pendingBorrowingIntent,
     operationContext,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
     clearOperationContext,
+    setPendingBorrowingIntent,
   };
 };
 

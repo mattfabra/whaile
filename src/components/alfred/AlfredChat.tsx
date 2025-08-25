@@ -19,9 +19,11 @@ export const AlfredChat = () => {
     isLoading,
     isMinimized,
     pendingConfirmation,
+    pendingBorrowingIntent,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
+    setPendingBorrowingIntent,
   } = useAlfredChat();
   
   const { assets } = useWallet();
@@ -56,6 +58,16 @@ export const AlfredChat = () => {
     return null;
   }, [inputValue]);
 
+  // Auto-open borrowing dialog when pendingBorrowingIntent is set
+  useEffect(() => {
+    if (pendingBorrowingIntent && !showBorrowingDialog) {
+      setLastBorrowingIntent(pendingBorrowingIntent);
+      setShowBorrowingDialog(true);
+      // Clear the pending intent to prevent reopening
+      setPendingBorrowingIntent(null);
+    }
+  }, [pendingBorrowingIntent, showBorrowingDialog, setPendingBorrowingIntent]);
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -77,15 +89,6 @@ export const AlfredChat = () => {
         setInputValue('');
         setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
         return;
-      }
-      
-      // Check if this is a borrowing intent with collateral asset specified
-      if (currentLoanIntent && currentLoanIntent.collateralAsset && !currentLoanIntent.collateralAmount) {
-        // Clear any pending confirmation from Alfred since we're handling this specially
-        clearConfirmation();
-        // This triggers the borrowing dialog
-        setLastBorrowingIntent(currentLoanIntent);
-        setShowBorrowingDialog(true);
       }
       
       sendMessage(inputValue);
@@ -321,12 +324,12 @@ export const AlfredChat = () => {
         />
       )}
 
-      {/* Borrowing Confirmation Dialog */}
+      {/* Borrowing Confirmation Dialog - show if either condition is met */}
       {showBorrowingDialog && lastBorrowingIntent && (
         <BorrowingConfirmationDialog
-          borrowAsset={lastBorrowingIntent.borrowAsset}
-          borrowAmount={lastBorrowingIntent.borrowAmount}
-          collateralAsset={lastBorrowingIntent.collateralAsset}
+          borrowAsset={lastBorrowingIntent.token || lastBorrowingIntent.borrowAsset}
+          borrowAmount={lastBorrowingIntent.amount || lastBorrowingIntent.borrowAmount}
+          collateralAsset={lastBorrowingIntent.collateral || lastBorrowingIntent.collateralAsset}
           isOpen={showBorrowingDialog}
           onClose={() => {
             setShowBorrowingDialog(false);
