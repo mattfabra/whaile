@@ -471,14 +471,16 @@ export const useAlfredChat = () => {
   const parseOperationFromText = (text: string): any | null => {
     const lowerText = text.toLowerCase().trim();
     
-    // Borrowing patterns
+    // Borrowing patterns (tomar emprestado = borrow)
     const borrowingPatterns = [
-      // "tomar emprestado 2 SOL com USDT" - without collateral amount
-      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+com\s+([a-z]{2,10})/i,
+      // "pegar emprestado 5 sol usando xrp" / "tomar emprestado 2 SOL com USDT" - with collateral connectors
+      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+(?:usando|com|como garantia|como colateral|em garantia)\s+([a-z]{2,10})/i,
       // "tomar emprestado 2 SOL com 1000 USDT" - with collateral amount
-      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+com\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})/i,
-      // "emprestar 2 SOL" - simple borrowing
+      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+(?:usando|com|como garantia|como colateral)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})/i,
+      // "tomar emprestado 2 SOL" - simple borrowing
       /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})/i,
+      // "emprestimo de USDT" - incomplete borrowing (borrowing intent)
+      /(?:emprestimo de|empréstimo de)\s+([a-z]{2,10})/i,
     ];
     
     for (const pattern of borrowingPatterns) {
@@ -494,19 +496,25 @@ export const useAlfredChat = () => {
             collateralAmount: normalizeNumber(match[3])
           };
         } else if (match[3]) {
-          // Pattern without collateral amount: "tomar emprestado 2 SOL com USDT"
+          // Pattern without collateral amount: "tomar emprestado 2 SOL usando USDT"
           return {
             action: 'borrowing',
             token: match[2].toUpperCase(),
             amount: normalizeNumber(match[1]),
             collateral: match[3].toUpperCase()
           };
-        } else {
+        } else if (match[1] && match[2]) {
           // Simple borrowing pattern: "tomar emprestado 2 SOL"
           return {
             action: 'borrowing',
             token: match[2].toUpperCase(),
             amount: normalizeNumber(match[1])
+          };
+        } else if (match[1] && !match[2]) {
+          // Incomplete borrowing: "emprestimo de USDT"
+          return {
+            action: 'borrowing',
+            token: match[1].toUpperCase()
           };
         }
       }
@@ -586,20 +594,41 @@ export const useAlfredChat = () => {
       }
     }
     
-    // Lending patterns
+    // Lending patterns (emprestar = lend)
     const lendingPatterns = [
       // "emprestar 1000 USDT"
       /(?:emprestar|depositar|fornecer liquidez de)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})/i,
+      // "quero emprestar usdt" - incomplete
+      /(?:quero emprestar|vou emprestar|depositar)\s+([a-z]{2,10})/i,
+      // "emprestar 1000" - missing token
+      /(?:emprestar|depositar)\s+(\d+(?:[.,]\d+)?)\s*$/i,
     ];
     
     for (const pattern of lendingPatterns) {
       const match = text.match(pattern);
       if (match) {
-        return {
-          action: 'lending',
-          token: match[2].toUpperCase(),
-          amount: normalizeNumber(match[1])
-        };
+        if (match[1] && match[2]) {
+          // Complete lending: "emprestar 1000 USDT"
+          return {
+            action: 'lending',
+            token: match[2].toUpperCase(),
+            amount: normalizeNumber(match[1])
+          };
+        } else if (match[1] && !match[2]) {
+          // Incomplete lending with amount: "emprestar 1000" or token only: "quero emprestar usdt"
+          const token = extractTokenSymbolFromText(text);
+          if (token) {
+            return {
+              action: 'lending',
+              token: token
+            };
+          } else if (/^\d+/.test(match[1])) {
+            return {
+              action: 'lending',
+              amount: normalizeNumber(match[1])
+            };
+          }
+        }
       }
     }
     
@@ -616,25 +645,31 @@ export const useAlfredChat = () => {
       return parsed.action;
     }
     
-    // Fallback to keyword detection
+    // Fallback to keyword detection with IMPROVED precision
+    
+    // Borrowing operations (pegar emprestado, tomar emprestado)
+    if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || 
+        lowerText.includes('pedir emprestado') || lowerText.includes('alavancar') || 
+        lowerText.includes('solicitar empréstimo') || lowerText.includes('emprestimo de') ||
+        lowerText.includes('empréstimo de')) {
+      return 'borrowing';
+    }
+    
+    // Lending operations (emprestar - but not when it's "tomar emprestado")
+    if ((lowerText.includes('emprestar') && !lowerText.includes('tomar emprestado') && !lowerText.includes('pegar emprestado')) || 
+        lowerText.includes('fornecer liquidez') || lowerText.includes('depositar para render')) {
+      return 'lending';
+    }
+    
     // Swap operations
     if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
       return 'swap';
     }
     
     // Staking operations
-    if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('travar') || lowerText.includes('alocar') || lowerText.includes('fazer staking')) {
+    if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('travar') || 
+        lowerText.includes('alocar') || lowerText.includes('fazer staking')) {
       return 'staking';
-    }
-    
-    // Lending operations
-    if (lowerText.includes('emprestar') || lowerText.includes('fornecer liquidez') || lowerText.includes('depositar para render')) {
-      return 'lending';
-    }
-    
-    // Borrowing operations
-    if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('alavancar') || lowerText.includes('solicitar empréstimo')) {
-      return 'borrowing';
     }
     
     // Insurance operations
@@ -698,37 +733,79 @@ export const useAlfredChat = () => {
       return 'OPERATION_CANCELLED';
     }
     
-    // Process response - IMPROVED: Fill ANY recognizable missing slot, not just the first one
+    // Process response - IMPROVED: Fill ANY recognizable missing slot, including multi-slot filling
     if (operationContext.missingSlots.length > 0) {
       const newSlots = { ...operationContext.slots };
       let slotsFilledThisRound = 0;
       
-      // Try to extract multiple pieces of information from the response
-      const extractedToken = extractTokenSymbolFromText(text);
-      const extractedAmount = /(\d+(?:[.,]\d+)?)/.exec(text);
-      const extractedPeriod = /(\d+)\s*(?:dias?|day)/.exec(text);
-      
-      // Fill token slots if we found a token
-      if (extractedToken) {
-        for (const slot of ['toToken', 'fromToken', 'token', 'collateral']) {
-          if (operationContext.missingSlots.includes(slot) && !newSlots[slot]) {
-            newSlots[slot] = extractedToken;
+      // ENHANCED Multi-slot filling for swaps - detect "X para Y" patterns
+      if (operationContext.action === 'swap') {
+        const swapPattern = /([a-z]{2,10})\s+(?:para|por|to|->)\s+([a-z]{2,10})/i;
+        const swapMatch = text.match(swapPattern);
+        
+        if (swapMatch) {
+          const fromToken = extractTokenSymbolFromText(swapMatch[1]) || swapMatch[1].toUpperCase();
+          const toToken = extractTokenSymbolFromText(swapMatch[2]) || swapMatch[2].toUpperCase();
+          
+          if (operationContext.missingSlots.includes('fromToken') && !newSlots.fromToken) {
+            newSlots.fromToken = fromToken;
             slotsFilledThisRound++;
-            break; // Fill only one token slot per response to avoid confusion
+          }
+          if (operationContext.missingSlots.includes('toToken') && !newSlots.toToken) {
+            newSlots.toToken = toToken;
+            slotsFilledThisRound++;
           }
         }
       }
       
-      // Fill amount if we found a number and amount is missing
-      if (extractedAmount && operationContext.missingSlots.includes('amount') && !newSlots.amount) {
-        newSlots.amount = normalizeNumber(extractedAmount[1]);
-        slotsFilledThisRound++;
+      // ENHANCED Multi-slot filling for borrowing - detect "usando X" patterns
+      if (operationContext.action === 'borrowing') {
+        const collateralPattern = /(?:usando|com|como garantia|como colateral|em garantia)\s+(?:(\d+(?:[.,]\d+)?)\s+)?([a-z]{2,10})/i;
+        const collateralMatch = text.match(collateralPattern);
+        
+        if (collateralMatch) {
+          const collateralToken = extractTokenSymbolFromText(collateralMatch[2]) || collateralMatch[2].toUpperCase();
+          
+          if (operationContext.missingSlots.includes('collateral') && !newSlots.collateral) {
+            newSlots.collateral = collateralToken;
+            slotsFilledThisRound++;
+          }
+          
+          if (collateralMatch[1] && operationContext.missingSlots.includes('collateralAmount') && !newSlots.collateralAmount) {
+            newSlots.collateralAmount = normalizeNumber(collateralMatch[1]);
+            slotsFilledThisRound++;
+          }
+        }
       }
       
-      // Fill period if we found days and period is missing
-      if (extractedPeriod && operationContext.missingSlots.includes('period') && !newSlots.period) {
-        newSlots.period = extractedPeriod[1];
-        slotsFilledThisRound++;
+      // General extraction (if no specific patterns matched)
+      if (slotsFilledThisRound === 0) {
+        const extractedToken = extractTokenSymbolFromText(text);
+        const extractedAmount = /(\d+(?:[.,]\d+)?)/.exec(text);
+        const extractedPeriod = /(\d+)\s*(?:dias?|day)/.exec(text);
+        
+        // Fill token slots if we found a token
+        if (extractedToken) {
+          for (const slot of ['toToken', 'fromToken', 'token', 'collateral']) {
+            if (operationContext.missingSlots.includes(slot) && !newSlots[slot]) {
+              newSlots[slot] = extractedToken;
+              slotsFilledThisRound++;
+              break; // Fill only one token slot per response to avoid confusion
+            }
+          }
+        }
+        
+        // Fill amount if we found a number and amount is missing
+        if (extractedAmount && operationContext.missingSlots.includes('amount') && !newSlots.amount) {
+          newSlots.amount = normalizeNumber(extractedAmount[1]);
+          slotsFilledThisRound++;
+        }
+        
+        // Fill period if we found days and period is missing
+        if (extractedPeriod && operationContext.missingSlots.includes('period') && !newSlots.period) {
+          newSlots.period = extractedPeriod[1];
+          slotsFilledThisRound++;
+        }
       }
       
       // If no intelligent extraction worked, try to fill the first missing slot with the raw input
@@ -738,6 +815,7 @@ export const useAlfredChat = () => {
         // Handle token slots with enhanced error checking
         if (['toToken', 'fromToken', 'token', 'collateral'].includes(currentSlot)) {
           // Try direct token matching first
+          const extractedToken = extractTokenSymbolFromText(text);
           if (extractedToken) {
             newSlots[currentSlot] = extractedToken;
             slotsFilledThisRound++;
@@ -866,14 +944,31 @@ export const useAlfredChat = () => {
               questionText = 'Qual token deseja usar como colateral?';
               break;
             case 'amount':
-              questionText = 'Qual valor deseja para esta operação?';
+              if (parsedOperation.action === 'staking') {
+                questionText = 'Qual valor deseja fazer staking?';
+              } else if (parsedOperation.action === 'lending') {
+                questionText = 'Qual valor deseja emprestar?';
+              } else if (parsedOperation.action === 'borrowing') {
+                questionText = 'Qual quantidade deseja pegar emprestado?';
+              } else if (parsedOperation.action === 'swap') {
+                questionText = 'Qual valor deseja trocar?';
+              } else {
+                questionText = 'Qual valor deseja para esta operação?';
+              }
               break;
             case 'token':
-              if (operationContext?.action === 'staking') {
+              if (parsedOperation.action === 'staking') {
                 questionText = 'Qual token deseja fazer staking?';
+              } else if (parsedOperation.action === 'lending') {
+                questionText = 'Qual token deseja emprestar?';
+              } else if (parsedOperation.action === 'borrowing') {
+                questionText = 'Qual token deseja pegar emprestado?';
               } else {
                 questionText = 'Qual token deseja usar?';
               }
+              break;
+            case 'collateralAmount':
+              questionText = 'Qual quantidade de colateral deseja usar?';
               break;
             default:
               questionText = `Por favor, informe: ${missingSlots[0]}`;
@@ -962,6 +1057,9 @@ export const useAlfredChat = () => {
           let questionText = '';
           
           switch (nextSlot) {
+            case 'fromToken':
+              questionText = 'De qual moeda deseja fazer o swap?';
+              break;
             case 'toToken':
               questionText = 'Para qual moeda deseja trocar?';
               break;
@@ -970,6 +1068,33 @@ export const useAlfredChat = () => {
               break;
             case 'collateral':
               questionText = 'Qual token deseja usar como colateral?';
+              break;
+            case 'amount':
+              if (operationContext?.action === 'staking') {
+                questionText = 'Qual valor deseja fazer staking?';
+              } else if (operationContext?.action === 'lending') {
+                questionText = 'Qual valor deseja emprestar?';
+              } else if (operationContext?.action === 'borrowing') {
+                questionText = 'Qual quantidade deseja pegar emprestado?';
+              } else if (operationContext?.action === 'swap') {
+                questionText = 'Qual valor deseja trocar?';
+              } else {
+                questionText = 'Qual valor deseja para esta operação?';
+              }
+              break;
+            case 'token':
+              if (operationContext?.action === 'staking') {
+                questionText = 'Qual token deseja fazer staking?';
+              } else if (operationContext?.action === 'lending') {
+                questionText = 'Qual token deseja emprestar?';
+              } else if (operationContext?.action === 'borrowing') {
+                questionText = 'Qual token deseja pegar emprestado?';
+              } else {
+                questionText = 'Qual token deseja usar?';
+              }
+              break;
+            case 'collateralAmount':
+              questionText = 'Qual quantidade de colateral deseja usar?';
               break;
             default:
               questionText = `Por favor, informe: ${nextSlot}`;
@@ -992,6 +1117,109 @@ export const useAlfredChat = () => {
       if (detectedOperation) {
         // Clear any existing operation context when starting a new one
         setOperationContext(null);
+        
+        // NEW: Seeding context when operation is detected but parser didn't complete it
+        // Try to extract partial information we can understand even if the parser missed it
+        const partialSlots: any = {};
+        const missingSlots: string[] = [];
+        
+        // Extract amount if present
+        const amountMatch = /(\d+(?:[.,]\d+)?)/.exec(text);
+        if (amountMatch) {
+          partialSlots.amount = normalizeNumber(amountMatch[1]);
+        } else if (['swap', 'staking', 'lending', 'borrowing'].includes(detectedOperation)) {
+          missingSlots.push('amount');
+        }
+        
+        // Extract token if present
+        const token = extractTokenSymbolFromText(text);
+        if (token) {
+          partialSlots.token = token;
+        } else if (['staking', 'lending', 'borrowing'].includes(detectedOperation)) {
+          missingSlots.push('token');
+        }
+        
+        // Operation-specific seeding
+        if (detectedOperation === 'swap') {
+          if (!partialSlots.token) {
+            missingSlots.push('fromToken');
+          } else {
+            partialSlots.fromToken = partialSlots.token;
+            delete partialSlots.token;
+          }
+          missingSlots.push('toToken');
+        } else if (detectedOperation === 'staking') {
+          if (!missingSlots.includes('amount')) {
+            missingSlots.push('period');
+          }
+        } else if (detectedOperation === 'borrowing') {
+          if (!missingSlots.includes('token') && !missingSlots.includes('amount')) {
+            missingSlots.push('collateral');
+          }
+        }
+        
+        // If we have any missing slots, seed the context instead of going to LLM
+        if (missingSlots.length > 0) {
+          setOperationContext({
+            action: detectedOperation,
+            slots: partialSlots,
+            missingSlots,
+            isComplete: false
+          });
+          
+          // Ask the first missing question directly
+          let questionText = '';
+          switch (missingSlots[0]) {
+            case 'fromToken':
+              questionText = 'De qual moeda deseja fazer o swap?';
+              break;
+            case 'toToken':
+              questionText = 'Para qual moeda deseja trocar?';
+              break;
+            case 'amount':
+              if (detectedOperation === 'staking') {
+                questionText = 'Qual valor deseja fazer staking?';
+              } else if (detectedOperation === 'lending') {
+                questionText = 'Qual valor deseja emprestar?';
+              } else if (detectedOperation === 'borrowing') {
+                questionText = 'Qual quantidade deseja pegar emprestado?';
+              } else if (detectedOperation === 'swap') {
+                questionText = 'Qual valor deseja trocar?';
+              } else {
+                questionText = 'Qual valor deseja para esta operação?';
+              }
+              break;
+            case 'token':
+              if (detectedOperation === 'staking') {
+                questionText = 'Qual token deseja fazer staking?';
+              } else if (detectedOperation === 'lending') {
+                questionText = 'Qual token deseja emprestar?';
+              } else if (detectedOperation === 'borrowing') {
+                questionText = 'Qual token deseja pegar emprestado?';
+              } else {
+                questionText = 'Qual token deseja usar?';
+              }
+              break;
+            case 'period':
+              questionText = 'Por quantos dias deseja manter em staking?';
+              break;
+            case 'collateral':
+              questionText = 'Qual token deseja usar como colateral?';
+              break;
+            default:
+              questionText = `Por favor, informe: ${missingSlots[0]}`;
+          }
+          
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: questionText,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
+          setIsLoading(false);
+          return;
+        }
       }
       
       // Check for portfolio status queries - only if no operation context exists AND no operation detected
@@ -1066,6 +1294,9 @@ export const useAlfredChat = () => {
             // Ask for the first missing information
             let questionText = '';
             switch (missingSlots[0]) {
+              case 'fromToken':
+                questionText = 'De qual moeda deseja fazer o swap?';
+                break;
               case 'toToken':
                 questionText = 'Para qual moeda deseja trocar?';
                 break;
@@ -1074,6 +1305,33 @@ export const useAlfredChat = () => {
                 break;
               case 'collateral':
                 questionText = 'Qual token deseja usar como colateral?';
+                break;
+              case 'amount':
+                if (parsedCommand.action === 'staking') {
+                  questionText = 'Qual valor deseja fazer staking?';
+                } else if (parsedCommand.action === 'lending') {
+                  questionText = 'Qual valor deseja emprestar?';
+                } else if (parsedCommand.action === 'borrowing') {
+                  questionText = 'Qual quantidade deseja pegar emprestado?';
+                } else if (parsedCommand.action === 'swap') {
+                  questionText = 'Qual valor deseja trocar?';
+                } else {
+                  questionText = 'Qual valor deseja para esta operação?';
+                }
+                break;
+              case 'token':
+                if (parsedCommand.action === 'staking') {
+                  questionText = 'Qual token deseja fazer staking?';
+                } else if (parsedCommand.action === 'lending') {
+                  questionText = 'Qual token deseja emprestar?';
+                } else if (parsedCommand.action === 'borrowing') {
+                  questionText = 'Qual token deseja pegar emprestado?';
+                } else {
+                  questionText = 'Qual token deseja usar?';
+                }
+                break;
+              case 'collateralAmount':
+                questionText = 'Qual quantidade de colateral deseja usar?';
                 break;
               default:
                 questionText = `Por favor, informe: ${missingSlots[0]}`;
@@ -1112,6 +1370,8 @@ export const useAlfredChat = () => {
           // Replace problematic language
           sanitizedReply = sanitizedReply.replace(/\bapostar\b/gi, 'fazer staking');
           sanitizedReply = sanitizedReply.replace(/\baposta\b/gi, 'staking');
+          sanitizedReply = sanitizedReply.replace(/\bpara que operação\b/gi, 'qual operação específica');
+          sanitizedReply = sanitizedReply.replace(/\boperação deseja usar\b/gi, 'tipo de operação deseja fazer');
           
           const botMessage: Message = {
             id: (Date.now() + 1).toString(),
