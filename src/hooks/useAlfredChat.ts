@@ -358,11 +358,11 @@ export const useAlfredChat = () => {
     // Borrowing patterns
     const borrowingPatterns = [
       // "tomar emprestado 2 SOL com USDT" - without collateral amount
-      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+com\s+([A-Z]{2,10})/i,
+      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+com\s+([a-z]{2,10})/i,
       // "tomar emprestado 2 SOL com 1000 USDT" - with collateral amount
-      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+com\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})/i,
+      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+com\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})/i,
       // "emprestar 2 SOL" - simple borrowing
-      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})/i,
+      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})/i,
     ];
     
     for (const pattern of borrowingPatterns) {
@@ -399,11 +399,11 @@ export const useAlfredChat = () => {
     // Staking patterns
     const stakingPatterns = [
       // "staking 1000 USDT por 30 dias"
-      /(?:staking|stake)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+por\s+(\d+)\s*(?:dias?|day)/i,
+      /(?:staking|stake)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+por\s+(\d+)\s*(?:dias?|day)/i,
       // "staking 1000 USDT"
-      /(?:staking|stake)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})/i,
+      /(?:staking|stake)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})/i,
       // "fazer staking de 1000 USDT por 30 dias"
-      /(?:fazer staking de|alocar)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+por\s+(\d+)\s*(?:dias?|day)/i,
+      /(?:fazer staking de|alocar)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+por\s+(\d+)\s*(?:dias?|day)/i,
     ];
     
     for (const pattern of stakingPatterns) {
@@ -421,15 +421,15 @@ export const useAlfredChat = () => {
       }
     }
     
-    // Swap patterns
-    const swapPatterns = [
+    // Swap patterns - COMPLETE operations
+    const swapCompletePatterns = [
       // "swap 100 USDT para SOL"
-      /(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+(?:para|por|to)\s+([A-Z]{2,10})/i,
+      /(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+(?:para|por|to)\s+([a-z]{2,10})/i,
       // "trocar 100 USDT por SOL"
-      /(?:trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+por\s+([A-Z]{2,10})/i,
+      /(?:trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+por\s+([a-z]{2,10})/i,
     ];
     
-    for (const pattern of swapPatterns) {
+    for (const pattern of swapCompletePatterns) {
       const match = text.match(pattern);
       if (match) {
         return {
@@ -441,10 +441,32 @@ export const useAlfredChat = () => {
       }
     }
     
+    // Swap patterns - INCOMPLETE operations (NEW!)
+    const swapIncompletePatterns = [
+      // "swap de 1000 USDT para" - missing toToken
+      /(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+(?:para|por|to)\s*$/i,
+      // "swap 1000 USDT para" - missing toToken (without "de")
+      /(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+(?:para|por|to)\s*$/i,
+      // "swap de 1000 USDT" - missing "para" and toToken
+      /(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s*$/i,
+    ];
+    
+    for (const pattern of swapIncompletePatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        return {
+          action: 'swap',
+          fromToken: match[2].toUpperCase(),
+          amount: normalizeNumber(match[1])
+          // toToken is missing - will be filled via context
+        };
+      }
+    }
+    
     // Lending patterns
     const lendingPatterns = [
       // "emprestar 1000 USDT"
-      /(?:emprestar|depositar|fornecer liquidez de)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})/i,
+      /(?:emprestar|depositar|fornecer liquidez de)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})/i,
     ];
     
     for (const pattern of lendingPatterns) {
