@@ -344,10 +344,134 @@ export const useAlfredChat = () => {
     };
   };
 
+  // Utility function to normalize PT-BR numbers
+  const normalizeNumber = (text: string): number => {
+    // Handle PT-BR number formats: "10.000" -> 10000, "10,5" -> 10.5
+    const normalized = text.replace(/\./g, '').replace(',', '.');
+    return parseFloat(normalized);
+  };
+
+  // Deterministic parser for operations - extracts details from Portuguese commands
+  const parseOperationFromText = (text: string): any | null => {
+    const lowerText = text.toLowerCase().trim();
+    
+    // Borrowing patterns
+    const borrowingPatterns = [
+      // "tomar emprestado 2 SOL com USDT" - without collateral amount
+      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+com\s+([A-Z]{2,10})/i,
+      // "tomar emprestado 2 SOL com 1000 USDT" - with collateral amount
+      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+com\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})/i,
+      // "emprestar 2 SOL" - simple borrowing
+      /(?:tomar emprestado|pegar emprestado|pedir emprestado)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})/i,
+    ];
+    
+    for (const pattern of borrowingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        if (match[4]) {
+          // Pattern with collateral amount: "tomar emprestado 2 SOL com 1000 USDT"
+          return {
+            action: 'borrowing',
+            token: match[2].toUpperCase(),
+            amount: normalizeNumber(match[1]),
+            collateral: match[4].toUpperCase(),
+            collateralAmount: normalizeNumber(match[3])
+          };
+        } else if (match[3]) {
+          // Pattern without collateral amount: "tomar emprestado 2 SOL com USDT"
+          return {
+            action: 'borrowing',
+            token: match[2].toUpperCase(),
+            amount: normalizeNumber(match[1]),
+            collateral: match[3].toUpperCase()
+          };
+        } else {
+          // Simple borrowing pattern: "tomar emprestado 2 SOL"
+          return {
+            action: 'borrowing',
+            token: match[2].toUpperCase(),
+            amount: normalizeNumber(match[1])
+          };
+        }
+      }
+    }
+    
+    // Staking patterns
+    const stakingPatterns = [
+      // "staking 1000 USDT por 30 dias"
+      /(?:staking|stake)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+por\s+(\d+)\s*(?:dias?|day)/i,
+      // "staking 1000 USDT"
+      /(?:staking|stake)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})/i,
+      // "fazer staking de 1000 USDT por 30 dias"
+      /(?:fazer staking de|alocar)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+por\s+(\d+)\s*(?:dias?|day)/i,
+    ];
+    
+    for (const pattern of stakingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        const result: any = {
+          action: 'staking',
+          token: match[2].toUpperCase(),
+          amount: normalizeNumber(match[1])
+        };
+        if (match[3]) {
+          result.period = match[3];
+        }
+        return result;
+      }
+    }
+    
+    // Swap patterns
+    const swapPatterns = [
+      // "swap 100 USDT para SOL"
+      /(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+(?:para|por|to)\s+([A-Z]{2,10})/i,
+      // "trocar 100 USDT por SOL"
+      /(?:trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})\s+por\s+([A-Z]{2,10})/i,
+    ];
+    
+    for (const pattern of swapPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        return {
+          action: 'swap',
+          fromToken: match[2].toUpperCase(),
+          toToken: match[3].toUpperCase(),
+          amount: normalizeNumber(match[1])
+        };
+      }
+    }
+    
+    // Lending patterns
+    const lendingPatterns = [
+      // "emprestar 1000 USDT"
+      /(?:emprestar|depositar|fornecer liquidez de)\s+(\d+(?:[.,]\d+)?)\s+([A-Z]{2,10})/i,
+    ];
+    
+    for (const pattern of lendingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        return {
+          action: 'lending',
+          token: match[2].toUpperCase(),
+          amount: normalizeNumber(match[1])
+        };
+      }
+    }
+    
+    return null;
+  };
+
   // Helper functions for operation context management
   const detectOperation = (text: string): string | null => {
     const lowerText = text.toLowerCase();
     
+    // First try deterministic parsing
+    const parsed = parseOperationFromText(text);
+    if (parsed) {
+      return parsed.action;
+    }
+    
+    // Fallback to keyword detection
     // Swap operations
     if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
       return 'swap';
@@ -381,12 +505,36 @@ export const useAlfredChat = () => {
     
     const lowerText = text.toLowerCase().trim();
     
-    // Check if it's a simple token response or number
-    const isSimpleToken = /^[a-z]{2,10}$/i.test(text.trim());
-    const isSimpleNumber = /^\d+(\.\d+)?(\s*(dias?|day|hours?|hora))?$/i.test(text.trim());
-    const isCancel = lowerText === 'cancelar' || lowerText === 'parar' || lowerText === 'cancel';
+    // Always accept cancellation commands
+    const isCancel = lowerText === 'cancelar' || lowerText === 'parar' || lowerText === 'cancel' || lowerText === 'não' || lowerText === 'no';
+    if (isCancel) return true;
     
-    return isSimpleToken || isSimpleNumber || isCancel;
+    // If there are missing slots, check if this could be filling one of them
+    if (operationContext.missingSlots.length > 0) {
+      const currentSlot = operationContext.missingSlots[0];
+      
+      // Token responses (for collateral, toToken, fromToken, token)
+      if (['collateral', 'toToken', 'fromToken', 'token'].includes(currentSlot)) {
+        const isSimpleToken = /^[a-z]{2,10}$/i.test(text.trim());
+        if (isSimpleToken) return true;
+      }
+      
+      // Number responses (for amount, period, collateralAmount)
+      if (['amount', 'period', 'collateralAmount'].includes(currentSlot)) {
+        const isSimpleNumber = /^\d+([.,]\d+)?(\s*(dias?|day|hours?|hora))?$/i.test(text.trim());
+        if (isSimpleNumber) return true;
+      }
+      
+      // Generic slot filling - if it's a short response (3-20 chars), consider it contextual
+      if (text.trim().length >= 1 && text.trim().length <= 20) {
+        // Avoid treating common phrases as contextual
+        const commonPhrases = ['como está', 'status', 'ok', 'sim', 'yes', 'obrigado', 'tchau', 'oi', 'olá'];
+        const isCommonPhrase = commonPhrases.some(phrase => lowerText.includes(phrase));
+        if (!isCommonPhrase) return true;
+      }
+    }
+    
+    return false;
   };
 
   const processContextualResponse = (text: string): string => {
@@ -408,13 +556,25 @@ export const useAlfredChat = () => {
       // Fill the current missing slot
       if (currentSlot === 'toToken' && /^[a-z]{2,10}$/i.test(text.trim())) {
         newSlots.toToken = text.trim().toUpperCase();
-      } else if (currentSlot === 'period' && /^\d+/.test(text.trim())) {
-        newSlots.period = text.trim();
+      } else if (currentSlot === 'fromToken' && /^[a-z]{2,10}$/i.test(text.trim())) {
+        newSlots.fromToken = text.trim().toUpperCase();
+      } else if (currentSlot === 'token' && /^[a-z]{2,10}$/i.test(text.trim())) {
+        newSlots.token = text.trim().toUpperCase();
       } else if (currentSlot === 'collateral' && /^[a-z]{2,10}$/i.test(text.trim())) {
         newSlots.collateral = text.trim().toUpperCase();
+      } else if (currentSlot === 'period' && /^\d+/.test(text.trim())) {
+        newSlots.period = text.trim().match(/^\d+/)[0]; // Extract just the number
+      } else if (currentSlot === 'amount' && /^\d+([.,]\d+)?/.test(text.trim())) {
+        newSlots.amount = normalizeNumber(text.trim());
+      } else if (currentSlot === 'collateralAmount' && /^\d+([.,]\d+)?/.test(text.trim())) {
+        newSlots.collateralAmount = normalizeNumber(text.trim());
       } else {
-        // Generic slot filling
-        newSlots[currentSlot] = text.trim();
+        // Generic slot filling with normalization for numbers
+        if (/^\d+([.,]\d+)?/.test(text.trim())) {
+          newSlots[currentSlot] = normalizeNumber(text.trim());
+        } else {
+          newSlots[currentSlot] = text.trim().toUpperCase();
+        }
       }
       
       // Update context with new slot
@@ -456,6 +616,93 @@ export const useAlfredChat = () => {
     setIsLoading(true);
 
     try {
+      // First, try deterministic parsing to extract complete operations
+      const parsedOperation = parseOperationFromText(text);
+      if (parsedOperation) {
+        console.log("Deterministic parsing found operation:", parsedOperation);
+        
+        // Check if operation is complete
+        const missingSlots = [];
+        
+        if (parsedOperation.action === 'swap') {
+          if (!parsedOperation.fromToken) missingSlots.push('fromToken');
+          if (!parsedOperation.toToken) missingSlots.push('toToken');
+          if (!parsedOperation.amount) missingSlots.push('amount');
+        } else if (parsedOperation.action === 'staking') {
+          if (!parsedOperation.token) missingSlots.push('token');
+          if (!parsedOperation.amount) missingSlots.push('amount');
+          if (!parsedOperation.period) missingSlots.push('period');
+        } else if (parsedOperation.action === 'lending') {
+          if (!parsedOperation.token) missingSlots.push('token');
+          if (!parsedOperation.amount) missingSlots.push('amount');
+        } else if (parsedOperation.action === 'borrowing') {
+          if (!parsedOperation.token) missingSlots.push('token');
+          if (!parsedOperation.amount) missingSlots.push('amount');
+          if (!parsedOperation.collateral) missingSlots.push('collateral');
+        }
+        
+        if (missingSlots.length > 0) {
+          // Set operation context for incomplete operations
+          setOperationContext({
+            action: parsedOperation.action,
+            slots: parsedOperation,
+            missingSlots,
+            isComplete: false
+          });
+          
+          // Ask for the first missing information
+          let questionText = '';
+          switch (missingSlots[0]) {
+            case 'fromToken':
+              questionText = 'De qual moeda deseja fazer o swap?';
+              break;
+            case 'toToken':
+              questionText = 'Para qual moeda deseja trocar?';
+              break;
+            case 'period':
+              questionText = 'Por quantos dias deseja manter em staking?';
+              break;
+            case 'collateral':
+              questionText = 'Qual token deseja usar como colateral?';
+              break;
+            case 'amount':
+              questionText = 'Qual valor deseja para esta operação?';
+              break;
+            case 'token':
+              questionText = 'Qual token deseja usar?';
+              break;
+            default:
+              questionText = `Por favor, informe: ${missingSlots[0]}`;
+          }
+          
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: questionText,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
+          setIsLoading(false);
+          return;
+        } else {
+          // Operation is complete - handle directly
+          if (parsedOperation.action !== 'borrowing' && parsedOperation.action !== 'insurance') {
+            const confirmation = createTransactionConfirmation(parsedOperation);
+            setPendingConfirmation(confirmation);
+          }
+          
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: `Entendi! Você quer fazer ${getActionDescription(parsedOperation)}. ${parsedOperation.action === 'borrowing' ? 'Vou abrir o diálogo de confirmação para você.' : parsedOperation.action === 'insurance' ? 'Redirecionando para a página de seguros...' : 'Clique em confirmar para prosseguir.'}`,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
+          setIsLoading(false);
+          return;
+        }
+      }
+
       // Check if this is a contextual response to an ongoing operation
       if (isContextualResponse(text)) {
         const processedText = processContextualResponse(text);
