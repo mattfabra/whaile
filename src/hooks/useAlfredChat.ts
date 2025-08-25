@@ -21,6 +21,13 @@ interface TransactionConfirmation {
   onCancel: () => void;
 }
 
+interface OperationContext {
+  action: string;
+  slots: Record<string, any>;
+  missingSlots: string[];
+  isComplete: boolean;
+}
+
 // Create execution functions with actual integrations
 const useTransactionExecutor = () => {
   const { executeTrade } = useTradeActions();
@@ -286,6 +293,7 @@ export const useAlfredChat = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isMinimized, setIsMinimized] = useState(true);
   const [pendingConfirmation, setPendingConfirmation] = useState<TransactionConfirmation | null>(null);
+  const [operationContext, setOperationContext] = useState<OperationContext | null>(null);
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
@@ -336,6 +344,104 @@ export const useAlfredChat = () => {
     };
   };
 
+  // Helper functions for operation context management
+  const detectOperation = (text: string): string | null => {
+    const lowerText = text.toLowerCase();
+    
+    // Swap operations
+    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+      return 'swap';
+    }
+    
+    // Staking operations
+    if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('travar') || lowerText.includes('alocar')) {
+      return 'staking';
+    }
+    
+    // Lending operations
+    if (lowerText.includes('emprestar') || lowerText.includes('fornecer liquidez') || lowerText.includes('depositar para render')) {
+      return 'lending';
+    }
+    
+    // Borrowing operations
+    if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('alavancar') || lowerText.includes('solicitar empréstimo')) {
+      return 'borrowing';
+    }
+    
+    // Insurance operations
+    if (lowerText.includes('seguro') || lowerText.includes('proteção') || lowerText.includes('cobertura') || lowerText.includes('pool de seguro')) {
+      return 'insurance';
+    }
+    
+    return null;
+  };
+
+  const isContextualResponse = (text: string): boolean => {
+    if (!operationContext) return false;
+    
+    const lowerText = text.toLowerCase().trim();
+    
+    // Check if it's a simple token response or number
+    const isSimpleToken = /^[a-z]{2,10}$/i.test(text.trim());
+    const isSimpleNumber = /^\d+(\.\d+)?(\s*(dias?|day|hours?|hora))?$/i.test(text.trim());
+    const isCancel = lowerText === 'cancelar' || lowerText === 'parar' || lowerText === 'cancel';
+    
+    return isSimpleToken || isSimpleNumber || isCancel;
+  };
+
+  const processContextualResponse = (text: string): string => {
+    if (!operationContext) return text;
+    
+    const lowerText = text.toLowerCase().trim();
+    
+    // Handle cancellation
+    if (lowerText === 'cancelar' || lowerText === 'parar' || lowerText === 'cancel') {
+      setOperationContext(null);
+      return 'OPERATION_CANCELLED';
+    }
+    
+    // Process response based on missing slots
+    if (operationContext.missingSlots.length > 0) {
+      const currentSlot = operationContext.missingSlots[0];
+      const newSlots = { ...operationContext.slots };
+      
+      // Fill the current missing slot
+      if (currentSlot === 'toToken' && /^[a-z]{2,10}$/i.test(text.trim())) {
+        newSlots.toToken = text.trim().toUpperCase();
+      } else if (currentSlot === 'period' && /^\d+/.test(text.trim())) {
+        newSlots.period = text.trim();
+      } else if (currentSlot === 'collateral' && /^[a-z]{2,10}$/i.test(text.trim())) {
+        newSlots.collateral = text.trim().toUpperCase();
+      } else {
+        // Generic slot filling
+        newSlots[currentSlot] = text.trim();
+      }
+      
+      // Update context with new slot
+      const updatedMissingSlots = operationContext.missingSlots.slice(1);
+      const updatedContext = {
+        ...operationContext,
+        slots: newSlots,
+        missingSlots: updatedMissingSlots,
+        isComplete: updatedMissingSlots.length === 0
+      };
+      
+      setOperationContext(updatedContext);
+      
+      // Generate contextual message based on operation and remaining slots
+      if (updatedContext.isComplete) {
+        return `COMPLETE_OPERATION:${JSON.stringify({
+          action: updatedContext.action,
+          ...updatedContext.slots
+        })}`;
+      } else {
+        return `CONTINUE_OPERATION:${updatedMissingSlots[0]}`;
+      }
+    }
+    
+    return text;
+  };
+
   const sendMessage = useCallback(async (text: string) => {
     if (!text.trim()) return;
 
@@ -350,6 +456,76 @@ export const useAlfredChat = () => {
     setIsLoading(true);
 
     try {
+      // Check if this is a contextual response to an ongoing operation
+      if (isContextualResponse(text)) {
+        const processedText = processContextualResponse(text);
+        
+        if (processedText === 'OPERATION_CANCELLED') {
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: 'Operação cancelada. Como posso ajudá-lo?',
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
+          setIsLoading(false);
+          return;
+        }
+        
+        if (processedText.startsWith('COMPLETE_OPERATION:')) {
+          const commandData = processedText.replace('COMPLETE_OPERATION:', '');
+          const parsedCommand = JSON.parse(commandData);
+          
+          // Clear operation context
+          setOperationContext(null);
+          
+          // Handle the completed operation
+          if (parsedCommand.action !== 'borrowing' && parsedCommand.action !== 'insurance') {
+            const confirmation = createTransactionConfirmation(parsedCommand);
+            setPendingConfirmation(confirmation);
+          }
+          
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: `Perfeito! Agora tenho todas as informações para ${getActionDescription(parsedCommand)}. ${parsedCommand.action === 'borrowing' ? 'Vou abrir o diálogo de confirmação para você.' : parsedCommand.action === 'insurance' ? 'Redirecionando para a página de seguros...' : 'Clique em confirmar para prosseguir.'}`,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
+          setIsLoading(false);
+          return;
+        }
+        
+        if (processedText.startsWith('CONTINUE_OPERATION:')) {
+          const nextSlot = processedText.replace('CONTINUE_OPERATION:', '');
+          let questionText = '';
+          
+          switch (nextSlot) {
+            case 'toToken':
+              questionText = 'Para qual moeda deseja trocar?';
+              break;
+            case 'period':
+              questionText = 'Por quantos dias deseja manter em staking?';
+              break;
+            case 'collateral':
+              questionText = 'Qual token deseja usar como colateral?';
+              break;
+            default:
+              questionText = `Por favor, informe: ${nextSlot}`;
+          }
+          
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: questionText,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
+          setIsLoading(false);
+          return;
+        }
+      }
+
       // Check for portfolio status queries first
       const lowerText = text.trim().toLowerCase();
       if (isPortfolioStatusQuery(lowerText)) {
@@ -365,6 +541,13 @@ export const useAlfredChat = () => {
         return;
       }
       
+      // Detect if this is a new operation
+      const detectedOperation = detectOperation(text);
+      if (detectedOperation) {
+        // Clear any existing operation context when starting a new one
+        setOperationContext(null);
+      }
+
       const response = await queryAlfred(text.trim());
       
       if (response.reply) {
@@ -390,21 +573,76 @@ export const useAlfredChat = () => {
         if (parsedCommand && parsedCommand.action) {
           console.log("Detected command:", parsedCommand);
           
-          // For borrowing and insurance actions, don't set pendingConfirmation - let AlfredChat handle them specially
-          if (parsedCommand.action !== 'borrowing' && parsedCommand.action !== 'insurance') {
-            // Create confirmation dialog only for non-borrowing/non-insurance actions
-            const confirmation = createTransactionConfirmation(parsedCommand);
-            setPendingConfirmation(confirmation);
+          // Check if operation is incomplete and needs more information
+          const missingSlots = [];
+          
+          if (parsedCommand.action === 'swap') {
+            if (!parsedCommand.fromToken) missingSlots.push('fromToken');
+            if (!parsedCommand.toToken) missingSlots.push('toToken');
+            if (!parsedCommand.amount) missingSlots.push('amount');
+          } else if (parsedCommand.action === 'staking') {
+            if (!parsedCommand.token) missingSlots.push('token');
+            if (!parsedCommand.amount) missingSlots.push('amount');
+            if (!parsedCommand.period) missingSlots.push('period');
+          } else if (parsedCommand.action === 'lending') {
+            if (!parsedCommand.token) missingSlots.push('token');
+            if (!parsedCommand.amount) missingSlots.push('amount');
+          } else if (parsedCommand.action === 'borrowing') {
+            if (!parsedCommand.token) missingSlots.push('token');
+            if (!parsedCommand.amount) missingSlots.push('amount');
+            if (!parsedCommand.collateral) missingSlots.push('collateral');
           }
           
-          // Add a confirmation message to chat (not the JSON)
-          const botMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            text: `Entendi! Você quer fazer ${getActionDescription(parsedCommand)}. ${parsedCommand.action === 'borrowing' ? 'Vou abrir o diálogo de confirmação para você.' : parsedCommand.action === 'insurance' ? 'Redirecionando para a página de seguros...' : 'Clique em confirmar para prosseguir.'}`,
-            isUser: false,
-            timestamp: new Date()
-          };
-          setMessages(prev => [...prev, botMessage]);
+          if (missingSlots.length > 0) {
+            // Set operation context for incomplete operations
+            setOperationContext({
+              action: parsedCommand.action,
+              slots: parsedCommand,
+              missingSlots,
+              isComplete: false
+            });
+            
+            // Ask for the first missing information
+            let questionText = '';
+            switch (missingSlots[0]) {
+              case 'toToken':
+                questionText = 'Para qual moeda deseja trocar?';
+                break;
+              case 'period':
+                questionText = 'Por quantos dias deseja manter em staking?';
+                break;
+              case 'collateral':
+                questionText = 'Qual token deseja usar como colateral?';
+                break;
+              default:
+                questionText = `Por favor, informe: ${missingSlots[0]}`;
+            }
+            
+            const botMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: questionText,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, botMessage]);
+          } else {
+            // Operation is complete
+            // For borrowing and insurance actions, don't set pendingConfirmation - let AlfredChat handle them specially
+            if (parsedCommand.action !== 'borrowing' && parsedCommand.action !== 'insurance') {
+              // Create confirmation dialog only for non-borrowing/non-insurance actions
+              const confirmation = createTransactionConfirmation(parsedCommand);
+              setPendingConfirmation(confirmation);
+            }
+            
+            // Add a confirmation message to chat (not the JSON)
+            const botMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: `Entendi! Você quer fazer ${getActionDescription(parsedCommand)}. ${parsedCommand.action === 'borrowing' ? 'Vou abrir o diálogo de confirmação para você.' : parsedCommand.action === 'insurance' ? 'Redirecionando para a página de seguros...' : 'Clique em confirmar para prosseguir.'}`,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, botMessage]);
+          }
         } else {
           // It's a regular text response - display as normal
           const botMessage: Message = {
@@ -531,14 +769,20 @@ export const useAlfredChat = () => {
     setPendingConfirmation(null);
   }, []);
 
+  const clearOperationContext = useCallback(() => {
+    setOperationContext(null);
+  }, []);
+
   return {
     messages,
     isLoading,
     isMinimized,
     pendingConfirmation,
+    operationContext,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
+    clearOperationContext,
   };
 };
 
