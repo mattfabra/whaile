@@ -526,9 +526,16 @@ export const useAlfredChat = () => {
         }
       }
 
-      // Check for portfolio status queries first
+      // Detect if this is a new operation
+      const detectedOperation = detectOperation(text);
+      if (detectedOperation) {
+        // Clear any existing operation context when starting a new one
+        setOperationContext(null);
+      }
+      
+      // Check for portfolio status queries - only if no operation context exists AND no operation detected
       const lowerText = text.trim().toLowerCase();
-      if (isPortfolioStatusQuery(lowerText)) {
+      if (!operationContext && !detectedOperation && isPortfolioStatusQuery(lowerText)) {
         const statusResponse = generatePortfolioStatusResponse(lowerText);
         const botMessage: Message = {
           id: (Date.now() + 1).toString(),
@@ -539,13 +546,6 @@ export const useAlfredChat = () => {
         setMessages(prev => [...prev, botMessage]);
         setIsLoading(false);
         return;
-      }
-      
-      // Detect if this is a new operation
-      const detectedOperation = detectOperation(text);
-      if (detectedOperation) {
-        // Clear any existing operation context when starting a new one
-        setOperationContext(null);
       }
 
       const response = await queryAlfred(text.trim());
@@ -678,13 +678,36 @@ export const useAlfredChat = () => {
 
   // Helper functions for portfolio status queries
   const isPortfolioStatusQuery = (text: string): boolean => {
-    const statusKeywords = [
-      'como está', 'status', 'situação', 'posições', 'portfólio', 'portfolio',
-      'staking', 'empréstimo', 'emprestimo', 'seguro', 'insurance',
-      'meu staking', 'meu empréstimo', 'meu seguro', 'meu portfólio'
-    ];
+    // If there's an active operation context, don't interpret as status query
+    if (operationContext) {
+      return false;
+    }
     
-    return statusKeywords.some(keyword => text.includes(keyword));
+    const lowerText = text.toLowerCase();
+    
+    // Only consider status queries if they have specific status markers
+    const hasStatusMarker = lowerText.includes('como está') || 
+                           lowerText.includes('meu') || 
+                           lowerText.includes('minha') || 
+                           lowerText.includes('minhas') || 
+                           lowerText.includes('status') || 
+                           lowerText.includes('posições') ||
+                           lowerText.includes('histórico') ||
+                           lowerText.includes('saldo de') ||
+                           lowerText.includes('carteira');
+    
+    if (!hasStatusMarker) {
+      return false;
+    }
+    
+    // Combined with domain queries
+    const hasDomain = lowerText.includes('portfólio') || lowerText.includes('portfolio') || 
+                     lowerText.includes('staking') || lowerText.includes('stake') ||
+                     lowerText.includes('empréstimo') || lowerText.includes('lending') ||
+                     lowerText.includes('borrowing') || lowerText.includes('tomar emprestado') ||
+                     lowerText.includes('ativos');
+    
+    return hasStatusMarker && hasDomain;
   };
 
   const generatePortfolioStatusResponse = (query: string): string => {
