@@ -460,11 +460,71 @@ export const useAlfredChat = () => {
     };
   };
 
-  // Utility function to normalize PT-BR numbers
+  // ENHANCED utility function to normalize PT-BR numbers
   const normalizeNumber = (text: string): number => {
-    // Handle PT-BR number formats: "10.000" -> 10000, "10,5" -> 10.5
-    const normalized = text.replace(/\./g, '').replace(',', '.');
-    return parseFloat(normalized);
+    if (!text) return 0;
+    
+    // Clean the text first - remove spaces and non-numeric chars except periods and commas
+    let cleanText = text.trim().replace(/[^\d.,]/g, '');
+    
+    // Handle edge cases
+    if (!cleanText) return 0;
+    if (cleanText === '.' || cleanText === ',') return 0;
+    
+    // Count periods and commas to determine format
+    const periodCount = (cleanText.match(/\./g) || []).length;
+    const commaCount = (cleanText.match(/,/g) || []).length;
+    
+    // If no separators, it's a simple integer
+    if (periodCount === 0 && commaCount === 0) {
+      return parseFloat(cleanText) || 0;
+    }
+    
+    // If only one separator
+    if (periodCount + commaCount === 1) {
+      if (commaCount === 1) {
+        // Single comma - likely decimal separator: "0,01" -> "0.01"
+        const lastCommaIndex = cleanText.lastIndexOf(',');
+        const afterComma = cleanText.substring(lastCommaIndex + 1);
+        
+        // If 1-2 digits after comma, it's decimal separator
+        if (afterComma.length <= 2) {
+          return parseFloat(cleanText.replace(',', '.')) || 0;
+        } else {
+          // More than 2 digits, might be thousands: "1,234" -> "1234"
+          return parseFloat(cleanText.replace(',', '')) || 0;
+        }
+      } else {
+        // Single period - could be decimal or thousands
+        const lastPeriodIndex = cleanText.lastIndexOf('.');
+        const afterPeriod = cleanText.substring(lastPeriodIndex + 1);
+        
+        // If 1-2 digits after period, it's decimal separator
+        if (afterPeriod.length <= 2) {
+          return parseFloat(cleanText) || 0;
+        } else {
+          // More than 2 digits, it's thousands: "10.000" -> "10000"
+          return parseFloat(cleanText.replace(/\./g, '')) || 0;
+        }
+      }
+    }
+    
+    // Multiple separators - use Brazilian convention
+    // Last separator is decimal, others are thousands
+    const lastCommaIndex = cleanText.lastIndexOf(',');
+    const lastPeriodIndex = cleanText.lastIndexOf('.');
+    
+    if (lastCommaIndex > lastPeriodIndex) {
+      // Comma is the decimal separator: "1.234.567,89" -> "1234567.89"
+      const beforeDecimal = cleanText.substring(0, lastCommaIndex).replace(/[.,]/g, '');
+      const afterDecimal = cleanText.substring(lastCommaIndex + 1);
+      return parseFloat(`${beforeDecimal}.${afterDecimal}`) || 0;
+    } else {
+      // Period is the decimal separator: "1,234,567.89" -> "1234567.89" (less common in PT-BR)
+      const beforeDecimal = cleanText.substring(0, lastPeriodIndex).replace(/[.,]/g, '');
+      const afterDecimal = cleanText.substring(lastPeriodIndex + 1);
+      return parseFloat(`${beforeDecimal}.${afterDecimal}`) || 0;
+    }
   };
 
   // Deterministic parser for operations - extracts details from Portuguese commands
@@ -545,9 +605,11 @@ export const useAlfredChat = () => {
       }
     }
     
-    // Swap patterns - COMPLETE operations
+    // Swap patterns - COMPLETE operations with ENHANCED "de" support
     const swapCompletePatterns = [
-      // "swap 100 USDT para SOL"
+      // "swap de 100 USDT para SOL" - WITH "de"
+      /(?:swap|trocar|converter)\s+de\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+(?:para|por|to)\s+([a-z]{2,10})/i,
+      // "swap 100 USDT para SOL" - WITHOUT "de"
       /(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+(?:para|por|to)\s+([a-z]{2,10})/i,
       // "trocar 100 USDT por SOL"
       /(?:trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+([a-z]{2,10})\s+por\s+([a-z]{2,10})/i,
@@ -738,10 +800,14 @@ export const useAlfredChat = () => {
       const newSlots = { ...operationContext.slots };
       let slotsFilledThisRound = 0;
       
-      // ENHANCED Multi-slot filling for swaps - detect "X para Y" patterns
+      // ENHANCED Multi-slot filling for swaps - detect "X para Y" and "de X para Y" patterns
       if (operationContext.action === 'swap') {
-        const swapPattern = /([a-z]{2,10})\s+(?:para|por|to|->)\s+([a-z]{2,10})/i;
-        const swapMatch = text.match(swapPattern);
+        // Pattern 1: "de X para Y" (with "de")
+        const swapPatternWithDe = /(?:de\s+)?([a-z]{2,10})\s+(?:para|por|to|->)\s+([a-z]{2,10})/i;
+        // Pattern 2: Simple "X para Y" (without "de")
+        const swapPatternSimple = /([a-z]{2,10})\s+(?:para|por|to|->)\s+([a-z]{2,10})/i;
+        
+        const swapMatch = text.match(swapPatternWithDe) || text.match(swapPatternSimple);
         
         if (swapMatch) {
           const fromToken = extractTokenSymbolFromText(swapMatch[1]) || swapMatch[1].toUpperCase();
@@ -894,10 +960,17 @@ export const useAlfredChat = () => {
     setIsLoading(true);
 
     try {
-      // First, try deterministic parsing to extract complete operations
+      // ENHANCED: Always clear context when a new explicit operation is detected via deterministic parsing
+      // This prevents context bleeding from previous operations
       const parsedOperation = parseOperationFromText(text);
       if (parsedOperation) {
         console.log("Deterministic parsing found operation:", parsedOperation);
+        
+        // CRITICAL: Clear any existing operation context immediately when we detect a new explicit operation
+        if (operationContext) {
+          console.log("Clearing previous operation context due to new explicit operation");
+          setOperationContext(null);
+        }
         
         // Check if operation is complete
         const missingSlots = [];
@@ -1545,7 +1618,8 @@ function getActionDescription(command: any): string {
     case 'swap':
       return `um swap de ${command.amount} ${command.fromToken} para ${command.toToken}`;
     case 'staking':
-      return `staking de ${command.amount} ${command.token}${command.period ? ` por ${command.period}` : ''}`;
+      const periodText = command.period ? ` por ${command.period} dias` : '';
+      return `staking de ${command.amount} ${command.token}${periodText}`;
     case 'lending':
       return `empréstimo de ${command.amount} ${command.token}`;
     case 'borrowing':
