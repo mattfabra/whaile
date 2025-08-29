@@ -83,16 +83,8 @@ export interface Message {
 }
 
 export interface TransactionConfirmation {
-  id: string;
-  type: 'SWAP' | 'STAKING' | 'LENDING' | 'BORROWING' | 'INSURANCE';
-  amount: number;
-  fromToken?: string;
-  toToken?: string;
-  token?: string;
-  collateral?: string;
-  period?: number;
-  apr?: number;
-  description: string;
+  action: string;
+  details: Record<string, any>;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -367,16 +359,18 @@ export const useAlfredChat = () => {
 
   const createTransactionConfirmation = (command: any): TransactionConfirmation => {
     return {
-      id: Date.now().toString(),
-      type: command.action.toUpperCase(),
-      amount: command.amount,
-      fromToken: command.fromToken,
-      toToken: command.toToken,
-      token: command.token,
-      collateral: command.collateral,
-      period: command.period,
-      apr: command.apr,
-      description: getActionDescription(command),
+      action: command.action,
+      details: {
+        amount: command.amount,
+        fromToken: command.fromToken,
+        toToken: command.toToken,
+        token: command.token,
+        collateral: command.collateral,
+        period: command.period,
+        apr: command.apr,
+        type: command.action.toUpperCase(),
+        description: getActionDescription(command)
+      },
       onConfirm: async () => {
         console.log("Transaction confirmed:", command);
         
@@ -492,9 +486,8 @@ export const useAlfredChat = () => {
     }
     
     if (commaCount >= 2) {
-      // Multiple commas like \"1,234,567\" (US format used incorrectly)
-      const afterDecimal = cleanText.substring(cleanText.lastIndexOf(',') + 1);
-      return parseFloat(`${beforeDecimal}.${afterDecimal}`) || 0;
+      // Multiple commas - remove all commas and treat as integer
+      return parseFloat(cleanText.replace(/,/g, '')) || 0;
     }
     
     // Fallback: try to parse as-is
