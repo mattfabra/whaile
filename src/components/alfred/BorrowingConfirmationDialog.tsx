@@ -39,7 +39,7 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
   }, [borrowAsset, borrowAmount, collateralAsset]);
 
   const [collateralAmount, setCollateralAmount] = useState(
-    propCollateralAmount ? propCollateralAmount.toFixed(6) : minRequiredCollateral.toFixed(6)
+    propCollateralAmount ? propCollateralAmount.toString() : minRequiredCollateral.toFixed(6)
   );
   const [isLoading, setIsLoading] = useState(false);
 
