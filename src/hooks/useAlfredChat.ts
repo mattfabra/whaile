@@ -7,6 +7,12 @@ import { useBorrowing } from '@/hooks/useBorrowing';
 import { useWallet } from '@/contexts/WalletContext';
 import { validateFinancialBalance } from '@/utils/financialValidation';
 import { priceStore } from '@/services/crypto/price/priceStore';
+import { 
+  resolveTokenFromText, 
+  generateTokenClarificationMessage, 
+  generateUnknownTokenMessage,
+  TokenResolutionResult
+} from '@/services/alfred/tokenNormalization';
 
 // Token normalizer helper functions
 const stripAccents = (str: string): string => {
@@ -141,6 +147,14 @@ interface OperationContext {
   slots: Record<string, any>;
   missingSlots: string[];
   isComplete: boolean;
+}
+
+interface TokenDisambiguation {
+  type: 'token_disambiguation';
+  originalInput: string;
+  candidates: Array<{ symbol: string; similarity: number }>;
+  contextSlot: string; // Which slot needs the token (e.g., 'fromToken', 'toToken', 'token', 'collateral')
+  operationContext?: OperationContext; // The operation waiting for token resolution
 }
 
 // Create execution functions with actual integrations
@@ -410,6 +424,7 @@ export const useAlfredChat = () => {
   const [pendingConfirmation, setPendingConfirmation] = useState<TransactionConfirmation | null>(null);
   const [operationContext, setOperationContext] = useState<OperationContext | null>(null);
   const [pendingBorrowingIntent, setPendingBorrowingIntent] = useState<any>(null);
+  const [tokenDisambiguation, setTokenDisambiguation] = useState<TokenDisambiguation | null>(null);
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
@@ -458,6 +473,38 @@ export const useAlfredChat = () => {
         addMessage(cancelMessage);
       }
     };
+  };
+
+  // Enhanced token resolution with disambiguation
+  const resolveTokenInContext = (text: string, contextSlot: string, currentContext?: OperationContext): { 
+    resolved: boolean; 
+    symbol?: string; 
+    needsDisambiguation?: boolean;
+    needsClarification?: boolean;
+  } => {
+    if (!text) return { resolved: false };
+    
+    const result = resolveTokenFromText(text);
+    
+    switch (result.type) {
+      case 'exact':
+        return { resolved: true, symbol: result.symbol };
+      
+      case 'ambiguous':
+        // Set up disambiguation state
+        setTokenDisambiguation({
+          type: 'token_disambiguation',
+          originalInput: result.originalInput!,
+          candidates: result.candidates!,
+          contextSlot,
+          operationContext: currentContext
+        });
+        return { resolved: false, needsDisambiguation: true };
+      
+      case 'unknown':
+      default:
+        return { resolved: false, needsClarification: true };
+    }
   };
 
   // ENHANCED utility function to normalize PT-BR numbers
@@ -846,11 +893,43 @@ export const useAlfredChat = () => {
       
       // General extraction (if no specific patterns matched)
       if (slotsFilledThisRound === 0) {
-        const extractedToken = extractTokenSymbolFromText(text);
-        const extractedAmount = /(\d+(?:[.,]\d+)?)/.exec(text);
-        const extractedPeriod = /(\d+)\s*(?:dias?|day)/.exec(text);
+        const currentSlot = operationContext.missingSlots[0];
         
-        // Fill token slots if we found a token
+        // Fill token slots using enhanced token resolution
+        if (['collateral', 'toToken', 'fromToken', 'token'].includes(currentSlot)) {
+          const tokenResolution = resolveTokenInContext(text, currentSlot, operationContext);
+          
+          if (tokenResolution.resolved && tokenResolution.symbol) {
+            newSlots[currentSlot] = tokenResolution.symbol;
+            slotsFilledThisRound++;
+          } else if (tokenResolution.needsDisambiguation) {
+            // Token disambiguation will be handled by the resolver
+            return 'TOKEN_DISAMBIGUATION_NEEDED';
+          } else if (tokenResolution.needsClarification) {
+            const result = resolveTokenFromText(text);
+            const clarificationMessage = generateUnknownTokenMessage(result);
+            return clarificationMessage;
+          }
+        }
+        
+        // Fill amount slots
+        else if (['amount', 'collateralAmount'].includes(currentSlot)) {
+          const extractedAmount = /(\d+(?:[.,]\d+)?)/.exec(text);
+          if (extractedAmount) {
+            newSlots[currentSlot] = normalizeNumber(extractedAmount[1]);
+            slotsFilledThisRound++;
+          }
+        }
+        
+        // Fill period slots
+        else if (currentSlot === 'period') {
+          const extractedPeriod = /(\d+)\s*(?:dias?|day)/.exec(text);
+          if (extractedPeriod) {
+            newSlots.period = extractedPeriod[1];
+            slotsFilledThisRound++;
+          }
+        }
+      }
         if (extractedToken) {
           for (const slot of ['toToken', 'fromToken', 'token', 'collateral']) {
             if (operationContext.missingSlots.includes(slot) && !newSlots[slot]) {
@@ -1077,6 +1156,93 @@ export const useAlfredChat = () => {
         }
       }
 
+      // Check if this is a token disambiguation response
+      if (tokenDisambiguation && tokenDisambiguation.candidates.some(c => 
+          text.toLowerCase().includes(c.symbol.toLowerCase()) || 
+          text.toLowerCase() === c.symbol.toLowerCase()
+      )) {
+        // Find the selected token
+        const selectedCandidate = tokenDisambiguation.candidates.find(c => 
+          text.toLowerCase().includes(c.symbol.toLowerCase()) || 
+          text.toLowerCase() === c.symbol.toLowerCase()
+        );
+        
+        if (selectedCandidate && tokenDisambiguation.operationContext) {
+          // Update the operation context with the resolved token
+          const updatedSlots = { 
+            ...tokenDisambiguation.operationContext.slots,
+            [tokenDisambiguation.contextSlot]: selectedCandidate.symbol
+          };
+          
+          const updatedMissingSlots = tokenDisambiguation.operationContext.missingSlots.filter(
+            slot => slot !== tokenDisambiguation.contextSlot
+          );
+          
+          const updatedContext = {
+            ...tokenDisambiguation.operationContext,
+            slots: updatedSlots,
+            missingSlots: updatedMissingSlots,
+            isComplete: updatedMissingSlots.length === 0
+          };
+          
+          setOperationContext(updatedContext);
+          setTokenDisambiguation(null);
+          
+          if (updatedContext.isComplete) {
+            // Operation completed, create confirmation
+            if (updatedContext.action === 'borrowing') {
+              setPendingBorrowingIntent(updatedContext.slots);
+            } else {
+              const confirmation = createTransactionConfirmation(updatedContext.slots);
+              setPendingConfirmation(confirmation);
+            }
+            
+            const botMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: `Perfeito! ${selectedCandidate.symbol} selecionado. Agora tenho todas as informações para ${getActionDescription(updatedContext.slots)}. Clique em confirmar para prosseguir.`,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, botMessage]);
+          } else {
+            // Still missing slots, ask for next
+            let questionText = '';
+            const nextSlot = updatedMissingSlots[0];
+            
+            switch (nextSlot) {
+              case 'fromToken':
+                questionText = 'De qual moeda deseja fazer o swap?';
+                break;
+              case 'toToken':
+                questionText = 'Para qual moeda deseja trocar?';
+                break;
+              case 'amount':
+                questionText = 'Qual valor para esta operação?';
+                break;
+              case 'period':
+                questionText = 'Por quantos dias deseja manter em staking?';
+                break;
+              case 'collateral':
+                questionText = 'Qual token deseja usar como colateral?';
+                break;
+              default:
+                questionText = `Por favor, informe: ${nextSlot}`;
+            }
+            
+            const botMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: `${selectedCandidate.symbol} selecionado! ${questionText}`,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, botMessage]);
+          }
+          
+          setIsLoading(false);
+          return;
+        }
+      }
+
       // Check if this is a contextual response to an ongoing operation
       if (isContextualResponse(text)) {
         const processedText = processContextualResponse(text);
@@ -1093,8 +1259,36 @@ export const useAlfredChat = () => {
           return;
         }
         
-        if (processedText === 'TOKEN_NOT_RECOGNIZED') {
-          // Token not recognized, error message already added by processContextualResponse
+        if (processedText === 'TOKEN_DISAMBIGUATION_NEEDED') {
+          // Disambiguation dialog is handled by tokenDisambiguation state
+          if (tokenDisambiguation) {
+            const clarificationMessage = generateTokenClarificationMessage({
+              type: 'ambiguous',
+              originalInput: tokenDisambiguation.originalInput,
+              candidates: tokenDisambiguation.candidates
+            });
+            
+            const botMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: clarificationMessage,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, botMessage]);
+          }
+          setIsLoading(false);
+          return;
+        }
+        
+        if (typeof processedText === 'string' && processedText.includes('Não consegui identificar')) {
+          // Token clarification message already sent by processContextualResponse
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: processedText,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
           setIsLoading(false);
           return;
         }
@@ -1204,10 +1398,35 @@ export const useAlfredChat = () => {
           missingSlots.push('amount');
         }
         
-        // Extract token if present
-        const token = extractTokenSymbolFromText(text);
-        if (token) {
-          partialSlots.token = token;
+        // Extract token if present using enhanced resolution
+        const tokenResult = resolveTokenFromText(text);
+        if (tokenResult.type === 'exact' && tokenResult.symbol) {
+          partialSlots.token = tokenResult.symbol;
+        } else if (tokenResult.type === 'ambiguous') {
+          // Handle token ambiguity for detected operations
+          setTokenDisambiguation({
+            type: 'token_disambiguation',
+            originalInput: tokenResult.originalInput!,
+            candidates: tokenResult.candidates!,
+            contextSlot: 'token',
+            operationContext: {
+              action: detectedOperation,
+              slots: partialSlots,
+              missingSlots: ['token'],
+              isComplete: false
+            }
+          });
+          
+          const clarificationMessage = generateTokenClarificationMessage(tokenResult);
+          const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: clarificationMessage,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botMessage]);
+          setIsLoading(false);
+          return;
         } else if (['staking', 'lending', 'borrowing'].includes(detectedOperation)) {
           missingSlots.push('token');
         }
@@ -1604,6 +1823,7 @@ export const useAlfredChat = () => {
     pendingConfirmation,
     pendingBorrowingIntent,
     operationContext,
+    tokenDisambiguation,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
@@ -1623,10 +1843,29 @@ function getActionDescription(command: any): string {
     case 'lending':
       return `empréstimo de ${command.amount} ${command.token}`;
     case 'borrowing':
-      return `empréstimo de ${command.amount} ${command.token} usando ${command.collateral} como garantia`;
+      const collateralText = command.collateral ? ` usando ${command.collateral} como colateral` : '';
+      return `empréstimo de ${command.amount} ${command.token}${collateralText}`;
+    default:
+      return 'uma operação';
+  }
+}
+
+// Helper function to get action description in Portuguese
+function getActionDescription(command: any): string {
+  switch (command.action) {
+    case 'swap':
+      return `um swap de ${command.amount} ${command.fromToken} para ${command.toToken}`;
+    case 'staking':
+      const periodText = command.period ? ` por ${command.period} dias` : '';
+      return `staking de ${command.amount} ${command.token}${periodText}`;
+    case 'lending':
+      return `empréstimo de ${command.amount} ${command.token}`;
+    case 'borrowing':
+      const collateralText = command.collateral ? ` usando ${command.collateral} como colateral` : '';
+      return `empréstimo de ${command.amount} ${command.token}${collateralText}`;
     case 'insurance':
       return `seguro de ${command.amount} ${command.token} contra riscos de ${command.riskType || 'smart contract'}`;
     default:
-      return command.action;
+      return 'uma operação';
   }
 }
