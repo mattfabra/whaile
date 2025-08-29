@@ -352,6 +352,7 @@ export const useAlfredChat = () => {
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
+  const { executeTrade } = useTradeActions();
 
   const addMessage = (message: Message) => {
     setMessages(prev => [...prev, message]);
@@ -379,7 +380,38 @@ export const useAlfredChat = () => {
         
         // Execute the transaction based on action type with fresh data
         if (command.action === 'swap') {
-          await executeSwap(command, addMessage);
+          // Use executeTrade for proper wallet balance updates
+          const tradeDetails = {
+            type: 'SWAP' as const,
+            fromCrypto: command.fromToken,
+            toCrypto: command.toToken,
+            fromAmount: command.amount,
+            toAmount: 0, // Will be calculated
+            price: 0, // Will be calculated
+            fee: 0,
+            availableBalance: 0, // Will be calculated
+            fromCryptoName: command.details?.fromTokenName,
+            toCryptoName: command.details?.toTokenName
+          };
+          
+          const result = await executeTrade(tradeDetails);
+          if (result.success) {
+            const successMessage: Message = {
+              id: Date.now().toString(),
+              text: `✅ Swap executado com sucesso!\n\n📊 **Detalhes da operação:**\n• Valor: ${command.amount} ${command.fromToken}\n• Convertido para: ${command.toToken}\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Confirmado`,
+              isUser: false,
+              timestamp: new Date()
+            };
+            addMessage(successMessage);
+          } else {
+            const errorMessage: Message = {
+              id: Date.now().toString(),
+              text: `❌ Erro no swap: ${result.message}`,
+              isUser: false,
+              timestamp: new Date()
+            };
+            addMessage(errorMessage);
+          }
         } else if (command.action === 'staking') {
           await executeStaking(command, addMessage);
         } else if (command.action === 'lending') {
@@ -519,6 +551,52 @@ export const useAlfredChat = () => {
         setOperationContext(null);
       }
       
+      // Handle borrowing context continuation
+      if (operationContext && operationContext.action === 'borrowing' && operationContext.missingSlots.includes('collateralAmount')) {
+        const collateralAmount = normalizeNumber(text);
+        if (collateralAmount > 0) {
+          console.log("Setting collateral amount in context:", collateralAmount);
+          
+          // Complete the borrowing operation context
+          const completedContext = {
+            ...operationContext,
+            slots: {
+              ...operationContext.slots,
+              collateralAmount: collateralAmount
+            },
+            missingSlots: operationContext.missingSlots.filter(slot => slot !== 'collateralAmount'),
+            isComplete: true
+          };
+          
+          // Create borrowing intent and show dialog
+          const borrowingIntent = {
+            action: 'borrowing',
+            token: completedContext.slots.token,
+            amount: completedContext.slots.amount,
+            collateral: completedContext.slots.collateral,
+            collateralAmount: collateralAmount,
+            details: {
+              tokenName: completedContext.slots.tokenName,
+              collateralName: completedContext.slots.collateralName
+            }
+          };
+          
+          console.log("Creating borrowing intent from context:", borrowingIntent);
+          setPendingBorrowingIntent(borrowingIntent);
+          setOperationContext(null); // Clear context
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: "Perfeito! Vou abrir o diálogo de confirmação do empréstimo com os detalhes que você forneceu.",
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          setIsLoading(false);
+          return;
+        }
+      }
+
       // Check for insurance intent
       if (text.toLowerCase().includes('seguro')) {
         const assistantMessage: Message = {
@@ -549,8 +627,10 @@ export const useAlfredChat = () => {
       }
 
       if (parsedCommand && parsedCommand.action) {
+        console.log("Processing parsed command:", parsedCommand);
+        
         // Route to appropriate dialog based on action
-        if (parsedCommand.action === 'borrow') {
+        if (parsedCommand.action === 'borrowing' || parsedCommand.action === 'borrow') {
           console.log("Setting pending borrowing intent:", parsedCommand);
           setPendingBorrowingIntent(parsedCommand);
           
@@ -574,8 +654,17 @@ export const useAlfredChat = () => {
             timestamp: new Date()
           };
           setMessages(prev => [...prev, assistantMessage]);
+        } else if (parsedCommand.action === 'insurance') {
+          // Handle insurance actions
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: "Para funcionalidades de seguro, visite nossa seção especializada onde você pode proteger seus ativos crypto e participar de pools de seguro descentralizado.",
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
         } else {
-          // Fallback for other actions
+          // Fallback for other actions - show normal text instead of raw JSON
           const assistantMessage: Message = {
             id: (Date.now() + 1).toString(),
             text: typeof response === 'string' ? response : response?.reply || "Operação reconhecida. Por favor, use a interface apropriada para continuar.",
@@ -585,10 +674,37 @@ export const useAlfredChat = () => {
           setMessages(prev => [...prev, assistantMessage]);
         }
       } else {
+        // Handle potential borrowing context setup from text response
+        const responseText = typeof response === 'string' ? response : response?.reply || '';
+        
+        // Check if Alfred is asking for collateral amount
+        if (responseText.toLowerCase().includes('qual valor') && responseText.toLowerCase().includes('colateral')) {
+          // Extract borrowing details from the conversation context
+          const borrowToken = extractTokenSymbolFromText(text);
+          const borrowAmount = normalizeNumber(text);
+          const collateralToken = extractTokenSymbolFromText(text);
+          
+          if (borrowToken && borrowAmount > 0 && collateralToken) {
+            console.log("Setting up borrowing operation context");
+            setOperationContext({
+              action: 'borrowing',
+              slots: {
+                token: borrowToken,
+                amount: borrowAmount,
+                collateral: collateralToken,
+                tokenName: borrowToken,
+                collateralName: collateralToken
+              },
+              missingSlots: ['collateralAmount'],
+              isComplete: false
+            });
+          }
+        }
+        
         // Normal text response
         const assistantMessage: Message = {
           id: (Date.now() + 1).toString(),
-          text: typeof response === 'string' ? response : response?.reply || 'Posso ajudar com mais alguma coisa?',
+          text: responseText || 'Posso ajudar com mais alguma coisa?',
           isUser: false,
           timestamp: new Date()
         };

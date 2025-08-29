@@ -15,6 +15,7 @@ interface BorrowingConfirmationDialogProps {
   borrowAsset: string;
   borrowAmount: number;
   collateralAsset: string;
+  collateralAmount?: number;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -23,6 +24,7 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
   borrowAsset,
   borrowAmount,
   collateralAsset,
+  collateralAmount: propCollateralAmount,
   isOpen,
   onClose,
 }) => {
@@ -36,7 +38,9 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
     return calculateRequiredCollateral(borrowAsset, borrowAmount, collateralAsset, initialPrices);
   }, [borrowAsset, borrowAmount, collateralAsset]);
 
-  const [collateralAmount, setCollateralAmount] = useState(minRequiredCollateral.toFixed(6));
+  const [collateralAmount, setCollateralAmount] = useState(
+    propCollateralAmount ? propCollateralAmount.toFixed(6) : minRequiredCollateral.toFixed(6)
+  );
   const [isLoading, setIsLoading] = useState(false);
 
   // Get user's balance of the collateral asset

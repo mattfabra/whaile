@@ -330,6 +330,7 @@ export const AlfredChat = () => {
           borrowAsset={lastBorrowingIntent.token || lastBorrowingIntent.borrowAsset}
           borrowAmount={lastBorrowingIntent.amount || lastBorrowingIntent.borrowAmount}
           collateralAsset={lastBorrowingIntent.collateral || lastBorrowingIntent.collateralAsset}
+          collateralAmount={lastBorrowingIntent.collateralAmount}
           isOpen={showBorrowingDialog}
           onClose={() => {
             setShowBorrowingDialog(false);
