@@ -510,17 +510,90 @@ export const useAlfredChat = () => {
     setIsLoading(true);
 
     try {
-      // Simple implementation for now
+      console.log("Processing user message:", text);
+      
+      // Clear stale operation context if user starts a new explicit action
+      const hasNewAction = /\b(swap|trocar|staking|emprestar|emprestimo|tomar emprestado|seguro)\b/i.test(text);
+      if (hasNewAction && operationContext) {
+        console.log("Clearing stale operation context for new action");
+        setOperationContext(null);
+      }
+      
+      // Check for insurance intent
+      if (text.toLowerCase().includes('seguro')) {
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: "Para funcionalidades de seguro, visite nossa seção especializada onde você pode proteger seus ativos crypto e participar de pools de seguro descentralizado.",
+          isUser: false,
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+        return;
+      }
+
       const response = await queryAlfred(text);
-      
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: typeof response === 'string' ? response : response?.reply || 'Posso ajudar com mais alguma coisa?',
-        isUser: false,
-        timestamp: new Date(),
-      };
-      
-      setMessages(prev => [...prev, assistantMessage]);
+      console.log("Alfred raw response:", response);
+
+      // Check if response contains JSON that should trigger UI components
+      let parsedCommand = null;
+      try {
+        // Try to extract JSON from the response
+        const responseText = typeof response === 'string' ? response : response?.reply || '';
+        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          parsedCommand = JSON.parse(jsonMatch[0]);
+          console.log("Parsed command from response:", parsedCommand);
+        }
+      } catch (e) {
+        // Not JSON, continue normally
+      }
+
+      if (parsedCommand && parsedCommand.action) {
+        // Route to appropriate dialog based on action
+        if (parsedCommand.action === 'borrow') {
+          console.log("Setting pending borrowing intent:", parsedCommand);
+          setPendingBorrowingIntent(parsedCommand);
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: "Vou abrir o diálogo de empréstimo para você configurar os detalhes.",
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+        } else if (['swap', 'staking', 'lending'].includes(parsedCommand.action)) {
+          // Create transaction confirmation for these actions
+          const confirmation = createTransactionConfirmation(parsedCommand);
+          console.log("Setting pending confirmation:", confirmation);
+          setPendingConfirmation(confirmation);
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: "Vou abrir o diálogo de confirmação para você revisar os detalhes da transação.",
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+        } else {
+          // Fallback for other actions
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: typeof response === 'string' ? response : response?.reply || "Operação reconhecida. Por favor, use a interface apropriada para continuar.",
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+        }
+      } else {
+        // Normal text response
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: typeof response === 'string' ? response : response?.reply || 'Posso ajudar com mais alguma coisa?',
+          isUser: false,
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+      }
     } catch (error) {
       console.error('Error in Alfred chat:', error);
       const errorMessage: Message = {

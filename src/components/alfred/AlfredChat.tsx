@@ -317,7 +317,7 @@ export const AlfredChat = () => {
       </div>
 
       {/* Transaction Confirmation Dialog - only show if not a borrowing or insurance action */}
-      {pendingConfirmation && pendingConfirmation.details?.action !== 'borrowing' && pendingConfirmation.details?.action !== 'insurance' && !showBorrowingDialog && (
+      {pendingConfirmation && pendingConfirmation.action !== 'borrowing' && pendingConfirmation.action !== 'insurance' && !showBorrowingDialog && (
         <TransactionConfirmationDialog
           confirmation={pendingConfirmation}
           onClose={clearConfirmation}
