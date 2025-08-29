@@ -90,6 +90,41 @@ export interface TransactionConfirmation {
   onCancel: () => void;
 }
 
+// Enhanced operation state management
+export interface OperationState {
+  action: 'staking' | 'swap' | 'lending' | 'borrowing' | 'insurance';
+  slots: {
+    // Common slots
+    token?: string;
+    amount?: number;
+    period?: number;
+    
+    // Swap specific
+    fromToken?: string;
+    toToken?: string;
+    
+    // Borrowing specific
+    collateral?: string;
+    collateralAmount?: number;
+    
+    // Token names for display
+    tokenName?: string;
+    fromTokenName?: string;
+    toTokenName?: string;
+    collateralName?: string;
+    
+    // Additional metadata
+    apr?: number;
+    apy?: number;
+    
+    // Index signature to allow dynamic properties
+    [key: string]: string | number | undefined;
+  };
+  missingSlots: string[];
+  isComplete: boolean;
+  userIntent: string; // Store original user message for context
+}
+
 export interface OperationContext {
   action: string;
   slots: any;
@@ -356,6 +391,7 @@ export const useAlfredChat = () => {
   const [isMinimized, setIsMinimized] = useState(true);
   const [pendingConfirmation, setPendingConfirmation] = useState<TransactionConfirmation | null>(null);
   const [operationContext, setOperationContext] = useState<OperationContext | null>(null);
+  const [operationState, setOperationState] = useState<OperationState | null>(null);
   const [pendingBorrowingIntent, setPendingBorrowingIntent] = useState<any>(null);
   const [tokenDisambiguation, setTokenDisambiguation] = useState<TokenDisambiguation | null>(null);
   
@@ -365,6 +401,86 @@ export const useAlfredChat = () => {
 
   const addMessage = (message: Message) => {
     setMessages(prev => [...prev, message]);
+  };
+
+  // Enhanced slot filling system
+  const initializeOperationState = (action: OperationState['action'], userIntent: string, initialData: Partial<OperationState['slots']> = {}): OperationState => {
+    const baseSlots = { ...initialData };
+    const allPossibleSlots = getRequiredSlotsForAction(action);
+    const missingSlots = allPossibleSlots.filter(slot => !baseSlots[slot as keyof typeof baseSlots]);
+    
+    return {
+      action,
+      slots: baseSlots,
+      missingSlots,
+      isComplete: missingSlots.length === 0,
+      userIntent
+    };
+  };
+
+  const getRequiredSlotsForAction = (action: OperationState['action']): string[] => {
+    switch (action) {
+      case 'staking':
+        return ['token', 'amount'];
+      case 'swap':
+        return ['fromToken', 'toToken', 'amount'];
+      case 'lending':
+        return ['token', 'amount'];
+      case 'borrowing':
+        return ['token', 'amount', 'collateral', 'collateralAmount'];
+      case 'insurance':
+        return ['token', 'amount'];
+      default:
+        return [];
+    }
+  };
+
+  const updateOperationState = (updates: Partial<OperationState['slots']>): OperationState | null => {
+    if (!operationState) return null;
+    
+    const updatedSlots = { ...operationState.slots, ...updates };
+    const allPossibleSlots = getRequiredSlotsForAction(operationState.action);
+    const missingSlots = allPossibleSlots.filter(slot => !updatedSlots[slot as keyof typeof updatedSlots]);
+    
+    return {
+      ...operationState,
+      slots: updatedSlots,
+      missingSlots,
+      isComplete: missingSlots.length === 0
+    };
+  };
+
+  const generateMissingSlotQuestion = (action: OperationState['action'], missingSlot: string, context: OperationState): string => {
+    switch (action) {
+      case 'staking':
+        if (missingSlot === 'token') return "Qual token você gostaria de fazer staking?";
+        if (missingSlot === 'amount') return "Qual quantidade você gostaria de fazer staking?";
+        if (missingSlot === 'period') return "Por quantos dias gostaria de manter no staking?";
+        break;
+        
+      case 'swap':
+        if (missingSlot === 'fromToken') return "Qual token você quer trocar?";
+        if (missingSlot === 'toToken') return "Por qual token você quer trocar?";
+        if (missingSlot === 'amount') return "Qual quantidade você quer trocar?";
+        break;
+        
+      case 'lending':
+        if (missingSlot === 'token') return "Qual token você gostaria de emprestar?";
+        if (missingSlot === 'amount') return "Qual quantidade você gostaria de emprestar?";
+        break;
+        
+      case 'borrowing':
+        if (missingSlot === 'token') return "Qual token você gostaria de tomar emprestado?";
+        if (missingSlot === 'amount') return "Qual quantidade você gostaria de tomar emprestado?";
+        if (missingSlot === 'collateral') return "Qual token você quer usar como colateral?";
+        if (missingSlot === 'collateralAmount') {
+          const collateralName = context.slots.collateralName || context.slots.collateral || 'USDT';
+          return `Qual valor de ${collateralName} você pretende usar como colateral?`;
+        }
+        break;
+    }
+    
+    return "Por favor, forneça as informações adicionais necessárias.";
   };
 
   const createTransactionConfirmation = (command: any): TransactionConfirmation => {
@@ -552,6 +668,7 @@ export const useAlfredChat = () => {
 
     try {
       console.log("Processing user message:", text);
+      console.log("Current operation state:", operationState);
       
       // Handle token disambiguation responses first
       if (tokenDisambiguation) {
@@ -560,63 +677,52 @@ export const useAlfredChat = () => {
         if (lowerText === 'sim' || lowerText === 'yes') {
           // User confirmed the first candidate
           const selectedToken = tokenDisambiguation.candidates[0].symbol;
-          const context = tokenDisambiguation.operationContext;
           
-          if (context) {
-            // Update the context with the selected token
-            const updatedSlots = {
-              ...context.slots,
-              [tokenDisambiguation.contextSlot]: selectedToken
-            };
+          if (operationState) {
+            // Update the operation state with the selected token
+            const updates = { [tokenDisambiguation.contextSlot]: selectedToken };
+            const updatedState = updateOperationState(updates);
             
-            // Check if this completes the operation
-            const remainingMissingSlots = context.missingSlots.filter(slot => slot !== tokenDisambiguation.contextSlot);
-            
-            if (remainingMissingSlots.length === 0) {
-              // Operation complete, create confirmation
-              if (context.action === 'borrowing') {
-                const borrowingIntent = {
-                  action: 'borrowing',
-                  token: updatedSlots.token,
-                  amount: updatedSlots.amount,
-                  collateral: updatedSlots.collateral,
-                  details: {
-                    tokenName: selectedToken,
-                    collateralName: updatedSlots.collateralName
-                  }
-                };
-                setPendingBorrowingIntent(borrowingIntent);
-              } else {
+            if (updatedState) {
+              setOperationState(updatedState);
+              
+              if (updatedState.isComplete) {
+                // Operation complete, create confirmation
                 const command = {
-                  action: context.action,
-                  ...updatedSlots
+                  action: updatedState.action,
+                  ...updatedState.slots
                 };
-                const confirmation = createTransactionConfirmation(command);
-                setPendingConfirmation(confirmation);
+                
+                if (updatedState.action === 'borrowing') {
+                  setPendingBorrowingIntent(command);
+                } else {
+                  setPendingConfirmation(createTransactionConfirmation(command));
+                }
+                
+                const assistantMessage: Message = {
+                  id: (Date.now() + 1).toString(),
+                  text: "Perfeito! Vou abrir o diálogo de confirmação com os detalhes.",
+                  isUser: false,
+                  timestamp: new Date()
+                };
+                setMessages(prev => [...prev, assistantMessage]);
+                setOperationState(null); // Clear completed operation
+              } else {
+                // Still missing information
+                const nextQuestion = generateMissingSlotQuestion(
+                  updatedState.action, 
+                  updatedState.missingSlots[0], 
+                  updatedState
+                );
+                
+                const assistantMessage: Message = {
+                  id: (Date.now() + 1).toString(),
+                  text: `Entendi, ${selectedToken}. ${nextQuestion}`,
+                  isUser: false,
+                  timestamp: new Date()
+                };
+                setMessages(prev => [...prev, assistantMessage]);
               }
-              
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: "Perfeito! Vou abrir o diálogo de confirmação com os detalhes.",
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
-            } else {
-              // Still missing slots, continue operation
-              setOperationContext({
-                ...context,
-                slots: updatedSlots,
-                missingSlots: remainingMissingSlots
-              });
-              
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: `Entendi, ${selectedToken}. ${remainingMissingSlots[0] === 'collateralAmount' ? 'Qual valor deseja usar como colateral?' : 'Por favor, forneça mais detalhes.'}`,
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
             }
           }
           
@@ -624,14 +730,31 @@ export const useAlfredChat = () => {
           setIsLoading(false);
           return;
         } else if (lowerText === 'não' || lowerText === 'nao' || lowerText === 'no') {
-          // User rejected, ask again
-          const assistantMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            text: "Por favor, especifique qual token você gostaria de usar na operação.",
-            isUser: false,
-            timestamp: new Date()
-          };
-          setMessages(prev => [...prev, assistantMessage]);
+          // User rejected, ask again within context
+          if (operationState) {
+            const nextQuestion = generateMissingSlotQuestion(
+              operationState.action,
+              tokenDisambiguation.contextSlot,
+              operationState
+            );
+            
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: nextQuestion,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+          } else {
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: "Por favor, especifique qual token você gostaria de usar na operação.",
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+          }
+          
           setTokenDisambiguation(null);
           setIsLoading(false);
           return;
@@ -640,12 +763,128 @@ export const useAlfredChat = () => {
         // Clear disambiguation if user sends other text
         setTokenDisambiguation(null);
       }
+
+      // Handle ongoing operation state (slot filling)
+      if (operationState && !operationState.isComplete) {
+        console.log("Continuing operation:", operationState.action, "Missing slots:", operationState.missingSlots);
+        
+        const nextMissingSlot = operationState.missingSlots[0];
+        let updates: Partial<OperationState['slots']> = {};
+        let shouldContinue = true;
+        
+        // Parse user input based on the missing slot
+        if (nextMissingSlot === 'amount' || nextMissingSlot === 'collateralAmount') {
+          const amount = normalizeNumber(text);
+          if (amount > 0) {
+            updates[nextMissingSlot as keyof OperationState['slots']] = amount;
+          } else {
+            shouldContinue = false;
+          }
+        } else if (nextMissingSlot === 'period') {
+          const periodMatch = text.match(/(\d+)/);
+          if (periodMatch) {
+            updates.period = parseInt(periodMatch[1]);
+          } else {
+            shouldContinue = false;
+          }
+        } else if (nextMissingSlot.includes('token') || nextMissingSlot === 'collateral') {
+          const token = extractTokenSymbolFromText(text);
+          if (token) {
+            updates[nextMissingSlot as keyof OperationState['slots']] = token;
+            // Also set the display name version
+            if (nextMissingSlot === 'token') updates.tokenName = token;
+            if (nextMissingSlot === 'fromToken') updates.fromTokenName = token;
+            if (nextMissingSlot === 'toToken') updates.toTokenName = token;
+            if (nextMissingSlot === 'collateral') updates.collateralName = token;
+          } else {
+            // Try token resolution for disambiguation
+            const resolution = resolveTokenInContext(text, nextMissingSlot, operationState);
+            if (resolution.needsDisambiguation) {
+              shouldContinue = false; // disambiguation flow will handle it
+            } else if (resolution.resolved && resolution.symbol) {
+              updates[nextMissingSlot as keyof OperationState['slots']] = resolution.symbol;
+              if (nextMissingSlot === 'token') updates.tokenName = resolution.symbol;
+              if (nextMissingSlot === 'fromToken') updates.fromTokenName = resolution.symbol;
+              if (nextMissingSlot === 'toToken') updates.toTokenName = resolution.symbol;
+              if (nextMissingSlot === 'collateral') updates.collateralName = resolution.symbol;
+            } else {
+              shouldContinue = false;
+            }
+          }
+        }
+        
+        if (shouldContinue && Object.keys(updates).length > 0) {
+          const updatedState = updateOperationState(updates);
+          if (updatedState) {
+            setOperationState(updatedState);
+            
+            if (updatedState.isComplete) {
+              // Operation complete, create confirmation
+              const command = {
+                action: updatedState.action,
+                ...updatedState.slots
+              };
+              
+              if (updatedState.action === 'borrowing') {
+                setPendingBorrowingIntent(command);
+              } else {
+                setPendingConfirmation(createTransactionConfirmation(command));
+              }
+              
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: "Perfeito! Vou abrir o diálogo de confirmação para você revisar os detalhes.",
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+              setOperationState(null); // Clear completed operation
+            } else {
+              // Ask for next missing information
+              const nextQuestion = generateMissingSlotQuestion(
+                updatedState.action,
+                updatedState.missingSlots[0],
+                updatedState
+              );
+              
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: nextQuestion,
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+            }
+          }
+          
+          setIsLoading(false);
+          return;
+        } else if (!tokenDisambiguation) {
+          // If we couldn't parse the input and not in disambiguation
+          const currentQuestion = generateMissingSlotQuestion(
+            operationState.action,
+            nextMissingSlot,
+            operationState
+          );
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: `Não consegui entender. ${currentQuestion}`,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          setIsLoading(false);
+          return;
+        }
+      }
       
-      // Clear stale operation context if user starts a new explicit action
+      // Clear stale operation state if user starts a new explicit action
       const hasNewAction = /\b(swap|trocar|staking|emprestar|emprestimo|tomar emprestado|seguro)\b/i.test(text);
-      if (hasNewAction && operationContext) {
-        console.log("Clearing stale operation context for new action");
+      if (hasNewAction && (operationContext || operationState)) {
+        console.log("Clearing stale operation state for new action");
         setOperationContext(null);
+        setOperationState(null);
       }
       
       // Handle borrowing context continuation
@@ -774,10 +1013,8 @@ export const useAlfredChat = () => {
         // No valid JSON found - try local fallback parsers
         const responseText = typeof response === 'string' ? response : response?.reply || '';
         
-        // Local fallback parsers for operations
+        // Enhanced local fallback parsers with operation state management
         let localCommand = null;
-        
-        // Try to parse from user's original text or response
         const originalText = text.toLowerCase();
         
         // Staking fallback parser
@@ -797,6 +1034,29 @@ export const useAlfredChat = () => {
                 tokenName: token
               }
             };
+          } else {
+            // Initialize operation state for incomplete staking request
+            const initialData: Partial<OperationState['slots']> = {};
+            if (amount > 0) initialData.amount = amount;
+            if (token) { 
+              initialData.token = token;
+              initialData.tokenName = token;
+            }
+            if (period) initialData.period = period;
+            
+            const newState = initializeOperationState('staking', text, initialData);
+            setOperationState(newState);
+            
+            const nextQuestion = generateMissingSlotQuestion(newState.action, newState.missingSlots[0], newState);
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: nextQuestion,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+            setIsLoading(false);
+            return;
           }
         }
         
@@ -816,6 +1076,32 @@ export const useAlfredChat = () => {
                 toTokenName: tokens[1]
               }
             };
+          } else {
+            // Initialize operation state for incomplete swap request
+            const initialData: Partial<OperationState['slots']> = {};
+            if (amount > 0) initialData.amount = amount;
+            if (tokens.length > 0) {
+              initialData.fromToken = tokens[0];
+              initialData.fromTokenName = tokens[0];
+            }
+            if (tokens.length > 1) {
+              initialData.toToken = tokens[1];
+              initialData.toTokenName = tokens[1];
+            }
+            
+            const newState = initializeOperationState('swap', text, initialData);
+            setOperationState(newState);
+            
+            const nextQuestion = generateMissingSlotQuestion(newState.action, newState.missingSlots[0], newState);
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: nextQuestion,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+            setIsLoading(false);
+            return;
           }
         }
         
@@ -833,6 +1119,28 @@ export const useAlfredChat = () => {
                 tokenName: token
               }
             };
+          } else {
+            // Initialize operation state for incomplete lending request
+            const initialData: Partial<OperationState['slots']> = {};
+            if (amount > 0) initialData.amount = amount;
+            if (token) {
+              initialData.token = token;
+              initialData.tokenName = token;
+            }
+            
+            const newState = initializeOperationState('lending', text, initialData);
+            setOperationState(newState);
+            
+            const nextQuestion = generateMissingSlotQuestion(newState.action, newState.missingSlots[0], newState);
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: nextQuestion,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+            setIsLoading(false);
+            return;
           }
         }
         
@@ -869,25 +1177,30 @@ export const useAlfredChat = () => {
                 collateralName: collateralToken
               }
             };
-          } else if (amount > 0 && borrowToken) {
-            // Setup context to ask for collateral amount
-            console.log("Setting up borrowing operation context from fallback parser");
-            setOperationContext({
-              action: 'borrowing',
-              slots: {
-                token: borrowToken,
-                amount: amount,
-                collateral: collateralToken || 'USDT', // Default collateral
-                tokenName: borrowToken,
-                collateralName: collateralToken || 'USDT'
-              },
-              missingSlots: ['collateralAmount'],
-              isComplete: false
-            });
+          } else {
+            // Initialize operation state for incomplete borrowing request
+            const initialData: Partial<OperationState['slots']> = {};
+            if (amount > 0) initialData.amount = amount;
+            if (borrowToken) {
+              initialData.token = borrowToken;
+              initialData.tokenName = borrowToken;
+            }
+            if (collateralToken) {
+              initialData.collateral = collateralToken;
+              initialData.collateralName = collateralToken;
+            } else {
+              // Default collateral
+              initialData.collateral = 'USDT';
+              initialData.collateralName = 'USDT';
+            }
             
+            const newState = initializeOperationState('borrowing', text, initialData);
+            setOperationState(newState);
+            
+            const nextQuestion = generateMissingSlotQuestion(newState.action, newState.missingSlots[0], newState);
             const assistantMessage: Message = {
               id: (Date.now() + 1).toString(),
-              text: `Qual valor de ${collateralToken || 'USDT'} deseja usar como colateral?`,
+              text: nextQuestion,
               isUser: false,
               timestamp: new Date()
             };
@@ -986,6 +1299,7 @@ export const useAlfredChat = () => {
 
   const clearOperationContext = useCallback(() => {
     setOperationContext(null);
+    setOperationState(null);
   }, []);
 
   const clearTokenDisambiguation = useCallback(() => {
@@ -999,6 +1313,7 @@ export const useAlfredChat = () => {
     pendingConfirmation,
     pendingBorrowingIntent,
     operationContext,
+    operationState,
     tokenDisambiguation,
     sendMessage,
     toggleMinimized,
