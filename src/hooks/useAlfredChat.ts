@@ -470,7 +470,7 @@ export const useAlfredChat = () => {
           isUser: false,
           timestamp: new Date()
         };
-        addMessage(cancelMessage);
+        setMessages(prev => [...prev, cancelMessage]);
       }
     };
   };
@@ -1694,7 +1694,7 @@ export const useAlfredChat = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [executeSwap, executeStaking, executeLending, executeBorrowing, addMessage]);
+  }, [executeSwap, executeStaking, executeLending, executeBorrowing, operationContext, assets, lendingPositions, borrowingPositions, stakingPositions]);
 
   // Helper functions for portfolio status queries
   const isPortfolioStatusQuery = (text: string): boolean => {
@@ -1816,6 +1816,10 @@ export const useAlfredChat = () => {
     setOperationContext(null);
   }, []);
 
+  const clearTokenDisambiguation = useCallback(() => {
+    setTokenDisambiguation(null);
+  }, []);
+
   return {
     messages,
     isLoading,
@@ -1828,27 +1832,10 @@ export const useAlfredChat = () => {
     toggleMinimized,
     clearConfirmation,
     clearOperationContext,
+    clearTokenDisambiguation,
     setPendingBorrowingIntent,
   };
 };
-
-// Helper function to get action description in Portuguese
-function getActionDescription(command: any): string {
-  switch (command.action) {
-    case 'swap':
-      return `um swap de ${command.amount} ${command.fromToken} para ${command.toToken}`;
-    case 'staking':
-      const periodText = command.period ? ` por ${command.period} dias` : '';
-      return `staking de ${command.amount} ${command.token}${periodText}`;
-    case 'lending':
-      return `empréstimo de ${command.amount} ${command.token}`;
-    case 'borrowing':
-      const collateralText = command.collateral ? ` usando ${command.collateral} como colateral` : '';
-      return `empréstimo de ${command.amount} ${command.token}${collateralText}`;
-    default:
-      return 'uma operação';
-  }
-}
 
 // Helper function to get action description in Portuguese
 function getActionDescription(command: any): string {
