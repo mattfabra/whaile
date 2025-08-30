@@ -394,6 +394,12 @@ export const useAlfredChat = () => {
   const [operationState, setOperationState] = useState<OperationState | null>(null);
   const [pendingBorrowingIntent, setPendingBorrowingIntent] = useState<any>(null);
   const [tokenDisambiguation, setTokenDisambiguation] = useState<TokenDisambiguation | null>(null);
+  const [awaitingSlot, setAwaitingSlot] = useState<{
+    slot: string;
+    action: string;
+    attempts: number;
+    lastQuestion: string;
+  } | null>(null);
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
@@ -450,38 +456,52 @@ export const useAlfredChat = () => {
     };
   };
 
-  const generateMissingSlotQuestion = (action: OperationState['action'], missingSlot: string, context: OperationState): string => {
+  const generateMissingSlotQuestion = (action: OperationState['action'], missingSlot: string, context: OperationState, attemptCount: number = 0): string => {
+    // Generate different messages based on attempt count to avoid loops
+    const getVariedQuestion = (baseQuestion: string, examples?: string[]): string => {
+      if (attemptCount === 0) {
+        return baseQuestion;
+      } else if (attemptCount === 1) {
+        return `${baseQuestion}${examples ? ` (ex: ${examples.join(', ')})` : ''}`;
+      } else {
+        return `Ainda preciso dessa informação. ${baseQuestion}${examples ? ` Por favor, digite apenas: ${examples.join(' ou ')}` : ''}`;
+      }
+    };
+    
     switch (action) {
       case 'staking':
-        if (missingSlot === 'token') return "Qual token você gostaria de fazer staking?";
-        if (missingSlot === 'amount') return "Qual quantidade você gostaria de fazer staking?";
-        if (missingSlot === 'period') return "Por quantos dias gostaria de manter no staking?";
+        if (missingSlot === 'token') return getVariedQuestion("Qual token você gostaria de fazer staking?", ["BTC", "ETH", "USDT"]);
+        if (missingSlot === 'amount') return getVariedQuestion("Qual quantidade você gostaria de fazer staking?", ["100", "1.5", "0.01"]);
+        if (missingSlot === 'period') return getVariedQuestion("Por quantos dias gostaria de manter no staking?", ["30", "60", "90"]);
         break;
         
       case 'swap':
-        if (missingSlot === 'fromToken') return "Qual token você quer trocar?";
+        if (missingSlot === 'fromToken') return getVariedQuestion("Qual token você quer trocar?", ["USDT", "BTC", "ETH"]);
         if (missingSlot === 'toToken') {
           const fromToken = context.slots.fromTokenName || context.slots.fromToken;
-          return fromToken ? `Por qual token você quer trocar o ${fromToken}?` : "Por qual token você quer trocar?";
+          const baseQuestion = fromToken ? `Por qual token você quer trocar o ${fromToken}?` : "Por qual token você quer trocar?";
+          return getVariedQuestion(baseQuestion, ["XRP", "ADA", "DOT"]);
         }
         if (missingSlot === 'amount') {
           const fromToken = context.slots.fromTokenName || context.slots.fromToken;
-          return fromToken ? `Qual quantidade de ${fromToken} você quer trocar?` : "Qual quantidade você quer trocar?";
+          const baseQuestion = fromToken ? `Qual quantidade de ${fromToken} você quer trocar?` : "Qual quantidade você quer trocar?";
+          return getVariedQuestion(baseQuestion, ["1000", "0.5", "2.5"]);
         }
         break;
         
       case 'lending':
-        if (missingSlot === 'token') return "Qual token você gostaria de emprestar?";
-        if (missingSlot === 'amount') return "Qual quantidade você gostaria de emprestar?";
+        if (missingSlot === 'token') return getVariedQuestion("Qual token você gostaria de emprestar?", ["USDT", "BTC", "ETH"]);
+        if (missingSlot === 'amount') return getVariedQuestion("Qual quantidade você gostaria de emprestar?", ["100", "1.5", "0.01"]);
         break;
         
       case 'borrowing':
-        if (missingSlot === 'token') return "Qual token você gostaria de tomar emprestado?";
-        if (missingSlot === 'amount') return "Qual quantidade você gostaria de tomar emprestado?";
-        if (missingSlot === 'collateral') return "Qual token você quer usar como colateral?";
+        if (missingSlot === 'token') return getVariedQuestion("Qual token você gostaria de tomar emprestado?", ["USDT", "BTC", "ETH"]);
+        if (missingSlot === 'amount') return getVariedQuestion("Qual quantidade você gostaria de tomar emprestado?", ["100", "1.5", "0.01"]);
+        if (missingSlot === 'collateral') return getVariedQuestion("Qual token você quer usar como colateral?", ["ETH", "BTC", "USDT"]);
         if (missingSlot === 'collateralAmount') {
           const collateralName = context.slots.collateralName || context.slots.collateral || 'USDT';
-          return `Qual valor de ${collateralName} você pretende usar como colateral?`;
+          const baseQuestion = `Qual valor de ${collateralName} você pretende usar como colateral?`;
+          return getVariedQuestion(baseQuestion, ["150", "2.0", "1500"]);
         }
         break;
     }
@@ -598,6 +618,87 @@ export const useAlfredChat = () => {
       default:
         return { resolved: false, needsClarification: true };
     }
+  };
+
+  // Enhanced token parser specifically for slot-filling responses
+  const parseTokenAnswer = (text: string): string | null => {
+    if (!text) return null;
+    
+    console.log("🔍 [TOKEN_PARSER] Parsing token answer:", text);
+    
+    // Clean and normalize text
+    const cleaned = text.trim().toLowerCase()
+      .replace(/[^\w\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    
+    // Handle common prefixes that users might add
+    const prefixPatterns = [
+      /^(por|para|com|em|de|o|a|os|as|um|uma)\s+(.+)$/,
+      /^(trocar|por)\s+(.+)$/,
+      /^(quero|quer|queria)\s+(.+)$/
+    ];
+    
+    let tokenText = cleaned;
+    for (const pattern of prefixPatterns) {
+      const match = cleaned.match(pattern);
+      if (match && match[2]) {
+        tokenText = match[2];
+        break;
+      }
+    }
+    
+    console.log("🔍 [TOKEN_PARSER] Cleaned token text:", tokenText);
+    
+    const availableTokens = priceStore.prices || [];
+    
+    // Direct symbol match (case insensitive)
+    const exactMatch = availableTokens.find(token => 
+      token.symbol.toLowerCase() === tokenText ||
+      token.name.toLowerCase() === tokenText
+    );
+    
+    if (exactMatch) {
+      console.log("✅ [TOKEN_PARSER] Found exact match:", exactMatch.symbol);
+      return exactMatch.symbol;
+    }
+    
+    // Check if it's a simple 2-6 letter symbol (common crypto format)
+    if (/^[a-z]{2,6}$/i.test(tokenText)) {
+      // Try to find it in available tokens with partial matching
+      const partialMatch = availableTokens.find(token => 
+        token.symbol.toLowerCase().includes(tokenText) ||
+        token.name.toLowerCase().includes(tokenText)
+      );
+      
+      if (partialMatch) {
+        console.log("✅ [TOKEN_PARSER] Found partial match:", partialMatch.symbol);
+        return partialMatch.symbol;
+      }
+      
+      // For short symbols, assume they're valid crypto symbols
+      const upperToken = tokenText.toUpperCase();
+      console.log("✅ [TOKEN_PARSER] Assuming valid crypto symbol:", upperToken);
+      return upperToken;
+    }
+    
+    // Fuzzy matching for longer names
+    const fuzzyMatch = availableTokens.find(token => {
+      const tokenName = token.name.toLowerCase();
+      const tokenSymbol = token.symbol.toLowerCase();
+      return tokenName.includes(tokenText) || 
+             tokenSymbol.includes(tokenText) ||
+             tokenText.includes(tokenName) ||
+             tokenText.includes(tokenSymbol);
+    });
+    
+    if (fuzzyMatch) {
+      console.log("✅ [TOKEN_PARSER] Found fuzzy match:", fuzzyMatch.symbol);
+      return fuzzyMatch.symbol;
+    }
+    
+    console.log("❌ [TOKEN_PARSER] No match found");
+    return null;
   };
 
   // ENHANCED utility function to normalize PT-BR numbers
@@ -772,7 +873,9 @@ export const useAlfredChat = () => {
 
       // Handle ongoing operation state (slot filling)
       if (operationState && !operationState.isComplete) {
-        console.log("Continuing operation:", operationState.action, "Missing slots:", operationState.missingSlots);
+        console.log("🔄 [SLOT_FILLING] Continuing operation:", operationState.action, "Missing slots:", operationState.missingSlots);
+        console.log("🔄 [SLOT_FILLING] Current slots:", operationState.slots);
+        console.log("🔄 [SLOT_FILLING] User input:", text);
         
         const nextMissingSlot = operationState.missingSlots[0];
         let updates: Partial<OperationState['slots']> = {};
@@ -781,50 +884,37 @@ export const useAlfredChat = () => {
         // Parse user input based on the missing slot
         if (nextMissingSlot === 'amount' || nextMissingSlot === 'collateralAmount') {
           const amount = normalizeNumber(text);
+          console.log("🔢 [SLOT_FILLING] Parsed amount:", amount, "from:", text);
           if (amount > 0) {
             updates[nextMissingSlot as keyof OperationState['slots']] = amount;
           } else {
             shouldContinue = false;
+            console.log("❌ [SLOT_FILLING] Invalid amount");
           }
         } else if (nextMissingSlot === 'period') {
+          // Enhanced period parsing for Portuguese
           const periodMatch = text.match(/(\d+)/);
           if (periodMatch) {
             updates.period = parseInt(periodMatch[1]);
+            console.log("📅 [SLOT_FILLING] Parsed period:", updates.period);
           } else {
             shouldContinue = false;
+            console.log("❌ [SLOT_FILLING] Invalid period");
           }
         } else if (nextMissingSlot.includes('token') || nextMissingSlot === 'collateral') {
-          // First try direct token extraction
-          let token = extractTokenSymbolFromText(text);
+          console.log("🪙 [SLOT_FILLING] Parsing token for slot:", nextMissingSlot);
           
-          // If not found, try looking for it in available tokens by partial match
+          // Use the enhanced token parser
+          let token = parseTokenAnswer(text);
+          
+          // Fallback to the old method if new parser fails
           if (!token) {
-            const cleanText = text.toLowerCase().trim();
-            const availableTokens = priceStore.prices || [];
-            
-            // Try exact symbol match (case insensitive)
-            const exactMatch = availableTokens.find(t => 
-              t.symbol.toLowerCase() === cleanText || 
-              t.name.toLowerCase() === cleanText
-            );
-            
-            if (exactMatch) {
-              token = exactMatch.symbol;
-            } else {
-              // Try partial matches
-              const partialMatch = availableTokens.find(t => 
-                t.symbol.toLowerCase().includes(cleanText) || 
-                t.name.toLowerCase().includes(cleanText) ||
-                cleanText.includes(t.symbol.toLowerCase())
-              );
-              
-              if (partialMatch) {
-                token = partialMatch.symbol;
-              }
-            }
+            console.log("🔄 [SLOT_FILLING] Fallback to old token extraction");
+            token = extractTokenSymbolFromText(text);
           }
           
           if (token) {
+            console.log("✅ [SLOT_FILLING] Found token:", token);
             updates[nextMissingSlot as keyof OperationState['slots']] = token;
             // Also set the display name version
             if (nextMissingSlot === 'token') updates.tokenName = token;
@@ -832,26 +922,33 @@ export const useAlfredChat = () => {
             if (nextMissingSlot === 'toToken') updates.toTokenName = token;
             if (nextMissingSlot === 'collateral') updates.collateralName = token;
           } else {
+            console.log("🔍 [SLOT_FILLING] Token not found, trying disambiguation");
             // Try token resolution for disambiguation
             const resolution = resolveTokenInContext(text, nextMissingSlot, operationState);
             if (resolution.needsDisambiguation) {
+              console.log("🔀 [SLOT_FILLING] Disambiguation needed");
               shouldContinue = false; // disambiguation flow will handle it
             } else if (resolution.resolved && resolution.symbol) {
+              console.log("✅ [SLOT_FILLING] Resolved token:", resolution.symbol);
               updates[nextMissingSlot as keyof OperationState['slots']] = resolution.symbol;
               if (nextMissingSlot === 'token') updates.tokenName = resolution.symbol;
               if (nextMissingSlot === 'fromToken') updates.fromTokenName = resolution.symbol;
               if (nextMissingSlot === 'toToken') updates.toTokenName = resolution.symbol;
               if (nextMissingSlot === 'collateral') updates.collateralName = resolution.symbol;
             } else {
+              console.log("❌ [SLOT_FILLING] Token resolution failed");
               shouldContinue = false;
             }
           }
         }
         
         if (shouldContinue && Object.keys(updates).length > 0) {
+          console.log("✅ [SLOT_FILLING] Processing updates:", updates);
+          
           const updatedState = updateOperationState(updates);
           if (updatedState) {
             setOperationState(updatedState);
+            setAwaitingSlot(null); // Clear awaiting state on successful update
             
             if (updatedState.isComplete) {
               // Operation complete, create confirmation
@@ -859,6 +956,8 @@ export const useAlfredChat = () => {
                 action: updatedState.action,
                 ...updatedState.slots
               };
+              
+              console.log("🎯 [SLOT_FILLING] Operation complete:", command);
               
               if (updatedState.action === 'borrowing') {
                 setPendingBorrowingIntent(command);
@@ -876,11 +975,23 @@ export const useAlfredChat = () => {
               setOperationState(null); // Clear completed operation
             } else {
               // Ask for next missing information
+              const nextMissingSlot = updatedState.missingSlots[0];
+              console.log("🔄 [SLOT_FILLING] Next missing slot:", nextMissingSlot);
+              
               const nextQuestion = generateMissingSlotQuestion(
                 updatedState.action,
-                updatedState.missingSlots[0],
-                updatedState
+                nextMissingSlot,
+                updatedState,
+                0 // Reset attempt count for new slot
               );
+              
+              // Update awaiting slot state
+              setAwaitingSlot({
+                slot: nextMissingSlot,
+                action: updatedState.action,
+                attempts: 0,
+                lastQuestion: nextQuestion
+              });
               
               const assistantMessage: Message = {
                 id: (Date.now() + 1).toString(),
@@ -896,19 +1007,39 @@ export const useAlfredChat = () => {
           return;
         } else if (!tokenDisambiguation) {
           // If we couldn't parse the input and not in disambiguation
-          console.log("Failed to parse input for slot:", nextMissingSlot, "Input:", text);
+          console.log("❌ [SLOT_FILLING] Failed to parse input for slot:", nextMissingSlot, "Input:", text);
           
-          // For token slots, provide better context
+          // Check if we're repeating the same slot
+          const currentAttempts = awaitingSlot?.slot === nextMissingSlot ? (awaitingSlot.attempts + 1) : 1;
+          
+          // Generate error message based on slot type and attempt count
           let errorMessage = "Não consegui entender.";
           if (nextMissingSlot.includes('token') || nextMissingSlot === 'collateral') {
-            errorMessage = `Não consegui identificar o token "${text}". Por favor, use o símbolo do token (ex: BTC, ETH, USDT).`;
+            if (currentAttempts <= 2) {
+              errorMessage = `Não consegui identificar o token "${text}".`;
+            } else {
+              errorMessage = `Ainda não consegui identificar "${text}" como um token válido.`;
+            }
+          } else if (nextMissingSlot === 'amount' || nextMissingSlot === 'collateralAmount') {
+            errorMessage = `"${text}" não parece ser um valor numérico válido.`;
+          } else if (nextMissingSlot === 'period') {
+            errorMessage = `Não consegui identificar quantos dias em "${text}".`;
           }
           
           const currentQuestion = generateMissingSlotQuestion(
             operationState.action,
             nextMissingSlot,
-            operationState
+            operationState,
+            currentAttempts
           );
+          
+          // Update awaiting slot state
+          setAwaitingSlot({
+            slot: nextMissingSlot,
+            action: operationState.action,
+            attempts: currentAttempts,
+            lastQuestion: currentQuestion
+          });
           
           const assistantMessage: Message = {
             id: (Date.now() + 1).toString(),
