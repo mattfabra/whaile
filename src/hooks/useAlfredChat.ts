@@ -542,51 +542,25 @@ export const useAlfredChat = () => {
     
     console.log(`[SLOT] Parsing token answer: "${text}"`);
     
-    // Normalize input
-    const cleaned = text.toLowerCase().trim()
-      .replace(/[^\w\s]/g, ' ')
-      .replace(/\s+/g, ' ');
+    // Use robust token resolution with fuzzy matching
+    const tokenResult = resolveTokenFromText(text);
     
-    // First try: Direct token resolution using existing helper
-    const directToken = extractTokenSymbolFromText(text);
-    if (directToken) {
-      console.log(`[SLOT] Direct token found: ${directToken}`);
-      return directToken;
+    if (tokenResult.type === 'exact' && tokenResult.symbol) {
+      console.log(`[SLOT] Token resolved: ${tokenResult.symbol}`);
+      return tokenResult.symbol;
     }
     
-    // Second try: Handle Portuguese patterns like "por btc", "para eth", etc.
-    const portugueseMatch = cleaned.match(/(?:por|para|de|em|com|usando)\s+([a-z]{2,6})/);
-    if (portugueseMatch) {
-      const candidate = portugueseMatch[1].toUpperCase();
-      console.log(`[SLOT] Portuguese pattern match: ${candidate}`);
-      
-      // Validate against available tokens
-      const availableTokens = priceStore.prices || [];
-      const foundToken = availableTokens.find(token => 
-        token.symbol.toUpperCase() === candidate
-      );
-      if (foundToken) {
-        return foundToken.symbol;
-      }
-    }
-    
-    // Third try: Single word that looks like a token (2-6 letters)
-    const words = cleaned.split(/\s+/);
-    for (const word of words) {
-      if (word.length >= 2 && word.length <= 6 && /^[a-z]+$/.test(word)) {
-        const candidate = word.toUpperCase();
-        console.log(`[SLOT] Testing single word candidate: ${candidate}`);
-        
-        // Validate against available tokens
-        const availableTokens = priceStore.prices || [];
-        const foundToken = availableTokens.find(token => 
-          token.symbol.toUpperCase() === candidate
-        );
-        if (foundToken) {
-          console.log(`[SLOT] Found token: ${foundToken.symbol}`);
-          return foundToken.symbol;
-        }
-      }
+    if (tokenResult.type === 'ambiguous' && tokenResult.candidates && tokenResult.candidates.length > 0) {
+      console.log(`[SLOT] Ambiguous token candidates found:`, tokenResult.candidates);
+      // Set disambiguation state to handle ambiguity
+      setTokenDisambiguation({
+        type: 'token_disambiguation',
+        originalInput: text,
+        candidates: tokenResult.candidates,
+        contextSlot: awaitingSlot?.context?.missingSlots[0] || 'toToken',
+        operationContext: awaitingSlot?.context || undefined
+      });
+      return null;
     }
     
     console.log(`[SLOT] No token found in: "${text}"`);
@@ -622,8 +596,8 @@ export const useAlfredChat = () => {
     const cleaned = text.toLowerCase().trim();
     console.log(`[SLOT] Detecting incomplete operation in: "${text}"`);
     
-    // SWAP: patterns like "swap de 100 usdt para" or "trocar 50 btc para"
-    const swapPattern = /(?:swap|trocar|converter)\s+(?:de\s+)?([0-9.,]+)\s+([a-z]{2,6})(?:\s+para)?(?:\s+([a-z]{2,6}))?$/i;
+    // SWAP: patterns like "swap de 100 usdt para" or "trocar 50 btc para" - broader token matching
+    const swapPattern = /(?:swap|trocar|converter)\s+(?:de\s+)?([0-9.,]+)\s+([a-z0-9]{2,8})(?:\s+para)?(?:\s+([a-z0-9]{2,8}))?$/i;
     const swapMatch = text.match(swapPattern);
     if (swapMatch) {
       const amount = normalizeNumber(swapMatch[1]);
@@ -686,7 +660,7 @@ export const useAlfredChat = () => {
     switch (missingSlot) {
       case 'toToken':
         if (attempts === 0) {
-          return `Para qual moeda deseja trocar?`;
+          return `Para qual moeda deseja trocar os ${context.slots.amount} ${context.slots.fromToken}?`;
         } else {
           return `Para qual criptomoeda você quer converter o ${context.slots.fromToken}? (ex: BTC, ETH, ADA)`;
         }
