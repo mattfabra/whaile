@@ -358,6 +358,7 @@ export const useAlfredChat = () => {
   const [operationContext, setOperationContext] = useState<OperationContext | null>(null);
   const [pendingBorrowingIntent, setPendingBorrowingIntent] = useState<any>(null);
   const [tokenDisambiguation, setTokenDisambiguation] = useState<TokenDisambiguation | null>(null);
+  const [awaitingSlot, setAwaitingSlot] = useState<{context: OperationContext, question: string, attempts: number} | null>(null);
   
   const { executeSwap, executeStaking, executeLending, executeBorrowing } = useTransactionExecutor();
   const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
@@ -478,7 +479,7 @@ export const useAlfredChat = () => {
     }
   };
 
-  // ENHANCED utility function to normalize PT-BR numbers
+  // Enhanced number normalization for Portuguese
   const normalizeNumber = (text: string): number => {
     if (!text) return 0;
     
@@ -490,7 +491,7 @@ export const useAlfredChat = () => {
     if (cleanText === '.' || cleanText === ',') return 0;
     
     // Handle Brazilian number format where comma is decimal separator
-    // Examples: \"1.500,50\" -> 1500.50, \"0,01\" -> 0.01, \"123\" -> 123
+    // Examples: "1.500,50" -> 1500.50, "0,01" -> 0.01, "123" -> 123
     
     // Count commas and periods to determine format
     const commaCount = (cleanText.match(/,/g) || []).length;
@@ -510,18 +511,18 @@ export const useAlfredChat = () => {
       // Only period - could be thousands or decimal
       const parts = cleanText.split('.');
       if (parts[1] && parts[1].length <= 2) {
-        // Likely decimal (e.g., \"123.45\")
+        // Likely decimal (e.g., "123.45")
         return parseFloat(cleanText) || 0;
       } else {
-        // Likely thousands separator (e.g., \"1.500\")
+        // Likely thousands separator (e.g., "1.500")
         return parseFloat(cleanText.replace('.', '')) || 0;
       }
     }
     
     if (commaCount === 1 && periodCount >= 1) {
-      // Mixed format like \"1.500,50\" or \"1.234.500,50\"
+      // Mixed format like "1.500,50" or "1.234.500,50"
       const lastCommaIndex = cleanText.lastIndexOf(',');
-      const beforeDecimal = cleanText.substring(0, lastCommaIndex).replace(/\\./g, '');
+      const beforeDecimal = cleanText.substring(0, lastCommaIndex).replace(/\./g, '');
       const afterDecimal = cleanText.substring(lastCommaIndex + 1);
       return parseFloat(`${beforeDecimal}.${afterDecimal}`) || 0;
     }
@@ -533,6 +534,170 @@ export const useAlfredChat = () => {
     
     // Fallback: try to parse as-is
     return parseFloat(cleanText.replace(',', '.')) || 0;
+  };
+
+  // Slot-filling helper functions
+  const parseTokenAnswer = (text: string): string | null => {
+    if (!text) return null;
+    
+    console.log(`[SLOT] Parsing token answer: "${text}"`);
+    
+    // Normalize input
+    const cleaned = text.toLowerCase().trim()
+      .replace(/[^\w\s]/g, ' ')
+      .replace(/\s+/g, ' ');
+    
+    // First try: Direct token resolution using existing helper
+    const directToken = extractTokenSymbolFromText(text);
+    if (directToken) {
+      console.log(`[SLOT] Direct token found: ${directToken}`);
+      return directToken;
+    }
+    
+    // Second try: Handle Portuguese patterns like "por btc", "para eth", etc.
+    const portugueseMatch = cleaned.match(/(?:por|para|de|em|com|usando)\s+([a-z]{2,6})/);
+    if (portugueseMatch) {
+      const candidate = portugueseMatch[1].toUpperCase();
+      console.log(`[SLOT] Portuguese pattern match: ${candidate}`);
+      
+      // Validate against available tokens
+      const availableTokens = priceStore.prices || [];
+      const foundToken = availableTokens.find(token => 
+        token.symbol.toUpperCase() === candidate
+      );
+      if (foundToken) {
+        return foundToken.symbol;
+      }
+    }
+    
+    // Third try: Single word that looks like a token (2-6 letters)
+    const words = cleaned.split(/\s+/);
+    for (const word of words) {
+      if (word.length >= 2 && word.length <= 6 && /^[a-z]+$/.test(word)) {
+        const candidate = word.toUpperCase();
+        console.log(`[SLOT] Testing single word candidate: ${candidate}`);
+        
+        // Validate against available tokens
+        const availableTokens = priceStore.prices || [];
+        const foundToken = availableTokens.find(token => 
+          token.symbol.toUpperCase() === candidate
+        );
+        if (foundToken) {
+          console.log(`[SLOT] Found token: ${foundToken.symbol}`);
+          return foundToken.symbol;
+        }
+      }
+    }
+    
+    console.log(`[SLOT] No token found in: "${text}"`);
+    return null;
+  };
+
+  const parsePeriodAnswer = (text: string): number | null => {
+    if (!text) return null;
+    
+    console.log(`[SLOT] Parsing period answer: "${text}"`);
+    
+    // Look for number + days pattern
+    const dayPattern = /(\d+)\s*(?:dia|dias|day|days)/i;
+    const match = text.match(dayPattern);
+    if (match) {
+      const days = parseInt(match[1]);
+      console.log(`[SLOT] Found period: ${days} days`);
+      return days;
+    }
+    
+    // Look for standalone number
+    const standalone = normalizeNumber(text);
+    if (standalone > 0 && standalone <= 3650) { // Reasonable range for days
+      console.log(`[SLOT] Standalone number period: ${standalone} days`);
+      return standalone;
+    }
+    
+    console.log(`[SLOT] No valid period found in: "${text}"`);
+    return null;
+  };
+
+  const detectIncompleteOperation = (text: string): OperationContext | null => {
+    const cleaned = text.toLowerCase().trim();
+    console.log(`[SLOT] Detecting incomplete operation in: "${text}"`);
+    
+    // SWAP: patterns like "swap de 100 usdt para" or "trocar 50 btc para"
+    const swapPattern = /(?:swap|trocar|converter)\s+(?:de\s+)?([0-9.,]+)\s+([a-z]{2,6})(?:\s+para)?(?:\s+([a-z]{2,6}))?$/i;
+    const swapMatch = text.match(swapPattern);
+    if (swapMatch) {
+      const amount = normalizeNumber(swapMatch[1]);
+      const fromToken = swapMatch[2].toUpperCase();
+      const toToken = swapMatch[3]?.toUpperCase();
+      
+      console.log(`[SLOT] Swap detected: ${amount} ${fromToken} -> ${toToken || 'MISSING'}`);
+      
+      if (amount > 0 && fromToken && !toToken) {
+        return {
+          action: 'swap',
+          slots: {
+            fromToken,
+            amount,
+            fromTokenName: fromToken
+          },
+          missingSlots: ['toToken'],
+          isComplete: false
+        };
+      }
+    }
+    
+    // STAKING: patterns like "staking de 100 eth" or "stake 50 btc"
+    const stakingPattern = /(?:staking|stake|alocar|aplicar)\s+(?:de\s+)?([0-9.,]+)\s+([a-z]{2,6})(?:\s+(?:por|durante)\s+(\d+)\s*(?:dia|dias))?$/i;
+    const stakingMatch = text.match(stakingPattern);
+    if (stakingMatch) {
+      const amount = normalizeNumber(stakingMatch[1]);
+      const token = stakingMatch[2].toUpperCase();
+      const periodStr = stakingMatch[3];
+      const period = periodStr ? parseInt(periodStr) : null;
+      
+      console.log(`[SLOT] Staking detected: ${amount} ${token} for ${period || 'MISSING'} days`);
+      
+      if (amount > 0 && token && !period) {
+        return {
+          action: 'staking',
+          slots: {
+            token,
+            amount,
+            tokenName: token
+          },
+          missingSlots: ['period'],
+          isComplete: false
+        };
+      }
+    }
+    
+    console.log(`[SLOT] No incomplete operation detected`);
+    return null;
+  };
+
+  const generateMissingSlotQuestion = (context: OperationContext, attempts: number = 0): string => {
+    const missingSlot = context.missingSlots[0]; // Always handle first missing slot
+    
+    console.log(`[SLOT] Generating question for slot: ${missingSlot}, attempt: ${attempts}`);
+    
+    switch (missingSlot) {
+      case 'toToken':
+        if (attempts === 0) {
+          return `Para qual moeda deseja trocar?`;
+        } else {
+          return `Para qual criptomoeda você quer converter o ${context.slots.fromToken}? (ex: BTC, ETH, ADA)`;
+        }
+      
+      case 'period':
+        if (attempts === 0) {
+          return `Por quantos dias deseja fazer o staking?`;
+        } else {
+          return `Quantos dias para o staking do ${context.slots.token}? (ex: 30, 90, 180)`;
+        }
+      
+      default:
+        return `Por favor, forneça mais informações sobre ${missingSlot}.`;
+    }
   };
 
   
@@ -552,6 +717,132 @@ export const useAlfredChat = () => {
 
     try {
       console.log("Processing user message:", text);
+      
+      // PRIORITY 1: Handle slot-filling if we're awaiting a slot response
+      if (awaitingSlot) {
+        console.log(`[SLOT] Processing slot response for ${awaitingSlot.context.missingSlots[0]}: "${text}"`);
+        
+        const missingSlot = awaitingSlot.context.missingSlots[0];
+        let slotValue: any = null;
+        let success = false;
+        
+        // Parse the user's answer based on the slot type
+        if (missingSlot === 'toToken') {
+          slotValue = parseTokenAnswer(text);
+          success = !!slotValue;
+        } else if (missingSlot === 'period') {
+          slotValue = parsePeriodAnswer(text);
+          success = !!slotValue;
+        }
+        
+        if (success) {
+          console.log(`[SLOT] Successfully parsed ${missingSlot}: ${slotValue}`);
+          
+          // Update context with the new slot value
+          const updatedSlots = {
+            ...awaitingSlot.context.slots,
+            [missingSlot]: slotValue
+          };
+          
+          // Remove the filled slot from missing slots
+          const remainingMissingSlots = awaitingSlot.context.missingSlots.filter(slot => slot !== missingSlot);
+          
+          // Clear awaiting slot state
+          setAwaitingSlot(null);
+          
+          if (remainingMissingSlots.length === 0) {
+            // Operation is complete! Show confirmation dialog
+            console.log(`[SLOT] Operation complete, showing confirmation`);
+            
+            const completeCommand = {
+              action: awaitingSlot.context.action,
+              ...updatedSlots
+            };
+            
+            const confirmation = createTransactionConfirmation(completeCommand);
+            setPendingConfirmation(confirmation);
+            
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: "Perfeito! Vou abrir o diálogo de confirmação com os detalhes completos.",
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+          } else {
+            // Still have missing slots, continue asking
+            console.log(`[SLOT] Still missing slots: ${remainingMissingSlots.join(', ')}`);
+            
+            const updatedContext = {
+              ...awaitingSlot.context,
+              slots: updatedSlots,
+              missingSlots: remainingMissingSlots
+            };
+            
+            const nextQuestion = generateMissingSlotQuestion(updatedContext, 0);
+            setAwaitingSlot({ context: updatedContext, question: nextQuestion, attempts: 0 });
+            
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: nextQuestion,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+          }
+          
+          setIsLoading(false);
+          return;
+        } else {
+          // Failed to parse the slot, try again with more helpful message
+          console.log(`[SLOT] Failed to parse ${missingSlot} from: "${text}"`);
+          
+          const attempts = awaitingSlot.attempts + 1;
+          const retryQuestion = generateMissingSlotQuestion(awaitingSlot.context, attempts);
+          
+          setAwaitingSlot({
+            ...awaitingSlot,
+            attempts: attempts,
+            question: retryQuestion
+          });
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: retryQuestion,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          
+          setIsLoading(false);
+          return;
+        }
+      }
+      
+      // PRIORITY 2: Check for incomplete operations BEFORE calling Alfred service
+      const incompleteOp = detectIncompleteOperation(text);
+      if (incompleteOp) {
+        console.log(`[SLOT] Detected incomplete operation:`, incompleteOp);
+        
+        // Ask for the missing slot
+        const question = generateMissingSlotQuestion(incompleteOp, 0);
+        setAwaitingSlot({
+          context: incompleteOp,
+          question: question,
+          attempts: 0
+        });
+        
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: question,
+          isUser: false,
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+        
+        setIsLoading(false);
+        return;
+      }
       
       // Handle token disambiguation responses first
       if (tokenDisambiguation) {
@@ -992,6 +1283,10 @@ export const useAlfredChat = () => {
     setTokenDisambiguation(null);
   }, []);
 
+  const clearAwaitingSlot = useCallback(() => {
+    setAwaitingSlot(null);
+  }, []);
+
   return {
     messages,
     isLoading,
@@ -1000,11 +1295,13 @@ export const useAlfredChat = () => {
     pendingBorrowingIntent,
     operationContext,
     tokenDisambiguation,
+    awaitingSlot,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
     clearOperationContext,
     clearTokenDisambiguation,
+    clearAwaitingSlot,
     setPendingBorrowingIntent,
   };
 };
