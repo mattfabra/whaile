@@ -460,8 +460,14 @@ export const useAlfredChat = () => {
         
       case 'swap':
         if (missingSlot === 'fromToken') return "Qual token você quer trocar?";
-        if (missingSlot === 'toToken') return "Por qual token você quer trocar?";
-        if (missingSlot === 'amount') return "Qual quantidade você quer trocar?";
+        if (missingSlot === 'toToken') {
+          const fromToken = context.slots.fromTokenName || context.slots.fromToken;
+          return fromToken ? `Por qual token você quer trocar o ${fromToken}?` : "Por qual token você quer trocar?";
+        }
+        if (missingSlot === 'amount') {
+          const fromToken = context.slots.fromTokenName || context.slots.fromToken;
+          return fromToken ? `Qual quantidade de ${fromToken} você quer trocar?` : "Qual quantidade você quer trocar?";
+        }
         break;
         
       case 'lending':
@@ -788,7 +794,36 @@ export const useAlfredChat = () => {
             shouldContinue = false;
           }
         } else if (nextMissingSlot.includes('token') || nextMissingSlot === 'collateral') {
-          const token = extractTokenSymbolFromText(text);
+          // First try direct token extraction
+          let token = extractTokenSymbolFromText(text);
+          
+          // If not found, try looking for it in available tokens by partial match
+          if (!token) {
+            const cleanText = text.toLowerCase().trim();
+            const availableTokens = priceStore.prices || [];
+            
+            // Try exact symbol match (case insensitive)
+            const exactMatch = availableTokens.find(t => 
+              t.symbol.toLowerCase() === cleanText || 
+              t.name.toLowerCase() === cleanText
+            );
+            
+            if (exactMatch) {
+              token = exactMatch.symbol;
+            } else {
+              // Try partial matches
+              const partialMatch = availableTokens.find(t => 
+                t.symbol.toLowerCase().includes(cleanText) || 
+                t.name.toLowerCase().includes(cleanText) ||
+                cleanText.includes(t.symbol.toLowerCase())
+              );
+              
+              if (partialMatch) {
+                token = partialMatch.symbol;
+              }
+            }
+          }
+          
           if (token) {
             updates[nextMissingSlot as keyof OperationState['slots']] = token;
             // Also set the display name version
@@ -861,6 +896,14 @@ export const useAlfredChat = () => {
           return;
         } else if (!tokenDisambiguation) {
           // If we couldn't parse the input and not in disambiguation
+          console.log("Failed to parse input for slot:", nextMissingSlot, "Input:", text);
+          
+          // For token slots, provide better context
+          let errorMessage = "Não consegui entender.";
+          if (nextMissingSlot.includes('token') || nextMissingSlot === 'collateral') {
+            errorMessage = `Não consegui identificar o token "${text}". Por favor, use o símbolo do token (ex: BTC, ETH, USDT).`;
+          }
+          
           const currentQuestion = generateMissingSlotQuestion(
             operationState.action,
             nextMissingSlot,
@@ -869,7 +912,7 @@ export const useAlfredChat = () => {
           
           const assistantMessage: Message = {
             id: (Date.now() + 1).toString(),
-            text: `Não consegui entender. ${currentQuestion}`,
+            text: `${errorMessage} ${currentQuestion}`,
             isUser: false,
             timestamp: new Date()
           };
@@ -1063,34 +1106,62 @@ export const useAlfredChat = () => {
         // Swap fallback parser
         else if (originalText.includes('swap') || originalText.includes('trocar') || originalText.includes('converter')) {
           const amount = normalizeNumber(text);
-          const tokens = text.split(/\s+/).map(extractTokenSymbolFromText).filter(Boolean);
           
-          if (amount > 0 && tokens.length >= 2) {
+          // Better token extraction for swaps - look for all token mentions
+          const availableTokens = priceStore.prices || [];
+          const foundTokens: string[] = [];
+          
+          // Split text into words and check each for tokens
+          const words = text.split(/\s+/);
+          for (const word of words) {
+            const cleanWord = word.toLowerCase().replace(/[^\w]/g, '');
+            const token = availableTokens.find(t => 
+              t.symbol.toLowerCase() === cleanWord || 
+              t.name.toLowerCase() === cleanWord
+            );
+            if (token && !foundTokens.includes(token.symbol)) {
+              foundTokens.push(token.symbol);
+            }
+          }
+          
+          // Also try the old extraction method as fallback
+          const oldTokens = text.split(/\s+/).map(extractTokenSymbolFromText).filter(Boolean);
+          oldTokens.forEach(token => {
+            if (token && !foundTokens.includes(token)) {
+              foundTokens.push(token);
+            }
+          });
+          
+          console.log("Swap parser found tokens:", foundTokens, "Amount:", amount);
+          
+          if (amount > 0 && foundTokens.length >= 2) {
             localCommand = {
               action: 'swap',
-              fromToken: tokens[0],
-              toToken: tokens[1],
+              fromToken: foundTokens[0],
+              toToken: foundTokens[1],
               amount: amount,
               details: {
-                fromTokenName: tokens[0],
-                toTokenName: tokens[1]
+                fromTokenName: foundTokens[0],
+                toTokenName: foundTokens[1]
               }
             };
           } else {
             // Initialize operation state for incomplete swap request
             const initialData: Partial<OperationState['slots']> = {};
             if (amount > 0) initialData.amount = amount;
-            if (tokens.length > 0) {
-              initialData.fromToken = tokens[0];
-              initialData.fromTokenName = tokens[0];
+            if (foundTokens.length > 0) {
+              initialData.fromToken = foundTokens[0];
+              initialData.fromTokenName = foundTokens[0];
             }
-            if (tokens.length > 1) {
-              initialData.toToken = tokens[1];
-              initialData.toTokenName = tokens[1];
+            if (foundTokens.length > 1) {
+              initialData.toToken = foundTokens[1];
+              initialData.toTokenName = foundTokens[1];
             }
             
             const newState = initializeOperationState('swap', text, initialData);
             setOperationState(newState);
+            
+            console.log("Initialized swap operation state:", newState);
             
             const nextQuestion = generateMissingSlotQuestion(newState.action, newState.missingSlots[0], newState);
             const assistantMessage: Message = {
