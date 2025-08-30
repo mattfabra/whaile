@@ -646,8 +646,8 @@ export const useAlfredChat = () => {
       }
     }
     
-    // STAKING: patterns like "staking de 100 eth" or "stake 50 btc"
-    const stakingPattern = /(?:staking|stake|alocar|aplicar)\s+(?:de\s+)?([0-9.,]+)\s+([a-z]{2,6})(?:\s+(?:por|durante)\s+(\d+)\s*(?:dia|dias))?$/i;
+    // STAKING: patterns like "staking de 100 eth", "staking de 100 eth por", "staking de 100 eth por 30 dias"
+    const stakingPattern = /(?:staking|stake|alocar|aplicar)\s+(?:de\s+)?([0-9.,]+)\s+([a-z]{2,6})(?:\s+(?:por|durante)(?:\s+(\d+)\s*(?:dia|dias)?)?)?/i;
     const stakingMatch = text.match(stakingPattern);
     if (stakingMatch) {
       const amount = normalizeNumber(stakingMatch[1]);
@@ -655,9 +655,12 @@ export const useAlfredChat = () => {
       const periodStr = stakingMatch[3];
       const period = periodStr ? parseInt(periodStr) : null;
       
-      console.log(`[SLOT] Staking detected: ${amount} ${token} for ${period || 'MISSING'} days`);
+      // Check if "por" or "durante" is present but no number follows
+      const hasPeriodKeyword = /(?:por|durante)(?:\s*$|\s+[^\d])/i.test(text);
       
-      if (amount > 0 && token && !period) {
+      console.log(`[SLOT] Staking detected: ${amount} ${token} for ${period || 'MISSING'} days, hasPeriodKeyword: ${hasPeriodKeyword}`);
+      
+      if (amount > 0 && token && (!period || hasPeriodKeyword)) {
         return {
           action: 'staking',
           slots: {
@@ -1071,14 +1074,15 @@ export const useAlfredChat = () => {
         // Try to parse from user's original text or response
         const originalText = text.toLowerCase();
         
-        // Staking fallback parser
+        // Staking fallback parser - only run if we have complete information
         if (originalText.includes('staking') || originalText.includes('stake') || originalText.includes('alocar') || originalText.includes('aplicar')) {
           const amount = normalizeNumber(text);
           const token = extractTokenSymbolFromText(text);
           const periodMatch = text.match(/(\d+)\s*(dia|day)/i);
-          const period = periodMatch ? parseInt(periodMatch[1]) : 30;
+          const period = periodMatch ? parseInt(periodMatch[1]) : null;
           
-          if (amount > 0 && token) {
+          // Only create command if we have ALL required information (amount, token, AND period)
+          if (amount > 0 && token && period && period > 0) {
             localCommand = {
               action: 'staking',
               token: token,
@@ -1089,6 +1093,7 @@ export const useAlfredChat = () => {
               }
             };
           }
+          // If missing period, let the slot-filling mechanism handle it
         }
         
         // Swap fallback parser
