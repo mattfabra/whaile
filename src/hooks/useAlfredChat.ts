@@ -204,12 +204,14 @@ const useTransactionExecutor = () => {
         return;
       }
 
-      // Get proper APY from staking config
+      // Get proper APY from staking config - use the apy, not period
       const stakingPool = stakingConfig.stakingPools.find(pool => pool.symbol === command.token);
       const apy = stakingPool ? parseFloat(stakingPool.apy.replace('%', '')) : 5.0;
 
-      // Execute staking
-      await stake(command.token, command.amount, command.period || 30);
+      console.log(`[STAKING] Using APY: ${apy}% for ${command.token}, period: ${command.period || 30} days`);
+
+      // Execute staking with proper APY
+      await stake(command.token, command.amount, apy);
       
       const successMessage = {
         id: Date.now().toString(),
@@ -620,19 +622,23 @@ export const useAlfredChat = () => {
       }
     }
     
-    // STAKING: patterns like "staking de 100 eth", "staking de 100 eth por", "staking de 100 eth por 30 dias"
-    const stakingPattern = /(?:staking|stake|alocar|aplicar)\s+(?:de\s+)?([0-9.,]+)\s+([a-z]{2,6})(?:\s+(?:por|durante)(?:\s+(\d+)\s*(?:dia|dias)?)?)?/i;
+    // STAKING: patterns like "staking de 100 eth", "staking de 100 eth por", "staking de 100 eth por 30 dias" - use robust token resolution
+    const stakingPattern = /(?:staking|stake|alocar|aplicar)\s+(?:de\s+)?([0-9.,]+)\s+([a-z0-9]{2,12})(?:\s+(?:por|durante)(?:\s+(\d+)\s*(?:dia|dias)?)?)?/i;
     const stakingMatch = text.match(stakingPattern);
     if (stakingMatch) {
       const amount = normalizeNumber(stakingMatch[1]);
-      const token = stakingMatch[2].toUpperCase();
+      const rawToken = stakingMatch[2];
       const periodStr = stakingMatch[3];
       const period = periodStr ? parseInt(periodStr) : null;
+      
+      // Use robust token resolution for proper token normalization
+      const tokenResult = resolveTokenFromText(rawToken);
+      const token = tokenResult.type === 'exact' ? tokenResult.symbol : rawToken.toUpperCase();
       
       // Check if "por" or "durante" is present but no number follows
       const hasPeriodKeyword = /(?:por|durante)(?:\s*$|\s+[^\d])/i.test(text);
       
-      console.log(`[SLOT] Staking detected: ${amount} ${token} for ${period || 'MISSING'} days, hasPeriodKeyword: ${hasPeriodKeyword}`);
+      console.log(`[SLOT] Staking detected: ${amount} ${rawToken} -> ${token} for ${period || 'MISSING'} days, hasPeriodKeyword: ${hasPeriodKeyword}`);
       
       if (amount > 0 && token && (!period || hasPeriodKeyword)) {
         return {
@@ -695,8 +701,16 @@ export const useAlfredChat = () => {
     try {
       console.log("Processing user message:", text);
       
-      // PRIORITY 1: Handle slot-filling if we're awaiting a slot response
-      if (awaitingSlot) {
+      // SAFEGUARD: Check if user is starting a new operation while we're awaiting a slot
+      const hasNewAction = /\b(swap|trocar|staking|emprestar|emprestimo|tomar emprestado|seguro|converter)\b/i.test(text);
+      if (awaitingSlot && hasNewAction) {
+        console.log(`[SLOT] Detected new action "${text}" while awaiting slot - clearing awaiting slot state`);
+        setAwaitingSlot(null);
+        // Continue processing the new action normally below
+      }
+      
+      // PRIORITY 1: Handle slot-filling if we're awaiting a slot response (and no new action detected)
+      if (awaitingSlot && !hasNewAction) {
         console.log(`[SLOT] Processing slot response for ${awaitingSlot.context.missingSlots[0]}: "${text}"`);
         
         const missingSlot = awaitingSlot.context.missingSlots[0];
@@ -909,8 +923,7 @@ export const useAlfredChat = () => {
         setTokenDisambiguation(null);
       }
       
-      // Clear stale operation context if user starts a new explicit action
-      const hasNewAction = /\b(swap|trocar|staking|emprestar|emprestimo|tomar emprestado|seguro)\b/i.test(text);
+      // Clear stale operation context if user starts a new explicit action (reuse the hasNewAction check from above)
       if (hasNewAction && operationContext) {
         console.log("Clearing stale operation context for new action");
         setOperationContext(null);
@@ -1048,12 +1061,18 @@ export const useAlfredChat = () => {
         // Try to parse from user's original text or response
         const originalText = text.toLowerCase();
         
-        // Staking fallback parser - only run if we have complete information
+        // Staking fallback parser - use robust token resolution
         if (originalText.includes('staking') || originalText.includes('stake') || originalText.includes('alocar') || originalText.includes('aplicar')) {
           const amount = normalizeNumber(text);
-          const token = extractTokenSymbolFromText(text);
+          
+          // Use robust token resolution instead of simple extraction
+          const tokenResult = resolveTokenFromText(text);
+          const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+          
           const periodMatch = text.match(/(\d+)\s*(dia|day)/i);
           const period = periodMatch ? parseInt(periodMatch[1]) : null;
+          
+          console.log(`[FALLBACK] Staking parser: amount=${amount}, token=${token}, period=${period}`);
           
           // Only create command if we have ALL required information (amount, token, AND period)
           if (amount > 0 && token && period && period > 0) {
@@ -1070,29 +1089,45 @@ export const useAlfredChat = () => {
           // If missing period, let the slot-filling mechanism handle it
         }
         
-        // Swap fallback parser
+        // Swap fallback parser - use robust token resolution
         else if (originalText.includes('swap') || originalText.includes('trocar') || originalText.includes('converter')) {
           const amount = normalizeNumber(text);
-          const tokens = text.split(/\s+/).map(extractTokenSymbolFromText).filter(Boolean);
           
-          if (amount > 0 && tokens.length >= 2) {
+          // Extract tokens using robust resolution
+          const words = text.split(/\s+/);
+          const resolvedTokens = [];
+          for (const word of words) {
+            const tokenResult = resolveTokenFromText(word);
+            if (tokenResult.type === 'exact' && tokenResult.symbol) {
+              resolvedTokens.push(tokenResult.symbol);
+            }
+          }
+          
+          console.log(`[FALLBACK] Swap parser: amount=${amount}, tokens=${resolvedTokens}`);
+          
+          if (amount > 0 && resolvedTokens.length >= 2) {
             localCommand = {
               action: 'swap',
-              fromToken: tokens[0],
-              toToken: tokens[1],
+              fromToken: resolvedTokens[0],
+              toToken: resolvedTokens[1],
               amount: amount,
               details: {
-                fromTokenName: tokens[0],
-                toTokenName: tokens[1]
+                fromTokenName: resolvedTokens[0],
+                toTokenName: resolvedTokens[1]
               }
             };
           }
         }
         
-        // Lending fallback parser
+        // Lending fallback parser - use robust token resolution
         else if (originalText.includes('emprestar') || originalText.includes('lending') || originalText.includes('lend')) {
           const amount = normalizeNumber(text);
-          const token = extractTokenSymbolFromText(text);
+          
+          // Use robust token resolution
+          const tokenResult = resolveTokenFromText(text);
+          const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+          
+          console.log(`[FALLBACK] Lending parser: amount=${amount}, token=${token}`);
           
           if (amount > 0 && token) {
             localCommand = {
@@ -1115,10 +1150,12 @@ export const useAlfredChat = () => {
           let borrowToken = null;
           let collateralToken = null;
           
-          // Look for pattern like "tomar emprestado 1 eth com/usando usdt"
+          // Look for pattern like "tomar emprestado 1 eth com/usando usdt" - use robust token resolution
           for (let i = 0; i < words.length; i++) {
             const word = words[i];
-            const token = extractTokenSymbolFromText(word);
+            const tokenResult = resolveTokenFromText(word);
+            const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+            
             if (token) {
               if (!borrowToken) {
                 borrowToken = token;
@@ -1127,6 +1164,8 @@ export const useAlfredChat = () => {
               }
             }
           }
+          
+          console.log(`[FALLBACK] Borrowing parser: amount=${amount}, borrowToken=${borrowToken}, collateralToken=${collateralToken}`);
           
           if (amount > 0 && borrowToken && collateralToken) {
             localCommand = {
