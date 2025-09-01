@@ -47,140 +47,217 @@ const extractTokenSymbolFromText = (text: string): string | null => {
   const availableTokens = priceStore.prices || [];
   const tokenMap = new Map<string, string>();
   
-  // Add symbols
   availableTokens.forEach(token => {
-    tokenMap.set(token.symbol.toLowerCase(), token.symbol);
+    const symbol = token.symbol.toLowerCase();
+    const name = token.name ? token.name.toLowerCase() : '';
+    tokenMap.set(symbol, token.symbol);
+    if (name) {
+      tokenMap.set(name, token.symbol);
+    }
   });
   
-  // Add full names
-  availableTokens.forEach(token => {
-    tokenMap.set(token.name.toLowerCase(), token.symbol);
-  });
-  
-  // Look for direct matches first
+  // Look for matches
   for (const word of words) {
     if (tokenMap.has(word)) {
       return tokenMap.get(word) || null;
     }
   }
   
-  // Look for multi-word matches
-  for (let i = 0; i < words.length - 1; i++) {
-    const pair = `${words[i]} ${words[i + 1]}`;
-    if (tokenMap.has(pair)) {
-      return tokenMap.get(pair) || null;
+  return null;
+};
+
+const normalizeNumber = (text: string): number => {
+  const match = text.match(/[\d,\.]+/);
+  if (!match) return 0;
+  
+  const numStr = match[0].replace(/,/g, '.');
+  const num = parseFloat(numStr);
+  return isNaN(num) ? 0 : num;
+};
+
+interface Message {
+  id: string;
+  text: string;
+  isUser: boolean;
+  timestamp: Date;
+}
+
+interface TransactionConfirmation {
+  action: string;
+  details: {
+    amount: number;
+    fromToken?: string;
+    toToken?: string;
+    token?: string;
+    collateral?: string;
+    period?: number;
+    apr?: number;
+    type: string;
+    description: string;
+  };
+  onConfirm: () => Promise<void>;
+  onCancel?: () => void;
+}
+
+interface OperationContext {
+  action: string;
+  slots: { [key: string]: any };
+  missingSlots: string[];
+  isComplete: boolean;
+}
+
+interface TokenDisambiguation {
+  token: string;
+  candidates: { symbol: string; name: string; }[];
+  operationContext: OperationContext | null;
+  contextSlot: string;
+}
+
+// Helper function to detect incomplete operations
+const detectIncompleteOperation = (text: string): OperationContext | null => {
+  const lowerText = text.toLowerCase();
+  
+  // Staking detection with period extraction
+  if (lowerText.includes('staking') || lowerText.includes('stake')) {
+    const amount = normalizeNumber(text);
+    const tokenResult = resolveTokenFromText(text);
+    const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+    
+    // Look for period information
+    const periodMatch = text.match(/(\d+)\s*(?:dia|day|d)/i);
+    const period = periodMatch ? parseInt(periodMatch[1]) : null;
+    
+    console.log(`[STAKING_DETECTION] Found: amount=${amount}, token=${token}, period=${period}`);
+    
+    if (amount > 0 && token) {
+      const slots: any = { amount, token, tokenName: token };
+      const missingSlots: string[] = [];
+      
+      if (!period || period <= 0) {
+        missingSlots.push('period');
+      } else {
+        slots.period = period;
+      }
+      
+      if (missingSlots.length > 0) {
+        return {
+          action: 'staking',
+          slots,
+          missingSlots,
+          isComplete: false
+        };
+      }
+    }
+  }
+  
+  // Swap detection
+  if (lowerText.includes('swap') || lowerText.includes('trocar')) {
+    const amount = normalizeNumber(text);
+    const words = text.split(/\s+/);
+    const resolvedTokens = [];
+    
+    for (const word of words) {
+      const tokenResult = resolveTokenFromText(word);
+      if (tokenResult.type === 'exact' && tokenResult.symbol) {
+        resolvedTokens.push(tokenResult.symbol);
+      }
+    }
+    
+    console.log(`[SWAP_DETECTION] Found: amount=${amount}, tokens=${resolvedTokens}`);
+    
+    if (amount > 0 && resolvedTokens.length >= 1) {
+      const slots: any = { amount, fromToken: resolvedTokens[0] };
+      const missingSlots: string[] = [];
+      
+      if (resolvedTokens.length < 2) {
+        missingSlots.push('toToken');
+      } else {
+        slots.toToken = resolvedTokens[1];
+      }
+      
+      if (missingSlots.length > 0) {
+        return {
+          action: 'swap',
+          slots,
+          missingSlots,
+          isComplete: false
+        };
+      }
     }
   }
   
   return null;
 };
 
-export interface Message {
-  id: string;
-  text: string;
-  isUser: boolean;
-  timestamp: Date;
-  command?: any;
-}
+// Generate questions for missing slots
+const generateMissingSlotQuestion = (context: OperationContext, attempts: number): string => {
+  const missingSlot = context.missingSlots[0];
+  
+  if (attempts > 0) {
+    // Show more helpful message on retry
+    switch (missingSlot) {
+      case 'toToken':
+        return `Não consegui identificar o token de destino. Por favor, responda apenas com o símbolo (ex: BTC, ETH, USDT, AVAX)`;
+      case 'period':
+        return `Preciso saber o período. Por favor, responda apenas com o número de dias (ex: 30, 60, 90)`;
+      default:
+        return `Por favor, forneça a informação solicitada de forma mais clara.`;
+    }
+  }
+  
+  switch (missingSlot) {
+    case 'toToken':
+      return `Para qual moeda você quer fazer o swap? (ex: AVAX, BTC, ETH)`;
+    case 'period':
+      return `Por quantos dias deseja fazer o staking?`;
+    default:
+      return `Por favor, forneça mais detalhes sobre a operação.`;
+  }
+};
 
-export interface TransactionConfirmation {
-  action: string;
-  details: Record<string, any>;
-  onConfirm: () => void;
-  onCancel: () => void;
-}
+// Parse user answers for specific slot types
+const parseTokenAnswer = (text: string): string | null => {
+  // Try to extract a token symbol from the user's response
+  const tokenResult = resolveTokenFromText(text);
+  return tokenResult.type === 'exact' ? tokenResult.symbol : null;
+};
 
-export interface OperationContext {
-  action: string;
-  slots: any;
-  missingSlots: string[];
-  isComplete: boolean;
-}
+const parsePeriodAnswer = (text: string): number | null => {
+  // Extract number from text
+  const match = text.match(/(\d+)/);
+  if (match) {
+    const period = parseInt(match[1]);
+    return period > 0 ? period : null;
+  }
+  return null;
+};
 
-export interface TokenDisambiguation {
-  type: 'token_disambiguation';
-  originalInput: string;
-  candidates: Array<{ symbol: string; similarity: number }>;
-  contextSlot: string;
-  operationContext?: OperationContext;
-}
-
-// Create execution functions with actual integrations
+// Transaction executor
 const useTransactionExecutor = () => {
-  const { executeTrade } = useTradeActions();
   const { stake } = useStaking();
   const { createLendingPosition } = useLending();
   const { createBorrowingPosition } = useBorrowing();
-  const { assets, lendingPositions, borrowingPositions, stakingPositions } = useWallet();
-
+  const { assets } = useWallet();
+  
   const executeSwap = async (command: any, addMessage: (message: any) => void) => {
-    try {
-      console.log("Executing swap:", command);
-      
-      // Validar saldo antes do swap
-      const fromToken = command.fromToken || command.fromTokenName;
-      const userAsset = assets.find(asset => asset.symbol === fromToken);
-      
-      if (!userAsset) {
-        const errorMessage = {
-          id: Date.now().toString(),
-          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${fromToken} em sua carteira.`,
-          isUser: false,
-          timestamp: new Date()
-        };
-        addMessage(errorMessage);
-        return;
-      }
-
-      const validation = validateFinancialBalance(userAsset.amount, command.amount, 'swap');
-      if (!validation.isValid) {
-        const errorMessage = {
-          id: Date.now().toString(),
-          text: `❌ Saldo insuficiente para realizar esta operação. Disponível: ${validation.details.available} ${fromToken}, Necessário: ${validation.details.required} ${fromToken}`,
-          isUser: false,
-          timestamp: new Date()
-        };
-        addMessage(errorMessage);
-        return;
-      }
-
-      // Execute simple swap simulation
-      console.log("Simulating swap execution", {
-        fromToken: command.fromToken,
-        toToken: command.toToken,
-        amount: command.amount
-      });
-      
-      const successMessage = {
-        id: Date.now().toString(),
-        text: `✅ Swap executado com sucesso!\n\n📊 **Detalhes da operação:**\n• Valor: ${command.amount} ${command.fromToken || command.fromTokenName}\n• Convertido para: ${command.toToken || command.toTokenName}\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Confirmado`,
-        isUser: false,
-        timestamp: new Date()
-      };
-      addMessage(successMessage);
-    } catch (error) {
-      console.error("Swap execution error:", error);
-      const errorMessage = {
-        id: Date.now().toString(),
-        text: `❌ Erro inesperado durante o swap. Tente novamente.`,
-        isUser: false,
-        timestamp: new Date()
-      };
-      addMessage(errorMessage);
-    }
+    // This is handled by the normal transaction confirmation flow
+    console.log("Swap execution handled by confirmation dialog");
   };
 
   const executeStaking = async (command: any, addMessage: (message: any) => void) => {
     try {
       console.log("Executing staking:", command);
       
-      // Validar saldo antes do staking - use better precision for balance validation
+      // Validate user balance first
       const userAsset = assets.find(asset => asset.symbol === command.token);
       
       if (!userAsset) {
+        const tokenResult = resolveTokenFromText(command.token);
+        const resolvedSymbol = tokenResult.type === 'exact' ? tokenResult.symbol : command.token;
+        
         const errorMessage = {
           id: Date.now().toString(),
-          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${command.token} em sua carteira.`,
+          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${resolvedSymbol} em sua carteira.`,
           isUser: false,
           timestamp: new Date()
         };
@@ -188,15 +265,11 @@ const useTransactionExecutor = () => {
         return;
       }
 
-      // Use more lenient validation for staking to avoid rounding errors
-      const tolerance = 0.000001; // Small tolerance for floating point precision
-      const requiredAmount = command.amount;
-      const availableAmount = userAsset.amount;
-      
-      if (availableAmount < (requiredAmount - tolerance)) {
+      const validation = validateFinancialBalance(userAsset.amount, command.amount, 'staking');
+      if (!validation.isValid) {
         const errorMessage = {
           id: Date.now().toString(),
-          text: `❌ Saldo insuficiente para realizar esta operação. Disponível: ${availableAmount.toFixed(6)} ${command.token}, Necessário: ${requiredAmount.toFixed(6)} ${command.token}`,
+          text: `❌ Saldo insuficiente para realizar esta operação. Disponível: ${validation.details.available} ${command.token}, Necessário: ${validation.details.required} ${command.token}`,
           isUser: false,
           timestamp: new Date()
         };
@@ -204,7 +277,7 @@ const useTransactionExecutor = () => {
         return;
       }
 
-      // Get proper APY from staking config - use the apy, not period
+      // Get proper APY from staking config
       const stakingPool = stakingConfig.stakingPools.find(pool => pool.symbol === command.token);
       const apy = stakingPool ? parseFloat(stakingPool.apy.replace('%', '')) : 5.0;
 
@@ -288,48 +361,10 @@ const useTransactionExecutor = () => {
     try {
       console.log("Executing borrowing:", command);
       
-      // Validar colateral antes do empréstimo
-      const collateralAsset = command.collateral || 'ETH';
-      const userCollateral = assets.find(asset => asset.symbol === collateralAsset);
+      // This should now use the BorrowingConfirmationDialog instead
+      // The actual execution happens in the dialog
+      console.log("Borrowing should be handled by BorrowingConfirmationDialog");
       
-      if (!userCollateral) {
-        const errorMessage = {
-          id: Date.now().toString(),
-          text: `❌ Saldo insuficiente para realizar esta operação. Você não possui ${collateralAsset} para usar como garantia.`,
-          isUser: false,
-          timestamp: new Date()
-        };
-        addMessage(errorMessage);
-        return;
-      }
-
-      const validation = validateFinancialBalance(userCollateral.amount, command.amount * 1.5, 'borrowing');
-      if (!validation.isValid) {
-        const errorMessage = {
-          id: Date.now().toString(),
-          text: `❌ Garantia insuficiente para realizar esta operação. Disponível: ${validation.details.available} ${collateralAsset}, Necessário: ${validation.details.required} ${collateralAsset}`,
-          isUser: false,
-          timestamp: new Date()
-        };
-        addMessage(errorMessage);
-        return;
-      }
-
-      await createBorrowingPosition(
-        command.token, 
-        command.amount, 
-        command.apr || 10,
-        collateralAsset,
-        command.amount * 1.5
-      );
-      
-      const successMessage = {
-        id: Date.now().toString(),
-        text: `✅ Empréstimo realizado com sucesso!\n\n📊 **Detalhes da operação:**\n• Token emprestado: ${command.token}\n• Quantidade: ${command.amount}\n• Garantia: ${command.collateral || 'ETH'}\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Ativo`,
-        isUser: false,
-        timestamp: new Date()
-      };
-      addMessage(successMessage);
     } catch (error) {
       console.error("Borrowing execution error:", error);
       const errorMessage = {
@@ -398,32 +433,14 @@ export const useAlfredChat = () => {
             fromCrypto: command.fromToken,
             toCrypto: command.toToken,
             fromAmount: command.amount,
-            toAmount: 0, // Will be calculated
-            price: 0, // Will be calculated
-            fee: 0,
-            availableBalance: 0, // Will be calculated
-            fromCryptoName: command.details?.fromTokenName,
-            toCryptoName: command.details?.toTokenName
+            toAmount: 0, // Will be calculated by the trade system
+            fee: 0.01, // Default fee
+            price: 1, // Will be calculated
+            availableBalance: 0 // Will be calculated
           };
           
-          const result = await executeTrade(tradeDetails);
-          if (result.success) {
-            const successMessage: Message = {
-              id: Date.now().toString(),
-              text: `✅ Swap executado com sucesso!\n\n📊 **Detalhes da operação:**\n• Valor: ${command.amount} ${command.fromToken}\n• Convertido para: ${command.toToken}\n• Horário: ${new Date().toLocaleString('pt-BR')}\n• Status: Confirmado`,
-              isUser: false,
-              timestamp: new Date()
-            };
-            addMessage(successMessage);
-          } else {
-            const errorMessage: Message = {
-              id: Date.now().toString(),
-              text: `❌ Erro no swap: ${result.message}`,
-              isUser: false,
-              timestamp: new Date()
-            };
-            addMessage(errorMessage);
-          }
+          console.log("Executing trade with details:", tradeDetails);
+          await executeTrade(tradeDetails);
         } else if (command.action === 'staking') {
           await executeStaking(command, addMessage);
         } else if (command.action === 'lending') {
@@ -433,258 +450,11 @@ export const useAlfredChat = () => {
         }
       },
       onCancel: () => {
-        console.log("Transaction cancelled");
-        
-        // Clear confirmation state
         setPendingConfirmation(null);
-        
-        const cancelMessage: Message = {
-          id: Date.now().toString(),
-          text: 'Operação cancelada pelo usuário.',
-          isUser: false,
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, cancelMessage]);
       }
     };
   };
 
-  // Enhanced token resolution with disambiguation
-  const resolveTokenInContext = (text: string, contextSlot: string, currentContext?: OperationContext): { 
-    resolved: boolean; 
-    symbol?: string; 
-    needsDisambiguation?: boolean;
-    needsClarification?: boolean;
-  } => {
-    if (!text) return { resolved: false };
-    
-    const result = resolveTokenFromText(text);
-    
-    switch (result.type) {
-      case 'exact':
-        return { resolved: true, symbol: result.symbol };
-      
-      case 'ambiguous':
-        // Set up disambiguation state
-        setTokenDisambiguation({
-          type: 'token_disambiguation',
-          originalInput: result.originalInput!,
-          candidates: result.candidates!,
-          contextSlot,
-          operationContext: currentContext
-        });
-        return { resolved: false, needsDisambiguation: true };
-      
-      case 'unknown':
-      default:
-        return { resolved: false, needsClarification: true };
-    }
-  };
-
-  // Enhanced number normalization for Portuguese
-  const normalizeNumber = (text: string): number => {
-    if (!text) return 0;
-    
-    // Clean the text first - remove spaces and non-numeric chars except periods and commas
-    let cleanText = text.trim().replace(/[^\d.,]/g, '');
-    
-    // Handle edge cases
-    if (!cleanText) return 0;
-    if (cleanText === '.' || cleanText === ',') return 0;
-    
-    // Handle Brazilian number format where comma is decimal separator
-    // Examples: "1.500,50" -> 1500.50, "0,01" -> 0.01, "123" -> 123
-    
-    // Count commas and periods to determine format
-    const commaCount = (cleanText.match(/,/g) || []).length;
-    const periodCount = (cleanText.match(/\./g) || []).length;
-    
-    if (commaCount === 0 && periodCount === 0) {
-      // No separators, just a plain integer
-      return parseFloat(cleanText) || 0;
-    }
-    
-    if (commaCount === 1 && periodCount === 0) {
-      // Only comma - it's the decimal separator
-      return parseFloat(cleanText.replace(',', '.')) || 0;
-    }
-    
-    if (commaCount === 0 && periodCount === 1) {
-      // Only period - could be thousands or decimal
-      const parts = cleanText.split('.');
-      if (parts[1] && parts[1].length <= 2) {
-        // Likely decimal (e.g., "123.45")
-        return parseFloat(cleanText) || 0;
-      } else {
-        // Likely thousands separator (e.g., "1.500")
-        return parseFloat(cleanText.replace('.', '')) || 0;
-      }
-    }
-    
-    if (commaCount === 1 && periodCount >= 1) {
-      // Mixed format like "1.500,50" or "1.234.500,50"
-      const lastCommaIndex = cleanText.lastIndexOf(',');
-      const beforeDecimal = cleanText.substring(0, lastCommaIndex).replace(/\./g, '');
-      const afterDecimal = cleanText.substring(lastCommaIndex + 1);
-      return parseFloat(`${beforeDecimal}.${afterDecimal}`) || 0;
-    }
-    
-    if (commaCount >= 2) {
-      // Multiple commas - remove all commas and treat as integer
-      return parseFloat(cleanText.replace(/,/g, '')) || 0;
-    }
-    
-    // Fallback: try to parse as-is
-    return parseFloat(cleanText.replace(',', '.')) || 0;
-  };
-
-  // Slot-filling helper functions
-  const parseTokenAnswer = (text: string): string | null => {
-    if (!text) return null;
-    
-    console.log(`[SLOT] Parsing token answer: "${text}"`);
-    
-    // Use robust token resolution with fuzzy matching
-    const tokenResult = resolveTokenFromText(text);
-    
-    if (tokenResult.type === 'exact' && tokenResult.symbol) {
-      console.log(`[SLOT] Token resolved: ${tokenResult.symbol}`);
-      return tokenResult.symbol;
-    }
-    
-    if (tokenResult.type === 'ambiguous' && tokenResult.candidates && tokenResult.candidates.length > 0) {
-      console.log(`[SLOT] Ambiguous token candidates found:`, tokenResult.candidates);
-      // Set disambiguation state to handle ambiguity
-      setTokenDisambiguation({
-        type: 'token_disambiguation',
-        originalInput: text,
-        candidates: tokenResult.candidates,
-        contextSlot: awaitingSlot?.context?.missingSlots[0] || 'toToken',
-        operationContext: awaitingSlot?.context || undefined
-      });
-      return null;
-    }
-    
-    console.log(`[SLOT] No token found in: "${text}"`);
-    return null;
-  };
-
-  const parsePeriodAnswer = (text: string): number | null => {
-    if (!text) return null;
-    
-    console.log(`[SLOT] Parsing period answer: "${text}"`);
-    
-    // Look for number + days pattern
-    const dayPattern = /(\d+)\s*(?:dia|dias|day|days)/i;
-    const match = text.match(dayPattern);
-    if (match) {
-      const days = parseInt(match[1]);
-      console.log(`[SLOT] Found period: ${days} days`);
-      return days;
-    }
-    
-    // Look for standalone number
-    const standalone = normalizeNumber(text);
-    if (standalone > 0 && standalone <= 3650) { // Reasonable range for days
-      console.log(`[SLOT] Standalone number period: ${standalone} days`);
-      return standalone;
-    }
-    
-    console.log(`[SLOT] No valid period found in: "${text}"`);
-    return null;
-  };
-
-  const detectIncompleteOperation = (text: string): OperationContext | null => {
-    const cleaned = text.toLowerCase().trim();
-    console.log(`[SLOT] Detecting incomplete operation in: "${text}"`);
-    
-    // SWAP: patterns like "swap de 100 usdt para" or "trocar 50 btc para" - broader token matching
-    const swapPattern = /(?:swap|trocar|converter)\s+(?:de\s+)?([0-9.,]+)\s+([a-z0-9]{2,8})(?:\s+para)?(?:\s+([a-z0-9]{2,8}))?$/i;
-    const swapMatch = text.match(swapPattern);
-    if (swapMatch) {
-      const amount = normalizeNumber(swapMatch[1]);
-      const fromToken = swapMatch[2].toUpperCase();
-      const toToken = swapMatch[3]?.toUpperCase();
-      
-      console.log(`[SLOT] Swap detected: ${amount} ${fromToken} -> ${toToken || 'MISSING'}`);
-      
-      if (amount > 0 && fromToken && !toToken) {
-        return {
-          action: 'swap',
-          slots: {
-            fromToken,
-            amount,
-            fromTokenName: fromToken
-          },
-          missingSlots: ['toToken'],
-          isComplete: false
-        };
-      }
-    }
-    
-    // STAKING: patterns like "staking de 100 eth", "staking de 100 eth por", "staking de 100 eth por 30 dias" - use robust token resolution
-    const stakingPattern = /(?:staking|stake|alocar|aplicar)\s+(?:de\s+)?([0-9.,]+)\s+([a-z0-9]{2,12})(?:\s+(?:por|durante)(?:\s+(\d+)\s*(?:dia|dias)?)?)?/i;
-    const stakingMatch = text.match(stakingPattern);
-    if (stakingMatch) {
-      const amount = normalizeNumber(stakingMatch[1]);
-      const rawToken = stakingMatch[2];
-      const periodStr = stakingMatch[3];
-      const period = periodStr ? parseInt(periodStr) : null;
-      
-      // Use robust token resolution for proper token normalization
-      const tokenResult = resolveTokenFromText(rawToken);
-      const token = tokenResult.type === 'exact' ? tokenResult.symbol : rawToken.toUpperCase();
-      
-      // Check if "por" or "durante" is present but no number follows
-      const hasPeriodKeyword = /(?:por|durante)(?:\s*$|\s+[^\d])/i.test(text);
-      
-      console.log(`[SLOT] Staking detected: ${amount} ${rawToken} -> ${token} for ${period || 'MISSING'} days, hasPeriodKeyword: ${hasPeriodKeyword}`);
-      
-      if (amount > 0 && token && (!period || hasPeriodKeyword)) {
-        return {
-          action: 'staking',
-          slots: {
-            token,
-            amount,
-            tokenName: token
-          },
-          missingSlots: ['period'],
-          isComplete: false
-        };
-      }
-    }
-    
-    console.log(`[SLOT] No incomplete operation detected`);
-    return null;
-  };
-
-  const generateMissingSlotQuestion = (context: OperationContext, attempts: number = 0): string => {
-    const missingSlot = context.missingSlots[0]; // Always handle first missing slot
-    
-    console.log(`[SLOT] Generating question for slot: ${missingSlot}, attempt: ${attempts}`);
-    
-    switch (missingSlot) {
-      case 'toToken':
-        if (attempts === 0) {
-          return `Para qual moeda deseja trocar os ${context.slots.amount} ${context.slots.fromToken}?`;
-        } else {
-          return `Para qual criptomoeda você quer converter o ${context.slots.fromToken}? (ex: BTC, ETH, ADA)`;
-        }
-      
-      case 'period':
-        if (attempts === 0) {
-          return `Por quantos dias deseja fazer o staking?`;
-        } else {
-          return `Quantos dias para o staking do ${context.slots.token}? (ex: 30, 90, 180)`;
-        }
-      
-      default:
-        return `Por favor, forneça mais informações sobre ${missingSlot}.`;
-    }
-  };
-
-  
-  
   const sendMessage = useCallback(async (text: string) => {
     if (!text.trim()) return;
 
@@ -694,7 +464,6 @@ export const useAlfredChat = () => {
       isUser: true,
       timestamp: new Date(),
     };
-
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
 
@@ -834,171 +603,20 @@ export const useAlfredChat = () => {
         setIsLoading(false);
         return;
       }
-      
-      // Handle token disambiguation responses first
-      if (tokenDisambiguation) {
-        const lowerText = text.toLowerCase().trim();
-        
-        if (lowerText === 'sim' || lowerText === 'yes') {
-          // User confirmed the first candidate
-          const selectedToken = tokenDisambiguation.candidates[0].symbol;
-          const context = tokenDisambiguation.operationContext;
-          
-          if (context) {
-            // Update the context with the selected token
-            const updatedSlots = {
-              ...context.slots,
-              [tokenDisambiguation.contextSlot]: selectedToken
-            };
-            
-            // Check if this completes the operation
-            const remainingMissingSlots = context.missingSlots.filter(slot => slot !== tokenDisambiguation.contextSlot);
-            
-            if (remainingMissingSlots.length === 0) {
-              // Operation complete, create confirmation
-              if (context.action === 'borrowing') {
-                const borrowingIntent = {
-                  action: 'borrowing',
-                  token: updatedSlots.token,
-                  amount: updatedSlots.amount,
-                  collateral: updatedSlots.collateral,
-                  details: {
-                    tokenName: selectedToken,
-                    collateralName: updatedSlots.collateralName
-                  }
-                };
-                setPendingBorrowingIntent(borrowingIntent);
-              } else {
-                const command = {
-                  action: context.action,
-                  ...updatedSlots
-                };
-                const confirmation = createTransactionConfirmation(command);
-                setPendingConfirmation(confirmation);
-              }
-              
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: "Perfeito! Vou abrir o diálogo de confirmação com os detalhes.",
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
-            } else {
-              // Still missing slots, continue operation
-              setOperationContext({
-                ...context,
-                slots: updatedSlots,
-                missingSlots: remainingMissingSlots
-              });
-              
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: `Entendi, ${selectedToken}. ${remainingMissingSlots[0] === 'collateralAmount' ? 'Qual valor deseja usar como colateral?' : 'Por favor, forneça mais detalhes.'}`,
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
-            }
-          }
-          
-          setTokenDisambiguation(null);
-          setIsLoading(false);
-          return;
-        } else if (lowerText === 'não' || lowerText === 'nao' || lowerText === 'no') {
-          // User rejected, ask again
-          const assistantMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            text: "Por favor, especifique qual token você gostaria de usar na operação.",
-            isUser: false,
-            timestamp: new Date()
-          };
-          setMessages(prev => [...prev, assistantMessage]);
-          setTokenDisambiguation(null);
-          setIsLoading(false);
-          return;
-        }
-        
-        // Clear disambiguation if user sends other text
-        setTokenDisambiguation(null);
-      }
-      
-      // Clear stale operation context if user starts a new explicit action (reuse the hasNewAction check from above)
-      if (hasNewAction && operationContext) {
-        console.log("Clearing stale operation context for new action");
-        setOperationContext(null);
-      }
-      
-      // Handle borrowing context continuation
-      if (operationContext && operationContext.action === 'borrowing' && operationContext.missingSlots.includes('collateralAmount')) {
-        const collateralAmount = normalizeNumber(text);
-        if (collateralAmount > 0) {
-          console.log("Setting collateral amount in context:", collateralAmount);
-          
-          // Complete the borrowing operation context
-          const completedContext = {
-            ...operationContext,
-            slots: {
-              ...operationContext.slots,
-              collateralAmount: collateralAmount
-            },
-            missingSlots: operationContext.missingSlots.filter(slot => slot !== 'collateralAmount'),
-            isComplete: true
-          };
-          
-          // Create borrowing intent and show dialog
-          const borrowingIntent = {
-            action: 'borrowing',
-            token: completedContext.slots.token,
-            amount: completedContext.slots.amount,
-            collateral: completedContext.slots.collateral,
-            collateralAmount: collateralAmount,
-            details: {
-              tokenName: completedContext.slots.tokenName,
-              collateralName: completedContext.slots.collateralName
-            }
-          };
-          
-          console.log("Creating borrowing intent from context:", borrowingIntent);
-          setPendingBorrowingIntent(borrowingIntent);
-          setOperationContext(null); // Clear context
-          
-          const assistantMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            text: "Perfeito! Vou abrir o diálogo de confirmação do empréstimo com os detalhes que você forneceu.",
-            isUser: false,
-            timestamp: new Date()
-          };
-          setMessages(prev => [...prev, assistantMessage]);
-          setIsLoading(false);
-          return;
-        }
-      }
 
-      // Check for insurance intent
-      if (text.toLowerCase().includes('seguro')) {
-        const assistantMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: "Para funcionalidades de seguro, visite nossa seção especializada onde você pode proteger seus ativos crypto e participar de pools de seguro descentralizado.",
-          isUser: false,
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, assistantMessage]);
-        return;
-      }
-
+      // Call Alfred AI service
       const response = await queryAlfred(text);
-      console.log("Alfred raw response:", response);
 
-      // Check if response contains JSON that should trigger UI components
+      // Try to parse JSON response for structured actions
       let parsedCommand = null;
       try {
-        // Try to extract JSON from the response
-        const responseText = typeof response === 'string' ? response : response?.reply || '';
-        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          parsedCommand = JSON.parse(jsonMatch[0]);
-          console.log("Parsed command from response:", parsedCommand);
+        const responseStr = typeof response === 'string' ? response : response?.reply || '';
+        if (responseStr) {
+          const jsonMatch = responseStr.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            parsedCommand = JSON.parse(jsonMatch[0]);
+            console.log("Parsed command from response:", parsedCommand);
+          }
         }
       } catch (e) {
         // Not JSON, continue normally
@@ -1028,15 +646,6 @@ export const useAlfredChat = () => {
           const assistantMessage: Message = {
             id: (Date.now() + 1).toString(),
             text: "Vou abrir o diálogo de confirmação para você revisar os detalhes da transação.",
-            isUser: false,
-            timestamp: new Date()
-          };
-          setMessages(prev => [...prev, assistantMessage]);
-        } else if (parsedCommand.action === 'insurance') {
-          // Handle insurance actions
-          const assistantMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            text: "Para funcionalidades de seguro, visite nossa seção especializada onde você pode proteger seus ativos crypto e participar de pools de seguro descentralizado.",
             isUser: false,
             timestamp: new Date()
           };
@@ -1141,7 +750,7 @@ export const useAlfredChat = () => {
           }
         }
         
-        // Borrowing fallback parser - improved token extraction order
+        // Borrowing fallback parser - improved with dynamic collateral selection
         else if (originalText.includes('tomar emprestado') || originalText.includes('pegar emprestado') || originalText.includes('borrowing')) {
           const amount = normalizeNumber(text);
           
@@ -1168,6 +777,8 @@ export const useAlfredChat = () => {
           console.log(`[FALLBACK] Borrowing parser: amount=${amount}, borrowToken=${borrowToken}, collateralToken=${collateralToken}`);
           
           if (amount > 0 && borrowToken && collateralToken) {
+            // Complete borrowing intent - open dialog directly
+            console.log("Creating complete borrowing intent");
             localCommand = {
               action: 'borrowing',
               token: borrowToken,
@@ -1179,24 +790,43 @@ export const useAlfredChat = () => {
               }
             };
           } else if (amount > 0 && borrowToken) {
-            // Setup context to ask for collateral amount
-            console.log("Setting up borrowing operation context from fallback parser");
-            setOperationContext({
-              action: 'borrowing',
-              slots: {
-                token: borrowToken,
-                amount: amount,
-                collateral: collateralToken || 'USDT', // Default collateral
-                tokenName: borrowToken,
-                collateralName: collateralToken || 'USDT'
-              },
-              missingSlots: ['collateralAmount'],
-              isComplete: false
-            });
+            // Missing collateral - ask which asset to use from their portfolio
+            console.log("Creating borrowing intent with missing collateral");
             
+            // Get available collateral assets (exclude the borrowing token)
+            const availableCollateral = assets
+              .filter(asset => asset.symbol !== borrowToken && asset.amount > 0)
+              .map(asset => asset.symbol)
+              .slice(0, 3); // Show top 3 options
+            
+            if (availableCollateral.length > 0) {
+              const collateralOptions = availableCollateral.join(', ');
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: `Qual ativo deseja usar como colateral? Você possui: ${collateralOptions}. Exemplo: "usar ETH como colateral"`,
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+              setIsLoading(false);
+              return;
+            } else {
+              // No available collateral found
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: `Para tomar emprestado ${borrowToken}, você precisa ter outros ativos em sua carteira para usar como colateral. Adicione mais ativos primeiro.`,
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+              setIsLoading(false);
+              return;
+            }
+          } else if (amount > 0 && borrowToken && !collateralToken) {
+            // Missing collateral information - ask for collateral selection
             const assistantMessage: Message = {
               id: (Date.now() + 1).toString(),
-              text: `Qual valor de ${collateralToken || 'USDT'} deseja usar como colateral?`,
+              text: `Para tomar emprestado ${amount} ${borrowToken}, preciso saber qual ativo você deseja usar como colateral. Exemplo: "usar ETH como colateral"`,
               isUser: false,
               timestamp: new Date()
             };
@@ -1236,30 +866,6 @@ export const useAlfredChat = () => {
             setMessages(prev => [...prev, assistantMessage]);
           }
         } else {
-          // Check if Alfred is asking for collateral amount
-          if (responseText.toLowerCase().includes('qual valor') && responseText.toLowerCase().includes('colateral')) {
-            // Extract borrowing details from the conversation context
-            const borrowToken = extractTokenSymbolFromText(text);
-            const borrowAmount = normalizeNumber(text);
-            const collateralToken = extractTokenSymbolFromText(text);
-            
-            if (borrowToken && borrowAmount > 0 && collateralToken) {
-              console.log("Setting up borrowing operation context");
-              setOperationContext({
-                action: 'borrowing',
-                slots: {
-                  token: borrowToken,
-                  amount: borrowAmount,
-                  collateral: collateralToken,
-                  tokenName: borrowToken,
-                  collateralName: collateralToken
-                },
-                missingSlots: ['collateralAmount'],
-                isComplete: false
-              });
-            }
-          }
-          
           // Normal text response
           const assistantMessage: Message = {
             id: (Date.now() + 1).toString(),

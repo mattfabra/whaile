@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
 import { InsuredAssets } from "./InsuredAssets";
 import { BalanceBreakdown } from "./BalanceBreakdown";
+import { LockedCollateralSection } from "./LockedCollateralSection";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 
@@ -225,6 +226,9 @@ export const PersonalPortfolio: React.FC = () => {
           <InsuredAssets />
         </CardContent>
       </Card>
+      
+      {/* Show locked collateral */}
+      <LockedCollateralSection />
       
       {/* Only balance breakdown section now */}
       <BalanceBreakdown />
