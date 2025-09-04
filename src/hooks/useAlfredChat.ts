@@ -8,12 +8,28 @@ import { useWallet } from '@/contexts/WalletContext';
 import { validateFinancialBalance } from '@/utils/financialValidation';
 import { priceStore } from '@/services/crypto/price/priceStore';
 import { stakingConfig } from '@/components/staking/config';
+import { initialPrices } from '@/services/crypto/initialData';
 import { 
   resolveTokenFromText, 
   generateTokenClarificationMessage, 
   generateUnknownTokenMessage,
   TokenResolutionResult
 } from '@/services/alfred/tokenNormalization';
+
+// Simple calculation for minimum collateral (LTV of 70%)
+const calculateRequiredCollateral = (
+  borrowAmount: number,
+  borrowToken: string,
+  collateralToken: string,
+  prices: Array<{ symbol: string; price: number }>
+): number => {
+  const borrowPrice = prices.find(p => p.symbol === borrowToken)?.price || 1;
+  const collateralPrice = prices.find(p => p.symbol === collateralToken)?.price || 1;
+  const borrowValue = borrowAmount * borrowPrice;
+  const ltv = 0.7; // 70% LTV ratio
+  const requiredCollateralValue = borrowValue / ltv;
+  return requiredCollateralValue / collateralPrice;
+};
 
 // Token normalizer helper functions
 const stripAccents = (str: string): string => {
@@ -96,7 +112,7 @@ interface TransactionConfirmation {
     description: string;
   };
   onConfirm: () => Promise<void>;
-  onCancel?: () => void;
+  onCancel: () => void;
 }
 
 interface OperationContext {
@@ -116,6 +132,27 @@ interface TokenDisambiguation {
 // Helper function to detect incomplete operations
 const detectIncompleteOperation = (text: string): OperationContext | null => {
   const lowerText = text.toLowerCase();
+  
+  // Borrowing detection
+  if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrow')) {
+    const amount = normalizeNumber(text);
+    const tokenResult = resolveTokenFromText(text);
+    const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+    
+    console.log(`[BORROWING_DETECTION] Found: amount=${amount}, token=${token}`);
+    
+    if (amount > 0 && token) {
+      const slots: any = { amount, token, tokenName: token };
+      const missingSlots: string[] = ['collateralAsset'];
+      
+      return {
+        action: 'borrowing',
+        slots,
+        missingSlots,
+        isComplete: false
+      };
+    }
+  }
   
   // Staking detection with period extraction
   if (lowerText.includes('staking') || lowerText.includes('stake')) {
@@ -200,6 +237,10 @@ const generateMissingSlotQuestion = (context: OperationContext, attempts: number
         return `Não consegui identificar o token de destino. Por favor, responda apenas com o símbolo (ex: BTC, ETH, USDT, AVAX)`;
       case 'period':
         return `Preciso saber o período. Por favor, responda apenas com o número de dias (ex: 30, 60, 90)`;
+      case 'collateralAsset':
+        return `Não consegui identificar o ativo para colateral. Por favor, responda apenas com o símbolo (ex: USDT, ETH, BTC)`;
+      case 'collateralAmount':
+        return `Preciso saber a quantidade de colateral. Por favor, responda apenas com o número.`;
       default:
         return `Por favor, forneça a informação solicitada de forma mais clara.`;
     }
@@ -210,6 +251,10 @@ const generateMissingSlotQuestion = (context: OperationContext, attempts: number
       return `Para qual moeda você quer fazer o swap? (ex: AVAX, BTC, ETH)`;
     case 'period':
       return `Por quantos dias deseja fazer o staking?`;
+    case 'collateralAsset':
+      return `Qual token deseja usar como colateral? (ex: USDT, ETH, BTC)`;
+    case 'collateralAmount':
+      return `Qual valor de colateral deseja usar?`;
     default:
       return `Por favor, forneça mais detalhes sobre a operação.`;
   }
@@ -471,7 +516,7 @@ export const useAlfredChat = () => {
       console.log("Processing user message:", text);
       
       // SAFEGUARD: Check if user is starting a new operation while we're awaiting a slot
-      const hasNewAction = /\b(swap|trocar|staking|emprestar|emprestimo|tomar emprestado|seguro|converter)\b/i.test(text);
+      const hasNewAction = /\b(swap|trocar|staking|emprestar|emprestimo|tomar emprestado|pegar emprestado|pedir emprestado|seguro|converter)\b/i.test(text);
       if (awaitingSlot && hasNewAction) {
         console.log(`[SLOT] Detected new action "${text}" while awaiting slot - clearing awaiting slot state`);
         setAwaitingSlot(null);
@@ -493,6 +538,38 @@ export const useAlfredChat = () => {
         } else if (missingSlot === 'period') {
           slotValue = parsePeriodAnswer(text);
           success = !!slotValue;
+        } else if (missingSlot === 'collateralAsset') {
+          slotValue = parseTokenAnswer(text);
+          success = !!slotValue;
+        } else if (missingSlot === 'collateralAmount') {
+          const amount = normalizeNumber(text);
+          if (amount > 0) {
+            // Validate minimum collateral requirement
+            const context = awaitingSlot.context;
+            const prices = priceStore.prices || initialPrices;
+            const minCollateral = calculateRequiredCollateral(
+              context.slots.amount,
+              context.slots.token,
+              context.slots.collateralAsset,
+              prices
+            );
+            
+            if (amount >= minCollateral) {
+              slotValue = amount;
+              success = true;
+            } else {
+              // Not enough collateral
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: `O valor mínimo de colateral necessário é ${minCollateral.toFixed(2)} ${context.slots.collateralAsset}. Por favor, insira um valor maior ou igual a este mínimo.`,
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+              setIsLoading(false);
+              return;
+            }
+          }
         }
         
         if (success) {
@@ -511,7 +588,7 @@ export const useAlfredChat = () => {
           setAwaitingSlot(null);
           
           if (remainingMissingSlots.length === 0) {
-            // Operation is complete! Show confirmation dialog
+            // Operation is complete!
             console.log(`[SLOT] Operation complete, showing confirmation`);
             
             const completeCommand = {
@@ -519,16 +596,36 @@ export const useAlfredChat = () => {
               ...updatedSlots
             };
             
-            const confirmation = createTransactionConfirmation(completeCommand);
-            setPendingConfirmation(confirmation);
-            
-            const assistantMessage: Message = {
-              id: (Date.now() + 1).toString(),
-              text: "Perfeito! Vou abrir o diálogo de confirmação com os detalhes completos.",
-              isUser: false,
-              timestamp: new Date()
-            };
-            setMessages(prev => [...prev, assistantMessage]);
+            if (completeCommand.action === 'borrowing') {
+              // For borrowing, use the BorrowingConfirmationDialog
+              console.log("Setting pending borrowing intent from slot-filling:", completeCommand);
+              setPendingBorrowingIntent({
+                token: updatedSlots.token,
+                amount: updatedSlots.amount,
+                collateral: updatedSlots.collateralAsset,
+                collateralAmount: updatedSlots.collateralAmount
+              });
+              
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: "Perfeito! Vou abrir o diálogo de empréstimo com os detalhes completos.",
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+            } else {
+              // For other actions, use the transaction confirmation dialog
+              const confirmation = createTransactionConfirmation(completeCommand);
+              setPendingConfirmation(confirmation);
+              
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: "Perfeito! Vou abrir o diálogo de confirmação com os detalhes completos.",
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+            }
           } else {
             // Still have missing slots, continue asking
             console.log(`[SLOT] Still missing slots: ${remainingMissingSlots.join(', ')}`);
@@ -539,7 +636,23 @@ export const useAlfredChat = () => {
               missingSlots: remainingMissingSlots
             };
             
-            const nextQuestion = generateMissingSlotQuestion(updatedContext, 0);
+            let nextQuestion = generateMissingSlotQuestion(updatedContext, 0);
+            
+            // For collateralAmount, include calculated minimum and user balance
+            if (remainingMissingSlots[0] === 'collateralAmount') {
+              const prices = priceStore.prices || initialPrices;
+              const minCollateral = calculateRequiredCollateral(
+                updatedSlots.amount,
+                updatedSlots.token,
+                updatedSlots.collateralAsset,
+                prices
+              );
+              const userAsset = assets.find(asset => asset.symbol === updatedSlots.collateralAsset);
+              const userBalance = userAsset ? userAsset.amount : 0;
+              
+              nextQuestion = `Qual valor de ${updatedSlots.collateralAsset} deseja usar como colateral? Mínimo: ${minCollateral.toFixed(2)}. Seu saldo: ${userBalance.toFixed(2)}. Responda apenas com o número.`;
+            }
+            
             setAwaitingSlot({ context: updatedContext, question: nextQuestion, attempts: 0 });
             
             const assistantMessage: Message = {
@@ -750,16 +863,17 @@ export const useAlfredChat = () => {
           }
         }
         
-        // Borrowing fallback parser - improved with dynamic collateral selection
-        else if (originalText.includes('tomar emprestado') || originalText.includes('pegar emprestado') || originalText.includes('borrowing')) {
+        // Borrowing fallback parser - enhanced with inline collateral amount extraction
+        else if (originalText.includes('tomar emprestado') || originalText.includes('pegar emprestado') || originalText.includes('pedir emprestado') || originalText.includes('borrowing')) {
           const amount = normalizeNumber(text);
           
-          // Extract tokens in order: first is what to borrow, second is collateral
+          // Extract tokens and collateral amounts using advanced parsing
           const words = text.split(/\s+/);
           let borrowToken = null;
           let collateralToken = null;
+          let collateralAmount = null;
           
-          // Look for pattern like "tomar emprestado 1 eth com/usando usdt" - use robust token resolution
+          // Look for pattern like "tomar emprestado 1 eth com/usando 5000 usdt"
           for (let i = 0; i < words.length; i++) {
             const word = words[i];
             const tokenResult = resolveTokenFromText(word);
@@ -768,17 +882,44 @@ export const useAlfredChat = () => {
             if (token) {
               if (!borrowToken) {
                 borrowToken = token;
-              } else if (!collateralToken && (words[i-1]?.toLowerCase() === 'com' || words[i-1]?.toLowerCase() === 'usando' || words[i-1]?.toLowerCase() === 'with')) {
-                collateralToken = token;
+              } else if (!collateralToken) {
+                // Check if this token is mentioned after "com/usando/with"
+                const prevWords = words.slice(Math.max(0, i-3), i).map(w => w.toLowerCase());
+                if (prevWords.includes('com') || prevWords.includes('usando') || prevWords.includes('with')) {
+                  collateralToken = token;
+                  
+                  // Look for a number near this collateral token
+                  for (let j = Math.max(0, i-2); j <= Math.min(words.length-1, i+2); j++) {
+                    const nearbyNumber = normalizeNumber(words[j]);
+                    if (nearbyNumber > 0 && j !== i) {
+                      collateralAmount = nearbyNumber;
+                      break;
+                    }
+                  }
+                }
               }
             }
           }
           
-          console.log(`[FALLBACK] Borrowing parser: amount=${amount}, borrowToken=${borrowToken}, collateralToken=${collateralToken}`);
+          console.log(`[FALLBACK] Borrowing parser: amount=${amount}, borrowToken=${borrowToken}, collateralToken=${collateralToken}, collateralAmount=${collateralAmount}`);
           
-          if (amount > 0 && borrowToken && collateralToken) {
-            // Complete borrowing intent - open dialog directly
-            console.log("Creating complete borrowing intent");
+          if (amount > 0 && borrowToken && collateralToken && collateralAmount) {
+            // Complete borrowing intent with collateral amount - open dialog directly
+            console.log("Creating complete borrowing intent with collateral amount");
+            localCommand = {
+              action: 'borrowing',
+              token: borrowToken,
+              amount: amount,
+              collateral: collateralToken,
+              collateralAmount: collateralAmount,
+              details: {
+                tokenName: borrowToken,
+                collateralName: collateralToken
+              }
+            };
+          } else if (amount > 0 && borrowToken && collateralToken) {
+            // Complete borrowing intent without collateral amount - open dialog with minimum
+            console.log("Creating borrowing intent without collateral amount");
             localCommand = {
               action: 'borrowing',
               token: borrowToken,
@@ -790,49 +931,9 @@ export const useAlfredChat = () => {
               }
             };
           } else if (amount > 0 && borrowToken) {
-            // Missing collateral - ask which asset to use from their portfolio
-            console.log("Creating borrowing intent with missing collateral");
-            
-            // Get available collateral assets (exclude the borrowing token)
-            const availableCollateral = assets
-              .filter(asset => asset.symbol !== borrowToken && asset.amount > 0)
-              .map(asset => asset.symbol)
-              .slice(0, 3); // Show top 3 options
-            
-            if (availableCollateral.length > 0) {
-              const collateralOptions = availableCollateral.join(', ');
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: `Qual ativo deseja usar como colateral? Você possui: ${collateralOptions}. Exemplo: "usar ETH como colateral"`,
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
-              setIsLoading(false);
-              return;
-            } else {
-              // No available collateral found
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: `Para tomar emprestado ${borrowToken}, você precisa ter outros ativos em sua carteira para usar como colateral. Adicione mais ativos primeiro.`,
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
-              setIsLoading(false);
-              return;
-            }
-          } else if (amount > 0 && borrowToken && !collateralToken) {
-            // Missing collateral information - ask for collateral selection
-            const assistantMessage: Message = {
-              id: (Date.now() + 1).toString(),
-              text: `Para tomar emprestado ${amount} ${borrowToken}, preciso saber qual ativo você deseja usar como colateral. Exemplo: "usar ETH como colateral"`,
-              isUser: false,
-              timestamp: new Date()
-            };
-            setMessages(prev => [...prev, assistantMessage]);
-            setIsLoading(false);
-            return;
+            // Missing collateral - this will trigger slot-filling via detectIncompleteOperation
+            console.log("Borrowing detected but missing collateral - will be handled by slot-filling");
+            // Let detectIncompleteOperation handle this case
           }
         }
         
