@@ -12,7 +12,7 @@ import { CheckCircle, XCircle } from 'lucide-react';
 interface TransactionConfirmation {
   action: string;
   details: Record<string, any>;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void>;
   onCancel: () => void;
 }
 
@@ -25,8 +25,8 @@ export const TransactionConfirmationDialog: React.FC<TransactionConfirmationDial
   confirmation,
   onClose,
 }) => {
-  const handleConfirm = () => {
-    confirmation.onConfirm();
+  const handleConfirm = async () => {
+    await confirmation.onConfirm();
     onClose();
   };
 
