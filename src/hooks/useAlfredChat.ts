@@ -141,10 +141,30 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     
     console.log(`[BORROWING_DETECTION] Found: amount=${amount}, token=${token}`);
     
+    const slots: any = {};
+    const missingSlots: string[] = [];
+    
+    // Check for amount
+    if (amount > 0) {
+      slots.amount = amount;
+    } else {
+      missingSlots.push('amount');
+    }
+    
+    // Check for token
+    if (token) {
+      slots.token = token;
+      slots.tokenName = token;
+    } else {
+      missingSlots.push('token');
+    }
+    
+    // Always need collateral asset for borrowing
     if (amount > 0 && token) {
-      const slots: any = { amount, token, tokenName: token };
-      const missingSlots: string[] = ['collateralAsset'];
-      
+      missingSlots.push('collateralAsset');
+    }
+    
+    if (missingSlots.length > 0) {
       return {
         action: 'borrowing',
         slots,
@@ -154,8 +174,8 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     }
   }
   
-  // Staking detection with period extraction
-  if (lowerText.includes('staking') || lowerText.includes('stake')) {
+  // Staking detection
+  if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('alocar') || lowerText.includes('aplicar')) {
     const amount = normalizeNumber(text);
     const tokenResult = resolveTokenFromText(text);
     const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
@@ -166,30 +186,82 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     
     console.log(`[STAKING_DETECTION] Found: amount=${amount}, token=${token}, period=${period}`);
     
-    if (amount > 0 && token) {
-      const slots: any = { amount, token, tokenName: token };
-      const missingSlots: string[] = [];
-      
-      if (!period || period <= 0) {
-        missingSlots.push('period');
-      } else {
-        slots.period = period;
-      }
-      
-      if (missingSlots.length > 0) {
-        return {
-          action: 'staking',
-          slots,
-          missingSlots,
-          isComplete: false
-        };
-      }
+    const slots: any = {};
+    const missingSlots: string[] = [];
+    
+    // Check for amount
+    if (amount > 0) {
+      slots.amount = amount;
+    } else {
+      missingSlots.push('amount');
+    }
+    
+    // Check for token
+    if (token) {
+      slots.token = token;
+      slots.tokenName = token;
+    } else {
+      missingSlots.push('token');
+    }
+    
+    // Check for period
+    if (period && period > 0) {
+      slots.period = period;
+    } else {
+      missingSlots.push('period');
+    }
+    
+    if (missingSlots.length > 0) {
+      return {
+        action: 'staking',
+        slots,
+        missingSlots,
+        isComplete: false
+      };
     }
   }
   
-  // Swap detection
-  if (lowerText.includes('swap') || lowerText.includes('trocar')) {
+  // Lending detection
+  if (lowerText.includes('emprestar') || lowerText.includes('lending') || lowerText.includes('lend') || lowerText.includes('empréstimo')) {
     const amount = normalizeNumber(text);
+    const tokenResult = resolveTokenFromText(text);
+    const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+    
+    console.log(`[LENDING_DETECTION] Found: amount=${amount}, token=${token}`);
+    
+    const slots: any = {};
+    const missingSlots: string[] = [];
+    
+    // Check for amount
+    if (amount > 0) {
+      slots.amount = amount;
+    } else {
+      missingSlots.push('amount');
+    }
+    
+    // Check for token
+    if (token) {
+      slots.token = token;
+      slots.tokenName = token;
+    } else {
+      missingSlots.push('token');
+    }
+    
+    if (missingSlots.length > 0) {
+      return {
+        action: 'lending',
+        slots,
+        missingSlots,
+        isComplete: false
+      };
+    }
+  }
+  
+  // Enhanced Swap detection - handle Portuguese patterns
+  if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+    const amount = normalizeNumber(text);
+    
+    // Extract all tokens from the text
     const words = text.split(/\s+/);
     const resolvedTokens = [];
     
@@ -200,26 +272,43 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       }
     }
     
-    console.log(`[SWAP_DETECTION] Found: amount=${amount}, tokens=${resolvedTokens}`);
+    // Check for incomplete patterns in Portuguese
+    const hasParaIncomplete = /\bpara\s*$/i.test(text) || /\bto\s*$/i.test(text); // ends with "para" or "to"
+    const hasDePattern = /\bde\s+[\d,\.]+\s+\w+\s+para\s*$/i.test(text); // "de X TOKEN para"
     
-    if (amount > 0 && resolvedTokens.length >= 1) {
-      const slots: any = { amount, fromToken: resolvedTokens[0] };
-      const missingSlots: string[] = [];
-      
-      if (resolvedTokens.length < 2) {
-        missingSlots.push('toToken');
-      } else {
-        slots.toToken = resolvedTokens[1];
-      }
-      
-      if (missingSlots.length > 0) {
-        return {
-          action: 'swap',
-          slots,
-          missingSlots,
-          isComplete: false
-        };
-      }
+    console.log(`[SWAP_DETECTION] Found: amount=${amount}, tokens=${resolvedTokens}, hasParaIncomplete=${hasParaIncomplete}, hasDePattern=${hasDePattern}`);
+    
+    const slots: any = {};
+    const missingSlots: string[] = [];
+    
+    // Check for amount
+    if (amount > 0) {
+      slots.amount = amount;
+    } else {
+      missingSlots.push('amount');
+    }
+    
+    // Check for fromToken
+    if (resolvedTokens.length >= 1) {
+      slots.fromToken = resolvedTokens[0];
+    } else {
+      missingSlots.push('fromToken');
+    }
+    
+    // Check for toToken - if we have incomplete patterns or less than 2 tokens
+    if (resolvedTokens.length >= 2 && !hasParaIncomplete && !hasDePattern) {
+      slots.toToken = resolvedTokens[1];
+    } else {
+      missingSlots.push('toToken');
+    }
+    
+    if (missingSlots.length > 0) {
+      return {
+        action: 'swap',
+        slots,
+        missingSlots,
+        isComplete: false
+      };
     }
   }
   
@@ -233,6 +322,12 @@ const generateMissingSlotQuestion = (context: OperationContext, attempts: number
   if (attempts > 0) {
     // Show more helpful message on retry
     switch (missingSlot) {
+      case 'amount':
+        return `Não consegui identificar o valor. Por favor, responda apenas com o número (ex: 100, 1000, 50.5)`;
+      case 'token':
+        return `Não consegui identificar o token. Por favor, responda apenas com o símbolo (ex: BTC, ETH, USDT, AVAX)`;
+      case 'fromToken':
+        return `Não consegui identificar o token de origem. Por favor, responda apenas com o símbolo (ex: USDT, BTC, ETH)`;
       case 'toToken':
         return `Não consegui identificar o token de destino. Por favor, responda apenas com o símbolo (ex: BTC, ETH, USDT, AVAX)`;
       case 'period':
@@ -247,6 +342,12 @@ const generateMissingSlotQuestion = (context: OperationContext, attempts: number
   }
   
   switch (missingSlot) {
+    case 'amount':
+      return `Qual valor deseja ${context.action === 'swap' ? 'trocar' : context.action === 'staking' ? 'alocar no staking' : context.action === 'lending' ? 'emprestar' : 'tomar emprestado'}?`;
+    case 'token':
+      return `Qual token deseja ${context.action === 'staking' ? 'alocar no staking' : context.action === 'lending' ? 'emprestar' : 'tomar emprestado'}? (ex: BTC, ETH, USDT)`;
+    case 'fromToken':
+      return `Qual token deseja trocar? (ex: USDT, BTC, ETH)`;
     case 'toToken':
       return `Para qual moeda você quer fazer o swap? (ex: AVAX, BTC, ETH)`;
     case 'period':
@@ -532,7 +633,19 @@ export const useAlfredChat = () => {
         let success = false;
         
         // Parse the user's answer based on the slot type
-        if (missingSlot === 'toToken') {
+        if (missingSlot === 'amount') {
+          const amount = normalizeNumber(text);
+          if (amount > 0) {
+            slotValue = amount;
+            success = true;
+          }
+        } else if (missingSlot === 'token') {
+          slotValue = parseTokenAnswer(text);
+          success = !!slotValue;
+        } else if (missingSlot === 'fromToken') {
+          slotValue = parseTokenAnswer(text);
+          success = !!slotValue;
+        } else if (missingSlot === 'toToken') {
           slotValue = parseTokenAnswer(text);
           success = !!slotValue;
         } else if (missingSlot === 'period') {
@@ -738,6 +851,102 @@ export const useAlfredChat = () => {
       if (parsedCommand && parsedCommand.action) {
         console.log("Processing parsed command:", parsedCommand);
         
+        // VALIDATION: Check if the parsed command has all required fields before opening dialogs
+        let isCommandComplete = true;
+        const missingFields: string[] = [];
+        
+        if (parsedCommand.action === 'swap') {
+          if (!parsedCommand.amount || parsedCommand.amount <= 0) {
+            missingFields.push('amount');
+            isCommandComplete = false;
+          }
+          if (!parsedCommand.fromToken) {
+            missingFields.push('fromToken');
+            isCommandComplete = false;
+          }
+          if (!parsedCommand.toToken) {
+            missingFields.push('toToken');
+            isCommandComplete = false;
+          }
+        } else if (parsedCommand.action === 'staking') {
+          if (!parsedCommand.amount || parsedCommand.amount <= 0) {
+            missingFields.push('amount');
+            isCommandComplete = false;
+          }
+          if (!parsedCommand.token) {
+            missingFields.push('token');
+            isCommandComplete = false;
+          }
+          if (!parsedCommand.period || parsedCommand.period <= 0) {
+            missingFields.push('period');
+            isCommandComplete = false;
+          }
+        } else if (parsedCommand.action === 'lending') {
+          if (!parsedCommand.amount || parsedCommand.amount <= 0) {
+            missingFields.push('amount');
+            isCommandComplete = false;
+          }
+          if (!parsedCommand.token) {
+            missingFields.push('token');
+            isCommandComplete = false;
+          }
+        } else if (parsedCommand.action === 'borrowing' || parsedCommand.action === 'borrow') {
+          if (!parsedCommand.amount || parsedCommand.amount <= 0) {
+            missingFields.push('amount');
+            isCommandComplete = false;
+          }
+          if (!parsedCommand.token) {
+            missingFields.push('token');
+            isCommandComplete = false;
+          }
+          if (!parsedCommand.collateral && !parsedCommand.collateralAsset) {
+            missingFields.push('collateralAsset');
+            isCommandComplete = false;
+          }
+        }
+        
+        // If command is incomplete, start slot-filling instead of opening dialog
+        if (!isCommandComplete) {
+          console.log(`[VALIDATION] Command incomplete, missing: ${missingFields.join(', ')}`);
+          
+          // Create operation context from parsed command and missing fields
+          const validationContext: OperationContext = {
+            action: parsedCommand.action === 'borrow' ? 'borrowing' : parsedCommand.action,
+            slots: {
+              ...(parsedCommand.amount > 0 && { amount: parsedCommand.amount }),
+              ...(parsedCommand.token && { token: parsedCommand.token, tokenName: parsedCommand.token }),
+              ...(parsedCommand.fromToken && { fromToken: parsedCommand.fromToken }),
+              ...(parsedCommand.toToken && { toToken: parsedCommand.toToken }),
+              ...(parsedCommand.period > 0 && { period: parsedCommand.period }),
+              ...((parsedCommand.collateral || parsedCommand.collateralAsset) && { 
+                collateralAsset: parsedCommand.collateral || parsedCommand.collateralAsset 
+              })
+            },
+            missingSlots: missingFields,
+            isComplete: false
+          };
+          
+          // Start slot-filling
+          const question = generateMissingSlotQuestion(validationContext, 0);
+          setAwaitingSlot({
+            context: validationContext,
+            question: question,
+            attempts: 0
+          });
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: question,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          
+          setIsLoading(false);
+          return;
+        }
+        
+        // Command is complete, proceed with dialogs
         // Route to appropriate dialog based on action
         if (parsedCommand.action === 'borrowing' || parsedCommand.action === 'borrow') {
           console.log("Setting pending borrowing intent:", parsedCommand);
