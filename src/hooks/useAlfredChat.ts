@@ -183,11 +183,35 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       missingSlots.push('token');
     }
     
-    // Always need collateral asset for borrowing
-    if (amount > 0 && token) {
+    // Check for collateral asset in phrases like "usando usdt", "com usdt", "with btc"
+    let collateralAsset: string | null = null;
+    const collateralPatterns = [
+      /\b(?:usando|com|with|via)\s+(\w+)/i,
+      /\b(?:colateral|collateral)\s+(?:de|em|of)?\s*(\w+)/i,
+      /\b(\w+)\s+(?:como|as)\s+(?:colateral|collateral)/i
+    ];
+    
+    for (const pattern of collateralPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        const tokenResult = resolveTokenFromText(match[1]);
+        if (tokenResult.type === 'exact') {
+          collateralAsset = tokenResult.symbol;
+          break;
+        }
+      }
+    }
+    
+    if (collateralAsset) {
+      slots.collateralAsset = collateralAsset;
+      // If we have all the basic info (token, amount, collateralAsset), let it proceed to dialog
+      // Don't mark as incomplete - let the dialog handle collateral amount input
+    } else if (amount > 0 && token) {
+      // Only ask for collateral asset if we don't have it
       missingSlots.push('collateralAsset');
     }
     
+    // Only return incomplete if we're missing essential info (not just collateral amount)
     if (missingSlots.length > 0) {
       return {
         action: 'borrowing',

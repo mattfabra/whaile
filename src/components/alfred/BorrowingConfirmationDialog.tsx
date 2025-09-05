@@ -8,7 +8,7 @@ import { AlertTriangle, Info } from 'lucide-react';
 import { calculateRequiredCollateral } from '@/services/crypto/ltvService';
 import { useBorrowingOperations } from '@/contexts/wallet/hooks/useBorrowingOperations';
 import { useWallet } from '@/contexts/WalletContext';
-import { initialPrices } from '@/services/crypto/initialData';
+import { priceStore } from '@/services/crypto/price/priceStore';
 import { useToast } from '@/hooks/use-toast';
 
 interface BorrowingConfirmationDialogProps {
@@ -33,9 +33,27 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
   const { toast } = useToast();
   
   
-  // Calculate minimum required collateral
+  // Calculate minimum required collateral with fallback prices for stablecoins
   const minRequiredCollateral = useMemo(() => {
-    return calculateRequiredCollateral(borrowAsset, borrowAmount, collateralAsset, initialPrices);
+    const prices = [...priceStore.prices];
+    
+    // Add fallback prices for common stablecoins if not present
+    const stablecoins = ['USDT', 'USDC', 'DAI', 'BUSD'];
+    stablecoins.forEach(coin => {
+      if (!prices.find(p => p.symbol === coin)) {
+        prices.push({ 
+          symbol: coin, 
+          price: 1.0, 
+          name: coin, 
+          change24h: 0, 
+          volume24h: 0,
+          marketCap: 0,
+          lastUpdated: new Date().toISOString()
+        });
+      }
+    });
+    
+    return calculateRequiredCollateral(borrowAsset, borrowAmount, collateralAsset, prices);
   }, [borrowAsset, borrowAmount, collateralAsset]);
 
   const [collateralAmount, setCollateralAmount] = useState(
@@ -55,9 +73,25 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
   const isInsufficientBalance = collateralValue > userCollateralBalance;
   const canProceed = collateralValue >= minRequiredCollateral && collateralValue <= userCollateralBalance && collateralValue > 0;
 
-  // Calculate USD values for display
-  const borrowPrice = initialPrices.find(p => p.symbol === borrowAsset)?.price || 0;
-  const collateralPrice = initialPrices.find(p => p.symbol === collateralAsset)?.price || 0;
+  // Calculate USD values for display with fallback prices
+  const prices = [...priceStore.prices];
+  const stablecoins = ['USDT', 'USDC', 'DAI', 'BUSD'];
+  stablecoins.forEach(coin => {
+    if (!prices.find(p => p.symbol === coin)) {
+      prices.push({ 
+        symbol: coin, 
+        price: 1.0, 
+        name: coin, 
+        change24h: 0, 
+        volume24h: 0,
+        marketCap: 0,
+        lastUpdated: new Date().toISOString()
+      });
+    }
+  });
+  
+  const borrowPrice = prices.find(p => p.symbol === borrowAsset)?.price || 0;
+  const collateralPrice = prices.find(p => p.symbol === collateralAsset)?.price || (stablecoins.includes(collateralAsset) ? 1.0 : 0);
   const borrowValueUSD = borrowAmount * borrowPrice;
   const collateralValueUSD = collateralValue * collateralPrice;
 
