@@ -1,28 +1,41 @@
 import { useState, useEffect } from 'react';
+import { validateEarlyBorrowingOperation } from '@/services/crypto/lending/validation/earlyBorrowingValidation';
+import { Asset } from "@/types/wallet";
 
 interface LoanIntent {
   borrowAsset: string;
   borrowAmount: number;
   collateralAsset?: string;
   collateralAmount?: number;
+  validationResult?: {
+    canProceed: boolean;
+    message?: string;
+  };
 }
 
-export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
+export const useLoanIntentParser = (inputValue: string, userAssets?: Asset[]): LoanIntent | null => {
   const [intent, setIntent] = useState<LoanIntent | null>(null);
 
   useEffect(() => {
     const parseIntent = (text: string): LoanIntent | null => {
       const lowerText = text.toLowerCase().trim();
       
-      // Check if it's a borrowing intent
+      // Check if it's a borrowing intent - enhanced pattern matching
       const isBorrowing = lowerText.includes('tomar emprestado') || 
                          lowerText.includes('pegar emprestado') || 
                          lowerText.includes('pedir emprestado') || 
+                         lowerText.includes('toma emprestado') || // common typo
+                         lowerText.includes('pega emprestado') || // common typo  
+                         lowerText.includes('tomar emprestimo') || // without accent
+                         lowerText.includes('pegar emprestimo') || // without accent
                          lowerText.includes('borrow') ||
                          lowerText.includes('solicitar empréstimo') ||
                          lowerText.includes('fazer empréstimo') ||
                          lowerText.includes('tomar um empréstimo') ||
                          lowerText.includes('preciso de empréstimo') ||
+                         lowerText.includes('quero emprestado') ||
+                         lowerText.includes('emprestar para mim') ||
+                         lowerText.includes('tomar') && (lowerText.includes('sol') || lowerText.includes('eth') || lowerText.includes('btc') || lowerText.includes('usdt') || lowerText.includes('usdc')) ||
                          (lowerText.includes('emprestar') && (lowerText.includes('de') || lowerText.includes('preciso')));
       
       if (!isBorrowing) return null;
@@ -46,12 +59,28 @@ export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
             const borrowAmount = parseFloat(borrowAmountStr);
             if (isNaN(borrowAmount) || borrowAmount <= 0) continue;
 
-            return {
+            const result: LoanIntent = {
               borrowAsset: borrowAsset.toUpperCase(),
               borrowAmount,
               collateralAsset: collateralAsset.toUpperCase(),
               // No collateralAmount - will be calculated in dialog
             };
+
+            // Perform early validation if user assets are available
+            if (userAssets && userAssets.length > 0) {
+              const validation = validateEarlyBorrowingOperation(
+                result.borrowAsset,
+                result.borrowAmount,
+                result.collateralAsset,
+                userAssets
+              );
+              result.validationResult = {
+                canProceed: validation.canProceed,
+                message: validation.message
+              };
+            }
+
+            return result;
           }
           
           // Handle existing patterns
@@ -70,6 +99,20 @@ export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
             if (!isNaN(collateralAmount) && collateralAmount > 0) {
               result.collateralAsset = collateralAsset.toUpperCase();
               result.collateralAmount = collateralAmount;
+
+              // Perform early validation if user assets are available
+              if (userAssets && userAssets.length > 0) {
+                const validation = validateEarlyBorrowingOperation(
+                  result.borrowAsset,
+                  result.borrowAmount,
+                  result.collateralAsset,
+                  userAssets
+                );
+                result.validationResult = {
+                  canProceed: validation.canProceed,
+                  message: validation.message
+                };
+              }
             }
           }
 
@@ -82,7 +125,7 @@ export const useLoanIntentParser = (inputValue: string): LoanIntent | null => {
 
     const newIntent = parseIntent(inputValue);
     setIntent(newIntent);
-  }, [inputValue]);
+  }, [inputValue, userAssets]);
 
   return intent;
 };

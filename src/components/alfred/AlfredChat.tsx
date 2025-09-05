@@ -35,8 +35,8 @@ export const AlfredChat = () => {
   const [lastBorrowingIntent, setLastBorrowingIntent] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
-  // Parse loan intent from input - move hook back to component level
-  const currentLoanIntent = useLoanIntentParser(inputValue);
+  // Parse loan intent from input - with user assets for validation
+  const currentLoanIntent = useLoanIntentParser(inputValue, assets);
 
   // Parse insurance intent from input
   const currentInsuranceIntent = useMemo(() => {
@@ -78,13 +78,19 @@ export const AlfredChat = () => {
 
   const handleSendMessage = () => {
     if (inputValue.trim() && !isLoading) {
+      // Check if this is a loan intent with validation failure
+      if (currentLoanIntent && currentLoanIntent.validationResult && !currentLoanIntent.validationResult.canProceed) {
+        // Send user message and let Alfred respond with validation error through normal flow
+        sendMessage(inputValue);
+        setInputValue('');
+        setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
+        return;
+      }
+      
       // Check if this is an insurance intent first
       if (currentInsuranceIntent) {
-        // Clear any pending confirmation
         clearConfirmation();
-        // Navigate to insurance options
         navigate('/', { state: { showInsuranceOptions: true } });
-        // Send message to chat for confirmation
         sendMessage(inputValue);
         setInputValue('');
         setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
@@ -94,7 +100,6 @@ export const AlfredChat = () => {
       sendMessage(inputValue);
       setInputValue('');
       setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
-      // Auto-expand chat when user sends message
       if (!isExpanded) {
         setIsExpanded(true);
       }

@@ -1307,6 +1307,7 @@ export const useAlfredChat = () => {
     clearTokenDisambiguation,
     clearAwaitingSlot,
     setPendingBorrowingIntent,
+    addMessage, // Expose addMessage function
   };
 };
 

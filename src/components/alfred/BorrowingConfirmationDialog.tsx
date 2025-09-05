@@ -190,7 +190,9 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
             <Alert variant="destructive">
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
-                Quantidade de colateral insuficiente. Por favor, aumente para o mínimo necessário.
+                Colateral insuficiente. Necessário: {minRequiredCollateral.toFixed(6)} {collateralAsset}. 
+                Você informou: {collateralValue.toFixed(6)} {collateralAsset}.
+                Diferença: {(minRequiredCollateral - collateralValue).toFixed(6)} {collateralAsset}.
               </AlertDescription>
             </Alert>
           )}
@@ -199,7 +201,9 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
             <Alert variant="destructive">
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
-                Saldo insuficiente de {collateralAsset}. Você possui apenas {userCollateralBalance.toFixed(6)}.
+                Saldo insuficiente de {collateralAsset}. Você possui: {userCollateralBalance.toFixed(6)} {collateralAsset}.
+                Você precisa de: {collateralValue.toFixed(6)} {collateralAsset}.
+                Diferença: {(collateralValue - userCollateralBalance).toFixed(6)} {collateralAsset}.
               </AlertDescription>
             </Alert>
           )}
