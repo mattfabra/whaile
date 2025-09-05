@@ -25,7 +25,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { isConnected, account } = useWalletConnection();
+  const { isConnected, account, signer } = useWalletConnection();
 
   // Auto-create user profile when wallet connects
   const createUserProfile = async (walletAddress: string) => {
@@ -76,10 +76,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  // Sign in with wallet
+  // Sign in with wallet (requires signature verification)
   const signInWithWallet = async () => {
     if (!account) {
       toast.error('Conecte sua carteira primeiro');
+      return;
+    }
+    if (!signer) {
+      toast.error('Assinador da carteira indisponível');
       return;
     }
 
@@ -95,10 +99,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return;
       }
 
+      // Build signed message
+      const nonce = Math.random().toString(36).slice(2);
+      const timestamp = new Date().toISOString();
+      const message = `WhAiLe DEX — Login com carteira\n\nEndereço: ${account}\nNonce: ${nonce}\nTimestamp: ${timestamp}`;
+
+      // Request wallet signature
+      const signature = await signer.signMessage(message);
+
+      // Verify signature server-side
+      const { data: verifyData, error: verifyError } = await supabase.functions.invoke('wallet-verify', {
+        body: { walletAddress: account, message, signature }
+      });
+
+      if (verifyError || !verifyData?.valid) {
+        throw new Error(verifyError?.message || 'Falha na verificação da carteira');
+      }
+
       await createUserProfile(account);
     } catch (error) {
       console.error('Erro no login com carteira:', error);
-      toast.error('Erro ao fazer login com carteira');
+      toast.error((error as Error)?.message || 'Erro ao fazer login com carteira');
     } finally {
       setIsLoading(false);
     }

@@ -7,7 +7,7 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instanciate createClient with right options
+  // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "12.2.12 (cd3cf9e)"
@@ -519,16 +519,20 @@ export type Database = {
     }
     Functions: {
       calculate_swap_output: {
-        Args: { p_pool_id: string; p_amount_in: number; p_token_in: string }
+        Args: { p_amount_in: number; p_pool_id: string; p_token_in: string }
         Returns: {
           amount_out: number
-          price_impact: number
           fee: number
+          price_impact: number
         }[]
       }
       calculate_user_portfolio_value: {
         Args: { p_user_id: string }
         Returns: number
+      }
+      execute_governance_proposal: {
+        Args: { p_proposal_id: string }
+        Returns: boolean
       }
       get_current_user_id: {
         Args: Record<PropertyKey, never>
@@ -537,50 +541,50 @@ export type Database = {
       get_pool_by_tokens: {
         Args: { p_token0: string; p_token1: string }
         Returns: {
+          apy: number
+          fee_rate: number
           id: string
           name: string
           pool_type: Database["public"]["Enums"]["pool_type"]
+          reserve0: number
+          reserve1: number
           token0_address: string
           token0_symbol: string
           token1_address: string
           token1_symbol: string
-          reserve0: number
-          reserve1: number
           total_value_locked: number
           volume_24h: number
-          apy: number
-          fee_rate: number
         }[]
       }
       get_public_profile_by_wallet: {
         Args: { p_wallet_address: string }
         Returns: {
+          avatar_url: string
+          display_name: string
           user_id: string
           wallet_address: string
-          display_name: string
-          avatar_url: string
         }[]
       }
       get_public_profiles_by_users: {
         Args: { p_user_ids: string[] }
         Returns: {
+          avatar_url: string
+          display_name: string
           user_id: string
           wallet_address: string
-          display_name: string
-          avatar_url: string
         }[]
       }
       get_recent_transactions: {
-        Args: { p_user_id: string; p_limit?: number }
+        Args: { p_limit?: number; p_user_id: string }
         Returns: {
-          id: string
-          transaction_type: Database["public"]["Enums"]["transaction_type"]
-          status: Database["public"]["Enums"]["transaction_status"]
-          from_asset: string
-          to_asset: string
-          from_amount: number
-          to_amount: number
           created_at: string
+          from_amount: number
+          from_asset: string
+          id: string
+          status: Database["public"]["Enums"]["transaction_status"]
+          to_amount: number
+          to_asset: string
+          transaction_type: Database["public"]["Enums"]["transaction_type"]
         }[]
       }
       get_user_voting_power: {
@@ -589,9 +593,9 @@ export type Database = {
       }
       verify_wallet_ownership: {
         Args: {
-          p_wallet_address: string
-          p_signature: string
           p_message: string
+          p_signature: string
+          p_wallet_address: string
         }
         Returns: boolean
       }

@@ -19,6 +19,12 @@ verify_jwt = true
 [functions.dex-analytics]
 verify_jwt = false
 
+[functions.alfred-chat]
+verify_jwt = true
+
+[functions.wallet-verify]
+verify_jwt = false
+
 [db]
 enabled = true
 port = 54322
