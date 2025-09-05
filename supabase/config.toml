@@ -17,7 +17,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.dex-analytics]
-verify_jwt = false
+verify_jwt = true
 
 [functions.alfred-chat]
 verify_jwt = true

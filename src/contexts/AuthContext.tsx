@@ -45,16 +45,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       
       if (authError) throw authError;
 
-      // Create profile with wallet address
+      // Create profile WITHOUT wallet fields (these will be set by the verification function)
       const { data: newProfile, error: profileError } = await supabase
         .from('profiles')
         .insert({
           user_id: authData.user.id,
-          wallet_address: walletAddress,
           display_name: `User ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`,
           auth_method: 'wallet',
-          wallet_verified: true,
-          last_wallet_connection: new Date().toISOString(),
           preferences: {
             theme: 'system',
             notifications: true,
@@ -99,24 +96,56 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return;
       }
 
-      // Build signed message
-      const nonce = Math.random().toString(36).slice(2);
+      // Get a secure nonce from the server
+      const { data: nonceData, error: nonceError } = await supabase.functions.invoke('wallet-verify', {
+        method: 'GET'
+      });
+
+      if (nonceError || !nonceData.nonce) {
+        throw new Error('Falha ao obter nonce de autenticação');
+      }
+
+      const nonce = nonceData.nonce;
+      
+      // Build signed message with nonce
       const timestamp = new Date().toISOString();
       const message = `WhAiLe DEX — Login com carteira\n\nEndereço: ${account}\nNonce: ${nonce}\nTimestamp: ${timestamp}`;
 
       // Request wallet signature
       const signature = await signer.signMessage(message);
 
-      // Verify signature server-side
+      let userId: string;
+
+      if (existingProfile) {
+        // User exists
+        userId = existingProfile.user_id;
+      } else {
+        // Create new user profile first
+        const newProfile = await createUserProfile(account);
+        if (!newProfile) {
+          throw new Error('Falha ao criar perfil');
+        }
+        userId = newProfile.user_id;
+      }
+
+      // Verify signature server-side (this will update wallet verification securely)
       const { data: verifyData, error: verifyError } = await supabase.functions.invoke('wallet-verify', {
-        body: { walletAddress: account, message, signature }
+        body: { 
+          walletAddress: account, 
+          message, 
+          signature, 
+          nonce,
+          userId 
+        }
       });
 
       if (verifyError || !verifyData?.valid) {
         throw new Error(verifyError?.message || 'Falha na verificação da carteira');
       }
 
-      await createUserProfile(account);
+      // Refresh profile to get updated wallet verification
+      await refreshProfile();
+      toast.success('Login com carteira realizado com sucesso!');
     } catch (error) {
       console.error('Erro no login com carteira:', error);
       toast.error((error as Error)?.message || 'Erro ao fazer login com carteira');

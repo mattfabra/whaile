@@ -53,6 +53,30 @@ export type Database = {
         }
         Relationships: []
       }
+      auth_nonces: {
+        Row: {
+          consumed: boolean
+          created_at: string
+          expires_at: string
+          nonce: string
+          user_id: string | null
+        }
+        Insert: {
+          consumed?: boolean
+          created_at?: string
+          expires_at?: string
+          nonce: string
+          user_id?: string | null
+        }
+        Update: {
+          consumed?: boolean
+          created_at?: string
+          expires_at?: string
+          nonce?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       governance_delegations: {
         Row: {
           created_at: string
@@ -539,9 +563,17 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: number
       }
+      consume_auth_nonce: {
+        Args: { p_nonce: string }
+        Returns: boolean
+      }
       execute_governance_proposal: {
         Args: { p_proposal_id: string }
         Returns: boolean
+      }
+      generate_auth_nonce: {
+        Args: { p_user_id?: string }
+        Returns: string
       }
       get_current_user_id: {
         Args: Record<PropertyKey, never>
