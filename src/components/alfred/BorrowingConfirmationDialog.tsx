@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertTriangle, Info } from 'lucide-react';
 import { calculateRequiredCollateral } from '@/services/crypto/ltvService';
-import { useBorrowingOperations } from '@/contexts/wallet/hooks/useBorrowingOperations';
 import { useWallet } from '@/contexts/WalletContext';
 import { priceStore } from '@/services/crypto/price/priceStore';
 import { useToast } from '@/hooks/use-toast';
@@ -28,8 +27,7 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
   isOpen,
   onClose,
 }) => {
-  const { assets } = useWallet();
-  const { createBorrowingPosition } = useBorrowingOperations();
+  const { assets, createBorrowingPosition } = useWallet();
   const { toast } = useToast();
   
   
@@ -108,8 +106,7 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
         borrowAmount,
         apr,
         collateralAsset,
-        collateralValue,
-        assets
+        collateralValue
       );
 
       if (success) {
@@ -127,7 +124,7 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
