@@ -518,6 +518,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_set_wallet: {
+        Args: {
+          p_last_conn?: string
+          p_user_id: string
+          p_verified: boolean
+          p_wallet: string
+        }
+        Returns: undefined
+      }
       calculate_swap_output: {
         Args: { p_amount_in: number; p_pool_id: string; p_token_in: string }
         Returns: {
