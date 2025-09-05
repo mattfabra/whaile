@@ -136,8 +136,32 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
   // Borrowing detection
   if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrow')) {
     const amount = normalizeNumber(text);
-    const tokenResult = resolveTokenFromText(text);
-    const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+    
+    // Use positional logic to extract the borrowed token
+    let token: string | null = null;
+    
+    // Pattern: "tomar emprestado X eth com Y usdt"
+    const borrowMatch = text.match(/\b(?:tomar|pegar|pedir)\s+emprestado\s+[\d,\.]+\s+(\w+)/i);
+    if (borrowMatch) {
+      const tokenResult = resolveTokenFromText(borrowMatch[1]);
+      if (tokenResult.type === 'exact') {
+        token = tokenResult.symbol;
+      }
+    }
+    
+    // Alternative: look for token after the amount
+    if (!token) {
+      const words = text.split(/\s+/);
+      const amountIndex = words.findIndex(word => /[\d,\.]+/.test(word));
+      
+      if (amountIndex >= 0 && amountIndex + 1 < words.length) {
+        const potentialToken = words[amountIndex + 1];
+        const tokenResult = resolveTokenFromText(potentialToken);
+        if (tokenResult.type === 'exact') {
+          token = tokenResult.symbol;
+        }
+      }
+    }
     
     console.log(`[BORROWING_DETECTION] Found: amount=${amount}, token=${token}`);
     
@@ -261,22 +285,44 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
   if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
     const amount = normalizeNumber(text);
     
-    // Extract all tokens from the text
-    const words = text.split(/\s+/);
-    const resolvedTokens = [];
+    // Use positional logic to extract fromToken and toToken
+    let fromToken: string | null = null;
+    let toToken: string | null = null;
     
-    for (const word of words) {
-      const tokenResult = resolveTokenFromText(word);
-      if (tokenResult.type === 'exact' && tokenResult.symbol) {
-        resolvedTokens.push(tokenResult.symbol);
+    // Pattern: "swap de X usdt para" or "trocar X usdt para"
+    const deParaMatch = text.match(/\b(?:swap|trocar|converter)\s+(?:de\s+)?[\d,\.]+\s+(\w+)(?:\s+para\s+(\w+)?)?/i);
+    if (deParaMatch) {
+      const fromTokenResult = resolveTokenFromText(deParaMatch[1]);
+      if (fromTokenResult.type === 'exact') {
+        fromToken = fromTokenResult.symbol;
+      }
+      
+      if (deParaMatch[2]) {
+        const toTokenResult = resolveTokenFromText(deParaMatch[2]);
+        if (toTokenResult.type === 'exact') {
+          toToken = toTokenResult.symbol;
+        }
       }
     }
     
-    // Check for incomplete patterns in Portuguese
-    const hasParaIncomplete = /\bpara\s*$/i.test(text) || /\bto\s*$/i.test(text); // ends with "para" or "to"
-    const hasDePattern = /\bde\s+[\d,\.]+\s+\w+\s+para\s*$/i.test(text); // "de X TOKEN para"
+    // Alternative pattern: find tokens after amount
+    if (!fromToken) {
+      const words = text.split(/\s+/);
+      const amountIndex = words.findIndex(word => /[\d,\.]+/.test(word));
+      
+      if (amountIndex >= 0 && amountIndex + 1 < words.length) {
+        const potentialFromToken = words[amountIndex + 1];
+        const fromTokenResult = resolveTokenFromText(potentialFromToken);
+        if (fromTokenResult.type === 'exact') {
+          fromToken = fromTokenResult.symbol;
+        }
+      }
+    }
     
-    console.log(`[SWAP_DETECTION] Found: amount=${amount}, tokens=${resolvedTokens}, hasParaIncomplete=${hasParaIncomplete}, hasDePattern=${hasDePattern}`);
+    // Check for incomplete patterns
+    const hasParaIncomplete = /\bpara\s*$/i.test(text) || /\bto\s*$/i.test(text);
+    
+    console.log(`[SWAP_DETECTION] Found: amount=${amount}, fromToken=${fromToken}, toToken=${toToken}, hasParaIncomplete=${hasParaIncomplete}`);
     
     const slots: any = {};
     const missingSlots: string[] = [];
@@ -289,15 +335,15 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     }
     
     // Check for fromToken
-    if (resolvedTokens.length >= 1) {
-      slots.fromToken = resolvedTokens[0];
+    if (fromToken) {
+      slots.fromToken = fromToken;
     } else {
       missingSlots.push('fromToken');
     }
     
-    // Check for toToken - if we have incomplete patterns or less than 2 tokens
-    if (resolvedTokens.length >= 2 && !hasParaIncomplete && !hasDePattern) {
-      slots.toToken = resolvedTokens[1];
+    // Check for toToken - if we have incomplete patterns or no toToken
+    if (toToken && !hasParaIncomplete) {
+      slots.toToken = toToken;
     } else {
       missingSlots.push('toToken');
     }

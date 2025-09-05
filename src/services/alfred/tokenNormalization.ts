@@ -225,12 +225,24 @@ export interface TokenResolutionResult {
   originalInput?: string;
 }
 
+// Stopwords that should never be resolved as tokens
+const STOPWORDS = new Set([
+  'swap', 'trocar', 'converter', 'para', 'to', 'de', 'from', 'com', 'with',
+  'tomar', 'emprestado', 'borrow', 'emprestar', 'lending', 'lend',
+  'staking', 'stake', 'alocar', 'aplicar', 'dias', 'day', 'days'
+]);
+
 // Main token resolution function
 export const resolveTokenFromText = (text: string): TokenResolutionResult => {
   if (!text) return { type: 'unknown', originalInput: text };
   
   const tokenMap = getTokenDictionary();
   const normalizedInput = normalizeText(text);
+  
+  // Check if this is a stopword - never resolve stopwords as tokens
+  if (STOPWORDS.has(normalizedInput)) {
+    return { type: 'unknown', originalInput: text };
+  }
   
   // Strategy 1: Exact match
   if (tokenMap.has(normalizedInput)) {
