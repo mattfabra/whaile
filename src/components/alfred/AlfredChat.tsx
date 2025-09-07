@@ -332,9 +332,9 @@ export const AlfredChat = () => {
       {/* Borrowing Confirmation Dialog - show if either condition is met */}
       {showBorrowingDialog && lastBorrowingIntent && (
         <BorrowingConfirmationDialog
-          borrowAsset={lastBorrowingIntent.token || lastBorrowingIntent.borrowAsset}
-          borrowAmount={lastBorrowingIntent.amount || lastBorrowingIntent.borrowAmount}
-          collateralAsset={lastBorrowingIntent.collateral || lastBorrowingIntent.collateralAsset}
+          borrowAsset={lastBorrowingIntent.token}
+          borrowAmount={lastBorrowingIntent.amount}
+          collateralAsset={lastBorrowingIntent.collateralAsset}
           collateralAmount={lastBorrowingIntent.collateralAmount}
           isOpen={showBorrowingDialog}
           onClose={() => {

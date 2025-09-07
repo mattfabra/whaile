@@ -147,6 +147,8 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i,
       // "tomar emprestimo de 1 eth com 5000 usdt"
       /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i,
+      // "tomar 1 eth emprestado com 5000 usdt" (alternative word order)
+      /\b(?:tomar|pegar|pedir)\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+emprest[ía]?do?\s+com\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i,
       // "borrow 1 eth with 5000 usdt"
       /\bborrow\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+with\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i
     ];
@@ -154,18 +156,34 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     for (const pattern of fullBorrowPatterns) {
       const match = text.match(pattern);
       if (match) {
-        const borrowTokenResult = resolveTokenFromText(match[2]);
-        const collateralTokenResult = resolveTokenFromText(match[4]);
+        let borrowTokenIndex, borrowAmountIndex, collateralTokenIndex, collateralAmountIndex;
+        
+        // For alternative word order pattern "tomar 1 eth emprestado com 5000 usdt"
+        if (pattern.source.includes('emprest[ía]?do?\\s+com')) {
+          borrowAmountIndex = 1;
+          borrowTokenIndex = 2;
+          collateralAmountIndex = 3;
+          collateralTokenIndex = 4;
+        } else {
+          // Standard patterns "tomar emprestado 1 eth com 5000 usdt"
+          borrowAmountIndex = 1;
+          borrowTokenIndex = 2;
+          collateralAmountIndex = 3;
+          collateralTokenIndex = 4;
+        }
+        
+        const borrowTokenResult = resolveTokenFromText(match[borrowTokenIndex]);
+        const collateralTokenResult = resolveTokenFromText(match[collateralTokenIndex]);
         
         if (borrowTokenResult.type === 'exact' && collateralTokenResult.type === 'exact') {
           return {
             action: 'borrowing',
             slots: {
-              amount: parseFloat(match[1].replace(',', '.')),
+              amount: parseFloat(match[borrowAmountIndex].replace(',', '.')),
               token: borrowTokenResult.symbol,
               tokenName: borrowTokenResult.symbol,
               collateralAsset: collateralTokenResult.symbol,
-              collateralAmount: parseFloat(match[3].replace(',', '.'))
+              collateralAmount: parseFloat(match[collateralAmountIndex].replace(',', '.'))
             },
             missingSlots: [],
             isComplete: true
@@ -807,7 +825,7 @@ export const useAlfredChat = () => {
               // For borrowing, use the BorrowingConfirmationDialog
               console.log("Setting pending borrowing intent from slot-filling:", completeCommand);
               setPendingBorrowingIntent({
-                asset: updatedSlots.token,
+                token: updatedSlots.token,
                 amount: updatedSlots.amount,
                 collateralAsset: updatedSlots.collateralAsset,
                 collateralAmount: updatedSlots.collateralAmount
@@ -899,29 +917,56 @@ export const useAlfredChat = () => {
         }
       }
       
-      // PRIORITY 2: Check for incomplete operations BEFORE calling Alfred service
+      // PRIORITY 2: Check for complete and incomplete operations BEFORE calling Alfred service
       const incompleteOp = detectIncompleteOperation(text);
       if (incompleteOp) {
-        console.log(`[SLOT] Detected incomplete operation:`, incompleteOp);
+        console.log(`[OPERATION] Detected operation:`, incompleteOp);
         
-        // Ask for the missing slot
-        const question = generateMissingSlotQuestion(incompleteOp, 0);
-        setAwaitingSlot({
-          context: incompleteOp,
-          question: question,
-          attempts: 0
-        });
+        // Handle complete operations immediately
+        if (incompleteOp.isComplete && incompleteOp.action === 'borrowing') {
+          console.log("Complete borrowing operation detected, opening dialog immediately");
+          setPendingBorrowingIntent({
+            token: incompleteOp.slots.token,
+            amount: incompleteOp.slots.amount,
+            collateralAsset: incompleteOp.slots.collateralAsset,
+            collateralAmount: incompleteOp.slots.collateralAmount
+          });
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: "Abrindo confirmação de empréstimo...",
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          
+          setIsLoading(false);
+          return;
+        }
         
-        const assistantMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: question,
-          isUser: false,
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, assistantMessage]);
-        
-        setIsLoading(false);
-        return;
+        // Handle incomplete operations with slot-filling
+        if (!incompleteOp.isComplete) {
+          console.log(`[SLOT] Incomplete operation, missing: ${incompleteOp.missingSlots.join(', ')}`);
+          
+          // Ask for the missing slot
+          const question = generateMissingSlotQuestion(incompleteOp, 0);
+          setAwaitingSlot({
+            context: incompleteOp,
+            question: question,
+            attempts: 0
+          });
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: question,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          
+          setIsLoading(false);
+          return;
+        }
       }
 
       // Call Alfred AI service
@@ -1045,7 +1090,7 @@ export const useAlfredChat = () => {
         if (parsedCommand.action === 'borrowing' || parsedCommand.action === 'borrow') {
           console.log("Setting pending borrowing intent:", parsedCommand);
           setPendingBorrowingIntent({
-            asset: parsedCommand.token,
+            token: parsedCommand.token,
             amount: parsedCommand.amount,
             collateralAsset: parsedCommand.collateral || parsedCommand.collateralAsset,
             collateralAmount: parsedCommand.collateralAmount
@@ -1252,7 +1297,7 @@ export const useAlfredChat = () => {
           if (localCommand.action === 'borrowing') {
             console.log("Setting pending borrowing intent from fallback:", localCommand);
             setPendingBorrowingIntent({
-              asset: localCommand.token,
+              token: localCommand.token,
               amount: localCommand.amount,
               collateralAsset: localCommand.collateral,
               collateralAmount: localCommand.collateralAmount
