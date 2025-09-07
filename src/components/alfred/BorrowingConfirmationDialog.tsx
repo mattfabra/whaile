@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertTriangle, Info } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { AlertTriangle, Info, Target } from 'lucide-react';
 import { calculateRequiredCollateral } from '@/services/crypto/ltvService';
 import { useWallet } from '@/contexts/WalletContext';
 import { priceStore } from '@/services/crypto/price/priceStore';
@@ -162,12 +163,37 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
 
           {/* Collateral Amount Input */}
           <div className="space-y-2">
-            <Label htmlFor="collateralAmount">
-              Quantidade de colateral
-              <span className="text-sm text-muted-foreground ml-2">
-                (Mínimo: {minRequiredCollateral.toFixed(6)})
-              </span>
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="collateralAmount">
+                Quantidade de colateral
+                <span className="text-sm text-muted-foreground ml-2">
+                  (Mínimo: {minRequiredCollateral.toFixed(6)})
+                </span>
+              </Label>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-3"
+                      onClick={() => setCollateralAmount(minRequiredCollateral.toFixed(6))}
+                      disabled={minRequiredCollateral > userCollateralBalance}
+                    >
+                      <Target className="h-3 w-3 mr-1" />
+                      Usar mínimo
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {minRequiredCollateral > userCollateralBalance 
+                      ? "Saldo insuficiente"
+                      : `Preencher com ${minRequiredCollateral.toFixed(6)} ${collateralAsset}`
+                    }
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
             <Input
               id="collateralAmount"
               type="number"

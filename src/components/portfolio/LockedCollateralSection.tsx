@@ -6,9 +6,23 @@ import { Lock } from "lucide-react";
 import { collateralManagementService, LockedCollateral } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
-// Helper function to format values with exactly 2 decimal places
-const formatValue = (amount: number): string => {
+// Helper function to format USD values with exactly 2 decimal places
+const formatUSDValue = (amount: number): string => {
   return amount.toFixed(2);
+};
+
+// Helper function to format crypto amounts with dynamic precision
+const formatCryptoAmount = (amount: number): string => {
+  // For very small amounts, show more decimals
+  if (amount < 0.001) {
+    return amount.toFixed(8);
+  } else if (amount < 1) {
+    return amount.toFixed(6);
+  } else if (amount < 100) {
+    return amount.toFixed(4);
+  } else {
+    return amount.toFixed(2);
+  }
 };
 
 export const LockedCollateralSection: React.FC = () => {
@@ -30,7 +44,7 @@ export const LockedCollateralSection: React.FC = () => {
             Colateral Bloqueado
           </CardTitle>
           <Badge className="bg-orange-500/20 text-orange-400 hover:bg-orange-500/30">
-            ${formatValue(totalLockedValue)}
+            ${formatUSDValue(totalLockedValue)}
           </Badge>
         </div>
       </CardHeader>
@@ -61,10 +75,10 @@ const LockedCollateralItem: React.FC<LockedCollateralItemProps> = ({ collateral 
         <div className="w-2 h-2 bg-orange-500 rounded-full" />
         <div>
           <div className="font-medium text-sm">
-            {formatValue(collateral.amount)} {collateral.asset}
+            {formatCryptoAmount(collateral.amount)} {collateral.asset}
           </div>
           <div className="text-xs text-muted-foreground">
-            Empréstimo: {formatValue(collateral.borrowedAmount)} {collateral.borrowedAsset}
+            Empréstimo: {formatCryptoAmount(collateral.borrowedAmount)} {collateral.borrowedAsset}
           </div>
         </div>
       </div>
