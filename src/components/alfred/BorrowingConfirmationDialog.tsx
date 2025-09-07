@@ -67,7 +67,7 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
   }, [assets, collateralAsset]);
 
   // Validation with epsilon tolerance for floating-point comparisons
-  const EPSILON = 0.000001; // Small tolerance for floating-point comparisons
+  const EPSILON = 0.01; // Tolerance for floating-point comparisons
   const collateralValue = parseFloat(collateralAmount) || 0;
   const isInsufficientCollateral = collateralValue < (minRequiredCollateral - EPSILON);
   const isInsufficientBalance = collateralValue > (userCollateralBalance + EPSILON);

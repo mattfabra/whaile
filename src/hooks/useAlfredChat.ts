@@ -133,24 +133,67 @@ interface TokenDisambiguation {
 const detectIncompleteOperation = (text: string): OperationContext | null => {
   const lowerText = text.toLowerCase();
   
-  // Borrowing detection
-  if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrow')) {
+  // Enhanced borrowing detection with Portuguese patterns
+  if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('borrow')) {
     const amount = normalizeNumber(text);
     
     // Use positional logic to extract the borrowed token
     let token: string | null = null;
+    let collateralAmount: number | null = null;
     
-    // Pattern: "tomar emprestado X eth com Y usdt"
-    const borrowMatch = text.match(/\b(?:tomar|pegar|pedir)\s+emprestado\s+[\d,\.]+\s+(\w+)/i);
-    if (borrowMatch) {
-      const tokenResult = resolveTokenFromText(borrowMatch[1]);
-      if (tokenResult.type === 'exact') {
-        token = tokenResult.symbol;
+    // Enhanced patterns to detect full borrowing expressions
+    const fullBorrowPatterns = [
+      // "tomar emprestado 1 eth com 5000 usdt"
+      /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i,
+      // "tomar emprestimo de 1 eth com 5000 usdt"
+      /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i,
+      // "borrow 1 eth with 5000 usdt"
+      /\bborrow\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+with\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i
+    ];
+    
+    for (const pattern of fullBorrowPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        const borrowTokenResult = resolveTokenFromText(match[2]);
+        const collateralTokenResult = resolveTokenFromText(match[4]);
+        
+        if (borrowTokenResult.type === 'exact' && collateralTokenResult.type === 'exact') {
+          return {
+            action: 'borrowing',
+            slots: {
+              amount: parseFloat(match[1].replace(',', '.')),
+              token: borrowTokenResult.symbol,
+              tokenName: borrowTokenResult.symbol,
+              collateralAsset: collateralTokenResult.symbol,
+              collateralAmount: parseFloat(match[3].replace(',', '.'))
+            },
+            missingSlots: [],
+            isComplete: true
+          };
+        }
+      }
+    }
+    
+    // Partial patterns - only amount and token
+    const partialBorrowPatterns = [
+      /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)/i,
+      /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)/i,
+      /\bborrow\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i
+    ];
+    
+    for (const pattern of partialBorrowPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        const tokenResult = resolveTokenFromText(match[2]);
+        if (tokenResult.type === 'exact') {
+          token = tokenResult.symbol;
+          break;
+        }
       }
     }
     
     // Alternative: look for token after the amount
-    if (!token) {
+    if (!token && amount > 0) {
       const words = text.split(/\s+/);
       const amountIndex = words.findIndex(word => /[\d,\.]+/.test(word));
       
@@ -209,8 +252,9 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
         missingSlots.push('collateralAmount');
       }
     } else if (amount > 0 && token) {
-      // Ask for collateral asset first if we don't have it
-      missingSlots.push('collateralAsset');
+      // Set default collateral asset to USDT if not specified
+      slots.collateralAsset = 'USDT';
+      missingSlots.push('collateralAmount');
     }
     
     // Return incomplete if we're missing any info
@@ -729,47 +773,9 @@ export const useAlfredChat = () => {
         } else if (missingSlot === 'collateralAmount') {
           const amount = normalizeNumber(text);
           if (amount > 0) {
-            // Add epsilon tolerance for minimum collateral validation
-            const EPSILON = 0.000001;
-            const context = awaitingSlot.context;
-            const prices = priceStore.prices || initialPrices;
-            const minCollateral = calculateRequiredCollateral(
-              context.slots.amount,
-              context.slots.token,
-              context.slots.collateralAsset,
-              prices
-            );
-            
-            // Check user balance
-            const userAsset = assets.find(asset => asset.symbol === context.slots.collateralAsset);
-            const userBalance = userAsset ? userAsset.amount : 0;
-            
-            if (amount >= (minCollateral - EPSILON) && amount <= (userBalance + EPSILON)) {
-              slotValue = amount;
-              success = true;
-            } else if (amount < (minCollateral - EPSILON)) {
-              // Not enough collateral
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: `• Valor mínimo: ${minCollateral.toFixed(6)} ${context.slots.collateralAsset}\n• Valor informado: ${amount.toFixed(6)} ${context.slots.collateralAsset}\n• Por favor, insira um valor maior ou igual ao mínimo.`,
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
-              setIsLoading(false);
-              return;
-            } else {
-              // Insufficient balance
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: `• Seu saldo: ${userBalance.toFixed(6)} ${context.slots.collateralAsset}\n• Valor solicitado: ${amount.toFixed(6)} ${context.slots.collateralAsset}\n• Saldo insuficiente. Por favor, insira um valor menor.`,
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
-              setIsLoading(false);
-              return;
-            }
+            // Always proceed to dialog - let the dialog handle validation
+            slotValue = amount;
+            success = true;
           }
         }
         
@@ -801,15 +807,15 @@ export const useAlfredChat = () => {
               // For borrowing, use the BorrowingConfirmationDialog
               console.log("Setting pending borrowing intent from slot-filling:", completeCommand);
               setPendingBorrowingIntent({
-                token: updatedSlots.token,
+                asset: updatedSlots.token,
                 amount: updatedSlots.amount,
-                collateral: updatedSlots.collateralAsset,
+                collateralAsset: updatedSlots.collateralAsset,
                 collateralAmount: updatedSlots.collateralAmount
               });
               
               const assistantMessage: Message = {
                 id: (Date.now() + 1).toString(),
-                text: "Perfeito! Vou abrir o diálogo de empréstimo com os detalhes completos.",
+                text: "Abrindo confirmação de empréstimo...",
                 isUser: false,
                 timestamp: new Date()
               };
@@ -1038,11 +1044,16 @@ export const useAlfredChat = () => {
         // Route to appropriate dialog based on action
         if (parsedCommand.action === 'borrowing' || parsedCommand.action === 'borrow') {
           console.log("Setting pending borrowing intent:", parsedCommand);
-          setPendingBorrowingIntent(parsedCommand);
+          setPendingBorrowingIntent({
+            asset: parsedCommand.token,
+            amount: parsedCommand.amount,
+            collateralAsset: parsedCommand.collateral || parsedCommand.collateralAsset,
+            collateralAmount: parsedCommand.collateralAmount
+          });
           
           const assistantMessage: Message = {
             id: (Date.now() + 1).toString(),
-            text: "Vou abrir o diálogo de empréstimo para você configurar os detalhes.",
+            text: "Abrindo confirmação de empréstimo...",
             isUser: false,
             timestamp: new Date()
           };
@@ -1240,11 +1251,16 @@ export const useAlfredChat = () => {
           
           if (localCommand.action === 'borrowing') {
             console.log("Setting pending borrowing intent from fallback:", localCommand);
-            setPendingBorrowingIntent(localCommand);
+            setPendingBorrowingIntent({
+              asset: localCommand.token,
+              amount: localCommand.amount,
+              collateralAsset: localCommand.collateral,
+              collateralAmount: localCommand.collateralAmount
+            });
             
             const assistantMessage: Message = {
               id: (Date.now() + 1).toString(),
-              text: "Vou abrir o diálogo de empréstimo para você configurar os detalhes.",
+              text: "Abrindo confirmação de empréstimo...",
               isUser: false,
               timestamp: new Date()
             };
