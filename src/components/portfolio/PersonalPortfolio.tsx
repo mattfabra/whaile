@@ -71,7 +71,7 @@ export const PersonalPortfolio: React.FC = () => {
           // Show a toast notification for successful swap
           if (event.detail?.fromCrypto && event.detail?.toCrypto) {
             toast.success(`Swap concluído: ${event.detail?.fromAmount} ${event.detail?.fromCrypto} → ${event.detail?.toCrypto}`, {
-              duration: 3000,
+              duration: 5000,
             });
           }
           

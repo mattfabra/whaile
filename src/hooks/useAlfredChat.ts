@@ -120,6 +120,8 @@ interface OperationContext {
   slots: { [key: string]: any };
   missingSlots: string[];
   isComplete: boolean;
+  type?: string;
+  data?: any;
 }
 
 interface TokenDisambiguation {
@@ -131,7 +133,42 @@ interface TokenDisambiguation {
 
 // Helper function to detect incomplete operations
 const detectIncompleteOperation = (text: string): OperationContext | null => {
+  console.log('🔍 Detecting operations in text:', text);
   const lowerText = text.toLowerCase();
+  
+  // First check for swap operations - handle complete requests
+  if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+    const swapPatterns = [
+      /\b(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+(?:para|to|por|p\/|pra|em)\s+(\w+)/i,
+      /\b(?:trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+(?:para|to|por|p\/|pra|em)\s+(\w+)/i
+    ];
+
+    for (const pattern of swapPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        const amount = parseFloat(match[1].replace(',', '.'));
+        const fromTokenResult = resolveTokenFromText(match[2]);
+        const toTokenResult = resolveTokenFromText(match[3]);
+        
+        console.log('🎯 Detected complete swap operation:', {
+          amount, fromToken: fromTokenResult.symbol, toToken: toTokenResult.symbol
+        });
+        
+        if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact') {
+          return {
+            action: 'swap',
+            slots: {
+              amount,
+              fromToken: fromTokenResult.symbol,
+              toToken: toTokenResult.symbol
+            },
+            missingSlots: [],
+            isComplete: true
+          };
+        }
+      }
+    }
+  }
   
   // Enhanced borrowing detection with Portuguese patterns
   if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('borrow')) {
@@ -745,6 +782,58 @@ export const useAlfredChat = () => {
       timestamp: new Date(),
     };
     setMessages(prev => [...prev, userMessage]);
+    setIsLoading(true);
+
+    try {
+      // First check if this is a complete operation that we can handle locally
+      const operation = detectIncompleteOperation(text.trim());
+      
+      if (operation?.type === 'swap' && operation.isComplete) {
+        console.log('🎯 Complete swap detected, opening dialog immediately');
+        const { amount, fromToken, toToken } = operation.data;
+        
+        // Create transaction confirmation for swap
+        const swapConfirmation = createTransactionConfirmation({
+          action: 'swap',
+          amount,
+          fromToken,
+          toToken
+        });
+        setPendingConfirmation(swapConfirmation);
+        
+        setMessages(prev => [...prev, { 
+          id: (Date.now() + 1).toString(),
+          text: "Abrindo confirmação de swap...", 
+          isUser: false,
+          timestamp: new Date()
+        }]);
+        setIsLoading(false);
+        return;
+      }
+      
+      if (operation?.type === 'borrowing' && operation.isComplete) {
+        console.log('🎯 Complete borrowing detected, opening dialog immediately');
+        const { amount, token, collateralAmount, collateralAsset } = operation.data;
+        
+        setPendingBorrowingIntent({
+          token,
+          amount,
+          collateralAsset,
+          collateralAmount
+        });
+        
+        setMessages(prev => [...prev, { 
+          id: (Date.now() + 1).toString(),
+          text: "Abrindo confirmação de empréstimo...", 
+          isUser: false,
+          timestamp: new Date()
+        }]);
+        setIsLoading(false);
+        return;
+      }
+    } catch (error) {
+      console.error('Error in early operation detection:', error);
+    }
     setIsLoading(true);
 
     try {
