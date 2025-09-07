@@ -66,11 +66,12 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
     return asset?.amount || 0;
   }, [assets, collateralAsset]);
 
-  // Validation
+  // Validation with epsilon tolerance for floating-point comparisons
+  const EPSILON = 0.000001; // Small tolerance for floating-point comparisons
   const collateralValue = parseFloat(collateralAmount) || 0;
-  const isInsufficientCollateral = collateralValue < minRequiredCollateral;
-  const isInsufficientBalance = collateralValue > userCollateralBalance;
-  const canProceed = collateralValue >= minRequiredCollateral && collateralValue <= userCollateralBalance && collateralValue > 0;
+  const isInsufficientCollateral = collateralValue < (minRequiredCollateral - EPSILON);
+  const isInsufficientBalance = collateralValue > (userCollateralBalance + EPSILON);
+  const canProceed = collateralValue >= (minRequiredCollateral - EPSILON) && collateralValue <= (userCollateralBalance + EPSILON) && collateralValue > 0;
 
   // Calculate USD values for display with fallback prices
   const prices = [...priceStore.prices];

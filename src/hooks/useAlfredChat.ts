@@ -204,14 +204,16 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     
     if (collateralAsset) {
       slots.collateralAsset = collateralAsset;
-      // If we have all the basic info (token, amount, collateralAsset), let it proceed to dialog
-      // Don't mark as incomplete - let the dialog handle collateral amount input
+      // Always ask for collateral amount if we have the basic info
+      if (amount > 0 && token) {
+        missingSlots.push('collateralAmount');
+      }
     } else if (amount > 0 && token) {
-      // Only ask for collateral asset if we don't have it
+      // Ask for collateral asset first if we don't have it
       missingSlots.push('collateralAsset');
     }
     
-    // Only return incomplete if we're missing essential info (not just collateral amount)
+    // Return incomplete if we're missing any info
     if (missingSlots.length > 0) {
       return {
         action: 'borrowing',
@@ -727,7 +729,8 @@ export const useAlfredChat = () => {
         } else if (missingSlot === 'collateralAmount') {
           const amount = normalizeNumber(text);
           if (amount > 0) {
-            // Validate minimum collateral requirement
+            // Add epsilon tolerance for minimum collateral validation
+            const EPSILON = 0.000001;
             const context = awaitingSlot.context;
             const prices = priceStore.prices || initialPrices;
             const minCollateral = calculateRequiredCollateral(
@@ -737,14 +740,29 @@ export const useAlfredChat = () => {
               prices
             );
             
-            if (amount >= minCollateral) {
+            // Check user balance
+            const userAsset = assets.find(asset => asset.symbol === context.slots.collateralAsset);
+            const userBalance = userAsset ? userAsset.amount : 0;
+            
+            if (amount >= (minCollateral - EPSILON) && amount <= (userBalance + EPSILON)) {
               slotValue = amount;
               success = true;
-            } else {
+            } else if (amount < (minCollateral - EPSILON)) {
               // Not enough collateral
               const assistantMessage: Message = {
                 id: (Date.now() + 1).toString(),
-                text: `O valor mínimo de colateral necessário é ${minCollateral.toFixed(2)} ${context.slots.collateralAsset}. Por favor, insira um valor maior ou igual a este mínimo.`,
+                text: `• Valor mínimo: ${minCollateral.toFixed(6)} ${context.slots.collateralAsset}\n• Valor informado: ${amount.toFixed(6)} ${context.slots.collateralAsset}\n• Por favor, insira um valor maior ou igual ao mínimo.`,
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+              setIsLoading(false);
+              return;
+            } else {
+              // Insufficient balance
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: `• Seu saldo: ${userBalance.toFixed(6)} ${context.slots.collateralAsset}\n• Valor solicitado: ${amount.toFixed(6)} ${context.slots.collateralAsset}\n• Saldo insuficiente. Por favor, insira um valor menor.`,
                 isUser: false,
                 timestamp: new Date()
               };
@@ -833,7 +851,7 @@ export const useAlfredChat = () => {
               const userAsset = assets.find(asset => asset.symbol === updatedSlots.collateralAsset);
               const userBalance = userAsset ? userAsset.amount : 0;
               
-              nextQuestion = `Qual valor de ${updatedSlots.collateralAsset} deseja usar como colateral? Mínimo: ${minCollateral.toFixed(2)}. Seu saldo: ${userBalance.toFixed(2)}. Responda apenas com o número.`;
+              nextQuestion = `Qual valor de ${updatedSlots.collateralAsset} deseja usar como colateral para tomar ${updatedSlots.amount} ${updatedSlots.token}?\n\n• Mínimo necessário: ${minCollateral.toFixed(6)} ${updatedSlots.collateralAsset}\n• Seu saldo disponível: ${userBalance.toFixed(6)} ${updatedSlots.collateralAsset}\n\nResponda apenas com o número.`;
             }
             
             setAwaitingSlot({ context: updatedContext, question: nextQuestion, attempts: 0 });
