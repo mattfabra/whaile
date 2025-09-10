@@ -950,6 +950,26 @@ export const useAlfredChat = () => {
     setMessages(prev => [...prev, message]);
   };
 
+  // Helper function to get action description in Portuguese
+  const getActionDescription = (command: any): string => {
+    switch (command.action) {
+      case 'swap':
+        return `um swap de ${command.amount} ${command.fromToken} para ${command.toToken}`;
+      case 'staking':
+        const periodText = command.period ? ` por ${command.period} dias` : '';
+        return `staking de ${command.amount} ${command.token}${periodText}`;
+      case 'lending':
+        return `empréstimo de ${command.amount} ${command.token}`;
+      case 'borrowing':
+        const collateralText = command.collateral ? ` usando ${command.collateral} como colateral` : '';
+        return `empréstimo de ${command.amount} ${command.token}${collateralText}`;
+      case 'insurance':
+        return `seguro de ${command.amount} ${command.token} contra riscos de ${command.riskType || 'smart contract'}`;
+      default:
+        return 'uma operação';
+    }
+  };
+
   const createTransactionConfirmation = (command: any): TransactionConfirmation => {
     return {
       action: command.action,
@@ -1739,26 +1759,6 @@ export const useAlfredChat = () => {
     setAwaitingSlot(null);
   }, []);
 
-  // Helper function to get action description in Portuguese
-  const getActionDescription = (command: any): string => {
-    switch (command.action) {
-      case 'swap':
-        return `um swap de ${command.amount} ${command.fromToken} para ${command.toToken}`;
-      case 'staking':
-        const periodText = command.period ? ` por ${command.period} dias` : '';
-        return `staking de ${command.amount} ${command.token}${periodText}`;
-      case 'lending':
-        return `empréstimo de ${command.amount} ${command.token}`;
-      case 'borrowing':
-        const collateralText = command.collateral ? ` usando ${command.collateral} como colateral` : '';
-        return `empréstimo de ${command.amount} ${command.token}${collateralText}`;
-      case 'insurance':
-        return `seguro de ${command.amount} ${command.token} contra riscos de ${command.riskType || 'smart contract'}`;
-      default:
-        return 'uma operação';
-    }
-  };
-
   return {
     messages,
     isLoading,
@@ -1775,6 +1775,6 @@ export const useAlfredChat = () => {
     clearTokenDisambiguation,
     clearAwaitingSlot,
     setPendingBorrowingIntent,
-    addMessage, // Expose addMessage function
+    addMessage,
   };
 };
