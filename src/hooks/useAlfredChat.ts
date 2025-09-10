@@ -356,12 +356,10 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
         }
       }
     }
-    
+
     // If we had USD amount but couldn't complete any operations due to missing prices, inform the user
-    if (usdAmount) {
-      console.log('⚠️ USD amount detected but price conversion failed');
-      // This will continue to the normal Alfred processing where it can ask for token amounts
-    }
+    console.log('⚠️ USD amount detected but price conversion failed');
+    // This will continue to the normal Alfred processing where it can ask for token amounts
   }
   
   // First check for swap operations - handle complete requests
@@ -1775,6 +1773,6 @@ export const useAlfredChat = () => {
     clearTokenDisambiguation,
     clearAwaitingSlot,
     setPendingBorrowingIntent,
-    addMessage,
+    addMessage
   };
 };
