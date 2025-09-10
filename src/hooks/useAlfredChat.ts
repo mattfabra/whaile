@@ -316,11 +316,11 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
                 missingSlots,
                 isComplete: missingSlots.length === 0
               };
+            }
           }
         }
-      }
     }
-    
+    }
     // USD-based lending detection
     if (lowerText.includes('emprestar') || lowerText.includes('lending') || lowerText.includes('lend') || lowerText.includes('empréstimo')) {
       const usdLendingPatterns = [
