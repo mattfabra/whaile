@@ -91,6 +91,51 @@ const normalizeNumber = (text: string): number => {
   return isNaN(num) ? 0 : num;
 };
 
+// Helper function to parse USD amounts from text
+const parseUsdAmount = (text: string): number | null => {
+  // Patterns to match USD amounts: $500, 500 USD, 500 dólares, etc.
+  const usdPatterns = [
+    /\$(\d+(?:[.,]\d+)?)/i,
+    /(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)/i,
+    /(\d+(?:[.,]\d+)?)\s*(?:em\s+)?(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)/i
+  ];
+  
+  for (const pattern of usdPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      const amount = parseFloat(match[1].replace(',', '.'));
+      if (!isNaN(amount) && amount > 0) {
+        return amount;
+      }
+    }
+  }
+  
+  return null;
+};
+
+// Helper function to get token price with fallbacks
+const getPrice = (symbol: string): number => {
+  const price = priceStore.prices.find(p => p.symbol === symbol)?.price;
+  if (price) return price;
+  
+  // Fallback to initial prices
+  const fallbackPrice = initialPrices.find(p => p.symbol === symbol)?.price;
+  if (fallbackPrice) return fallbackPrice;
+  
+  // Stablecoin fallback
+  const stablecoins = ['USDT', 'USDC', 'DAI', 'BUSD'];
+  if (stablecoins.includes(symbol)) return 1.0;
+  
+  return 0;
+};
+
+// Helper function to convert USD to token amount
+const usdToToken = (usdAmount: number, tokenSymbol: string): number => {
+  const price = getPrice(tokenSymbol);
+  if (price === 0) return 0;
+  return usdAmount / price;
+};
+
 interface Message {
   id: string;
   text: string;
@@ -135,6 +180,189 @@ interface TokenDisambiguation {
 const detectIncompleteOperation = (text: string): OperationContext | null => {
   console.log('🔍 Detecting operations in text:', text);
   const lowerText = text.toLowerCase();
+  
+  // Check for USD-based operations first
+  const usdAmount = parseUsdAmount(text);
+  if (usdAmount) {
+    console.log('💰 USD amount detected:', usdAmount);
+    
+    // USD-based swap detection
+    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+      const usdSwapPatterns = [
+        /\b(?:swap|trocar|converter)\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:para|to|por|p\/|pra|em)\s+(\w+)/i,
+        /\b(?:swap|trocar|converter)\s+(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:para|to|por|p\/|pra|em)\s+(\w+)/i
+      ];
+      
+      for (const pattern of usdSwapPatterns) {
+        const match = text.match(pattern);
+        if (match) {
+          const fromTokenResult = resolveTokenFromText(match[1]);
+          const toTokenResult = resolveTokenFromText(match[2]);
+          
+          if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact') {
+            const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
+            const fromPrice = getPrice(fromTokenResult.symbol);
+            const toPrice = getPrice(toTokenResult.symbol);
+            
+            if (fromAmount > 0 && fromPrice > 0 && toPrice > 0) {
+              console.log('🎯 Complete USD-based swap detected:', {
+                usdAmount, fromToken: fromTokenResult.symbol, toToken: toTokenResult.symbol, fromAmount
+              });
+              
+              return {
+                action: 'swap',
+                slots: {
+                  amount: fromAmount,
+                  fromToken: fromTokenResult.symbol,
+                  toToken: toTokenResult.symbol,
+                  originalUsdAmount: usdAmount,
+                  fromAmountApprox: fromAmount,
+                  toAmountApprox: usdToToken(usdAmount, toTokenResult.symbol)
+                },
+                missingSlots: [],
+                isComplete: true
+              };
+            }
+          }
+        }
+      }
+    }
+    
+    // USD-based staking detection
+    if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('alocar') || lowerText.includes('aplicar')) {
+      const usdStakingPatterns = [
+        /\b(?:staking|stake|aplicar|alocar)\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:por\s+(\d+)\s*(?:dias?|days?)))?/i
+      ];
+      
+      for (const pattern of usdStakingPatterns) {
+        const match = text.match(pattern);
+        if (match) {
+          const tokenResult = resolveTokenFromText(match[1]);
+          if (tokenResult.type === 'exact') {
+            const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
+            const tokenPrice = getPrice(tokenResult.symbol);
+            const period = match[2] ? parseInt(match[2]) : null;
+            
+            if (tokenAmount > 0 && tokenPrice > 0) {
+              console.log('🎯 Complete USD-based staking detected:', {
+                usdAmount, token: tokenResult.symbol, tokenAmount, period
+              });
+              
+              return {
+                action: 'staking',
+                slots: {
+                  amount: tokenAmount,
+                  token: tokenResult.symbol,
+                  tokenName: tokenResult.symbol,
+                  period: period || 30,
+                  originalUsdAmount: usdAmount
+                },
+                missingSlots: period ? [] : ['period'],
+                isComplete: period !== null
+              };
+            }
+          }
+        }
+      }
+    }
+    
+    // USD-based borrowing detection
+    if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('borrow')) {
+      const usdBorrowingPatterns = [
+        /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+com\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
+        /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+com\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i
+      ];
+      
+      for (const pattern of usdBorrowingPatterns) {
+        const match = text.match(pattern);
+        if (match) {
+          const borrowTokenResult = resolveTokenFromText(match[1]);
+          const collateralTokenResult = match[2] ? resolveTokenFromText(match[2]) : null;
+          
+          if (borrowTokenResult.type === 'exact') {
+            const borrowAmount = usdToToken(usdAmount, borrowTokenResult.symbol);
+            const borrowPrice = getPrice(borrowTokenResult.symbol);
+            const collateralAmount = match[3] ? parseFloat(match[3].replace(',', '.')) : null;
+            
+            if (borrowAmount > 0 && borrowPrice > 0) {
+              console.log('🎯 USD-based borrowing detected:', {
+                usdAmount, borrowToken: borrowTokenResult.symbol, borrowAmount, collateralToken: collateralTokenResult?.symbol, collateralAmount
+              });
+              
+              const slots: any = {
+                amount: borrowAmount,
+                token: borrowTokenResult.symbol,
+                tokenName: borrowTokenResult.symbol,
+                originalUsdAmount: usdAmount
+              };
+              
+              const missingSlots: string[] = [];
+              
+              if (collateralTokenResult?.type === 'exact') {
+                slots.collateralAsset = collateralTokenResult.symbol;
+                if (collateralAmount) {
+                  slots.collateralAmount = collateralAmount;
+                } else {
+                  missingSlots.push('collateralAmount');
+                }
+              } else {
+                slots.collateralAsset = 'USDT';
+                missingSlots.push('collateralAmount');
+              }
+              
+              return {
+                action: 'borrowing',
+                slots,
+                missingSlots,
+                isComplete: missingSlots.length === 0
+              };
+            }
+          }
+      }
+    }
+    
+    // If we had USD amount but couldn't complete any operations due to missing prices, inform the user
+    if (usdAmount) {
+      console.log('⚠️ USD amount detected but price conversion failed');
+      // This will continue to the normal Alfred processing where it can ask for token amounts
+    }
+    
+    // USD-based lending detection
+    if (lowerText.includes('emprestar') || lowerText.includes('lending') || lowerText.includes('lend') || lowerText.includes('empréstimo')) {
+      const usdLendingPatterns = [
+        /\b(?:emprestar|lending|lend)\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)/i
+      ];
+      
+      for (const pattern of usdLendingPatterns) {
+        const match = text.match(pattern);
+        if (match) {
+          const tokenResult = resolveTokenFromText(match[1]);
+          if (tokenResult.type === 'exact') {
+            const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
+            const tokenPrice = getPrice(tokenResult.symbol);
+            
+            if (tokenAmount > 0 && tokenPrice > 0) {
+              console.log('🎯 Complete USD-based lending detected:', {
+                usdAmount, token: tokenResult.symbol, tokenAmount
+              });
+              
+              return {
+                action: 'lending',
+                slots: {
+                  amount: tokenAmount,
+                  token: tokenResult.symbol,
+                  tokenName: tokenResult.symbol,
+                  originalUsdAmount: usdAmount
+                },
+                missingSlots: [],
+                isComplete: true
+              };
+            }
+          }
+        }
+      }
+    }
+  }
   
   // First check for swap operations - handle complete requests
   if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
@@ -788,16 +1016,19 @@ export const useAlfredChat = () => {
       // First check if this is a complete operation that we can handle locally
       const operation = detectIncompleteOperation(text.trim());
       
-      if (operation?.type === 'swap' && operation.isComplete) {
+      if (operation?.action === 'swap' && operation.isComplete) {
         console.log('🎯 Complete swap detected, opening dialog immediately');
-        const { amount, fromToken, toToken } = operation.data;
+        const { amount, fromToken, toToken, originalUsdAmount, fromAmountApprox, toAmountApprox } = operation.slots;
         
         // Create transaction confirmation for swap
         const swapConfirmation = createTransactionConfirmation({
           action: 'swap',
           amount,
           fromToken,
-          toToken
+          toToken,
+          originalUsdAmount,
+          fromAmountApprox,
+          toAmountApprox
         });
         setPendingConfirmation(swapConfirmation);
         
@@ -811,16 +1042,64 @@ export const useAlfredChat = () => {
         return;
       }
       
-      if (operation?.type === 'borrowing' && operation.isComplete) {
+      if (operation?.action === 'borrowing' && operation.isComplete) {
         console.log('🎯 Complete borrowing detected, opening dialog immediately');
-        const { amount, token, collateralAmount, collateralAsset } = operation.data;
+        const { amount, token, collateralAmount, collateralAsset, originalUsdAmount } = operation.slots;
         
         setPendingBorrowingIntent({
           token,
           amount,
           collateralAsset,
-          collateralAmount
+          collateralAmount,
+          originalUsdAmount
         });
+        
+        setMessages(prev => [...prev, { 
+          id: (Date.now() + 1).toString(),
+          text: "Abrindo confirmação de empréstimo...", 
+          isUser: false,
+          timestamp: new Date()
+        }]);
+        setIsLoading(false);
+        return;
+      }
+      
+      if (operation?.action === 'staking' && operation.isComplete) {
+        console.log('🎯 Complete staking detected, opening dialog immediately');
+        const { amount, token, period, originalUsdAmount } = operation.slots;
+        
+        // Create transaction confirmation for staking
+        const stakingConfirmation = createTransactionConfirmation({
+          action: 'staking',
+          amount,
+          token,
+          period,
+          originalUsdAmount
+        });
+        setPendingConfirmation(stakingConfirmation);
+        
+        setMessages(prev => [...prev, { 
+          id: (Date.now() + 1).toString(),
+          text: "Abrindo confirmação de staking...", 
+          isUser: false,
+          timestamp: new Date()
+        }]);
+        setIsLoading(false);
+        return;
+      }
+      
+      if (operation?.action === 'lending' && operation.isComplete) {
+        console.log('🎯 Complete lending detected, opening dialog immediately');
+        const { amount, token, originalUsdAmount } = operation.slots;
+        
+        // Create transaction confirmation for lending
+        const lendingConfirmation = createTransactionConfirmation({
+          action: 'lending',
+          amount,
+          token,
+          originalUsdAmount
+        });
+        setPendingConfirmation(lendingConfirmation);
         
         setMessages(prev => [...prev, { 
           id: (Date.now() + 1).toString(),
@@ -917,7 +1196,8 @@ export const useAlfredChat = () => {
                 token: updatedSlots.token,
                 amount: updatedSlots.amount,
                 collateralAsset: updatedSlots.collateralAsset,
-                collateralAmount: updatedSlots.collateralAmount
+                collateralAmount: updatedSlots.collateralAmount,
+                originalUsdAmount: updatedSlots.originalUsdAmount
               });
               
               const assistantMessage: Message = {

@@ -230,7 +230,8 @@ const STOPWORDS = new Set([
   'swap', 'trocar', 'converter', 'para', 'to', 'de', 'from', 'com', 'with',
   'tomar', 'emprestado', 'borrow', 'emprestar', 'lending', 'lend',
   'staking', 'stake', 'alocar', 'aplicar', 'dias', 'day', 'days',
-  'pra', 'p/', 'em', 'por'
+  'pra', 'p/', 'em', 'por',
+  'usd', 'dólar', 'dólares', 'dolar', 'dolares', 'dollar', 'dollars', '$'
 ]);
 
 // Main token resolution function

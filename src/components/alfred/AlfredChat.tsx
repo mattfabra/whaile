@@ -336,6 +336,7 @@ export const AlfredChat = () => {
           borrowAmount={lastBorrowingIntent.amount}
           collateralAsset={lastBorrowingIntent.collateralAsset}
           collateralAmount={lastBorrowingIntent.collateralAmount}
+          originalUsdAmount={lastBorrowingIntent.originalUsdAmount}
           isOpen={showBorrowingDialog}
           onClose={() => {
             setShowBorrowingDialog(false);

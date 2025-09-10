@@ -53,19 +53,39 @@ export const TransactionConfirmationDialog: React.FC<TransactionConfirmationDial
   };
 
   const renderTransactionDetails = () => {
-    const { action, fromToken, toToken, amount, token, period, collateral, details } = confirmation.details;
+    const { action, fromToken, toToken, amount, token, period, collateral, details, originalUsdAmount, fromAmountApprox, toAmountApprox } = confirmation.details;
     
     switch (action) {
       case 'swap':
         return (
           <div className="space-y-2">
+            {originalUsdAmount && (
+              <div className="flex justify-between items-center">
+                <span className="font-medium">Valor informado:</span>
+                <span className="text-foreground">${originalUsdAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            )}
             <div className="flex justify-between items-center">
               <span className="font-medium">De:</span>
-              <span className="text-foreground">{fromToken || confirmation.details.fromTokenName}</span>
+              <span className="text-foreground">
+                {fromToken || confirmation.details.fromTokenName}
+                {originalUsdAmount && fromAmountApprox && (
+                  <span className="text-sm text-muted-foreground ml-1">
+                    (~{fromAmountApprox.toFixed(6)})
+                  </span>
+                )}
+              </span>
             </div>
             <div className="flex justify-between items-center">
               <span className="font-medium">Para:</span>
-              <span className="text-foreground">{toToken || confirmation.details.toTokenName}</span>
+              <span className="text-foreground">
+                {toToken || confirmation.details.toTokenName}
+                {originalUsdAmount && toAmountApprox && (
+                  <span className="text-sm text-muted-foreground ml-1">
+                    (~{toAmountApprox.toFixed(6)})
+                  </span>
+                )}
+              </span>
             </div>
             <div className="flex justify-between items-center">
               <span className="font-medium">Quantidade:</span>
@@ -77,9 +97,22 @@ export const TransactionConfirmationDialog: React.FC<TransactionConfirmationDial
       case 'staking':
         return (
           <div className="space-y-2">
+            {originalUsdAmount && (
+              <div className="flex justify-between items-center">
+                <span className="font-medium">Valor informado:</span>
+                <span className="text-foreground">${originalUsdAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            )}
             <div className="flex justify-between items-center">
               <span className="font-medium">Token:</span>
-              <span className="text-foreground">{token}</span>
+              <span className="text-foreground">
+                {token}
+                {originalUsdAmount && (
+                  <span className="text-sm text-muted-foreground ml-1">
+                    (~{amount} {token})
+                  </span>
+                )}
+              </span>
             </div>
             <div className="flex justify-between items-center">
               <span className="font-medium">Quantidade:</span>
@@ -88,7 +121,7 @@ export const TransactionConfirmationDialog: React.FC<TransactionConfirmationDial
             {period && (
               <div className="flex justify-between items-center">
                 <span className="font-medium">Período:</span>
-                <span className="text-foreground">{period}</span>
+                <span className="text-foreground">{period} dias</span>
               </div>
             )}
           </div>
@@ -97,9 +130,22 @@ export const TransactionConfirmationDialog: React.FC<TransactionConfirmationDial
       case 'lending':
         return (
           <div className="space-y-2">
+            {originalUsdAmount && (
+              <div className="flex justify-between items-center">
+                <span className="font-medium">Valor informado:</span>
+                <span className="text-foreground">${originalUsdAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+            )}
             <div className="flex justify-between items-center">
               <span className="font-medium">Token:</span>
-              <span className="text-foreground">{token}</span>
+              <span className="text-foreground">
+                {token}
+                {originalUsdAmount && (
+                  <span className="text-sm text-muted-foreground ml-1">
+                    (~{amount} {token})
+                  </span>
+                )}
+              </span>
             </div>
             <div className="flex justify-between items-center">
               <span className="font-medium">Quantidade:</span>

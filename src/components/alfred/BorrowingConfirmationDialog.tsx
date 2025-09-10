@@ -16,6 +16,7 @@ interface BorrowingConfirmationDialogProps {
   borrowAmount: number;
   collateralAsset: string;
   collateralAmount?: number;
+  originalUsdAmount?: number;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -25,6 +26,7 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
   borrowAmount,
   collateralAsset,
   collateralAmount: propCollateralAmount,
+  originalUsdAmount,
   isOpen,
   onClose,
 }) => {
@@ -146,6 +148,11 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
                   ~${borrowValueUSD.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
                 </span>
               </div>
+              {originalUsdAmount && (
+                <div className="text-sm text-muted-foreground mt-1">
+                  Valor informado: ${originalUsdAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (~{borrowAmount.toFixed(6)} {borrowAsset})
+                </div>
+              )}
             </div>
           </div>
 
