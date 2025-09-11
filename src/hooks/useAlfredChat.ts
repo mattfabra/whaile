@@ -1339,7 +1339,7 @@ export const useAlfredChat = () => {
       console.log(`[INTENT] User intent classified as: ${userIntent}`);
       
       // If it's clearly a question, handle it directly with Alfred AI
-      if (isQuestionIntent(text.trim())) {
+      if (!awaitingSlot && isQuestionIntent(text.trim())) {
         console.log(`[INTENT] Processing as question, querying Alfred AI directly`);
         
         const result = await queryAlfred(text.trim());
