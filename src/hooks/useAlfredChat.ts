@@ -55,13 +55,18 @@ const QUESTION_PATTERNS = [
   // Help requests
   /\b(ajuda|ajudar|info|informação|informações|dúvida|dúvidas|entender)\b/i,
   
+  // Hypothetical/explanatory contexts
+  /\b(se|caso|quando)\s+(?:alguém|alguem|eu|você|voce)/i,
+  /\b(então|entao|aí|ai|daí|dai)\s*,?\s*(?:eu|você|voce)/i,
+  /\beu\s+(?:recebo|ganho|tenho|obtenho)/i,
+  
   // Question structures
   /\?$/,  // Ends with question mark
   /^(me|você pode|pode|consegue|sabe)/i, // Starts with request phrases
 ];
 
 const OPERATION_PATTERNS = [
-  // Direct action verbs
+  // Direct action verbs (but will be filtered by explanatory context check)
   /\b(swap|trocar|converter|staking|stake|aplicar|investir|emprestar|lending|tomar|pegar|pedir|sacar|retirar|borrow)\b/i,
   
   // Command structures
@@ -72,6 +77,37 @@ const OPERATION_PATTERNS = [
 ];
 
 /**
+ * Detects if the text is in an explanatory/hypothetical context
+ */
+const isExplanatoryContext = (text: string): boolean => {
+  const normalizedText = stripAccents(text.toLowerCase().trim());
+  
+  // Patterns that indicate explanatory/hypothetical context
+  const explanatoryPatterns = [
+    // Hypothetical scenarios: "se alguém pegar", "caso eu faça"
+    /\b(se|caso)\s+(?:alguém|alguem|eu|você|voce|uma pessoa|o usuário|usuario)/i,
+    
+    // Consequential expressions: "então eu recebo", "aí eu ganho"
+    /\b(então|entao|aí|ai|daí|dai)\s*,?\s*(?:eu|você|voce)\s+(?:recebo|ganho|tenho|obtenho|consigo)/i,
+    
+    // Explanation patterns: "eu recebo juros se..."
+    /\b(?:eu|você|voce)\s+(?:recebo|ganho|tenho|obtenho)\s+.*\b(se|caso|quando)/i,
+    
+    // Question about receiving/gaining something
+    /\b(?:eu|você|voce)\s+(?:recebo|ganho|tenho|obtenho|consigo)\s+(?:juros|rendimento|lucro|benefício)/i,
+  ];
+  
+  const hasExplanatoryContext = explanatoryPatterns.some(pattern => pattern.test(normalizedText));
+  
+  if (hasExplanatoryContext) {
+    console.log(`[INTENT] Explanatory context detected in: "${text}"`);
+    return true;
+  }
+  
+  return false;
+};
+
+/**
  * Classifies user intent as either 'question', 'operation', or 'ambiguous'
  */
 const classifyIntent = (text: string): 'question' | 'operation' | 'ambiguous' => {
@@ -79,17 +115,23 @@ const classifyIntent = (text: string): 'question' | 'operation' | 'ambiguous' =>
   
   console.log(`[INTENT] Classifying: "${text}"`);
   
-  // Check for strong question indicators first
+  // FIRST: Check for explanatory context - this takes priority
+  if (isExplanatoryContext(text)) {
+    console.log(`[INTENT] Explanatory context detected, treating as question: ${text}`);
+    return 'question';
+  }
+  
+  // Check for strong question indicators
   const isStrongQuestion = QUESTION_PATTERNS.some(pattern => pattern.test(normalizedText));
   if (isStrongQuestion) {
-    console.log(`[INTENT] Strong question detected: ${text}`);
+    console.log(`[INTENT] Strong question pattern detected: ${text}`);
     return 'question';
   }
   
   // Check for strong operation indicators
   const isStrongOperation = OPERATION_PATTERNS.some(pattern => pattern.test(normalizedText));
   if (isStrongOperation) {
-    console.log(`[INTENT] Strong operation detected: ${text}`);
+    console.log(`[INTENT] Strong operation pattern detected: ${text}`);
     return 'operation';
   }
   
@@ -98,22 +140,22 @@ const classifyIntent = (text: string): 'question' | 'operation' | 'ambiguous' =>
   const hasOperationElements = OPERATION_PATTERNS.some(pattern => pattern.test(normalizedText));
   
   if (hasQuestionElements && hasOperationElements) {
-    console.log(`[INTENT] Ambiguous intent detected: ${text}`);
+    console.log(`[INTENT] Ambiguous intent detected (mixed patterns): ${text}`);
     return 'ambiguous';
   }
   
   if (hasQuestionElements) {
-    console.log(`[INTENT] Question detected: ${text}`);
+    console.log(`[INTENT] Question elements detected: ${text}`);
     return 'question';
   }
   
   if (hasOperationElements) {
-    console.log(`[INTENT] Operation detected: ${text}`);
+    console.log(`[INTENT] Operation elements detected: ${text}`);
     return 'operation';
   }
   
   // Default to question for safety (better to explain than execute wrong action)
-  console.log(`[INTENT] Defaulting to question for: ${text}`);
+  console.log(`[INTENT] No clear patterns, defaulting to question for: ${text}`);
   return 'question';
 };
 
