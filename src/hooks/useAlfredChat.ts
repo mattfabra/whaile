@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { queryAlfred } from '@/services/alfred/alfredService';
 import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
 import { useStaking } from '@/contexts/StakingContext';
@@ -6,30 +6,18 @@ import { useLending } from '@/hooks/useLending';
 import { useBorrowing } from '@/hooks/useBorrowing';
 import { useWallet } from '@/contexts/WalletContext';
 import { validateFinancialBalance } from '@/utils/financialValidation';
+import { toast } from "@/hooks/use-toast";
 import { priceStore } from '@/services/crypto/price/priceStore';
 import { stakingConfig } from '@/components/staking/config';
 import { initialPrices } from '@/services/crypto/initialData';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
 import { 
   resolveTokenFromText, 
   generateTokenClarificationMessage, 
   generateUnknownTokenMessage,
   TokenResolutionResult
 } from '@/services/alfred/tokenNormalization';
-
-// Simple calculation for minimum collateral (LTV of 70%)
-const calculateRequiredCollateral = (
-  borrowAmount: number,
-  borrowToken: string,
-  collateralToken: string,
-  prices: Array<{ symbol: string; price: number }>
-): number => {
-  const borrowPrice = prices.find(p => p.symbol === borrowToken)?.price || 1;
-  const collateralPrice = prices.find(p => p.symbol === collateralToken)?.price || 1;
-  const borrowValue = borrowAmount * borrowPrice;
-  const ltv = 0.7; // 70% LTV ratio
-  const requiredCollateralValue = borrowValue / ltv;
-  return requiredCollateralValue / collateralPrice;
-};
+import { calculateRequiredCollateral } from '@/services/crypto/ltvService';
 
 // Token normalizer helper functions
 const stripAccents = (str: string): string => {
@@ -306,11 +294,13 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       }
     }
     
-    // USD-based borrowing detection
-    if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('borrow')) {
+    // USD-based borrowing detection  
+    if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('tomar') || lowerText.includes('borrow')) {
       const usdBorrowingPatterns = [
-        /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+com\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
-        /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+com\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i
+        /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:com|usando)\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
+        /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:com|usando)\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
+        // Specific pattern for "tomar X usd em Y usando Z"
+        /\btomar\s+(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+usando\s+(\w+)/i
       ];
       
       for (const pattern of usdBorrowingPatterns) {
@@ -343,11 +333,49 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
                 if (collateralAmount) {
                   slots.collateralAmount = collateralAmount;
                 } else {
-                  missingSlots.push('collateralAmount');
+                  // Auto-calculate minimum collateral when we have all required info
+                  const prices = priceStore.prices || initialPrices || [];
+                  
+                  if (prices.length > 0) {
+                    try {
+                      const minCollateral = calculateRequiredCollateral(
+                        borrowTokenResult.symbol,
+                        borrowAmount,
+                        collateralTokenResult.symbol,
+                        prices
+                      );
+                      slots.collateralAmount = minCollateral;
+                      console.log('🎯 Auto-calculated minimum collateral:', minCollateral, collateralTokenResult.symbol);
+                    } catch (error) {
+                      console.error('Error calculating collateral:', error);
+                      missingSlots.push('collateralAmount');
+                    }
+                  } else {
+                    missingSlots.push('collateralAmount');
+                  }
                 }
               } else {
                 slots.collateralAsset = 'USDT';
-                missingSlots.push('collateralAmount');
+                // Auto-calculate minimum collateral for USDT
+                const prices = priceStore.prices || initialPrices || [];
+                
+                if (prices.length > 0) {
+                  try {
+                    const minCollateral = calculateRequiredCollateral(
+                      borrowTokenResult.symbol,
+                      borrowAmount,
+                      'USDT',
+                      prices
+                    );
+                    slots.collateralAmount = minCollateral;
+                    console.log('🎯 Auto-calculated minimum USDT collateral:', minCollateral);
+                  } catch (error) {
+                    console.error('Error calculating USDT collateral:', error);
+                    missingSlots.push('collateralAmount');
+                  }
+                } else {
+                  missingSlots.push('collateralAmount');
+                }
               }
               
               return {
