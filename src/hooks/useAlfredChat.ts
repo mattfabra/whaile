@@ -41,6 +41,98 @@ const LANGUAGE_SYNONYMS = {
   lend: ['emprestar', 'lending', 'lend', 'empréstimo', 'fornecer', 'disponibilizar', 'ofertar']
 };
 
+// ========= INTENT CLASSIFICATION SYSTEM =========
+const QUESTION_PATTERNS = [
+  // Direct question words
+  /\b(o que|que|como|quando|onde|por que|porque|qual|quais|quanto|quantos|quem)\b/i,
+  
+  // Explanation requests
+  /\b(explique|me explica|explicar|me fale|fale sobre|me conte|conte sobre)\b/i,
+  
+  // Information requests
+  /\b(funciona|significa|diferença|vantagem|desvantagem|benefício|risco|segurança)\b/i,
+  
+  // Help requests
+  /\b(ajuda|ajudar|info|informação|informações|dúvida|dúvidas|entender)\b/i,
+  
+  // Question structures
+  /\?$/,  // Ends with question mark
+  /^(me|você pode|pode|consegue|sabe)/i, // Starts with request phrases
+];
+
+const OPERATION_PATTERNS = [
+  // Direct action verbs
+  /\b(swap|trocar|converter|staking|stake|aplicar|investir|emprestar|lending|tomar|pegar|pedir|sacar|retirar|borrow)\b/i,
+  
+  // Command structures
+  /\b(quero|desejo|gostaria|vou|fazer|realizar|executar)\b.*\b(swap|trocar|staking|empréstimo|lending)\b/i,
+  
+  // Value-based commands (numbers + tokens)
+  /\b\d+.*\b(usdt|btc|eth|bnb|avax|sol|ada|xrp|dot|matic|ltc|usdc|dai)\b/i,
+];
+
+/**
+ * Classifies user intent as either 'question', 'operation', or 'ambiguous'
+ */
+const classifyIntent = (text: string): 'question' | 'operation' | 'ambiguous' => {
+  const normalizedText = stripAccents(text.toLowerCase().trim());
+  
+  console.log(`[INTENT] Classifying: "${text}"`);
+  
+  // Check for strong question indicators first
+  const isStrongQuestion = QUESTION_PATTERNS.some(pattern => pattern.test(normalizedText));
+  if (isStrongQuestion) {
+    console.log(`[INTENT] Strong question detected: ${text}`);
+    return 'question';
+  }
+  
+  // Check for strong operation indicators
+  const isStrongOperation = OPERATION_PATTERNS.some(pattern => pattern.test(normalizedText));
+  if (isStrongOperation) {
+    console.log(`[INTENT] Strong operation detected: ${text}`);
+    return 'operation';
+  }
+  
+  // Check for mixed patterns (could be both)
+  const hasQuestionElements = QUESTION_PATTERNS.some(pattern => pattern.test(normalizedText));
+  const hasOperationElements = OPERATION_PATTERNS.some(pattern => pattern.test(normalizedText));
+  
+  if (hasQuestionElements && hasOperationElements) {
+    console.log(`[INTENT] Ambiguous intent detected: ${text}`);
+    return 'ambiguous';
+  }
+  
+  if (hasQuestionElements) {
+    console.log(`[INTENT] Question detected: ${text}`);
+    return 'question';
+  }
+  
+  if (hasOperationElements) {
+    console.log(`[INTENT] Operation detected: ${text}`);
+    return 'operation';
+  }
+  
+  // Default to question for safety (better to explain than execute wrong action)
+  console.log(`[INTENT] Defaulting to question for: ${text}`);
+  return 'question';
+};
+
+/**
+ * Checks if the text is clearly asking a question
+ */
+const isQuestionIntent = (text: string): boolean => {
+  const intent = classifyIntent(text);
+  return intent === 'question' || intent === 'ambiguous';
+};
+
+/**
+ * Checks if the text is clearly requesting an operation
+ */
+const isOperationIntent = (text: string): boolean => {
+  const intent = classifyIntent(text);
+  return intent === 'operation';
+};
+
 // Create regex patterns from synonyms
 const createPatternGroup = (synonyms: string[]): string => synonyms.join('|');
 
@@ -1197,6 +1289,42 @@ export const useAlfredChat = () => {
     setIsLoading(true);
 
     try {
+      console.log("Processing user message:", text);
+      
+      // ========= INTENT CLASSIFICATION - PRIORITY 0 =========
+      // Check if this is a question vs an operational command
+      const userIntent = classifyIntent(text.trim());
+      console.log(`[INTENT] User intent classified as: ${userIntent}`);
+      
+      // If it's clearly a question, handle it directly with Alfred AI
+      if (isQuestionIntent(text.trim())) {
+        console.log(`[INTENT] Processing as question, querying Alfred AI directly`);
+        
+        const result = await queryAlfred(text.trim());
+        let responseText = '';
+        
+        if (result.reply) {
+          responseText = result.reply;
+        } else if (result.error) {
+          responseText = `Desculpe, ocorreu um erro: ${result.error}`;
+        } else {
+          responseText = 'Desculpe, não consegui processar sua pergunta. Tente reformular.';
+        }
+        
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: responseText,
+          isUser: false,
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+        setIsLoading(false);
+        return; // Exit early - don't process as operation
+      }
+      
+      // Continue with operation detection only for operation intents
+      console.log(`[INTENT] Processing as operation intent`);
+
       // First check if this is a complete operation that we can handle locally
       const operation = detectIncompleteOperation(text.trim());
       
