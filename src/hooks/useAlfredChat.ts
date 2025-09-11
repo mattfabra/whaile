@@ -299,8 +299,10 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       const usdBorrowingPatterns = [
         /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:com|usando)\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
         /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:com|usando)\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
-        // Specific pattern for "tomar X usd em Y usando Z"
-        /\btomar\s+(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+usando\s+(\w+)/i
+        // Pattern for "tomar X usd em Y usando Z"
+        /\btomar\s+(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+usando\s+(\w+)/i,
+        // Pattern for "tomar X usd em Y com Z" (without emprestado)
+        /\b(?:tomar|pegar)\s+(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:com|usando)\s+(\w+)/i
       ];
       
       for (const pattern of usdBorrowingPatterns) {
