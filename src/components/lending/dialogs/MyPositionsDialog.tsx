@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,6 +10,7 @@ import { CryptoLogo } from '@/components/common/CryptoLogo';
 import { useWallet } from '@/contexts/WalletContext';
 import { LendingPosition, BorrowingPosition } from '@/types/wallet';
 import { TrendingUp, TrendingDown, AlertTriangle, Wallet, DollarSign } from 'lucide-react';
+import { ClosePositionDialog } from '../ClosePositionDialog';
 
 interface MyPositionsDialogProps {
   open: boolean;
@@ -19,6 +21,8 @@ interface MyPositionsDialogProps {
 export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProps) {
   const { lendingPositions, borrowingPositions } = useWallet();
   const [forceUpdate, setForceUpdate] = useState(0);
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [selectedPosition, setSelectedPosition] = useState<{ id: string; symbol: string } | null>(null);
   
   const positions = type === 'lending' ? lendingPositions : borrowingPositions;
   const isLending = type === 'lending';
@@ -46,12 +50,30 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
     };
   }, [type]);
 
-  const calculateTotalPrincipal = () => {
-    return positions.reduce((total, position) => total + position.amount, 0);
+  // Group positions by asset for better summary display
+  const getAssetSummary = () => {
+    const assetMap = new Map<string, { principal: number; interest: number }>();
+    
+    positions.forEach(position => {
+      const current = assetMap.get(position.asset) || { principal: 0, interest: 0 };
+      assetMap.set(position.asset, {
+        principal: current.principal + position.amount,
+        interest: current.interest + position.interest
+      });
+    });
+    
+    return assetMap;
   };
 
-  const calculateTotalInterest = () => {
-    return positions.reduce((total, position) => total + position.interest, 0);
+  const handleOpenCloseDialog = (positionId: string, symbol: string) => {
+    setSelectedPosition({ id: positionId, symbol });
+    setCloseDialogOpen(true);
+  };
+
+  const handleCloseDialogComplete = () => {
+    setCloseDialogOpen(false);
+    setSelectedPosition(null);
+    setForceUpdate(prev => prev + 1);
   };
 
   const formatDate = (dateString: string) => {
@@ -127,7 +149,12 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
         </div>
 
         <div className="flex gap-2 mt-4">
-          <Button variant="default" size="sm" className="flex-1">
+          <Button 
+            variant="default" 
+            size="sm" 
+            className="flex-1"
+            onClick={() => handleOpenCloseDialog(position.id, position.asset)}
+          >
             <Wallet className="w-4 h-4 mr-1" />
             Sacar
           </Button>
@@ -253,7 +280,12 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
           </div>
 
           <div className="flex gap-2 mt-4">
-            <Button variant="default" size="sm" className="flex-1">
+            <Button 
+              variant="default" 
+              size="sm" 
+              className="flex-1"
+              onClick={() => handleOpenCloseDialog(position.id, position.asset)}
+            >
               <DollarSign className="w-4 h-4 mr-1" />
               Quitar
             </Button>
@@ -280,28 +312,49 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
         {positions.length > 0 ? (
           <>
             {/* Summary */}
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <Card className="bg-muted/50">
-                <CardContent className="p-4">
-                  <div className="text-sm text-muted-foreground">
-                    {isLending ? 'Total emprestado' : 'Total tomado'}
-                  </div>
-                  <div className="text-lg font-semibold">
-                    {calculateTotalPrincipal().toFixed(2)} USDT
-                  </div>
-                </CardContent>
-              </Card>
+            <div className="space-y-4 mb-6">
+              <h3 className="text-sm font-medium text-muted-foreground">
+                Resumo das posições
+              </h3>
               
-              <Card className="bg-muted/50">
-                <CardContent className="p-4">
-                  <div className="text-sm text-muted-foreground">
-                    {isLending ? 'Rendimento total' : 'Juros acumulados'}
-                  </div>
-                  <div className={`text-lg font-semibold ${isLending ? 'text-green-500' : 'text-orange-500'}`}>
-                    {isLending ? '+' : ''}{calculateTotalInterest().toFixed(6)} USDT
-                  </div>
-                </CardContent>
-              </Card>
+              {Array.from(getAssetSummary().entries()).map(([asset, summary]) => (
+                <div key={asset} className="grid grid-cols-2 gap-4">
+                  <Card className="bg-muted/50">
+                    <CardContent className="p-4">
+                      <div className="text-sm text-muted-foreground">
+                        {isLending ? `Total emprestado (${asset})` : `Total tomado (${asset})`}
+                      </div>
+                      <div className="text-lg font-semibold flex items-center gap-2">
+                        <CryptoLogo symbol={asset} size="sm" />
+                        <CryptoBalanceDisplay 
+                          value={summary.principal} 
+                          symbol={asset}
+                          maxDecimals={6}
+                          className="font-semibold"
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-muted/50">
+                    <CardContent className="p-4">
+                      <div className="text-sm text-muted-foreground">
+                        {isLending ? `Rendimento (${asset})` : `Juros acumulados (${asset})`}
+                      </div>
+                      <div className={`text-lg font-semibold flex items-center gap-2 ${isLending ? 'text-green-500' : 'text-orange-500'}`}>
+                        <CryptoLogo symbol={asset} size="sm" />
+                        {isLending ? '+' : ''}
+                        <CryptoBalanceDisplay 
+                          value={summary.interest} 
+                          symbol={asset}
+                          maxDecimals={6}
+                          className="font-semibold"
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              ))}
             </div>
 
             {/* Positions List */}
@@ -332,6 +385,18 @@ export function MyPositionsDialog({ open, onClose, type }: MyPositionsDialogProp
               Iniciar {isLending ? 'empréstimo' : 'operação'}
             </Button>
           </div>
+        )}
+        
+        {/* Close Position Dialog */}
+        {selectedPosition && (
+          <AlertDialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
+            <ClosePositionDialog
+              positionId={selectedPosition.id}
+              type={type}
+              symbol={selectedPosition.symbol}
+              onOpenChange={handleCloseDialogComplete}
+            />
+          </AlertDialog>
         )}
       </DialogContent>
     </Dialog>
