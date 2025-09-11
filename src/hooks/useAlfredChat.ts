@@ -1371,10 +1371,46 @@ export const useAlfredChat = () => {
       const operation = detectIncompleteOperation(text.trim());
       
       if (operation?.action === 'swap' && operation.isComplete) {
-        console.log('🎯 Complete swap detected, opening dialog immediately');
+        console.log('🎯 Complete swap detected, validating balance...');
         const { amount, fromToken, toToken, originalUsdAmount, fromAmountApprox, toAmountApprox } = operation.slots;
         
-        // Create transaction confirmation for swap
+        // Validate user balance before opening confirmation popup
+        const userAsset = assets.find(a => a.symbol === fromToken);
+        const availableBalance = userAsset?.amount || 0;
+        
+        if (availableBalance < amount) {
+          console.log('⚠️ Insufficient balance detected:', { requested: amount, available: availableBalance, token: fromToken });
+          
+          // Generate helpful suggestions for insufficient balance
+          let suggestionMessage = `⚠️ Você solicitou trocar ${amount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}`;
+          
+          if (originalUsdAmount) {
+            suggestionMessage += ` (equivalente a ~$${originalUsdAmount})`;
+          }
+          
+          suggestionMessage += `.\n\nVocê quis dizer:\n`;
+          suggestionMessage += `• Trocar TODOS os seus ${availableBalance.toFixed(6)} ${fromToken} por ${toToken}? (digite "sim")\n`;
+          
+          if (originalUsdAmount && availableBalance > 0) {
+            const availableUsd = availableBalance * getPrice(fromToken);
+            suggestionMessage += `• Trocar $${availableUsd.toFixed(2)} em ${fromToken} (${availableBalance.toFixed(6)} ${fromToken}) por ${toToken}? (digite "valor disponível")\n`;
+          }
+          
+          suggestionMessage += `• Corrigir o valor? (digite o novo valor como "swap X ${fromToken} para ${toToken}")`;
+          
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: suggestionMessage,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          setIsLoading(false);
+          return;
+        }
+        
+        // Balance is sufficient, proceed with confirmation popup
+        console.log('✅ Balance sufficient, opening swap confirmation');
         const swapConfirmation = createTransactionConfirmation({
           action: 'swap',
           amount,
@@ -1842,6 +1878,49 @@ export const useAlfredChat = () => {
           };
           setMessages(prev => [...prev, assistantMessage]);
         } else if (['swap', 'staking', 'lending'].includes(parsedCommand.action)) {
+          // Add balance validation specifically for swap operations
+          if (parsedCommand.action === 'swap') {
+            console.log('🔍 Validating balance for swap operation:', parsedCommand);
+            
+            const userAsset = assets.find(a => a.symbol === parsedCommand.fromToken || a.symbol === parsedCommand.token);
+            const availableBalance = userAsset?.amount || 0;
+            const requestedAmount = parsedCommand.amount || 0;
+            const fromToken = parsedCommand.fromToken || parsedCommand.token;
+            const toToken = parsedCommand.toToken;
+            
+            if (availableBalance < requestedAmount) {
+              console.log('⚠️ Insufficient balance in fallback parser:', { 
+                requested: requestedAmount, 
+                available: availableBalance, 
+                token: fromToken 
+              });
+              
+              // Generate helpful suggestions for insufficient balance
+              let suggestionMessage = `⚠️ Você solicitou trocar ${requestedAmount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}.\n\nVocê quis dizer:\n`;
+              suggestionMessage += `• Trocar TODOS os seus ${availableBalance.toFixed(6)} ${fromToken} por ${toToken}? (digite "sim")\n`;
+              
+              if (availableBalance > 0) {
+                const availableUsd = availableBalance * getPrice(fromToken);
+                suggestionMessage += `• Trocar $${availableUsd.toFixed(2)} em ${fromToken} (${availableBalance.toFixed(6)} ${fromToken}) por ${toToken}? (digite "valor disponível")\n`;
+              }
+              
+              suggestionMessage += `• Corrigir o valor? (digite o novo valor como "swap X ${fromToken} para ${toToken}")`;
+              
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: suggestionMessage,
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+              setIsLoading(false);
+              return;
+            }
+            
+            // Balance is sufficient, proceed with confirmation
+            console.log('✅ Balance sufficient for swap in fallback parser');
+          }
+          
           // Create transaction confirmation for these actions
           const confirmation = createTransactionConfirmation(parsedCommand);
           console.log("Setting pending confirmation:", confirmation);
@@ -2049,6 +2128,49 @@ export const useAlfredChat = () => {
             };
             setMessages(prev => [...prev, assistantMessage]);
           } else {
+            // Add balance validation specifically for swap operations from fallback parser
+            if (localCommand.action === 'swap') {
+              console.log('🔍 Validating balance for fallback swap operation:', localCommand);
+              
+              const userAsset = assets.find(a => a.symbol === localCommand.fromToken || a.symbol === localCommand.token);
+              const availableBalance = userAsset?.amount || 0;
+              const requestedAmount = localCommand.amount || 0;
+              const fromToken = localCommand.fromToken || localCommand.token;
+              const toToken = localCommand.toToken;
+              
+              if (availableBalance < requestedAmount) {
+                console.log('⚠️ Insufficient balance in localCommand fallback:', { 
+                  requested: requestedAmount, 
+                  available: availableBalance, 
+                  token: fromToken 
+                });
+                
+                // Generate helpful suggestions for insufficient balance
+                let suggestionMessage = `⚠️ Você solicitou trocar ${requestedAmount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}.\n\nVocê quis dizer:\n`;
+                suggestionMessage += `• Trocar TODOS os seus ${availableBalance.toFixed(6)} ${fromToken} por ${toToken}? (digite "sim")\n`;
+                
+                if (availableBalance > 0) {
+                  const availableUsd = availableBalance * getPrice(fromToken);
+                  suggestionMessage += `• Trocar $${availableUsd.toFixed(2)} em ${fromToken} (${availableBalance.toFixed(6)} ${fromToken}) por ${toToken}? (digite "valor disponível")\n`;
+                }
+                
+                suggestionMessage += `• Corrigir o valor? (digite o novo valor como "swap X ${fromToken} para ${toToken}")`;
+                
+                const assistantMessage: Message = {
+                  id: (Date.now() + 1).toString(),
+                  text: suggestionMessage,
+                  isUser: false,
+                  timestamp: new Date()
+                };
+                setMessages(prev => [...prev, assistantMessage]);
+                setIsLoading(false);
+                return;
+              }
+              
+              // Balance is sufficient, proceed with confirmation
+              console.log('✅ Balance sufficient for swap in localCommand fallback');
+            }
+            
             // Create transaction confirmation for other actions
             const confirmation = createTransactionConfirmation(localCommand);
             console.log("Setting pending confirmation from fallback:", confirmation);
