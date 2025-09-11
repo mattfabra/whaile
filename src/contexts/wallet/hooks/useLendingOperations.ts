@@ -6,6 +6,7 @@ import {
   createLendingPosition as createLendingPositionService,
   withdrawLendingPosition
 } from "@/services/crypto/lending/lendingService";
+import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
 import { useToast } from "@/hooks/use-toast";
 
 export const useLendingOperations = () => {
@@ -71,20 +72,39 @@ export const useLendingOperations = () => {
         return false;
       }
       
+      // Calculate real-time interest for accurate display and validation
+      const currentInterest = calculateAccumulatedInterest(position);
+      const totalAvailable = position.amount + currentInterest;
+      
       console.log("📋 [LENDING WITHDRAW] Position details:", {
         asset: position.asset,
         principal: position.amount,
-        interest: position.interest,
-        totalAvailable: position.amount + position.interest
+        storedInterest: position.interest,
+        calculatedInterest: currentInterest,
+        totalAvailable: totalAvailable
       });
       
       const result = withdrawLendingPosition(id, amount);
       
       if (!result.success) {
         console.error("❌ [LENDING WITHDRAW] Withdrawal failed:", result);
+        
+        // Better error handling with specific messages
+        let errorTitle = "Erro ao retirar";
+        let errorDescription = "Não foi possível processar sua retirada";
+        
+        // Check if it's a validation error by trying to determine the cause
+        if (amount > totalAvailable) {
+          errorTitle = "Valor insuficiente";
+          errorDescription = `Você só pode retirar até ${totalAvailable.toFixed(6)} ${position.asset} (principal + juros)`;
+        } else {
+          errorTitle = "Liquidez insuficiente";
+          errorDescription = "O pool não tem liquidez suficiente no momento. Tente um valor menor";
+        }
+        
         toast({
-          title: "Erro ao retirar",
-          description: "Não foi possível processar sua retirada. Verifique se há liquidez suficiente no pool.",
+          title: errorTitle,
+          description: errorDescription,
           variant: "destructive"
         });
         return false;

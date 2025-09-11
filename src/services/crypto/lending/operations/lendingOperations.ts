@@ -5,7 +5,7 @@ import {
   loadLendingPositions,
   saveLendingPositions
 } from "../storage";
-import { getTokenLiquidity } from "../calculations";
+import { getTokenLiquidity, calculateAccumulatedInterest } from "../calculations";
 
 // Create a new lending position
 export const createLendingPosition = (
@@ -51,12 +51,16 @@ export const withdrawLendingPosition = (
   }
   
   const position = positions[positionIndex];
-  const totalAvailable = position.amount + position.interest;
+  
+  // Calculate real-time accumulated interest
+  const currentInterest = calculateAccumulatedInterest(position);
+  const totalAvailable = position.amount + currentInterest;
   
   console.log("🏦 [LENDING WITHDRAW] Position details:", { 
     asset: position.asset,
     principal: position.amount, 
-    interest: position.interest, 
+    storedInterest: position.interest,
+    calculatedInterest: currentInterest, 
     totalAvailable,
     requestedAmount: amount 
   });

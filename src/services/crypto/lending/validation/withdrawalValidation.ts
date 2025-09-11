@@ -1,6 +1,7 @@
 
 import { LendingPosition } from "@/types/wallet";
 import { formatDecimal } from "@/lib/utils";
+import { calculateAccumulatedInterest } from "../calculations";
 
 export const validateWithdrawalOperation = (
   positionId: string,
@@ -14,11 +15,14 @@ export const validateWithdrawalOperation = (
     return { valid: false, message: "Posição de empréstimo não encontrada" };
   }
   
-  const totalAvailable = position.amount + position.interest;
-  if (amount > totalAvailable + 1e-6) { // Use higher tolerance for withdrawal comparison
+  // Calculate real-time accumulated interest
+  const currentInterest = calculateAccumulatedInterest(position);
+  const totalAvailable = position.amount + currentInterest;
+  
+  if (amount > totalAvailable + 1e-5) { // Use higher tolerance for withdrawal comparison
     return {
       valid: false,
-      message: `Valor de resgate excede o disponível de ${formatDecimal(totalAvailable)} ${position.asset}`,
+      message: `Valor de resgate (${formatDecimal(amount)} ${position.asset}) excede o disponível de ${formatDecimal(totalAvailable)} ${position.asset}`,
       position
     };
   }
