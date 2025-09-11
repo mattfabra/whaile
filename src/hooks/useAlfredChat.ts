@@ -228,6 +228,46 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       }
     }
     
+    // USD-based incomplete swap detection
+    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+      const incompleteUsdSwapPatterns = [
+        // Pattern: "swap de 500 usd em btc para" - has fromToken but missing toToken
+        /\b(?:swap|trocar|converter)\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:para|to|por|p\/|pra)\s*$/i,
+        // Pattern: "swap 500 usd em btc para" - alternative without "de"
+        /\b(?:swap|trocar|converter)\s+(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:para|to|por|p\/|pra)\s*$/i
+      ];
+      
+      for (const pattern of incompleteUsdSwapPatterns) {
+        const match = text.match(pattern);
+        if (match) {
+          const fromTokenResult = resolveTokenFromText(match[1]);
+          
+          if (fromTokenResult.type === 'exact') {
+            const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
+            const fromPrice = getPrice(fromTokenResult.symbol);
+            
+            if (fromAmount > 0 && fromPrice > 0) {
+              console.log('🎯 Incomplete USD-based swap detected:', {
+                usdAmount, fromToken: fromTokenResult.symbol, fromAmount, missingToToken: true
+              });
+              
+              return {
+                action: 'swap',
+                slots: {
+                  amount: fromAmount,
+                  fromToken: fromTokenResult.symbol,
+                  originalUsdAmount: usdAmount,
+                  fromAmountApprox: fromAmount
+                },
+                missingSlots: ['toToken'],
+                isComplete: false
+              };
+            }
+          }
+        }
+      }
+    }
+    
     // USD-based staking detection
     if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('alocar') || lowerText.includes('aplicar')) {
       const usdStakingPatterns = [
@@ -726,6 +766,12 @@ const generateMissingSlotQuestion = (context: OperationContext, attempts: number
       case 'fromToken':
         return `Não consegui identificar o token de origem. Por favor, responda apenas com o símbolo (ex: USDT, BTC, ETH)`;
       case 'toToken':
+        // For retry attempts, exclude the fromToken from examples
+        if (context.action === 'swap' && context.slots.fromToken) {
+          const fromToken = context.slots.fromToken.toUpperCase();
+          const examples = ['BTC', 'ETH', 'USDT', 'AVAX'].filter(token => token !== fromToken).join(', ');
+          return `Não consegui identificar o token de destino. Por favor, responda apenas com o símbolo diferente de ${fromToken} (ex: ${examples})`;
+        }
         return `Não consegui identificar o token de destino. Por favor, responda apenas com o símbolo (ex: BTC, ETH, USDT, AVAX)`;
       case 'period':
         return `Preciso saber o período. Por favor, responda apenas com o número de dias (ex: 30, 60, 90)`;
@@ -746,6 +792,12 @@ const generateMissingSlotQuestion = (context: OperationContext, attempts: number
     case 'fromToken':
       return `Qual token deseja trocar? (ex: USDT, BTC, ETH)`;
     case 'toToken':
+      // If we have a fromToken, make the question more specific
+      if (context.action === 'swap' && context.slots.fromToken) {
+        const fromToken = context.slots.fromToken.toUpperCase();
+        const examples = ['BTC', 'ETH', 'USDT', 'AVAX'].filter(token => token !== fromToken).join(', ');
+        return `Para qual moeda você quer trocar o ${context.slots.fromToken}? (ex: ${examples})`;
+      }
       return `Para qual moeda você quer fazer o swap? (ex: AVAX, BTC, ETH)`;
     case 'period':
       return `Por quantos dias deseja fazer o staking?`;
@@ -1167,6 +1219,21 @@ export const useAlfredChat = () => {
           success = !!slotValue;
         } else if (missingSlot === 'toToken') {
           slotValue = parseTokenAnswer(text);
+          // Check for same-token swap prevention
+          if (slotValue && operationContext?.action === 'swap' && operationContext.slots.fromToken) {
+            if (slotValue.toUpperCase() === operationContext.slots.fromToken.toUpperCase()) {
+              console.log('🚫 Same-token swap detected, asking for different token');
+              const assistantMessage: Message = {
+                id: `msg-${Date.now()}`,
+                text: `Não é possível fazer swap de ${operationContext.slots.fromToken} para ${slotValue}. Por favor, escolha uma moeda diferente para receber (ex: AVAX, ETH, USDT)`,
+                isUser: false,
+                timestamp: new Date(),
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+              setIsLoading(false);
+              return; // Don't proceed, ask again
+            }
+          }
           success = !!slotValue;
         } else if (missingSlot === 'period') {
           slotValue = parsePeriodAnswer(text);
