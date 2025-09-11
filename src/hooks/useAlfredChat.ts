@@ -20,6 +20,30 @@ import {
 import { calculateRequiredCollateral } from '@/services/crypto/ltvService';
 
 // Token normalizer helper functions
+// ========= SYNONYM CONSTANTS FOR NATURAL LANGUAGE =========
+const LANGUAGE_SYNONYMS = {
+  // Conversion prepositions - "swap X em Y", "trocar X para Y"
+  conversion: ['em', 'para', 'pra', 'por', 'to', 'p/', 'pro', 'até'],
+  
+  // Collateral prepositions - "usando X", "com Y"
+  collateral: ['com', 'usando', 'via', 'através de', 'por meio de', 'with'],
+  
+  // Time periods - "por 30 dias", "durante 60 dias"
+  time: ['por', 'durante', 'pelo período de', 'em', 'ao longo de', 'for'],
+  
+  // Source prepositions - "de X", "do Y"
+  source: ['de', 'do', 'da', 'from', 'a partir de'],
+  
+  // Action verbs
+  swap: ['swap', 'trocar', 'converter', 'cambiar', 'exchange'],
+  borrow: ['tomar', 'pegar', 'pedir', 'sacar', 'retirar', 'borrow'],
+  stake: ['staking', 'stake', 'aplicar', 'alocar', 'investir', 'colocar', 'depositar'],
+  lend: ['emprestar', 'lending', 'lend', 'empréstimo', 'fornecer', 'disponibilizar', 'ofertar']
+};
+
+// Create regex patterns from synonyms
+const createPatternGroup = (synonyms: string[]): string => synonyms.join('|');
+
 const stripAccents = (str: string): string => {
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 };
@@ -51,6 +75,26 @@ const extractTokenSymbolFromText = (text: string): string | null => {
   const availableTokens = priceStore.prices || [];
   const tokenMap = new Map<string, string>();
   
+  // Add common token name mappings
+  const commonTokenNames = {
+    'bitcoin': 'BTC',
+    'ethereum': 'ETH',
+    'tether': 'USDT',
+    'binance coin': 'BNB',
+    'cardano': 'ADA',
+    'solana': 'SOL',
+    'dogecoin': 'DOGE',
+    'chainlink': 'LINK',
+    'polygon': 'MATIC',
+    'avalanche': 'AVAX',
+    'ripple': 'XRP'
+  };
+  
+  // Add common names to token map
+  Object.entries(commonTokenNames).forEach(([name, symbol]) => {
+    tokenMap.set(name, symbol);
+  });
+  
   availableTokens.forEach(token => {
     const symbol = token.symbol.toLowerCase();
     const name = token.name ? token.name.toLowerCase() : '';
@@ -71,12 +115,35 @@ const extractTokenSymbolFromText = (text: string): string | null => {
 };
 
 const normalizeNumber = (text: string): number => {
-  const match = text.match(/[\d,\.]+/);
-  if (!match) return 0;
+  // Enhanced to handle k, m formats like "1k", "1.5k", "2m"
+  const patterns = [
+    // Format like "1k", "1.5k"
+    /(\d+(?:[.,]\d+)?)\s*k\b/i,
+    // Format like "1m", "1.5m"  
+    /(\d+(?:[.,]\d+)?)\s*m\b/i,
+    // Regular numbers
+    /(\d+(?:[.,]\d+)?)/
+  ];
   
-  const numStr = match[0].replace(/,/g, '.');
-  const num = parseFloat(numStr);
-  return isNaN(num) ? 0 : num;
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) {
+      const numStr = match[1].replace(/,/g, '.');
+      let num = parseFloat(numStr);
+      
+      if (!isNaN(num)) {
+        // Apply multiplier for k/m formats
+        if (text.toLowerCase().includes(match[0].toLowerCase() + 'k')) {
+          num *= 1000;
+        } else if (text.toLowerCase().includes(match[0].toLowerCase() + 'm')) {
+          num *= 1000000;
+        }
+        return num;
+      }
+    }
+  }
+  
+  return 0;
 };
 
 // Helper function to parse USD amounts from text
@@ -175,17 +242,20 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     console.log('💰 USD amount detected:', usdAmount);
     
     // USD-based swap detection
-    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter') || lowerText.includes('cambiar') || lowerText.includes('exchange')) {
+      const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
+      const swapPattern = createPatternGroup(LANGUAGE_SYNONYMS.swap);
+      
       const usdSwapPatterns = [
-        /\b(?:swap|trocar|converter)\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:para|to|por|p\/|pra|em)\s+(\w+)/i,
-        /\b(?:swap|trocar|converter)\s+(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:para|to|por|p\/|pra|em)\s+(\w+)/i
+        new RegExp(`\\b(${swapPattern})\\s+(?:de\\s+)?(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:${conversionPattern})\\s+(\\w+)\\s+(?:${conversionPattern})\\s+(\\w+)`, 'i'),
+        new RegExp(`\\b(${swapPattern})\\s+(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:${conversionPattern})\\s+(\\w+)\\s+(?:${conversionPattern})\\s+(\\w+)`, 'i')
       ];
       
       for (const pattern of usdSwapPatterns) {
         const match = text.match(pattern);
         if (match) {
-          const fromTokenResult = resolveTokenFromText(match[1]);
-          const toTokenResult = resolveTokenFromText(match[2]);
+          const fromTokenResult = resolveTokenFromText(match[2]);
+          const toTokenResult = resolveTokenFromText(match[3]);
           
           if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact') {
             const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
@@ -217,18 +287,21 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     }
     
     // USD-based incomplete swap detection
-    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter') || lowerText.includes('cambiar') || lowerText.includes('exchange')) {
+      const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
+      const swapPattern = createPatternGroup(LANGUAGE_SYNONYMS.swap);
+      
       const incompleteUsdSwapPatterns = [
         // Pattern: "swap de 500 usd em btc para" - has fromToken but missing toToken
-        /\b(?:swap|trocar|converter)\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:para|to|por|p\/|pra)\s*$/i,
+        new RegExp(`\\b(${swapPattern})\\s+(?:de\\s+)?(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:${conversionPattern})\\s+(\\w+)\\s+(?:${conversionPattern})\\s*$`, 'i'),
         // Pattern: "swap 500 usd em btc para" - alternative without "de"
-        /\b(?:swap|trocar|converter)\s+(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)\s+(?:para|to|por|p\/|pra)\s*$/i
+        new RegExp(`\\b(${swapPattern})\\s+(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:${conversionPattern})\\s+(\\w+)\\s+(?:${conversionPattern})\\s*$`, 'i')
       ];
       
       for (const pattern of incompleteUsdSwapPatterns) {
         const match = text.match(pattern);
         if (match) {
-          const fromTokenResult = resolveTokenFromText(match[1]);
+          const fromTokenResult = resolveTokenFromText(match[2]);
           
           if (fromTokenResult.type === 'exact') {
             const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
@@ -257,19 +330,23 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     }
     
     // USD-based staking detection
-    if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('alocar') || lowerText.includes('aplicar')) {
+    if (LANGUAGE_SYNONYMS.stake.some(word => lowerText.includes(word))) {
+      const sourcePattern = createPatternGroup(LANGUAGE_SYNONYMS.source);
+      const timePattern = createPatternGroup(LANGUAGE_SYNONYMS.time);
+      const stakePattern = createPatternGroup(LANGUAGE_SYNONYMS.stake);
+      
       const usdStakingPatterns = [
-        /\b(?:staking|stake|aplicar|alocar)\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:por\s+(\d+)\s*(?:dias?|days?)))?/i
+        new RegExp(`\\b(${stakePattern})\\s+(?:${sourcePattern}\\s+)?(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:em|de)\\s+(\\w+)(?:\\s+(?:${timePattern}\\s+(\\d+)\\s*(?:dias?|days?)))?`, 'i')
       ];
       
       for (const pattern of usdStakingPatterns) {
         const match = text.match(pattern);
         if (match) {
-          const tokenResult = resolveTokenFromText(match[1]);
+          const tokenResult = resolveTokenFromText(match[2]);
           if (tokenResult.type === 'exact') {
             const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
             const tokenPrice = getPrice(tokenResult.symbol);
-            const period = match[2] ? parseInt(match[2]) : null;
+            const period = match[3] ? parseInt(match[3]) : null;
             
             if (tokenAmount > 0 && tokenPrice > 0) {
               console.log('🎯 Complete USD-based staking detected:', {
@@ -433,18 +510,21 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
   }
   
   // First check for swap operations - handle complete requests
-  if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+  if (LANGUAGE_SYNONYMS.swap.some(word => lowerText.includes(word))) {
+    const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
+    const swapPattern = createPatternGroup(LANGUAGE_SYNONYMS.swap);
+    
     const swapPatterns = [
-      /\b(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+(?:para|to|por|p\/|pra|em)\s+(\w+)/i,
-      /\b(?:trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+(?:para|to|por|p\/|pra|em)\s+(\w+)/i
+      new RegExp(`\\b(${swapPattern})\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\w+)\\s+(?:${conversionPattern})\\s+(\\w+)`, 'i'),
+      new RegExp(`\\b(${swapPattern})\\s+(?:de\\s+)?(\\d+(?:[.,]\\d+)?)\\s+(\\w+)\\s+(?:${conversionPattern})\\s+(\\w+)`, 'i')
     ];
 
     for (const pattern of swapPatterns) {
       const match = text.match(pattern);
       if (match) {
-        const amount = parseFloat(match[1].replace(',', '.'));
-        const fromTokenResult = resolveTokenFromText(match[2]);
-        const toTokenResult = resolveTokenFromText(match[3]);
+        const amount = normalizeNumber(match[2]); // Use enhanced normalizeNumber
+        const fromTokenResult = resolveTokenFromText(match[3]);
+        const toTokenResult = resolveTokenFromText(match[4]);
         
         console.log('🎯 Detected complete swap operation:', {
           amount, fromToken: fromTokenResult.symbol, toToken: toTokenResult.symbol
@@ -467,23 +547,26 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
   }
   
   // Enhanced borrowing detection with Portuguese patterns
-  if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('borrow')) {
+  if (LANGUAGE_SYNONYMS.borrow.some(word => lowerText.includes(word)) || lowerText.includes('emprestado') || lowerText.includes('emprestimo') || lowerText.includes('borrow')) {
     const amount = normalizeNumber(text);
     
     // Use positional logic to extract the borrowed token
     let token: string | null = null;
     let collateralAmount: number | null = null;
     
-    // Enhanced patterns to detect full borrowing expressions
+    // Enhanced patterns to detect full borrowing expressions with expanded synonyms
+    const borrowPattern = createPatternGroup(LANGUAGE_SYNONYMS.borrow);
+    const collateralPattern = createPatternGroup(LANGUAGE_SYNONYMS.collateral);
+    
     const fullBorrowPatterns = [
-      // "tomar emprestado 1 eth com 5000 usdt"
-      /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i,
-      // "tomar emprestimo de 1 eth com 5000 usdt"
-      /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i,
+      // "tomar emprestado 1 eth com 5000 usdt" (with emprestado)
+      new RegExp(`\\b(${borrowPattern})\\s+emprest[ía]?do?\\s+(?:de\\s+)?(\\d+(?:[.,]\\d+)?)\\s+(\\w+)\\s+(${collateralPattern})\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\w+)`, 'i'),
+      // "tomar emprestimo de 1 eth com 5000 usdt" (with emprestimo)  
+      new RegExp(`\\b(${borrowPattern})\\s+emprest[ií]mo\\s+(?:de\\s+)?(\\d+(?:[.,]\\d+)?)\\s+(\\w+)\\s+(${collateralPattern})\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\w+)`, 'i'),
       // "tomar 1 eth emprestado com 5000 usdt" (alternative word order)
-      /\b(?:tomar|pegar|pedir)\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+emprest[ía]?do?\s+com\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i,
-      // "borrow 1 eth with 5000 usdt"
-      /\bborrow\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+with\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i
+      new RegExp(`\\b(${borrowPattern})\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\w+)\\s+emprest[ía]?do?\\s+(${collateralPattern})\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\w+)`, 'i'),
+      // "borrow 1 eth with 5000 usdt", "sacar 1 eth usando 5000 usdt"
+      new RegExp(`\\b(${borrowPattern})\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\w+)\\s+(${collateralPattern})\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\w+)`, 'i')
     ];
     
     for (const pattern of fullBorrowPatterns) {
@@ -492,17 +575,17 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
         let borrowTokenIndex, borrowAmountIndex, collateralTokenIndex, collateralAmountIndex;
         
         // For alternative word order pattern "tomar 1 eth emprestado com 5000 usdt"
-        if (pattern.source.includes('emprest[ía]?do?\\s+com')) {
-          borrowAmountIndex = 1;
-          borrowTokenIndex = 2;
-          collateralAmountIndex = 3;
-          collateralTokenIndex = 4;
+        if (pattern.source.includes('emprest[ía]?do?\\s+')) {
+          borrowAmountIndex = 2;
+          borrowTokenIndex = 3;
+          collateralAmountIndex = 5;
+          collateralTokenIndex = 6;
         } else {
           // Standard patterns "tomar emprestado 1 eth com 5000 usdt"
-          borrowAmountIndex = 1;
-          borrowTokenIndex = 2;
-          collateralAmountIndex = 3;
-          collateralTokenIndex = 4;
+          borrowAmountIndex = 2;
+          borrowTokenIndex = 3;
+          collateralAmountIndex = 5;
+          collateralTokenIndex = 6;
         }
         
         const borrowTokenResult = resolveTokenFromText(match[borrowTokenIndex]);
@@ -512,11 +595,11 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
           return {
             action: 'borrowing',
             slots: {
-              amount: parseFloat(match[borrowAmountIndex].replace(',', '.')),
+              amount: normalizeNumber(match[borrowAmountIndex]),
               token: borrowTokenResult.symbol,
               tokenName: borrowTokenResult.symbol,
               collateralAsset: collateralTokenResult.symbol,
-              collateralAmount: parseFloat(match[collateralAmountIndex].replace(',', '.'))
+              collateralAmount: normalizeNumber(match[collateralAmountIndex])
             },
             missingSlots: [],
             isComplete: true
@@ -525,17 +608,17 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       }
     }
     
-    // Partial patterns - only amount and token
+    // Partial patterns - only amount and token with expanded synonyms
     const partialBorrowPatterns = [
-      /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)/i,
-      /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)/i,
-      /\bborrow\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i
+      new RegExp(`\\b(${borrowPattern})\\s+emprest[ía]?do?\\s+(?:de\\s+)?(\\d+(?:[.,]\\d+)?)\\s+(\\w+)`, 'i'),
+      new RegExp(`\\b(${borrowPattern})\\s+emprest[ií]mo\\s+(?:de\\s+)?(\\d+(?:[.,]\\d+)?)\\s+(\\w+)`, 'i'),
+      new RegExp(`\\b(${borrowPattern})\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\w+)`, 'i')
     ];
     
     for (const pattern of partialBorrowPatterns) {
       const match = text.match(pattern);
       if (match) {
-        const tokenResult = resolveTokenFromText(match[2]);
+        const tokenResult = resolveTokenFromText(match[3] || match[2]); // Adjust index based on pattern
         if (tokenResult.type === 'exact') {
           token = tokenResult.symbol;
           break;
@@ -620,13 +703,14 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
   }
   
   // Staking detection
-  if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('alocar') || lowerText.includes('aplicar')) {
+  if (LANGUAGE_SYNONYMS.stake.some(word => lowerText.includes(word))) {
     const amount = normalizeNumber(text);
     const tokenResult = resolveTokenFromText(text);
     const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
     
-    // Look for period information
-    const periodMatch = text.match(/(\d+)\s*(?:dia|day|d)/i);
+    // Enhanced period detection with more synonyms  
+    const timePattern = createPatternGroup(LANGUAGE_SYNONYMS.time);
+    const periodMatch = text.match(new RegExp(`(\\d+)\\s*(?:dias?|days?|d)(?:\\s+(?:${timePattern}))?`, 'i'));
     const period = periodMatch ? parseInt(periodMatch[1]) : null;
     
     console.log(`[STAKING_DETECTION] Found: amount=${amount}, token=${token}, period=${period}`);
@@ -667,7 +751,7 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
   }
   
   // Lending detection
-  if (lowerText.includes('emprestar') || lowerText.includes('lending') || lowerText.includes('lend') || lowerText.includes('empréstimo')) {
+  if (LANGUAGE_SYNONYMS.lend.some(word => lowerText.includes(word))) {
     const amount = normalizeNumber(text);
     const tokenResult = resolveTokenFromText(text);
     const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
