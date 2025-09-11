@@ -10,11 +10,11 @@ export const calculatePoolUtilization = (symbol: string): number => {
   
   // Calculate total supplied and borrowed for this token
   const totalSupplied = lendingPositions
-    .filter(p => p.asset === symbol)
+    .filter(p => p.asset && p.asset === symbol)
     .reduce((sum, p) => sum + p.amount, 0);
   
   const totalBorrowed = borrowingPositions
-    .filter(p => p.asset === symbol)
+    .filter(p => p.asset && p.asset === symbol)
     .reduce((sum, p) => sum + p.amount, 0);
   
   // Calculate utilization rate (0-1)
@@ -57,11 +57,28 @@ export const getTokenLiquidity = (symbol: string): number => {
   const lendingPositions = loadLendingPositions();
   const borrowingPositions = loadBorrowingPositions();
   
-  const totalLent = lendingPositions
+  // Filter out positions with invalid asset data and log warnings
+  const validLendingPositions = lendingPositions.filter(p => {
+    if (!p.asset) {
+      console.warn("⚠️ [LIQUIDITY] Invalid lending position with undefined asset:", p);
+      return false;
+    }
+    return true;
+  });
+  
+  const validBorrowingPositions = borrowingPositions.filter(p => {
+    if (!p.asset) {
+      console.warn("⚠️ [LIQUIDITY] Invalid borrowing position with undefined asset:", p);
+      return false;
+    }
+    return true;
+  });
+
+  const totalLent = validLendingPositions
     .filter(p => p.asset.toUpperCase() === tokenUpper)
     .reduce((sum, p) => sum + p.amount, 0);
   
-  const totalBorrowed = borrowingPositions
+  const totalBorrowed = validBorrowingPositions
     .filter(p => p.asset.toUpperCase() === tokenUpper)
     .reduce((sum, p) => sum + p.amount, 0);
   
@@ -133,8 +150,25 @@ export const calculateLendingTotals = () => {
   const lendingPositions = loadLendingPositions();
   const borrowingPositions = loadBorrowingPositions();
   
-  const totalLent = lendingPositions.reduce((total, pos) => total + pos.amount, 0);
-  const totalBorrowed = borrowingPositions.reduce((total, pos) => total + pos.amount, 0);
+  // Filter out positions with invalid data
+  const validLendingPositions = lendingPositions.filter(pos => {
+    if (!pos.asset) {
+      console.warn("⚠️ [TOTALS] Invalid lending position with undefined asset:", pos);
+      return false;
+    }
+    return true;
+  });
+  
+  const validBorrowingPositions = borrowingPositions.filter(pos => {
+    if (!pos.asset) {
+      console.warn("⚠️ [TOTALS] Invalid borrowing position with undefined asset:", pos);
+      return false;
+    }
+    return true;
+  });
+  
+  const totalLent = validLendingPositions.reduce((total, pos) => total + pos.amount, 0);
+  const totalBorrowed = validBorrowingPositions.reduce((total, pos) => total + pos.amount, 0);
   
   return {
     totalLent,

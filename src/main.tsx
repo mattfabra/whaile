@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
+import { initializeDataCleanup } from './services/crypto/lending/dataValidation';
 
 // Log startup information
 console.log("=== Application Starting ===");
@@ -22,6 +23,9 @@ if (!root) {
   document.body.appendChild(errorMessage);
 } else {
   try {
+    // Initialize data cleanup to remove any corrupted positions
+    initializeDataCleanup();
+    
     // Create the React root and render the App
     const reactRoot = createRoot(root);
     reactRoot.render(<App />);

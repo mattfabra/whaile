@@ -61,6 +61,12 @@ export const BalanceBreakdown: React.FC = () => {
   // Calculate staking value (these are assets moved from wallet to staking)
   if (stakingPositions && stakingPositions.length > 0) {
     stakingPositions.forEach(position => {
+      // Skip positions with invalid asset data
+      if (!position.asset) {
+        console.warn("⚠️ [BREAKDOWN] Skipping staking position with undefined asset:", position);
+        return;
+      }
+      
       const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
       const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
       const positionValue = position.amount * currentPrice;
@@ -74,6 +80,12 @@ export const BalanceBreakdown: React.FC = () => {
   // Calculate lending value (principal + accrued interest)
   if (lendingPositions && lendingPositions.length > 0) {
     lendingPositions.forEach(position => {
+      // Skip positions with invalid asset data
+      if (!position.asset) {
+        console.warn("⚠️ [BREAKDOWN] Skipping lending position with undefined asset:", position);
+        return;
+      }
+      
       const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
       const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
       
@@ -89,6 +101,12 @@ export const BalanceBreakdown: React.FC = () => {
   // Calculate borrowing value (debt amount) and collateral value
   if (borrowingPositions && borrowingPositions.length > 0) {
     borrowingPositions.forEach(position => {
+      // Skip positions with invalid asset data
+      if (!position.asset) {
+        console.warn("⚠️ [BREAKDOWN] Skipping borrowing position with undefined asset:", position);
+        return;
+      }
+      
       const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
       const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
       
@@ -96,14 +114,19 @@ export const BalanceBreakdown: React.FC = () => {
       const debtValue = totalDebt * currentPrice;
       borrowingValue += debtValue;
       
-      // Calculate collateral value
-      const collateralPriceData = prices.find(p => p.symbol.toUpperCase() === position.collateral.asset.toUpperCase());
-      const collateralPrice = collateralPriceData ? collateralPriceData.price : (position.collateral.asset.toUpperCase() === "USDT" ? 1 : 0);
-      const collateralValue = position.collateral.amount * collateralPrice;
-      totalCollateralValue += collateralValue;
-      
-      console.log(`💳 [BREAKDOWN] Borrowing ${position.asset}: ${totalDebt} × $${currentPrice} = $${debtValue}`);
-      console.log(`🔒 [BREAKDOWN] Collateral ${position.collateral.asset}: ${position.collateral.amount} × $${collateralPrice} = $${collateralValue}`);
+      // Calculate collateral value - also check if collateral asset exists
+      if (position.collateral?.asset) {
+        const collateralPriceData = prices.find(p => p.symbol.toUpperCase() === position.collateral.asset.toUpperCase());
+        const collateralPrice = collateralPriceData ? collateralPriceData.price : (position.collateral.asset.toUpperCase() === "USDT" ? 1 : 0);
+        const collateralValue = position.collateral.amount * collateralPrice;
+        totalCollateralValue += collateralValue;
+        
+        console.log(`💳 [BREAKDOWN] Borrowing ${position.asset}: ${totalDebt} × $${currentPrice} = $${debtValue}`);
+        console.log(`🔒 [BREAKDOWN] Collateral ${position.collateral.asset}: ${position.collateral.amount} × $${collateralPrice} = $${collateralValue}`);
+      } else {
+        console.warn("⚠️ [BREAKDOWN] Borrowing position has invalid collateral data:", position);
+        console.log(`💳 [BREAKDOWN] Borrowing ${position.asset}: ${totalDebt} × $${currentPrice} = $${debtValue}`);
+      }
     });
   }
 

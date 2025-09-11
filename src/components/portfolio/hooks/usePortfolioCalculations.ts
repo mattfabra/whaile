@@ -79,6 +79,12 @@ export const usePortfolioCalculations = () => {
       let lendingValue = 0;
       if (lendingPositions && lendingPositions.length > 0) {
         lendingPositions.forEach(position => {
+          // Skip positions with invalid asset data
+          if (!position.asset) {
+            console.warn("⚠️ [PORTFOLIO] Skipping lending position with undefined asset:", position);
+            return;
+          }
+          
           const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
           const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
           
