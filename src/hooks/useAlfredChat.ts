@@ -507,6 +507,51 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
     
     // USD-based borrowing detection  
     if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('tomar') || lowerText.includes('borrow')) {
+      // NEW: High priority patterns for "tomar emprestado X TOKEN com Y usd em Z" format
+      const specificCollateralPatterns = [
+        /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)/i,
+        /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)/i
+      ];
+      
+      // Check specific collateral patterns first (highest priority)
+      for (const pattern of specificCollateralPatterns) {
+        const match = text.match(pattern);
+        if (match) {
+          const borrowAmount = parseFloat(match[1].replace(',', '.'));
+          const borrowTokenResult = resolveTokenFromText(match[2]);
+          const usdCollateralValue = parseFloat(match[3].replace(',', '.'));
+          const collateralTokenResult = resolveTokenFromText(match[4]);
+          
+          if (borrowTokenResult.type === 'exact' && collateralTokenResult.type === 'exact') {
+            // Convert USD collateral value to token amount
+            const collateralAmount = usdToToken(usdCollateralValue, collateralTokenResult.symbol);
+            const collateralPrice = getPrice(collateralTokenResult.symbol);
+            
+            if (borrowAmount > 0 && collateralAmount > 0 && collateralPrice > 0) {
+              console.log('🎯 Specific USD collateral pattern detected:', {
+                borrowAmount, borrowToken: borrowTokenResult.symbol, 
+                usdCollateralValue, collateralToken: collateralTokenResult.symbol, collateralAmount
+              });
+              
+              const slots: any = {
+                amount: borrowAmount,
+                token: borrowTokenResult.symbol,
+                tokenName: borrowTokenResult.symbol,
+                collateralAsset: collateralTokenResult.symbol,
+                collateralAmount: collateralAmount
+              };
+              
+              return {
+                action: 'borrowing',
+                slots,
+                missingSlots: [],
+                isComplete: true
+              };
+            }
+          }
+        }
+      }
+      
       const usdBorrowingPatterns = [
         /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:com|usando)\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
         /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:com|usando)\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
