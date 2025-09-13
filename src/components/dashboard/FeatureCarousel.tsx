@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
-import { CryptoTrends } from "@/components/trading/CryptoTrends";
+import { CryptoMarket } from "@/components/trading/crypto-market/CryptoMarket";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { LendingDialog } from "@/components/lending/LendingDialog";
@@ -57,9 +57,9 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     },
     { 
       id: "trendscrypto", 
-      title: "Crypto Trends 📈", 
-      description: "Discover and invest in trending cryptocurrencies",
-      component: <CryptoTrends /> 
+      title: "Crypto Market 📈", 
+      description: "Pesquise e analise criptomoedas do mercado",
+      component: <CryptoMarket /> 
     },
     { 
       id: "staking", 
