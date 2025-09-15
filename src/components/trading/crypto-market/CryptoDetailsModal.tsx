@@ -23,7 +23,8 @@ import { useNavigate } from "react-router-dom";
 import type { CryptoPrice } from "@/services/crypto/types";
 import { NewsCarousel } from "./NewsCarousel";
 import { StakeTokensDialog } from "@/components/staking/dialogs/StakeTokensDialog";
-import { LendingDialog } from "@/components/lending/LendingDialog";
+import { LendingActionDialog } from "@/components/lending/LendingActionDialog";
+import { BorrowingActionDialog } from "@/components/lending/BorrowingActionDialog";
 
 interface CryptoDetailsModalProps {
   crypto: CryptoPrice | null;
@@ -312,14 +313,18 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
       />
 
       {/* Lending Modal */}
-      <Dialog open={lendingModalOpen} onOpenChange={setLendingModalOpen}>
-        <LendingDialog />
-      </Dialog>
+      <LendingActionDialog
+        open={lendingModalOpen}
+        onClose={() => setLendingModalOpen(false)}
+        token={selectedAsset}
+      />
 
       {/* Borrowing Modal */}
-      <Dialog open={borrowingModalOpen} onOpenChange={setBorrowingModalOpen}>
-        <LendingDialog />
-      </Dialog>
+      <BorrowingActionDialog
+        open={borrowingModalOpen}
+        onClose={() => setBorrowingModalOpen(false)}
+        token={selectedAsset}
+      />
     </Dialog>
   );
 };
