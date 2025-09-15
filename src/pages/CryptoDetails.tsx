@@ -18,6 +18,7 @@ const CryptoDetails = () => {
   const navigate = useNavigate();
   const { prices, isLoading } = useCryptoPrices();
   
+  // All hooks must be at the top to ensure consistent execution
   const [selectedTimeRange, setSelectedTimeRange] = useState("24h");
   const [stakingModalOpen, setStakingModalOpen] = useState(false);
   const [lendingModalOpen, setLendingModalOpen] = useState(false);
@@ -30,6 +31,34 @@ const CryptoDetails = () => {
     );
   }, [prices, symbol]);
 
+  // Calculate derived state consistently
+  const isPositive = cryptoData ? cryptoData.change24h >= 0 : false;
+  const changeIcon = isPositive ? TrendingUp : TrendingDown;
+  const changeColor = isPositive ? "text-success" : "text-destructive";
+
+  const handleOperation = (operation: string) => {
+    if (!cryptoData) return;
+    
+    switch (operation) {
+      case "buy":
+        navigate(`/buy/${cryptoData.symbol.toLowerCase()}`);
+        break;
+      case "stake":
+        setStakingModalOpen(true);
+        break;
+      case "lend":
+        setLendingModalOpen(true);
+        break;
+      case "borrow":
+        setBorrowingModalOpen(true);
+        break;
+      case "insure":
+        navigate("/blockchain-insurance");
+        break;
+    }
+  };
+
+  // Loading state
   if (isLoading) {
     return (
       <main className="container mx-auto px-4 py-6 max-w-4xl">
@@ -38,10 +67,28 @@ const CryptoDetails = () => {
           <div className="h-16 bg-muted rounded"></div>
           <div className="h-64 bg-muted rounded"></div>
         </div>
+        {/* Always render modals to maintain hook consistency */}
+        <StakeTokensDialog
+          open={false}
+          onOpenChange={() => {}}
+          selectedAsset=""
+          setSelectedAsset={() => {}}
+        />
+        <LendingActionDialog
+          open={false}
+          onClose={() => {}}
+          token=""
+        />
+        <BorrowingActionDialog
+          open={false}
+          onClose={() => {}}
+          token=""
+        />
       </main>
     );
   }
 
+  // Not found state
   if (!cryptoData) {
     return (
       <main className="container mx-auto px-4 py-6 max-w-4xl">
@@ -61,33 +108,26 @@ const CryptoDetails = () => {
             </p>
           </CardContent>
         </Card>
+        {/* Always render modals to maintain hook consistency */}
+        <StakeTokensDialog
+          open={false}
+          onOpenChange={() => {}}
+          selectedAsset=""
+          setSelectedAsset={() => {}}
+        />
+        <LendingActionDialog
+          open={false}
+          onClose={() => {}}
+          token=""
+        />
+        <BorrowingActionDialog
+          open={false}
+          onClose={() => {}}
+          token=""
+        />
       </main>
     );
   }
-
-  const isPositive = cryptoData.change24h >= 0;
-  const changeIcon = isPositive ? TrendingUp : TrendingDown;
-  const changeColor = isPositive ? "text-success" : "text-destructive";
-
-  const handleOperation = (operation: string) => {
-    switch (operation) {
-      case "buy":
-        navigate(`/buy/${cryptoData.symbol.toLowerCase()}`);
-        break;
-      case "stake":
-        setStakingModalOpen(true);
-        break;
-      case "lend":
-        setLendingModalOpen(true);
-        break;
-      case "borrow":
-        setBorrowingModalOpen(true);
-        break;
-      case "insure":
-        navigate("/blockchain-insurance");
-        break;
-    }
-  };
 
   return (
     <main className="container mx-auto px-4 py-6 max-w-4xl space-y-6">
