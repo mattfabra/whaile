@@ -65,10 +65,10 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Show dropdown when focused and has search or filtered results
+  // Show dropdown when focused and has search
   useEffect(() => {
-    setIsOpen(isFocused && (search.length > 0 || filteredCryptos.length > 0));
-  }, [isFocused, search, filteredCryptos.length]);
+    setIsOpen(isFocused && search.length > 0);
+  }, [isFocused, search]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
