@@ -32,19 +32,19 @@ const CryptoDetails = () => {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto px-4 py-6 max-w-4xl">
+      <main className="container mx-auto px-4 py-6 max-w-4xl">
         <div className="animate-pulse space-y-6">
           <div className="h-10 bg-muted rounded w-32"></div>
           <div className="h-16 bg-muted rounded"></div>
           <div className="h-64 bg-muted rounded"></div>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (!cryptoData) {
     return (
-      <div className="container mx-auto px-4 py-6 max-w-4xl">
+      <main className="container mx-auto px-4 py-6 max-w-4xl">
         <Button 
           variant="ghost" 
           onClick={() => navigate(-1)}
@@ -61,7 +61,7 @@ const CryptoDetails = () => {
             </p>
           </CardContent>
         </Card>
-      </div>
+      </main>
     );
   }
 
@@ -90,7 +90,7 @@ const CryptoDetails = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-6 max-w-4xl space-y-6">
+    <main className="container mx-auto px-4 py-6 max-w-4xl space-y-6">
       {/* Header */}
       <Button 
         variant="ghost" 
@@ -284,7 +284,7 @@ const CryptoDetails = () => {
         onClose={() => setBorrowingModalOpen(false)}
         token={cryptoData.symbol}
       />
-    </div>
+    </main>
   );
 };
 
