@@ -55,18 +55,6 @@ const BlockchainInsurance = () => {
     <div className="min-h-screen bg-background overflow-x-hidden pb-20">
       <Header />
       <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-3xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
-        <div className="flex items-center gap-4 mb-4">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleBack}
-            className="flex items-center gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Voltar
-          </Button>
-        </div>
-        
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <BlockchainInsuranceHeader />
           

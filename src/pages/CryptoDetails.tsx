@@ -12,6 +12,8 @@ import { StakeTokensDialog } from "@/components/staking/dialogs/StakeTokensDialo
 import { LendingActionDialog } from "@/components/lending/LendingActionDialog";
 import { BorrowingActionDialog } from "@/components/lending/BorrowingActionDialog";
 import { NewsCarousel } from "@/components/trading/crypto-market/NewsCarousel";
+import { SwapDialog } from "@/components/trading/SwapDialog";
+import { ArrowUpDown } from "lucide-react";
 
 const CryptoDetails = () => {
   const { symbol } = useParams<{ symbol: string }>();
@@ -23,6 +25,7 @@ const CryptoDetails = () => {
   const [stakingModalOpen, setStakingModalOpen] = useState(false);
   const [lendingModalOpen, setLendingModalOpen] = useState(false);
   const [borrowingModalOpen, setBorrowingModalOpen] = useState(false);
+  const [swapModalOpen, setSwapModalOpen] = useState(false);
 
   const cryptoData = useMemo(() => {
     if (!prices || !symbol) return null;
@@ -54,6 +57,9 @@ const CryptoDetails = () => {
         break;
       case "insure":
         navigate("/blockchain-insurance");
+        break;
+      case "swap":
+        setSwapModalOpen(true);
         break;
     }
   };
@@ -254,6 +260,15 @@ const CryptoDetails = () => {
             </Button>
             
             <Button 
+              onClick={() => handleOperation("swap")}
+              className="w-full justify-start"
+              variant="outline"
+            >
+              <ArrowUpDown className="h-4 w-4 mr-2" />
+              Trocar {cryptoData.symbol}
+            </Button>
+            
+            <Button 
               onClick={() => handleOperation("stake")}
               className="w-full justify-start"
               variant="outline"
@@ -323,6 +338,12 @@ const CryptoDetails = () => {
         open={borrowingModalOpen}
         onClose={() => setBorrowingModalOpen(false)}
         token={cryptoData.symbol}
+      />
+
+      <SwapDialog
+        open={swapModalOpen}
+        onOpenChange={setSwapModalOpen}
+        preselectedToken={cryptoData.symbol}
       />
     </main>
   );
