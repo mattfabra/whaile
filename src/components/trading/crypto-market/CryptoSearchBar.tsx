@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Input } from "@/components/ui/input";
-import { Search, ChevronDown } from "lucide-react";
+import { Search } from "lucide-react";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { formatDecimal } from "@/lib/utils";
 import type { CryptoPrice } from "@/services/crypto/types";
@@ -17,31 +17,31 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   placeholder = "Pesquise a criptomoeda que deseja operar..."
 }) => {
   const [search, setSearch] = useState("");
-  const [isOpen, setIsOpen] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Filter cryptocurrencies based on search
   const filteredCryptos = useMemo(() => {
-    if (!search) return [];
+    if (!search.trim()) return [];
     
+    const query = search.toLowerCase().trim();
     return prices
       .filter(crypto => 
-        crypto.symbol.toLowerCase().includes(search.toLowerCase()) ||
-        crypto.name.toLowerCase().includes(search.toLowerCase())
+        crypto.symbol.toLowerCase().includes(query) ||
+        crypto.name.toLowerCase().includes(query)
       )
       .sort((a, b) => {
         // Prioritize exact symbol matches
-        const aSymbolMatch = a.symbol.toLowerCase().startsWith(search.toLowerCase());
-        const bSymbolMatch = b.symbol.toLowerCase().startsWith(search.toLowerCase());
+        const aSymbolMatch = a.symbol.toLowerCase().startsWith(query);
+        const bSymbolMatch = b.symbol.toLowerCase().startsWith(query);
         
         if (aSymbolMatch && !bSymbolMatch) return -1;
         if (!aSymbolMatch && bSymbolMatch) return 1;
         
         // Then prioritize name matches
-        const aNameMatch = a.name.toLowerCase().startsWith(search.toLowerCase());
-        const bNameMatch = b.name.toLowerCase().startsWith(search.toLowerCase());
+        const aNameMatch = a.name.toLowerCase().startsWith(query);
+        const bNameMatch = b.name.toLowerCase().startsWith(query);
         
         if (aNameMatch && !bNameMatch) return -1;
         if (!aNameMatch && bNameMatch) return 1;
@@ -56,7 +56,6 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
         setIsFocused(false);
       }
     };
@@ -65,11 +64,6 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Show dropdown when focused and has search
-  useEffect(() => {
-    setIsOpen(isFocused && search.length > 0);
-  }, [isFocused, search]);
-
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
   };
@@ -77,7 +71,6 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
   const handleSelectCrypto = (crypto: CryptoPrice) => {
     onSelect(crypto);
     setSearch("");
-    setIsOpen(false);
     setIsFocused(false);
     inputRef.current?.blur();
   };
@@ -86,8 +79,12 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
     setIsFocused(true);
   };
 
+  // Simple logic for showing dropdown
+  const shouldShowDropdown = isFocused && search.trim().length > 0;
+  const hasResults = filteredCryptos.length > 0;
+
   return (
-    <div className="relative w-full dropdown-container" ref={dropdownRef}>
+    <div className="relative w-full" ref={dropdownRef}>
       <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
@@ -101,13 +98,17 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
         />
       </div>
 
-      {isOpen && (
-        <div className="dropdown-content mt-2 max-h-80 overflow-y-auto">
-          {search && filteredCryptos.length === 0 ? (
+      <div 
+        className={`absolute z-50 w-full mt-2 bg-popover border rounded-md shadow-md transition-all duration-200 ${
+          shouldShowDropdown ? 'opacity-100 visible' : 'opacity-0 invisible'
+        }`}
+      >
+        <div className="max-h-80 overflow-y-auto">
+          {!hasResults ? (
             <div className="p-4 text-center text-sm text-muted-foreground">
               Nenhuma criptomoeda encontrada para "{search}"
             </div>
-          ) : search ? (
+          ) : (
             <div className="py-2">
               <div className="px-3 py-2 text-xs font-medium text-muted-foreground border-b border-border">
                 Resultados da pesquisa
@@ -147,13 +148,9 @@ export const CryptoSearchBar: React.FC<CryptoSearchBarProps> = ({
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="p-4 text-center text-sm text-muted-foreground">
-              Digite o nome ou símbolo de uma criptomoeda
-            </div>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 };
