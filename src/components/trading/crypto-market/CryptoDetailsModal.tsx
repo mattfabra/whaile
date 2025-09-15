@@ -73,13 +73,14 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
     }
   };
 
-  const mockMarketData = {
+  // Only calculate mockMarketData when crypto exists
+  const mockMarketData = crypto ? {
     marketCap: crypto.marketCap,
     volume24h: crypto.volume24h,
     circulatingSupply: Math.floor(crypto.marketCap / crypto.price),
     ath: crypto.price * (1 + Math.random() * 2), // Mock ATH
     atl: crypto.price * (0.1 + Math.random() * 0.3), // Mock ATL
-  };
+  } : null;
 
   const timeRanges = [
     { label: "1H", value: "1h" },
@@ -182,7 +183,7 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
                         <div>
                           <p className="text-sm text-muted-foreground">Market Cap</p>
                           <p className="text-xl font-bold">
-                            ${(mockMarketData.marketCap / 1e9).toFixed(2)}B
+                            ${mockMarketData ? (mockMarketData.marketCap / 1e9).toFixed(2) : '0'}B
                           </p>
                         </div>
                         <DollarSign className="h-8 w-8 text-primary" />
@@ -194,7 +195,7 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
                         <div>
                           <p className="text-sm text-muted-foreground">Volume 24h</p>
                           <p className="text-xl font-bold">
-                            ${(mockMarketData.volume24h / 1e9).toFixed(2)}B
+                            ${mockMarketData ? (mockMarketData.volume24h / 1e9).toFixed(2) : '0'}B
                           </p>
                         </div>
                         <BarChart3 className="h-8 w-8 text-info" />
@@ -206,7 +207,7 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
                         <div>
                           <p className="text-sm text-muted-foreground">Circulating Supply</p>
                           <p className="text-xl font-bold">
-                            {(mockMarketData.circulatingSupply / 1e6).toFixed(2)}M
+                            {mockMarketData ? (mockMarketData.circulatingSupply / 1e6).toFixed(2) : '0'}M
                           </p>
                         </div>
                         <Coins className="h-8 w-8 text-warning" />
@@ -218,7 +219,7 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
                         <div>
                           <p className="text-sm text-muted-foreground">ATH (All Time High)</p>
                           <p className="text-xl font-bold text-success">
-                            ${formatDecimal(mockMarketData.ath, 2)}
+                            ${mockMarketData ? formatDecimal(mockMarketData.ath, 2) : '0'}
                           </p>
                         </div>
                         <TrendingUp className="h-8 w-8 text-success" />
@@ -230,7 +231,7 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
                         <div>
                           <p className="text-sm text-muted-foreground">ATL (All Time Low)</p>
                           <p className="text-xl font-bold text-destructive">
-                            ${formatDecimal(mockMarketData.atl, 4)}
+                            ${mockMarketData ? formatDecimal(mockMarketData.atl, 4) : '0'}
                           </p>
                         </div>
                         <TrendingDown className="h-8 w-8 text-destructive" />
