@@ -36,16 +36,13 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
   open,
   onOpenChange
 }) => {
-  // Hooks must always be called in the same order
+  // Hooks must always be called in the same order - NEVER use early return before hooks
   const navigate = useNavigate();
   const [selectedTimeRange, setSelectedTimeRange] = useState("24h");
   const [stakingModalOpen, setStakingModalOpen] = useState(false);
   const [lendingModalOpen, setLendingModalOpen] = useState(false);
   const [borrowingModalOpen, setBorrowingModalOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState("");
-
-  // Early return after hooks to avoid React hook rule violations
-  if (!crypto) return null;
 
   const handleOperation = (operation: string) => {
     if (!crypto) return;
@@ -94,232 +91,234 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
   ];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] h-[95vh] max-w-4xl p-0 gap-0">
-        <ScrollArea className="h-full">
-          <div className="relative">
-            {/* Header fixo */}
-            <div className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-4">
-                  <CryptoLogo 
-                    symbol={crypto.symbol} 
-                    image={crypto.image} 
-                    size="lg"
-                  />
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <h2 className="text-2xl font-bold">{crypto.name}</h2>
-                      <Badge variant="secondary">{crypto.symbol}</Badge>
-                    </div>
-                    <div className="flex items-center space-x-4 mt-2">
-                      <span className="text-3xl font-bold">
-                        ${formatDecimal(crypto.price, 2)}
-                      </span>
-                      <div className={`flex items-center space-x-1 ${
-                        crypto.change24h >= 0 ? 'text-success' : 'text-destructive'
-                      }`}>
-                        {crypto.change24h >= 0 ? (
-                          <TrendingUp className="h-5 w-5" />
-                        ) : (
-                          <TrendingDown className="h-5 w-5" />
-                        )}
-                        <span className="text-lg font-semibold">
-                          {crypto.change24h >= 0 ? '+' : ''}{formatDecimal(crypto.change24h, 2)}%
+    <Dialog open={open && !!crypto} onOpenChange={onOpenChange}>
+      {crypto && (
+        <DialogContent className="w-[95vw] h-[95vh] max-w-4xl p-0 gap-0">
+          <ScrollArea className="h-full">
+            <div className="relative">
+              {/* Header fixo */}
+              <div className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <CryptoLogo 
+                      symbol={crypto.symbol} 
+                      image={crypto.image} 
+                      size="lg"
+                    />
+                    <div>
+                      <div className="flex items-center space-x-2">
+                        <h2 className="text-2xl font-bold">{crypto.name}</h2>
+                        <Badge variant="secondary">{crypto.symbol}</Badge>
+                      </div>
+                      <div className="flex items-center space-x-4 mt-2">
+                        <span className="text-3xl font-bold">
+                          ${formatDecimal(crypto.price, 2)}
                         </span>
-                        <span className="text-sm text-muted-foreground">24h</span>
+                        <div className={`flex items-center space-x-1 ${
+                          crypto.change24h >= 0 ? 'text-success' : 'text-destructive'
+                        }`}>
+                          {crypto.change24h >= 0 ? (
+                            <TrendingUp className="h-5 w-5" />
+                          ) : (
+                            <TrendingDown className="h-5 w-5" />
+                          )}
+                          <span className="text-lg font-semibold">
+                            {crypto.change24h >= 0 ? '+' : ''}{formatDecimal(crypto.change24h, 2)}%
+                          </span>
+                          <span className="text-sm text-muted-foreground">24h</span>
+                        </div>
                       </div>
                     </div>
                   </div>
+                  
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => onOpenChange(false)}
+                    className="absolute right-4 top-4"
+                  >
+                    <X className="h-6 w-6" />
+                  </Button>
                 </div>
-                
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onOpenChange(false)}
-                  className="absolute right-4 top-4"
-                >
-                  <X className="h-6 w-6" />
-                </Button>
+              </div>
+
+              {/* Conteúdo */}
+              <div className="p-6 space-y-8">
+                {/* Gráfico e Range Selector */}
+                <Card className="p-6">
+                  <div className="flex items-center justify-between mb-6">
+                    <h3 className="text-lg font-semibold">Gráfico de Preços</h3>
+                    <div className="flex space-x-1">
+                      {timeRanges.map((range) => (
+                        <Button
+                          key={range.value}
+                          variant={selectedTimeRange === range.value ? "default" : "ghost"}
+                          size="sm"
+                          onClick={() => setSelectedTimeRange(range.value)}
+                        >
+                          {range.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  
+                  {/* Mock Chart Placeholder */}
+                  <div className="h-64 bg-muted/20 rounded-lg flex items-center justify-center">
+                    <div className="text-center">
+                      <BarChart3 className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                      <p className="text-muted-foreground">
+                        Gráfico interativo para {crypto.name} - {selectedTimeRange}
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Market Data */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-4">Dados do Mercado</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <Card className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-muted-foreground">Market Cap</p>
+                          <p className="text-xl font-bold">
+                            ${(mockMarketData.marketCap / 1e9).toFixed(2)}B
+                          </p>
+                        </div>
+                        <DollarSign className="h-8 w-8 text-primary" />
+                      </div>
+                    </Card>
+
+                    <Card className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-muted-foreground">Volume 24h</p>
+                          <p className="text-xl font-bold">
+                            ${(mockMarketData.volume24h / 1e9).toFixed(2)}B
+                          </p>
+                        </div>
+                        <BarChart3 className="h-8 w-8 text-info" />
+                      </div>
+                    </Card>
+
+                    <Card className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-muted-foreground">Circulating Supply</p>
+                          <p className="text-xl font-bold">
+                            {(mockMarketData.circulatingSupply / 1e6).toFixed(2)}M
+                          </p>
+                        </div>
+                        <Coins className="h-8 w-8 text-warning" />
+                      </div>
+                    </Card>
+
+                    <Card className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-muted-foreground">ATH (All Time High)</p>
+                          <p className="text-xl font-bold text-success">
+                            ${formatDecimal(mockMarketData.ath, 2)}
+                          </p>
+                        </div>
+                        <TrendingUp className="h-8 w-8 text-success" />
+                      </div>
+                    </Card>
+
+                    <Card className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-muted-foreground">ATL (All Time Low)</p>
+                          <p className="text-xl font-bold text-destructive">
+                            ${formatDecimal(mockMarketData.atl, 4)}
+                          </p>
+                        </div>
+                        <TrendingDown className="h-8 w-8 text-destructive" />
+                      </div>
+                    </Card>
+                  </div>
+                </div>
+
+                {/* Operation Shortcuts */}
+                <div>
+                  <h3 className="text-lg font-semibold mb-4">Operações Disponíveis</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <Button
+                      size="lg"
+                      className="h-16 flex-col space-y-2"
+                      onClick={() => handleOperation('buy')}
+                    >
+                      <ShoppingCart className="h-6 w-6" />
+                      <span>Comprar</span>
+                    </Button>
+
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="h-16 flex-col space-y-2"
+                      onClick={() => handleOperation('stake')}
+                    >
+                      <Coins className="h-6 w-6" />
+                      <span>Staking</span>
+                    </Button>
+
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="h-16 flex-col space-y-2"
+                      onClick={() => handleOperation('lend')}
+                    >
+                      <DollarSign className="h-6 w-6" />
+                      <span>Empréstimo</span>
+                    </Button>
+
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="h-16 flex-col space-y-2"
+                      onClick={() => handleOperation('borrow')}
+                    >
+                      <Receipt className="h-6 w-6" />
+                      <span>Tomar Emprestado</span>
+                    </Button>
+
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="h-16 flex-col space-y-2 md:col-span-2 lg:col-span-1"
+                      onClick={() => handleOperation('insurance')}
+                    >
+                      <Shield className="h-6 w-6" />
+                      <span>Seguro</span>
+                    </Button>
+                  </div>
+                </div>
+
+                {/* News Carousel */}
+                <NewsCarousel cryptoSymbol={crypto.symbol} cryptoName={crypto.name} />
               </div>
             </div>
+          </ScrollArea>
+        </DialogContent>
+      )}
 
-            {/* Conteúdo */}
-            <div className="p-6 space-y-8">
-              {/* Gráfico e Range Selector */}
-              <Card className="p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-lg font-semibold">Gráfico de Preços</h3>
-                  <div className="flex space-x-1">
-                    {timeRanges.map((range) => (
-                      <Button
-                        key={range.value}
-                        variant={selectedTimeRange === range.value ? "default" : "ghost"}
-                        size="sm"
-                        onClick={() => setSelectedTimeRange(range.value)}
-                      >
-                        {range.label}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                
-                {/* Mock Chart Placeholder */}
-                <div className="h-64 bg-muted/20 rounded-lg flex items-center justify-center">
-                  <div className="text-center">
-                    <BarChart3 className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                    <p className="text-muted-foreground">
-                      Gráfico interativo para {crypto.name} - {selectedTimeRange}
-                    </p>
-                  </div>
-                </div>
-              </Card>
+      {/* Staking Modal */}
+      <StakeTokensDialog
+        open={stakingModalOpen}
+        onOpenChange={setStakingModalOpen}
+        selectedAsset={selectedAsset}
+        setSelectedAsset={setSelectedAsset}
+      />
 
-              {/* Market Data */}
-              <div>
-                <h3 className="text-lg font-semibold mb-4">Dados do Mercado</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Card className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">Market Cap</p>
-                        <p className="text-xl font-bold">
-                          ${(mockMarketData.marketCap / 1e9).toFixed(2)}B
-                        </p>
-                      </div>
-                      <DollarSign className="h-8 w-8 text-primary" />
-                    </div>
-                  </Card>
+      {/* Lending Modal */}
+      <Dialog open={lendingModalOpen} onOpenChange={setLendingModalOpen}>
+        <LendingDialog />
+      </Dialog>
 
-                  <Card className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">Volume 24h</p>
-                        <p className="text-xl font-bold">
-                          ${(mockMarketData.volume24h / 1e9).toFixed(2)}B
-                        </p>
-                      </div>
-                      <BarChart3 className="h-8 w-8 text-info" />
-                    </div>
-                  </Card>
-
-                  <Card className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">Circulating Supply</p>
-                        <p className="text-xl font-bold">
-                          {(mockMarketData.circulatingSupply / 1e6).toFixed(2)}M
-                        </p>
-                      </div>
-                      <Coins className="h-8 w-8 text-warning" />
-                    </div>
-                  </Card>
-
-                  <Card className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">ATH (All Time High)</p>
-                        <p className="text-xl font-bold text-success">
-                          ${formatDecimal(mockMarketData.ath, 2)}
-                        </p>
-                      </div>
-                      <TrendingUp className="h-8 w-8 text-success" />
-                    </div>
-                  </Card>
-
-                  <Card className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">ATL (All Time Low)</p>
-                        <p className="text-xl font-bold text-destructive">
-                          ${formatDecimal(mockMarketData.atl, 4)}
-                        </p>
-                      </div>
-                      <TrendingDown className="h-8 w-8 text-destructive" />
-                    </div>
-                  </Card>
-                </div>
-              </div>
-
-              {/* Operation Shortcuts */}
-              <div>
-                <h3 className="text-lg font-semibold mb-4">Operações Disponíveis</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Button
-                    size="lg"
-                    className="h-16 flex-col space-y-2"
-                    onClick={() => handleOperation('buy')}
-                  >
-                    <ShoppingCart className="h-6 w-6" />
-                    <span>Comprar</span>
-                  </Button>
-
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="h-16 flex-col space-y-2"
-                    onClick={() => handleOperation('stake')}
-                  >
-                    <Coins className="h-6 w-6" />
-                    <span>Staking</span>
-                  </Button>
-
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="h-16 flex-col space-y-2"
-                    onClick={() => handleOperation('lend')}
-                  >
-                    <DollarSign className="h-6 w-6" />
-                    <span>Empréstimo</span>
-                  </Button>
-
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="h-16 flex-col space-y-2"
-                    onClick={() => handleOperation('borrow')}
-                  >
-                    <Receipt className="h-6 w-6" />
-                    <span>Tomar Emprestado</span>
-                  </Button>
-
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="h-16 flex-col space-y-2 md:col-span-2 lg:col-span-1"
-                    onClick={() => handleOperation('insurance')}
-                  >
-                    <Shield className="h-6 w-6" />
-                    <span>Seguro</span>
-                  </Button>
-                </div>
-              </div>
-
-              {/* News Carousel */}
-              <NewsCarousel cryptoSymbol={crypto.symbol} cryptoName={crypto.name} />
-            </div>
-          </div>
-        </ScrollArea>
-
-        {/* Staking Modal */}
-        <StakeTokensDialog
-          open={stakingModalOpen}
-          onOpenChange={setStakingModalOpen}
-          selectedAsset={selectedAsset}
-          setSelectedAsset={setSelectedAsset}
-        />
-
-        {/* Lending Modal */}
-        <Dialog open={lendingModalOpen} onOpenChange={setLendingModalOpen}>
-          <LendingDialog />
-        </Dialog>
-
-        {/* Borrowing Modal */}
-        <Dialog open={borrowingModalOpen} onOpenChange={setBorrowingModalOpen}>
-          <LendingDialog />
-        </Dialog>
-      </DialogContent>
+      {/* Borrowing Modal */}
+      <Dialog open={borrowingModalOpen} onOpenChange={setBorrowingModalOpen}>
+        <LendingDialog />
+      </Dialog>
     </Dialog>
   );
 };
