@@ -36,14 +36,14 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
   open,
   onOpenChange
 }) => {
+  if (!crypto) return null;
+  
   const navigate = useNavigate();
   const [selectedTimeRange, setSelectedTimeRange] = useState("24h");
   const [stakingModalOpen, setStakingModalOpen] = useState(false);
   const [lendingModalOpen, setLendingModalOpen] = useState(false);
   const [borrowingModalOpen, setBorrowingModalOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState("");
-
-  if (!crypto) return null;
 
   const handleOperation = (operation: string) => {
     if (!crypto) return;
@@ -239,9 +239,6 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
                 </div>
               </div>
 
-              {/* News Carousel */}
-              <NewsCarousel cryptoSymbol={crypto.symbol} cryptoName={crypto.name} />
-
               {/* Operation Shortcuts */}
               <div>
                 <h3 className="text-lg font-semibold mb-4">Operações Disponíveis</h3>
@@ -296,6 +293,9 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
                   </Button>
                 </div>
               </div>
+
+              {/* News Carousel */}
+              <NewsCarousel cryptoSymbol={crypto.symbol} cryptoName={crypto.name} />
             </div>
           </div>
         </ScrollArea>
