@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TrendingUp } from "lucide-react";
@@ -55,19 +55,27 @@ export const CryptoMarket = () => {
     );
   }
 
-  // Filter and sort trending cryptocurrencies
-  const trendingCryptos = prices
-    .filter(crypto => crypto.change24h > 0)
-    .sort((a, b) => b.change24h - a.change24h)
-    .slice(0, 5);
+  // Filter and sort trending cryptocurrencies - memoized for stability
+  const trendingCryptos = useMemo(() => {
+    if (!prices || prices.length === 0) return [];
+    
+    return prices
+      .filter(crypto => crypto.change24h > 0)
+      .sort((a, b) => b.change24h - a.change24h)
+      .slice(0, 5);
+  }, [prices]);
 
-  const handleBuyClick = (symbol: string) => {
-    navigate(`/buy/${symbol.toLowerCase()}?from=market`);
-  };
+  const handleBuyClick = useCallback((symbol: string) => {
+    navigate(`/buy/${symbol.toLowerCase()}?from=cryptomarket`);
+  }, [navigate]);
 
-  const handleSearchSelect = (crypto: CryptoPrice) => {
+  const handleSearchSelect = useCallback((crypto: CryptoPrice) => {
     setSelectedCrypto(crypto);
-  };
+  }, []);
+
+  const handleCryptoClick = useCallback((crypto: CryptoPrice) => {
+    setSelectedCrypto(crypto);
+  }, []);
 
   return (
     <>
@@ -102,7 +110,7 @@ export const CryptoMarket = () => {
                   <div 
                     key={crypto.symbol} 
                     className="flex items-center justify-between p-2 hover:bg-muted/50 rounded-lg transition-colors cursor-pointer"
-                    onClick={() => setSelectedCrypto(crypto)}
+                    onClick={() => handleCryptoClick(crypto)}
                   >
                     <div className="flex items-center space-x-3">
                       <CryptoLogo 

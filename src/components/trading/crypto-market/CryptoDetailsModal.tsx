@@ -9,10 +9,11 @@ import {
   X, 
   TrendingUp, 
   TrendingDown, 
-  ArrowUpDown, 
+  ShoppingCart, 
   Coins,
   Shield,
   DollarSign,
+  Receipt,
   BarChart3,
   ExternalLink
 } from "lucide-react";
@@ -21,6 +22,8 @@ import { formatDecimal } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 import type { CryptoPrice } from "@/services/crypto/types";
 import { NewsCarousel } from "./NewsCarousel";
+import { StakeTokensDialog } from "@/components/staking/dialogs/StakeTokensDialog";
+import { LendingDialog } from "@/components/lending/LendingDialog";
 
 interface CryptoDetailsModalProps {
   crypto: CryptoPrice | null;
@@ -35,25 +38,40 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
 }) => {
   const navigate = useNavigate();
   const [selectedTimeRange, setSelectedTimeRange] = useState("24h");
+  const [stakingModalOpen, setStakingModalOpen] = useState(false);
+  const [lendingModalOpen, setLendingModalOpen] = useState(false);
+  const [borrowingModalOpen, setBorrowingModalOpen] = useState(false);
+  const [selectedAsset, setSelectedAsset] = useState("");
 
   if (!crypto) return null;
 
   const handleOperation = (operation: string) => {
+    if (!crypto) return;
+    
     switch (operation) {
-      case 'swap':
-        navigate(`/buy/${crypto.symbol.toLowerCase()}?from=market`);
+      case "buy":
+        navigate(`/buy/${crypto.symbol.toLowerCase()}?from=cryptomarket`);
+        onOpenChange(false);
         break;
-      case 'stake':
-        navigate('/staking');
+      case "stake":
+        setSelectedAsset(crypto.symbol);
+        setStakingModalOpen(true);
         break;
-      case 'lend':
-        navigate('/lending');
+      case "lend":
+        setSelectedAsset(crypto.symbol);
+        setLendingModalOpen(true);
         break;
-      case 'insurance':
-        navigate('/insurance');
+      case "borrow":
+        setSelectedAsset(crypto.symbol);
+        setBorrowingModalOpen(true);
+        break;
+      case "insurance":
+        navigate(`/blockchain-insurance?asset=${crypto.symbol}&from=cryptomarket`);
+        onOpenChange(false);
+        break;
+      default:
         break;
     }
-    onOpenChange(false);
   };
 
   const mockMarketData = {
@@ -227,14 +245,14 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
               {/* Operation Shortcuts */}
               <div>
                 <h3 className="text-lg font-semibold mb-4">Operações Disponíveis</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <Button
                     size="lg"
                     className="h-16 flex-col space-y-2"
-                    onClick={() => handleOperation('swap')}
+                    onClick={() => handleOperation('buy')}
                   >
-                    <ArrowUpDown className="h-6 w-6" />
-                    <span>Swap</span>
+                    <ShoppingCart className="h-6 w-6" />
+                    <span>Comprar</span>
                   </Button>
 
                   <Button
@@ -254,13 +272,23 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
                     onClick={() => handleOperation('lend')}
                   >
                     <DollarSign className="h-6 w-6" />
-                    <span>Lend/Borrow</span>
+                    <span>Empréstimo</span>
                   </Button>
 
                   <Button
                     size="lg"
                     variant="outline"
                     className="h-16 flex-col space-y-2"
+                    onClick={() => handleOperation('borrow')}
+                  >
+                    <Receipt className="h-6 w-6" />
+                    <span>Tomar Emprestado</span>
+                  </Button>
+
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="h-16 flex-col space-y-2 md:col-span-2 lg:col-span-1"
                     onClick={() => handleOperation('insurance')}
                   >
                     <Shield className="h-6 w-6" />
@@ -271,6 +299,24 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
             </div>
           </div>
         </ScrollArea>
+
+        {/* Staking Modal */}
+        <StakeTokensDialog
+          open={stakingModalOpen}
+          onOpenChange={setStakingModalOpen}
+          selectedAsset={selectedAsset}
+          setSelectedAsset={setSelectedAsset}
+        />
+
+        {/* Lending Modal */}
+        <Dialog open={lendingModalOpen} onOpenChange={setLendingModalOpen}>
+          <LendingDialog />
+        </Dialog>
+
+        {/* Borrowing Modal */}
+        <Dialog open={borrowingModalOpen} onOpenChange={setBorrowingModalOpen}>
+          <LendingDialog />
+        </Dialog>
       </DialogContent>
     </Dialog>
   );

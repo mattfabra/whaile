@@ -133,8 +133,13 @@ export const useCryptoPurchase = () => {
     e.preventDefault();
     e.stopPropagation();
     
-    // If purchase came from CryptoTrends, navigate to home with parameter to reopen modal
-    if (fromTrends) {
+    const urlParams = new URLSearchParams(window.location.search);
+    const fromSource = urlParams.get('from');
+    
+    // Handle navigation based on source
+    if (fromSource === 'cryptomarket') {
+      navigate('/?openCryptoMarket=true');
+    } else if (fromTrends) {
       navigate("/?openTrends=true");
     } else {
       navigate(-1);

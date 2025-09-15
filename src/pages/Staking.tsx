@@ -23,7 +23,15 @@ const Staking = () => {
   const handleBack = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    navigate(-1);
+    
+    const urlParams = new URLSearchParams(window.location.search);
+    const fromSource = urlParams.get('from');
+    
+    if (fromSource === 'cryptomarket') {
+      navigate('/?openCryptoMarket=true');
+    } else {
+      navigate(-1);
+    }
   };
 
   return (
