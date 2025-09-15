@@ -18,6 +18,7 @@ import AdvancedTrading from "../../pages/AdvancedTrading";
 import AIAnalytics from "../../pages/AIAnalytics";
 import SocialTrading from "../../pages/SocialTrading";
 import Auth from "../../pages/Auth";
+import CryptoDetails from "../../pages/CryptoDetails";
 import { ProtectedRoute } from "../auth/ProtectedRoute";
 
 export const AppRoutes = () => {
@@ -27,6 +28,7 @@ export const AppRoutes = () => {
       <Route path="/auth" element={<Auth />} />
       
       <Route path="/buy/:symbol" element={<CryptoPurchase />} />
+      <Route path="/crypto/:symbol" element={<CryptoDetails />} />
       <Route path="/deposit" element={<DepositPage />} />
       <Route path="/education" element={<EducationPage />} />
       <Route path="/community" element={<Community />} />

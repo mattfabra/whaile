@@ -8,13 +8,11 @@ import { useNavigate } from "react-router-dom";
 import { formatDecimal } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CryptoSearchBar } from "./CryptoSearchBar";
-import { CryptoDetailsModal } from "./CryptoDetailsModal";
 import type { CryptoPrice } from "@/services/crypto/types";
 
 export const CryptoMarket = () => {
   const { prices, isLoading, error } = useCryptoPrices();
   const navigate = useNavigate();
-  const [selectedCrypto, setSelectedCrypto] = useState<CryptoPrice | null>(null);
 
   if (isLoading) {
     return (
@@ -70,12 +68,12 @@ export const CryptoMarket = () => {
   }, [navigate]);
 
   const handleSearchSelect = useCallback((crypto: CryptoPrice) => {
-    setSelectedCrypto(crypto);
-  }, []);
+    navigate(`/crypto/${crypto.symbol.toLowerCase()}`);
+  }, [navigate]);
 
   const handleCryptoClick = useCallback((crypto: CryptoPrice) => {
-    setSelectedCrypto(crypto);
-  }, []);
+    navigate(`/crypto/${crypto.symbol.toLowerCase()}`);
+  }, [navigate]);
 
   return (
     <>
@@ -164,12 +162,6 @@ export const CryptoMarket = () => {
           </div>
         </div>
       </Card>
-
-      <CryptoDetailsModal
-        crypto={selectedCrypto}
-        open={!!selectedCrypto}
-        onOpenChange={(open) => !open && setSelectedCrypto(null)}
-      />
     </>
   );
 };
