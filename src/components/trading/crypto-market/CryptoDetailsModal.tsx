@@ -36,14 +36,16 @@ export const CryptoDetailsModal: React.FC<CryptoDetailsModalProps> = ({
   open,
   onOpenChange
 }) => {
-  if (!crypto) return null;
-  
+  // Hooks must always be called in the same order
   const navigate = useNavigate();
   const [selectedTimeRange, setSelectedTimeRange] = useState("24h");
   const [stakingModalOpen, setStakingModalOpen] = useState(false);
   const [lendingModalOpen, setLendingModalOpen] = useState(false);
   const [borrowingModalOpen, setBorrowingModalOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState("");
+
+  // Early return after hooks to avoid React hook rule violations
+  if (!crypto) return null;
 
   const handleOperation = (operation: string) => {
     if (!crypto) return;
