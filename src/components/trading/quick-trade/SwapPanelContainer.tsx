@@ -6,8 +6,12 @@ import { SwapInputs } from "./SwapInputs";
 import { SwapActionSection } from "./SwapActionSection";
 import { TradeFormProps } from "../types";
 
-export const SwapPanelContainer: React.FC<TradeFormProps> = ({ onConfirm }) => {
-  const swapState = useSwapPanelState(onConfirm);
+interface SwapPanelContainerProps extends TradeFormProps {
+  initialFromCrypto?: string;
+}
+
+export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfirm, initialFromCrypto }) => {
+  const swapState = useSwapPanelState(onConfirm, initialFromCrypto);
 
   return (
     <Card>

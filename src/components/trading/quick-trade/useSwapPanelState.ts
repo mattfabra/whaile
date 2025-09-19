@@ -7,9 +7,9 @@ import { TradeFormProps } from "../types";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import debounce from 'lodash/debounce';
 
-export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"]) => {
-  // REMOVED preset selections - use empty strings instead
-  const [fromCrypto, setFromCrypto] = useState<string>("");
+export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initialFromCrypto?: string) => {
+  // Use initialFromCrypto if provided, otherwise empty string
+  const [fromCrypto, setFromCrypto] = useState<string>(initialFromCrypto || "");
   const [toCrypto, setToCrypto] = useState<string>("");
   const [amount, setAmount] = useState<string>("");
   const [parsedAmount, setParsedAmount] = useState<number>(0);

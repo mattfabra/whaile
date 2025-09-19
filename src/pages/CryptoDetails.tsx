@@ -56,7 +56,7 @@ const CryptoDetails = () => {
         setBorrowingModalOpen(true);
         break;
       case "insure":
-        navigate("/blockchain-insurance");
+        navigate("/blockchain-insurance", { state: { fromCryptoDetails: true } });
         break;
       case "swap":
         setSwapModalOpen(true);

@@ -2,14 +2,19 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 
 export const BlockchainInsuranceHeader: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   
   const handleBackClick = () => {
-    // Navigate to the main dashboard and show insurance options
-    navigate('/', { state: { showInsuranceOptions: true } });
+    // Check if we came from CryptoDetails (has state or referrer)
+    if (location.state?.fromCryptoDetails || document.referrer.includes('/crypto/')) {
+      navigate(-1);
+    } else {  
+      navigate('/', { state: { showInsuranceOptions: true } });
+    }
   };
 
   return (

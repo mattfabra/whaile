@@ -24,7 +24,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Trocar Criptomoedas</DialogTitle>
         </DialogHeader>
-        <SwapPanel onConfirm={handleConfirm} />
+        <SwapPanel onConfirm={handleConfirm} initialFromCrypto={preselectedToken} />
       </DialogContent>
     </Dialog>
   );
