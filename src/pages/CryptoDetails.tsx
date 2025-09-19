@@ -13,6 +13,8 @@ import { LendingActionDialog } from "@/components/lending/LendingActionDialog";
 import { BorrowingActionDialog } from "@/components/lending/BorrowingActionDialog";
 import { NewsCarousel } from "@/components/trading/crypto-market/NewsCarousel";
 import { SwapDialog } from "@/components/trading/SwapDialog";
+import { BuyCryptoDialog } from "@/components/trading/dialogs/BuyCryptoDialog";
+import { CryptoInsuranceDialog } from "@/components/insurance/dialogs/CryptoInsuranceDialog";
 import { ArrowUpDown } from "lucide-react";
 
 const CryptoDetails = () => {
@@ -26,6 +28,8 @@ const CryptoDetails = () => {
   const [lendingModalOpen, setLendingModalOpen] = useState(false);
   const [borrowingModalOpen, setBorrowingModalOpen] = useState(false);
   const [swapModalOpen, setSwapModalOpen] = useState(false);
+  const [buyModalOpen, setBuyModalOpen] = useState(false);
+  const [insuranceModalOpen, setInsuranceModalOpen] = useState(false);
 
   const cryptoData = useMemo(() => {
     if (!prices || !symbol) return null;
@@ -44,7 +48,7 @@ const CryptoDetails = () => {
     
     switch (operation) {
       case "buy":
-        navigate(`/buy/${cryptoData.symbol.toLowerCase()}`);
+        setBuyModalOpen(true);
         break;
       case "stake":
         setStakingModalOpen(true);
@@ -56,7 +60,7 @@ const CryptoDetails = () => {
         setBorrowingModalOpen(true);
         break;
       case "insure":
-        navigate("/blockchain-insurance", { state: { fromCryptoDetails: true } });
+        setInsuranceModalOpen(true);
         break;
       case "swap":
         setSwapModalOpen(true);
@@ -86,6 +90,16 @@ const CryptoDetails = () => {
           token=""
         />
         <BorrowingActionDialog
+          open={false}
+          onClose={() => {}}
+          token=""
+        />
+        <BuyCryptoDialog
+          open={false}
+          onClose={() => {}}
+          token=""
+        />
+        <CryptoInsuranceDialog
           open={false}
           onClose={() => {}}
           token=""
@@ -127,6 +141,16 @@ const CryptoDetails = () => {
           token=""
         />
         <BorrowingActionDialog
+          open={false}
+          onClose={() => {}}
+          token=""
+        />
+        <BuyCryptoDialog
+          open={false}
+          onClose={() => {}}
+          token=""
+        />
+        <CryptoInsuranceDialog
           open={false}
           onClose={() => {}}
           token=""
@@ -344,6 +368,18 @@ const CryptoDetails = () => {
         open={swapModalOpen}
         onOpenChange={setSwapModalOpen}
         preselectedToken={cryptoData.symbol}
+      />
+
+      <BuyCryptoDialog
+        open={buyModalOpen}
+        onClose={() => setBuyModalOpen(false)}
+        token={cryptoData.symbol}
+      />
+
+      <CryptoInsuranceDialog
+        open={insuranceModalOpen}
+        onClose={() => setInsuranceModalOpen(false)}
+        token={cryptoData.symbol}
       />
     </main>
   );

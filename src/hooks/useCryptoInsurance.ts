@@ -1,0 +1,235 @@
+import { useState, useMemo } from "react";
+import { useWallet } from "@/contexts/WalletContext";
+import { useInsurance } from "@/hooks/useInsurance";
+import { useToast } from "@/hooks/use-toast";
+import { RiskType } from "@/services/insurance/types";
+import { supabase } from "@/integrations/supabase/client";
+
+export const useCryptoInsurance = (token: string, onClose: () => void) => {
+  const [coverageAmount, setCoverageAmount] = useState<string>("");
+  const [riskType, setRiskType] = useState<RiskType>("smartContract");
+  const [duration, setDuration] = useState<number>(30); // days
+  const [loading, setLoading] = useState(false);
+  
+  const { balance } = useWallet();
+  const { createBlockchainPolicy } = useInsurance();
+  const { toast } = useToast();
+  
+  const calculatePremium = () => {
+    const amount = parseFloat(coverageAmount);
+    if (isNaN(amount)) return { base: 0, oracle: 0, network: 0, total: 0 };
+    
+    // Base premium rate varies by risk type and duration
+    let baseRate = 0.05; // 5% base rate
+    
+    // Risk type multipliers
+    const riskMultipliers = {
+      smartContract: 1.0,
+      oracleFailure: 1.2,
+      exchangeInsolvency: 1.5,
+      privateKeyLoss: 2.0,
+      flightDelay: 1.1,
+      eventCancellation: 1.2,
+      other: 1.1
+    };
+    
+    // Duration multipliers (longer = cheaper per day)
+    const durationMultipliers = {
+      7: 1.0,
+      30: 0.8,
+      90: 0.6,
+      180: 0.5,
+      365: 0.4
+    };
+    
+    const riskMultiplier = riskMultipliers[riskType] || 1.0;
+    const durationMultiplier = durationMultipliers[duration as keyof typeof durationMultipliers] || 1.0;
+    
+    const adjustedRate = baseRate * riskMultiplier * durationMultiplier;
+    
+    const basePremium = amount * adjustedRate;
+    const oracleFee = amount * 0.005; // 0.5%
+    const networkFee = amount * 0.0025; // 0.25%
+    const totalPremium = basePremium + oracleFee + networkFee;
+    
+    return {
+      base: basePremium,
+      oracle: oracleFee,
+      network: networkFee,
+      total: totalPremium
+    };
+  };
+  
+  const premiumDetails = calculatePremium();
+  
+  const canPurchase = useMemo(() => {
+    const amount = parseFloat(coverageAmount || "0");
+    return (
+      amount > 0 &&
+      premiumDetails.total > 0 &&
+      premiumDetails.total <= balance &&
+      !loading
+    );
+  }, [coverageAmount, premiumDetails.total, balance, loading]);
+  
+  const formatNumber = (num: number) => {
+    if (num >= 1000000) {
+      return (num / 1000000).toFixed(2) + 'M';
+    } else if (num >= 1000) {
+      return (num / 1000).toFixed(2) + 'K';
+    } else if (num < 0.01) {
+      return num.toFixed(6);
+    } else {
+      return num.toFixed(2);
+    }
+  };
+  
+  const recordInsurancePosition = async (userId: string, policyId: string) => {
+    try {
+      const { error } = await supabase
+        .from('positions')
+        .insert({
+          user_id: userId,
+          position_type: 'insurance',
+          asset_symbol: token.toUpperCase(),
+          amount: parseFloat(coverageAmount),
+          initial_value: premiumDetails.total,
+          current_value: premiumDetails.total,
+          coverage_amount: parseFloat(coverageAmount),
+          premium_paid: premiumDetails.total,
+          expiry_date: new Date(Date.now() + duration * 24 * 60 * 60 * 1000).toISOString(),
+          metadata: {
+            policy_id: policyId,
+            risk_type: riskType,
+            duration_days: duration,
+            token: token.toUpperCase(),
+            premium_breakdown: premiumDetails
+          }
+        });
+      
+      if (error) {
+        console.error('Error recording insurance position:', error);
+      }
+    } catch (error) {
+      console.error('Error recording insurance position:', error);
+    }
+  };
+  
+  const recordTransaction = async (userId: string) => {
+    try {
+      const { error } = await supabase
+        .from('transactions')
+        .insert({
+          user_id: userId,
+          transaction_type: 'insurance_contribute',
+          from_asset: 'USDT',
+          to_asset: `${token.toUpperCase()}_INSURANCE`,
+          from_amount: premiumDetails.total,
+          to_amount: parseFloat(coverageAmount),
+          status: 'confirmed',
+          metadata: {
+            risk_type: riskType,
+            duration_days: duration,
+            premium_breakdown: premiumDetails,
+            source: 'crypto_details_insurance'
+          }
+        });
+      
+      if (error) {
+        console.error('Error recording insurance transaction:', error);
+      }
+    } catch (error) {
+      console.error('Error recording insurance transaction:', error);
+    }
+  };
+  
+  const handlePurchase = async () => {
+    if (!canPurchase) return;
+    
+    setLoading(true);
+    
+    try {
+      // Get current user
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      // Create insurance policy
+      const durationInSeconds = duration * 24 * 60 * 60;
+      const policy = await createBlockchainPolicy(
+        parseFloat(coverageAmount),
+        riskType,
+        durationInSeconds
+      );
+      
+      if (policy) {
+        // Record position and transaction in Supabase if user is authenticated
+        if (user) {
+          await recordInsurancePosition(user.id, policy.id);
+          await recordTransaction(user.id);
+        }
+        
+        const riskTypeLabels = {
+          smartContract: "Smart Contract",
+          oracleFailure: "Oracle Failure", 
+          exchangeInsolvency: "Exchange Insolvency",
+          privateKeyLoss: "Private Key Loss",
+          flightDelay: "Flight Delay",
+          eventCancellation: "Event Cancellation",
+          other: "Other"
+        };
+        
+        toast({
+          title: "Seguro DeFi adquirido com sucesso!",
+          description: `Você adquiriu uma cobertura de ${formatNumber(parseFloat(coverageAmount))} contra ${riskTypeLabels[riskType]} por ${duration} dias.`,
+        });
+        
+        // Clear form and close dialog
+        setCoverageAmount("");
+        onClose();
+        
+        // Dispatch event for portfolio updates
+        const insuranceEvent = new CustomEvent('insurance-purchased', {
+          detail: {
+            token: token.toUpperCase(),
+            coverageAmount: parseFloat(coverageAmount),
+            premium: premiumDetails.total,
+            riskType,
+            duration,
+            timestamp: Date.now()
+          }
+        });
+        window.dispatchEvent(insuranceEvent);
+        
+      } else {
+        toast({
+          title: "Erro ao adquirir seguro",
+          description: "Não foi possível processar a compra do seguro. Tente novamente.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error('Error purchasing insurance:', error);
+      toast({
+        title: "Erro ao adquirir seguro",
+        description: "Ocorreu um erro durante a compra do seguro. Tente novamente.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  return {
+    coverageAmount,
+    setCoverageAmount,
+    riskType,
+    setRiskType,
+    duration,
+    setDuration,
+    loading,
+    currentBalance: balance,
+    premiumDetails,
+    canPurchase,
+    handlePurchase,
+    formatNumber
+  };
+};
