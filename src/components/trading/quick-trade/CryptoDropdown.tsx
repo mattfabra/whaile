@@ -126,7 +126,8 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps & { whitelist?: string
               <div
                 key={crypto.symbol}
                 className="flex items-center px-4 py-2 hover:bg-accent cursor-pointer"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   onChange(crypto.symbol);
                   setOpen(false);
                   setSearch("");

@@ -140,7 +140,7 @@ const CryptoDetails = () => {
       {/* Header */}
       <Button 
         variant="ghost" 
-        onClick={() => navigate(-1)}
+        onClick={() => navigate('/?openCryptoMarket=true')}
         className="mb-6"
       >
         <ArrowLeft className="h-4 w-4 mr-2" />

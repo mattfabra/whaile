@@ -86,9 +86,11 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     }
   ];
   
-  // Check for openTrends parameter and auto-open CryptoTrends modal
+  // Check for openTrends and openCryptoMarket parameters and auto-open modals
   useEffect(() => {
     const openTrends = searchParams.get('openTrends');
+    const openCryptoMarket = searchParams.get('openCryptoMarket');
+    
     if (openTrends === 'true') {
       // Find CryptoTrends feature (index 1)
       const cryptoTrendsFeature = features.find(f => f.id === "trendscrypto");
@@ -99,6 +101,20 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
         
         // Clean up the URL parameter
         searchParams.delete('openTrends');
+        setSearchParams(searchParams, { replace: true });
+      }
+    }
+    
+    if (openCryptoMarket === 'true') {
+      // Find CryptoMarket feature (index 1)
+      const cryptoMarketFeature = features.find(f => f.id === "trendscrypto");
+      if (cryptoMarketFeature) {
+        setSelectedFeature(cryptoMarketFeature);
+        setActiveFeatureIndex(1); // Set carousel to CryptoMarket position
+        setOpenDialog(true);
+        
+        // Clean up the URL parameter
+        searchParams.delete('openCryptoMarket');
         setSearchParams(searchParams, { replace: true });
       }
     }
