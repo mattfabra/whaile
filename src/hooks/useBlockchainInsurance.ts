@@ -13,15 +13,40 @@ export const useBlockchainInsurance = () => {
   
   const [coverageAmount, setCoverageAmount] = useState<string>("");
   const [riskType, setRiskType] = useState<RiskType>("smartContract");
-  const [duration, setDuration] = useState<number>(30 * 24 * 60 * 60);
+  const [duration, setDuration] = useState<number>(30);
   
   const calculatePremium = () => {
     const amount = parseFloat(coverageAmount);
     if (isNaN(amount)) return { base: 0, oracle: 0, network: 0, total: 0 };
     
-    const basePremium = amount * 0.05;
-    const oracleFee = amount * 0.005;
-    const networkFee = amount * 0.0025;
+    // Base premium rate varies by risk type and duration
+    let baseRate = 0.05; // 5% base rate
+    
+    // Risk type multipliers
+    const riskMultipliers = {
+      smartContract: 1.0,
+      oracleFailure: 1.2,
+      privateKeyLoss: 2.0,
+      flightDelay: 1.1
+    };
+    
+    // Duration multipliers (longer = cheaper per day)
+    const durationMultipliers = {
+      30: 1.0,
+      60: 0.9,
+      90: 0.8,
+      180: 0.7,
+      365: 0.6
+    };
+    
+    const riskMultiplier = riskMultipliers[riskType] || 1.0;
+    const durationMultiplier = durationMultipliers[duration as keyof typeof durationMultipliers] || 1.0;
+    
+    const adjustedRate = baseRate * riskMultiplier * durationMultiplier;
+    
+    const basePremium = amount * adjustedRate;
+    const oracleFee = amount * 0.005; // 0.5%
+    const networkFee = amount * 0.0025; // 0.25%
     const totalPremium = basePremium + oracleFee + networkFee;
     
     return {
@@ -33,6 +58,28 @@ export const useBlockchainInsurance = () => {
   };
   
   const premiumDetails = calculatePremium();
+  
+  const canPurchase = () => {
+    const amount = parseFloat(coverageAmount || "0");
+    return (
+      amount > 0 &&
+      premiumDetails.total > 0 &&
+      premiumDetails.total <= balance &&
+      !confirmation.isLoading
+    );
+  };
+  
+  const formatNumber = (num: number) => {
+    if (num >= 1000000) {
+      return (num / 1000000).toFixed(2) + 'M';
+    } else if (num >= 1000) {
+      return (num / 1000).toFixed(2) + 'K';
+    } else if (num < 0.01) {
+      return num.toFixed(6);
+    } else {
+      return num.toFixed(2);
+    }
+  };
   
   const handlePurchase = async () => {
     const amount = parseFloat(coverageAmount);
@@ -51,9 +98,8 @@ export const useBlockchainInsurance = () => {
     const riskTypeLabels = {
       smartContract: "Smart Contract",
       oracleFailure: "Oracle Failure",
-      liquidationRisk: "Liquidation Risk",
-      exchangeHack: "Exchange Hack",
-      other: "Other"
+      privateKeyLoss: "Private Key Loss",
+      flightDelay: "Flight Delay"
     };
 
     console.log("Showing confirmation dialog for blockchain insurance");
@@ -66,16 +112,17 @@ export const useBlockchainInsurance = () => {
         coverageAmount: amount,
         premium: premiumDetails.total,
         riskType: riskTypeLabels[riskType],
-        duration: `${duration / (24 * 60 * 60)} dias`
+        duration: `${duration} dias`
       },
       async () => {
         console.log("Executing blockchain policy creation");
-        const policy = await createBlockchainPolicy(amount, riskType, duration);
+        const durationInSeconds = duration * 24 * 60 * 60;
+        const policy = await createBlockchainPolicy(amount, riskType, durationInSeconds);
         if (policy) {
           setCoverageAmount("");
           toast({
             title: isDemoMode ? "Seguro blockchain adquirido (Demo)" : "Seguro blockchain adquirido",
-            description: `Você adquiriu uma cobertura de $${amount.toFixed(2)} contra ${riskTypeLabels[riskType]}.`,
+            description: `Você adquiriu uma cobertura de $${formatNumber(amount)} contra ${riskTypeLabels[riskType]}.`,
           });
         }
       }
@@ -94,6 +141,8 @@ export const useBlockchainInsurance = () => {
     handlePurchase,
     isDemoMode,
     currentBalance: balance,
+    formatNumber,
+    canPurchase: canPurchase(),
     confirmation
   };
 };

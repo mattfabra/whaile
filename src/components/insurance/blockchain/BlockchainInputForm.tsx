@@ -1,4 +1,3 @@
-
 import React from "react";
 import { 
   Select,
@@ -8,9 +7,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { DollarSign } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { RiskType, riskTypeNames } from "@/services/insurance/types";
-import { Slider } from "@/components/ui/slider";
+import { Shield, AlertTriangle, Zap, Bug, Plane } from "lucide-react";
 
 interface BlockchainInputFormProps {
   coverageAmount: string;
@@ -19,7 +20,44 @@ interface BlockchainInputFormProps {
   setRiskType: (value: RiskType) => void;
   duration: number;
   setDuration: (value: number) => void;
+  currentBalance: number;
+  formatNumber: (num: number) => string;
 }
+
+const riskTypeOptions: { value: RiskType; label: string; icon: React.ReactNode; description: string }[] = [
+  {
+    value: "smartContract",
+    label: "Smart Contract",
+    icon: <Bug className="h-4 w-4" />,
+    description: "Protege contra bugs e vulnerabilidades em smart contracts"
+  },
+  {
+    value: "oracleFailure",
+    label: "Oracle Failure",
+    icon: <Zap className="h-4 w-4" />,
+    description: "Protege contra falhas de oráculos de preços"
+  },
+  {
+    value: "privateKeyLoss",
+    label: "Private Key Loss",
+    icon: <Shield className="h-4 w-4" />,
+    description: "Protege contra perda de chaves privadas"
+  },
+  {
+    value: "flightDelay",
+    label: "Flight Delay",
+    icon: <Plane className="h-4 w-4" />,
+    description: "Protege contra atrasos de voos"
+  }
+];
+
+const durationOptions = [
+  { value: 30, label: "30 dias" },
+  { value: 60, label: "60 dias" },
+  { value: 90, label: "90 dias" },
+  { value: 180, label: "6 meses" },
+  { value: 365, label: "1 ano" }
+];
 
 export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
   coverageAmount,
@@ -27,67 +65,99 @@ export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
   riskType,
   setRiskType,
   duration,
-  setDuration
+  setDuration,
+  currentBalance,
+  formatNumber
 }) => {
-  // Filtered risk types - exclude 'other' and 'multipleRisks'
-  const filteredRiskTypes = Object.entries(riskTypeNames).filter(
-    ([key]) => key !== 'other' && key !== 'multipleRisks' && key !== 'marketManipulation' && key !== 'nftTheft'
-  );
+  const handleCoverageAmountChange = (value: string) => {
+    if (value === "" || /^\d*\.?\d*$/.test(value)) {
+      setCoverageAmount(value);
+    }
+  };
+  
+  const handleMaxClick = () => {
+    setCoverageAmount(currentBalance.toString());
+  };
+  
+  const selectedRiskType = riskTypeOptions.find(opt => opt.value === riskType);
+  const selectedDuration = durationOptions.find(opt => opt.value === duration);
   
   return (
-    <div className="space-y-4 w-full">
-      <div className="space-y-2 w-full">
-        <label className="text-sm font-medium">Valor a proteger (USD)</label>
-        <div className="relative w-full">
-          <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="number"
-            value={coverageAmount}
-            onChange={(e) => setCoverageAmount(e.target.value)}
-            className="pl-10 w-full min-h-[44px]"
-            placeholder="Digite o valor que deseja proteger"
-          />
+    <div className="space-y-4">
+      {/* Balance Info */}
+      <div className="rounded-lg bg-muted/50 p-3">
+        <div className="flex justify-between items-center">
+          <span className="text-sm text-muted-foreground">Saldo disponível</span>
+          <span className="font-medium">${formatNumber(currentBalance)}</span>
         </div>
       </div>
       
-      <div className="space-y-2 w-full">
-        <label className="text-sm font-medium">Tipo de Risco</label>
-        <Select 
-          value={riskType} 
-          onValueChange={(value) => setRiskType(value as RiskType)}
-        >
-          <SelectTrigger className="w-full min-h-[44px]">
+      <Separator />
+      
+      {/* Coverage Amount */}
+      <div className="space-y-2">
+        <Label htmlFor="coverage-amount">Valor da cobertura (USD)</Label>
+        <div className="relative">
+          <Input
+            id="coverage-amount"
+            type="text"
+            placeholder="0.00"
+            value={coverageAmount}
+            onChange={(e) => handleCoverageAmountChange(e.target.value)}
+            className="pr-16"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="absolute right-2 top-1/2 -translate-y-1/2 h-6 px-2 text-xs"
+            onClick={handleMaxClick}
+          >
+            Máx
+          </Button>
+        </div>
+      </div>
+      
+      {/* Risk Type Selection */}
+      <div className="space-y-2">
+        <Label>Tipo de risco</Label>
+        <Select value={riskType} onValueChange={(value: RiskType) => setRiskType(value)}>
+          <SelectTrigger>
             <SelectValue placeholder="Selecione o tipo de risco" />
           </SelectTrigger>
           <SelectContent className="z-[9999] max-h-[200px] overflow-y-auto">
-            {filteredRiskTypes.map(([key, name]) => (
-              <SelectItem key={key} value={key} className="text-sm">
-                {name}
+            {riskTypeOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value} className="text-sm">
+                <div className="flex items-center space-x-2">
+                  {option.icon}
+                  <span>{option.label}</span>
+                </div>
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+        
+        {selectedRiskType && (
+          <p className="text-xs text-muted-foreground">
+            {selectedRiskType.description}
+          </p>
+        )}
       </div>
       
-      <div className="space-y-4 w-full">
-        <div className="flex justify-between items-center">
-          <label className="text-sm font-medium">Duração da Cobertura</label>
-          <span className="text-sm text-muted-foreground">{duration} dias</span>
-        </div>
-        <div className="px-2">
-          <Slider
-            value={[duration]}
-            min={30}
-            max={365}
-            step={30}
-            onValueChange={(values) => setDuration(values[0])}
-            className="py-4 w-full"
-          />
-        </div>
-        <div className="flex justify-between text-sm text-muted-foreground px-2">
-          <span>1 mês</span>
-          <span>12 meses</span>
-        </div>
+      {/* Duration Selection */}
+      <div className="space-y-2">
+        <Label>Duração da cobertura</Label>
+        <Select value={duration.toString()} onValueChange={(value) => setDuration(parseInt(value))}>
+          <SelectTrigger>
+            <SelectValue placeholder="Selecione a duração" />
+          </SelectTrigger>
+          <SelectContent>
+            {durationOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value.toString()}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
     </div>
   );

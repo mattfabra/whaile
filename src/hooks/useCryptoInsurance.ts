@@ -26,11 +26,8 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
     const riskMultipliers = {
       smartContract: 1.0,
       oracleFailure: 1.2,
-      exchangeInsolvency: 1.5,
       privateKeyLoss: 2.0,
-      flightDelay: 1.1,
-      eventCancellation: 1.2,
-      other: 1.1
+      flightDelay: 1.1
     };
     
     // Duration multipliers (longer = cheaper per day)
@@ -170,11 +167,8 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
         const riskTypeLabels = {
           smartContract: "Smart Contract",
           oracleFailure: "Oracle Failure", 
-          exchangeInsolvency: "Exchange Insolvency",
           privateKeyLoss: "Private Key Loss",
-          flightDelay: "Flight Delay",
-          eventCancellation: "Event Cancellation",
-          other: "Other"
+          flightDelay: "Flight Delay"
         };
         
         toast({

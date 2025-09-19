@@ -1,8 +1,9 @@
-
 import React from "react";
 import { Separator } from "@/components/ui/separator";
-import { Coins, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
+import { Shield } from "lucide-react";
 
 interface PremiumDetails {
   base: number;
@@ -16,6 +17,10 @@ interface BlockchainPricingCalculatorProps {
   isLoading: boolean;
   handlePurchase: () => void;
   coverageAmount: string;
+  currentBalance: number;
+  formatNumber: (num: number) => string;
+  duration: number;
+  canPurchase: boolean;
 }
 
 export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorProps> = ({
@@ -23,49 +28,82 @@ export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorPr
   isLoading,
   handlePurchase,
   coverageAmount,
+  currentBalance,
+  formatNumber,
+  duration,
+  canPurchase
 }) => {
+  const insufficientBalance = premiumDetails.total > currentBalance;
+  const durationInDays = Math.round(duration / (24 * 60 * 60));
+  
   return (
     <div className="space-y-4">
-      <div className="bg-muted/30 p-4 rounded-lg space-y-3">
-        <h3 className="font-medium flex items-center gap-2">
-          <Coins className="h-4 w-4" />
-          Prêmio Calculado
-        </h3>
-        
-        <div className="space-y-2">
-          <div className="flex justify-between text-sm">
-            <span>Base Premium (5%)</span>
-            <span>${premiumDetails.base.toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span>Taxa de Oracle (0.5%)</span>
-            <span>${premiumDetails.oracle.toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between text-sm">
-            <span>Taxa de Rede (0.25%)</span>
-            <span>${premiumDetails.network.toFixed(2)}</span>
-          </div>
-          <Separator />
-          <div className="flex justify-between font-medium">
-            <span>Total a pagar</span>
-            <span>${premiumDetails.total.toFixed(2)}</span>
+      {/* Premium Breakdown */}
+      {coverageAmount && parseFloat(coverageAmount) > 0 && (
+        <div className="rounded-lg bg-primary/5 border border-primary/20 p-4">
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Detalhes do prêmio</span>
+              <Badge variant="secondary">
+                {durationInDays} dias
+              </Badge>
+            </div>
+            
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Prêmio base (5%)</span>
+                <span>${formatNumber(premiumDetails.base)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Taxa do oráculo (0.5%)</span>
+                <span>${formatNumber(premiumDetails.oracle)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Taxa de rede (0.25%)</span>
+                <span>${formatNumber(premiumDetails.network)}</span>
+              </div>
+              <Separator />
+              <div className="flex justify-between font-medium text-base">
+                <span>Total do prêmio</span>
+                <span>${formatNumber(premiumDetails.total)}</span>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      )}
+      
+      {insufficientBalance && (
+        <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+          <p className="text-sm text-destructive">
+            Saldo insuficiente para pagar o prêmio. 
+            Necessário: ${formatNumber(premiumDetails.total)}
+          </p>
+        </div>
+      )}
+      
+      {/* Coverage Summary */}
+      {coverageAmount && parseFloat(coverageAmount) > 0 && (
+        <div className="space-y-2 text-xs text-muted-foreground">
+          <Separator />
+          <div className="flex justify-between">
+            <span>Cobertura máxima</span>
+            <span>${formatNumber(parseFloat(coverageAmount))}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Taxa de cobertura</span>
+            <span>{((premiumDetails.total / parseFloat(coverageAmount)) * 100).toFixed(2)}%</span>
+          </div>
+        </div>
+      )}
 
       <Button 
-        className="w-full" 
+        className="w-full min-h-[44px]" 
         onClick={handlePurchase}
-        disabled={isLoading || !coverageAmount || parseFloat(coverageAmount) <= 0}
+        disabled={!canPurchase || isLoading}
       >
-        {isLoading ? (
-          <>Processando...</>
-        ) : (
-          <>
-            <Zap className="mr-2 h-4 w-4" />
-            Comprar Seguro
-          </>
-        )}
+        {isLoading && <Spinner className="mr-2 h-4 w-4" />}
+        <Shield className="mr-2 h-4 w-4" />
+        {isLoading ? "Adquirindo..." : "Adquirir Seguro"}
       </Button>
     </div>
   );

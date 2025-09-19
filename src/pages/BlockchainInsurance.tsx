@@ -13,6 +13,7 @@ import { Shield, Laptop, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { InsurancePositionsList } from "@/components/insurance/InsurancePositionsList";
 import { BlockchainInsuranceHeader } from "@/components/insurance/BlockchainInsuranceHeader";
 import { BlockchainInputForm } from "@/components/insurance/blockchain/BlockchainInputForm";
@@ -38,6 +39,9 @@ const BlockchainInsurance = () => {
     premiumDetails,
     handlePurchase,
     isDemoMode,
+    currentBalance,
+    formatNumber,
+    canPurchase,
     confirmation
   } = useBlockchainInsurance();
   
@@ -54,7 +58,7 @@ const BlockchainInsurance = () => {
   return (
     <div className="min-h-screen bg-background overflow-x-hidden pb-20">
       <Header />
-      <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-3xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
+      <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-4xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <BlockchainInsuranceHeader />
           
@@ -83,23 +87,31 @@ const BlockchainInsurance = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 px-4 sm:px-6">
-                <BlockchainInputForm 
-                  coverageAmount={coverageAmount}
-                  setCoverageAmount={setCoverageAmount}
-                  riskType={riskType}
-                  setRiskType={setRiskType}
-                  duration={duration}
-                  setDuration={setDuration}
-                />
-                
-                <Separator className="my-4" />
-                
-                <BlockchainPricingCalculator 
-                  premiumDetails={premiumDetails}
-                  isLoading={isLoading}
-                  handlePurchase={handlePurchase}
-                  coverageAmount={coverageAmount}
-                />
+                <ScrollArea className="max-h-[60vh]">
+                  <BlockchainInputForm 
+                    coverageAmount={coverageAmount}
+                    setCoverageAmount={setCoverageAmount}
+                    riskType={riskType}
+                    setRiskType={setRiskType}
+                    duration={duration}
+                    setDuration={setDuration}
+                    currentBalance={currentBalance}
+                    formatNumber={formatNumber}
+                  />
+                  
+                  <Separator className="my-4" />
+                  
+                  <BlockchainPricingCalculator 
+                    premiumDetails={premiumDetails}
+                    isLoading={isLoading}
+                    handlePurchase={handlePurchase}
+                    coverageAmount={coverageAmount}
+                    currentBalance={currentBalance}
+                    formatNumber={formatNumber}
+                    duration={duration}
+                    canPurchase={canPurchase}
+                  />
+                </ScrollArea>
               </CardContent>
             </Card>
           </div>
@@ -112,14 +124,14 @@ const BlockchainInsurance = () => {
         <InsurancePositionsList />
       </main>
 
-      <InsuranceConfirmationDialog
-        open={confirmation.isOpen}
-        onOpenChange={confirmation.handleCancel}
-        data={confirmation.confirmationData}
-        currentBalance={balance}
-        onConfirm={confirmation.handleConfirm}
-        isLoading={confirmation.isLoading}
-      />
+        <InsuranceConfirmationDialog
+          open={confirmation.isOpen}
+          onOpenChange={confirmation.handleCancel}
+          data={confirmation.confirmationData}
+          currentBalance={currentBalance}
+          onConfirm={confirmation.handleConfirm}
+          isLoading={confirmation.isLoading}
+        />
     </div>
   );
 };

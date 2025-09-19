@@ -64,18 +64,12 @@ export type InsuranceType = 'blockchain' | 'p2p';
 export type RiskType = 
   | 'smartContract' 
   | 'flightDelay' 
-  | 'eventCancellation' 
-  | 'exchangeInsolvency' 
   | 'privateKeyLoss' 
-  | 'oracleFailure'
-  | 'other';
+  | 'oracleFailure';
 
 export const riskTypeNames: Record<RiskType, string> = {
   smartContract: 'Falhas de Smart Contract',
   flightDelay: 'Atrasos de Voo',
-  eventCancellation: 'Cancelamento de Evento',
-  exchangeInsolvency: 'Insolvência de Exchanges',
   privateKeyLoss: 'Perda de Chaves Privadas',
-  oracleFailure: 'Falha de Oracle',
-  other: 'Múltiplos Riscos'
+  oracleFailure: 'Falha de Oracle'
 };

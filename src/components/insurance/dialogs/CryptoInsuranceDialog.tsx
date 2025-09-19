@@ -38,16 +38,16 @@ const riskTypeOptions: { value: RiskType; label: string; icon: React.ReactNode; 
     description: "Protege contra falhas de oráculos de preços"
   },
   {
-    value: "exchangeInsolvency",
-    label: "Exchange Insolvency",
-    icon: <AlertTriangle className="h-4 w-4" />,
-    description: "Protege contra insolvência de exchanges"
-  },
-  {
     value: "privateKeyLoss",
     label: "Private Key Loss",
     icon: <Shield className="h-4 w-4" />,
     description: "Protege contra perda de chaves privadas"
+  },
+  {
+    value: "flightDelay",
+    label: "Flight Delay",
+    icon: <AlertTriangle className="h-4 w-4" />,
+    description: "Protege contra atrasos de voos"
   }
 ];
 
