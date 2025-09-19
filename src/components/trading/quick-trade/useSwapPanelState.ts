@@ -68,12 +68,10 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     debouncedAmountChange(value);
   }, [debouncedAmountChange]);
 
-  // Only refresh prices when both cryptos are selected
+  // Refresh prices once on mount - prices are auto-updated by the hook
   useEffect(() => {
-    if (fromCrypto && toCrypto) {
-      refreshPrices();
-    }
-  }, [fromCrypto, toCrypto, refreshPrices]);
+    refreshPrices();
+  }, [refreshPrices]);
 
   // Check if user has sufficient balance - only if all fields are provided
   useEffect(() => {
