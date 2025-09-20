@@ -83,13 +83,17 @@ export const useInsuranceIntentParser = (inputValue: string, userAssets?: Asset[
       const blockchainKeywords = ['blockchain', 'defi', 'smart contract', 'oracle', 'chave privada'];
       const p2pKeywords = ['p2p', 'peer', 'pool', 'contribui'];
       
+      // Specific risk types that should always go to blockchain insurance
+      const blockchainRiskTypes = ['voo', 'flight', 'atraso', 'delay', 'cancelamento', 'aereo', 'smart contract', 'contrato inteligente', 'hack', 'oracle', 'preço', 'price', 'feed', 'dados', 'chave', 'key', 'senha', 'acesso', 'wallet', 'perdida'];
+      
       const hasBlockchainKeyword = blockchainKeywords.some(keyword => text.includes(keyword));
       const hasP2PKeyword = p2pKeywords.some(keyword => text.includes(keyword));
+      const hasBlockchainRiskType = blockchainRiskTypes.some(keyword => text.includes(keyword));
       
-      if (hasBlockchainKeyword && !hasP2PKeyword) {
+      if (hasBlockchainKeyword || (hasBlockchainRiskType && !hasP2PKeyword)) {
         intent.insuranceType = 'blockchain';
-        console.log('🔗 Blockchain insurance type detected');
-      } else if (hasP2PKeyword && !hasBlockchainKeyword) {
+        console.log('🔗 Blockchain insurance type detected (keyword or risk type match)');
+      } else if (hasP2PKeyword && !hasBlockchainKeyword && !hasBlockchainRiskType) {
         intent.insuranceType = 'p2p';
         console.log('👥 P2P insurance type detected');
       } else {

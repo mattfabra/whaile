@@ -423,6 +423,7 @@ export const AlfredChat = () => {
           token={lastBlockchainInsurance?.token || 'USDT'}
           open={showBlockchainInsuranceDialog}
           onClose={() => setShowBlockchainInsuranceDialog(false)}
+          initialData={lastBlockchainInsurance}
         />
       )}
 

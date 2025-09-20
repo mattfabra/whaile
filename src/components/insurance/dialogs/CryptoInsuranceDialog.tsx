@@ -22,6 +22,12 @@ interface CryptoInsuranceDialogProps {
   token: string;
   open: boolean;
   onClose: () => void;
+  initialData?: {
+    coverageAmount?: number;
+    riskType?: string;
+    duration?: number;
+    token?: string;
+  };
 }
 
 const riskTypeOptions: { value: RiskType; label: string; icon: React.ReactNode; description: string }[] = [
@@ -62,7 +68,8 @@ const durationOptions = [
 export function CryptoInsuranceDialog({
   token,
   open,
-  onClose
+  onClose,
+  initialData
 }: CryptoInsuranceDialogProps) {
   const {
     coverageAmount,
@@ -78,6 +85,21 @@ export function CryptoInsuranceDialog({
     handlePurchase,
     formatNumber
   } = useCryptoInsurance(token, onClose);
+  
+  // Apply initial data when dialog opens
+  React.useEffect(() => {
+    if (open && initialData) {
+      if (initialData.coverageAmount) {
+        setCoverageAmount(initialData.coverageAmount.toString());
+      }
+      if (initialData.riskType) {
+        setRiskType(initialData.riskType as any);
+      }
+      if (initialData.duration) {
+        setDuration(initialData.duration);
+      }
+    }
+  }, [open, initialData, setCoverageAmount, setRiskType, setDuration]);
   
   const handleCoverageAmountChange = (value: string) => {
     if (value === "" || /^\d*\.?\d*$/.test(value)) {
