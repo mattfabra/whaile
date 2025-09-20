@@ -24,6 +24,7 @@ export interface InsuranceConfirmationData {
   poolName?: string;
   apy?: number;
   coverageAmount?: number;
+  paymentAsset?: string;
 }
 
 interface InsuranceConfirmationDialogProps {

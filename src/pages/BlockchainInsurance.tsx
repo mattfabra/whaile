@@ -35,6 +35,10 @@ const BlockchainInsurance = () => {
     setRiskType,
     duration,
     setDuration,
+    paymentAsset,
+    setPaymentAsset,
+    availableAssets,
+    selectedPaymentAsset,
     isLoading,
     premiumDetails,
     handlePurchase,
@@ -88,29 +92,35 @@ const BlockchainInsurance = () => {
               </CardHeader>
               <CardContent className="space-y-4 px-4 sm:px-6">
                 <ScrollArea className="max-h-[60vh]">
-                  <BlockchainInputForm 
-                    coverageAmount={coverageAmount}
-                    setCoverageAmount={setCoverageAmount}
-                    riskType={riskType}
-                    setRiskType={setRiskType}
-                    duration={duration}
-                    setDuration={setDuration}
-                    currentBalance={currentBalance}
-                    formatNumber={formatNumber}
-                  />
+            <BlockchainInputForm
+              coverageAmount={coverageAmount}
+              setCoverageAmount={setCoverageAmount}
+              riskType={riskType}
+              setRiskType={setRiskType}
+              duration={duration}
+              setDuration={setDuration}
+              paymentAsset={paymentAsset}
+              setPaymentAsset={setPaymentAsset}
+              availableAssets={availableAssets}
+              selectedPaymentAsset={selectedPaymentAsset}
+              currentBalance={currentBalance}
+              formatNumber={formatNumber}
+            />
                   
                   <Separator className="my-4" />
                   
-                  <BlockchainPricingCalculator 
-                    premiumDetails={premiumDetails}
-                    isLoading={isLoading}
-                    handlePurchase={handlePurchase}
-                    coverageAmount={coverageAmount}
-                    currentBalance={currentBalance}
-                    formatNumber={formatNumber}
-                    duration={duration}
-                    canPurchase={canPurchase}
-                  />
+            <BlockchainPricingCalculator
+              premiumDetails={premiumDetails}
+              isLoading={isLoading}
+              handlePurchase={handlePurchase}
+              coverageAmount={coverageAmount}
+              currentBalance={currentBalance}
+              formatNumber={formatNumber}
+              duration={duration}
+              canPurchase={canPurchase}
+              paymentAsset={selectedPaymentAsset?.symbol}
+              selectedAssetBalance={selectedPaymentAsset?.amount}
+            />
                 </ScrollArea>
               </CardContent>
             </Card>

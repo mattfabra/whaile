@@ -11,7 +11,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { RiskType, riskTypeNames } from "@/services/insurance/types";
-import { Shield, AlertTriangle, Zap, Bug, Plane } from "lucide-react";
+import { Shield, AlertTriangle, Zap, Bug, Plane, Coins } from "lucide-react";
+import { Asset } from "@/types/wallet";
 
 interface BlockchainInputFormProps {
   coverageAmount: string;
@@ -20,6 +21,10 @@ interface BlockchainInputFormProps {
   setRiskType: (value: RiskType) => void;
   duration: number;
   setDuration: (value: number) => void;
+  paymentAsset: string;
+  setPaymentAsset: (value: string) => void;
+  availableAssets: Asset[];
+  selectedPaymentAsset?: Asset;
   currentBalance: number;
   formatNumber: (num: number) => string;
 }
@@ -66,6 +71,10 @@ export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
   setRiskType,
   duration,
   setDuration,
+  paymentAsset,
+  setPaymentAsset,
+  availableAssets,
+  selectedPaymentAsset,
   currentBalance,
   formatNumber
 }) => {
@@ -84,12 +93,39 @@ export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
   
   return (
     <div className="space-y-4">
-      {/* Balance Info */}
-      <div className="rounded-lg bg-muted/50 p-3">
-        <div className="flex justify-between items-center">
-          <span className="text-sm text-muted-foreground">Saldo disponível</span>
-          <span className="font-medium">${formatNumber(currentBalance)}</span>
-        </div>
+      {/* Payment Asset Selection */}
+      <div className="space-y-2">
+        <Label>Pagar com</Label>
+        <Select value={paymentAsset} onValueChange={setPaymentAsset}>
+          <SelectTrigger>
+            <SelectValue placeholder="Selecione a moeda para pagamento" />
+          </SelectTrigger>
+          <SelectContent className="z-[9999] max-h-[200px] overflow-y-auto">
+            {availableAssets.map((asset) => (
+              <SelectItem key={asset.symbol} value={asset.symbol} className="text-sm">
+                <div className="flex items-center justify-between w-full">
+                  <div className="flex items-center space-x-2">
+                    <Coins className="h-4 w-4" />
+                    <span>{asset.symbol}</span>
+                    <span className="text-muted-foreground">({asset.name})</span>
+                  </div>
+                  <span className="text-xs text-muted-foreground ml-2">
+                    {formatNumber(asset.amount)}
+                  </span>
+                </div>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        
+        {selectedPaymentAsset && (
+          <div className="rounded-lg bg-muted/50 p-3">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-muted-foreground">Saldo disponível ({selectedPaymentAsset.symbol})</span>
+              <span className="font-medium">{formatNumber(selectedPaymentAsset.amount)}</span>
+            </div>
+          </div>
+        )}
       </div>
       
       <Separator />

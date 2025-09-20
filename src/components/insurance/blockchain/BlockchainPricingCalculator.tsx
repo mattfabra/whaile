@@ -10,6 +10,7 @@ interface PremiumDetails {
   oracle: number;
   network: number;
   total: number;
+  totalUSD: number;
 }
 
 interface BlockchainPricingCalculatorProps {
@@ -21,6 +22,8 @@ interface BlockchainPricingCalculatorProps {
   formatNumber: (num: number) => string;
   duration: number;
   canPurchase: boolean;
+  paymentAsset?: string;
+  selectedAssetBalance?: number;
 }
 
 export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorProps> = ({
@@ -31,9 +34,11 @@ export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorPr
   currentBalance,
   formatNumber,
   duration,
-  canPurchase
+  canPurchase,
+  paymentAsset = "USDT",
+  selectedAssetBalance = 0
 }) => {
-  const insufficientBalance = premiumDetails.total > currentBalance;
+  const insufficientBalance = premiumDetails.total > selectedAssetBalance;
   const durationInDays = Math.round(duration / (24 * 60 * 60));
   
   return (
@@ -52,20 +57,32 @@ export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorPr
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Prêmio base (5%)</span>
-                <span>${formatNumber(premiumDetails.base)}</span>
+                <div className="text-right">
+                  <div>{formatNumber(premiumDetails.base)} {paymentAsset}</div>
+                  <div className="text-xs text-muted-foreground">${formatNumber(premiumDetails.base * (premiumDetails.totalUSD / premiumDetails.total || 1))}</div>
+                </div>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Taxa do oráculo (0.5%)</span>
-                <span>${formatNumber(premiumDetails.oracle)}</span>
+                <div className="text-right">
+                  <div>{formatNumber(premiumDetails.oracle)} {paymentAsset}</div>
+                  <div className="text-xs text-muted-foreground">${formatNumber(premiumDetails.oracle * (premiumDetails.totalUSD / premiumDetails.total || 1))}</div>
+                </div>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Taxa de rede (0.25%)</span>
-                <span>${formatNumber(premiumDetails.network)}</span>
+                <div className="text-right">
+                  <div>{formatNumber(premiumDetails.network)} {paymentAsset}</div>
+                  <div className="text-xs text-muted-foreground">${formatNumber(premiumDetails.network * (premiumDetails.totalUSD / premiumDetails.total || 1))}</div>
+                </div>
               </div>
               <Separator />
               <div className="flex justify-between font-medium text-base">
                 <span>Total do prêmio</span>
-                <span>${formatNumber(premiumDetails.total)}</span>
+                <div className="text-right">
+                  <div>{formatNumber(premiumDetails.total)} {paymentAsset}</div>
+                  <div className="text-sm text-muted-foreground">${formatNumber(premiumDetails.totalUSD)}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -76,7 +93,7 @@ export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorPr
         <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
           <p className="text-sm text-destructive">
             Saldo insuficiente para pagar o prêmio. 
-            Necessário: ${formatNumber(premiumDetails.total)}
+            Necessário: {formatNumber(premiumDetails.total)} {paymentAsset} (${formatNumber(premiumDetails.totalUSD)})
           </p>
         </div>
       )}
