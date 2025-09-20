@@ -9,6 +9,7 @@ import { TransactionConfirmationDialog } from './TransactionConfirmationDialog';
 import { DynamicPlaceholder } from './DynamicPlaceholder';
 import { BorrowingConfirmationDialog } from './BorrowingConfirmationDialog';
 import { useLoanIntentParser } from './useLoanIntentParser';
+import { useInsuranceIntentParser } from '@/hooks/useInsuranceIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
 import { cn } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
@@ -38,25 +39,8 @@ export const AlfredChat = () => {
   // Parse loan intent from input - with user assets for validation
   const currentLoanIntent = useLoanIntentParser(inputValue, assets);
 
-  // Parse insurance intent from input
-  const currentInsuranceIntent = useMemo(() => {
-    const lowerValue = inputValue.toLowerCase().trim();
-    if (lowerValue.includes('seguro') || lowerValue.includes('insurance') || 
-        lowerValue.includes('proteção') || lowerValue.includes('cobertura') ||
-        lowerValue.includes('ativar seguro') || lowerValue.includes('comprar seguro')) {
-      
-      // Extract amount and token if possible
-      const amountMatch = lowerValue.match(/(\d+(?:[.,]\d+)?)/);
-      const tokenMatch = lowerValue.match(/\b(eth|btc|usdt|usdc|sol|ada|dot|avax)\b/i);
-      
-      return {
-        amount: amountMatch ? parseFloat(amountMatch[1].replace(',', '.')) : null,
-        token: tokenMatch ? tokenMatch[1].toUpperCase() : null,
-        action: 'insurance'
-      };
-    }
-    return null;
-  }, [inputValue]);
+  // Parse insurance intent from input using advanced parser
+  const currentInsuranceIntent = useInsuranceIntentParser(inputValue, assets);
 
   // Auto-open borrowing dialog when pendingBorrowingIntent is set
   useEffect(() => {
@@ -90,7 +74,14 @@ export const AlfredChat = () => {
       // Check if this is an insurance intent first
       if (currentInsuranceIntent) {
         clearConfirmation();
-        navigate('/', { state: { showInsuranceOptions: true } });
+        
+        // Navigate to appropriate insurance page based on type
+        if (currentInsuranceIntent.insuranceType === 'blockchain') {
+          navigate('/blockchain-insurance');
+        } else {
+          navigate('/p2p-insurance');
+        }
+        
         sendMessage(inputValue);
         setInputValue('');
         setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
@@ -158,14 +149,38 @@ export const AlfredChat = () => {
               !lowerValue.includes('pedir') && !lowerValue.includes('preciso'))) {
       setDynamicPlaceholder(' [quantidade] [token]');
     } 
-    // Insurance variations
+    // Insurance variations - improved with more context
     else if (lowerValue.includes('seguro') || lowerValue.includes('insurance') || 
              lowerValue.includes('proteção') || lowerValue.includes('cobertura') ||
              lowerValue.includes('ativar seguro') || lowerValue.includes('comprar seguro') ||
              lowerValue.includes('você pode ativar') || lowerValue.includes('preciso de seguro') ||
              lowerValue.includes('contratar seguro') || lowerValue.includes('fazer seguro')) {
-      setDynamicPlaceholder(' [quantidade] [token] contra [risco]');
-    } 
+      
+      // Provide more specific placeholder based on what's missing
+      if (currentInsuranceIntent) {
+        let missingParts = [];
+        if (!currentInsuranceIntent.coverageAmount || currentInsuranceIntent.coverageAmount <= 0) {
+          missingParts.push('valor cobertura');
+        }
+        if (!currentInsuranceIntent.riskType) {
+          missingParts.push('tipo risco');
+        }
+        if (!currentInsuranceIntent.duration) {
+          missingParts.push('duração');
+        }
+        if (!currentInsuranceIntent.paymentToken) {
+          missingParts.push('moeda pagamento');
+        }
+        
+        if (missingParts.length > 0) {
+          setDynamicPlaceholder(` falta: ${missingParts.join(', ')}`);
+        } else {
+          setDynamicPlaceholder(' comando completo - pressione Enter');
+        }
+      } else {
+        setDynamicPlaceholder(' [valor USD] contra [smart contract|voos|chaves|oracle] por [X dias] em [BTC|ETH|USDT]');
+      }
+    }
     // Se não reconhece nenhum comando, não mostra placeholder
     else {
       setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
