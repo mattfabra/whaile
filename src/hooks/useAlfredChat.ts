@@ -2318,31 +2318,6 @@ export const useAlfredChat = () => {
             };
             setMessages(prev => [...prev, assistantMessage]);
           }
-        // Handle insurance intent processing
-        if (intent === 'insurance') {
-          console.log("🛡️ Processing insurance intent from Alfred");
-          
-          // Check if Alfred provided specific insurance data in the response
-          if (responseText && responseText.includes('INSURANCE_INTENT:')) {
-            const insuranceData = extractInsuranceDataFromResponse(responseText);
-            
-            if (insuranceData) {
-              if (insuranceData.type === 'blockchain') {
-                setPendingBlockchainInsurance(insuranceData);
-              } else if (insuranceData.type === 'p2p') {
-                setPendingP2PInsurance(insuranceData);
-              }
-              
-              // Add confirmation message
-              const assistantMessage: Message = {
-                id: (Date.now() + 1).toString(),
-                text: "Vou abrir o diálogo de seguro para você revisar os detalhes.",
-                isUser: false,
-                timestamp: new Date()
-              };
-              setMessages(prev => [...prev, assistantMessage]);
-            }
-          }
         } else {
           // Normal text response
           const assistantMessage: Message = {
