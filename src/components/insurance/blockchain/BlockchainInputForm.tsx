@@ -92,7 +92,7 @@ export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
   const selectedDuration = durationOptions.find(opt => opt.value === duration);
   
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 pb-4">
       {/* Payment Asset Selection */}
       <div className="space-y-2">
         <Label>Pagar com</Label>
@@ -186,7 +186,7 @@ export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
           <SelectTrigger>
             <SelectValue placeholder="Selecione a duração" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="z-[9999] max-h-[200px] overflow-y-auto">
             {durationOptions.map((option) => (
               <SelectItem key={option.value} value={option.value.toString()}>
                 {option.label}

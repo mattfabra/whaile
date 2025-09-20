@@ -90,8 +90,8 @@ const BlockchainInsurance = () => {
                   Configure sua apólice de seguro baseada em blockchain
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4 px-4 sm:px-6">
-                <ScrollArea className="max-h-[60vh]">
+              <CardContent className="space-y-4 px-4 sm:px-6 pb-8">
+                <ScrollArea className="max-h-[75vh] pr-4">
             <BlockchainInputForm
               coverageAmount={coverageAmount}
               setCoverageAmount={setCoverageAmount}
@@ -107,7 +107,7 @@ const BlockchainInsurance = () => {
               formatNumber={formatNumber}
             />
                   
-                  <Separator className="my-4" />
+                  <Separator className="my-6" />
                   
             <BlockchainPricingCalculator
               premiumDetails={premiumDetails}
