@@ -42,7 +42,7 @@ export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorPr
   const durationInDays = Math.round(duration / (24 * 60 * 60));
   
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 pb-8">
       {/* Premium Breakdown */}
       {coverageAmount && parseFloat(coverageAmount) > 0 && (
         <div className="rounded-lg bg-primary/5 border border-primary/20 p-4">
