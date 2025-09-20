@@ -1342,6 +1342,19 @@ const useTransactionExecutor = () => {
   return { executeSwap, executeStaking, executeLending, executeBorrowing };
 };
 
+// Helper function to extract insurance data from Alfred's response
+const extractInsuranceDataFromResponse = (responseText: string): any => {
+  try {
+    const match = responseText.match(/INSURANCE_INTENT:\s*({.*?})/);
+    if (match) {
+      return JSON.parse(match[1]);
+    }
+  } catch (error) {
+    console.error('Error parsing insurance data from response:', error);
+  }
+  return null;
+};
+
 export const useAlfredChat = () => {
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -1356,6 +1369,8 @@ export const useAlfredChat = () => {
   const [pendingConfirmation, setPendingConfirmation] = useState<TransactionConfirmation | null>(null);
   const [operationContext, setOperationContext] = useState<OperationContext | null>(null);
   const [pendingBorrowingIntent, setPendingBorrowingIntent] = useState<any>(null);
+  const [pendingBlockchainInsurance, setPendingBlockchainInsurance] = useState<any>(null);
+  const [pendingP2PInsurance, setPendingP2PInsurance] = useState<any>(null);
   const [tokenDisambiguation, setTokenDisambiguation] = useState<TokenDisambiguation | null>(null);
   const [awaitingSlot, setAwaitingSlot] = useState<{context: OperationContext, question: string, attempts: number} | null>(null);
   
@@ -2303,6 +2318,31 @@ export const useAlfredChat = () => {
             };
             setMessages(prev => [...prev, assistantMessage]);
           }
+        // Handle insurance intent processing
+        if (intent === 'insurance') {
+          console.log("🛡️ Processing insurance intent from Alfred");
+          
+          // Check if Alfred provided specific insurance data in the response
+          if (responseText && responseText.includes('INSURANCE_INTENT:')) {
+            const insuranceData = extractInsuranceDataFromResponse(responseText);
+            
+            if (insuranceData) {
+              if (insuranceData.type === 'blockchain') {
+                setPendingBlockchainInsurance(insuranceData);
+              } else if (insuranceData.type === 'p2p') {
+                setPendingP2PInsurance(insuranceData);
+              }
+              
+              // Add confirmation message
+              const assistantMessage: Message = {
+                id: (Date.now() + 1).toString(),
+                text: "Vou abrir o diálogo de seguro para você revisar os detalhes.",
+                isUser: false,
+                timestamp: new Date()
+              };
+              setMessages(prev => [...prev, assistantMessage]);
+            }
+          }
         } else {
           // Normal text response
           const assistantMessage: Message = {
@@ -2349,12 +2389,14 @@ export const useAlfredChat = () => {
     setAwaitingSlot(null);
   }, []);
 
-  return {
+    return {
     messages,
     isLoading,
     isMinimized,
     pendingConfirmation,
     pendingBorrowingIntent,
+    pendingBlockchainInsurance,
+    pendingP2PInsurance,
     operationContext,
     tokenDisambiguation,
     awaitingSlot,
@@ -2365,6 +2407,8 @@ export const useAlfredChat = () => {
     clearTokenDisambiguation,
     clearAwaitingSlot,
     setPendingBorrowingIntent,
+    setPendingBlockchainInsurance,
+    setPendingP2PInsurance,
     addMessage
   };
 };

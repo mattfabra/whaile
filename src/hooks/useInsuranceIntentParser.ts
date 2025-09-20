@@ -1,157 +1,197 @@
-import { useState, useEffect } from 'react';
-import { Asset } from "@/types/wallet";
+// Insurance intent parsing hook for natural language processing
+import { useEffect, useState } from 'react';
+import { Asset } from '@/types/wallet';
+import { RiskType } from '@/services/insurance/types';
 
 interface InsuranceIntent {
-  coverageAmount: number;
-  riskType: string;
+  coverageAmount?: number;
+  riskType?: RiskType;
   duration?: number; // in days
   paymentToken?: string;
-  insuranceType: 'blockchain' | 'p2p';
+  insuranceType?: 'blockchain' | 'p2p';
   validationResult?: {
-    canProceed: boolean;
-    message?: string;
+    hasAmount: boolean;
+    hasRiskType: boolean;
+    hasDuration: boolean;
+    hasPaymentToken: boolean;
+    isComplete: boolean;
   };
+  isGenericCommand?: boolean; // true for "seguro blockchain" or "seguro p2p"
 }
 
 export const useInsuranceIntentParser = (inputValue: string, userAssets?: Asset[]): InsuranceIntent | null => {
-  const [intent, setIntent] = useState<InsuranceIntent | null>(null);
+  const [parsedIntent, setParsedIntent] = useState<InsuranceIntent | null>(null);
 
   useEffect(() => {
-    const parseIntent = (text: string): InsuranceIntent | null => {
-      const lowerText = text.toLowerCase().trim();
-      
-      // Check if it's an insurance intent
-      const isInsurance = lowerText.includes('seguro') || 
-                         lowerText.includes('insurance') || 
-                         lowerText.includes('proteção') || 
-                         lowerText.includes('cobertura') ||
-                         lowerText.includes('ativar seguro') || 
-                         lowerText.includes('comprar seguro') ||
-                         lowerText.includes('contratar seguro') ||
-                         lowerText.includes('fazer seguro');
-      
-      if (!isInsurance) return null;
+    const parseIntent = (): InsuranceIntent | null => {
+      if (!inputValue || inputValue.trim().length === 0) {
+        return null;
+      }
 
-      // Risk type mapping
-      const riskTypes = {
-        'smart contract': ['smart contract', 'contrato inteligente', 'falha de código', 'bug de contrato', 'falha de protocolo', 'hack de smart contract', 'contrato'],
-        'flight': ['voo atrasado', 'atraso de voo', 'voos atrasados', 'flight delay', 'cancelamento de voo', 'voo cancelado', 'problema de voo', 'voos', 'voo'],
-        'private key': ['chave perdida', 'perda de chave', 'private key', 'chaves privadas', 'senha perdida', 'wallet perdida', 'acesso perdido', 'chave', 'chaves'],
-        'oracle': ['falha de oracle', 'oracle failure', 'dados incorretos', 'price feed', 'falha de dados', 'erro de preço', 'oracle']
+      const text = inputValue.toLowerCase().trim();
+      console.log('🛡️ Parsing insurance intent for:', text);
+
+      // Check for generic insurance commands first
+      const genericBlockchainMatch = /seguro\s+blockchain/i.test(text);
+      const genericP2PMatch = /seguro\s+p2p/i.test(text);
+      
+      if (genericBlockchainMatch) {
+        console.log('🎯 Generic blockchain insurance command detected');
+        return {
+          insuranceType: 'blockchain',
+          isGenericCommand: true,
+          validationResult: {
+            hasAmount: false,
+            hasRiskType: false,
+            hasDuration: false,
+            hasPaymentToken: false,
+            isComplete: false
+          }
+        };
+      }
+
+      if (genericP2PMatch) {
+        console.log('🎯 Generic P2P insurance command detected');
+        return {
+          insuranceType: 'p2p',
+          isGenericCommand: true,
+          validationResult: {
+            hasAmount: false,
+            hasRiskType: false,
+            hasDuration: false,
+            hasPaymentToken: false,
+            isComplete: false
+          }
+        };
+      }
+
+      // Check if text contains insurance-related keywords
+      const insuranceKeywords = ['seguro', 'proteção', 'protecao', 'cobertura', 'insurance', 'coverage'];
+      const hasInsuranceKeyword = insuranceKeywords.some(keyword => text.includes(keyword));
+      
+      if (!hasInsuranceKeyword) {
+        console.log('❌ No insurance keywords found');
+        return null;
+      }
+
+      console.log('✅ Insurance keywords detected');
+
+      // Initialize intent object
+      let intent: InsuranceIntent = {};
+
+      // Determine insurance type based on context
+      const blockchainKeywords = ['blockchain', 'defi', 'smart contract', 'oracle', 'chave privada'];
+      const p2pKeywords = ['p2p', 'peer', 'pool', 'contribui'];
+      
+      const hasBlockchainKeyword = blockchainKeywords.some(keyword => text.includes(keyword));
+      const hasP2PKeyword = p2pKeywords.some(keyword => text.includes(keyword));
+      
+      if (hasBlockchainKeyword && !hasP2PKeyword) {
+        intent.insuranceType = 'blockchain';
+        console.log('🔗 Blockchain insurance type detected');
+      } else if (hasP2PKeyword && !hasBlockchainKeyword) {
+        intent.insuranceType = 'p2p';
+        console.log('👥 P2P insurance type detected');
+      } else {
+        // Default to blockchain if ambiguous
+        intent.insuranceType = 'blockchain';
+        console.log('❓ Ambiguous type, defaulting to blockchain');
+      }
+
+      // Extract coverage amount
+      const amountMatches = text.match(/(\d+(?:[.,]\d+)?)\s*(?:usd[tc]?|dólares?|reais?|r\$|\$)/i);
+      if (amountMatches) {
+        intent.coverageAmount = parseFloat(amountMatches[1].replace(',', '.'));
+        console.log('💰 Coverage amount found:', intent.coverageAmount);
+      }
+
+      // Extract risk type synonyms
+      const riskTypeMappings = {
+        smartContract: ['smart contract', 'contrato inteligente', 'defi', 'protocolo', 'hack'],
+        flightDelay: ['voo', 'flight', 'atraso', 'delay', 'cancelamento', 'aereo'],
+        privateKeyLoss: ['chave', 'key', 'senha', 'acesso', 'wallet', 'perdida'],
+        oracleFailure: ['oracle', 'preço', 'price', 'feed', 'dados']
       };
 
-      // Extract coverage amount (supports USD, USDT, etc.)
-      const amountPatterns = [
-        /(\d+(?:[.,]\d+)?)\s*(?:mil\s+)?(?:usd|usdt|dólares?|dollars?)/i,
-        /(\d+(?:[.,]\d+)?)\s*(?:mil\s+)?\$?/i,
-        /\$\s*(\d+(?:[.,]\d+)?)/i
-      ];
-
-      let coverageAmount = 0;
-      for (const pattern of amountPatterns) {
-        const match = text.match(pattern);
-        if (match) {
-          let amount = parseFloat(match[1].replace(',', '.'));
-          // Handle "mil" multiplier
-          if (text.toLowerCase().includes('mil')) {
-            amount *= 1000;
-          }
-          coverageAmount = amount;
+      for (const [riskType, keywords] of Object.entries(riskTypeMappings)) {
+        if (keywords.some(keyword => text.includes(keyword))) {
+          intent.riskType = riskType as RiskType;
+          console.log(`🎯 Risk type detected: ${riskType}`);
           break;
         }
       }
 
-      if (coverageAmount <= 0) return null;
-
-      // Extract risk type
-      let detectedRiskType = '';
-      let insuranceType: 'blockchain' | 'p2p' = 'blockchain';
-      
-      for (const [riskKey, synonyms] of Object.entries(riskTypes)) {
-        if (synonyms.some(synonym => lowerText.includes(synonym))) {
-          detectedRiskType = riskKey;
-          // Flight delays typically use P2P insurance
-          if (riskKey === 'flight') {
-            insuranceType = 'p2p';
-          }
-          break;
-        }
-      }
-
-      if (!detectedRiskType) return null;
-
-      // Extract duration in days
-      let duration: number | undefined;
+      // Extract duration
       const durationPatterns = [
-        /(?:por|durante|prazo\s+de|período\s+de)\s+(\d+)\s+dias?/i,
-        /(\d+)\s+dias?/i,
-        /(\d+)\s+meses?/i,
-        /(\d+)\s+anos?/i
+        /(\d+)\s*(?:dias?|days?)/i,
+        /(\d+)\s*(?:meses?|months?)/i,
+        /(\d+)\s*(?:anos?|years?)/i
       ];
 
       for (const pattern of durationPatterns) {
         const match = text.match(pattern);
         if (match) {
           let days = parseInt(match[1]);
-          if (text.toLowerCase().includes('mês') || text.toLowerCase().includes('mes')) {
+          if (text.includes('mes') || text.includes('month')) {
             days *= 30;
-          } else if (text.toLowerCase().includes('ano')) {
+          } else if (text.includes('ano') || text.includes('year')) {
             days *= 365;
           }
-          duration = days;
+          intent.duration = days;
+          console.log('📅 Duration found:', days, 'days');
           break;
         }
       }
 
       // Extract payment token
-      let paymentToken: string | undefined;
       const tokenPatterns = [
-        /(?:pagar\s+)?(?:em|com|usando)\s+(btc|eth|usdt|usdc|sol|ada|dot|avax)/i,
-        /(?:payment\s+in|paid\s+with)\s+(btc|eth|usdt|usdc|sol|ada|dot|avax)/i,
-        /seguro.*?(\d+(?:[.,]\d+)?)\s*(usd|usdt)\s+em\s+(btc|eth|sol|ada)/i
+        /(?:em|com|usando|pagar.*?com|pay.*?with)\s+(usdt|usdc|dai|btc|eth|bnb|avax|sol|ada|xrp|dot|matic)/i,
+        /(\d+(?:[.,]\d+)?)\s+(usdt|usdc|dai|btc|eth|bnb)/i
       ];
 
       for (const pattern of tokenPatterns) {
         const match = text.match(pattern);
         if (match) {
-          // For the third pattern, payment token is in match[3]
-          paymentToken = (match[3] || match[1]).toUpperCase();
+          const tokenIndex = match[2] ? 2 : 1;
+          intent.paymentToken = match[tokenIndex].toUpperCase();
+          console.log('💳 Payment token found:', intent.paymentToken);
           break;
         }
       }
 
-      const result: InsuranceIntent = {
-        coverageAmount,
-        riskType: detectedRiskType,
-        duration,
-        paymentToken,
-        insuranceType
+      // Validation result
+      const hasAmount = !!intent.coverageAmount && intent.coverageAmount > 0;
+      const hasRiskType = !!intent.riskType;
+      const hasDuration = !!intent.duration && intent.duration > 0;
+      const hasPaymentToken = !!intent.paymentToken;
+
+      intent.validationResult = {
+        hasAmount,
+        hasRiskType,
+        hasDuration,
+        hasPaymentToken,
+        isComplete: hasAmount && hasRiskType && hasDuration && hasPaymentToken
       };
 
-      // Basic validation if user assets are available
-      if (userAssets && paymentToken) {
+      console.log('🔍 Intent validation:', intent.validationResult);
+
+      // Basic validation against user assets if available
+      if (userAssets && intent.paymentToken) {
         const hasPaymentAsset = userAssets.some(asset => 
-          asset.symbol.toUpperCase() === paymentToken && asset.amount > 0
+          asset.symbol.toUpperCase() === intent.paymentToken && asset.amount > 0
         );
         
         if (!hasPaymentAsset) {
-          result.validationResult = {
-            canProceed: false,
-            message: `Você não possui ${paymentToken} em sua carteira para pagamento.`
-          };
-        } else {
-          result.validationResult = {
-            canProceed: true
-          };
+          console.log(`❌ User doesn't have ${intent.paymentToken} for payment`);
         }
       }
 
-      return result;
+      return intent;
     };
 
-    const newIntent = parseIntent(inputValue);
-    setIntent(newIntent);
+    const newIntent = parseIntent();
+    setParsedIntent(newIntent);
   }, [inputValue, userAssets]);
 
-  return intent;
+  return parsedIntent;
 };

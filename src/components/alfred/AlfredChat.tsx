@@ -8,6 +8,8 @@ import { useAlfredChat } from '@/hooks/useAlfredChat';
 import { TransactionConfirmationDialog } from './TransactionConfirmationDialog';
 import { DynamicPlaceholder } from './DynamicPlaceholder';
 import { BorrowingConfirmationDialog } from './BorrowingConfirmationDialog';
+import { CryptoInsuranceDialog } from '@/components/insurance/dialogs/CryptoInsuranceDialog';
+import { P2PInsuranceDialog } from '@/components/insurance/dialogs/P2PInsuranceDialog';
 import { useLoanIntentParser } from './useLoanIntentParser';
 import { useInsuranceIntentParser } from '@/hooks/useInsuranceIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
@@ -21,10 +23,14 @@ export const AlfredChat = () => {
     isMinimized,
     pendingConfirmation,
     pendingBorrowingIntent,
+    pendingBlockchainInsurance,
+    pendingP2PInsurance,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
     setPendingBorrowingIntent,
+    setPendingBlockchainInsurance,
+    setPendingP2PInsurance,
   } = useAlfredChat();
   
   const { assets } = useWallet();
@@ -32,8 +38,13 @@ export const AlfredChat = () => {
   const [inputValue, setInputValue] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const [dynamicPlaceholder, setDynamicPlaceholder] = useState('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
-  const [showBorrowingDialog, setShowBorrowingDialog] = useState(false);
   const [lastBorrowingIntent, setLastBorrowingIntent] = useState<any>(null);
+  const [lastBlockchainInsurance, setLastBlockchainInsurance] = useState<any>(null);
+  const [lastP2PInsurance, setLastP2PInsurance] = useState<any>(null);
+  const [showTransactionDialog, setShowTransactionDialog] = useState(false);
+  const [showBorrowingDialog, setShowBorrowingDialog] = useState(false);
+  const [showBlockchainInsuranceDialog, setShowBlockchainInsuranceDialog] = useState(false);
+  const [showP2PInsuranceDialog, setShowP2PInsuranceDialog] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   // Parse loan intent from input - with user assets for validation
@@ -51,6 +62,26 @@ export const AlfredChat = () => {
       setPendingBorrowingIntent(null);
     }
   }, [pendingBorrowingIntent, showBorrowingDialog, setPendingBorrowingIntent]);
+
+  // Auto-open blockchain insurance dialog when pendingBlockchainInsurance is set
+  useEffect(() => {
+    if (pendingBlockchainInsurance && !showBlockchainInsuranceDialog) {
+      setLastBlockchainInsurance(pendingBlockchainInsurance);
+      setShowBlockchainInsuranceDialog(true);
+      // Clear the pending intent to prevent reopening
+      setPendingBlockchainInsurance(null);
+    }
+  }, [pendingBlockchainInsurance, showBlockchainInsuranceDialog, setPendingBlockchainInsurance]);
+
+  // Auto-open P2P insurance dialog when pendingP2PInsurance is set
+  useEffect(() => {
+    if (pendingP2PInsurance && !showP2PInsuranceDialog) {
+      setLastP2PInsurance(pendingP2PInsurance);
+      setShowP2PInsuranceDialog(true);
+      // Clear the pending intent to prevent reopening
+      setPendingP2PInsurance(null);
+    }
+  }, [pendingP2PInsurance, showP2PInsuranceDialog, setPendingP2PInsurance]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -71,21 +102,47 @@ export const AlfredChat = () => {
         return;
       }
       
-      // Check if this is an insurance intent first
+      // Check for insurance intent and handle appropriately
       if (currentInsuranceIntent) {
-        clearConfirmation();
+        console.log('🛡️ Insurance intent detected:', currentInsuranceIntent);
         
-        // Navigate to appropriate insurance page based on type
-        if (currentInsuranceIntent.insuranceType === 'blockchain') {
-          navigate('/blockchain-insurance');
+        if (currentInsuranceIntent.isGenericCommand) {
+          // Generic command - open pop-up directly
+          if (currentInsuranceIntent.insuranceType === 'blockchain') {
+            setPendingBlockchainInsurance({});
+          } else if (currentInsuranceIntent.insuranceType === 'p2p') {
+            setPendingP2PInsurance({});
+          }
+        } else if (currentInsuranceIntent.validationResult?.isComplete) {
+          // Complete intent - open pop-up with data
+          if (currentInsuranceIntent.insuranceType === 'blockchain') {
+            setPendingBlockchainInsurance({
+              coverageAmount: currentInsuranceIntent.coverageAmount,
+              riskType: currentInsuranceIntent.riskType,
+              duration: currentInsuranceIntent.duration,
+              token: currentInsuranceIntent.paymentToken || 'USDT'
+            });
+          } else if (currentInsuranceIntent.insuranceType === 'p2p') {
+            setPendingP2PInsurance({
+              contributionAmount: currentInsuranceIntent.coverageAmount,
+              riskType: currentInsuranceIntent.riskType,
+              lockPeriod: currentInsuranceIntent.duration,
+              token: currentInsuranceIntent.paymentToken || 'USDT'
+            });
+          }
         } else {
-          navigate('/p2p-insurance');
+          // Incomplete intent - navigate to page for manual completion
+          if (currentInsuranceIntent.insuranceType === 'p2p') {
+            navigate('/p2p-insurance');
+          } else {
+            navigate('/blockchain-insurance');
+          }
         }
         
-        sendMessage(inputValue);
-        setInputValue('');
-        setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
-        return;
+        // Expand chat if minimized
+        if (isMinimized) {
+          toggleMinimized();
+        }
       }
       
       sendMessage(inputValue);
@@ -357,6 +414,24 @@ export const AlfredChat = () => {
             setShowBorrowingDialog(false);
             setLastBorrowingIntent(null);
           }}
+        />
+      )}
+
+      {/* Blockchain Insurance Dialog */}
+      {showBlockchainInsuranceDialog && (
+        <CryptoInsuranceDialog
+          token={lastBlockchainInsurance?.token || 'USDT'}
+          open={showBlockchainInsuranceDialog}
+          onClose={() => setShowBlockchainInsuranceDialog(false)}
+        />
+      )}
+
+      {/* P2P Insurance Dialog */}
+      {showP2PInsuranceDialog && (
+        <P2PInsuranceDialog
+          open={showP2PInsuranceDialog}
+          onClose={() => setShowP2PInsuranceDialog(false)}
+          initialData={lastP2PInsurance}
         />
       )}
     </>
