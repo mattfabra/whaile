@@ -59,8 +59,14 @@ interface TokenDisambiguation {
   contextSlot: string;
 }
 
-// Helper function to parse USD amounts from text
+// Helper function to parse USD amounts from text (excludes stablecoins)
 const parseUsdAmount = (text: string): number | null => {
+  // First check if text contains stablecoins - exclude them from USD detection
+  const stablecoinPatterns = /\b(?:usdt|usdc|dai|busd)\b/i;
+  if (stablecoinPatterns.test(text)) {
+    return null;
+  }
+  
   const usdPatterns = [
     /\$(\d+(?:[.,]\d+)?)/i,
     /(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)/i,
@@ -179,7 +185,53 @@ const detectUsdOperations = (text: string): OperationContext | null => {
   return null;
 };
 
-// Simple pattern detection for basic operations
+// Detection for complete operations with token amounts - PRIORITY 2
+const detectCompleteOperations = (text: string): OperationContext | null => {
+  console.log('🔄 Detecting complete operations in text:', text);
+  
+  // Pattern for complete swaps: "swap de 1000 usdt para btc" 
+  const completeSwapPatterns = [
+    /\b(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+(?:para|to)\s+(\w+)/i,
+    /\b(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+(?:para|to)\s+(\w+)/i
+  ];
+  
+  for (const pattern of completeSwapPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      console.log('🎯 Complete swap pattern matched:', match);
+      
+      const amount = parseFloat(match[1].replace(',', '.'));
+      const fromTokenStr = match[2];
+      const toTokenStr = match[3];
+      
+      const fromTokenResult = resolveTokenFromText(fromTokenStr);
+      const toTokenResult = resolveTokenFromText(toTokenStr);
+      
+      if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact' && amount > 0) {
+        console.log('✅ Complete swap operation validated:', {
+          amount,
+          fromToken: fromTokenResult.symbol,
+          toToken: toTokenResult.symbol
+        });
+        
+        return {
+          action: 'swap',
+          slots: {
+            amount: amount,
+            fromToken: fromTokenResult.symbol,
+            toToken: toTokenResult.symbol
+          },
+          missingSlots: [],
+          isComplete: true
+        };
+      }
+    }
+  }
+  
+  return null;
+};
+
+// Simple pattern detection for basic operations - PRIORITY 3
 const detectSimpleOperations = (text: string): OperationContext | null => {
   const lowerText = text.toLowerCase();
   
@@ -257,7 +309,7 @@ export const useAlfredChat = () => {
     setIsLoading(true);
     
     try {
-      // First check for USD operations (highest priority)
+      // PRIORITY 1: Check for USD operations (highest priority - real USD only)
       const usdOperation = detectUsdOperations(userInput);
       if (usdOperation && usdOperation.isComplete) {
         console.log('✅ USD operation detected and complete:', usdOperation);
@@ -320,7 +372,67 @@ export const useAlfredChat = () => {
         return;
       }
       
-      // Check for simple operations
+      // PRIORITY 2: Check for complete operations (e.g., "swap de 1000 usdt para btc")
+      const completeOperation = detectCompleteOperations(userInput);
+      if (completeOperation && completeOperation.isComplete) {
+        console.log('✅ Complete operation detected:', completeOperation);
+        
+        addMessage(`Abrindo confirmação: trocar ${completeOperation.slots.amount} ${completeOperation.slots.fromToken.toUpperCase()} por ${completeOperation.slots.toToken.toUpperCase()}`, false);
+        
+        // Create transaction confirmation for complete operations
+        const transactionConfirmation: TransactionConfirmation = {
+          action: completeOperation.action,
+          details: {
+            amount: completeOperation.slots.amount,
+            fromToken: completeOperation.slots.fromToken,
+            toToken: completeOperation.slots.toToken,
+            type: completeOperation.action,
+            description: `${completeOperation.action} ${completeOperation.slots.amount} ${completeOperation.slots.fromToken} para ${completeOperation.slots.toToken}`
+          },
+          onConfirm: async () => {
+            try {
+              if (completeOperation.action === 'swap') {
+                const fromPrice = getPrice(completeOperation.slots.fromToken);
+                const toPrice = getPrice(completeOperation.slots.toToken);
+                const toAmount = (completeOperation.slots.amount * fromPrice) / toPrice;
+                
+                await executeTrade({
+                  type: 'SWAP',
+                  fromCrypto: completeOperation.slots.fromToken,
+                  toCrypto: completeOperation.slots.toToken,
+                  fromAmount: completeOperation.slots.amount,
+                  toAmount: toAmount,
+                  price: toPrice,
+                  fee: 0,
+                  availableBalance: completeOperation.slots.amount
+                });
+              }
+              toast({
+                title: "Operação executada com sucesso!",
+                description: `${completeOperation.action} realizado com sucesso.`
+              });
+            } catch (error) {
+              console.error('Error executing operation:', error);
+              toast({
+                title: "Erro na operação",
+                description: "Ocorreu um erro ao executar a operação.",
+                variant: "destructive"
+              });
+            }
+            setPendingConfirmation(null);
+          },
+          onCancel: () => {
+            setPendingConfirmation(null);
+            addMessage("Operação cancelada.", false);
+          }
+        };
+        
+        setPendingConfirmation(transactionConfirmation);
+        setIsLoading(false);
+        return;
+      }
+      
+      // PRIORITY 3: Check for simple operations (incomplete swaps)
       const simpleOperation = detectSimpleOperations(userInput);
       if (simpleOperation) {
         setCurrentContext(simpleOperation);
