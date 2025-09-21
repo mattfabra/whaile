@@ -878,81 +878,64 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
 };
 
 // Generate questions for missing slots
-      const usdToUsdBorrowingPatterns = [
-        /\b(?:tomar|pegar|pedir)\s+(?:emprest[ía]?do?\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)\s+usando\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)/i,
-        /\b(?:tomar|pegar|pedir)\s+(?:emprest[ía]?do?\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:com|usando)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)/i
-      ];
-      
-      // Check USD-to-USD patterns (highest priority)
-      for (const pattern of usdToUsdBorrowingPatterns) {
-        const match = text.match(pattern);
-        if (match) {
-          const borrowUsdAmount = parseFloat(match[1].replace(',', '.'));
-          const borrowTokenResult = resolveTokenFromText(match[2]);
-          const collateralUsdAmount = parseFloat(match[3].replace(',', '.'));
-          const collateralTokenResult = resolveTokenFromText(match[4]);
-          
-          if (borrowTokenResult.type === 'exact' && collateralTokenResult.type === 'exact') {
-            // Convert both USD amounts to token amounts
-            const borrowAmount = usdToToken(borrowUsdAmount, borrowTokenResult.symbol);
-            const collateralAmount = usdToToken(collateralUsdAmount, collateralTokenResult.symbol);
-            const borrowPrice = getPrice(borrowTokenResult.symbol);
-            const collateralPrice = getPrice(collateralTokenResult.symbol);
-            
-            if (borrowAmount > 0 && collateralAmount > 0 && borrowPrice > 0 && collateralPrice > 0) {
-              console.log('🎯 USD-to-USD borrowing pattern detected:', {
-                borrowUsdAmount, borrowToken: borrowTokenResult.symbol, borrowAmount,
-                collateralUsdAmount, collateralToken: collateralTokenResult.symbol, collateralAmount
-              });
-              
-              // Generate confirmation message for dual USD conversion
-              const borrowConfirmationMessage = generateUsdConfirmationMessage(
-                borrowUsdAmount, 
-                borrowAmount, 
-                borrowTokenResult.symbol, 
-                'o empréstimo'
-              );
-              
-              const collateralConfirmationMessage = generateUsdConfirmationMessage(
-                collateralUsdAmount, 
-                collateralAmount, 
-                collateralTokenResult.symbol, 
-                'o colateral'
-              );
-              
-              const fullConfirmationMessage = `${borrowConfirmationMessage}\n${collateralConfirmationMessage}`;
-              
-              const slots: any = {
-                amount: borrowAmount,
-                token: borrowTokenResult.symbol,
-                tokenName: borrowTokenResult.symbol,
-                collateralAsset: collateralTokenResult.symbol,
-                collateralAmount: collateralAmount,
-                confirmationMessage: fullConfirmationMessage
-              };
-              
-              return {
-                action: 'borrowing',
-                slots,
-                missingSlots: [],
-                isComplete: true
-              };
-            }
-          }
+const generateMissingSlotQuestion = (context: OperationContext, attempts: number): string => {
+  const missingSlot = context.missingSlots[0];
+  
+  if (attempts > 0) {
+    // Show more helpful message on retry
+    switch (missingSlot) {
+      case 'amount':
+        return `Não consegui identificar o valor. Por favor, responda apenas com o número (ex: 100, 1000, 50.5)`;
+      case 'token':
+        return `Não consegui identificar o token. Por favor, responda apenas com o símbolo (ex: BTC, ETH, USDT, AVAX)`;
+      case 'fromToken':
+        return `Não consegui identificar o token de origem. Por favor, responda apenas com o símbolo (ex: USDT, BTC, ETH)`;
+      case 'toToken':
+        // For retry attempts, exclude the fromToken from examples
+        if (context.action === 'swap' && context.slots.fromToken) {
+          const fromToken = context.slots.fromToken.toUpperCase();
+          const examples = ['BTC', 'ETH', 'USDT', 'AVAX'].filter(token => token !== fromToken).join(', ');
+          return `Não consegui identificar o token de destino. Por favor, responda apenas com o símbolo diferente de ${fromToken} (ex: ${examples})`;
         }
-      }
+        return `Não consegui identificar o token de destino. Por favor, responda apenas com o símbolo (ex: BTC, ETH, USDT, AVAX)`;
+      case 'period':
+        return `Preciso saber o período. Por favor, responda apenas com o número de dias (ex: 30, 60, 90)`;
+      case 'collateralAsset':
+        return `Não consegui identificar o ativo para colateral. Por favor, responda apenas com o símbolo (ex: USDT, ETH, BTC)`;
+      case 'collateralAmount':
+        return `Preciso saber a quantidade de colateral. Por favor, responda apenas com o número.`;
+      default:
+        return `Por favor, forneça a informação solicitada de forma mais clara.`;
     }
+  }
+  
+  switch (missingSlot) {
+    case 'amount':
+      return `Qual valor deseja ${context.action === 'swap' ? 'trocar' : context.action === 'staking' ? 'alocar no staking' : context.action === 'lending' ? 'emprestar' : 'tomar emprestado'}?`;
+    case 'token':
+      return `Qual token deseja ${context.action === 'staking' ? 'alocar no staking' : context.action === 'lending' ? 'emprestar' : 'tomar emprestado'}? (ex: BTC, ETH, USDT)`;
+    case 'fromToken':
+      return `Qual token deseja trocar? (ex: USDT, BTC, ETH)`;
+    case 'toToken':
+      // If we have a fromToken, make the question more specific
+      if (context.action === 'swap' && context.slots.fromToken) {
+        const fromToken = context.slots.fromToken.toUpperCase();
+        const examples = ['BTC', 'ETH', 'USDT', 'AVAX'].filter(token => token !== fromToken).join(', ');
+        return `Para qual moeda você quer trocar o ${context.slots.fromToken}? (ex: ${examples})`;
+      }
+      return `Para qual moeda você quer fazer o swap? (ex: AVAX, BTC, ETH)`;
+    case 'period':
+      return `Por quantos dias deseja fazer o staking?`;
+    case 'collateralAsset':
+      return `Qual token deseja usar como colateral? (ex: USDT, ETH, BTC)`;
+    case 'collateralAmount':
+      return `Qual valor de colateral deseja usar?`;
+    default:
+      return `Por favor, forneça mais detalhes sobre a operação.`;
+  }
+};
 
-    // PRIORITY 2: Single USD or traditional borrowing detection  
-    if (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('tomar') || lowerText.includes('pegar') || lowerText.includes('borrow')) {
-      // NEW: High priority patterns for "tomar emprestado X TOKEN com Y usd em Z" format
-      const specificCollateralPatterns = [
-        /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)/i,
-        /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+com\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)/i
-      ];
-      
-      // Check specific collateral patterns first (highest priority)
-      for (const pattern of specificCollateralPatterns) {
+// Parse user answers for specific slot types
         const match = text.match(pattern);
         if (match) {
           const borrowAmount = parseFloat(match[1].replace(',', '.'));
@@ -988,11 +971,9 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
             }
           }
         }
-      }
-      
-      // Traditional borrowing patterns
-      
-      const usdBorrowingPatterns = [
+};
+
+// Parse user answers for specific slot types
         /\b(?:tomar|pegar|pedir)\s+emprest[ía]?do?\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:com|usando)\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
         /\b(?:tomar|pegar|pedir)\s+emprest[ií]mo\s+(?:de\s+)?(?:\$|\b\d+(?:[.,]\d+)?\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\s+(?:em|de)\s+(\w+)(?:\s+(?:com|usando)\s+(\w+)(?:\s+(?:de\s+)?(\d+(?:[.,]\d+)?))?)?/i,
         // Pattern for "tomar X usd em Y usando Z"
@@ -1086,7 +1067,7 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
           }
         }
     }
-    }
+    
     // USD-based lending detection
     if (lowerText.includes('emprestar') || lowerText.includes('lending') || lowerText.includes('lend') || lowerText.includes('empréstimo')) {
       const usdLendingPatterns = [
@@ -1489,13 +1470,22 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
   return null;
 };
 
-// Generate questions for missing slots
-const generateMissingSlotQuestion = (context: OperationContext, attempts: number): string => {
-  const missingSlot = context.missingSlots[0];
-  
-  if (attempts > 0) {
-    // Show more helpful message on retry
-    switch (missingSlot) {
+// Parse user answers for specific slot types
+const parseTokenAnswer = (text: string): string | null => {
+  // Try to extract a token symbol from the user's response
+  const tokenResult = resolveTokenFromText(text);
+  return tokenResult.type === 'exact' ? tokenResult.symbol : null;
+};
+
+const parsePeriodAnswer = (text: string): number | null => {
+  // Extract number from text
+  const match = text.match(/(\d+)/);
+  if (match) {
+    const period = parseInt(match[1]);
+    return period > 0 ? period : null;
+  }
+  return null;
+};
       case 'amount':
         return `Não consegui identificar o valor. Por favor, responda apenas com o número (ex: 100, 1000, 50.5)`;
       case 'token':
