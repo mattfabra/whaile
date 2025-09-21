@@ -684,13 +684,11 @@ export const useAlfredChat = () => {
           };
           
           console.log('🚀 [USD BORROW] Setting pending borrowing intent:', borrowingIntent);
+          console.log('🚀 [USD BORROW] About to call setPendingBorrowingIntent with:', borrowingIntent);
           setPendingBorrowingIntent(borrowingIntent);
+          console.log('🚀 [USD BORROW] setPendingBorrowingIntent called successfully');
           
-          // THIS WAS THE MISSING PIECE - SETTING THE DIALOG TO SHOW
-          console.log('🎭 [USD BORROW] Setting showBorrowingDialog to true');
-          // Note: We need to add this state to the hook's return
-          
-          addMessage(`Abrindo confirmação: tomar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()} usando ${usdOperation.slots.collateralAsset.toUpperCase()} como colateral. Informe o valor de colateral no pop‑up.`, false);
+          addMessage(`Abrindo confirmação: tomar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()} usando ${usdOperation.slots.collateralAsset.toUpperCase()} como colateral. Por favor, confirme ou cancele.`, false);
           setIsLoading(false);
           console.log('🚪 [USD BORROW] Early return executed - operation complete');
           return;

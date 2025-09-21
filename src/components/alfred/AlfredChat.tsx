@@ -55,11 +55,23 @@ export const AlfredChat = () => {
 
   // Auto-open borrowing dialog when pendingBorrowingIntent is set
   useEffect(() => {
+    console.log('🎯 [ALFRED CHAT] useEffect triggered - pendingBorrowingIntent:', pendingBorrowingIntent);
+    console.log('🎯 [ALFRED CHAT] useEffect triggered - showBorrowingDialog:', showBorrowingDialog);
+    
     if (pendingBorrowingIntent && !showBorrowingDialog) {
+      console.log('✅ [ALFRED CHAT] Setting up borrowing dialog with intent:', pendingBorrowingIntent);
       setLastBorrowingIntent(pendingBorrowingIntent);
       setShowBorrowingDialog(true);
+      console.log('🎭 [ALFRED CHAT] Dialog should now be visible - showBorrowingDialog set to true');
+      
       // Clear the pending intent to prevent reopening
+      console.log('🧹 [ALFRED CHAT] Clearing pendingBorrowingIntent');
       setPendingBorrowingIntent(null);
+    } else {
+      console.log('⚠️ [ALFRED CHAT] Dialog NOT opened because:', {
+        hasPendingIntent: !!pendingBorrowingIntent,
+        isDialogAlreadyOpen: showBorrowingDialog
+      });
     }
   }, [pendingBorrowingIntent, showBorrowingDialog, setPendingBorrowingIntent]);
 
@@ -402,20 +414,43 @@ export const AlfredChat = () => {
       )}
 
       {/* Borrowing Confirmation Dialog - show if either condition is met */}
-      {showBorrowingDialog && lastBorrowingIntent && (
-        <BorrowingConfirmationDialog
-          borrowAsset={lastBorrowingIntent.borrowAsset}
-          borrowAmount={lastBorrowingIntent.amount}
-          collateralAsset={lastBorrowingIntent.collateralAsset}
-          collateralAmount={lastBorrowingIntent.collateralAmount}
-          originalUsdAmount={lastBorrowingIntent.originalUsdAmount}
-          isOpen={showBorrowingDialog}
-          onClose={() => {
-            setShowBorrowingDialog(false);
-            setLastBorrowingIntent(null);
-          }}
-        />
-      )}
+      {(() => {
+        console.log('🎭 [DIALOG RENDER] Checking dialog render conditions:', {
+          showBorrowingDialog,
+          hasLastBorrowingIntent: !!lastBorrowingIntent,
+          lastBorrowingIntent: lastBorrowingIntent
+        });
+        
+        if (showBorrowingDialog && lastBorrowingIntent) {
+          console.log('🎭 [DIALOG RENDER] Rendering BorrowingConfirmationDialog with props:', {
+            borrowAsset: lastBorrowingIntent.borrowAsset,
+            borrowAmount: lastBorrowingIntent.borrowAmount || lastBorrowingIntent.amount,
+            collateralAsset: lastBorrowingIntent.collateralAsset,
+            collateralAmount: lastBorrowingIntent.collateralAmount,
+            originalUsdAmount: lastBorrowingIntent.originalUsdAmount,
+            isOpen: showBorrowingDialog
+          });
+          
+          return (
+            <BorrowingConfirmationDialog
+              borrowAsset={lastBorrowingIntent.borrowAsset}
+              borrowAmount={lastBorrowingIntent.borrowAmount || lastBorrowingIntent.amount}
+              collateralAsset={lastBorrowingIntent.collateralAsset}
+              collateralAmount={lastBorrowingIntent.collateralAmount}
+              originalUsdAmount={lastBorrowingIntent.originalUsdAmount}
+              isOpen={showBorrowingDialog}
+              onClose={() => {
+                console.log('🚪 [DIALOG] Dialog closed');
+                setShowBorrowingDialog(false);
+                setLastBorrowingIntent(null);
+              }}
+            />
+          );
+        }
+        
+        console.log('⚠️ [DIALOG RENDER] Dialog NOT rendered');
+        return null;
+      })()}
 
       {/* Blockchain Insurance Dialog */}
       {showBlockchainInsuranceDialog && (
