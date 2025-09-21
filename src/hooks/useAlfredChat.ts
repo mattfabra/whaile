@@ -594,6 +594,42 @@ export const useAlfredChat = () => {
         return;
       }
       
+      // PRIORITY 0.5: Check if we have an existing borrowing context and user is providing collateral asset
+      if (currentContext && currentContext.action === 'borrowing' && currentContext.missingSlots.includes('collateralAsset')) {
+        const tokenResult = resolveTokenFromText(userInput.trim());
+        
+        if (tokenResult.type === 'exact') {
+          console.log('✅ Completing borrowing context with collateral asset:', tokenResult.symbol);
+          
+          // Complete the borrowing context
+          const completedContext = {
+            ...currentContext,
+            slots: {
+              ...currentContext.slots,
+              collateralAsset: tokenResult.symbol
+            },
+            missingSlots: [],
+            isComplete: true
+          };
+          
+          // Set up borrowing intent
+          const borrowingIntent = {
+            borrowAsset: completedContext.slots['borrowAsset'] || completedContext.slots['asset'],
+            borrowAmount: completedContext.slots['amount'],
+            collateralAsset: tokenResult.symbol,
+            collateralAmount: completedContext.slots['collateralAmount'],
+            originalUsdAmount: completedContext.slots['originalUsdAmount']
+          };
+          
+          setPendingBorrowingIntent(borrowingIntent);
+          setCurrentContext(null); // Clear context
+          const borrowAsset = completedContext.slots['borrowAsset'] || completedContext.slots['asset'];
+          addMessage(`Abrindo confirmação: tomar ${completedContext.slots['amount']} ${borrowAsset.toUpperCase()} usando ${tokenResult.symbol.toUpperCase()} como colateral.`, false);
+          setIsLoading(false);
+          return;
+        }
+      }
+      
       // PRIORITY 1: Check for USD operations (highest priority - real USD only)
       const usdOperation = detectUsdOperations(userInput);
       if (usdOperation && usdOperation.isComplete) {
