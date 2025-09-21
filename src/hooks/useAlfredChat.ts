@@ -483,31 +483,38 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
         if (match) {
           console.log('🎯 USD Staking pattern matched:', match);
           
-          // Extract token from different capture groups depending on pattern
+          // Extract token, USD amount and period from different capture groups depending on pattern
           let tokenStr = '';
+          let usdAmount = 0;
           let period = null;
           
           // Check which pattern matched based on the structure of capture groups
           if (match[1] && match[2] && match[3] && match[1].toLowerCase().includes('stak')) {
             // First pattern: staking de 500 usd em btc por 90 dias
             // Groups: (staking)(500)(btc)(90)
+            usdAmount = parseFloat(match[2].replace(',', '.')); // USD amount in group 2
             tokenStr = match[3]; // token is in group 3  
             period = match[4] ? parseInt(match[4]) : null; // period in group 4
           }
           else if (match[1] && match[2] && !match[1].toLowerCase().includes('stak')) {
             // Second pattern: 500 usd em btc staking por 90 dias  
             // Groups: (500)(btc)(90)
+            usdAmount = parseFloat(match[1].replace(',', '.')); // USD amount in group 1
             tokenStr = match[2]; // token is in group 2
             period = match[3] ? parseInt(match[3]) : null; // period in group 3
           }
           else if (match[2]) {
-            // Fallback to original pattern logic
+            // Fallback to original pattern logic - extract USD from text
+            const usdMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:usd|dólar|dolar|dollar)/i);
+            usdAmount = usdMatch ? parseFloat(usdMatch[1].replace(',', '.')) : 0;
             tokenStr = match[2]; // token is in group 2
             period = match[3] ? parseInt(match[3]) : null; // period in group 3
           }
           
+          console.log('🎯 Extracted values:', { usdAmount, tokenStr, period });
+          
           const tokenResult = resolveTokenFromText(tokenStr);
-          if (tokenResult.type === 'exact') {
+          if (tokenResult.type === 'exact' && usdAmount > 0) {
             const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
             const tokenPrice = getPrice(tokenResult.symbol);
             
