@@ -237,11 +237,25 @@ const detectUsdOperations = (text: string): OperationContext | null => {
       const match = text.match(pattern);
       if (match) {
         console.log('🎯 USD Borrowing pattern matched:', match);
+        console.log('Detected values:', {
+          usdAmount: match[1],
+          borrowToken: match[2], 
+          collateralAmount: match[3],
+          collateralToken: match[4]
+        });
         
         const usdAmount = parseFloat(match[1].replace(',', '.'));
         const borrowTokenStr = match[2];
         const collateralAmountStr = match[3]; // Optional collateral amount
         const collateralTokenStr = match[4]; // Optional collateral token
+        
+        console.log('🔍 Processing USD borrowing:', {
+          usdAmount,
+          borrowTokenStr,
+          collateralAmountStr,
+          collateralTokenStr,
+          hasCollateralToken: !!collateralTokenStr
+        });
         
         const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
         
@@ -251,7 +265,7 @@ const detectUsdOperations = (text: string): OperationContext | null => {
           if (tokenAmount > 0) {
             const collateralAmount = collateralAmountStr ? parseFloat(collateralAmountStr.replace(',', '.')) : undefined;
             
-            return {
+            const result = {
               action: 'borrowing',
               slots: {
                 amount: tokenAmount,
@@ -263,6 +277,9 @@ const detectUsdOperations = (text: string): OperationContext | null => {
               missingSlots: collateralTokenStr ? [] : ['collateralAsset'],
               isComplete: !!collateralTokenStr
             };
+            
+            console.log('✅ USD Borrowing operation created:', result);
+            return result;
           }
         }
       }
@@ -624,11 +641,14 @@ export const useAlfredChat = () => {
       
       // PRIORITY 1: Check for USD operations (highest priority - real USD only)
       const usdOperation = detectUsdOperations(userInput);
+      console.log('🔍 USD Operation check result:', usdOperation);
+      
       if (usdOperation && usdOperation.isComplete) {
         console.log('✅ USD operation detected and complete:', usdOperation);
         
         // Handle borrowing operations differently - use BorrowingConfirmationDialog
         if (usdOperation.action === 'borrowing') {
+          console.log('🎯 Processing complete USD borrowing operation');
           if (usdOperation.isComplete) {
             const borrowingIntent = {
               borrowAsset: usdOperation.slots.borrowAsset,
@@ -638,6 +658,7 @@ export const useAlfredChat = () => {
               originalUsdAmount: usdOperation.slots.originalUsdAmount
             };
             
+            console.log('🚀 Setting pending borrowing intent:', borrowingIntent);
             setPendingBorrowingIntent(borrowingIntent);
             addMessage(`Abrindo confirmação: tomar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()} usando ${usdOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
           } else {
@@ -649,6 +670,7 @@ export const useAlfredChat = () => {
             addMessage(`Qual ativo deseja usar como colateral para tomar emprestado ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()}?`, false);
           }
           setIsLoading(false);
+          console.log('🏁 Borrowing operation processed, exiting function');
           return;
         }
         
