@@ -200,7 +200,7 @@ const detectUsdOperations = (text: string): OperationContext | null => {
   }
   
   // Check for USD amount for other operations (exclude stablecoins)
-  const usdAmount = parseUsdAmount(text);
+  const usdAmount = parseUsdAmount(text, true);
   if (!usdAmount) {
     return null;
   }
