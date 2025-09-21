@@ -569,6 +569,7 @@ export const useAlfredChat = () => {
   const [pendingBlockchainInsurance, setPendingBlockchainInsurance] = useState<any>(null);
   const [pendingP2PInsurance, setPendingP2PInsurance] = useState<any>(null);
   const [pendingStaking, setPendingStaking] = useState<any>(null);
+  const [pendingSwap, setPendingSwap] = useState<any>(null);
   const [currentContext, setCurrentContext] = useState<OperationContext | null>(null);
   const [tokenDisambiguation, setTokenDisambiguation] = useState<TokenDisambiguation | null>(null);
   const [disambiguationAttempts, setDisambiguationAttempts] = useState(0);
@@ -713,11 +714,90 @@ export const useAlfredChat = () => {
           return;
         }
         
-        // Create transaction confirmation for all operations (including staking and lending)
-        if (usdOperation.action === 'staking') {
-          addMessage(`Abrindo confirmação: staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias.`, false);
-        } else if (usdOperation.action === 'lending') {
+        // Handle USD swap operations - open SwapDialog
+        if (usdOperation.action === 'swap') {
+          const swapIntent = {
+            fromCrypto: usdOperation.slots.fromToken,
+            toCrypto: usdOperation.slots.toToken,
+            amount: usdOperation.slots.amount,
+            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          };
+          
+          console.log('🚀 [USD SWAP] Setting pending swap intent:', swapIntent);
+          setPendingSwap(swapIntent);
+          
+          addMessage(`Abrindo troca: ${usdOperation.slots.originalUsdAmount} USD de ${usdOperation.slots.fromToken.toUpperCase()} para ${usdOperation.slots.toToken.toUpperCase()}. Por favor, confirme ou cancele.`, false);
+          setIsLoading(false);
+          return;
+        }
+        
+        // Handle USD lending operations - use generic TransactionConfirmation for now
+        if (usdOperation.action === 'lending') {
           addMessage(`Abrindo confirmação: emprestar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()}.`, false);
+          
+          // Create transaction confirmation for lending operations
+          const transactionConfirmation: TransactionConfirmation = {
+            action: usdOperation.action,
+            details: {
+              amount: usdOperation.slots.amount,
+              token: usdOperation.slots.token,
+              period: usdOperation.slots.lockPeriod,
+              fromToken: usdOperation.slots.fromToken,
+              toToken: usdOperation.slots.toToken,
+              type: usdOperation.action,
+              description: `Empréstimo ${usdOperation.slots.amount} ${usdOperation.slots.token.toUpperCase()}`,
+              originalUsdAmount: usdOperation.slots.originalUsdAmount,
+            },
+            onConfirm: async () => {
+              try {
+                // Use default APY for lending
+                const apy = 5.5; // Default APY for lending
+                
+                await createLendingPosition(
+                  usdOperation.slots.token.toUpperCase(),
+                  usdOperation.slots.amount,
+                  apy
+                );
+                toast({
+                  title: "Operação executada com sucesso!",
+                  description: `${usdOperation.action} realizado com sucesso.`
+                });
+              } catch (error) {
+                console.error('Error executing operation:', error);
+                toast({
+                  title: "Erro na operação",
+                  description: "Ocorreu um erro ao executar a operação.",
+                  variant: "destructive"
+                });
+              }
+              setPendingConfirmation(null);
+            },
+            onCancel: () => {
+              setPendingConfirmation(null);
+              addMessage("Operação cancelada.", false);
+            }
+          };
+          
+          setPendingConfirmation(transactionConfirmation);
+          setIsLoading(false);
+          return;
+        }
+        
+        // Handle USD staking operations - open StakeTokensDialog
+        if (usdOperation.action === 'staking') {
+          const stakingIntent = {
+            asset: usdOperation.slots.token,
+            amount: usdOperation.slots.amount,
+            lockPeriod: usdOperation.slots.lockPeriod,
+            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          };
+          
+          console.log('🚀 [USD STAKING] Setting pending staking intent:', stakingIntent);
+          setPendingStaking(stakingIntent);
+          
+          addMessage(`Abrindo staking: ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias. Por favor, confirme ou cancele.`, false);
+          setIsLoading(false);
+          return;
         }
         
         // Create transaction confirmation for all operations
@@ -973,6 +1053,7 @@ export const useAlfredChat = () => {
     pendingBlockchainInsurance,
     pendingP2PInsurance,
     pendingStaking,
+    pendingSwap,
     setPendingConfirmation,
     toggleMinimized,
     clearConfirmation,
@@ -980,6 +1061,7 @@ export const useAlfredChat = () => {
     setPendingBlockchainInsurance,
     setPendingP2PInsurance,
     setPendingStaking,
+    setPendingSwap,
     currentContext,
     setCurrentContext,
     tokenDisambiguation,
