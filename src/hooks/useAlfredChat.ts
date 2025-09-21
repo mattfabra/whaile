@@ -6,7 +6,7 @@ import { useLending } from '@/hooks/useLending';
 import { useBorrowing } from '@/hooks/useBorrowing';
 import { useWallet } from '@/contexts/WalletContext';
 import { validateFinancialBalance } from '@/utils/financialValidation';
-import { toast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/use-toast";
 import { priceStore } from '@/services/crypto/price/priceStore';
 import { stakingConfig } from '@/components/staking/config';
 import { initialPrices } from '@/services/crypto/initialData';
@@ -265,20 +265,30 @@ const detectUsdOperations = (text: string): OperationContext | null => {
           if (tokenAmount > 0) {
             const collateralAmount = collateralAmountStr ? parseFloat(collateralAmountStr.replace(',', '.')) : undefined;
             
+            // Resolve collateral token if provided
+            let collateralAsset = null;
+            if (collateralTokenStr) {
+              const collateralTokenResult = resolveTokenFromText(collateralTokenStr);
+              if (collateralTokenResult.type === 'exact') {
+                collateralAsset = collateralTokenResult.symbol;
+              }
+            }
+            
             const result = {
               action: 'borrowing',
               slots: {
                 amount: tokenAmount,
                 borrowAsset: borrowTokenResult.symbol,
-                collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null,
+                collateralAsset: collateralAsset,
                 collateralAmount: collateralAmount,
                 originalUsdAmount: usdAmount
               },
-              missingSlots: collateralTokenStr ? [] : ['collateralAsset'],
-              isComplete: !!collateralTokenStr
+              missingSlots: collateralAsset ? [] : ['collateralAsset'],
+              isComplete: !!collateralAsset
             };
             
             console.log('✅ USD Borrowing operation created:', result);
+            console.log('🔍 Is complete?', result.isComplete);
             return result;
           }
         }
@@ -544,6 +554,7 @@ export const useAlfredChat = () => {
   const [disambiguationAttempts, setDisambiguationAttempts] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { prices } = useCryptoPrices();
+  const { toast } = useToast();
 
   const { executeTrade } = useTradeActions();
   const stakingContext = useStaking();
