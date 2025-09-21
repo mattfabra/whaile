@@ -10,7 +10,7 @@ import { DynamicPlaceholder } from './DynamicPlaceholder';
 import { BorrowingConfirmationDialog } from './BorrowingConfirmationDialog';
 import { CryptoInsuranceDialog } from '@/components/insurance/dialogs/CryptoInsuranceDialog';
 import { P2PInsuranceDialog } from '@/components/insurance/dialogs/P2PInsuranceDialog';
-import { useLoanIntentParser } from './useLoanIntentParser';
+
 import { useInsuranceIntentParser } from '@/hooks/useInsuranceIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
 import { cn } from '@/lib/utils';
@@ -47,8 +47,6 @@ export const AlfredChat = () => {
   const [showP2PInsuranceDialog, setShowP2PInsuranceDialog] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
-  // Parse loan intent from input - with user assets for validation
-  const currentLoanIntent = useLoanIntentParser(inputValue, assets);
 
   // Parse insurance intent from input using advanced parser
   const currentInsuranceIntent = useInsuranceIntentParser(inputValue, assets);
@@ -105,15 +103,6 @@ export const AlfredChat = () => {
 
   const handleSendMessage = () => {
     if (inputValue.trim() && !isLoading) {
-      // Check if this is a loan intent with validation failure
-      if (currentLoanIntent && currentLoanIntent.validationResult && !currentLoanIntent.validationResult.canProceed) {
-        // Send user message and let Alfred respond with validation error through normal flow
-        sendMessage(inputValue);
-        setInputValue('');
-        setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
-        return;
-      }
-      
       // Check for insurance intent and handle appropriately
       if (currentInsuranceIntent) {
         console.log('🛡️ Insurance intent detected:', currentInsuranceIntent);
