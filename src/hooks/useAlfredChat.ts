@@ -378,106 +378,274 @@ interface TokenDisambiguation {
   contextSlot: string;
 }
 
-// Helper function to detect incomplete operations
-const detectIncompleteOperation = (text: string): OperationContext | null => {
-  console.log('🔍 Detecting operations in text:', text);
+// Helper function to detect USD-based operations first - HIGHEST PRIORITY
+const detectUsdOperations = (text: string): OperationContext | null => {
+  console.log('💰 Detecting USD operations in text:', text);
   const lowerText = text.toLowerCase();
   
-  // Check for USD-based operations first
+  // Check for USD amount first
   const usdAmount = parseUsdAmount(text);
-  if (usdAmount) {
-    console.log('💰 USD amount detected:', usdAmount);
+  if (!usdAmount) {
+    return null;
+  }
+  
+  console.log('💰 USD amount detected:', usdAmount);
+  
+  // USD-based swap detection - Pattern: "swap de 500 usd em btc para xrp"
+  if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter') || lowerText.includes('cambiar') || lowerText.includes('exchange')) {
+    const completeUsdSwapPatterns = [
+      // Pattern: "swap de 500 usd em btc para xrp"
+      /\b(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:para|to)\s+(\w+)/i,
+      // Pattern: "swap 500 usd em btc para xrp" (sem "de")
+      /\b(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:para|to)\s+(\w+)/i
+    ];
     
-    // USD-based swap detection
-    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter') || lowerText.includes('cambiar') || lowerText.includes('exchange')) {
-      const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
-      const swapPattern = createPatternGroup(LANGUAGE_SYNONYMS.swap);
-      
-      const usdSwapPatterns = [
-        new RegExp(`\\b(${swapPattern})\\s+(?:de\\s+)?(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:${conversionPattern})\\s+(\\w+)\\s+(?:${conversionPattern})\\s+(\\w+)`, 'i'),
-        new RegExp(`\\b(${swapPattern})\\s+(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:${conversionPattern})\\s+(\\w+)\\s+(?:${conversionPattern})\\s+(\\w+)`, 'i')
-      ];
-      
-      for (const pattern of usdSwapPatterns) {
-        const match = text.match(pattern);
-        if (match) {
-          const fromTokenResult = resolveTokenFromText(match[2]);
-          const toTokenResult = resolveTokenFromText(match[3]);
+    for (const pattern of completeUsdSwapPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        console.log('🎯 USD Complete Swap pattern matched:', match);
+        
+        // Extract USD amount, fromToken, toToken from match groups
+        const usdAmount = parseFloat(match[1].replace(',', '.'));
+        const fromTokenStr = match[2];
+        const toTokenStr = match[3];
+        
+        console.log('🔍 Parsing tokens:', { usdAmount, fromTokenStr, toTokenStr });
+        
+        const fromTokenResult = resolveTokenFromText(fromTokenStr);
+        const toTokenResult = resolveTokenFromText(toTokenStr);
+        
+        console.log('🔍 Token resolution results:', { 
+          fromTokenResult, 
+          toTokenResult 
+        });
+        
+        if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact' && usdAmount > 0) {
+          const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
+          const fromPrice = getPrice(fromTokenResult.symbol);
           
-          if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact') {
-            const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
-            const fromPrice = getPrice(fromTokenResult.symbol);
-            const toPrice = getPrice(toTokenResult.symbol);
+          if (fromAmount > 0 && fromPrice > 0) {
+            const confirmationMessage = generateUsdConfirmationMessage(
+              usdAmount, 
+              fromAmount, 
+              fromTokenResult.symbol,
+              'o swap'
+            );
             
-            if (fromAmount > 0 && fromPrice > 0 && toPrice > 0) {
-              console.log('🎯 Complete USD-based swap detected:', {
-                usdAmount, fromToken: fromTokenResult.symbol, toToken: toTokenResult.symbol, fromAmount
-              });
-              
-              return {
-                action: 'swap',
-                slots: {
-                  amount: fromAmount,
-                  fromToken: fromTokenResult.symbol,
-                  toToken: toTokenResult.symbol,
-                  originalUsdAmount: usdAmount,
-                  fromAmountApprox: fromAmount,
-                  toAmountApprox: usdToToken(usdAmount, toTokenResult.symbol)
-                },
-                missingSlots: [],
-                isComplete: true
-              };
-            }
+            console.log('✅ Complete USD swap operation ready:', {
+              action: 'swap',
+              fromToken: fromTokenResult.symbol,
+              toToken: toTokenResult.symbol,
+              amount: fromAmount,
+              originalUsdAmount: usdAmount,
+              confirmationMessage
+            });
+            
+            return {
+              action: 'swap',
+              slots: {
+                amount: fromAmount,
+                fromToken: fromTokenResult.symbol,
+                toToken: toTokenResult.symbol,
+                originalUsdAmount: usdAmount,
+                confirmationMessage
+              },
+              missingSlots: [],
+              isComplete: true
+            };
           }
         }
       }
     }
+  }
+  
+  // USD-based staking detection
+  if (lowerText.includes('staking') || lowerText.includes('stake') || lowerText.includes('alocar') || lowerText.includes('aplicar') || lowerText.includes('investir')) {
+    // Pattern: "staking de 1000 usd em btc por 90 dias"
+    const usdStakingPatterns = [
+      /\b(?:staking|stake|alocar|aplicar|investir)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+por\s+(\d+)\s*(?:dia|day)s?)?/i
+    ];
     
-    // USD-based complete swap detection - HIGHEST PRIORITY
-    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter') || lowerText.includes('cambiar') || lowerText.includes('exchange')) {
-      const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
-      const swapPattern = createPatternGroup(LANGUAGE_SYNONYMS.swap);
-      
-      const completeUsdSwapPatterns = [
-        // Pattern: "swap de 500 usd em btc para xrp"
-        /\b(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:para|to)\s+(\w+)/i,
-        // Pattern: "swap 500 usd em btc para xrp" (sem "de")
-        /\b(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:para|to)\s+(\w+)/i
-      ];
-      
-      for (const pattern of completeUsdSwapPatterns) {
-        const match = text.match(pattern);
-        if (match) {
-          console.log('🎯 USD Complete Swap pattern matched:', match);
+    for (const pattern of usdStakingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        console.log('🎯 USD Staking pattern matched:', match);
+        
+        const usdAmount = parseFloat(match[1].replace(',', '.'));
+        const tokenStr = match[2];
+        const period = match[3] ? parseInt(match[3]) : null;
+        
+        const tokenResult = resolveTokenFromText(tokenStr);
+        
+        if (tokenResult.type === 'exact' && usdAmount > 0) {
+          const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
+          const tokenPrice = getPrice(tokenResult.symbol);
           
-          // Extract USD amount, fromToken, toToken from match groups
-          const usdAmount = parseFloat(match[1].replace(',', '.'));
-          const fromTokenStr = match[2];
-          const toTokenStr = match[3];
-          
-          console.log('🔍 Parsing tokens:', { usdAmount, fromTokenStr, toTokenStr });
-          
-          const fromTokenResult = resolveTokenFromText(fromTokenStr);
-          const toTokenResult = resolveTokenFromText(toTokenStr);
-          
-          console.log('🔍 Token resolution results:', { 
-            fromTokenResult, 
-            toTokenResult 
-          });
-          
-          if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact' && usdAmount > 0) {
-            const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
-            const fromPrice = getPrice(fromTokenResult.symbol);
-            
-            console.log('🔍 Conversion results:', { 
+          if (tokenAmount > 0 && tokenPrice > 0) {
+            const confirmationMessage = generateUsdConfirmationMessage(
               usdAmount, 
-              fromToken: fromTokenResult.symbol, 
-              fromAmount, 
-              fromPrice,
-              toToken: toTokenResult.symbol
+              tokenAmount, 
+              tokenResult.symbol,
+              'o staking'
+            );
+            
+            console.log('✅ Complete USD staking operation ready:', {
+              action: 'staking',
+              token: tokenResult.symbol,
+              amount: tokenAmount,
+              period,
+              originalUsdAmount: usdAmount,
+              confirmationMessage
             });
             
-            if (fromAmount > 0 && fromPrice > 0) {
+            return {
+              action: 'staking',
+              slots: {
+                amount: tokenAmount,
+                token: tokenResult.symbol,
+                period: period || 30, // Default to 30 days if not specified
+                originalUsdAmount: usdAmount,
+                confirmationMessage
+              },
+              missingSlots: [],
+              isComplete: true
+            };
+          }
+        }
+      }
+    }
+  }
+  
+  // USD-based lending detection
+  if (lowerText.includes('emprestar') || lowerText.includes('lending') || lowerText.includes('lend') || lowerText.includes('empréstimo')) {
+    // Pattern: "emprestar 500 usd em eth"
+    const usdLendingPatterns = [
+      /\b(?:emprestar|lending|lend|empréstimo)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)/i
+    ];
+    
+    for (const pattern of usdLendingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        console.log('🎯 USD Lending pattern matched:', match);
+        
+        const usdAmount = parseFloat(match[1].replace(',', '.'));
+        const tokenStr = match[2];
+        
+        const tokenResult = resolveTokenFromText(tokenStr);
+        
+        if (tokenResult.type === 'exact' && usdAmount > 0) {
+          const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
+          const tokenPrice = getPrice(tokenResult.symbol);
+          
+          if (tokenAmount > 0 && tokenPrice > 0) {
+            const confirmationMessage = generateUsdConfirmationMessage(
+              usdAmount, 
+              tokenAmount, 
+              tokenResult.symbol,
+              'o empréstimo'
+            );
+            
+            console.log('✅ Complete USD lending operation ready:', {
+              action: 'lending',
+              token: tokenResult.symbol,
+              amount: tokenAmount,
+              originalUsdAmount: usdAmount,
+              confirmationMessage
+            });
+            
+            return {
+              action: 'lending',
+              slots: {
+                amount: tokenAmount,
+                token: tokenResult.symbol,
+                originalUsdAmount: usdAmount,
+                confirmationMessage
+              },
+              missingSlots: [],
+              isComplete: true
+            };
+          }
+        }
+      }
+    }
+  }
+  
+  // USD-based borrowing detection  
+  if (lowerText.includes('tomar emprest') || lowerText.includes('pegar emprest') || lowerText.includes('pedir emprest') || lowerText.includes('sacar') || lowerText.includes('retirar') || lowerText.includes('borrow')) {
+    // Pattern: "tomar emprestado 200 usd em usdt com btc"
+    const usdBorrowingPatterns = [
+      /\b(?:tomar|pegar|pedir)\s+emprestado\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:com|usando)\s+(\w+)/i,
+      /\bborrow\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de|in)\s+(\w+)\s+(?:com|using|with)\s+(\w+)/i
+    ];
+    
+    for (const pattern of usdBorrowingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        console.log('🎯 USD Borrowing pattern matched:', match);
+        
+        const usdAmount = parseFloat(match[1].replace(',', '.'));
+        const borrowTokenStr = match[2];
+        const collateralTokenStr = match[3];
+        
+        const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
+        const collateralTokenResult = resolveTokenFromText(collateralTokenStr);
+        
+        if (borrowTokenResult.type === 'exact' && collateralTokenResult.type === 'exact' && usdAmount > 0) {
+          const borrowAmount = usdToToken(usdAmount, borrowTokenResult.symbol);
+          const borrowPrice = getPrice(borrowTokenResult.symbol);
+          
+          if (borrowAmount > 0 && borrowPrice > 0) {
+            const prices = priceStore.prices || initialPrices;
+            const minCollateral = calculateRequiredCollateral(
+              borrowAmount,
+              borrowTokenResult.symbol,
+              collateralTokenResult.symbol,
+              prices
+            );
+            
+            const confirmationMessage = generateUsdConfirmationMessage(
+              usdAmount, 
+              borrowAmount, 
+              borrowTokenResult.symbol,
+              'o empréstimo'
+            );
+            
+            console.log('✅ Complete USD borrowing operation ready:', {
+              action: 'borrowing',
+              token: borrowTokenResult.symbol,
+              amount: borrowAmount,
+              collateralAsset: collateralTokenResult.symbol,
+              collateralAmount: minCollateral,
+              originalUsdAmount: usdAmount,
+              confirmationMessage
+            });
+            
+            return {
+              action: 'borrowing',
+              slots: {
+                amount: borrowAmount,
+                token: borrowTokenResult.symbol,
+                collateralAsset: collateralTokenResult.symbol,
+                collateralAmount: minCollateral,
+                originalUsdAmount: usdAmount,
+                confirmationMessage
+              },
+              missingSlots: [],
+              isComplete: true
+            };
+          }
+        }
+      }
+    }
+  }
+  
+  return null;
+};
+
+// Helper function to detect regular (non-USD) incomplete operations
+const detectIncompleteOperation = (text: string): OperationContext | null => {
+  console.log('🔍 Detecting regular operations in text:', text);
+  const lowerText = text.toLowerCase();
               console.log('🎯 Complete USD-based swap detected:', {
                 usdAmount, 
                 fromToken: fromTokenResult.symbol, 
@@ -486,222 +654,230 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
               });
               
               // Generate confirmation message and dispatch swap event
-              const confirmationMessage = generateUsdConfirmationMessage(
-                usdAmount, 
-                fromAmount, 
-                fromTokenResult.symbol, 
-                'o swap'
-              );
-              
-              // Return confirmation message instead of operation context
-              // The swap event will be dispatched after showing the confirmation
-              return {
-                action: 'swap',
-                slots: {
-                  amount: fromAmount,
-                  fromToken: fromTokenResult.symbol,
-                  toToken: toTokenResult.symbol,
-                  usdAmount: usdAmount,
-                  confirmationMessage: confirmationMessage
-                },
-                missingSlots: [],
-                isComplete: true
-              };
-            } else {
-              console.log('⚠️ USD-based swap conversion failed:', { 
-                fromAmount, 
-                fromPrice, 
-                fromToken: fromTokenResult.symbol 
-              });
-            }
-          } else {
-            console.log('⚠️ Token resolution failed or invalid USD amount:', { 
-              fromTokenResult, 
-              toTokenResult, 
-              usdAmount 
-            });
+  
+  // Staking detection
+  if (LANGUAGE_SYNONYMS.stake.some(word => lowerText.includes(word))) {
+    const amount = normalizeNumber(text);
+    const tokenResult = resolveTokenFromText(text);
+    const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+    const periodMatch = text.match(/(\d+)\s*(dia|day)/i);
+    const period = periodMatch ? parseInt(periodMatch[1]) : null;
+    
+    console.log(`[STAKING_DETECTION] Found: amount=${amount}, token=${token}, period=${period}`);
+    
+    const slots: any = {};
+    const missingSlots: string[] = [];
+    
+    // Check for amount
+    if (amount > 0) {
+      slots.amount = amount;
+    } else {
+      missingSlots.push('amount');
+    }
+    
+    // Check for token
+    if (token) {
+      slots.token = token;
+      slots.tokenName = token;
+    } else {
+      missingSlots.push('token');
+    }
+    
+    // Check for period
+    if (period && period > 0) {
+      slots.period = period;
+    } else {
+      missingSlots.push('period');
+    }
+    
+    if (missingSlots.length > 0) {
+      return {
+        action: 'staking',
+        slots,
+        missingSlots,
+        isComplete: false
+      };
+    }
+  }
+  
+  // Borrowing detection
+  if (lowerText.includes('tomar emprest') || lowerText.includes('pegar emprest') || lowerText.includes('pedir emprest') || lowerText.includes('sacar') || lowerText.includes('retirar') || lowerText.includes('borrow')) {
+    const amount = normalizeNumber(text);
+    
+    // Look for borrowing token and collateral patterns
+    let borrowToken: string | null = null;
+    let collateralToken: string | null = null;
+    
+    // Try to find patterns like "tomar emprestado X eth com Y usdt"
+    const words = text.split(/\s+/);
+    for (let i = 0; i < words.length; i++) {
+      const tokenResult = resolveTokenFromText(words[i]);
+      if (tokenResult.type === 'exact' && tokenResult.symbol) {
+        if (!borrowToken) {
+          borrowToken = tokenResult.symbol;
+        } else if (!collateralToken) {
+          // Check if this token appears after collateral indicators
+          const prevWords = words.slice(Math.max(0, i-3), i).map(w => w.toLowerCase());
+          if (prevWords.includes('com') || prevWords.includes('usando') || prevWords.includes('with')) {
+            collateralToken = tokenResult.symbol;
           }
         }
       }
     }
     
-    // USD-based incomplete swap detection
-    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter') || lowerText.includes('cambiar') || lowerText.includes('exchange')) {
-      const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
-      const swapPattern = createPatternGroup(LANGUAGE_SYNONYMS.swap);
+    console.log(`[BORROWING_DETECTION] Found: amount=${amount}, borrowToken=${borrowToken}, collateralToken=${collateralToken}`);
+    
+    const slots: any = {};
+    const missingSlots: string[] = [];
+    
+    // Check for amount
+    if (amount > 0) {
+      slots.amount = amount;
+    } else {
+      missingSlots.push('amount');
+    }
+    
+    // Check for borrow token
+    if (borrowToken) {
+      slots.token = borrowToken;
+    } else {
+      missingSlots.push('token');
+    }
+    
+    // Check for collateral token
+    if (collateralToken) {
+      slots.collateralAsset = collateralToken;
+    } else {
+      missingSlots.push('collateralAsset');
+    }
+    
+    if (missingSlots.length > 0) {
+      return {
+        action: 'borrowing',
+        slots,
+        missingSlots,
+        isComplete: false
+      };
+    }
+  }
+  
+  // Lending detection
+  if (LANGUAGE_SYNONYMS.lend.some(word => lowerText.includes(word))) {
+    const amount = normalizeNumber(text);
+    const tokenResult = resolveTokenFromText(text);
+    const token = tokenResult.type === 'exact' ? tokenResult.symbol : null;
+    
+    console.log(`[LENDING_DETECTION] Found: amount=${amount}, token=${token}`);
+    
+    const slots: any = {};
+    const missingSlots: string[] = [];
+    
+    // Check for amount
+    if (amount > 0) {
+      slots.amount = amount;
+    } else {
+      missingSlots.push('amount');
+    }
+    
+    // Check for token
+    if (token) {
+      slots.token = token;
+      slots.tokenName = token;
+    } else {
+      missingSlots.push('token');
+    }
+    
+    if (missingSlots.length > 0) {
+      return {
+        action: 'lending',
+        slots,
+        missingSlots,
+        isComplete: false
+      };
+    }
+  }
+  
+  // Enhanced Swap detection - handle Portuguese patterns
+  if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
+    const amount = normalizeNumber(text);
+    
+    // Use positional logic to extract fromToken and toToken
+    let fromToken: string | null = null;
+    let toToken: string | null = null;
+    
+    // Pattern: "swap de X usdt para" or "trocar X usdt para"
+    const deParaMatch = text.match(/\b(?:swap|trocar|converter)\s+(?:de\s+)?[\d,\.]+\s+(\w+)(?:\s+para\s+(\w+)?)?/i);
+    if (deParaMatch) {
+      const fromTokenResult = resolveTokenFromText(deParaMatch[1]);
+      if (fromTokenResult.type === 'exact') {
+        fromToken = fromTokenResult.symbol;
+      }
       
-      const incompleteUsdSwapPatterns = [
-        // Pattern: "swap de 500 usd em btc para" - has fromToken but missing toToken
-        new RegExp(`\\b(${swapPattern})\\s+(?:de\\s+)?(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:${conversionPattern})\\s+(\\w+)\\s+(?:${conversionPattern})\\s*$`, 'i'),
-        // Pattern: "swap 500 usd em btc para" - alternative without "de"
-        new RegExp(`\\b(${swapPattern})\\s+(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:${conversionPattern})\\s+(\\w+)\\s+(?:${conversionPattern})\\s*$`, 'i')
-      ];
-      
-      for (const pattern of incompleteUsdSwapPatterns) {
-        const match = text.match(pattern);
-        if (match) {
-          const fromTokenResult = resolveTokenFromText(match[2]);
-          
-          if (fromTokenResult.type === 'exact') {
-            const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
-            const fromPrice = getPrice(fromTokenResult.symbol);
-            
-            if (fromAmount > 0 && fromPrice > 0) {
-              console.log('🎯 Incomplete USD-based swap detected:', {
-                usdAmount, fromToken: fromTokenResult.symbol, fromAmount, missingToToken: true
-              });
-              
-              return {
-                action: 'swap',
-                slots: {
-                  amount: fromAmount,
-                  fromToken: fromTokenResult.symbol,
-                  originalUsdAmount: usdAmount,
-                  fromAmountApprox: fromAmount
-                },
-                missingSlots: ['toToken'],
-                isComplete: false
-              };
-            }
-          }
+      if (deParaMatch[2]) {
+        const toTokenResult = resolveTokenFromText(deParaMatch[2]);
+        if (toTokenResult.type === 'exact') {
+          toToken = toTokenResult.symbol;
         }
       }
     }
     
-    // USD-based staking detection
-    if (LANGUAGE_SYNONYMS.stake.some(word => lowerText.includes(word))) {
-      const sourcePattern = createPatternGroup(LANGUAGE_SYNONYMS.source);
-      const timePattern = createPatternGroup(LANGUAGE_SYNONYMS.time);
-      const stakePattern = createPatternGroup(LANGUAGE_SYNONYMS.stake);
+    // Alternative pattern: find tokens after amount
+    if (!fromToken) {
+      const words = text.split(/\s+/);
+      const amountIndex = words.findIndex(word => /[\d,\.]+/.test(word));
       
-      const usdStakingPatterns = [
-        // Pattern for "staking de 500 usd em btc por 90 dias"
-        new RegExp(`\\b(${stakePattern})\\s+(?:de\\s+)?(\\d+(?:[.,]\\d+)?)\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\\s+(?:em|de)\\s+(\\w+)(?:\\s+(?:por|durante)\\s+(\\d+)\\s*(?:dias?|days?))?`, 'i'),
-        // Pattern for "$500 em btc staking por 90 dias" 
-        new RegExp(`(?:\\$|(\\d+(?:[.,]\\d+)?)\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:em|de)\\s+(\\w+)\\s+(?:${stakePattern})(?:\\s+(?:por|durante)\\s+(\\d+)\\s*(?:dias?|days?))?`, 'i'),
-        // Original pattern as fallback
-        new RegExp(`\\b(${stakePattern})\\s+(?:${sourcePattern}\\s+)?(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:em|de)\\s+(\\w+)(?:\\s+(?:${timePattern}\\s+(\\d+)\\s*(?:dias?|days?)))?`, 'i')
-      ];
-      
-      for (const pattern of usdStakingPatterns) {
-        const match = text.match(pattern);
-        if (match) {
-          console.log('🎯 USD Staking pattern matched:', match);
-          
-          // Extract token, USD amount and period from different capture groups depending on pattern
-          let tokenStr = '';
-          let usdAmount = 0;
-          let period = null;
-          
-          // Check which pattern matched based on the structure of capture groups
-          if (match[1] && match[2] && match[3] && match[1].toLowerCase().includes('stak')) {
-            // First pattern: staking de 500 usd em btc por 90 dias
-            // Groups: (staking)(500)(btc)(90)
-            usdAmount = parseFloat(match[2].replace(',', '.')); // USD amount in group 2
-            tokenStr = match[3]; // token is in group 3  
-            period = match[4] ? parseInt(match[4]) : null; // period in group 4
-          }
-          else if (match[1] && match[2] && !match[1].toLowerCase().includes('stak')) {
-            // Second pattern: 500 usd em btc staking por 90 dias  
-            // Groups: (500)(btc)(90)
-            usdAmount = parseFloat(match[1].replace(',', '.')); // USD amount in group 1
-            tokenStr = match[2]; // token is in group 2
-            period = match[3] ? parseInt(match[3]) : null; // period in group 3
-          }
-          else if (match[2]) {
-            // Fallback to original pattern logic - extract USD from text
-            const usdMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(?:usd|dólar|dolar|dollar)/i);
-            usdAmount = usdMatch ? parseFloat(usdMatch[1].replace(',', '.')) : 0;
-            tokenStr = match[2]; // token is in group 2
-            period = match[3] ? parseInt(match[3]) : null; // period in group 3
-          }
-          
-          console.log('🎯 Extracted values:', { usdAmount, tokenStr, period });
-          
-          const tokenResult = resolveTokenFromText(tokenStr);
-          if (tokenResult.type === 'exact' && usdAmount > 0) {
-            const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
-            const tokenPrice = getPrice(tokenResult.symbol);
-            
-            if (tokenAmount > 0 && tokenPrice > 0) {
-              console.log('🎯 Complete USD-based staking detected:', {
-                usdAmount, token: tokenResult.symbol, tokenAmount, period
-              });
-              
-              // Generate confirmation message
-              const confirmationMessage = generateUsdConfirmationMessage(
-                usdAmount, 
-                tokenAmount, 
-                tokenResult.symbol, 
-                'o staking'
-              );
-              
-              // For complete staking operations, dispatch event to open staking dialog
-              if (period !== null) {
-                console.log('🚀 Dispatching open-staking-dialog event with:', {
-                  asset: tokenResult.symbol,
-                  amount: tokenAmount,
-                  lockPeriod: period,
-                  apy: 8
-                });
-                
-                setTimeout(() => {
-                  const stakingEvent = new CustomEvent('open-staking-dialog', {
-                    detail: {
-                      asset: tokenResult.symbol,
-                      amount: tokenAmount,
-                      lockPeriod: period,
-                      apy: 8
-                    }
-                  });
-                  window.dispatchEvent(stakingEvent);
-                }, 100);
-              }
-              
-              return {
-                action: 'staking',
-                slots: {
-                  amount: tokenAmount,
-                  token: tokenResult.symbol,
-                  tokenName: tokenResult.symbol,
-                  period: period || 30,
-                  originalUsdAmount: usdAmount,
-                  confirmationMessage: confirmationMessage
-                },
-                missingSlots: period ? [] : ['period'],
-                isComplete: period !== null
-              };
-            }
-          }
+      if (amountIndex >= 0 && amountIndex + 1 < words.length) {
+        const potentialFromToken = words[amountIndex + 1];
+        const fromTokenResult = resolveTokenFromText(potentialFromToken);
+        if (fromTokenResult.type === 'exact') {
+          fromToken = fromTokenResult.symbol;
         }
       }
     }
     
-    // Helper function to parse multiple USD amounts from text
-    const parseMultipleUsdAmounts = (text: string): number[] => {
-      const amounts: number[] = [];
-      const usdPatterns = [
-        /\$(\d+(?:[.,]\d+)?)/gi,
-        /(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)/gi
-      ];
-      
-      for (const pattern of usdPatterns) {
-        let match;
-        while ((match = pattern.exec(text)) !== null) {
-          const amount = parseFloat(match[1].replace(',', '.'));
-          if (!isNaN(amount) && amount > 0) {
-            amounts.push(amount);
-          }
-        }
-      }
-      
-      return [...new Set(amounts)]; // Remove duplicates
-    };
+    // Check for incomplete patterns
+    const hasParaIncomplete = /\bpara\s*$/i.test(text) || /\bto\s*$/i.test(text);
+    
+    console.log(`[SWAP_DETECTION] Found: amount=${amount}, fromToken=${fromToken}, toToken=${toToken}, hasParaIncomplete=${hasParaIncomplete}`);
+    
+    const slots: any = {};
+    const missingSlots: string[] = [];
+    
+    // Check for amount
+    if (amount > 0) {
+      slots.amount = amount;
+    } else {
+      missingSlots.push('amount');
+    }
+    
+    // Check for fromToken
+    if (fromToken) {
+      slots.fromToken = fromToken;
+    } else {
+      missingSlots.push('fromToken');
+    }
+    
+    // Check for toToken - if we have incomplete patterns or no toToken
+    if (toToken && !hasParaIncomplete) {
+      slots.toToken = toToken;
+    } else {
+      missingSlots.push('toToken');
+    }
+    
+    if (missingSlots.length > 0) {
+      return {
+        action: 'swap',
+        slots,
+        missingSlots,
+        isComplete: false
+      };
+    }
+  }
+  
+  return null;
+};
 
-    // PRIORITY 1: Multiple USD borrowing detection (highest priority)
-    const multipleUsdAmounts = parseMultipleUsdAmounts(text);
-    if (multipleUsdAmounts.length >= 2 && (lowerText.includes('tomar emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('tomar emprestimo') || lowerText.includes('tomar') || lowerText.includes('pegar') || lowerText.includes('borrow'))) {
-      // USD-to-USD borrowing patterns for "pegar X usd em Y usando Z usd em W" format
+// Generate questions for missing slots
       const usdToUsdBorrowingPatterns = [
         /\b(?:tomar|pegar|pedir)\s+(?:emprest[ía]?do?\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)\s+usando\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)/i,
         /\b(?:tomar|pegar|pedir)\s+(?:emprest[ía]?do?\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:com|usando)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+em\s+(\w+)/i
@@ -956,11 +1132,6 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       }
     }
 
-    // If we had USD amount but couldn't complete any operations due to missing prices, inform the user
-    console.log('⚠️ USD amount detected but price conversion failed');
-    // This will continue to the normal Alfred processing where it can ask for token amounts
-  }
-  
   // First check for swap operations - handle complete requests
   if (LANGUAGE_SYNONYMS.swap.some(word => lowerText.includes(word))) {
     const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
@@ -1849,7 +2020,65 @@ export const useAlfredChat = () => {
         }
       }
       
-      // PRIORITY 2: Check for complete and incomplete operations BEFORE calling Alfred service
+      // PRIORITY 1: Check for USD-based operations FIRST
+      const usdOp = detectUsdOperations(text);
+      if (usdOp) {
+        console.log(`[USD_OPERATION] Detected USD operation:`, usdOp);
+        
+        // Show confirmation message if available
+        if (usdOp.slots.confirmationMessage) {
+          const assistantMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: usdOp.slots.confirmationMessage,
+            isUser: false,
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, assistantMessage]);
+          
+          // Then open the appropriate dialog after showing confirmation
+          setTimeout(() => {
+            if (usdOp.action === 'borrowing') {
+              console.log("Complete USD borrowing operation detected, opening dialog");
+              setPendingBorrowingIntent({
+                token: usdOp.slots.token,
+                amount: usdOp.slots.amount,
+                collateralAsset: usdOp.slots.collateralAsset,
+                collateralAmount: usdOp.slots.collateralAmount
+              });
+            } else if (usdOp.action === 'swap') {
+              console.log("Complete USD swap operation detected, dispatching event");
+              window.dispatchEvent(new CustomEvent('open-swap-dialog', {
+                detail: {
+                  fromToken: usdOp.slots.fromToken,
+                  toToken: usdOp.slots.toToken,
+                  amount: usdOp.slots.amount
+                }
+              }));
+            } else if (usdOp.action === 'lending') {
+              console.log("Complete USD lending operation detected, dispatching event");
+              window.dispatchEvent(new CustomEvent('open-lending-dialog', {
+                detail: {
+                  token: usdOp.slots.token,
+                  amount: usdOp.slots.amount
+                }
+              }));
+            } else if (usdOp.action === 'staking') {
+              console.log("Complete USD staking operation detected, dispatching event");
+              window.dispatchEvent(new CustomEvent('open-staking-dialog', {
+                detail: {
+                  selectedAsset: usdOp.slots.token,
+                  amount: usdOp.slots.amount
+                }
+              }));
+            }
+          }, 500); // Small delay to show confirmation message first
+          
+          setIsLoading(false);
+          return;
+        }
+      }
+
+      // PRIORITY 2: Check for regular operations if no USD operation was detected
       const incompleteOp = detectIncompleteOperation(text);
       if (incompleteOp) {
         console.log(`[OPERATION] Detected operation:`, incompleteOp);
