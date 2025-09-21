@@ -325,6 +325,19 @@ const usdToToken = (usdAmount: number, tokenSymbol: string): number => {
   return usdAmount / price;
 };
 
+// Helper function to generate standardized USD confirmation messages
+const generateUsdConfirmationMessage = (
+  usdAmount: number, 
+  tokenAmount: number, 
+  tokenSymbol: string,
+  operation: string
+): string => {
+  const formattedUsdAmount = usdAmount.toFixed(2);
+  const formattedTokenAmount = tokenAmount.toFixed(6).replace(/\.?0+$/, '');
+  
+  return `Ok, ${formattedUsdAmount} USD equivalem a ~${formattedTokenAmount} ${tokenSymbol.toUpperCase()}. Vou usar essa quantia para ${operation}.`;
+};
+
 interface Message {
   id: string;
   text: string;
@@ -472,13 +485,24 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
                 toToken: toTokenResult.symbol
               });
               
+              // Generate confirmation message and dispatch swap event
+              const confirmationMessage = generateUsdConfirmationMessage(
+                usdAmount, 
+                fromAmount, 
+                fromTokenResult.symbol, 
+                'o swap'
+              );
+              
+              // Return confirmation message instead of operation context
+              // The swap event will be dispatched after showing the confirmation
               return {
                 action: 'swap',
                 slots: {
                   amount: fromAmount,
                   fromToken: fromTokenResult.symbol,
                   toToken: toTokenResult.symbol,
-                  usdAmount: usdAmount
+                  usdAmount: usdAmount,
+                  confirmationMessage: confirmationMessage
                 },
                 missingSlots: [],
                 isComplete: true
@@ -600,44 +624,53 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
             const tokenPrice = getPrice(tokenResult.symbol);
             
             if (tokenAmount > 0 && tokenPrice > 0) {
-          console.log('🎯 Complete USD-based staking detected:', {
-            usdAmount, token: tokenResult.symbol, tokenAmount, period
-          });
-          
-          // For complete staking operations, dispatch event to open staking dialog
-          if (period !== null) {
-            console.log('🚀 Dispatching open-staking-dialog event with:', {
-              asset: tokenResult.symbol,
-              amount: tokenAmount,
-              lockPeriod: period,
-              apy: 8
-            });
-            
-            setTimeout(() => {
-              const stakingEvent = new CustomEvent('open-staking-dialog', {
-                detail: {
+              console.log('🎯 Complete USD-based staking detected:', {
+                usdAmount, token: tokenResult.symbol, tokenAmount, period
+              });
+              
+              // Generate confirmation message
+              const confirmationMessage = generateUsdConfirmationMessage(
+                usdAmount, 
+                tokenAmount, 
+                tokenResult.symbol, 
+                'o staking'
+              );
+              
+              // For complete staking operations, dispatch event to open staking dialog
+              if (period !== null) {
+                console.log('🚀 Dispatching open-staking-dialog event with:', {
                   asset: tokenResult.symbol,
                   amount: tokenAmount,
                   lockPeriod: period,
                   apy: 8
-                }
-              });
-              window.dispatchEvent(stakingEvent);
-            }, 100);
-          }
-          
-          return {
-            action: 'staking',
-            slots: {
-              amount: tokenAmount,
-              token: tokenResult.symbol,
-              tokenName: tokenResult.symbol,
-              period: period || 30,
-              originalUsdAmount: usdAmount
-            },
-            missingSlots: period ? [] : ['period'],
-            isComplete: period !== null
-          };
+                });
+                
+                setTimeout(() => {
+                  const stakingEvent = new CustomEvent('open-staking-dialog', {
+                    detail: {
+                      asset: tokenResult.symbol,
+                      amount: tokenAmount,
+                      lockPeriod: period,
+                      apy: 8
+                    }
+                  });
+                  window.dispatchEvent(stakingEvent);
+                }, 100);
+              }
+              
+              return {
+                action: 'staking',
+                slots: {
+                  amount: tokenAmount,
+                  token: tokenResult.symbol,
+                  tokenName: tokenResult.symbol,
+                  period: period || 30,
+                  originalUsdAmount: usdAmount,
+                  confirmationMessage: confirmationMessage
+                },
+                missingSlots: period ? [] : ['period'],
+                isComplete: period !== null
+              };
             }
           }
         }
@@ -696,12 +729,30 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
                 collateralUsdAmount, collateralToken: collateralTokenResult.symbol, collateralAmount
               });
               
+              // Generate confirmation message for dual USD conversion
+              const borrowConfirmationMessage = generateUsdConfirmationMessage(
+                borrowUsdAmount, 
+                borrowAmount, 
+                borrowTokenResult.symbol, 
+                'o empréstimo'
+              );
+              
+              const collateralConfirmationMessage = generateUsdConfirmationMessage(
+                collateralUsdAmount, 
+                collateralAmount, 
+                collateralTokenResult.symbol, 
+                'o colateral'
+              );
+              
+              const fullConfirmationMessage = `${borrowConfirmationMessage}\n${collateralConfirmationMessage}`;
+              
               const slots: any = {
                 amount: borrowAmount,
                 token: borrowTokenResult.symbol,
                 tokenName: borrowTokenResult.symbol,
                 collateralAsset: collateralTokenResult.symbol,
-                collateralAmount: collateralAmount
+                collateralAmount: collateralAmount,
+                confirmationMessage: fullConfirmationMessage
               };
               
               return {
@@ -879,13 +930,22 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
                 usdAmount, token: tokenResult.symbol, tokenAmount
               });
               
+              // Generate confirmation message
+              const confirmationMessage = generateUsdConfirmationMessage(
+                usdAmount, 
+                tokenAmount, 
+                tokenResult.symbol, 
+                'o empréstimo'
+              );
+              
               return {
                 action: 'lending',
                 slots: {
                   amount: tokenAmount,
                   token: tokenResult.symbol,
                   tokenName: tokenResult.symbol,
-                  originalUsdAmount: usdAmount
+                  originalUsdAmount: usdAmount,
+                  confirmationMessage: confirmationMessage
                 },
                 missingSlots: [],
                 isComplete: true
@@ -1795,25 +1855,77 @@ export const useAlfredChat = () => {
         console.log(`[OPERATION] Detected operation:`, incompleteOp);
         
         // Handle complete operations immediately
-        if (incompleteOp.isComplete && incompleteOp.action === 'borrowing') {
-          console.log("Complete borrowing operation detected, opening dialog immediately");
-          setPendingBorrowingIntent({
-            token: incompleteOp.slots.token,
-            amount: incompleteOp.slots.amount,
-            collateralAsset: incompleteOp.slots.collateralAsset,
-            collateralAmount: incompleteOp.slots.collateralAmount
-          });
+        if (incompleteOp.isComplete) {
+          // Check if this is a USD-based operation with confirmation message
+          if (incompleteOp.slots.confirmationMessage) {
+            console.log("USD-based operation detected, showing confirmation message first");
+            
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: incompleteOp.slots.confirmationMessage,
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+            
+            // Then open the appropriate dialog after showing confirmation
+            setTimeout(() => {
+              if (incompleteOp.action === 'borrowing') {
+                console.log("Complete USD borrowing operation detected, opening dialog");
+                setPendingBorrowingIntent({
+                  token: incompleteOp.slots.token,
+                  amount: incompleteOp.slots.amount,
+                  collateralAsset: incompleteOp.slots.collateralAsset,
+                  collateralAmount: incompleteOp.slots.collateralAmount
+                });
+              } else if (incompleteOp.action === 'swap') {
+                console.log("Complete USD swap operation detected, dispatching event");
+                window.dispatchEvent(new CustomEvent('open-swap-dialog', {
+                  detail: {
+                    fromToken: incompleteOp.slots.fromToken,
+                    toToken: incompleteOp.slots.toToken,
+                    amount: incompleteOp.slots.amount
+                  }
+                }));
+              } else if (incompleteOp.action === 'lending') {
+                console.log("Complete USD lending operation detected, dispatching event");
+                window.dispatchEvent(new CustomEvent('open-lending-dialog', {
+                  detail: {
+                    token: incompleteOp.slots.token,
+                    amount: incompleteOp.slots.amount
+                  }
+                }));
+              } else if (incompleteOp.action === 'staking') {
+                // Staking already dispatches its event in the detection phase
+                console.log("USD staking operation confirmed, event already dispatched");
+              }
+            }, 500); // Small delay to show confirmation message first
+            
+            setIsLoading(false);
+            return;
+          }
           
-          const assistantMessage: Message = {
-            id: (Date.now() + 1).toString(),
-            text: "Abrindo confirmação de empréstimo...",
-            isUser: false,
-            timestamp: new Date()
-          };
-          setMessages(prev => [...prev, assistantMessage]);
-          
-          setIsLoading(false);
-          return;
+          // Handle non-USD complete operations (borrowing only for now)
+          if (incompleteOp.action === 'borrowing') {
+            console.log("Complete borrowing operation detected, opening dialog immediately");
+            setPendingBorrowingIntent({
+              token: incompleteOp.slots.token,
+              amount: incompleteOp.slots.amount,
+              collateralAsset: incompleteOp.slots.collateralAsset,
+              collateralAmount: incompleteOp.slots.collateralAmount
+            });
+            
+            const assistantMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: "Abrindo confirmação de empréstimo...",
+              isUser: false,
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, assistantMessage]);
+            
+            setIsLoading(false);
+            return;
+          }
         }
         
         // Handle incomplete operations with slot-filling
