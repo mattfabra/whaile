@@ -229,8 +229,8 @@ const detectUsdOperations = (text: string): OperationContext | null => {
   // USD-based borrowing detection - Pattern: "tomar emprestado 250 usd em sol usando 2000 usdt"
   if (lowerText.includes('tomar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrowing')) {
     const borrowingPatterns = [
-      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+usando\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i,
-      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+usando\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i
+      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+(?:usando|com)\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i,
+      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+(?:usando|com)\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i
     ];
     
     for (const pattern of borrowingPatterns) {
@@ -370,8 +370,8 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
 
   // Pattern for complete borrowing: "tomar emprestado 3 sol usando 2000 usdt"
   const completeBorrowingPatterns = [
-    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+usando\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i,
-    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+usando\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+(?:usando|com)\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i,
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+(?:usando|com)\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i
   ];
   
   for (const pattern of completeBorrowingPatterns) {
