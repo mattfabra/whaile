@@ -442,12 +442,27 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
           const fromTokenStr = match[2];
           const toTokenStr = match[3];
           
+          console.log('🔍 Parsing tokens:', { usdAmount, fromTokenStr, toTokenStr });
+          
           const fromTokenResult = resolveTokenFromText(fromTokenStr);
           const toTokenResult = resolveTokenFromText(toTokenStr);
+          
+          console.log('🔍 Token resolution results:', { 
+            fromTokenResult, 
+            toTokenResult 
+          });
           
           if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact' && usdAmount > 0) {
             const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
             const fromPrice = getPrice(fromTokenResult.symbol);
+            
+            console.log('🔍 Conversion results:', { 
+              usdAmount, 
+              fromToken: fromTokenResult.symbol, 
+              fromAmount, 
+              fromPrice,
+              toToken: toTokenResult.symbol
+            });
             
             if (fromAmount > 0 && fromPrice > 0) {
               console.log('🎯 Complete USD-based swap detected:', {
@@ -468,7 +483,19 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
                 missingSlots: [],
                 isComplete: true
               };
+            } else {
+              console.log('⚠️ USD-based swap conversion failed:', { 
+                fromAmount, 
+                fromPrice, 
+                fromToken: fromTokenResult.symbol 
+              });
             }
+          } else {
+            console.log('⚠️ Token resolution failed or invalid USD amount:', { 
+              fromTokenResult, 
+              toTokenResult, 
+              usdAmount 
+            });
           }
         }
       }
@@ -573,22 +600,44 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
             const tokenPrice = getPrice(tokenResult.symbol);
             
             if (tokenAmount > 0 && tokenPrice > 0) {
-              console.log('🎯 Complete USD-based staking detected:', {
-                usdAmount, token: tokenResult.symbol, tokenAmount, period
-              });
-              
-              return {
-                action: 'staking',
-                slots: {
+          console.log('🎯 Complete USD-based staking detected:', {
+            usdAmount, token: tokenResult.symbol, tokenAmount, period
+          });
+          
+          // For complete staking operations, dispatch event to open staking dialog
+          if (period !== null) {
+            console.log('🚀 Dispatching open-staking-dialog event with:', {
+              asset: tokenResult.symbol,
+              amount: tokenAmount,
+              lockPeriod: period,
+              apy: 8
+            });
+            
+            setTimeout(() => {
+              const stakingEvent = new CustomEvent('open-staking-dialog', {
+                detail: {
+                  asset: tokenResult.symbol,
                   amount: tokenAmount,
-                  token: tokenResult.symbol,
-                  tokenName: tokenResult.symbol,
-                  period: period || 30,
-                  originalUsdAmount: usdAmount
-                },
-                missingSlots: period ? [] : ['period'],
-                isComplete: period !== null
-              };
+                  lockPeriod: period,
+                  apy: 8
+                }
+              });
+              window.dispatchEvent(stakingEvent);
+            }, 100);
+          }
+          
+          return {
+            action: 'staking',
+            slots: {
+              amount: tokenAmount,
+              token: tokenResult.symbol,
+              tokenName: tokenResult.symbol,
+              period: period || 30,
+              originalUsdAmount: usdAmount
+            },
+            missingSlots: period ? [] : ['period'],
+            isComplete: period !== null
+          };
             }
           }
         }
@@ -1946,9 +1995,6 @@ export const useAlfredChat = () => {
               
                 // Simple error message without suggestions
                 let suggestionMessage = `⚠️ Você solicitou trocar ${requestedAmount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}.`;
-              
-              suggestionMessage += `• Corrigir o valor? (digite o novo valor como "swap X ${fromToken} para ${toToken}")`;
-              
               const assistantMessage: Message = {
                 id: (Date.now() + 1).toString(),
                 text: suggestionMessage,
@@ -2190,9 +2236,6 @@ export const useAlfredChat = () => {
                 
                   // Simple error message without suggestions
                   let suggestionMessage = `⚠️ Você solicitou trocar ${requestedAmount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}.`;
-                
-                suggestionMessage += `• Corrigir o valor? (digite o novo valor como "swap X ${fromToken} para ${toToken}")`;
-                
                 const assistantMessage: Message = {
                   id: (Date.now() + 1).toString(),
                   text: suggestionMessage,
