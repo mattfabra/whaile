@@ -226,6 +226,53 @@ const detectUsdOperations = (text: string): OperationContext | null => {
     }
   }
 
+  // USD-based borrowing detection - Pattern: "tomar emprestado 250 usd em sol usando usdt"
+  if (lowerText.includes('tomar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrowing')) {
+    const borrowingPatterns = [
+      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+usando\s+(\w+))?/i,
+      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+usando\s+(\w+))?/i
+    ];
+    
+    for (const pattern of borrowingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        console.log('🎯 USD Borrowing pattern matched:', match);
+        
+        const usdAmount = parseFloat(match[1].replace(',', '.'));
+        const borrowTokenStr = match[2];
+        const collateralTokenStr = match[3]; // Optional collateral token
+        
+        const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
+        
+        if (borrowTokenResult.type === 'exact' && usdAmount > 0) {
+          const tokenAmount = usdToToken(usdAmount, borrowTokenResult.symbol);
+          
+          if (tokenAmount > 0) {
+            const confirmationMessage = generateUsdConfirmationMessage(
+              usdAmount, 
+              tokenAmount, 
+              borrowTokenResult.symbol,
+              'o empréstimo'
+            );
+            
+            return {
+              action: 'borrowing',
+              slots: {
+                amount: tokenAmount,
+                asset: borrowTokenResult.symbol,
+                collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null,
+                originalUsdAmount: usdAmount,
+                confirmationMessage
+              },
+              missingSlots: collateralTokenStr ? [] : ['collateralAsset'],
+              isComplete: !!collateralTokenStr
+            };
+          }
+        }
+      }
+    }
+  }
+
   // USD-based swap detection - Pattern: "swap de 500 usd em btc para xrp"
   if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
     const completeUsdSwapPatterns = [
@@ -316,6 +363,44 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
       }
     }
   }
+
+  // Pattern for complete borrowing: "tomar emprestado 3 sol usando usdt"
+  const completeBorrowingPatterns = [
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+usando\s+(\w+))?/i,
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+usando\s+(\w+))?/i
+  ];
+  
+  for (const pattern of completeBorrowingPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      console.log('🎯 Complete borrowing pattern matched:', match);
+      
+      const amount = parseFloat(match[1].replace(',', '.'));
+      const borrowTokenStr = match[2];
+      const collateralTokenStr = match[3]; // Optional collateral token
+      
+      const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
+      
+      if (borrowTokenResult.type === 'exact' && amount > 0) {
+        console.log('✅ Complete borrowing operation validated:', {
+          amount,
+          asset: borrowTokenResult.symbol,
+          collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null
+        });
+        
+        return {
+          action: 'borrowing',
+          slots: {
+            amount: amount,
+            asset: borrowTokenResult.symbol,
+            collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null
+          },
+          missingSlots: collateralTokenStr ? [] : ['collateralAsset'],
+          isComplete: !!collateralTokenStr
+        };
+      }
+    }
+  }
   
   // Pattern for complete swaps: "swap de 1000 usdt para btc" 
   const completeSwapPatterns = [
@@ -359,9 +444,51 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
   return null;
 };
 
+// Helper function to detect numerical context for collateral amounts
+const detectNumericalContext = (text: string, currentContext: OperationContext | null): OperationContext | null => {
+  // Check if input is just a number (for collateral amount)
+  const numericalMatch = text.match(/^\s*(\d+(?:[.,]\d+)?)\s*$/);
+  if (numericalMatch && currentContext && currentContext.action === 'borrowing' && currentContext.missingSlots.includes('collateralAmount')) {
+    const amount = parseFloat(numericalMatch[1].replace(',', '.'));
+    
+    console.log('🔢 Numerical context detected for borrowing:', { amount, currentContext });
+    
+    return {
+      ...currentContext,
+      slots: {
+        ...currentContext.slots,
+        collateralAmount: amount
+      },
+      missingSlots: [],
+      isComplete: true
+    };
+  }
+  
+  return null;
+};
+
 // Simple pattern detection for basic operations - PRIORITY 3
 const detectSimpleOperations = (text: string): OperationContext | null => {
   const lowerText = text.toLowerCase();
+  
+  // Simple borrowing pattern: "tomar emprestado 3 sol" (missing collateral)
+  const borrowMatch = text.match(/\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i);
+  if (borrowMatch) {
+    const amount = parseFloat(borrowMatch[1].replace(',', '.'));
+    const assetResult = resolveTokenFromText(borrowMatch[2]);
+    
+    if (assetResult.type === 'exact' && amount > 0) {
+      return {
+        action: 'borrowing',
+        slots: {
+          amount: amount,
+          asset: assetResult.symbol
+        },
+        missingSlots: ['collateralAsset'],
+        isComplete: false
+      };
+    }
+  }
   
   // Simple swap pattern: "swap btc para eth"
   const swapMatch = text.match(/\b(?:swap|trocar|converter)\s+(\w+)\s+(?:para|to|em)\s+(\w+)/i);
@@ -438,6 +565,26 @@ export const useAlfredChat = () => {
     setIsLoading(true);
     
     try {
+      // PRIORITY 0: Check for numerical context (collateral amounts for pending borrowing)
+      const numericalContext = detectNumericalContext(userInput, currentContext);
+      if (numericalContext && numericalContext.isComplete && numericalContext.action === 'borrowing') {
+        console.log('✅ Numerical context completed borrowing operation:', numericalContext);
+        
+        // Set up borrowing intent with all required data
+        const borrowingIntent = {
+          asset: numericalContext.slots.asset,
+          amount: numericalContext.slots.amount,
+          collateralAsset: numericalContext.slots.collateralAsset,
+          collateralAmount: numericalContext.slots.collateralAmount
+        };
+        
+        setPendingBorrowingIntent(borrowingIntent);
+        setCurrentContext(null); // Clear context
+        addMessage(`Abrindo confirmação: tomar ${numericalContext.slots.amount} ${numericalContext.slots.asset.toUpperCase()} usando ${numericalContext.slots.collateralAmount} ${numericalContext.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+        setIsLoading(false);
+        return;
+      }
+      
       // PRIORITY 1: Check for USD operations (highest priority - real USD only)
       const usdOperation = detectUsdOperations(userInput);
       if (usdOperation && usdOperation.isComplete) {
@@ -446,6 +593,29 @@ export const useAlfredChat = () => {
         // Add confirmation message first
         if (usdOperation.slots.confirmationMessage) {
           addMessage(usdOperation.slots.confirmationMessage, false);
+        }
+        
+        // Handle borrowing operations differently - use BorrowingConfirmationDialog
+        if (usdOperation.action === 'borrowing') {
+          if (usdOperation.isComplete) {
+            const borrowingIntent = {
+              asset: usdOperation.slots.asset,
+              amount: usdOperation.slots.amount,
+              collateralAsset: usdOperation.slots.collateralAsset
+            };
+            
+            setPendingBorrowingIntent(borrowingIntent);
+            addMessage(`Abrindo confirmação: tomar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.asset.toUpperCase()} usando ${usdOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+          } else {
+            // Missing collateral asset, ask for it
+            setCurrentContext({
+              ...usdOperation,
+              missingSlots: ['collateralAsset']
+            });
+            addMessage(`Quanto ${usdOperation.slots.collateralAsset || 'USDT'} você gostaria de oferecer como colateral?`, false);
+          }
+          setIsLoading(false);
+          return;
         }
         
         // Create transaction confirmation for all operations (including staking and lending)
@@ -535,10 +705,33 @@ export const useAlfredChat = () => {
       
       // PRIORITY 2: Check for complete operations (e.g., "swap de 1000 usdt para btc", "emprestar 1000 usdt")
       const completeOperation = detectCompleteOperations(userInput);
-      if (completeOperation && completeOperation.isComplete) {
+      if (completeOperation) {
         console.log('✅ Complete operation detected:', completeOperation);
         
-        // Different messages for different operations
+        // Handle borrowing operations differently - use BorrowingConfirmationDialog
+        if (completeOperation.action === 'borrowing') {
+          if (completeOperation.isComplete) {
+            const borrowingIntent = {
+              asset: completeOperation.slots.asset,
+              amount: completeOperation.slots.amount,
+              collateralAsset: completeOperation.slots.collateralAsset
+            };
+            
+            setPendingBorrowingIntent(borrowingIntent);
+            addMessage(`Abrindo confirmação: tomar ${completeOperation.slots.amount} ${completeOperation.slots.asset.toUpperCase()} usando ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+          } else {
+            // Missing collateral asset, ask for it and save context
+            setCurrentContext({
+              ...completeOperation,
+              missingSlots: ['collateralAmount']
+            });
+            addMessage(`Quanto ${completeOperation.slots.collateralAsset || 'USDT'} você gostaria de oferecer como colateral?`, false);
+          }
+          setIsLoading(false);
+          return;
+        }
+        
+        // Different messages for different operations (non-borrowing)
         if (completeOperation.action === 'lending') {
           addMessage(`Abrindo confirmação: emprestar ${completeOperation.slots.amount} ${completeOperation.slots.token.toUpperCase()}`, false);
         } else {
@@ -610,11 +803,17 @@ export const useAlfredChat = () => {
         return;
       }
       
-      // PRIORITY 3: Check for simple operations (incomplete swaps)
+      // PRIORITY 3: Check for simple operations (incomplete operations)
       const simpleOperation = detectSimpleOperations(userInput);
       if (simpleOperation) {
         setCurrentContext(simpleOperation);
-        addMessage("Qual valor deseja trocar?", false);
+        
+        if (simpleOperation.action === 'borrowing') {
+          addMessage("Qual ativo deseja usar como colateral?", false);
+        } else {
+          addMessage("Qual valor deseja trocar?", false);
+        }
+        
         setIsLoading(false);
         return;
       }
