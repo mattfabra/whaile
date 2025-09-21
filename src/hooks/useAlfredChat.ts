@@ -644,20 +644,22 @@ export const useAlfredChat = () => {
         if (usdOperation.action === 'borrowing') {
           if (usdOperation.isComplete) {
             const borrowingIntent = {
-              asset: usdOperation.slots.asset,
-              amount: usdOperation.slots.amount,
-              collateralAsset: usdOperation.slots.collateralAsset
+              borrowAsset: usdOperation.slots.borrowAsset,
+              borrowAmount: usdOperation.slots.amount,
+              collateralAsset: usdOperation.slots.collateralAsset,
+              collateralAmount: usdOperation.slots.collateralAmount,
+              originalUsdAmount: usdOperation.slots.originalUsdAmount
             };
             
             setPendingBorrowingIntent(borrowingIntent);
-            addMessage(`Abrindo confirmação: tomar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.asset.toUpperCase()} usando ${usdOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+            addMessage(`Abrindo confirmação: tomar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()} usando ${usdOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
           } else {
             // Missing collateral asset, ask for it
             setCurrentContext({
               ...usdOperation,
               missingSlots: ['collateralAsset']
             });
-            addMessage(`Quanto ${usdOperation.slots.collateralAsset || 'USDT'} você gostaria de oferecer como colateral?`, false);
+            addMessage(`Qual ativo deseja usar como colateral para tomar emprestado ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()}?`, false);
           }
           setIsLoading(false);
           return;
