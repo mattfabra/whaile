@@ -249,13 +249,6 @@ const detectUsdOperations = (text: string): OperationContext | null => {
           const tokenAmount = usdToToken(usdAmount, borrowTokenResult.symbol);
           
           if (tokenAmount > 0) {
-            const confirmationMessage = generateUsdConfirmationMessage(
-              usdAmount, 
-              tokenAmount, 
-              borrowTokenResult.symbol,
-              'o empréstimo'
-            );
-            
             const collateralAmount = collateralAmountStr ? parseFloat(collateralAmountStr.replace(',', '.')) : undefined;
             
             return {
@@ -265,8 +258,7 @@ const detectUsdOperations = (text: string): OperationContext | null => {
                 borrowAsset: borrowTokenResult.symbol,
                 collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null,
                 collateralAmount: collateralAmount,
-                originalUsdAmount: usdAmount,
-                confirmationMessage
+                originalUsdAmount: usdAmount
               },
               missingSlots: collateralTokenStr ? [] : ['collateralAsset'],
               isComplete: !!collateralTokenStr
@@ -634,11 +626,6 @@ export const useAlfredChat = () => {
       const usdOperation = detectUsdOperations(userInput);
       if (usdOperation && usdOperation.isComplete) {
         console.log('✅ USD operation detected and complete:', usdOperation);
-        
-        // Add confirmation message first
-        if (usdOperation.slots.confirmationMessage) {
-          addMessage(usdOperation.slots.confirmationMessage, false);
-        }
         
         // Handle borrowing operations differently - use BorrowingConfirmationDialog
         if (usdOperation.action === 'borrowing') {
