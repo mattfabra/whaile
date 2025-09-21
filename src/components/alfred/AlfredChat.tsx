@@ -10,8 +10,6 @@ import { DynamicPlaceholder } from './DynamicPlaceholder';
 import { BorrowingConfirmationDialog } from './BorrowingConfirmationDialog';
 import { CryptoInsuranceDialog } from '@/components/insurance/dialogs/CryptoInsuranceDialog';
 import { P2PInsuranceDialog } from '@/components/insurance/dialogs/P2PInsuranceDialog';
-import { SwapDialog } from '@/components/trading/SwapDialog';
-import { StakeTokensDialog } from '@/components/staking/dialogs/StakeTokensDialog';
 
 import { useInsuranceIntentParser } from '@/hooks/useInsuranceIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
@@ -27,16 +25,12 @@ export const AlfredChat = () => {
     pendingBorrowingIntent,
     pendingBlockchainInsurance,
     pendingP2PInsurance,
-    pendingStaking,
-    pendingSwap,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
     setPendingBorrowingIntent,
     setPendingBlockchainInsurance,
     setPendingP2PInsurance,
-    setPendingStaking,
-    setPendingSwap,
   } = useAlfredChat();
   
   const { assets } = useWallet();
@@ -47,14 +41,10 @@ export const AlfredChat = () => {
   const [lastBorrowingIntent, setLastBorrowingIntent] = useState<any>(null);
   const [lastBlockchainInsurance, setLastBlockchainInsurance] = useState<any>(null);
   const [lastP2PInsurance, setLastP2PInsurance] = useState<any>(null);
-  const [lastSwapIntent, setLastSwapIntent] = useState<any>(null);
-  const [lastStakingIntent, setLastStakingIntent] = useState<any>(null);
   const [showTransactionDialog, setShowTransactionDialog] = useState(false);
   const [showBorrowingDialog, setShowBorrowingDialog] = useState(false);
   const [showBlockchainInsuranceDialog, setShowBlockchainInsuranceDialog] = useState(false);
   const [showP2PInsuranceDialog, setShowP2PInsuranceDialog] = useState(false);
-  const [showSwapDialog, setShowSwapDialog] = useState(false);
-  const [showStakingDialog, setShowStakingDialog] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
 
@@ -103,25 +93,6 @@ export const AlfredChat = () => {
     }
   }, [pendingP2PInsurance, showP2PInsuranceDialog, setPendingP2PInsurance]);
 
-  // Auto-open swap dialog when pendingSwap is set
-  useEffect(() => {
-    if (pendingSwap && !showSwapDialog) {
-      setLastSwapIntent(pendingSwap);
-      setShowSwapDialog(true);
-      // Clear the pending intent to prevent reopening
-      setPendingSwap(null);
-    }
-  }, [pendingSwap, showSwapDialog, setPendingSwap]);
-
-  // Auto-open staking dialog when pendingStaking is set
-  useEffect(() => {
-    if (pendingStaking && !showStakingDialog) {
-      setLastStakingIntent(pendingStaking);
-      setShowStakingDialog(true);
-      // Clear the pending intent to prevent reopening
-      setPendingStaking(null);
-    }
-  }, [pendingStaking, showStakingDialog, setPendingStaking]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -490,24 +461,6 @@ export const AlfredChat = () => {
         />
       )}
 
-      {/* Swap Dialog */}
-      {showSwapDialog && lastSwapIntent && (
-        <SwapDialog
-          open={showSwapDialog}
-          onOpenChange={setShowSwapDialog}
-          preselectedToken={lastSwapIntent.fromCrypto}
-        />
-      )}
-
-      {/* Staking Dialog */}
-      {showStakingDialog && lastStakingIntent && (
-        <StakeTokensDialog
-          open={showStakingDialog}
-          onOpenChange={setShowStakingDialog}
-          selectedAsset={lastStakingIntent.asset}
-          setSelectedAsset={() => {}} // Not used since we're pre-selecting the asset
-        />
-      )}
     </>
   );
 };

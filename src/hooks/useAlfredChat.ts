@@ -714,19 +714,56 @@ export const useAlfredChat = () => {
           return;
         }
         
-        // Handle USD swap operations - open SwapDialog
+        // Handle USD swap operations - use TransactionConfirmation
         if (usdOperation.action === 'swap') {
-          const swapIntent = {
-            fromCrypto: usdOperation.slots.fromToken,
-            toCrypto: usdOperation.slots.toToken,
-            amount: usdOperation.slots.amount,
-            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          const fromPrice = getPrice(usdOperation.slots.fromToken);
+          const toPrice = getPrice(usdOperation.slots.toToken);
+          const toAmount = (usdOperation.slots.amount * fromPrice) / toPrice;
+          
+          const transactionConfirmation: TransactionConfirmation = {
+            action: 'swap',
+            details: {
+              fromToken: usdOperation.slots.fromToken,
+              toToken: usdOperation.slots.toToken,
+              amount: usdOperation.slots.amount,
+              type: 'swap',
+              description: `Swap ${usdOperation.slots.originalUsdAmount} USD de ${usdOperation.slots.fromToken.toUpperCase()} para ${usdOperation.slots.toToken.toUpperCase()}`,
+              originalUsdAmount: usdOperation.slots.originalUsdAmount,
+            },
+            onConfirm: async () => {
+              try {
+                await executeTrade({
+                  type: 'SWAP',
+                  fromCrypto: usdOperation.slots.fromToken,
+                  toCrypto: usdOperation.slots.toToken,
+                  fromAmount: usdOperation.slots.amount,
+                  toAmount: toAmount,
+                  price: toPrice,
+                  fee: 0,
+                  availableBalance: usdOperation.slots.amount
+                });
+                toast({
+                  title: "Swap executado com sucesso!",
+                  description: `Swap realizado com sucesso.`
+                });
+              } catch (error) {
+                console.error('Error executing swap:', error);
+                toast({
+                  title: "Erro no swap",
+                  description: "Ocorreu um erro ao executar o swap.",
+                  variant: "destructive"
+                });
+              }
+              setPendingConfirmation(null);
+            },
+            onCancel: () => {
+              setPendingConfirmation(null);
+              addMessage("Swap cancelado.", false);
+            }
           };
           
-          console.log('🚀 [USD SWAP] Setting pending swap intent:', swapIntent);
-          setPendingSwap(swapIntent);
-          
-          addMessage(`Abrindo troca: ${usdOperation.slots.originalUsdAmount} USD de ${usdOperation.slots.fromToken.toUpperCase()} para ${usdOperation.slots.toToken.toUpperCase()}. Por favor, confirme ou cancele.`, false);
+          setPendingConfirmation(transactionConfirmation);
+          addMessage(`Abrindo confirmação: swap de ${usdOperation.slots.originalUsdAmount} USD de ${usdOperation.slots.fromToken.toUpperCase()} para ${usdOperation.slots.toToken.toUpperCase()}. Por favor, confirme ou cancele.`, false);
           setIsLoading(false);
           return;
         }
@@ -783,19 +820,50 @@ export const useAlfredChat = () => {
           return;
         }
         
-        // Handle USD staking operations - open StakeTokensDialog
+        // Handle USD staking operations - use TransactionConfirmation
         if (usdOperation.action === 'staking') {
-          const stakingIntent = {
-            asset: usdOperation.slots.token,
-            amount: usdOperation.slots.amount,
-            lockPeriod: usdOperation.slots.lockPeriod,
-            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          const transactionConfirmation: TransactionConfirmation = {
+            action: 'staking',
+            details: {
+              token: usdOperation.slots.token,
+              amount: usdOperation.slots.amount,
+              period: usdOperation.slots.lockPeriod,
+              type: 'staking',
+              description: `Staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias`,
+              originalUsdAmount: usdOperation.slots.originalUsdAmount,
+            },
+            onConfirm: async () => {
+              try {
+                // Use default APY for staking
+                const apy = 8.5; // Default APY
+                
+                await stakingContext.stake(
+                  usdOperation.slots.token.toUpperCase(),
+                  usdOperation.slots.amount,
+                  apy
+                );
+                toast({
+                  title: "Staking executado com sucesso!",
+                  description: `Staking realizado com sucesso.`
+                });
+              } catch (error) {
+                console.error('Error executing staking:', error);
+                toast({
+                  title: "Erro no staking",
+                  description: "Ocorreu um erro ao executar o staking.",
+                  variant: "destructive"
+                });
+              }
+              setPendingConfirmation(null);
+            },
+            onCancel: () => {
+              setPendingConfirmation(null);
+              addMessage("Staking cancelado.", false);
+            }
           };
           
-          console.log('🚀 [USD STAKING] Setting pending staking intent:', stakingIntent);
-          setPendingStaking(stakingIntent);
-          
-          addMessage(`Abrindo staking: ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias. Por favor, confirme ou cancele.`, false);
+          setPendingConfirmation(transactionConfirmation);
+          addMessage(`Abrindo confirmação: staking de ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias. Por favor, confirme ou cancele.`, false);
           setIsLoading(false);
           return;
         }
