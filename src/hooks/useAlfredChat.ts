@@ -133,6 +133,53 @@ const detectUsdOperations = (text: string): OperationContext | null => {
   
   console.log('💰 USD amount detected:', usdAmount);
   
+  // USD-based staking detection - Pattern: "staking de 1000 usd em xrp por 90 dias"
+  if (lowerText.includes('staking') || lowerText.includes('stak') || lowerText.includes('apostar') || lowerText.includes('bloquear')) {
+    const stakingPatterns = [
+      /\b(?:staking|stak|apostar|bloquear|render)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de|para)\s+(\w+)(?:\s+por\s+(\d+)\s+dias?)?/i,
+      /\b(?:staking|stak|apostar|bloquear|render)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de|para)\s+(\w+)(?:\s+por\s+(\d+)\s+dias?)?/i
+    ];
+    
+    for (const pattern of stakingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        console.log('🎯 USD Staking pattern matched:', match);
+        
+        const usdAmount = parseFloat(match[1].replace(',', '.'));
+        const tokenStr = match[2];
+        const lockPeriod = match[3] ? parseInt(match[3]) : 30; // Default 30 days
+        
+        const tokenResult = resolveTokenFromText(tokenStr);
+        
+        if (tokenResult.type === 'exact' && usdAmount > 0) {
+          const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
+          
+          if (tokenAmount > 0) {
+            const confirmationMessage = generateUsdConfirmationMessage(
+              usdAmount, 
+              tokenAmount, 
+              tokenResult.symbol,
+              'o staking'
+            );
+            
+            return {
+              action: 'staking',
+              slots: {
+                amount: tokenAmount,
+                token: tokenResult.symbol,
+                lockPeriod: lockPeriod,
+                originalUsdAmount: usdAmount,
+                confirmationMessage
+              },
+              missingSlots: [],
+              isComplete: true
+            };
+          }
+        }
+      }
+    }
+  }
+  
   // USD-based swap detection - Pattern: "swap de 500 usd em btc para xrp"
   if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
     const completeUsdSwapPatterns = [
@@ -265,6 +312,7 @@ export const useAlfredChat = () => {
   const [pendingBorrowingIntent, setPendingBorrowingIntent] = useState<any>(null);
   const [pendingBlockchainInsurance, setPendingBlockchainInsurance] = useState<any>(null);
   const [pendingP2PInsurance, setPendingP2PInsurance] = useState<any>(null);
+  const [pendingStaking, setPendingStaking] = useState<any>(null);
   const [currentContext, setCurrentContext] = useState<OperationContext | null>(null);
   const [tokenDisambiguation, setTokenDisambiguation] = useState<TokenDisambiguation | null>(null);
   const [disambiguationAttempts, setDisambiguationAttempts] = useState(0);
@@ -319,7 +367,22 @@ export const useAlfredChat = () => {
           addMessage(usdOperation.slots.confirmationMessage, false);
         }
         
-        // Create transaction confirmation
+        // Handle staking operations
+        if (usdOperation.action === 'staking') {
+          addMessage(`Abrindo confirmação: staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias.`, false);
+          
+          setPendingStaking({
+            token: usdOperation.slots.token,
+            amount: usdOperation.slots.amount,
+            lockPeriod: usdOperation.slots.lockPeriod,
+            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          });
+          
+          setIsLoading(false);
+          return;
+        }
+        
+        // Create transaction confirmation for other operations (swap, etc.)
         const transactionConfirmation: TransactionConfirmation = {
           action: usdOperation.action,
           details: {
@@ -463,12 +526,14 @@ export const useAlfredChat = () => {
     pendingBorrowingIntent,
     pendingBlockchainInsurance,
     pendingP2PInsurance,
+    pendingStaking,
     setPendingConfirmation,
     toggleMinimized,
     clearConfirmation,
     setPendingBorrowingIntent,
     setPendingBlockchainInsurance,
     setPendingP2PInsurance,
+    setPendingStaking,
     currentContext,
     setCurrentContext,
     tokenDisambiguation,

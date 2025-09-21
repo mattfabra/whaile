@@ -10,6 +10,7 @@ import { DynamicPlaceholder } from './DynamicPlaceholder';
 import { BorrowingConfirmationDialog } from './BorrowingConfirmationDialog';
 import { CryptoInsuranceDialog } from '@/components/insurance/dialogs/CryptoInsuranceDialog';
 import { P2PInsuranceDialog } from '@/components/insurance/dialogs/P2PInsuranceDialog';
+import { StakeTokensDialog } from '@/components/staking/dialogs/StakeTokensDialog';
 import { useLoanIntentParser } from './useLoanIntentParser';
 import { useInsuranceIntentParser } from '@/hooks/useInsuranceIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
@@ -25,12 +26,14 @@ export const AlfredChat = () => {
     pendingBorrowingIntent,
     pendingBlockchainInsurance,
     pendingP2PInsurance,
+    pendingStaking,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
     setPendingBorrowingIntent,
     setPendingBlockchainInsurance,
     setPendingP2PInsurance,
+    setPendingStaking,
   } = useAlfredChat();
   
   const { assets } = useWallet();
@@ -41,10 +44,13 @@ export const AlfredChat = () => {
   const [lastBorrowingIntent, setLastBorrowingIntent] = useState<any>(null);
   const [lastBlockchainInsurance, setLastBlockchainInsurance] = useState<any>(null);
   const [lastP2PInsurance, setLastP2PInsurance] = useState<any>(null);
+  const [lastStakingIntent, setLastStakingIntent] = useState<any>(null);
   const [showTransactionDialog, setShowTransactionDialog] = useState(false);
   const [showBorrowingDialog, setShowBorrowingDialog] = useState(false);
   const [showBlockchainInsuranceDialog, setShowBlockchainInsuranceDialog] = useState(false);
   const [showP2PInsuranceDialog, setShowP2PInsuranceDialog] = useState(false);
+  const [showStakingDialog, setShowStakingDialog] = useState(false);
+  const [selectedAsset, setSelectedAsset] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   // Parse loan intent from input - with user assets for validation
@@ -82,6 +88,17 @@ export const AlfredChat = () => {
       setPendingP2PInsurance(null);
     }
   }, [pendingP2PInsurance, showP2PInsuranceDialog, setPendingP2PInsurance]);
+
+  // Auto-open staking dialog when pendingStaking is set
+  useEffect(() => {
+    if (pendingStaking && !showStakingDialog) {
+      setLastStakingIntent(pendingStaking);
+      setSelectedAsset(pendingStaking.token);
+      setShowStakingDialog(true);
+      // Clear the pending intent to prevent reopening
+      setPendingStaking(null);
+    }
+  }, [pendingStaking, showStakingDialog, setPendingStaking]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -433,6 +450,16 @@ export const AlfredChat = () => {
           open={showP2PInsuranceDialog}
           onClose={() => setShowP2PInsuranceDialog(false)}
           initialData={lastP2PInsurance}
+        />
+      )}
+
+      {/* Staking Dialog */}
+      {showStakingDialog && (
+        <StakeTokensDialog
+          open={showStakingDialog}
+          onOpenChange={setShowStakingDialog}
+          selectedAsset={selectedAsset}
+          setSelectedAsset={setSelectedAsset}
         />
       )}
     </>
