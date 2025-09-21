@@ -17,7 +17,7 @@ import {
   generateUnknownTokenMessage,
   TokenResolutionResult
 } from '@/services/alfred/tokenNormalization';
-import { calculateRequiredCollateral } from '@/services/crypto/ltvService';
+import { calculateRequiredCollateral, FIXED_LTV_RATIO } from '@/services/crypto/ltvService';
 
 interface Message {
   id: string;
@@ -260,35 +260,67 @@ const detectUsdOperations = (text: string): OperationContext | null => {
         const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
         
         if (borrowTokenResult.type === 'exact' && usdAmount > 0) {
-          const tokenAmount = usdToToken(usdAmount, borrowTokenResult.symbol);
+          const borrowPrice = getPrice(borrowTokenResult.symbol);
+          if (borrowPrice === 0) {
+            console.log('❌ [USD BORROWING] No price found for borrow asset:', borrowTokenResult.symbol);
+            return null;
+          }
           
-          if (tokenAmount > 0) {
-            const collateralAmount = collateralAmountStr ? parseFloat(collateralAmountStr.replace(',', '.')) : undefined;
+          const borrowAmount = usdAmount / borrowPrice; // Convert USD to token amount
+          
+          if (borrowAmount > 0) {
+            console.log('💰 [USD BORROWING] Calculated borrow amount:', {
+              usdAmount,
+              borrowPrice,
+              borrowAmount,
+              borrowAsset: borrowTokenResult.symbol
+            });
+            
+            let collateralAsset = null;
+            let calculatedCollateralAmount = undefined;
             
             // Resolve collateral token if provided
-            let collateralAsset = null;
             if (collateralTokenStr) {
               const collateralTokenResult = resolveTokenFromText(collateralTokenStr);
               if (collateralTokenResult.type === 'exact') {
                 collateralAsset = collateralTokenResult.symbol;
+                
+                // Calculate required collateral using LTV if amount not specified
+                if (!collateralAmountStr) {
+                  const collateralPrice = getPrice(collateralAsset);
+                  if (collateralPrice > 0) {
+                    // Use FIXED_LTV_RATIO from ltvService (45%) - need 222% collateral
+                    const requiredCollateralUsd = usdAmount / 0.45; // LTV = 45%
+                    calculatedCollateralAmount = requiredCollateralUsd / collateralPrice;
+                    
+                    console.log('🔧 [USD BORROWING] Calculated collateral:', {
+                      requiredCollateralUsd,
+                      collateralPrice,
+                      calculatedCollateralAmount,
+                      collateralAsset
+                    });
+                  }
+                } else {
+                  calculatedCollateralAmount = parseFloat(collateralAmountStr.replace(',', '.'));
+                }
               }
             }
             
             const result = {
               action: 'borrowing',
               slots: {
-                amount: tokenAmount,
+                borrowAmount: borrowAmount, // Use borrowAmount consistently
                 borrowAsset: borrowTokenResult.symbol,
                 collateralAsset: collateralAsset,
-                collateralAmount: collateralAmount,
+                collateralAmount: calculatedCollateralAmount,
                 originalUsdAmount: usdAmount
               },
               missingSlots: collateralAsset ? [] : ['collateralAsset'],
               isComplete: !!collateralAsset
             };
             
-            console.log('✅ USD Borrowing operation created:', result);
-            console.log('🔍 Is complete?', result.isComplete);
+            console.log('✅ [USD BORROWING] Operation created:', result);
+            console.log('🔍 [USD BORROWING] Is complete?', result.isComplete);
             return result;
           }
         }
@@ -418,7 +450,7 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
         return {
           action: 'borrowing',
           slots: {
-            amount: amount,
+            borrowAmount: amount, // Use borrowAmount consistently
             borrowAsset: borrowTokenResult.symbol,
             collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null,
             collateralAmount: collateralAmount
@@ -797,23 +829,38 @@ export const useAlfredChat = () => {
           if (completeOperation.isComplete) {
             const borrowingIntent = {
               borrowAsset: completeOperation.slots.borrowAsset,
-              borrowAmount: completeOperation.slots.amount,
+              borrowAmount: completeOperation.slots.borrowAmount, // Use borrowAmount consistently
               collateralAsset: completeOperation.slots.collateralAsset,
               collateralAmount: completeOperation.slots.collateralAmount,
               originalUsdAmount: completeOperation.slots.originalUsdAmount
             };
             
+            console.log('🎯 [BORROWING INTENT] Setting pending borrowing intent:', borrowingIntent);
             setPendingBorrowingIntent(borrowingIntent);
             
-            // Generate appropriate message based on whether collateral amount was specified
-            if (completeOperation.slots.collateralAmount) {
-              addMessage(`Abrindo confirmação: tomar ${completeOperation.slots.amount} ${completeOperation.slots.borrowAsset.toUpperCase()} usando ${completeOperation.slots.collateralAmount} ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+            // Generate appropriate message based on whether it's USD operation and collateral amount
+            if (completeOperation.slots.originalUsdAmount) {
+              const usdAmount = completeOperation.slots.originalUsdAmount;
+              const borrowAmount = completeOperation.slots.borrowAmount;
+              const formattedBorrowAmount = borrowAmount.toFixed(6).replace(/\.?0+$/, '');
+              
+              if (completeOperation.slots.collateralAmount) {
+                const formattedCollateralAmount = completeOperation.slots.collateralAmount.toFixed(2);
+                addMessage(`Abrindo confirmação: tomar $${usdAmount} (${formattedBorrowAmount} ${completeOperation.slots.borrowAsset.toUpperCase()}) usando ${formattedCollateralAmount} ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+              } else {
+                addMessage(`Abrindo confirmação: tomar $${usdAmount} (${formattedBorrowAmount} ${completeOperation.slots.borrowAsset.toUpperCase()}) usando ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+              }
             } else {
-              addMessage(`Abrindo confirmação: tomar ${completeOperation.slots.amount} ${completeOperation.slots.borrowAsset.toUpperCase()} usando ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral. Informe o colateral no pop-up.`, false);
+              // Regular token-based operation
+              if (completeOperation.slots.collateralAmount) {
+                addMessage(`Abrindo confirmação: tomar ${completeOperation.slots.borrowAmount} ${completeOperation.slots.borrowAsset.toUpperCase()} usando ${completeOperation.slots.collateralAmount} ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+              } else {
+                addMessage(`Abrindo confirmação: tomar ${completeOperation.slots.borrowAmount} ${completeOperation.slots.borrowAsset.toUpperCase()} usando ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral. Informe o colateral no pop-up.`, false);
+              }
             }
           } else {
             // Incomplete borrowing, don't ask for collateral amount - let the pop-up handle it
-            addMessage(`Qual ativo deseja usar como colateral para tomar emprestado ${completeOperation.slots.amount} ${completeOperation.slots.borrowAsset}?`, false);
+            addMessage(`Qual ativo deseja usar como colateral para tomar emprestado ${completeOperation.slots.borrowAmount} ${completeOperation.slots.borrowAsset}?`, false);
           }
           setIsLoading(false);
           return;
