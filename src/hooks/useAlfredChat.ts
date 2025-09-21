@@ -226,11 +226,11 @@ const detectUsdOperations = (text: string): OperationContext | null => {
     }
   }
 
-  // USD-based borrowing detection - Pattern: "tomar emprestado 250 usd em sol usando usdt"
+  // USD-based borrowing detection - Pattern: "tomar emprestado 250 usd em sol usando 2000 usdt"
   if (lowerText.includes('tomar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrowing')) {
     const borrowingPatterns = [
-      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+usando\s+(\w+))?/i,
-      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+usando\s+(\w+))?/i
+      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+usando\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i,
+      /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+usando\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i
     ];
     
     for (const pattern of borrowingPatterns) {
@@ -240,7 +240,8 @@ const detectUsdOperations = (text: string): OperationContext | null => {
         
         const usdAmount = parseFloat(match[1].replace(',', '.'));
         const borrowTokenStr = match[2];
-        const collateralTokenStr = match[3]; // Optional collateral token
+        const collateralAmountStr = match[3]; // Optional collateral amount
+        const collateralTokenStr = match[4]; // Optional collateral token
         
         const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
         
@@ -255,12 +256,15 @@ const detectUsdOperations = (text: string): OperationContext | null => {
               'o empréstimo'
             );
             
+            const collateralAmount = collateralAmountStr ? parseFloat(collateralAmountStr.replace(',', '.')) : undefined;
+            
             return {
               action: 'borrowing',
               slots: {
                 amount: tokenAmount,
-                asset: borrowTokenResult.symbol,
+                borrowAsset: borrowTokenResult.symbol,
                 collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null,
+                collateralAmount: collateralAmount,
                 originalUsdAmount: usdAmount,
                 confirmationMessage
               },
@@ -364,10 +368,10 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
     }
   }
 
-  // Pattern for complete borrowing: "tomar emprestado 3 sol usando usdt"
+  // Pattern for complete borrowing: "tomar emprestado 3 sol usando 2000 usdt"
   const completeBorrowingPatterns = [
-    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+usando\s+(\w+))?/i,
-    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+usando\s+(\w+))?/i
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+usando\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i,
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+usando\s+(?:(\d+(?:[.,]\d+)?)\s+)?(\w+))?/i
   ];
   
   for (const pattern of completeBorrowingPatterns) {
@@ -377,23 +381,28 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
       
       const amount = parseFloat(match[1].replace(',', '.'));
       const borrowTokenStr = match[2];
-      const collateralTokenStr = match[3]; // Optional collateral token
+      const collateralAmountStr = match[3]; // Optional collateral amount
+      const collateralTokenStr = match[4]; // Optional collateral token
       
       const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
       
       if (borrowTokenResult.type === 'exact' && amount > 0) {
+        const collateralAmount = collateralAmountStr ? parseFloat(collateralAmountStr.replace(',', '.')) : undefined;
+        
         console.log('✅ Complete borrowing operation validated:', {
           amount,
-          asset: borrowTokenResult.symbol,
-          collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null
+          borrowAsset: borrowTokenResult.symbol,
+          collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null,
+          collateralAmount: collateralAmount
         });
         
         return {
           action: 'borrowing',
           slots: {
             amount: amount,
-            asset: borrowTokenResult.symbol,
-            collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null
+            borrowAsset: borrowTokenResult.symbol,
+            collateralAsset: collateralTokenStr ? resolveTokenFromText(collateralTokenStr).symbol : null,
+            collateralAmount: collateralAmount
           },
           missingSlots: collateralTokenStr ? [] : ['collateralAsset'],
           isComplete: !!collateralTokenStr
@@ -482,7 +491,7 @@ const detectSimpleOperations = (text: string): OperationContext | null => {
         action: 'borrowing',
         slots: {
           amount: amount,
-          asset: assetResult.symbol
+          borrowAsset: assetResult.symbol
         },
         missingSlots: ['collateralAsset'],
         isComplete: false
@@ -712,20 +721,24 @@ export const useAlfredChat = () => {
         if (completeOperation.action === 'borrowing') {
           if (completeOperation.isComplete) {
             const borrowingIntent = {
-              asset: completeOperation.slots.asset,
-              amount: completeOperation.slots.amount,
-              collateralAsset: completeOperation.slots.collateralAsset
+              borrowAsset: completeOperation.slots.borrowAsset,
+              borrowAmount: completeOperation.slots.amount,
+              collateralAsset: completeOperation.slots.collateralAsset,
+              collateralAmount: completeOperation.slots.collateralAmount,
+              originalUsdAmount: completeOperation.slots.originalUsdAmount
             };
             
             setPendingBorrowingIntent(borrowingIntent);
-            addMessage(`Abrindo confirmação: tomar ${completeOperation.slots.amount} ${completeOperation.slots.asset.toUpperCase()} usando ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+            
+            // Generate appropriate message based on whether collateral amount was specified
+            if (completeOperation.slots.collateralAmount) {
+              addMessage(`Abrindo confirmação: tomar ${completeOperation.slots.amount} ${completeOperation.slots.borrowAsset.toUpperCase()} usando ${completeOperation.slots.collateralAmount} ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
+            } else {
+              addMessage(`Abrindo confirmação: tomar ${completeOperation.slots.amount} ${completeOperation.slots.borrowAsset.toUpperCase()} usando ${completeOperation.slots.collateralAsset.toUpperCase()} como colateral. Informe o colateral no pop-up.`, false);
+            }
           } else {
-            // Missing collateral asset, ask for it and save context
-            setCurrentContext({
-              ...completeOperation,
-              missingSlots: ['collateralAmount']
-            });
-            addMessage(`Quanto ${completeOperation.slots.collateralAsset || 'USDT'} você gostaria de oferecer como colateral?`, false);
+            // Incomplete borrowing, don't ask for collateral amount - let the pop-up handle it
+            addMessage(`Qual ativo deseja usar como colateral para tomar emprestado ${completeOperation.slots.amount} ${completeOperation.slots.borrowAsset}?`, false);
           }
           setIsLoading(false);
           return;
