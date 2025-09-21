@@ -470,17 +470,46 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       const stakePattern = createPatternGroup(LANGUAGE_SYNONYMS.stake);
       
       const usdStakingPatterns = [
+        // Pattern for "staking de 500 usd em btc por 90 dias"
+        new RegExp(`\\b(${stakePattern})\\s+(?:de\\s+)?(\\d+(?:[.,]\\d+)?)\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\\s+(?:em|de)\\s+(\\w+)(?:\\s+(?:por|durante)\\s+(\\d+)\\s*(?:dias?|days?))?`, 'i'),
+        // Pattern for "$500 em btc staking por 90 dias" 
+        new RegExp(`(?:\\$|(\\d+(?:[.,]\\d+)?)\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:em|de)\\s+(\\w+)\\s+(?:${stakePattern})(?:\\s+(?:por|durante)\\s+(\\d+)\\s*(?:dias?|days?))?`, 'i'),
+        // Original pattern as fallback
         new RegExp(`\\b(${stakePattern})\\s+(?:${sourcePattern}\\s+)?(?:\\$|\\b\\d+(?:[.,]\\d+)?\\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?))\\s+(?:em|de)\\s+(\\w+)(?:\\s+(?:${timePattern}\\s+(\\d+)\\s*(?:dias?|days?)))?`, 'i')
       ];
       
       for (const pattern of usdStakingPatterns) {
         const match = text.match(pattern);
         if (match) {
-          const tokenResult = resolveTokenFromText(match[2]);
+          console.log('🎯 USD Staking pattern matched:', match);
+          
+          // Extract token from different capture groups depending on pattern
+          let tokenStr = '';
+          let period = null;
+          
+          // Check which pattern matched based on the structure of capture groups
+          if (match[1] && match[2] && match[3] && match[1].toLowerCase().includes('stak')) {
+            // First pattern: staking de 500 usd em btc por 90 dias
+            // Groups: (staking)(500)(btc)(90)
+            tokenStr = match[3]; // token is in group 3  
+            period = match[4] ? parseInt(match[4]) : null; // period in group 4
+          }
+          else if (match[1] && match[2] && !match[1].toLowerCase().includes('stak')) {
+            // Second pattern: 500 usd em btc staking por 90 dias  
+            // Groups: (500)(btc)(90)
+            tokenStr = match[2]; // token is in group 2
+            period = match[3] ? parseInt(match[3]) : null; // period in group 3
+          }
+          else if (match[2]) {
+            // Fallback to original pattern logic
+            tokenStr = match[2]; // token is in group 2
+            period = match[3] ? parseInt(match[3]) : null; // period in group 3
+          }
+          
+          const tokenResult = resolveTokenFromText(tokenStr);
           if (tokenResult.type === 'exact') {
             const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
             const tokenPrice = getPrice(tokenResult.symbol);
-            const period = match[3] ? parseInt(match[3]) : null;
             
             if (tokenAmount > 0 && tokenPrice > 0) {
               console.log('🎯 Complete USD-based staking detected:', {
