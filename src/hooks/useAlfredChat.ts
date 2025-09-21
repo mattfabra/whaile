@@ -38,6 +38,7 @@ interface TransactionConfirmation {
     apr?: number;
     type: string;
     description: string;
+    originalUsdAmount?: number;
   };
   onConfirm: () => Promise<void>;
   onCancel: () => void;
@@ -367,30 +368,25 @@ export const useAlfredChat = () => {
           addMessage(usdOperation.slots.confirmationMessage, false);
         }
         
-        // Handle staking operations
+        // Create transaction confirmation for all operations (including staking)
         if (usdOperation.action === 'staking') {
           addMessage(`Abrindo confirmação: staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias.`, false);
-          
-          setPendingStaking({
-            token: usdOperation.slots.token,
-            amount: usdOperation.slots.amount,
-            lockPeriod: usdOperation.slots.lockPeriod,
-            originalUsdAmount: usdOperation.slots.originalUsdAmount
-          });
-          
-          setIsLoading(false);
-          return;
         }
         
-        // Create transaction confirmation for other operations (swap, etc.)
+        // Create transaction confirmation for all operations
         const transactionConfirmation: TransactionConfirmation = {
           action: usdOperation.action,
           details: {
             amount: usdOperation.slots.amount,
+            token: usdOperation.slots.token,
+            period: usdOperation.slots.lockPeriod,
             fromToken: usdOperation.slots.fromToken,
             toToken: usdOperation.slots.toToken,
             type: usdOperation.action,
-            description: `${usdOperation.action} ${usdOperation.slots.amount} ${usdOperation.slots.fromToken} para ${usdOperation.slots.toToken}`
+            description: usdOperation.action === 'staking' 
+              ? `Staking ${usdOperation.slots.amount} ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias`
+              : `${usdOperation.action} ${usdOperation.slots.amount} ${usdOperation.slots.fromToken} para ${usdOperation.slots.toToken}`,
+            originalUsdAmount: usdOperation.slots.originalUsdAmount,
           },
           onConfirm: async () => {
             try {
@@ -409,6 +405,15 @@ export const useAlfredChat = () => {
                   fee: 0,
                   availableBalance: usdOperation.slots.amount
                 });
+              } else if (usdOperation.action === 'staking') {
+                // Use default APY for staking
+                const apy = 8.5; // Default APY
+                
+                await stakingContext.stake(
+                  usdOperation.slots.token.toUpperCase(),
+                  usdOperation.slots.amount,
+                  apy
+                );
               }
               toast({
                 title: "Operação executada com sucesso!",
