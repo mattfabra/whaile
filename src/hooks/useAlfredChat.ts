@@ -420,6 +420,60 @@ const detectIncompleteOperation = (text: string): OperationContext | null => {
       }
     }
     
+    // USD-based complete swap detection - HIGHEST PRIORITY
+    if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter') || lowerText.includes('cambiar') || lowerText.includes('exchange')) {
+      const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
+      const swapPattern = createPatternGroup(LANGUAGE_SYNONYMS.swap);
+      
+      const completeUsdSwapPatterns = [
+        // Pattern: "swap de 500 usd em btc para xrp"
+        /\b(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:para|to)\s+(\w+)/i,
+        // Pattern: "swap 500 usd em btc para xrp" (sem "de")
+        /\b(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)\s+(?:para|to)\s+(\w+)/i
+      ];
+      
+      for (const pattern of completeUsdSwapPatterns) {
+        const match = text.match(pattern);
+        if (match) {
+          console.log('🎯 USD Complete Swap pattern matched:', match);
+          
+          // Extract USD amount, fromToken, toToken from match groups
+          const usdAmount = parseFloat(match[1].replace(',', '.'));
+          const fromTokenStr = match[2];
+          const toTokenStr = match[3];
+          
+          const fromTokenResult = resolveTokenFromText(fromTokenStr);
+          const toTokenResult = resolveTokenFromText(toTokenStr);
+          
+          if (fromTokenResult.type === 'exact' && toTokenResult.type === 'exact' && usdAmount > 0) {
+            const fromAmount = usdToToken(usdAmount, fromTokenResult.symbol);
+            const fromPrice = getPrice(fromTokenResult.symbol);
+            
+            if (fromAmount > 0 && fromPrice > 0) {
+              console.log('🎯 Complete USD-based swap detected:', {
+                usdAmount, 
+                fromToken: fromTokenResult.symbol, 
+                fromAmount, 
+                toToken: toTokenResult.symbol
+              });
+              
+              return {
+                action: 'swap',
+                slots: {
+                  amount: fromAmount,
+                  fromToken: fromTokenResult.symbol,
+                  toToken: toTokenResult.symbol,
+                  usdAmount: usdAmount
+                },
+                missingSlots: [],
+                isComplete: true
+              };
+            }
+          }
+        }
+      }
+    }
+    
     // USD-based incomplete swap detection
     if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter') || lowerText.includes('cambiar') || lowerText.includes('exchange')) {
       const conversionPattern = createPatternGroup(LANGUAGE_SYNONYMS.conversion);
@@ -1890,14 +1944,8 @@ export const useAlfredChat = () => {
                 token: fromToken 
               });
               
-              // Generate helpful suggestions for insufficient balance
-              let suggestionMessage = `⚠️ Você solicitou trocar ${requestedAmount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}.\n\nVocê quis dizer:\n`;
-              suggestionMessage += `• Trocar TODOS os seus ${availableBalance.toFixed(6)} ${fromToken} por ${toToken}? (digite "sim")\n`;
-              
-              if (availableBalance > 0) {
-                const availableUsd = availableBalance * getPrice(fromToken);
-                suggestionMessage += `• Trocar $${availableUsd.toFixed(2)} em ${fromToken} (${availableBalance.toFixed(6)} ${fromToken}) por ${toToken}? (digite "valor disponível")\n`;
-              }
+                // Simple error message without suggestions
+                let suggestionMessage = `⚠️ Você solicitou trocar ${requestedAmount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}.`;
               
               suggestionMessage += `• Corrigir o valor? (digite o novo valor como "swap X ${fromToken} para ${toToken}")`;
               
@@ -2140,14 +2188,8 @@ export const useAlfredChat = () => {
                   token: fromToken 
                 });
                 
-                // Generate helpful suggestions for insufficient balance
-                let suggestionMessage = `⚠️ Você solicitou trocar ${requestedAmount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}.\n\nVocê quis dizer:\n`;
-                suggestionMessage += `• Trocar TODOS os seus ${availableBalance.toFixed(6)} ${fromToken} por ${toToken}? (digite "sim")\n`;
-                
-                if (availableBalance > 0) {
-                  const availableUsd = availableBalance * getPrice(fromToken);
-                  suggestionMessage += `• Trocar $${availableUsd.toFixed(2)} em ${fromToken} (${availableBalance.toFixed(6)} ${fromToken}) por ${toToken}? (digite "valor disponível")\n`;
-                }
+                  // Simple error message without suggestions
+                  let suggestionMessage = `⚠️ Você solicitou trocar ${requestedAmount.toFixed(6)} ${fromToken}, mas possui apenas ${availableBalance.toFixed(6)} ${fromToken}.`;
                 
                 suggestionMessage += `• Corrigir o valor? (digite o novo valor como "swap X ${fromToken} para ${toToken}")`;
                 
