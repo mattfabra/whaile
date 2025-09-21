@@ -404,7 +404,7 @@ export const AlfredChat = () => {
       {/* Borrowing Confirmation Dialog - show if either condition is met */}
       {showBorrowingDialog && lastBorrowingIntent && (
         <BorrowingConfirmationDialog
-          borrowAsset={lastBorrowingIntent.token}
+          borrowAsset={lastBorrowingIntent.borrowAsset}
           borrowAmount={lastBorrowingIntent.amount}
           collateralAsset={lastBorrowingIntent.collateralAsset}
           collateralAmount={lastBorrowingIntent.collateralAmount}
