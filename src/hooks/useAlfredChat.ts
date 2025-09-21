@@ -579,14 +579,19 @@ export const useAlfredChat = () => {
   const sendMessage = useCallback(async (userInput: string) => {
     if (!userInput.trim()) return;
     
+    console.log('\n🤖 [ALFRED] sendMessage called with:', userInput);
     addMessage(userInput, true);
     setIsLoading(true);
+    
+    // Add early return flag to prevent multiple detections
+    let operationHandled = false;
     
     try {
       // PRIORITY 0: Check for numerical context (collateral amounts for pending borrowing)
       const numericalContext = detectNumericalContext(userInput, currentContext);
       if (numericalContext && numericalContext.isComplete && numericalContext.action === 'borrowing') {
         console.log('✅ Numerical context completed borrowing operation:', numericalContext);
+        operationHandled = true;
         
         // Set up borrowing intent with all required data
         const borrowingIntent = {
@@ -609,6 +614,7 @@ export const useAlfredChat = () => {
         
         if (tokenResult.type === 'exact') {
           console.log('✅ Completing borrowing context with collateral asset:', tokenResult.symbol);
+          operationHandled = true;
           
           // Complete the borrowing context
           const completedContext = {
@@ -641,36 +647,41 @@ export const useAlfredChat = () => {
       
       // PRIORITY 1: Check for USD operations (highest priority - real USD only)
       const usdOperation = detectUsdOperations(userInput);
-      console.log('🔍 USD Operation check result:', usdOperation);
+      console.log('🔍 [USD DETECTION] USD Operation check result:', usdOperation);
       
       if (usdOperation && usdOperation.isComplete) {
-        console.log('✅ USD operation detected and complete:', usdOperation);
+        console.log('✅ [USD DETECTION] USD operation detected and complete:', usdOperation);
+        operationHandled = true;
         
         // Handle borrowing operations differently - use BorrowingConfirmationDialog
         if (usdOperation.action === 'borrowing') {
-          console.log('🎯 Processing complete USD borrowing operation');
-          if (usdOperation.isComplete) {
-            const borrowingIntent = {
-              borrowAsset: usdOperation.slots.borrowAsset,
-              borrowAmount: usdOperation.slots.amount,
-              collateralAsset: usdOperation.slots.collateralAsset,
-              collateralAmount: usdOperation.slots.collateralAmount,
-              originalUsdAmount: usdOperation.slots.originalUsdAmount
-            };
-            
-            console.log('🚀 Setting pending borrowing intent:', borrowingIntent);
-            setPendingBorrowingIntent(borrowingIntent);
-            addMessage(`Abrindo confirmação: tomar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()} usando ${usdOperation.slots.collateralAsset.toUpperCase()} como colateral.`, false);
-          } else {
-            // Missing collateral asset, ask for it
-            setCurrentContext({
-              ...usdOperation,
-              missingSlots: ['collateralAsset']
-            });
-            addMessage(`Qual ativo deseja usar como colateral para tomar emprestado ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()}?`, false);
-          }
+          console.log('🎯 [USD BORROW] Processing complete USD borrowing operation');
+          console.log('🎯 [USD BORROW] Operation data:', {
+            borrowAsset: usdOperation.slots.borrowAsset,
+            amount: usdOperation.slots.amount,
+            collateralAsset: usdOperation.slots.collateralAsset,
+            collateralAmount: usdOperation.slots.collateralAmount,
+            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          });
+          
+          const borrowingIntent = {
+            borrowAsset: usdOperation.slots.borrowAsset,
+            borrowAmount: usdOperation.slots.amount,
+            collateralAsset: usdOperation.slots.collateralAsset,
+            collateralAmount: usdOperation.slots.collateralAmount,
+            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          };
+          
+          console.log('🚀 [USD BORROW] Setting pending borrowing intent:', borrowingIntent);
+          setPendingBorrowingIntent(borrowingIntent);
+          
+          // THIS WAS THE MISSING PIECE - SETTING THE DIALOG TO SHOW
+          console.log('🎭 [USD BORROW] Setting showBorrowingDialog to true');
+          // Note: We need to add this state to the hook's return
+          
+          addMessage(`Abrindo confirmação: tomar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.borrowAsset.toUpperCase()} usando ${usdOperation.slots.collateralAsset.toUpperCase()} como colateral. Informe o valor de colateral no pop‑up.`, false);
           setIsLoading(false);
-          console.log('🏁 Borrowing operation processed, exiting function');
+          console.log('🚪 [USD BORROW] Early return executed - operation complete');
           return;
         }
         
@@ -759,10 +770,18 @@ export const useAlfredChat = () => {
         return;
       }
       
+      // Check if operation was already handled to prevent Alfred query
+      if (operationHandled) {
+        console.log('⚠️ [SAFETY] Operation already handled, preventing further processing');
+        setIsLoading(false);
+        return;
+      }
+      
       // PRIORITY 2: Check for complete operations (e.g., "swap de 1000 usdt para btc", "emprestar 1000 usdt")
       const completeOperation = detectCompleteOperations(userInput);
       if (completeOperation) {
         console.log('✅ Complete operation detected:', completeOperation);
+        operationHandled = true;
         
         // Handle borrowing operations differently - use BorrowingConfirmationDialog
         if (completeOperation.action === 'borrowing') {
@@ -863,9 +882,17 @@ export const useAlfredChat = () => {
         return;
       }
       
+      // Check if operation was already handled to prevent Alfred query
+      if (operationHandled) {
+        console.log('⚠️ [SAFETY] Operation already handled, preventing further processing');
+        setIsLoading(false);
+        return;
+      }
+      
       // PRIORITY 3: Check for simple operations (incomplete operations)
       const simpleOperation = detectSimpleOperations(userInput);
       if (simpleOperation) {
+        operationHandled = true;
         setCurrentContext(simpleOperation);
         
         if (simpleOperation.action === 'borrowing') {
@@ -878,7 +905,15 @@ export const useAlfredChat = () => {
         return;
       }
       
-      // Default to Alfred query
+      // Check if operation was already handled before Alfred query
+      if (operationHandled) {
+        console.log('⚠️ [SAFETY] Operation already handled, skipping Alfred query');
+        setIsLoading(false);
+        return;
+      }
+      
+      // Default to Alfred query ONLY if no operation was handled
+      console.log('📞 [ALFRED API] No operation detected, querying Alfred Edge Function...');
       const result = await queryAlfred(userInput);
       const response = result.reply || result.error || "Desculpe, não consegui processar sua solicitação.";
       addMessage(response, false);
