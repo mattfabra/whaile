@@ -59,11 +59,11 @@ interface TokenDisambiguation {
   contextSlot: string;
 }
 
-// Helper function to parse USD amounts from text (excludes stablecoins)
-const parseUsdAmount = (text: string): number | null => {
-  // First check if text contains stablecoins - exclude them from USD detection
+// Helper function to parse USD amounts from text (excludes stablecoins for non-borrowing contexts)
+const parseUsdAmount = (text: string, allowWithStablecoins = false): number | null => {
+  // Check if text contains stablecoins - exclude them from USD detection unless explicitly allowed
   const stablecoinPatterns = /\b(?:usdt|usdc|dai|busd)\b/i;
-  if (stablecoinPatterns.test(text)) {
+  if (!allowWithStablecoins && stablecoinPatterns.test(text)) {
     return null;
   }
   
@@ -125,7 +125,81 @@ const detectUsdOperations = (text: string): OperationContext | null => {
   console.log('💰 Detecting USD operations in text:', text);
   const lowerText = text.toLowerCase();
   
-  // Check for USD amount first
+  // Check for borrowing operations first (allow USD with stablecoins)
+  if (lowerText.includes('tomar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrowing')) {
+    const usdAmount = parseUsdAmount(text, true); // Allow USD with stablecoins for borrowing
+    if (usdAmount) {
+      console.log('💰 USD borrowing detected:', usdAmount);
+      // Use the second detectUsdOperations function logic for borrowing
+      const usdBorrowingPattern = /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))?/i;
+      
+      const match = text.match(usdBorrowingPattern);
+      console.log('🎯 [USD DETECTION] Regex match result:', match);
+      if (match) {
+        console.log('✅ [USD DETECTION] Pattern matched successfully!');
+        const borrowTokenStr = match[2];
+        const collateralTokenStr = match[3];
+        
+        console.log('📊 [USD DETECTION] Parsed values:', { usdAmount, borrowTokenStr, collateralTokenStr });
+        
+        const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
+        
+        if (borrowTokenResult.type === 'exact' && usdAmount > 0) {
+          console.log('🎯 [USD DETECTION] Token resolution successful:', borrowTokenResult);
+          const borrowPrice = getPrice(borrowTokenResult.symbol);
+          if (borrowPrice === 0) {
+            console.log('❌ [USD DETECTION] No price found for:', borrowTokenResult.symbol);
+            return null;
+          }
+          
+          const borrowAmount = usdAmount / borrowPrice;
+          
+          let collateralAsset = null;
+          let collateralAmount = undefined;
+          
+          if (collateralTokenStr) {
+            console.log('🔧 [USD DETECTION] Processing collateral token:', collateralTokenStr);
+            const collateralTokenResult = resolveTokenFromText(collateralTokenStr);
+            if (collateralTokenResult.type === 'exact') {
+              collateralAsset = collateralTokenResult.symbol;
+              const collateralPrice = getPrice(collateralAsset);
+              if (collateralPrice > 0) {
+                const requiredCollateralUsd = usdAmount / FIXED_LTV_RATIO;
+                collateralAmount = requiredCollateralUsd / collateralPrice;
+                console.log('💰 [USD DETECTION] Calculated collateral:', { 
+                  requiredCollateralUsd, 
+                  collateralPrice, 
+                  collateralAmount 
+                });
+              }
+            }
+          }
+          
+          const result = {
+            action: 'borrowing',
+            slots: {
+              borrowAmount,
+              borrowAsset: borrowTokenResult.symbol,
+              collateralAsset,
+              collateralAmount,
+              originalUsdAmount: usdAmount
+            },
+            missingSlots: [],
+            isComplete: !!collateralAsset
+          };
+          
+          console.log('🎯 [USD DETECTION] Final borrowing result:', result);
+          return result;
+        } else {
+          console.log('❌ [USD DETECTION] Token resolution failed or invalid amount');
+        }
+      } else {
+        console.log('❌ [USD DETECTION] No regex match found');
+      }
+    }
+  }
+  
+  // Check for USD amount for other operations (exclude stablecoins)
   const usdAmount = parseUsdAmount(text);
   if (!usdAmount) {
     return null;
@@ -221,55 +295,6 @@ const detectUsdOperations = (text: string): OperationContext | null => {
             };
           }
         }
-      }
-    }
-  }
-
-  // Simplified USD borrowing detection
-  if (lowerText.includes('tomar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrowing')) {
-    const usdBorrowingPattern = /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))?/i;
-    
-    const match = text.match(usdBorrowingPattern);
-    if (match) {
-      const usdAmount = parseFloat(match[1].replace(',', '.'));
-      const borrowTokenStr = match[2];
-      const collateralTokenStr = match[3];
-      
-      const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
-      
-      if (borrowTokenResult.type === 'exact' && usdAmount > 0) {
-        const borrowPrice = getPrice(borrowTokenResult.symbol);
-        if (borrowPrice === 0) return null;
-        
-        const borrowAmount = usdAmount / borrowPrice;
-        
-        let collateralAsset = null;
-        let collateralAmount = undefined;
-        
-        if (collateralTokenStr) {
-          const collateralTokenResult = resolveTokenFromText(collateralTokenStr);
-          if (collateralTokenResult.type === 'exact') {
-            collateralAsset = collateralTokenResult.symbol;
-            const collateralPrice = getPrice(collateralAsset);
-            if (collateralPrice > 0) {
-              const requiredCollateralUsd = usdAmount / FIXED_LTV_RATIO;
-              collateralAmount = requiredCollateralUsd / collateralPrice;
-            }
-          }
-        }
-        
-        return {
-          action: 'borrowing',
-          slots: {
-            borrowAmount,
-            borrowAsset: borrowTokenResult.symbol,
-            collateralAsset,
-            collateralAmount,
-            originalUsdAmount: usdAmount
-          },
-          missingSlots: collateralAsset ? [] : ['collateralAsset'],
-          isComplete: !!collateralAsset
-        };
       }
     }
   }
@@ -848,18 +873,12 @@ export const useAlfredChat = () => {
         return;
       }
       
-      // PRIORITY 3: Check for simple operations (incomplete operations)
+      // PRIORITY 3: Check for simple operations (incomplete operations) - Skip borrowing with USD
       const simpleOperation = detectSimpleOperations(userInput);
-      if (simpleOperation) {
+      if (simpleOperation && simpleOperation.action !== 'borrowing') {
         operationHandled = true;
         setCurrentContext(simpleOperation);
-        
-        if (simpleOperation.action === 'borrowing') {
-          addMessage("Qual ativo deseja usar como colateral?", false);
-        } else {
-          addMessage("Qual valor deseja trocar?", false);
-        }
-        
+        addMessage("Qual valor deseja trocar?", false);
         setIsLoading(false);
         return;
       }
