@@ -390,8 +390,67 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
     }
   }
 
+  // Pattern for complete non-USD borrowing: "tomar emprestado 1 eth usando usdt"
+  const completeBorrowingPatterns = [
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))/i,
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))/i
+  ];
   
-  // Pattern for complete swaps: "swap de 1000 usdt para btc" 
+  for (const pattern of completeBorrowingPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      console.log('🎯 Complete borrowing pattern matched:', match);
+      
+      const amount = parseFloat(match[1].replace(',', '.'));
+      const borrowTokenStr = match[2];
+      const collateralTokenStr = match[3];
+      
+      const borrowTokenResult = resolveTokenFromText(borrowTokenStr);
+      const collateralTokenResult = resolveTokenFromText(collateralTokenStr);
+      
+      if (borrowTokenResult.type === 'exact' && collateralTokenResult.type === 'exact' && amount > 0) {
+        console.log('✅ Complete borrowing operation validated:', {
+          amount,
+          borrowToken: borrowTokenResult.symbol,
+          collateralToken: collateralTokenResult.symbol
+        });
+        
+        // Calculate required collateral amount
+        const prices = [...priceStore.prices];
+        const stablecoins = ['USDT', 'USDC', 'DAI', 'BUSD'];
+        stablecoins.forEach(coin => {
+          if (!prices.find(p => p.symbol === coin)) {
+            prices.push({ symbol: coin, price: 1.0, name: coin, change24h: 0, volume24h: 0, marketCap: 0, lastUpdated: new Date().toISOString() });
+          }
+        });
+        
+        const borrowPrice = prices.find(p => p.symbol === borrowTokenResult.symbol)?.price || 0;
+        const collateralPrice = prices.find(p => p.symbol === collateralTokenResult.symbol)?.price || (stablecoins.includes(collateralTokenResult.symbol) ? 1.0 : 0);
+        
+        let calculatedCollateralAmount = undefined;
+        if (borrowPrice > 0 && collateralPrice > 0) {
+          const borrowValueUsd = amount * borrowPrice;
+          const requiredCollateralUsd = borrowValueUsd / FIXED_LTV_RATIO;
+          calculatedCollateralAmount = requiredCollateralUsd / collateralPrice;
+        }
+        
+        return {
+          action: 'borrowing',
+          slots: {
+            borrowAmount: amount,
+            borrowAsset: borrowTokenResult.symbol,
+            collateralAsset: collateralTokenResult.symbol,
+            collateralAmount: calculatedCollateralAmount
+          },
+          missingSlots: [],
+          isComplete: true
+        };
+      }
+    }
+  }
+
+  
+  // Pattern for complete swaps: "swap de 1000 usdt para btc"
   const completeSwapPatterns = [
     /\b(?:swap|trocar|converter)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)\s+(?:para|to)\s+(\w+)/i,
     /\b(?:swap|trocar|converter)\s+(\d+(?:[.,]\d+)?)\s+(\w+)\s+(?:para|to)\s+(\w+)/i
