@@ -629,7 +629,7 @@ export const useAlfredChat = () => {
           console.log('🎯 [USD BORROW] Processing complete USD borrowing operation');
           console.log('🎯 [USD BORROW] Operation data:', {
             borrowAsset: usdOperation.slots.borrowAsset,
-            amount: usdOperation.slots.amount,
+            borrowAmount: usdOperation.slots.borrowAmount, // Use borrowAmount instead of amount
             collateralAsset: usdOperation.slots.collateralAsset,
             collateralAmount: usdOperation.slots.collateralAmount,
             originalUsdAmount: usdOperation.slots.originalUsdAmount
@@ -637,7 +637,7 @@ export const useAlfredChat = () => {
           
           const borrowingIntent = {
             borrowAsset: usdOperation.slots.borrowAsset,
-            borrowAmount: usdOperation.slots.amount,
+            borrowAmount: usdOperation.slots.borrowAmount, // Use borrowAmount instead of amount
             collateralAsset: usdOperation.slots.collateralAsset,
             collateralAmount: usdOperation.slots.collateralAmount,
             originalUsdAmount: usdOperation.slots.originalUsdAmount
