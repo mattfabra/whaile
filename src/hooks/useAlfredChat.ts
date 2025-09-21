@@ -181,6 +181,51 @@ const detectUsdOperations = (text: string): OperationContext | null => {
     }
   }
   
+  // USD-based lending detection - Pattern: "emprestar 250 usd em xrp"
+  if (lowerText.includes('emprestar') || lowerText.includes('lend') || lowerText.includes('render') || lowerText.includes('empréstimo')) {
+    const lendingPatterns = [
+      /\b(?:emprestar|lend|render|empréstimo)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de|para)\s+(\w+)/i,
+      /\b(?:emprestar|lend|render|empréstimo)\s+(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de|para)\s+(\w+)/i
+    ];
+    
+    for (const pattern of lendingPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        console.log('🎯 USD Lending pattern matched:', match);
+        
+        const usdAmount = parseFloat(match[1].replace(',', '.'));
+        const tokenStr = match[2];
+        
+        const tokenResult = resolveTokenFromText(tokenStr);
+        
+        if (tokenResult.type === 'exact' && usdAmount > 0) {
+          const tokenAmount = usdToToken(usdAmount, tokenResult.symbol);
+          
+          if (tokenAmount > 0) {
+            const confirmationMessage = generateUsdConfirmationMessage(
+              usdAmount, 
+              tokenAmount, 
+              tokenResult.symbol,
+              'o empréstimo'
+            );
+            
+            return {
+              action: 'lending',
+              slots: {
+                amount: tokenAmount,
+                token: tokenResult.symbol,
+                originalUsdAmount: usdAmount,
+                confirmationMessage
+              },
+              missingSlots: [],
+              isComplete: true
+            };
+          }
+        }
+      }
+    }
+  }
+
   // USD-based swap detection - Pattern: "swap de 500 usd em btc para xrp"
   if (lowerText.includes('swap') || lowerText.includes('trocar') || lowerText.includes('converter')) {
     const completeUsdSwapPatterns = [
@@ -236,6 +281,41 @@ const detectUsdOperations = (text: string): OperationContext | null => {
 // Detection for complete operations with token amounts - PRIORITY 2
 const detectCompleteOperations = (text: string): OperationContext | null => {
   console.log('🔄 Detecting complete operations in text:', text);
+  
+  // Pattern for complete lending: "emprestar 1000 usdt" or "emprestar 500 xrp"
+  const completeLendingPatterns = [
+    /\b(?:emprestar|lend|render|empréstimo)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)/i,
+    /\b(?:emprestar|lend|render|empréstimo)\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i
+  ];
+  
+  for (const pattern of completeLendingPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      console.log('🎯 Complete lending pattern matched:', match);
+      
+      const amount = parseFloat(match[1].replace(',', '.'));
+      const tokenStr = match[2];
+      
+      const tokenResult = resolveTokenFromText(tokenStr);
+      
+      if (tokenResult.type === 'exact' && amount > 0) {
+        console.log('✅ Complete lending operation validated:', {
+          amount,
+          token: tokenResult.symbol
+        });
+        
+        return {
+          action: 'lending',
+          slots: {
+            amount: amount,
+            token: tokenResult.symbol
+          },
+          missingSlots: [],
+          isComplete: true
+        };
+      }
+    }
+  }
   
   // Pattern for complete swaps: "swap de 1000 usdt para btc" 
   const completeSwapPatterns = [
@@ -368,9 +448,11 @@ export const useAlfredChat = () => {
           addMessage(usdOperation.slots.confirmationMessage, false);
         }
         
-        // Create transaction confirmation for all operations (including staking)
+        // Create transaction confirmation for all operations (including staking and lending)
         if (usdOperation.action === 'staking') {
           addMessage(`Abrindo confirmação: staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias.`, false);
+        } else if (usdOperation.action === 'lending') {
+          addMessage(`Abrindo confirmação: emprestar ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()}.`, false);
         }
         
         // Create transaction confirmation for all operations
@@ -385,6 +467,8 @@ export const useAlfredChat = () => {
             type: usdOperation.action,
             description: usdOperation.action === 'staking' 
               ? `Staking ${usdOperation.slots.amount} ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias`
+              : usdOperation.action === 'lending'
+              ? `Empréstimo ${usdOperation.slots.amount} ${usdOperation.slots.token.toUpperCase()}`
               : `${usdOperation.action} ${usdOperation.slots.amount} ${usdOperation.slots.fromToken} para ${usdOperation.slots.toToken}`,
             originalUsdAmount: usdOperation.slots.originalUsdAmount,
           },
@@ -410,6 +494,15 @@ export const useAlfredChat = () => {
                 const apy = 8.5; // Default APY
                 
                 await stakingContext.stake(
+                  usdOperation.slots.token.toUpperCase(),
+                  usdOperation.slots.amount,
+                  apy
+                );
+              } else if (usdOperation.action === 'lending') {
+                // Use default APY for lending
+                const apy = 5.5; // Default APY for lending
+                
+                await createLendingPosition(
                   usdOperation.slots.token.toUpperCase(),
                   usdOperation.slots.amount,
                   apy
@@ -440,12 +533,17 @@ export const useAlfredChat = () => {
         return;
       }
       
-      // PRIORITY 2: Check for complete operations (e.g., "swap de 1000 usdt para btc")
+      // PRIORITY 2: Check for complete operations (e.g., "swap de 1000 usdt para btc", "emprestar 1000 usdt")
       const completeOperation = detectCompleteOperations(userInput);
       if (completeOperation && completeOperation.isComplete) {
         console.log('✅ Complete operation detected:', completeOperation);
         
-        addMessage(`Abrindo confirmação: trocar ${completeOperation.slots.amount} ${completeOperation.slots.fromToken.toUpperCase()} por ${completeOperation.slots.toToken.toUpperCase()}`, false);
+        // Different messages for different operations
+        if (completeOperation.action === 'lending') {
+          addMessage(`Abrindo confirmação: emprestar ${completeOperation.slots.amount} ${completeOperation.slots.token.toUpperCase()}`, false);
+        } else {
+          addMessage(`Abrindo confirmação: trocar ${completeOperation.slots.amount} ${completeOperation.slots.fromToken.toUpperCase()} por ${completeOperation.slots.toToken.toUpperCase()}`, false);
+        }
         
         // Create transaction confirmation for complete operations
         const transactionConfirmation: TransactionConfirmation = {
@@ -454,8 +552,11 @@ export const useAlfredChat = () => {
             amount: completeOperation.slots.amount,
             fromToken: completeOperation.slots.fromToken,
             toToken: completeOperation.slots.toToken,
+            token: completeOperation.slots.token,
             type: completeOperation.action,
-            description: `${completeOperation.action} ${completeOperation.slots.amount} ${completeOperation.slots.fromToken} para ${completeOperation.slots.toToken}`
+            description: completeOperation.action === 'lending'
+              ? `Empréstimo ${completeOperation.slots.amount} ${completeOperation.slots.token.toUpperCase()}`
+              : `${completeOperation.action} ${completeOperation.slots.amount} ${completeOperation.slots.fromToken} para ${completeOperation.slots.toToken}`
           },
           onConfirm: async () => {
             try {
@@ -474,6 +575,15 @@ export const useAlfredChat = () => {
                   fee: 0,
                   availableBalance: completeOperation.slots.amount
                 });
+              } else if (completeOperation.action === 'lending') {
+                // Use default APY for lending
+                const apy = 5.5; // Default APY for lending
+                
+                await createLendingPosition(
+                  completeOperation.slots.token.toUpperCase(),
+                  completeOperation.slots.amount,
+                  apy
+                );
               }
               toast({
                 title: "Operação executada com sucesso!",
