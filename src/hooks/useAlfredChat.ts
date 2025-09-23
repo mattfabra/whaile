@@ -165,7 +165,7 @@ const detectUsdOperations = (text: string): OperationContext | null => {
               const collateralPrice = getPrice(collateralAsset);
               if (collateralPrice > 0) {
                 const requiredCollateralUsd = usdAmount / FIXED_LTV_RATIO;
-                collateralAmount = requiredCollateralUsd / collateralPrice;
+                collateralAmount = undefined;
                 console.log('💰 [USD DETECTION] Calculated collateral:', { 
                   requiredCollateralUsd, 
                   collateralPrice, 
@@ -431,7 +431,7 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
         if (borrowPrice > 0 && collateralPrice > 0) {
           const borrowValueUsd = amount * borrowPrice;
           const requiredCollateralUsd = borrowValueUsd / FIXED_LTV_RATIO;
-          calculatedCollateralAmount = requiredCollateralUsd / collateralPrice;
+          calculatedCollateralAmount = undefined;
         }
         
         return {
