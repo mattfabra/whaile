@@ -1,21 +1,31 @@
-
 import { useState, useMemo } from "react";
 import { RiskType } from "@/services/insurance/types";
 import { useInsurance } from "@/hooks/useInsurance";
 import { useWallet } from "@/contexts/WalletContext";
 import { useInsuranceConfirmation } from "./insurance/useInsuranceConfirmation";
+import { useP2PInsurance } from "@/hooks/useP2PInsurance";
 import { toast } from "@/hooks/use-toast";
 import { Asset } from "@/types/wallet";
 
-export const useBlockchainInsurance = () => {
-  const { createBlockchainPolicy, isDemoMode } = useInsurance();
+export const useDeFiInsurance = () => {
+  const { createBlockchainPolicy, isDemoMode, createP2PContribution } = useInsurance();
   const { balance, assets, sellAsset } = useWallet();
-  const confirmation = useInsuranceConfirmation();
+  const blockchainConfirmation = useInsuranceConfirmation();
+  const p2pConfirmation = useInsuranceConfirmation();
   
+  // Blockchain Insurance State
   const [coverageAmount, setCoverageAmount] = useState<string>("");
   const [riskType, setRiskType] = useState<RiskType>("smartContract");
   const [duration, setDuration] = useState<number>(30);
   const [paymentAsset, setPaymentAsset] = useState<string>("USDT");
+  
+  // P2P Insurance State
+  const [selectedPool, setSelectedPool] = useState<string>("");
+  const [contributionAmount, setContributionAmount] = useState<string>("");
+  const [contributionToken, setContributionToken] = useState<string>("USDT");
+  const [lockPeriod, setLockPeriod] = useState<number>(90);
+  
+  const p2pInsurance = useP2PInsurance();
   
   // Available assets for payment (filter out assets with very small amounts)
   const availableAssets = useMemo(() => {
@@ -104,7 +114,7 @@ export const useBlockchainInsurance = () => {
       premiumDetails.total > 0 &&
       selectedPaymentAsset &&
       premiumDetails.total <= selectedPaymentAsset.amount &&
-      !confirmation.isLoading
+      !blockchainConfirmation.isLoading
     );
   };
   
@@ -120,7 +130,7 @@ export const useBlockchainInsurance = () => {
     }
   };
   
-  const handlePurchase = async () => {
+  const handleBlockchainPurchase = async () => {
     const amount = parseFloat(coverageAmount);
     console.log("Purchase button clicked with amount:", amount);
     
@@ -136,7 +146,7 @@ export const useBlockchainInsurance = () => {
 
     const riskTypeLabels = {
       smartContract: "Smart Contract",
-      oracleFailure: "Oracle Failure",
+      oracleFailure: "Oracle Failure", 
       privateKeyLoss: "Private Key Loss",
       flightDelay: "Flight Delay"
     };
@@ -144,7 +154,7 @@ export const useBlockchainInsurance = () => {
     console.log("Showing confirmation dialog for blockchain insurance");
 
     // Show confirmation dialog
-    confirmation.showConfirmation(
+    blockchainConfirmation.showConfirmation(
       {
         type: 'blockchain',
         amount: premiumDetails.total,
@@ -174,8 +184,51 @@ export const useBlockchainInsurance = () => {
       }
     );
   };
+  
+  const handleJoinPool = async () => {
+    const amount = parseFloat(contributionAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast({
+        title: "Valor inválido",
+        description: "Por favor, insira um valor de contribuição válido.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!selectedPool) {
+      toast({
+        title: "Pool não selecionado",
+        description: "Por favor, selecione um pool para contribuir.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Show P2P confirmation dialog
+    p2pConfirmation.showConfirmation(
+      {
+        type: 'p2p',
+        amount: amount,
+        token: contributionToken
+      },
+      async () => {
+        console.log("Executing P2P contribution");
+        
+        const contribution = await createP2PContribution(selectedPool, amount, contributionToken);
+        if (contribution) {
+          setContributionAmount("");
+          toast({
+            title: isDemoMode ? "Contribuição P2P realizada (Demo)" : "Contribuição P2P realizada",
+            description: `Você contribuiu $${formatNumber(amount)} para o pool selecionado.`,
+          });
+        }
+      }
+    );
+  };
 
   return {
+    // Blockchain Insurance
     coverageAmount,
     setCoverageAmount,
     riskType,
@@ -186,14 +239,31 @@ export const useBlockchainInsurance = () => {
     setPaymentAsset,
     availableAssets,
     selectedPaymentAsset,
-    isLoading: confirmation.isLoading,
+    isLoading: blockchainConfirmation.isLoading,
     premiumDetails,
-    handlePurchase,
+    handleBlockchainPurchase,
     isDemoMode,
     currentBalance: balance,
     formatNumber,
     canPurchase: canPurchase(),
-    confirmation,
-    getAssetUSDPrice
+    blockchainConfirmation,
+    getAssetUSDPrice,
+    
+    // P2P Insurance
+    pools: p2pInsurance.pools,
+    selectedPool,
+    setSelectedPool,
+    contributionAmount,
+    setContributionAmount,
+    contributionToken,
+    setContributionToken,
+    lockPeriod,
+    setLockPeriod,
+    yieldDetails: p2pInsurance.yieldDetails,
+    userPoolShare: p2pInsurance.userPoolShare,
+    handleJoinPool,
+    p2pConfirmation,
+    isP2PLoading: p2pConfirmation.isLoading,
+    poolsLoading: p2pInsurance.loading
   };
 };

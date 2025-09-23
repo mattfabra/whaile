@@ -8,8 +8,7 @@ import Community from "../../pages/Community";
 import RewardsCenter from "../../pages/RewardsCenter";
 import Staking from "../../pages/Staking";
 import LendingPage from "../../pages/LendingPage";
-import BlockchainInsurance from "../../pages/BlockchainInsurance";
-import P2PInsurance from "../../pages/P2PInsurance";
+import DeFiInsurance from "../../pages/DeFiInsurance";
 import DEX from "../../pages/DEX";
 import ProDashboard from "../../pages/ProDashboard";
 import MobileDashboard from "../../pages/MobileDashboard";
@@ -44,8 +43,9 @@ export const AppRoutes = () => {
       <Route path="/mobile" element={<MobileDashboard />} />
       
       {/* Insurance routes */}
-      <Route path="/blockchain-insurance" element={<BlockchainInsurance />} />
-      <Route path="/p2p-insurance" element={<P2PInsurance />} />
+      <Route path="/defi-insurance" element={<DeFiInsurance />} />
+      <Route path="/blockchain-insurance" element={<DeFiInsurance />} />
+      <Route path="/p2p-insurance" element={<DeFiInsurance />} />
       
       {/* Web3 Dashboard */}
       <Route path="/web3" element={<Web3Dashboard />} />

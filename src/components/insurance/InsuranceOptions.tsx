@@ -19,8 +19,8 @@ export const InsuranceOptions: React.FC<InsuranceOptionsProps> = ({ onClose }) =
   const navigate = useNavigate();
   
   const handleOptionSelect = (path: string) => {
-    // Navigate to the selected insurance path
-    navigate(path);
+    // Navigate to the unified DeFi Insurance page
+    navigate('/defi-insurance');
     
     // Close the dialog if onClose is provided
     if (onClose) {
@@ -37,9 +37,9 @@ export const InsuranceOptions: React.FC<InsuranceOptionsProps> = ({ onClose }) =
   return (
     <DialogContent className="sm:max-w-[450px] max-h-[85vh] overflow-y-auto">
       <DialogHeader>
-        <DialogTitle>Opções de Seguro</DialogTitle>
+        <DialogTitle>Seguro DeFi</DialogTitle>
         <DialogDescription>
-          Proteja seus ativos digitais com nossa plataforma de seguros blockchain
+          Proteção P2P contra falhas e eventos. Tudo em Blockchain. Um seguro nunca foi tão rápido.
         </DialogDescription>
       </DialogHeader>
       
@@ -47,16 +47,16 @@ export const InsuranceOptions: React.FC<InsuranceOptionsProps> = ({ onClose }) =
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <InsuranceOption
             icon={<Shield className="h-10 w-10 text-primary" />}
-            title="Blockchain Insurance"
-            description="Proteção contra falhas de smart contracts, atrasos e outros riscos verificáveis on-chain"
-            onClick={() => handleOptionSelect('/blockchain-insurance')}
+            title="Seguro DeFi Unificado"
+            description="Proteção completa: smart contracts, P2P pools e governança comunitária"
+            onClick={() => handleOptionSelect('/defi-insurance')}
           />
           
           <InsuranceOption
             icon={<Users className="h-10 w-10 text-primary" />}
-            title="P2P Insurance"
-            description="Soluções de seguro descentralizado peer-to-peer com alta rentabilidade"
-            onClick={() => handleOptionSelect('/p2p-insurance')}
+            title="Pools Comunitários"
+            description="Participe de pools P2P, vote em governança e compartilhe riscos de forma descentralizada"
+            onClick={() => handleOptionSelect('/defi-insurance')}
           />
         </div>
       </div>
