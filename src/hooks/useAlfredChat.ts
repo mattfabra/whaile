@@ -126,12 +126,12 @@ const detectUsdOperations = (text: string): OperationContext | null => {
   const lowerText = text.toLowerCase();
   
   // Check for borrowing operations first (allow USD with stablecoins)
-  if (lowerText.includes('tomar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('borrowing')) {
+  if (lowerText.includes('tomar emprestado') || lowerText.includes('pedir emprestado') || lowerText.includes('pegar emprestado') || lowerText.includes('borrowing')) {
     const usdAmount = parseUsdAmount(text, true); // Allow USD with stablecoins for borrowing
     if (usdAmount) {
       console.log('💰 USD borrowing detected:', usdAmount);
       // Use the second detectUsdOperations function logic for borrowing
-      const usdBorrowingPattern = /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))?/i;
+      const usdBorrowingPattern = /\b(?:tomar\s+emprestado|pedir\s+emprestado|pegar\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s*(?:usd|dólar(?:es)?|dolar(?:es)?|dollar[s]?)\s+(?:em|de)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))?/i;
       
       const match = text.match(usdBorrowingPattern);
       console.log('🎯 [USD DETECTION] Regex match result:', match);
@@ -392,8 +392,8 @@ const detectCompleteOperations = (text: string): OperationContext | null => {
 
   // Pattern for complete non-USD borrowing: "tomar emprestado 1 eth usando usdt"
   const completeBorrowingPatterns = [
-    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))/i,
-    /\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))/i
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|pegar\s+emprestado|borrowing)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))/i,
+    /\b(?:tomar\s+emprestado|pedir\s+emprestado|pegar\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+(?:usando|com)\s+(\w+))/i
   ];
   
   for (const pattern of completeBorrowingPatterns) {
@@ -520,7 +520,7 @@ const detectSimpleOperations = (text: string): OperationContext | null => {
   const lowerText = text.toLowerCase();
   
   // Simple borrowing pattern: "tomar emprestado 3 sol" (missing collateral)
-  const borrowMatch = text.match(/\b(?:tomar\s+emprestado|pedir\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i);
+  const borrowMatch = text.match(/\b(?:tomar\s+emprestado|pedir\s+emprestado|pegar\s+emprestado|borrowing)\s+(\d+(?:[.,]\d+)?)\s+(\w+)/i);
   if (borrowMatch) {
     const amount = parseFloat(borrowMatch[1].replace(',', '.'));
     const assetResult = resolveTokenFromText(borrowMatch[2]);
