@@ -128,93 +128,49 @@ const DeFiInsurance = () => {
           </TabsList>
 
           <TabsContent value="contratar" className="space-y-6 mt-6">
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-              {/* Blockchain Insurance Section */}
-              <div className="space-y-4">
-                <Card>
-                  <CardHeader className="pb-4">
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                      <Shield className="h-5 w-5" />
-                      Seguro Blockchain
-                    </CardTitle>
-                    <CardDescription className="text-sm">
-                      Proteção automatizada via smart contracts com verificação por oracles
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4 px-4 sm:px-6 pb-4">
-                    <BlockchainInputForm
-                      coverageAmount={coverageAmount}
-                      setCoverageAmount={setCoverageAmount}
-                      riskType={riskType}
-                      setRiskType={setRiskType}
-                      duration={duration}
-                      setDuration={setDuration}
-                      paymentAsset={paymentAsset}
-                      setPaymentAsset={setPaymentAsset}
-                      availableAssets={availableAssets}
-                      selectedPaymentAsset={selectedPaymentAsset}
-                      currentBalance={currentBalance}
-                      formatNumber={formatNumber}
-                    />
-                    
-                    <Separator className="my-4" />
-                    
-                    <BlockchainPricingCalculator
-                      premiumDetails={premiumDetails}
-                      isLoading={blockchainLoading}
-                      handlePurchase={handleBlockchainPurchase}
-                      coverageAmount={coverageAmount}
-                      currentBalance={currentBalance}
-                      formatNumber={formatNumber}
-                      duration={duration}
-                      canPurchase={canPurchase}
-                      paymentAsset={selectedPaymentAsset?.symbol}
-                      selectedAssetBalance={selectedPaymentAsset?.amount}
-                    />
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* P2P Insurance Section */}
-              <div className="space-y-4">
-                <Card>
-                  <CardHeader className="pb-4">
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                      <Users className="h-5 w-5" />
-                      Pools P2P
-                    </CardTitle>
-                    <CardDescription className="text-sm">
-                      Contribua para pools comunitários e compartilhe riscos
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4 px-4 sm:px-6 pb-4">
-                    <P2PContributionForm
-                      pools={pools}
-                      selectedPool={selectedPool}
-                      setSelectedPool={setSelectedPool}
-                      contributionAmount={contributionAmount}
-                      setContributionAmount={setContributionAmount}
-                      selectedToken={contributionToken}
-                      setSelectedToken={setContributionToken}
-                      lockPeriod={lockPeriod}
-                      setLockPeriod={setLockPeriod}
-                    />
-
-                    <YieldDetailsCard yieldDetails={yieldDetails} />
-
-                    <Button
-                      onClick={handleJoinPool}
-                      disabled={isButtonDisabled}
-                      className="w-full"
-                      size="lg"
-                    >
-                      {isP2PLoading ? "Processando..." : "Contribuir para Pool"}
-                    </Button>
-                  </CardContent>
-                </Card>
-                
-                <PoolStatusTable pools={pools} loading={poolsLoading} />
-              </div>
+            <div className="max-w-4xl mx-auto">
+              <Card>
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center gap-2 text-xl">
+                    <Shield className="h-6 w-6" />
+                    Seguro DeFi
+                  </CardTitle>
+                  <CardDescription className="text-base">
+                    Proteção P2P contra falhas e eventos. Tudo em Blockchain. Um seguro nunca foi tão rápido.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6 px-4 sm:px-6 pb-6">
+                  <BlockchainInputForm
+                    coverageAmount={coverageAmount}
+                    setCoverageAmount={setCoverageAmount}
+                    riskType={riskType}
+                    setRiskType={setRiskType}
+                    duration={duration}
+                    setDuration={setDuration}
+                    paymentAsset={paymentAsset}
+                    setPaymentAsset={setPaymentAsset}
+                    availableAssets={availableAssets}
+                    selectedPaymentAsset={selectedPaymentAsset}
+                    currentBalance={currentBalance}
+                    formatNumber={formatNumber}
+                  />
+                  
+                  <Separator className="my-6" />
+                  
+                  <BlockchainPricingCalculator
+                    premiumDetails={premiumDetails}
+                    isLoading={blockchainLoading}
+                    handlePurchase={handleBlockchainPurchase}
+                    coverageAmount={coverageAmount}
+                    currentBalance={currentBalance}
+                    formatNumber={formatNumber}
+                    duration={duration}
+                    canPurchase={canPurchase}
+                    paymentAsset={selectedPaymentAsset?.symbol}
+                    selectedAssetBalance={selectedPaymentAsset?.amount}
+                  />
+                </CardContent>
+              </Card>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
