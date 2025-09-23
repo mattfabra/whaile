@@ -2,6 +2,7 @@
 
 import { InsuranceContribution } from '@/services/insurance/types';
 import { toast } from "@/hooks/use-toast";
+import { collateralManagementService } from '@/contexts/wallet/hooks/borrowing/collateralManagementService';
 
 interface CreateP2PContributionParams {
   account: string;
@@ -32,12 +33,18 @@ export const createP2PContribution = async ({
   contributions,
   setContributions
 }: CreateP2PContributionParams): Promise<InsuranceContribution | null> => {
-  console.log(`P2P Contribution: Amount ${amount} ${token}, Current Balance ${balance}`);
+  // Check available balance (not locked in staking, lending, or borrowing)
+  const availableBalance = collateralManagementService.getAvailableBalance('USD', balance);
   
-  if (balance < amount) {
+  console.log(`P2P Contribution: Amount ${amount} ${token}, Total Balance ${balance}, Available Balance ${availableBalance}`);
+  
+  if (availableBalance < amount) {
+    const lockedAmount = balance - availableBalance;
     toast({
-      title: "Saldo insuficiente",
-      description: `Você precisa de pelo menos $${amount.toFixed(2)} para contribuir para este pool. Saldo atual: $${balance.toFixed(2)}`,
+      title: "Saldo disponível insuficiente",
+      description: lockedAmount > 0 
+        ? `Você tem $${balance.toFixed(2)} no total, mas $${lockedAmount.toFixed(2)} estão bloqueados em outras operações. Saldo disponível: $${availableBalance.toFixed(2)}. Necessário: $${amount.toFixed(2)}`
+        : `Você precisa de pelo menos $${amount.toFixed(2)} em saldo disponível para contribuir para este pool. Saldo disponível: $${availableBalance.toFixed(2)}`,
       variant: "destructive",
     });
     return null;

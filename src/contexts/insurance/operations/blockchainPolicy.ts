@@ -1,6 +1,7 @@
 
 import { InsurancePolicy, RiskType } from '@/services/insurance/types';
 import { toast } from "@/hooks/use-toast";
+import { collateralManagementService } from '@/contexts/wallet/hooks/borrowing/collateralManagementService';
 
 interface CreateBlockchainPolicyParams {
   account: string;
@@ -29,12 +30,18 @@ export const createBlockchainPolicy = async ({
   const networkFee = coverageAmount * 0.0025;
   const totalPremium = basePremium + oracleFee + networkFee;
   
-  console.log(`Blockchain Insurance: Coverage ${coverageAmount}, Premium ${totalPremium}, Current Balance ${balance}`);
+  // Check available balance (not locked in staking, lending, or borrowing)
+  const availableBalance = collateralManagementService.getAvailableBalance('USD', balance);
   
-  if (balance < totalPremium) {
+  console.log(`Blockchain Insurance: Coverage ${coverageAmount}, Premium ${totalPremium}, Total Balance ${balance}, Available Balance ${availableBalance}`);
+  
+  if (availableBalance < totalPremium) {
+    const lockedAmount = balance - availableBalance;
     toast({
-      title: "Saldo insuficiente",
-      description: `Você precisa de pelo menos $${totalPremium.toFixed(2)} para comprar esta apólice. Saldo atual: $${balance.toFixed(2)}`,
+      title: "Saldo disponível insuficiente",
+      description: lockedAmount > 0 
+        ? `Você tem $${balance.toFixed(2)} no total, mas $${lockedAmount.toFixed(2)} estão bloqueados em outras operações. Saldo disponível: $${availableBalance.toFixed(2)}. Necessário: $${totalPremium.toFixed(2)}`
+        : `Você precisa de pelo menos $${totalPremium.toFixed(2)} em saldo disponível para comprar esta apólice. Saldo disponível: $${availableBalance.toFixed(2)}`,
       variant: "destructive",
     });
     return null;
