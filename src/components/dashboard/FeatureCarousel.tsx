@@ -76,7 +76,8 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     { 
       id: "insurance", 
       title: "Insurance 🛡️", 
-      description: "Proteja seus ativos com seguro blockchain e opções de cobertura P2P"
+      description: "Um Seguro nunca foi tao rapido. Protecao P2P contra falhas e eventos. tudo em Blockchain.",
+      redirectPath: "/defi-insurance"
     },
     { 
       id: "web3", 
@@ -131,12 +132,6 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     
     if (feature.redirectPath) {
       navigate(feature.redirectPath);
-    } else if (feature.id === "insurance") {
-      // For insurance, use the parent callback instead of local dialog
-      if (onShowInsurance) {
-        console.log("Calling onShowInsurance from FeatureCarousel");
-        onShowInsurance();
-      }
     } else if (feature.customDialog) {
       // For other custom dialogs like LendingDialog
       setSelectedFeature(feature);
