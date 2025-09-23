@@ -4,6 +4,7 @@ import { useInsurance } from "@/hooks/useInsurance";
 import { useToast } from "@/hooks/use-toast";
 import { RiskType } from "@/services/insurance/types";
 import { supabase } from "@/integrations/supabase/client";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 
 export const useCryptoInsurance = (token: string, onClose: () => void) => {
   const [coverageAmount, setCoverageAmount] = useState<string>("");
@@ -11,7 +12,7 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
   const [duration, setDuration] = useState<number>(30); // days
   const [loading, setLoading] = useState(false);
   
-  const { balance } = useWallet();
+  const { balance, assets } = useWallet();
   const { createBlockchainPolicy } = useInsurance();
   const { toast } = useToast();
   
@@ -59,15 +60,22 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
   
   const premiumDetails = calculatePremium();
   
+  // Calculate available USDT balance (not locked in staking, lending, or borrowing)
+  const availableUsdtBalance = useMemo(() => {
+    const usdtAsset = assets.find(asset => asset.symbol === 'USDT');
+    const usdtAmount = usdtAsset ? usdtAsset.amount : 0;
+    return collateralManagementService.getAvailableBalance('USDT', usdtAmount);
+  }, [assets]);
+  
   const canPurchase = useMemo(() => {
     const amount = parseFloat(coverageAmount || "0");
     return (
       amount > 0 &&
       premiumDetails.total > 0 &&
-      premiumDetails.total <= balance &&
+      premiumDetails.total <= availableUsdtBalance &&
       !loading
     );
-  }, [coverageAmount, premiumDetails.total, balance, loading]);
+  }, [coverageAmount, premiumDetails.total, availableUsdtBalance, loading]);
   
   const formatNumber = (num: number) => {
     if (num >= 1000000) {
@@ -220,7 +228,7 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
     duration,
     setDuration,
     loading,
-    currentBalance: balance,
+    currentBalance: availableUsdtBalance,
     premiumDetails,
     canPurchase,
     handlePurchase,
