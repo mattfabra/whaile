@@ -6,7 +6,7 @@ import { useBorrowingOperations } from "./useBorrowingOperations";
 export const usePortfolioState = () => {
   const portfolioInit = usePortfolioInitialization();
   const lendingOps = useLendingOperations();
-  const borrowingOps = useBorrowingOperations();
+  const borrowingOps = useBorrowingOperations(0, []); // Use default values initially
 
   // Create a wrapper for createBorrowingPosition that accepts assets
   const createBorrowingPositionWrapper = (assets: any[]) => 

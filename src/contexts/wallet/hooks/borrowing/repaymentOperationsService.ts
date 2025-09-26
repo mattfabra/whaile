@@ -1,5 +1,5 @@
 
-import { BorrowingPosition } from "@/types/wallet";
+import { BorrowingPosition, Asset } from "@/types/wallet";
 import { repayBorrowingPosition } from "@/services/crypto/lending/lendingService";
 import { useToast } from "@/hooks/use-toast";
 import { borrowingWalletService } from "./borrowingWalletService";
@@ -7,14 +7,12 @@ import { borrowingCalculations } from "./borrowingCalculations";
 import { collateralManagementService } from "./collateralManagementService";
 import { formatDecimal } from "@/lib/utils";
 import { validateRepaymentBalance } from "@/utils/financialValidation";
-import { useWallet } from "@/contexts/WalletContext";
 
 export const useRepaymentOperationsService = () => {
   const { toast } = useToast();
-  const { balance, assets } = useWallet();
 
   // Helper function to get available balance for an asset
-  const getAvailableBalance = (asset: string): number => {
+  const getAvailableBalance = (asset: string, balance: number, assets: Asset[]): number => {
     if (asset === "USDT") {
       // For USDT, sum balance + USDT assets (minus locked collateral)
       const usdtAsset = assets.find(a => a.symbol === "USDT");
@@ -31,7 +29,9 @@ export const useRepaymentOperationsService = () => {
     id: string, 
     amount: number,
     borrowingPositions: BorrowingPosition[],
-    setBorrowingPositions: React.Dispatch<React.SetStateAction<BorrowingPosition[]>>
+    setBorrowingPositions: React.Dispatch<React.SetStateAction<BorrowingPosition[]>>,
+    balance: number,
+    assets: Asset[]
   ): Promise<boolean> => {
     try {
       console.log("🏦 [REPAY] Starting repayment:", { id, amount: formatDecimal(amount) });
@@ -49,7 +49,7 @@ export const useRepaymentOperationsService = () => {
       }
       
       const totalDebt = borrowingCalculations.calculateTotalDebt(position.amount, position.interest);
-      const availableBalance = getAvailableBalance(position.asset);
+      const availableBalance = getAvailableBalance(position.asset, balance, assets);
       
       console.log("💳 [REPAY] Debt details:", {
         asset: position.asset,

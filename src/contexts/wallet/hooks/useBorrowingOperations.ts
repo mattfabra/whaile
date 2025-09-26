@@ -1,11 +1,11 @@
 
 import { useState } from "react";
-import { BorrowingPosition } from "@/types/wallet";
+import { BorrowingPosition, Asset } from "@/types/wallet";
 import { initialBorrowingPositions } from "../initialState";
 import { useBorrowingOperationsService } from "./borrowing/borrowingOperationsService";
 import { useRepaymentOperationsService } from "./borrowing/repaymentOperationsService";
 
-export const useBorrowingOperations = () => {
+export const useBorrowingOperations = (balance: number, assets: Asset[]) => {
   const [borrowingPositions, setBorrowingPositions] = useState<BorrowingPosition[]>(initialBorrowingPositions);
   
   const { createBorrowingPosition: createBorrowingPositionService } = useBorrowingOperationsService();
@@ -31,7 +31,7 @@ export const useBorrowingOperations = () => {
   };
   
   const repayBorrowing = async (id: string, amount: number): Promise<boolean> => {
-    return repayBorrowingService(id, amount, borrowingPositions, setBorrowingPositions);
+    return repayBorrowingService(id, amount, borrowingPositions, setBorrowingPositions, balance, assets);
   };
 
   return {

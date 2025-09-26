@@ -9,6 +9,7 @@ import { usePortfolioUpdates } from "./wallet/hooks/usePortfolioUpdates";
 import { useWalletPersistence } from "./wallet/hooks/useWalletPersistence";
 import { useWalletEventHandlers } from "./wallet/hooks/useWalletEventHandlers";
 import { useWalletBalance } from "./wallet/hooks/useWalletBalance";
+import { useRepaymentOperationsService } from "./wallet/hooks/borrowing/repaymentOperationsService";
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
@@ -16,6 +17,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   console.log("🏦 [WALLET PROVIDER] Initializing WalletProvider");
   
   const portfolioState = usePortfolioState();
+  const { repayBorrowing: repayBorrowingService } = useRepaymentOperationsService();
   const { assetOps, stakingOps } = useWalletOperations(
     [], // Initial assets
     0, // Initial balance
@@ -65,6 +67,18 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       asset, amount, apr, collateralAsset, collateralAmount
     );
   };
+
+  // Create repayBorrowing wrapper with access to current balance and assets
+  const repayBorrowing = (id: string, amount: number) => {
+    return repayBorrowingService(
+      id, 
+      amount, 
+      portfolioState.borrowingPositions, 
+      portfolioState.setBorrowingPositions, 
+      calculateEffectiveBalance(), 
+      assetOps.assets
+    );
+  };
   
   const value: WalletContextType = {
     balance: calculateEffectiveBalance(), // Use calculated effective balance
@@ -82,7 +96,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     createBorrowingPosition, // Use the wrapper function
     withdrawStaking: stakingOps.withdrawStaking,
     withdrawLending: portfolioState.withdrawLending,
-    repayBorrowing: portfolioState.repayBorrowing,
+    repayBorrowing, // Use the wrapper function
     addAsset: addAssetToWallet,
     addAssetDirectly: assetOps.addAssetDirectly,
     setAssets: assetOps.setAssets,
