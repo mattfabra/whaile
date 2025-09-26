@@ -174,7 +174,7 @@ export default async function handler(req: Request) {
     
     return new Response(JSON.stringify({ 
       error: 'Failed to fetch prices',
-      details: error.message 
+      details: error instanceof Error ? error.message : 'Unknown error'
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
