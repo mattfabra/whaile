@@ -607,12 +607,61 @@ export const useAlfredChat = () => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
+  // Helper function to detect if input is a question vs a command
+  const isQuestion = (text: string): boolean => {
+    const lowerText = text.toLowerCase().trim();
+    
+    // Check for question words
+    const questionWords = ['como', 'o que', 'quando', 'por que', 'qual', 'onde', 'what', 'how', 'when', 'why', 'where', 'which'];
+    const hasQuestionWord = questionWords.some(word => lowerText.includes(word));
+    
+    // Check for question patterns
+    const questionPatterns = [
+      'funciona',
+      'serve',
+      'significa',
+      'é o',
+      'são os',
+      'posso',
+      'consegue',
+      'pode explicar',
+      'me explica',
+      'queria saber',
+      'gostaria de saber'
+    ];
+    
+    const hasQuestionPattern = questionPatterns.some(pattern => lowerText.includes(pattern));
+    
+    // Check for question mark
+    const hasQuestionMark = text.includes('?');
+    
+    return hasQuestionWord || hasQuestionPattern || hasQuestionMark;
+  };
+
   const sendMessage = useCallback(async (userInput: string) => {
     if (!userInput.trim()) return;
     
     console.log('\n🤖 [ALFRED] sendMessage called with:', userInput);
     addMessage(userInput, true);
     setIsLoading(true);
+    
+    // Check if it's a question - if so, skip operation detection and go directly to Alfred API
+    if (isQuestion(userInput)) {
+      console.log('❓ Question detected, skipping operation detection and going to Alfred API');
+      try {
+        const response = await queryAlfred(userInput);
+        if (response.error) {
+          addMessage(`Erro: ${response.error}`, false);
+        } else {
+          addMessage(response.reply || "Desculpe, não consegui processar sua pergunta.", false);
+        }
+      } catch (error) {
+        console.error('Error querying Alfred:', error);
+        addMessage("Desculpe, ocorreu um erro ao processar sua pergunta.", false);
+      }
+      setIsLoading(false);
+      return;
+    }
     
     // Add early return flag to prevent multiple detections
     let operationHandled = false;

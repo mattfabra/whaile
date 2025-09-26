@@ -156,12 +156,49 @@ export const AlfredChat = () => {
     }
   };
 
+  // Helper function to detect if input is a question
+  const isQuestion = (text: string): boolean => {
+    const lowerText = text.toLowerCase().trim();
+    
+    // Check for question words
+    const questionWords = ['como', 'o que', 'quando', 'por que', 'qual', 'onde', 'what', 'how', 'when', 'why', 'where', 'which'];
+    const hasQuestionWord = questionWords.some(word => lowerText.includes(word));
+    
+    // Check for question patterns
+    const questionPatterns = [
+      'funciona',
+      'serve',
+      'significa',
+      'é o',
+      'são os',
+      'posso',
+      'consegue',
+      'pode explicar',
+      'me explica',
+      'queria saber',
+      'gostaria de saber'
+    ];
+    
+    const hasQuestionPattern = questionPatterns.some(pattern => lowerText.includes(pattern));
+    
+    // Check for question mark
+    const hasQuestionMark = text.includes('?');
+    
+    return hasQuestionWord || hasQuestionPattern || hasQuestionMark;
+  };
+
   // Função para atualizar o placeholder dinâmico baseado na palavra-chave (estilo Google inline)
   const updateDynamicPlaceholder = (value: string) => {
     const lowerValue = value.toLowerCase().trim();
     
     // Se o campo está vazio, mostra o placeholder padrão
     if (value.length === 0) {
+      setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
+      return;
+    }
+    
+    // Se é uma pergunta, não mostra placeholder operacional
+    if (isQuestion(value)) {
       setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
       return;
     }

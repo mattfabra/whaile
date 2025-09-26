@@ -8,7 +8,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Shield, Laptop, Users, Vote, BarChart3 } from "lucide-react";
+import { Shield, Laptop, Users, Vote, BarChart3, ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -29,6 +30,7 @@ import { ClaimsManagement } from "@/components/insurance/claims/ClaimsManagement
 import { useDeFiInsurance } from "@/hooks/useDeFiInsurance";
 
 const DeFiInsurance = () => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("contratar");
   
   const {
@@ -78,6 +80,15 @@ const DeFiInsurance = () => {
       <main className="w-full max-w-none px-4 sm:px-6 lg:max-w-6xl lg:mx-auto py-4 sm:py-6 space-y-4 sm:space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="mr-3"
+              onClick={() => navigate('/')}
+            >
+              <ArrowLeft className="h-4 w-4 mr-1" />
+              Voltar
+            </Button>
             <div className="mr-4">
               <h1 className="text-2xl font-bold">Seguro DeFi</h1>
               <p className="text-muted-foreground text-sm hidden sm:block">
