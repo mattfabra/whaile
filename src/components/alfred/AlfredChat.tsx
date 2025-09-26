@@ -47,9 +47,47 @@ export const AlfredChat = () => {
   const [showP2PInsuranceDialog, setShowP2PInsuranceDialog] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
+  // Helper function to detect if input is a question vs a command
+  const isQuestion = (text: string): boolean => {
+    const lowerText = text.toLowerCase().trim();
+    
+    // Strong question indicators that should always be treated as questions
+    const strongQuestionWords = ['como', 'o que', 'quando', 'por que', 'por quê', 'qual', 'onde', 'what', 'how', 'when', 'why', 'where', 'which'];
+    const hasStrongQuestionWord = strongQuestionWords.some(word => lowerText.includes(word));
+    
+    // Question patterns that indicate informational requests
+    const questionPatterns = [
+      'como funciona',
+      'o que é',
+      'o que significa',
+      'serve para',
+      'explica',
+      'explicar',
+      'pode explicar',
+      'me explica',
+      'queria saber',
+      'gostaria de saber',
+      'posso saber',
+      'consegue explicar'
+    ];
+    
+    const hasQuestionPattern = questionPatterns.some(pattern => lowerText.includes(pattern));
+    
+    // Check for question mark
+    const hasQuestionMark = text.includes('?');
+    
+    // Enhanced detection: if it has a strong question word OR a clear question pattern OR question mark
+    const isDefinitelyQuestion = hasStrongQuestionWord || hasQuestionPattern || hasQuestionMark;
+    
+    // Additional check: if text contains question words with informational context
+    const informationalContext = lowerText.includes('funciona') || lowerText.includes('significa') || lowerText.includes('serve');
+    const hasQuestionContext = hasStrongQuestionWord && informationalContext;
+    
+    return isDefinitelyQuestion || hasQuestionContext;
+  };
 
-  // Parse insurance intent from input using advanced parser
-  const currentInsuranceIntent = useInsuranceIntentParser(inputValue, assets);
+  // Parse insurance intent from input using advanced parser - only if not a question
+  const currentInsuranceIntent = !isQuestion(inputValue) ? useInsuranceIntentParser(inputValue, assets) : null;
 
   // Auto-open borrowing dialog when pendingBorrowingIntent is set
   useEffect(() => {
@@ -154,37 +192,6 @@ export const AlfredChat = () => {
         setIsExpanded(true);
       }
     }
-  };
-
-  // Helper function to detect if input is a question
-  const isQuestion = (text: string): boolean => {
-    const lowerText = text.toLowerCase().trim();
-    
-    // Check for question words
-    const questionWords = ['como', 'o que', 'quando', 'por que', 'qual', 'onde', 'what', 'how', 'when', 'why', 'where', 'which'];
-    const hasQuestionWord = questionWords.some(word => lowerText.includes(word));
-    
-    // Check for question patterns
-    const questionPatterns = [
-      'funciona',
-      'serve',
-      'significa',
-      'é o',
-      'são os',
-      'posso',
-      'consegue',
-      'pode explicar',
-      'me explica',
-      'queria saber',
-      'gostaria de saber'
-    ];
-    
-    const hasQuestionPattern = questionPatterns.some(pattern => lowerText.includes(pattern));
-    
-    // Check for question mark
-    const hasQuestionMark = text.includes('?');
-    
-    return hasQuestionWord || hasQuestionPattern || hasQuestionMark;
   };
 
   // Função para atualizar o placeholder dinâmico baseado na palavra-chave (estilo Google inline)

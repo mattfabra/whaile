@@ -611,23 +611,24 @@ export const useAlfredChat = () => {
   const isQuestion = (text: string): boolean => {
     const lowerText = text.toLowerCase().trim();
     
-    // Check for question words
-    const questionWords = ['como', 'o que', 'quando', 'por que', 'qual', 'onde', 'what', 'how', 'when', 'why', 'where', 'which'];
-    const hasQuestionWord = questionWords.some(word => lowerText.includes(word));
+    // Strong question indicators that should always be treated as questions
+    const strongQuestionWords = ['como', 'o que', 'quando', 'por que', 'por quê', 'qual', 'onde', 'what', 'how', 'when', 'why', 'where', 'which'];
+    const hasStrongQuestionWord = strongQuestionWords.some(word => lowerText.includes(word));
     
-    // Check for question patterns
+    // Question patterns that indicate informational requests
     const questionPatterns = [
-      'funciona',
-      'serve',
-      'significa',
-      'é o',
-      'são os',
-      'posso',
-      'consegue',
+      'como funciona',
+      'o que é',
+      'o que significa',
+      'serve para',
+      'explica',
+      'explicar',
       'pode explicar',
       'me explica',
       'queria saber',
-      'gostaria de saber'
+      'gostaria de saber',
+      'posso saber',
+      'consegue explicar'
     ];
     
     const hasQuestionPattern = questionPatterns.some(pattern => lowerText.includes(pattern));
@@ -635,7 +636,23 @@ export const useAlfredChat = () => {
     // Check for question mark
     const hasQuestionMark = text.includes('?');
     
-    return hasQuestionWord || hasQuestionPattern || hasQuestionMark;
+    // Enhanced detection: if it has a strong question word OR a clear question pattern OR question mark
+    const isDefinitelyQuestion = hasStrongQuestionWord || hasQuestionPattern || hasQuestionMark;
+    
+    // Additional check: if text contains question words with informational context
+    const informationalContext = lowerText.includes('funciona') || lowerText.includes('significa') || lowerText.includes('serve');
+    const hasQuestionContext = hasStrongQuestionWord && informationalContext;
+    
+    console.log('🔍 Question detection for:', text);
+    console.log('📊 Detection results:', {
+      hasStrongQuestionWord,
+      hasQuestionPattern, 
+      hasQuestionMark,
+      hasQuestionContext,
+      isDefinitelyQuestion: isDefinitelyQuestion || hasQuestionContext
+    });
+    
+    return isDefinitelyQuestion || hasQuestionContext;
   };
 
   const sendMessage = useCallback(async (userInput: string) => {
