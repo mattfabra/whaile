@@ -44,9 +44,8 @@ export const InsuranceConfirmationDialog: React.FC<InsuranceConfirmationDialogPr
   onConfirm,
   isLoading
 }) => {
-  if (!data) return null;
-
   const getTitle = () => {
+    if (!data) return 'Confirmar Transação';
     switch (data.type) {
       case 'blockchain':
         return 'Confirmar Seguro Blockchain';
@@ -60,6 +59,7 @@ export const InsuranceConfirmationDialog: React.FC<InsuranceConfirmationDialogPr
   };
 
   const getIcon = () => {
+    if (!data) return <Shield className="h-5 w-5" />;
     switch (data.type) {
       case 'blockchain':
         return <Shield className="h-5 w-5 text-blue-500" />;
@@ -72,7 +72,7 @@ export const InsuranceConfirmationDialog: React.FC<InsuranceConfirmationDialogPr
     }
   };
 
-  const transactionAmount = data.premium || data.amount;
+  const transactionAmount = data ? (data.premium || data.amount) : 0;
   const newBalance = currentBalance - transactionAmount;
   const isInsufficientBalance = transactionAmount > currentBalance;
 
@@ -89,6 +89,11 @@ export const InsuranceConfirmationDialog: React.FC<InsuranceConfirmationDialogPr
           </AlertDialogDescription>
         </AlertDialogHeader>
 
+        {!data ? (
+          <div className="p-4">
+            <p>Nenhum dado de transação disponível</p>
+          </div>
+        ) : (
         <div className="space-y-4 py-4">
           {/* Transaction Details */}
           <div className="space-y-3">
@@ -173,6 +178,7 @@ export const InsuranceConfirmationDialog: React.FC<InsuranceConfirmationDialogPr
             </div>
           )}
         </div>
+        )}
 
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isLoading}>
@@ -180,7 +186,7 @@ export const InsuranceConfirmationDialog: React.FC<InsuranceConfirmationDialogPr
           </AlertDialogCancel>
           <AlertDialogAction 
             onClick={onConfirm}
-            disabled={isLoading || isInsufficientBalance}
+            disabled={isLoading || isInsufficientBalance || !data}
             className="min-w-[100px]"
           >
             {isLoading ? 'Processando...' : 'Confirmar'}

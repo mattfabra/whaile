@@ -26,8 +26,6 @@ export const ClaimVotingDialog: React.FC<ClaimVotingDialogProps> = ({
   const [vote, setVote] = useState<boolean | null>(null);
   const [comment, setComment] = useState("");
 
-  if (!claim) return null;
-
   const handleVote = (voteValue: boolean) => {
     setVote(voteValue);
     // Here you would implement the actual voting logic
@@ -37,6 +35,12 @@ export const ClaimVotingDialog: React.FC<ClaimVotingDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px]">
+        {!claim ? (
+          <div className="p-4">
+            <p>Nenhum sinistro selecionado</p>
+          </div>
+        ) : (
+          <>
         <DialogHeader>
           <DialogTitle>Votar em Sinistro #{claim.id?.slice(-8)}</DialogTitle>
         </DialogHeader>
@@ -120,6 +124,8 @@ export const ClaimVotingDialog: React.FC<ClaimVotingDialogProps> = ({
             </Button>
           </div>
         </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
