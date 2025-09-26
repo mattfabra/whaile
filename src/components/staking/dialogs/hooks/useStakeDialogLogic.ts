@@ -6,6 +6,7 @@ import {
   calculateProjectedEarnings, 
   getDynamicApy 
 } from "@/services/crypto/stakingYieldService";
+import { toast } from "sonner";
 
 interface UseStakeDialogLogicProps {
   selectedAsset: string;
@@ -82,9 +83,11 @@ export const useStakeDialogLogic = ({ selectedAsset, open }: UseStakeDialogLogic
     try {
       setIsSubmitting(true);
       await createStakingPosition(selectedAsset, parseFloat(amount), dynamicApy);
+      toast.success(`Staking de ${amount} ${selectedAsset} criado com sucesso!`);
       onClose();
     } catch (error) {
       console.error("Error creating staking position:", error);
+      toast.error("Erro ao criar posição de staking. Tente novamente.");
     } finally {
       setIsSubmitting(false);
     }

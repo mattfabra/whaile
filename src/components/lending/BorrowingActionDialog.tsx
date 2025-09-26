@@ -15,6 +15,7 @@ import { useBorrowingForm } from "./borrowing/useBorrowingForm";
 import { useBorrowingCalculations } from "./borrowing/useBorrowingCalculations";
 import { BorrowingFormInputs } from "./borrowing/BorrowingFormInputs";
 import { BorrowingLoanDetails } from "./borrowing/BorrowingLoanDetails";
+import { toast } from "sonner";
 
 interface BorrowingActionDialogProps {
   token: string;
@@ -98,14 +99,15 @@ export function BorrowingActionDialog({
       
       if (success) {
         console.log("✅ [DIALOG] Operation completed successfully");
+        toast.success(`Empréstimo de ${numAmount} ${token} criado com sucesso!`);
         onClose();
       } else {
         console.error("❌ [DIALOG] Operation failed");
-        // Error is already handled in the operation, just log here
+        toast.error("Falha ao criar empréstimo. Tente novamente.");
       }
     } catch (error) {
       console.error("❌ [DIALOG] Error during operation:", error);
-      // Error handling is done in the createBorrowingPosition function
+      toast.error("Erro ao processar empréstimo. Tente novamente.");
     } finally {
       setLoading(false);
     }

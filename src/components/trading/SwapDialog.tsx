@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SwapPanel } from "@/components/trading/quick-trade/SwapPanel";
+import { TradingConfirmationDialog } from "@/components/trading/quick-trade/TradingConfirmationDialog";
+import { TradeDetails } from "@/components/trading/types";
 
 interface SwapDialogProps {
   open: boolean;
@@ -13,9 +15,23 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
   onOpenChange,
   preselectedToken
 }) => {
-  const handleConfirm = () => {
-    // Close dialog after swap is confirmed
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
+
+  const handleSwapConfirm = (details: TradeDetails) => {
+    setTradeDetails(details);
+    setShowConfirmation(true);
+  };
+
+  const handleTradeComplete = () => {
+    setShowConfirmation(false);
+    setTradeDetails(null);
     onOpenChange(false);
+  };
+
+  const handleConfirmationClose = () => {
+    setShowConfirmation(false);
+    setTradeDetails(null);
   };
 
   return (
@@ -40,8 +56,18 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Trocar Criptomoedas</DialogTitle>
         </DialogHeader>
-        <SwapPanel onConfirm={handleConfirm} initialFromCrypto={preselectedToken} />
+        <SwapPanel onConfirm={handleSwapConfirm} initialFromCrypto={preselectedToken} />
       </DialogContent>
+
+      {/* Trading Confirmation Dialog */}
+      {showConfirmation && tradeDetails && (
+        <TradingConfirmationDialog
+          open={showConfirmation}
+          onClose={handleConfirmationClose}
+          tradeDetails={tradeDetails}
+          onTradeComplete={handleTradeComplete}
+        />
+      )}
     </Dialog>
   );
 };
