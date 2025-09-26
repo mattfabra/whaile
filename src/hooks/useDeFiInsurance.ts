@@ -227,6 +227,19 @@ export const useDeFiInsurance = () => {
     );
   };
 
+  // Calculate current balance based on selected payment asset
+  const getCurrentBalance = () => {
+    if (!selectedPaymentAsset) return 0;
+    
+    // For USDT/USDC, use the wallet balance (USD balance)
+    if (selectedPaymentAsset.symbol === 'USDT' || selectedPaymentAsset.symbol === 'USDC') {
+      return balance;
+    }
+    
+    // For other assets, use the asset's amount directly
+    return selectedPaymentAsset.amount;
+  };
+
   return {
     // Blockchain Insurance
     coverageAmount,
@@ -243,7 +256,7 @@ export const useDeFiInsurance = () => {
     premiumDetails,
     handleBlockchainPurchase,
     isDemoMode,
-    currentBalance: balance,
+    currentBalance: getCurrentBalance(),
     formatNumber,
     canPurchase: canPurchase(),
     blockchainConfirmation,

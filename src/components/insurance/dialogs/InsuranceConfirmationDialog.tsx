@@ -75,6 +75,19 @@ export const InsuranceConfirmationDialog: React.FC<InsuranceConfirmationDialogPr
   const transactionAmount = data ? (data.premium || data.amount) : 0;
   const newBalance = currentBalance - transactionAmount;
   const isInsufficientBalance = transactionAmount > currentBalance;
+  
+  // Get the currency symbol to display
+  const currencySymbol = data?.token || 'USD';
+  const isUSDStablecoin = currencySymbol === 'USDT' || currencySymbol === 'USDC' || currencySymbol === 'USD';
+  
+  // Format amount with appropriate currency
+  const formatAmount = (amount: number) => {
+    if (isUSDStablecoin) {
+      return `$${amount.toFixed(2)}`;
+    } else {
+      return `${amount.toFixed(6)} ${currencySymbol}`;
+    }
+  };
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -153,18 +166,18 @@ export const InsuranceConfirmationDialog: React.FC<InsuranceConfirmationDialogPr
               <span className="text-sm text-muted-foreground">
                 {data.type === 'p2p' ? 'Valor Contribuição' : 'Prêmio Total'}
               </span>
-              <span className="font-medium">${transactionAmount.toFixed(2)}</span>
+              <span className="font-medium">{formatAmount(transactionAmount)}</span>
             </div>
             
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">Saldo Atual</span>
-              <span className="font-medium">${currentBalance.toFixed(2)}</span>
+              <span className="font-medium">{formatAmount(currentBalance)}</span>
             </div>
             
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">Novo Saldo</span>
               <span className={`font-medium ${newBalance < 0 ? 'text-red-500' : 'text-green-600'}`}>
-                ${newBalance.toFixed(2)}
+                {formatAmount(newBalance)}
               </span>
             </div>
           </div>
