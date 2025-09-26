@@ -95,9 +95,9 @@ export function useClosePositionDialog({
   
   const availableBalance = getAvailableBalance();
   
-  // Simplified repayment validation - use the corrected function
+  // Simplified repayment validation - use the corrected function with correct parameter order
   const repaymentValidation = type === "borrowing" 
-    ? validateRepaymentBalance(availableBalance, totalAmount, symbol, "close_position_dialog")
+    ? validateRepaymentBalance(totalAmount, availableBalance, symbol, "close_position_dialog")
     : { isValid: true, withinTolerance: true, adjustedAmount: totalAmount, message: undefined };
   
   const hasSufficientBalance = repaymentValidation.isValid;
