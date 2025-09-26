@@ -15,6 +15,7 @@ import { NewsCarousel } from "@/components/trading/crypto-market/NewsCarousel";
 import { SwapDialog } from "@/components/trading/SwapDialog";
 import { BuyCryptoDialog } from "@/components/trading/dialogs/BuyCryptoDialog";
 import { CryptoInsuranceDialog } from "@/components/insurance/dialogs/CryptoInsuranceDialog";
+import { CryptoPriceChart } from "@/components/crypto/CryptoPriceChart";
 import { ArrowUpDown } from "lucide-react";
 
 const CryptoDetails = () => {
@@ -204,33 +205,12 @@ const CryptoDetails = () => {
         </CardContent>
       </Card>
 
-      {/* Price Chart Placeholder */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Gráfico de Preços</CardTitle>
-            <div className="flex space-x-1">
-              {["1h", "24h", "7d", "30d", "90d"].map((period) => (
-                <Button
-                  key={period}
-                  variant={selectedTimeRange === period ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setSelectedTimeRange(period)}
-                >
-                  {period}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="h-64 bg-gradient-to-r from-primary/10 to-primary/5 rounded-lg flex items-center justify-center">
-            <p className="text-muted-foreground">
-              Gráfico interativo de preços ({selectedTimeRange})
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Real-time Price Chart */}
+      <CryptoPriceChart
+        symbol={cryptoData.symbol}
+        timeRange={selectedTimeRange as any}
+        onTimeRangeChange={setSelectedTimeRange as any}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Market Data */}
@@ -242,27 +222,41 @@ const CryptoDetails = () => {
             <div className="space-y-3">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Market Cap</span>
-                <span className="font-medium">$2.1T</span>
+                <span className="font-medium">
+                  {cryptoData.marketCap 
+                    ? `$${(cryptoData.marketCap / 1e9).toFixed(1)}B`
+                    : 'N/A'
+                  }
+                </span>
               </div>
               <Separator />
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Volume 24h</span>
-                <span className="font-medium">$45.2B</span>
+                <span className="font-medium">
+                  {cryptoData.volume24h 
+                    ? `$${(cryptoData.volume24h / 1e9).toFixed(1)}B`
+                    : 'N/A'
+                  }
+                </span>
               </div>
               <Separator />
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Circulating Supply</span>
-                <span className="font-medium">19.8M {cryptoData.symbol}</span>
+                <span className="text-muted-foreground">Preço Atual</span>
+                <span className="font-medium">${formatDecimal(cryptoData.price, 2)}</span>
               </div>
               <Separator />
               <div className="flex justify-between">
-                <span className="text-muted-foreground">All Time High</span>
-                <span className="font-medium">$69,045</span>
+                <span className="text-muted-foreground">Mudança 24h</span>
+                <span className={`font-medium ${changeColor}`}>
+                  {isPositive ? "+" : ""}{formatDecimal(cryptoData.change24h, 2)}%
+                </span>
               </div>
               <Separator />
               <div className="flex justify-between">
-                <span className="text-muted-foreground">All Time Low</span>
-                <span className="font-medium">$65.53</span>
+                <span className="text-muted-foreground">Última Atualização</span>
+                <span className="font-medium text-xs">
+                  {new Date(cryptoData.lastUpdated).toLocaleTimeString('pt-BR')}
+                </span>
               </div>
             </div>
           </CardContent>

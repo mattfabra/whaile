@@ -94,7 +94,17 @@ export const fetchPriceHistory = async (symbol: string, days: number): Promise<{
       throw new Error(`Unknown symbol: ${symbol}`);
     }
     
-    const url = `${COINGECKO_API_URL}/coins/${id}/market_chart?vs_currency=usd&days=${days}`;
+    // Adjust interval based on days for better granularity
+    let interval = '';
+    if (days === 1) {
+      interval = '&interval=hourly';
+    } else if (days <= 7) {
+      interval = '&interval=hourly';
+    } else {
+      interval = '&interval=daily';
+    }
+    
+    const url = `${COINGECKO_API_URL}/coins/${id}/market_chart?vs_currency=usd&days=${days}${interval}`;
     const response = await fetch(url);
     
     if (!response.ok) {
@@ -106,4 +116,25 @@ export const fetchPriceHistory = async (symbol: string, days: number): Promise<{
     console.error(`Error fetching price history for ${symbol}:`, error);
     return { prices: [] };
   }
+};
+
+// Enhanced version for chart data with better formatting
+export const fetchPriceHistoryForChart = async (symbol: string, days: number) => {
+  const result = await fetchPriceHistory(symbol, days);
+  
+  if (!result.prices || result.prices.length === 0) {
+    return { chartData: [], error: 'No price data available' };
+  }
+  
+  const chartData = result.prices.map(([timestamp, price]) => ({
+    timestamp,
+    price,
+    date: new Date(timestamp).toISOString().split('T')[0],
+    time: new Date(timestamp).toLocaleTimeString('pt-BR', { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    })
+  }));
+  
+  return { chartData, error: null };
 };
