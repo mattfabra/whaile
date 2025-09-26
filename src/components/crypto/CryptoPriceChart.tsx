@@ -201,12 +201,13 @@ export const CryptoPriceChart: React.FC<CryptoPriceChartProps> = ({
                   <Line
                     type="monotone"
                     dataKey="price"
-                    stroke={trendData?.isPositive ? 'hsl(var(--success))' : 'hsl(var(--destructive))'}
-                    strokeWidth={2}
+                    stroke="#2563eb"
+                    strokeWidth={3}
+                    connectNulls={true}
                     dot={false}
                     activeDot={{ 
-                      r: 4, 
-                      fill: trendData?.isPositive ? 'hsl(var(--success))' : 'hsl(var(--destructive))',
+                      r: 5, 
+                      fill: "#2563eb",
                       stroke: 'hsl(var(--background))',
                       strokeWidth: 2
                     }}
