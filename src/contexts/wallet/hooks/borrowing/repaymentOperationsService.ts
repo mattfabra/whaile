@@ -7,9 +7,25 @@ import { borrowingCalculations } from "./borrowingCalculations";
 import { collateralManagementService } from "./collateralManagementService";
 import { formatDecimal } from "@/lib/utils";
 import { validateRepaymentBalance } from "@/utils/financialValidation";
+import { useWallet } from "@/contexts/WalletContext";
 
 export const useRepaymentOperationsService = () => {
   const { toast } = useToast();
+  const { balance, assets } = useWallet();
+
+  // Helper function to get available balance for an asset
+  const getAvailableBalance = (asset: string): number => {
+    if (asset === "USDT") {
+      // For USDT, sum balance + USDT assets (minus locked collateral)
+      const usdtAsset = assets.find(a => a.symbol === "USDT");
+      const usdtAmount = usdtAsset ? usdtAsset.amount : 0;
+      return balance + usdtAmount;
+    } else {
+      // For other assets, get the amount from assets array
+      const assetData = assets.find(a => a.symbol === asset);
+      return assetData ? assetData.amount : 0;
+    }
+  };
 
   const repayBorrowing = async (
     id: string, 
@@ -33,17 +49,20 @@ export const useRepaymentOperationsService = () => {
       }
       
       const totalDebt = borrowingCalculations.calculateTotalDebt(position.amount, position.interest);
+      const availableBalance = getAvailableBalance(position.asset);
       
       console.log("💳 [REPAY] Debt details:", {
+        asset: position.asset,
         principal: formatDecimal(position.amount),
         interest: formatDecimal(position.interest),
         totalDebt: formatDecimal(totalDebt),
+        availableBalance: formatDecimal(availableBalance),
         repaymentAmount: formatDecimal(amount),
         isFullRepayment: amount >= totalDebt - 1e-5 // Using tolerance for comparison
       });
       
-      // Enhanced repayment validation
-      const validation = validateRepaymentBalance(amount, totalDebt, position.asset, "repayment_service");
+      // Enhanced repayment validation with correct parameter order
+      const validation = validateRepaymentBalance(availableBalance, totalDebt, position.asset, "repayment_service");
       
       if (!validation.isValid) {
         console.error("❌ [REPAY] Repayment validation failed:", validation);
