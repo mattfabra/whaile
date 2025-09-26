@@ -86,35 +86,32 @@ export const SYMBOL_TO_ID: Record<string, string> = Object.entries(ID_TO_SYMBOL)
   {} as Record<string, string>
 );
 
-// Get price history for a specific cryptocurrency
-export const fetchPriceHistory = async (symbol: string, days: number): Promise<{prices: [number, number][]}> => {
+export const fetchPriceHistory = async (symbol: string, days: number = 1) => {
   try {
-    const id = SYMBOL_TO_ID[symbol];
-    if (!id) {
-      throw new Error(`Unknown symbol: ${symbol}`);
-    }
+    // Use Supabase Edge Function proxy to bypass CORS
+    const proxyUrl = `https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/crypto-price-proxy?symbol=${encodeURIComponent(symbol)}&days=${days}`;
     
-    // Adjust interval based on days for better granularity
-    let interval = '';
-    if (days === 1) {
-      interval = '&interval=hourly';
-    } else if (days <= 7) {
-      interval = '&interval=hourly';
-    } else {
-      interval = '&interval=daily';
-    }
-    
-    const url = `${COINGECKO_API_URL}/coins/${id}/market_chart?vs_currency=usd&days=${days}${interval}`;
-    const response = await fetch(url);
-    
+    const response = await fetch(proxyUrl, {
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+
     if (!response.ok) {
-      throw new Error(`CoinGecko API error: ${response.status}`);
+      const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+      throw new Error(`API Error ${response.status}: ${errorData.error || 'Failed to fetch'}`);
     }
+
+    const data = await response.json();
     
-    return await response.json();
+    if (!data.prices || !Array.isArray(data.prices)) {
+      throw new Error('Invalid data format received from API');
+    }
+
+    return data;
   } catch (error) {
-    console.error(`Error fetching price history for ${symbol}:`, error);
-    return { prices: [] };
+    console.error('Error fetching price history:', error);
+    throw error;
   }
 };
 

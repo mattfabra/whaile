@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchPriceHistory, SYMBOL_TO_ID } from '@/services/crypto/coingeckoApi';
+import { generateFallbackChartData } from '@/services/crypto/chartFallback';
 
 export interface ChartDataPoint {
   timestamp: number;
@@ -128,12 +129,22 @@ export const useCryptoPriceChart = (symbol: string, timeRange: TimeRange = '24h'
     } catch (err) {
       console.error('Error fetching chart data:', err);
       if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : 'Erro ao carregar dados do gráfico');
-        
-        // Try to use cached data even if expired
-        if (cached) {
-          setChartData(cached.data);
-          setLastUpdate(new Date(cached.timestamp));
+        // Use fallback data when API fails
+        try {
+          const fallbackData = generateFallbackChartData(symbol, config.days);
+          const processedFallbackData = processRawData(fallbackData.prices, timeRange);
+          
+          setChartData(processedFallbackData);
+          setLastUpdate(new Date());
+          setError('Usando dados simulados - API temporariamente indisponível');
+        } catch (fallbackErr) {
+          setError(err instanceof Error ? err.message : 'Erro ao carregar dados do gráfico');
+          
+          // Try to use cached data even if expired
+          if (cached) {
+            setChartData(cached.data);
+            setLastUpdate(new Date(cached.timestamp));
+          }
         }
       }
     } finally {
