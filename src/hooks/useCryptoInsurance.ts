@@ -12,11 +12,12 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
   const [duration, setDuration] = useState<number>(30); // days
   const [loading, setLoading] = useState(false);
   
-  const { balance, assets } = useWallet();
+  const { balance, assets = [] } = useWallet();
   const { createBlockchainPolicy } = useInsurance();
   const { toast } = useToast();
   
-  const calculatePremium = () => {
+  // Calculate premium details with useMemo for stability
+  const premiumDetails = useMemo(() => {
     const amount = parseFloat(coverageAmount);
     if (isNaN(amount)) return { base: 0, oracle: 0, network: 0, total: 0 };
     
@@ -56,12 +57,11 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
       network: networkFee,
       total: totalPremium
     };
-  };
-  
-  const premiumDetails = calculatePremium();
+  }, [coverageAmount, riskType, duration]);
   
   // Calculate available USDT balance for premium payment
   const availableUsdtBalance = useMemo(() => {
+    if (!Array.isArray(assets)) return 0;
     const usdtAsset = assets.find(asset => asset.symbol === 'USDT');
     const usdtAmount = usdtAsset ? usdtAsset.amount : 0;
     return collateralManagementService.getAvailableBalance('USDT', usdtAmount);
@@ -69,6 +69,7 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
 
   // Calculate available balance of the specific token
   const availableTokenBalance = useMemo(() => {
+    if (!Array.isArray(assets) || !token) return 0;
     const tokenAsset = assets.find(asset => asset.symbol.toLowerCase() === token.toLowerCase());
     const tokenAmount = tokenAsset ? tokenAsset.amount : 0;
     return collateralManagementService.getAvailableBalance(token.toUpperCase(), tokenAmount);
