@@ -80,6 +80,7 @@ export function CryptoInsuranceDialog({
     setDuration,
     loading,
     currentBalance,
+    currentBalanceSymbol,
     premiumDetails,
     canPurchase,
     handlePurchase,
@@ -131,7 +132,7 @@ export function CryptoInsuranceDialog({
             <div className="rounded-lg bg-muted/50 p-3">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">Saldo disponível</span>
-                <span className="font-medium">${formatNumber(currentBalance)}</span>
+                <span className="font-medium">{formatNumber(currentBalance)} {currentBalanceSymbol}</span>
               </div>
             </div>
             

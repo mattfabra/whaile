@@ -60,12 +60,19 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
   
   const premiumDetails = calculatePremium();
   
-  // Calculate available USDT balance (not locked in staking, lending, or borrowing)
+  // Calculate available USDT balance for premium payment
   const availableUsdtBalance = useMemo(() => {
     const usdtAsset = assets.find(asset => asset.symbol === 'USDT');
     const usdtAmount = usdtAsset ? usdtAsset.amount : 0;
     return collateralManagementService.getAvailableBalance('USDT', usdtAmount);
   }, [assets]);
+
+  // Calculate available balance of the specific token
+  const availableTokenBalance = useMemo(() => {
+    const tokenAsset = assets.find(asset => asset.symbol.toLowerCase() === token.toLowerCase());
+    const tokenAmount = tokenAsset ? tokenAsset.amount : 0;
+    return collateralManagementService.getAvailableBalance(token.toUpperCase(), tokenAmount);
+  }, [assets, token]);
   
   const canPurchase = useMemo(() => {
     const amount = parseFloat(coverageAmount || "0");
@@ -228,7 +235,8 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
     duration,
     setDuration,
     loading,
-    currentBalance: availableUsdtBalance,
+    currentBalance: availableTokenBalance,
+    currentBalanceSymbol: token.toUpperCase(),
     premiumDetails,
     canPurchase,
     handlePurchase,
