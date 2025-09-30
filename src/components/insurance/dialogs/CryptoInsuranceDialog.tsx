@@ -125,7 +125,7 @@ export function CryptoInsuranceDialog({
   
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col">
+      <DialogContent className="sm:max-w-lg max-h-[95vh] flex flex-col overflow-hidden">
         <DialogHeader className="flex-shrink-0">
           <DialogTitle className="flex items-center space-x-2">
             <Shield className="h-5 w-5" />
@@ -133,8 +133,8 @@ export function CryptoInsuranceDialog({
           </DialogTitle>
         </DialogHeader>
         
-        <ScrollArea className="flex-1 -mx-6 px-6">
-          <div className="space-y-4 py-2">
+        <ScrollArea className="flex-1 overflow-y-auto pr-4">
+          <div className="space-y-4 pb-8">
             {/* Balance Info */}
             <div className="rounded-lg bg-muted/50 p-3">
               <div className="flex justify-between items-center">
@@ -292,7 +292,7 @@ export function CryptoInsuranceDialog({
           </div>
         </ScrollArea>
         
-        <DialogFooter className="flex-shrink-0">
+        <DialogFooter className="flex-shrink-0 mt-4 pt-4 border-t">
           <Button onClick={onClose} variant="outline">
             Cancelar
           </Button>
