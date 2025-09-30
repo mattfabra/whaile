@@ -84,7 +84,11 @@ export function CryptoInsuranceDialog({
     premiumDetails,
     canPurchase,
     handlePurchase,
-    formatNumber
+    formatNumber,
+    maxCoverageUSD,
+    cryptoEquivalent,
+    hasSufficientCrypto,
+    tokenPrice
   } = useCryptoInsurance(token, onClose);
   
   // Apply initial data when dialog opens
@@ -109,12 +113,13 @@ export function CryptoInsuranceDialog({
   };
   
   const handleMaxClick = () => {
-    setCoverageAmount(currentBalance.toString());
+    setCoverageAmount(maxCoverageUSD.toFixed(2));
   };
   
   const selectedRiskType = riskTypeOptions.find(opt => opt.value === riskType);
   const selectedDuration = durationOptions.find(opt => opt.value === duration);
-  const insufficientBalance = premiumDetails.total > currentBalance;
+  const insufficientUsdtForPremium = premiumDetails.total > 0 && premiumDetails.total > currentBalance;
+  const insufficientCrypto = !hasSufficientCrypto && parseFloat(coverageAmount || "0") > 0;
   
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -148,6 +153,7 @@ export function CryptoInsuranceDialog({
                   placeholder="0.00"
                   value={coverageAmount}
                   onChange={(e) => handleCoverageAmountChange(e.target.value)}
+                  className={insufficientCrypto ? "border-destructive" : ""}
                 />
                 <Button
                   variant="ghost"
@@ -158,6 +164,12 @@ export function CryptoInsuranceDialog({
                   Máx
                 </Button>
               </div>
+              {/* Crypto Equivalent */}
+              {coverageAmount && parseFloat(coverageAmount) > 0 && tokenPrice > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  ≈ {formatNumber(cryptoEquivalent)} {currentBalanceSymbol}
+                </p>
+              )}
             </div>
             
             {/* Risk Type Selection */}
@@ -237,11 +249,21 @@ export function CryptoInsuranceDialog({
               </div>
             )}
             
-            {insufficientBalance && (
+            {insufficientCrypto && (
               <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
                 <p className="text-sm text-destructive">
-                  Saldo insuficiente para pagar o prêmio. 
-                  Necessário: ${formatNumber(premiumDetails.total)}
+                  Saldo insuficiente de {currentBalanceSymbol}. 
+                  Você tem: {formatNumber(currentBalance)} {currentBalanceSymbol} 
+                  | Necessário: {formatNumber(cryptoEquivalent)} {currentBalanceSymbol}
+                </p>
+              </div>
+            )}
+            
+            {insufficientUsdtForPremium && (
+              <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                <p className="text-sm text-destructive">
+                  Saldo insuficiente de USDT para pagar o prêmio. 
+                  Necessário: ${formatNumber(premiumDetails.total)} USDT
                 </p>
               </div>
             )}
