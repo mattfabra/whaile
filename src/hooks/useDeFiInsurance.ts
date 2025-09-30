@@ -6,10 +6,13 @@ import { useInsuranceConfirmation } from "./insurance/useInsuranceConfirmation";
 import { useP2PInsurance } from "@/hooks/useP2PInsurance";
 import { toast } from "@/hooks/use-toast";
 import { Asset } from "@/types/wallet";
+import { useCryptoPrice } from "@/services/crypto/priceHooks";
+import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 
 export const useDeFiInsurance = () => {
   const { createBlockchainPolicy, isDemoMode, createP2PContribution } = useInsurance();
-  const { balance, assets, sellAsset } = useWallet();
+  const wallet = useWallet();
+  const { balance, assets, sellAsset } = wallet;
   const blockchainConfirmation = useInsuranceConfirmation();
   const p2pConfirmation = useInsuranceConfirmation();
   
@@ -27,6 +30,9 @@ export const useDeFiInsurance = () => {
   
   const p2pInsurance = useP2PInsurance();
   
+  // Get real-time price for selected payment asset
+  const { price: tokenPrice } = useCryptoPrice(paymentAsset);
+  
   // Available assets for payment (filter out assets with very small amounts)
   const availableAssets = useMemo(() => {
     return assets.filter(asset => asset.amount > 0.001);
@@ -37,26 +43,20 @@ export const useDeFiInsurance = () => {
     return availableAssets.find(asset => asset.symbol === paymentAsset) || availableAssets[0];
   }, [availableAssets, paymentAsset]);
   
-  // Mock USD prices for crypto assets (in a real app, this would come from an API)
-  const getAssetUSDPrice = (symbol: string): number => {
-    const prices: Record<string, number> = {
-      'USDT': 1.0,
-      'USDC': 1.0,
-      'BTC': 45000,
-      'ETH': 2500,
-      'BNB': 300,
-      'ADA': 0.5,
-      'SOL': 100,
-      'DOT': 8,
-      'LINK': 15,
-      'MATIC': 1.2,
-    };
-    return prices[symbol] || 1;
-  };
+  // Get available balance of the selected payment asset (considering collateral locks)
+  const availablePaymentBalance = useMemo(() => {
+    if (!selectedPaymentAsset) return 0;
+    return collateralManagementService.getAvailableBalance(
+      selectedPaymentAsset.symbol,
+      selectedPaymentAsset.amount
+    );
+  }, [selectedPaymentAsset]);
   
   const calculatePremium = () => {
     const amount = parseFloat(coverageAmount);
-    if (isNaN(amount) || !selectedPaymentAsset) return { base: 0, oracle: 0, network: 0, total: 0, totalUSD: 0 };
+    if (isNaN(amount) || !selectedPaymentAsset || !tokenPrice?.price) {
+      return { base: 0, oracle: 0, network: 0, total: 0, totalUSD: 0 };
+    }
     
     // Base premium rate varies by risk type and duration
     let baseRate = 0.05; // 5% base rate
@@ -89,8 +89,8 @@ export const useDeFiInsurance = () => {
     const networkFeeUSD = amount * 0.0025; // 0.25%
     const totalPremiumUSD = basePremiumUSD + oracleFeeUSD + networkFeeUSD;
     
-    // Convert to selected payment asset
-    const assetPrice = getAssetUSDPrice(selectedPaymentAsset.symbol);
+    // Convert to selected payment asset using real-time price
+    const assetPrice = tokenPrice.price;
     const basePremium = basePremiumUSD / assetPrice;
     const oracleFee = oracleFeeUSD / assetPrice;
     const networkFee = networkFeeUSD / assetPrice;
@@ -113,7 +113,7 @@ export const useDeFiInsurance = () => {
       amount > 0 &&
       premiumDetails.total > 0 &&
       selectedPaymentAsset &&
-      premiumDetails.total <= selectedPaymentAsset.amount &&
+      premiumDetails.total <= availablePaymentBalance &&
       !blockchainConfirmation.isLoading
     );
   };
@@ -168,17 +168,20 @@ export const useDeFiInsurance = () => {
         console.log("Executing blockchain policy creation");
         const durationInSeconds = duration * 24 * 60 * 60;
         
-        // Deduct premium from selected asset
-        if (selectedPaymentAsset) {
-          await sellAsset(selectedPaymentAsset.symbol, premiumDetails.total, getAssetUSDPrice(selectedPaymentAsset.symbol));
-        }
+        // Create policy with token and price info
+        const policy = await createBlockchainPolicy(
+          amount, 
+          riskType, 
+          durationInSeconds,
+          selectedPaymentAsset?.symbol || 'USDT',
+          tokenPrice?.price || 1
+        );
         
-        const policy = await createBlockchainPolicy(amount, riskType, durationInSeconds);
         if (policy) {
           setCoverageAmount("");
           toast({
             title: isDemoMode ? "Seguro blockchain adquirido (Demo)" : "Seguro blockchain adquirido",
-            description: `Você adquiriu uma cobertura de $${formatNumber(amount)} contra ${riskTypeLabels[riskType]}.`,
+            description: `Você adquiriu uma cobertura de $${formatNumber(amount)} contra ${riskTypeLabels[riskType]}. Prêmio: ${formatNumber(premiumDetails.total)} ${selectedPaymentAsset?.symbol}`,
           });
         }
       }
@@ -227,17 +230,9 @@ export const useDeFiInsurance = () => {
     );
   };
 
-  // Calculate current balance based on selected payment asset
+  // Calculate current balance based on selected payment asset (available balance)
   const getCurrentBalance = () => {
-    if (!selectedPaymentAsset) return 0;
-    
-    // For USDT/USDC, use the wallet balance (USD balance)
-    if (selectedPaymentAsset.symbol === 'USDT' || selectedPaymentAsset.symbol === 'USDC') {
-      return balance;
-    }
-    
-    // For other assets, use the asset's amount directly
-    return selectedPaymentAsset.amount;
+    return availablePaymentBalance;
   };
 
   return {
@@ -260,7 +255,6 @@ export const useDeFiInsurance = () => {
     formatNumber,
     canPurchase: canPurchase(),
     blockchainConfirmation,
-    getAssetUSDPrice,
     
     // P2P Insurance
     pools: p2pInsurance.pools,

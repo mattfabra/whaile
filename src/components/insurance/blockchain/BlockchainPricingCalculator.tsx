@@ -38,7 +38,7 @@ export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorPr
   paymentAsset = "USDT",
   selectedAssetBalance = 0
 }) => {
-  const insufficientBalance = premiumDetails.total > selectedAssetBalance;
+  const insufficientBalance = premiumDetails.total > currentBalance;
   const durationInDays = Math.round(duration / (24 * 60 * 60));
   
   return (
@@ -92,8 +92,9 @@ export const BlockchainPricingCalculator: React.FC<BlockchainPricingCalculatorPr
       {insufficientBalance && (
         <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
           <p className="text-sm text-destructive">
-            Saldo insuficiente para pagar o prêmio. 
-            Necessário: {formatNumber(premiumDetails.total)} {paymentAsset} (${formatNumber(premiumDetails.totalUSD)})
+            Saldo disponível insuficiente de {paymentAsset} para pagar o prêmio. 
+            Você tem: {formatNumber(currentBalance)} {paymentAsset} disponível
+            | Necessário: {formatNumber(premiumDetails.total)} {paymentAsset} (${formatNumber(premiumDetails.totalUSD)})
           </p>
         </div>
       )}

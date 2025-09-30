@@ -122,7 +122,7 @@ export const BlockchainInputForm: React.FC<BlockchainInputFormProps> = ({
           <div className="rounded-lg bg-muted/50 p-3">
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">Saldo disponível ({selectedPaymentAsset.symbol})</span>
-              <span className="font-medium">{formatNumber(selectedPaymentAsset.amount)}</span>
+              <span className="font-medium">{formatNumber(currentBalance)}</span>
             </div>
           </div>
         )}
