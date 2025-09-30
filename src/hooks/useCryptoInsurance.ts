@@ -61,13 +61,19 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
     };
   }, [coverageAmount, riskType, duration]);
   
-  // Calculate available USDT balance for premium payment
-  const availableUsdtBalance = useMemo(() => {
-    if (!Array.isArray(assets)) return 0;
-    const usdtAsset = assets.find(asset => asset.symbol === 'USDT');
-    const usdtAmount = usdtAsset ? usdtAsset.amount : 0;
-    return collateralManagementService.getAvailableBalance('USDT', usdtAmount);
-  }, [assets]);
+  // Calculate premium in crypto (not USD)
+  const premiumInCrypto = useMemo(() => {
+    if (!tokenPrice?.price || premiumDetails.total === 0) return 0;
+    return premiumDetails.total / tokenPrice.price;
+  }, [premiumDetails.total, tokenPrice]);
+
+  // Calculate available balance of the specific token for premium payment
+  const availableTokenForPremium = useMemo(() => {
+    if (!Array.isArray(assets) || !token) return 0;
+    const tokenAsset = assets.find(asset => asset.symbol.toLowerCase() === token.toLowerCase());
+    const tokenAmount = tokenAsset ? tokenAsset.amount : 0;
+    return collateralManagementService.getAvailableBalance(token.toUpperCase(), tokenAmount);
+  }, [assets, token]);
 
   // Calculate available balance of the specific token
   const availableTokenBalance = useMemo(() => {
@@ -90,21 +96,26 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
     return amount / tokenPrice.price;
   }, [coverageAmount, tokenPrice]);
 
-  // Check if user has enough crypto for the USD amount specified
+  // Check if user has enough crypto for the USD amount specified (coverage)
   const hasSufficientCrypto = useMemo(() => {
     return cryptoEquivalent <= availableTokenBalance;
   }, [cryptoEquivalent, availableTokenBalance]);
+
+  // Check if user has enough crypto to pay the premium
+  const hasSufficientForPremium = useMemo(() => {
+    return premiumInCrypto <= availableTokenForPremium;
+  }, [premiumInCrypto, availableTokenForPremium]);
   
   const canPurchase = useMemo(() => {
     const amount = parseFloat(coverageAmount || "0");
     return (
       amount > 0 &&
       premiumDetails.total > 0 &&
-      premiumDetails.total <= availableUsdtBalance &&
+      hasSufficientForPremium &&
       hasSufficientCrypto &&
       !loading
     );
-  }, [coverageAmount, premiumDetails.total, availableUsdtBalance, hasSufficientCrypto, loading]);
+  }, [coverageAmount, premiumDetails.total, hasSufficientForPremium, hasSufficientCrypto, loading]);
   
   const formatNumber = (num: number) => {
     if (num >= 1000000) {
@@ -156,15 +167,18 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
         .insert({
           user_id: userId,
           transaction_type: 'insurance_contribute',
-          from_asset: 'USDT',
+          from_asset: token.toUpperCase(),
           to_asset: `${token.toUpperCase()}_INSURANCE`,
-          from_amount: premiumDetails.total,
+          from_amount: premiumInCrypto,
           to_amount: parseFloat(coverageAmount),
           status: 'confirmed',
           metadata: {
             risk_type: riskType,
             duration_days: duration,
             premium_breakdown: premiumDetails,
+            premium_usd: premiumDetails.total,
+            premium_crypto: premiumInCrypto,
+            token_price: tokenPrice?.price,
             source: 'crypto_details_insurance'
           }
         });
@@ -191,7 +205,9 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
       const policy = await createBlockchainPolicy(
         parseFloat(coverageAmount),
         riskType,
-        durationInSeconds
+        durationInSeconds,
+        token,
+        tokenPrice?.price || 0
       );
       
       if (policy) {
@@ -266,6 +282,8 @@ export const useCryptoInsurance = (token: string, onClose: () => void) => {
     maxCoverageUSD,
     cryptoEquivalent,
     hasSufficientCrypto,
+    hasSufficientForPremium,
+    premiumInCrypto,
     tokenPrice: tokenPrice?.price || 0
   };
 };

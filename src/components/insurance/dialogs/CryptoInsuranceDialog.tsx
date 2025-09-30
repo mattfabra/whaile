@@ -88,6 +88,8 @@ export function CryptoInsuranceDialog({
     maxCoverageUSD,
     cryptoEquivalent,
     hasSufficientCrypto,
+    hasSufficientForPremium,
+    premiumInCrypto,
     tokenPrice
   } = useCryptoInsurance(token, onClose);
   
@@ -118,7 +120,7 @@ export function CryptoInsuranceDialog({
   
   const selectedRiskType = riskTypeOptions.find(opt => opt.value === riskType);
   const selectedDuration = durationOptions.find(opt => opt.value === duration);
-  const insufficientUsdtForPremium = premiumDetails.total > 0 && premiumDetails.total > currentBalance;
+  const insufficientForPremium = !hasSufficientForPremium && premiumDetails.total > 0;
   const insufficientCrypto = !hasSufficientCrypto && parseFloat(coverageAmount || "0") > 0;
   
   return (
@@ -241,8 +243,12 @@ export function CryptoInsuranceDialog({
                     </div>
                     <Separator />
                     <div className="flex justify-between font-medium">
-                      <span>Total do prêmio</span>
+                      <span>Total do prêmio (USD)</span>
                       <span>${formatNumber(premiumDetails.total)}</span>
+                    </div>
+                    <div className="flex justify-between font-medium text-primary">
+                      <span>Prêmio em {currentBalanceSymbol}</span>
+                      <span>{formatNumber(premiumInCrypto)} {currentBalanceSymbol}</span>
                     </div>
                   </div>
                 </div>
@@ -252,18 +258,19 @@ export function CryptoInsuranceDialog({
             {insufficientCrypto && (
               <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
                 <p className="text-sm text-destructive">
-                  Saldo insuficiente de {currentBalanceSymbol}. 
+                  Saldo insuficiente de {currentBalanceSymbol} para cobertura. 
                   Você tem: {formatNumber(currentBalance)} {currentBalanceSymbol} 
                   | Necessário: {formatNumber(cryptoEquivalent)} {currentBalanceSymbol}
                 </p>
               </div>
             )}
             
-            {insufficientUsdtForPremium && (
+            {insufficientForPremium && (
               <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
                 <p className="text-sm text-destructive">
-                  Saldo insuficiente de USDT para pagar o prêmio. 
-                  Necessário: ${formatNumber(premiumDetails.total)} USDT
+                  Saldo insuficiente de {currentBalanceSymbol} para pagar o prêmio. 
+                  Você tem: {formatNumber(currentBalance)} {currentBalanceSymbol}
+                  | Necessário: {formatNumber(premiumInCrypto)} {currentBalanceSymbol}
                 </p>
               </div>
             )}

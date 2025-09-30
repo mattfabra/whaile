@@ -12,6 +12,9 @@ interface CreateBlockchainPolicyParams {
   addFunds: (amount: number) => void;
   policies: InsurancePolicy[];
   setPolicies: (policies: InsurancePolicy[]) => void;
+  token: string;
+  tokenPrice: number;
+  deductFromAsset: (symbol: string, amount: number) => boolean;
 }
 
 export const createBlockchainPolicy = async ({
@@ -22,35 +25,44 @@ export const createBlockchainPolicy = async ({
   balance,
   addFunds,
   policies,
-  setPolicies
+  setPolicies,
+  token,
+  tokenPrice,
+  deductFromAsset
 }: CreateBlockchainPolicyParams): Promise<InsurancePolicy | null> => {
-  // Calculate premium (5% + 0.5% oracle fee + 0.25% network fee)
+  // Calculate premium in USD (5% + 0.5% oracle fee + 0.25% network fee)
   const basePremium = coverageAmount * 0.05;
   const oracleFee = coverageAmount * 0.005;
   const networkFee = coverageAmount * 0.0025;
-  const totalPremium = basePremium + oracleFee + networkFee;
+  const totalPremiumUSD = basePremium + oracleFee + networkFee;
   
-  // Check available balance (not locked in staking, lending, or borrowing)
-  const availableBalance = collateralManagementService.getAvailableBalance('USD', balance);
-  
-  console.log(`Blockchain Insurance: Coverage ${coverageAmount}, Premium ${totalPremium}, Total Balance ${balance}, Available Balance ${availableBalance}`);
-  
-  if (availableBalance < totalPremium) {
-    const lockedAmount = balance - availableBalance;
+  // Calculate premium in crypto
+  if (tokenPrice <= 0) {
     toast({
-      title: "Saldo disponível insuficiente",
-      description: lockedAmount > 0 
-        ? `Você tem $${balance.toFixed(2)} no total, mas $${lockedAmount.toFixed(2)} estão bloqueados em outras operações. Saldo disponível: $${availableBalance.toFixed(2)}. Necessário: $${totalPremium.toFixed(2)}`
-        : `Você precisa de pelo menos $${totalPremium.toFixed(2)} em saldo disponível para comprar esta apólice. Saldo disponível: $${availableBalance.toFixed(2)}`,
+      title: "Erro ao processar",
+      description: "Não foi possível obter o preço do token. Tente novamente.",
       variant: "destructive",
     });
     return null;
   }
   
+  const premiumInCrypto = totalPremiumUSD / tokenPrice;
+  
+  console.log(`Blockchain Insurance: Coverage $${coverageAmount}, Premium $${totalPremiumUSD} (${premiumInCrypto.toFixed(6)} ${token.toUpperCase()})`);
+  
   try {
-    // Deduct the premium from user's wallet (will use USDT first, then balance)
-    console.log(`Deducting ${totalPremium} from wallet for blockchain policy`);
-    addFunds(-totalPremium);
+    // Deduct the premium from the specific crypto asset
+    console.log(`Attempting to deduct ${premiumInCrypto} ${token.toUpperCase()} for insurance premium`);
+    const success = deductFromAsset(token, premiumInCrypto);
+    
+    if (!success) {
+      toast({
+        title: "Saldo insuficiente",
+        description: `Você precisa de pelo menos ${premiumInCrypto.toFixed(6)} ${token.toUpperCase()} para pagar o prêmio do seguro.`,
+        variant: "destructive",
+      });
+      return null;
+    }
     
     // Create the policy
     const now = new Date();
@@ -61,11 +73,11 @@ export const createBlockchainPolicy = async ({
       userId: account,
       type: 'blockchain',
       coverageAmount,
-      premium: totalPremium,
+      premium: totalPremiumUSD,
       startDate: now.toISOString(),
       endDate: endDate.toISOString(),
       active: true,
-      coverageAssets: ['USD'],
+      coverageAssets: [token.toUpperCase()],
       riskType,
       nftId: `nft-${Date.now()}`
     };
@@ -85,7 +97,7 @@ export const createBlockchainPolicy = async ({
     
     toast({
       title: "Apólice criada com sucesso",
-      description: `Sua apólice de $${coverageAmount.toFixed(2)} foi criada e um NFT foi gerado.`,
+      description: `Sua apólice de $${coverageAmount.toFixed(2)} foi criada. Prêmio pago: ${premiumInCrypto.toFixed(6)} ${token.toUpperCase()}`,
     });
     
     console.log(`Blockchain policy created successfully:`, newPolicy);

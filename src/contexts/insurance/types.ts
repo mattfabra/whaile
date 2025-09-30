@@ -17,7 +17,9 @@ export interface InsuranceContextType {
   createBlockchainPolicy: (
     coverageAmount: number,
     riskType: RiskType,
-    duration: number
+    duration: number,
+    token?: string,
+    tokenPrice?: number
   ) => Promise<InsurancePolicy | null>;
   createP2PContribution: (
     poolId: string,

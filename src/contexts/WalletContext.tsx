@@ -42,7 +42,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
   
   // Use the refactored balance management hook
-  const { calculateEffectiveBalance, enhancedAddFunds, addAssetToWallet } = useWalletBalance({
+  const { calculateEffectiveBalance, enhancedAddFunds, addAssetToWallet, deductFromAsset } = useWalletBalance({
     assets: assetOps.assets,
     setAssets: assetOps.setAssets,
     balance: assetOps.balance,
@@ -100,8 +100,9 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addAsset: addAssetToWallet,
     addAssetDirectly: assetOps.addAssetDirectly,
     setAssets: assetOps.setAssets,
-    setBorrowingPositions: portfolioState.setBorrowingPositions
-  };
+    setBorrowingPositions: portfolioState.setBorrowingPositions,
+    deductFromAsset // Add the new function to context
+  } as any; // Type assertion needed for new property
 
   console.log("🏦 [WALLET PROVIDER] Context value created, rendering children");
 

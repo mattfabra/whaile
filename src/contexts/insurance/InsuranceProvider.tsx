@@ -16,7 +16,8 @@ const InsuranceContext = createContext<InsuranceContextType | undefined>(undefin
 
 export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isConnected, account } = useWalletConnection();
-  const { addFunds, balance, assets } = useWallet();
+  const wallet = useWallet();
+  const { addFunds, balance, assets } = wallet;
   
   // Use demo account when in demo mode
   const effectiveAccount = isDemoMode ? 'demo-user' : account;
@@ -39,7 +40,9 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const handleCreateBlockchainPolicy = async (
     coverageAmount: number,
     riskType: any,
-    duration: number
+    duration: number,
+    token: string = 'USDT',
+    tokenPrice: number = 1
   ) => {
     if (!isConnected && !isDemoMode) {
       toast({
@@ -50,6 +53,12 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return null;
     }
     
+    // Get deductFromAsset function from wallet context
+    const deductFromAsset = (wallet as any).deductFromAsset || (() => {
+      console.error('deductFromAsset not available in wallet context');
+      return false;
+    });
+    
     return createBlockchainPolicy({
       account: effectiveAccount,
       coverageAmount,
@@ -58,7 +67,10 @@ export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       balance: effectiveBalance,
       addFunds,
       policies,
-      setPolicies
+      setPolicies,
+      token,
+      tokenPrice,
+      deductFromAsset
     });
   };
   

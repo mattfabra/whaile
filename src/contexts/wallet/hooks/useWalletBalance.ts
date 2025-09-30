@@ -95,9 +95,39 @@ export const useWalletBalance = ({ assets, setAssets, balance, addFunds }: UseWa
     }
   };
 
+  // Deduct amount from specific asset
+  const deductFromAsset = (symbol: string, amount: number): boolean => {
+    console.log(`💸 [WALLET] Attempting to deduct ${amount} from ${symbol}`);
+    const assetIndex = assets.findIndex(a => a.symbol.toUpperCase() === symbol.toUpperCase());
+    
+    if (assetIndex < 0) {
+      console.error(`❌ [WALLET] Asset ${symbol} not found`);
+      return false;
+    }
+    
+    const asset = assets[assetIndex];
+    if (asset.amount < amount) {
+      console.error(`❌ [WALLET] Insufficient ${symbol}. Required: ${amount}, Available: ${asset.amount}`);
+      return false;
+    }
+    
+    // Deduct from asset
+    const newAssets = [...assets];
+    newAssets[assetIndex] = {
+      ...asset,
+      amount: asset.amount - amount,
+      value: asset.value - amount // Assuming 1:1 for stablecoins or will be recalculated
+    };
+    setAssets(newAssets);
+    
+    console.log(`✅ [WALLET] Deducted ${amount} from ${symbol}. New balance: ${newAssets[assetIndex].amount}`);
+    return true;
+  };
+
   return {
     calculateEffectiveBalance,
     enhancedAddFunds,
-    addAssetToWallet
+    addAssetToWallet,
+    deductFromAsset
   };
 };
