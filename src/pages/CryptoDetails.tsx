@@ -78,33 +78,6 @@ const CryptoDetails = () => {
           <div className="h-16 bg-muted rounded"></div>
           <div className="h-64 bg-muted rounded"></div>
         </div>
-        {/* Always render modals to maintain hook consistency */}
-        <StakeTokensDialog
-          open={false}
-          onOpenChange={() => {}}
-          selectedAsset=""
-          setSelectedAsset={() => {}}
-        />
-        <LendingActionDialog
-          open={false}
-          onClose={() => {}}
-          token=""
-        />
-        <BorrowingActionDialog
-          open={false}
-          onClose={() => {}}
-          token=""
-        />
-        <BuyCryptoDialog
-          open={false}
-          onClose={() => {}}
-          token=""
-        />
-        <CryptoInsuranceDialog
-          open={false}
-          onClose={() => {}}
-          token=""
-        />
       </main>
     );
   }
@@ -129,33 +102,6 @@ const CryptoDetails = () => {
             </p>
           </CardContent>
         </Card>
-        {/* Always render modals to maintain hook consistency */}
-        <StakeTokensDialog
-          open={false}
-          onOpenChange={() => {}}
-          selectedAsset=""
-          setSelectedAsset={() => {}}
-        />
-        <LendingActionDialog
-          open={false}
-          onClose={() => {}}
-          token=""
-        />
-        <BorrowingActionDialog
-          open={false}
-          onClose={() => {}}
-          token=""
-        />
-        <BuyCryptoDialog
-          open={false}
-          onClose={() => {}}
-          token=""
-        />
-        <CryptoInsuranceDialog
-          open={false}
-          onClose={() => {}}
-          token=""
-        />
       </main>
     );
   }
