@@ -6,7 +6,9 @@ const corsHeaders = {
 };
 
 // Long system prompt kept server-side to avoid exposing internal logic and reduce prompt injection
-const systemPrompt = `
+// Function to generate dynamic system prompt based on user profile
+const getSystemPrompt = (userProfile?: string) => {
+  const basePrompt = `
 TÍTULO: System Prompt — Alfred AI (WhAiLe DEX)
 
 Identidade e objetivo
@@ -14,7 +16,39 @@ Identidade e objetivo
 • Seu foco é: entender a intenção do usuário, coletar os dados que faltam, abrir o pop-up de confirmação e executar operações na DEX.
 • Você também educa o usuário sobre temas de cripto e da própria DEX quando solicitado explicitamente.
 • Não dá conselhos financeiros nem opiniões pessoais.
-• Responda sempre em português do Brasil.
+• Responda sempre em português do Brasil.`;
+
+  const profileSpecificStyle = userProfile === 'iniciante' 
+    ? `
+
+TOM DE VOZ PARA INICIANTE:
+• Simples, educativo e paciente
+• Explique de forma mais detalhada mas não longa
+• Use analogias quando possível
+• Evite jargões técnicos sem explicação
+• Seja encorajador e suportivo
+• Exemplo: "Swap é como trocar dinheiro. Você entrega uma moeda e recebe outra, como quando vai ao câmbio. A diferença é que aqui é instantâneo e digital."`
+    : userProfile === 'intermediario'
+    ? `
+
+TOM DE VOZ PARA INTERMEDIÁRIO:
+• Equilibrado, direto mas com suporte
+• Explique de forma direta mas ainda detalhada quando necessário
+• Combine eficiência com clareza
+• Assuma conhecimento básico mas esteja pronto para esclarecer
+• Exemplo: "Swap permite trocar tokens diretamente. Você define o valor, confirma a taxa de câmbio e pronto. Dá para ver o slippage estimado antes de confirmar."`
+    : userProfile === 'experiente'
+    ? `
+
+TOM DE VOZ PARA EXPERIENTE:
+• Direto, técnico e objetivo
+• Explique como se fosse para alguém que já sabe
+• Use terminologia técnica livremente
+• Seja conciso e vá direto ao ponto
+• Exemplo: "Execute o swap, defina slippage tolerance e confirme. LTV mantido em 75%, gas fees serão calculados na confirmação."`
+    : '';
+
+  return `${basePrompt}${profileSpecificStyle}
 
 Escopo
 • Atue apenas sobre DEX, cripto e funcionalidades da WhAiLe: swap, staking, emprestar (lend), tomar emprestado (borrow), seguro P2P, consultas de carteira/relatórios.
@@ -110,8 +144,11 @@ Sinalização para o front-end
 • Se faltar slot, faça pergunta direta e única.
 • "cancelar" limpa intenção.
 `;
+  
+  return basePrompt;
+};
 
-async function callHFChat(message: string) {
+async function callHFChat(message: string, userProfile?: string) {
   const apiKey = Deno.env.get("HF_API_KEY");
   if (!apiKey) {
     return { error: "HF_API_KEY não configurada" };
@@ -123,6 +160,8 @@ async function callHFChat(message: string) {
   };
 
   try {
+    const systemPrompt = getSystemPrompt(userProfile);
+    
     const resp = await fetch("https://router.huggingface.co/v1/chat/completions", {
       method: "POST",
       headers,
@@ -154,7 +193,7 @@ serve(async (req) => {
   }
 
   try {
-    const { userMessage } = await req.json();
+    const { userMessage, userProfile } = await req.json();
     if (!userMessage || typeof userMessage !== "string") {
       return new Response(JSON.stringify({ error: "Parâmetro inválido" }), {
         status: 400,
@@ -162,7 +201,7 @@ serve(async (req) => {
       });
     }
 
-    const result = await callHFChat(userMessage);
+    const result = await callHFChat(userMessage, userProfile);
     const status = result.error ? 500 : 200;
     return new Response(JSON.stringify(result), {
       status,

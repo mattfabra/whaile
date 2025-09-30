@@ -1,9 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 
-async function queryAlfred(userMessage: string): Promise<{ reply?: string; error?: string }> {
+async function queryAlfred(userMessage: string, userProfile?: string): Promise<{ reply?: string; error?: string }> {
   try {
     const { data, error } = await supabase.functions.invoke("alfred-chat", {
-      body: { userMessage },
+      body: { userMessage, userProfile },
     });
 
     if (error) return { error: error.message };

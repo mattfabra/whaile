@@ -1,0 +1,169 @@
+import { useState, useCallback } from 'react';
+import { OnboardingQuestion, OnboardingState, UserProfileType } from '@/types/onboarding';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
+
+const ONBOARDING_QUESTIONS: OnboardingQuestion[] = [
+  {
+    id: 1,
+    question: "Você já investiu em criptomoedas antes?",
+    options: [
+      { text: "Nunca (sou iniciante)", value: "nunca", points: 0 },
+      { text: "Já testei algumas vezes (intermediário)", value: "algumas", points: 1 },
+      { text: "Invisto com frequência (experiente)", value: "frequente", points: 2 },
+    ],
+  },
+  {
+    id: 2,
+    question: "Você se sente confortável com termos como swap, staking e pools de liquidez?",
+    options: [
+      { text: "Não, prefiro explicações simples", value: "simples", points: 0 },
+      { text: "Mais ou menos, às vezes preciso de ajuda", value: "medio", points: 1 },
+      { text: "Sim, entendo bem esses conceitos", value: "avancado", points: 2 },
+    ],
+  },
+  {
+    id: 3,
+    question: "O que você mais quer fazer por aqui?",
+    options: [
+      { text: "Aprender e explorar", value: "aprender", points: 0 },
+      { text: "Investir de forma simples e rápida", value: "investir", points: 1 },
+      { text: "Operar com eficiência (já tenho experiência)", value: "operar", points: 2 },
+    ],
+  },
+];
+
+export const useOnboarding = () => {
+  const { user, profile, refreshProfile } = useAuth();
+  const [state, setState] = useState<OnboardingState>({
+    currentQuestion: 0,
+    answers: {},
+    isComplete: false,
+    userProfile: null,
+  });
+  const [isLoading, setIsLoading] = useState(false);
+
+  const needsOnboarding = useCallback(() => {
+    if (!profile) return false;
+    return !profile?.preferences?.onboardingCompleted;
+  }, [profile]);
+
+  const calculateProfile = useCallback((answers: Record<number, string>): UserProfileType => {
+    let totalPoints = 0;
+    
+    Object.entries(answers).forEach(([questionId, value]) => {
+      const question = ONBOARDING_QUESTIONS.find(q => q.id === parseInt(questionId));
+      const option = question?.options.find(o => o.value === value);
+      if (option) {
+        totalPoints += option.points;
+      }
+    });
+
+    // 0-2 points: iniciante
+    // 3-4 points: intermediario
+    // 5-6 points: experiente
+    if (totalPoints <= 2) return 'iniciante';
+    if (totalPoints <= 4) return 'intermediario';
+    return 'experiente';
+  }, []);
+
+  const answerQuestion = useCallback(async (answer: string) => {
+    const currentQ = ONBOARDING_QUESTIONS[state.currentQuestion];
+    const newAnswers = { ...state.answers, [currentQ.id]: answer };
+    
+    // Check if this is the last question
+    const isLastQuestion = state.currentQuestion === ONBOARDING_QUESTIONS.length - 1;
+    
+    if (isLastQuestion) {
+      // Calculate final profile
+      const finalProfile = calculateProfile(newAnswers);
+      
+      // Save to database
+      setIsLoading(true);
+      try {
+        if (!user) {
+          throw new Error('Usuário não autenticado');
+        }
+
+        const { error } = await supabase
+          .from('profiles')
+          .update({
+            preferences: {
+              ...profile?.preferences,
+              userProfile: finalProfile,
+              onboardingCompleted: true,
+              onboardingAnswers: newAnswers,
+            },
+          })
+          .eq('user_id', user.id);
+
+        if (error) throw error;
+
+        // Update local state
+        setState({
+          ...state,
+          answers: newAnswers,
+          isComplete: true,
+          userProfile: finalProfile,
+        });
+
+        // Save to localStorage as backup
+        localStorage.setItem('userProfile', finalProfile);
+        localStorage.setItem('onboardingCompleted', 'true');
+
+        // Refresh profile
+        await refreshProfile();
+
+        toast.success(`Perfil configurado como ${finalProfile}!`);
+      } catch (error) {
+        console.error('Erro ao salvar perfil:', error);
+        toast.error('Erro ao salvar perfil. Tente novamente.');
+      } finally {
+        setIsLoading(false);
+      }
+    } else {
+      // Move to next question
+      setState({
+        ...state,
+        answers: newAnswers,
+        currentQuestion: state.currentQuestion + 1,
+      });
+    }
+  }, [state, user, profile, calculateProfile, refreshProfile]);
+
+  const getCurrentQuestion = useCallback((): OnboardingQuestion | null => {
+    return ONBOARDING_QUESTIONS[state.currentQuestion] || null;
+  }, [state.currentQuestion]);
+
+  const resetOnboarding = useCallback(() => {
+    setState({
+      currentQuestion: 0,
+      answers: {},
+      isComplete: false,
+      userProfile: null,
+    });
+  }, []);
+
+  const getUserProfile = useCallback((): UserProfileType | null => {
+    // First check if profile is in database
+    if (profile?.preferences?.userProfile) {
+      return profile.preferences.userProfile;
+    }
+    
+    // Fallback to localStorage
+    const storedProfile = localStorage.getItem('userProfile') as UserProfileType | null;
+    return storedProfile;
+  }, [profile]);
+
+  return {
+    state,
+    isLoading,
+    needsOnboarding,
+    answerQuestion,
+    getCurrentQuestion,
+    resetOnboarding,
+    getUserProfile,
+    questions: ONBOARDING_QUESTIONS,
+  };
+};

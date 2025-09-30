@@ -4,6 +4,7 @@ import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
 import { useStaking } from '@/contexts/StakingContext';
 import { useLending } from '@/hooks/useLending';
 import { useWallet } from '@/contexts/WalletContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { validateFinancialBalance } from '@/utils/financialValidation';
 import { useToast } from "@/hooks/use-toast";
 import { priceStore } from '@/services/crypto/price/priceStore';
@@ -576,10 +577,16 @@ export const useAlfredChat = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { prices } = useCryptoPrices();
   const { toast } = useToast();
+  const { profile } = useAuth();
 
   const { executeTrade } = useTradeActions();
   const stakingContext = useStaking();
   const { createLendingPosition } = useLending();
+  
+  // Get user profile for personalized responses
+  const getUserProfile = useCallback(() => {
+    return profile?.preferences?.userProfile || null;
+  }, [profile]);
 
   const addMessage = useCallback((text: string, isUser: boolean) => {
     const newMessage: Message = {
@@ -666,7 +673,8 @@ export const useAlfredChat = () => {
     if (isQuestion(userInput)) {
       console.log('❓ Question detected, skipping operation detection and going to Alfred API');
       try {
-        const response = await queryAlfred(userInput);
+        const userProfile = getUserProfile();
+        const response = await queryAlfred(userInput, userProfile || undefined);
         if (response.error) {
           addMessage(`Erro: ${response.error}`, false);
         } else {
@@ -1165,7 +1173,8 @@ export const useAlfredChat = () => {
       
       // Default to Alfred query ONLY if no operation was handled
       console.log('📞 [ALFRED API] No operation detected, querying Alfred Edge Function...');
-      const result = await queryAlfred(userInput);
+      const userProfile = getUserProfile();
+      const result = await queryAlfred(userInput, userProfile || undefined);
       const response = result.reply || result.error || "Desculpe, não consegui processar sua solicitação.";
       addMessage(response, false);
       
@@ -1175,7 +1184,7 @@ export const useAlfredChat = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [addMessage, executeTrade]);
+  }, [addMessage, executeTrade, getUserProfile]);
 
   return {
     messages,

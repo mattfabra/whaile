@@ -9,15 +9,29 @@ import { Dialog } from "@/components/ui/dialog";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
 import { AlfredChat } from "@/components/alfred/AlfredChat";
+import { useAuth } from "@/contexts/AuthContext";
+import { useOnboarding } from "@/hooks/useOnboarding";
+import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [showInsuranceDialog, setShowInsuranceDialog] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const location = useLocation();
   
   // Use wallet context to ensure it's available before rendering chat
   const wallet = useWallet();
+  const { user, profile, isLoading: authLoading } = useAuth();
+  const { needsOnboarding } = useOnboarding();
   
+  // Check if onboarding is needed
+  useEffect(() => {
+    if (!authLoading && user && profile) {
+      const shouldShowOnboarding = needsOnboarding();
+      setShowOnboarding(shouldShowOnboarding);
+    }
+  }, [user, profile, authLoading, needsOnboarding]);
+
   useEffect(() => {
     console.log("Index page mounted");
     document.title = "WhAiLe - Home";
@@ -42,6 +56,10 @@ const Index = () => {
     }
   }, [location]);
 
+  const handleOnboardingComplete = () => {
+    setShowOnboarding(false);
+  };
+
   const handleShowInsurance = () => {
     console.log("Opening insurance dialog from Index");
     setShowInsuranceDialog(true);
@@ -53,6 +71,11 @@ const Index = () => {
   };
 
   // AI Chat removed
+
+  // Show onboarding if needed
+  if (showOnboarding) {
+    return <OnboardingFlow onComplete={handleOnboardingComplete} />;
+  }
 
   return (
     <div className="min-h-screen bg-background pb-20">
