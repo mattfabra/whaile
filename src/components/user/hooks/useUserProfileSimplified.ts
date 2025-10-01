@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { UserData } from "../types";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
@@ -36,8 +36,14 @@ export const useUserProfile = () => {
 
   // Simplified handlers that use the existing pattern
   const [nameInput, setNameInput] = useState(userData.name);
-  const [bioInput, setBioInput] = useState("");
+  const [bioInput, setBioInput] = useState(userData.bio);
   const [newTrustedAddress, setNewTrustedAddress] = useState("");
+
+  // Sync inputs when profile changes
+  useEffect(() => {
+    setNameInput(userData.name);
+    setBioInput(userData.bio);
+  }, [userData.name, userData.bio]);
 
   const handleNameSubmit = async () => {
     if (!nameInput.trim()) return;
@@ -154,8 +160,30 @@ export const useUserProfile = () => {
     toast.info('Gestão de endereços confiáveis em desenvolvimento');
   };
 
-  const handleVisibilityToggle = () => {
-    toast.info('Configurações de visibilidade em desenvolvimento');
+  const handleVisibilityToggle = async (field: 'profile' | 'activity') => {
+    try {
+      const currentVisibility = profile?.preferences?.visibility || { profile: true, activity: false };
+      const newVisibility = {
+        ...currentVisibility,
+        [field]: !currentVisibility[field]
+      };
+      
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: {
+            ...profile?.preferences,
+            visibility: newVisibility
+          }
+        })
+        .eq('user_id', profile?.user_id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Visibilidade atualizada!');
+    } catch (error) {
+      toast.error('Erro ao atualizar visibilidade');
+    }
   };
 
   const handleDisconnect = async () => {
