@@ -130,6 +130,22 @@ export default function Auth() {
         if (profileError) {
           console.error('Profile creation error:', profileError);
         }
+
+        // Send verification email
+        try {
+          await supabase.functions.invoke('email-verification', {
+            body: {
+              action: 'send_verification',
+              email: signUpEmail,
+              userId: authData.user.id,
+              userName: signUpDisplayName,
+            },
+          });
+          console.log('Verification email sent to:', signUpEmail);
+        } catch (emailError) {
+          console.error('Error sending verification email:', emailError);
+          // Don't throw - user can still resend later
+        }
       }
 
       toast.success('Conta criada! Verifique seu email para confirmar.');

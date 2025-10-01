@@ -8,10 +8,14 @@ import { AppRoutes } from "@/components/routing/AppRoutes";
 import { applyThemeFromStorage } from "@/utils/themeUtils";
 import { ThemeManager } from "@/components/theme/ThemeManager";
 import { WelcomeModal } from "@/components/onboarding/WelcomeModal";
+import { useEmailVerification } from "@/hooks/useEmailVerification";
 
 export const AppContent = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  
+  // Monitor email verification globally
+  useEmailVerification();
   
   useEffect(() => {
     // Apply theme on mount
