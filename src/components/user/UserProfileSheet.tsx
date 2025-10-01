@@ -4,6 +4,12 @@ import {
   SheetContent, 
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +20,7 @@ import { X, Palette, Eye, EyeOff, Shield, Fingerprint, Lock } from "lucide-react
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "./hooks/useUserProfile";
 import { themeColors, availableEmojis } from "./types";
+import { TwoFactorManagement } from "@/components/auth/TwoFactorManagement";
 
 export const UserProfileSheet: React.FC = () => {
   const { user } = useAuth();
@@ -35,6 +42,7 @@ export const UserProfileSheet: React.FC = () => {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [editingBio, setEditingBio] = useState(false);
+  const [show2FADialog, setShow2FADialog] = useState(false);
 
   const handleSaveName = async () => {
     await handleNameSubmit();
@@ -209,10 +217,13 @@ export const UserProfileSheet: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <Switch 
-                checked={userData.use2FA || false}
-                onCheckedChange={handleTwoFAToggle}
-              />
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={() => setShow2FADialog(true)}
+              >
+                Gerenciar
+              </Button>
             </div>
 
             <div className="flex justify-between items-center p-3 bg-secondary/50 rounded-lg">
@@ -308,6 +319,16 @@ export const UserProfileSheet: React.FC = () => {
           )}
         </div>
       </SheetContent>
+
+      {/* 2FA Management Dialog */}
+      <Dialog open={show2FADialog} onOpenChange={setShow2FADialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Gerenciar Autenticação de 2 Fatores</DialogTitle>
+          </DialogHeader>
+          <TwoFactorManagement />
+        </DialogContent>
+      </Dialog>
     </Sheet>
   );
 };
