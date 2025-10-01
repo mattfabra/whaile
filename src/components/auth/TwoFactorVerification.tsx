@@ -39,9 +39,6 @@ export const TwoFactorVerification: React.FC<TwoFactorVerificationProps> = ({
           action: 'validate',
           code: useBackupCode ? code.toUpperCase() : code,
         },
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
       });
 
       if (error) throw error;

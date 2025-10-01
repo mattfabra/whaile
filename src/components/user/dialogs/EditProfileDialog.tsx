@@ -132,7 +132,7 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
                 <Button 
                   variant="outline" 
                   size="sm"
-                  onClick={() => handleVisibilityToggle('profile')}
+                  onClick={() => handleVisibilityToggle()}
                 >
                   {userData.visibility.profile ? "Hide" : "Show"}
                 </Button>
@@ -155,7 +155,7 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
                 <Button 
                   variant="outline" 
                   size="sm"
-                  onClick={() => handleVisibilityToggle('activity')}
+                  onClick={() => handleVisibilityToggle()}
                 >
                   {userData.visibility.activity ? "Hide" : "Show"}
                 </Button>

@@ -116,28 +116,17 @@ const handler = async (req: Request): Promise<Response> => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
+    const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Get user from authorization header
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
       throw new Error('No authorization header');
     }
 
     const token = authHeader.replace('Bearer ', '');
-    
-    // Use the anon key client to validate the token
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: {
-        headers: { Authorization: authHeader }
-      }
-    });
-    
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
 
     if (userError || !user) {
-      console.error('Auth error:', userError);
       throw new Error('Unauthorized');
     }
 
@@ -147,7 +136,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (action === 'setup') {
       const newSecret = generateSecret();
       const appName = 'WhAiLe DEX';
-      const { data: profile } = await supabaseAdmin
+      const { data: profile } = await supabase
         .from('profiles')
         .select('email, display_name')
         .eq('user_id', user.id)
@@ -182,7 +171,7 @@ const handler = async (req: Request): Promise<Response> => {
 
       if (isValid) {
         // Enable 2FA for user
-        const { error: updateError } = await supabaseAdmin
+        const { error: updateError } = await supabase
           .from('profiles')
           .update({
             two_factor_enabled: true,
@@ -211,7 +200,7 @@ const handler = async (req: Request): Promise<Response> => {
         throw new Error('Code is required');
       }
 
-      const { data: profile, error: profileError } = await supabaseAdmin
+      const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('two_factor_secret, backup_codes')
         .eq('user_id', user.id)
@@ -239,7 +228,7 @@ const handler = async (req: Request): Promise<Response> => {
           
           // Remove used backup code
           const newBackupCodes = backupCodes.filter((_, i) => i !== codeIndex);
-          await supabaseAdmin
+          await supabase
             .from('profiles')
             .update({ backup_codes: newBackupCodes })
             .eq('user_id', user.id);
@@ -256,7 +245,7 @@ const handler = async (req: Request): Promise<Response> => {
 
     // DISABLE - Disable 2FA
     if (action === 'disable') {
-      const { error: updateError } = await supabaseAdmin
+      const { error: updateError } = await supabase
         .from('profiles')
         .update({
           two_factor_enabled: false,
@@ -282,7 +271,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (action === 'regenerate_backup_codes') {
       const backupCodes = generateBackupCodes();
 
-      const { error: updateError } = await supabaseAdmin
+      const { error: updateError } = await supabase
         .from('profiles')
         .update({
           backup_codes: backupCodes,

@@ -37,9 +37,6 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
 
       const { data, error } = await supabase.functions.invoke('two-factor-auth', {
         body: { action: 'setup' },
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
       });
 
       if (error) throw error;
@@ -71,9 +68,6 @@ export const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ open, onOpenChan
           action: 'verify',
           code: verificationCode,
           secret,
-        },
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
         },
       });
 
