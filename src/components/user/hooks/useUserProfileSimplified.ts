@@ -47,94 +47,123 @@ export const useUserProfile = () => {
 
   const handleNameSubmit = async () => {
     if (!nameInput.trim()) return;
+    if (!profile?.user_id) {
+      toast.error('Usuário não autenticado');
+      return;
+    }
     
     try {
       const { error } = await supabase
         .from('profiles')
         .update({ display_name: nameInput })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', profile.user_id);
 
       if (error) throw error;
       await refreshProfile();
       toast.success('Nome atualizado!');
     } catch (error) {
+      console.error('Error updating name:', error);
       toast.error('Erro ao atualizar nome');
     }
   };
 
   const handleBioSubmit = async () => {
+    if (!profile?.user_id) {
+      toast.error('Usuário não autenticado');
+      return;
+    }
+    
     try {
       const { error } = await supabase
         .from('profiles')
         .update({ bio: bioInput })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', profile.user_id);
 
       if (error) throw error;
       await refreshProfile();
       toast.success('Bio atualizada!');
     } catch (error) {
+      console.error('Error updating bio:', error);
       toast.error('Erro ao atualizar bio');
     }
   };
 
   const handleEmojiSelect = async (emoji: string) => {
+    if (!profile?.user_id) {
+      toast.error('Usuário não autenticado');
+      return;
+    }
+    
     try {
       const { error } = await supabase
         .from('profiles')
         .update({
           preferences: {
-            ...profile?.preferences,
+            ...profile.preferences,
             emoji
           }
         })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', profile.user_id);
 
       if (error) throw error;
       await refreshProfile();
       setShowEmojiPicker(false);
       toast.success('Emoji atualizado!');
     } catch (error) {
+      console.error('Error updating emoji:', error);
       toast.error('Erro ao atualizar emoji');
     }
   };
 
   const handleThemeChange = async (theme: "light" | "dark" | "system" | "custom") => {
+    if (!profile?.user_id) {
+      toast.error('Usuário não autenticado');
+      return;
+    }
+    
     try {
       const { error } = await supabase
         .from('profiles')
         .update({
           preferences: {
-            ...profile?.preferences,
+            ...profile.preferences,
             theme
           }
         })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', profile.user_id);
 
       if (error) throw error;
       await refreshProfile();
       toast.success('Tema atualizado!');
     } catch (error) {
+      console.error('Error updating theme:', error);
       toast.error('Erro ao atualizar tema');
     }
   };
 
   const handleColorChange = async (color: string) => {
+    if (!profile?.user_id) {
+      toast.error('Usuário não autenticado');
+      return;
+    }
+    
     try {
       const { error } = await supabase
         .from('profiles')
         .update({
           preferences: {
-            ...profile?.preferences,
+            ...profile.preferences,
             customThemeColor: color,
             theme: 'custom'
           }
         })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', profile.user_id);
 
       if (error) throw error;
       await refreshProfile();
       toast.success('Cor do tema atualizada!');
     } catch (error) {
+      console.error('Error updating color:', error);
       toast.error('Erro ao atualizar cor do tema');
     }
   };
@@ -161,8 +190,13 @@ export const useUserProfile = () => {
   };
 
   const handleVisibilityToggle = async (field: 'profile' | 'activity') => {
+    if (!profile?.user_id) {
+      toast.error('Usuário não autenticado');
+      return;
+    }
+    
     try {
-      const currentVisibility = profile?.preferences?.visibility || { profile: true, activity: false };
+      const currentVisibility = profile.preferences?.visibility || { profile: true, activity: false };
       const newVisibility = {
         ...currentVisibility,
         [field]: !currentVisibility[field]
@@ -172,16 +206,17 @@ export const useUserProfile = () => {
         .from('profiles')
         .update({
           preferences: {
-            ...profile?.preferences,
+            ...profile.preferences,
             visibility: newVisibility
           }
         })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', profile.user_id);
 
       if (error) throw error;
       await refreshProfile();
       toast.success('Visibilidade atualizada!');
     } catch (error) {
+      console.error('Error updating visibility:', error);
       toast.error('Erro ao atualizar visibilidade');
     }
   };
