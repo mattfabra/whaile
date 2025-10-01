@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { X, Palette, Eye, EyeOff } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { X, Palette, Eye, EyeOff, Shield, Fingerprint, Lock } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "./hooks/useUserProfile";
 import { themeColors, availableEmojis } from "./types";
@@ -25,6 +26,9 @@ export const UserProfileSheet: React.FC = () => {
     handleEmojiSelect,
     handleColorChange,
     handleVisibilityToggle,
+    handleTwoFAToggle,
+    handleBiometricsToggle,
+    handlePinToggle,
     disconnect
   } = useUserProfile();
 
@@ -183,6 +187,64 @@ export const UserProfileSheet: React.FC = () => {
                   title={themeColor.name}
                 />
               ))}
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Security Settings */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4" />
+              <Label>Segurança</Label>
+            </div>
+            
+            <div className="flex justify-between items-center p-3 bg-secondary/50 rounded-lg">
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4" />
+                <div>
+                  <p className="text-sm font-medium">Autenticação de 2 Fatores</p>
+                  <p className="text-xs text-muted-foreground">
+                    {userData.use2FA ? "Ativado" : "Desativado"}
+                  </p>
+                </div>
+              </div>
+              <Switch 
+                checked={userData.use2FA || false}
+                onCheckedChange={handleTwoFAToggle}
+              />
+            </div>
+
+            <div className="flex justify-between items-center p-3 bg-secondary/50 rounded-lg">
+              <div className="flex items-center gap-2">
+                <Fingerprint className="h-4 w-4" />
+                <div>
+                  <p className="text-sm font-medium">Biometria</p>
+                  <p className="text-xs text-muted-foreground">
+                    {userData.useBiometrics ? "Ativado" : "Desativado"}
+                  </p>
+                </div>
+              </div>
+              <Switch 
+                checked={userData.useBiometrics || false}
+                onCheckedChange={handleBiometricsToggle}
+              />
+            </div>
+
+            <div className="flex justify-between items-center p-3 bg-secondary/50 rounded-lg">
+              <div className="flex items-center gap-2">
+                <Lock className="h-4 w-4" />
+                <div>
+                  <p className="text-sm font-medium">PIN de Segurança</p>
+                  <p className="text-xs text-muted-foreground">
+                    {userData.usePin ? "Ativado" : "Desativado"}
+                  </p>
+                </div>
+              </div>
+              <Switch 
+                checked={userData.usePin || false}
+                onCheckedChange={handlePinToggle}
+              />
             </div>
           </div>
 
