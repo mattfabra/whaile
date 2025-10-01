@@ -3,7 +3,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TwoFactorManagement } from "@/components/auth/TwoFactorManagement";
 import { KYCVerification } from "@/components/security/KYCVerification";
 import { SecurityMonitor } from "@/components/security/SecurityMonitor";
-import { Shield, FileCheck, Activity } from "lucide-react";
+import { ActivityLogs } from "@/components/security/ActivityLogs";
+import { AlertSettings } from "@/components/security/AlertSettings";
+import { Shield, FileCheck, Activity, ScrollText, Bell } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 
 const SecuritySettings = () => {
@@ -19,23 +21,39 @@ const SecuritySettings = () => {
         </div>
 
         <Tabs defaultValue="monitor" className="w-full">
-          <TabsList className="grid w-full max-w-2xl grid-cols-3">
+          <TabsList className="grid w-full max-w-4xl grid-cols-5">
             <TabsTrigger value="monitor" className="flex items-center gap-2">
               <Activity className="h-4 w-4" />
-              Security Monitor
+              Monitor
+            </TabsTrigger>
+            <TabsTrigger value="logs" className="flex items-center gap-2">
+              <ScrollText className="h-4 w-4" />
+              Logs
+            </TabsTrigger>
+            <TabsTrigger value="alerts" className="flex items-center gap-2">
+              <Bell className="h-4 w-4" />
+              Alerts
             </TabsTrigger>
             <TabsTrigger value="2fa" className="flex items-center gap-2">
               <Shield className="h-4 w-4" />
-              Two-Factor Auth
+              2FA
             </TabsTrigger>
             <TabsTrigger value="kyc" className="flex items-center gap-2">
               <FileCheck className="h-4 w-4" />
-              KYC Verification
+              KYC
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="monitor" className="mt-6">
             <SecurityMonitor />
+          </TabsContent>
+
+          <TabsContent value="logs" className="mt-6">
+            <ActivityLogs />
+          </TabsContent>
+
+          <TabsContent value="alerts" className="mt-6">
+            <AlertSettings />
           </TabsContent>
 
           <TabsContent value="2fa" className="mt-6">
