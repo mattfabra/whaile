@@ -31,6 +31,9 @@ export const TwoFactorManagement: React.FC = () => {
 
       const { error } = await supabase.functions.invoke('two-factor-auth', {
         body: { action: 'disable' },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
       });
 
       if (error) throw error;
@@ -57,6 +60,9 @@ export const TwoFactorManagement: React.FC = () => {
 
       const { data, error } = await supabase.functions.invoke('two-factor-auth', {
         body: { action: 'regenerate_backup_codes' },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
       });
 
       if (error) throw error;
