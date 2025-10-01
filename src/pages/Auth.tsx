@@ -28,23 +28,7 @@ export default function Auth() {
   // Check if coming from onboarding
   const fromOnboarding = location.state?.fromOnboarding;
 
-  // Redirect if already authenticated and onboarding is complete
-  useEffect(() => {
-    if (user && profile) {
-      const stillNeedsOnboarding = needsOnboarding();
-      console.log('Auth page check:', { 
-        hasUser: !!user, 
-        hasProfile: !!profile, 
-        stillNeedsOnboarding 
-      });
-      
-      // Only redirect if onboarding is truly complete
-      if (!stillNeedsOnboarding) {
-        console.log('Redirecting to dashboard - onboarding complete');
-        navigate('/', { replace: true });
-      }
-    }
-  }, [user, profile, navigate, needsOnboarding]);
+  // No automatic redirect - let user stay on auth page until they login/signup
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,10 +49,7 @@ export default function Auth() {
         toast.error(error.message);
       } else {
         toast.success('Login realizado com sucesso!');
-        // Wait a bit for the session to be established before redirecting
-        setTimeout(() => {
-          navigate('/', { replace: true });
-        }, 500);
+        navigate('/', { replace: true });
       }
     } catch (error) {
       toast.error('Erro inesperado durante o login');
@@ -141,10 +122,7 @@ export default function Auth() {
     try {
       await signInWithWallet();
       toast.success('Autenticação com carteira realizada!');
-      // Wait a bit for the session to be established before redirecting
-      setTimeout(() => {
-        navigate('/', { replace: true });
-      }, 500);
+      navigate('/', { replace: true });
     } catch (error) {
       toast.error('Erro ao autenticar com carteira');
     } finally {
