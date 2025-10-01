@@ -6,6 +6,7 @@ import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 import { hexToHslConverter } from "@/utils/themeUtils";
+import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 
 export const Header = () => {
   const navigate = useNavigate();
@@ -56,6 +57,7 @@ export const Header = () => {
               {user ? (
                 <>
                   <WalletConnectButton variant="outline" size="sm" />
+                  <SecurityAlerts />
                   <UserProfile />
                   <Button
                     variant="ghost"

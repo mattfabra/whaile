@@ -2,7 +2,8 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TwoFactorManagement } from "@/components/auth/TwoFactorManagement";
 import { KYCVerification } from "@/components/security/KYCVerification";
-import { Shield, FileCheck } from "lucide-react";
+import { SecurityMonitor } from "@/components/security/SecurityMonitor";
+import { Shield, FileCheck, Activity } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 
 const SecuritySettings = () => {
@@ -17,8 +18,12 @@ const SecuritySettings = () => {
           </p>
         </div>
 
-        <Tabs defaultValue="2fa" className="w-full">
-          <TabsList className="grid w-full max-w-md grid-cols-2">
+        <Tabs defaultValue="monitor" className="w-full">
+          <TabsList className="grid w-full max-w-2xl grid-cols-3">
+            <TabsTrigger value="monitor" className="flex items-center gap-2">
+              <Activity className="h-4 w-4" />
+              Security Monitor
+            </TabsTrigger>
             <TabsTrigger value="2fa" className="flex items-center gap-2">
               <Shield className="h-4 w-4" />
               Two-Factor Auth
@@ -28,6 +33,10 @@ const SecuritySettings = () => {
               KYC Verification
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="monitor" className="mt-6">
+            <SecurityMonitor />
+          </TabsContent>
 
           <TabsContent value="2fa" className="mt-6">
             <TwoFactorManagement />
