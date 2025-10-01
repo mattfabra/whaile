@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { OnboardingQuestion, OnboardingState, UserProfileType } from '@/types/onboarding';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -43,6 +43,50 @@ export const useOnboarding = () => {
     userProfile: null,
   });
   const [isLoading, setIsLoading] = useState(false);
+
+  // Reset onboarding if URL parameter is present
+  const resetOnboardingFromURL = useCallback(async () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('resetOnboarding') === 'true' && user) {
+      setIsLoading(true);
+      try {
+        // Clear database
+        const { error } = await supabase
+          .from('profiles')
+          .update({
+            preferences: {
+              ...profile?.preferences,
+              userProfile: null,
+              onboardingCompleted: false,
+              onboardingAnswers: null,
+            },
+          })
+          .eq('user_id', user.id);
+
+        if (error) throw error;
+
+        // Clear localStorage
+        localStorage.removeItem('userProfile');
+        localStorage.removeItem('onboardingCompleted');
+
+        // Refresh profile
+        await refreshProfile();
+
+        // Remove URL parameter
+        urlParams.delete('resetOnboarding');
+        const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+        window.history.replaceState({}, '', newUrl);
+
+        toast.success('Onboarding resetado! Você é um novo usuário agora.');
+        window.location.reload();
+      } catch (error) {
+        console.error('Erro ao resetar onboarding:', error);
+        toast.error('Erro ao resetar onboarding.');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+  }, [user, profile, refreshProfile]);
 
   const needsOnboarding = useCallback(() => {
     if (!profile) return false;
@@ -163,6 +207,7 @@ export const useOnboarding = () => {
     answerQuestion,
     getCurrentQuestion,
     resetOnboarding,
+    resetOnboardingFromURL,
     getUserProfile,
     questions: ONBOARDING_QUESTIONS,
   };

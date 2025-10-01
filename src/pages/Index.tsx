@@ -22,7 +22,7 @@ const Index = () => {
   // Use wallet context to ensure it's available before rendering chat
   const wallet = useWallet();
   const { user, profile, isLoading: authLoading } = useAuth();
-  const { needsOnboarding } = useOnboarding();
+  const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
   
   // Check if onboarding is needed
   useEffect(() => {
@@ -35,6 +35,9 @@ const Index = () => {
   useEffect(() => {
     console.log("Index page mounted");
     document.title = "WhAiLe - Home";
+    
+    // Check for reset parameter
+    resetOnboardingFromURL();
     
     // Check if in extension context
     const isExtension = window.location.protocol === "chrome-extension:" || 
@@ -54,7 +57,7 @@ const Index = () => {
       // Clean up the state to prevent showing dialog on refresh
       window.history.replaceState({}, document.title);
     }
-  }, [location]);
+  }, [location, resetOnboardingFromURL]);
 
   const handleOnboardingComplete = () => {
     setShowOnboarding(false);
