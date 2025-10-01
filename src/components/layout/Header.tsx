@@ -1,11 +1,10 @@
-
+import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
-import { useEffect } from "react";
 import { hexToHslConverter } from "@/utils/themeUtils";
 
 export const Header = () => {
