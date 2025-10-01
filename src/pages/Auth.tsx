@@ -1,330 +1,441 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { WalletConnectButton } from '@/components/blockchain/WalletConnectButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
-import { useOnboarding } from '@/hooks/useOnboarding';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
-import { Mail, Lock, User, ArrowLeft } from 'lucide-react';
+import { Wallet, Mail, Lock, User, Shield, AlertCircle, ArrowLeft } from 'lucide-react';
 
 export default function Auth() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  // Sign Up fields
+  const [signUpEmail, setSignUpEmail] = useState('');
+  const [signUpPassword, setSignUpPassword] = useState('');
+  const [signUpUsername, setSignUpUsername] = useState('');
+  const [signUpDisplayName, setSignUpDisplayName] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   
-  const { user, signInWithWallet, signOut, profile } = useAuth();
-  const { isConnected, account } = useWalletConnection();
-  const { needsOnboarding } = useOnboarding();
+  // Login fields
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  
+  const [isLoading, setIsLoading] = useState(false);
+  const [passwordStrength, setPasswordStrength] = useState({ score: 0, message: '' });
+  
+  const { user } = useAuth();
+  const { connect, isConnected } = useWalletConnection();
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Check if coming from onboarding
-  const fromOnboarding = location.state?.fromOnboarding;
+  // Password strength validation
+  useEffect(() => {
+    if (signUpPassword) {
+      const hasUpperCase = /[A-Z]/.test(signUpPassword);
+      const hasLowerCase = /[a-z]/.test(signUpPassword);
+      const hasNumbers = /\d/.test(signUpPassword);
+      const hasSymbols = /[!@#$%^&*(),.?":{}|<>]/.test(signUpPassword);
+      const isLongEnough = signUpPassword.length >= 8;
+      
+      let score = 0;
+      if (hasUpperCase) score++;
+      if (hasLowerCase) score++;
+      if (hasNumbers) score++;
+      if (hasSymbols) score++;
+      if (isLongEnough) score++;
+      
+      const messages = ['Muito fraca', 'Fraca', 'Média', 'Boa', 'Forte', 'Muito forte'];
+      setPasswordStrength({ score, message: messages[score] || 'Muito fraca' });
+    }
+  }, [signUpPassword]);
 
-  // No automatic redirect - let user stay on auth page until they login/signup
+  useEffect(() => {
+    if (user) {
+      const from = (location.state as any)?.from?.pathname || '/';
+      navigate(from, { replace: true });
+    }
+  }, [user, navigate, location]);
 
-  const handleEmailSignIn = async (e: React.FormEvent) => {
+  const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      toast.error('Por favor, preencha todos os campos');
+    
+    if (!termsAccepted || !privacyAccepted) {
+      toast.error('Você deve aceitar os Termos de Uso e Política de Privacidade');
       return;
     }
-
+    
+    if (passwordStrength.score < 3) {
+      toast.error('A senha precisa ser mais forte. Use letras maiúsculas, minúsculas, números e símbolos.');
+      return;
+    }
+    
+    if (!signUpUsername || signUpUsername.length < 3) {
+      toast.error('Nome de usuário deve ter pelo menos 3 caracteres');
+      return;
+    }
+    
     setIsLoading(true);
     try {
-      const { supabase } = await import('@/integrations/supabase/client');
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+      // Check if username is already taken
+      const { data: existingUser } = await supabase
+        .from('profiles')
+        .select('username')
+        .eq('username', signUpUsername)
+        .maybeSingle();
+      
+      if (existingUser) {
+        toast.error('Nome de usuário já está em uso');
+        setIsLoading(false);
+        return;
+      }
+      
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: signUpEmail,
+        password: signUpPassword,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+          data: {
+            display_name: signUpDisplayName,
+            username: signUpUsername,
+          }
+        }
       });
 
-      if (error) {
-        toast.error(error.message);
-      } else {
-        toast.success('Login realizado com sucesso!');
-        navigate('/', { replace: true });
+      if (authError) throw authError;
+
+      // Create profile with security fields
+      if (authData.user) {
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .insert({
+            user_id: authData.user.id,
+            email: signUpEmail,
+            display_name: signUpDisplayName,
+            username: signUpUsername,
+            terms_accepted_at: new Date().toISOString(),
+            privacy_accepted_at: new Date().toISOString(),
+            email_verified: false,
+          });
+
+        if (profileError) {
+          console.error('Profile creation error:', profileError);
+        }
       }
-    } catch (error) {
-      toast.error('Erro inesperado durante o login');
+
+      toast.success('Conta criada! Verifique seu email para confirmar.');
+      
+      // Clear form
+      setSignUpEmail('');
+      setSignUpPassword('');
+      setSignUpUsername('');
+      setSignUpDisplayName('');
+      setTermsAccepted(false);
+      setPrivacyAccepted(false);
+    } catch (error: any) {
+      console.error('Sign up error:', error);
+      toast.error(error.message || 'Erro ao criar conta');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleEmailSignUp = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password || !confirmPassword || !displayName) {
-      toast.error('Por favor, preencha todos os campos');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      toast.error('As senhas não coincidem');
-      return;
-    }
-
-    if (password.length < 6) {
-      toast.error('A senha deve ter pelo menos 6 caracteres');
-      return;
-    }
-
+    
     setIsLoading(true);
     try {
-      const { supabase } = await import('@/integrations/supabase/client');
-      const redirectUrl = `${window.location.origin}/`;
-      
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: redirectUrl,
-          data: {
-            display_name: displayName,
-          }
-        }
+      const { error } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password: loginPassword,
       });
 
-      if (error) {
-        if (error.message.includes('already registered')) {
-          toast.error('Este email já está cadastrado. Tente fazer login.');
-        } else {
-          toast.error(error.message);
-        }
-      } else {
-        toast.success('Conta criada com sucesso! Você já pode fazer login.');
-        // Clear form
-        setEmail('');
-        setPassword('');
-        setConfirmPassword('');
-        setDisplayName('');
-      }
-    } catch (error) {
-      toast.error('Erro inesperado durante o cadastro');
+      if (error) throw error;
+      
+      toast.success('Login realizado com sucesso!');
+    } catch (error: any) {
+      console.error('Login error:', error);
+      toast.error(error.message || 'Erro ao fazer login');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleWalletAuth = async () => {
-    if (!isConnected || !account) {
-      toast.error('Por favor, conecte sua carteira primeiro');
-      return;
-    }
-
     setIsLoading(true);
     try {
-      await signInWithWallet();
-      toast.success('Autenticação com carteira realizada!');
-      navigate('/', { replace: true });
+      if (!isConnected) {
+        await connect();
+        toast.success('Carteira conectada! O login será feito automaticamente.');
+      }
     } catch (error) {
-      toast.error('Erro ao autenticar com carteira');
+      console.error('Wallet connection error:', error);
+      toast.error('Erro ao conectar carteira');
     } finally {
       setIsLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
-        {/* Header */}
-        <div className="text-center space-y-2">
-          {!fromOnboarding && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/')}
-              className="absolute top-4 left-4"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Voltar
-            </Button>
-          )}
-          
-          <h1 className="text-2xl font-bold">WhAiLe DEX</h1>
-          <p className="text-muted-foreground">
-            {fromOnboarding 
-              ? 'Agora vamos criar sua conta para acessar a plataforma 🚀'
-              : 'Entre ou crie sua conta para acessar a plataforma'
-            }
-          </p>
-        </div>
+  const getPasswordStrengthColor = () => {
+    if (passwordStrength.score <= 1) return 'bg-destructive';
+    if (passwordStrength.score === 2) return 'bg-yellow-500';
+    if (passwordStrength.score === 3) return 'bg-blue-500';
+    return 'bg-green-500';
+  };
 
-        {/* Wallet Authentication */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-center">Conectar com Carteira</CardTitle>
-            <CardDescription className="text-center">
-              Método recomendado para usar o DEX
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5 flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl space-y-6">
+        {/* Back Button */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate('/')}
+          className="mb-4"
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Voltar
+        </Button>
+
+        {/* Sign Up Card - Main Focus */}
+        <Card className="border-2 border-primary/20 shadow-lg">
+          <CardHeader className="space-y-1 text-center">
+            <div className="flex items-center justify-center mb-2">
+              <Shield className="h-8 w-8 text-primary mr-2" />
+              <CardTitle className="text-3xl font-bold">WhAiLe DEX</CardTitle>
+            </div>
+            <CardDescription className="text-base">
+              Crie sua conta e comece a negociar com segurança
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <WalletConnectButton 
-              variant="default" 
+          <CardContent className="space-y-6">
+            {/* Wallet Connect */}
+            <Button 
+              onClick={handleWalletAuth} 
+              variant="outline" 
+              size="lg"
               className="w-full"
-            />
-            {isConnected && account && (
+              disabled={isConnected || isLoading}
+            >
+              <Wallet className="mr-2 h-5 w-5" />
+              {isConnected ? 'Carteira Conectada' : 'Conectar Carteira'}
+            </Button>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">
+                  Ou cadastre-se com email
+                </span>
+              </div>
+            </div>
+
+            {/* Sign Up Form */}
+            <form onSubmit={handleSignUp} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="username">Nome de Usuário *</Label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="username"
+                      type="text"
+                      placeholder="usuario123"
+                      value={signUpUsername}
+                      onChange={(e) => setSignUpUsername(e.target.value)}
+                      className="pl-9"
+                      required
+                      minLength={3}
+                    />
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="displayName">Nome de Exibição *</Label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="displayName"
+                      type="text"
+                      placeholder="Seu Nome"
+                      value={signUpDisplayName}
+                      onChange={(e) => setSignUpDisplayName(e.target.value)}
+                      className="pl-9"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="signUpEmail">Email *</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="signUpEmail"
+                    type="email"
+                    placeholder="seu@email.com"
+                    value={signUpEmail}
+                    onChange={(e) => setSignUpEmail(e.target.value)}
+                    className="pl-9"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="signUpPassword">Senha *</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="signUpPassword"
+                    type="password"
+                    placeholder="••••••••"
+                    value={signUpPassword}
+                    onChange={(e) => setSignUpPassword(e.target.value)}
+                    className="pl-9"
+                    required
+                    minLength={8}
+                  />
+                </div>
+                {signUpPassword && (
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                        <div 
+                          className={`h-full transition-all ${getPasswordStrengthColor()}`}
+                          style={{ width: `${(passwordStrength.score / 5) * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-xs text-muted-foreground">{passwordStrength.message}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Use letras maiúsculas, minúsculas, números e símbolos
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-xs">
+                  <strong>Segurança:</strong> Suas chaves privadas são sempre suas. A WhAiLe nunca terá acesso aos seus fundos.
+                </AlertDescription>
+              </Alert>
+
+              <div className="space-y-3">
+                <div className="flex items-start space-x-2">
+                  <Checkbox 
+                    id="terms" 
+                    checked={termsAccepted}
+                    onCheckedChange={(checked) => setTermsAccepted(checked as boolean)}
+                  />
+                  <label
+                    htmlFor="terms"
+                    className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    Aceito os{' '}
+                    <a href="/terms" className="text-primary hover:underline" target="_blank">
+                      Termos de Uso
+                    </a>
+                    {' '}*
+                  </label>
+                </div>
+
+                <div className="flex items-start space-x-2">
+                  <Checkbox 
+                    id="privacy" 
+                    checked={privacyAccepted}
+                    onCheckedChange={(checked) => setPrivacyAccepted(checked as boolean)}
+                  />
+                  <label
+                    htmlFor="privacy"
+                    className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    Aceito a{' '}
+                    <a href="/privacy" className="text-primary hover:underline" target="_blank">
+                      Política de Privacidade
+                    </a>
+                    {' '}*
+                  </label>
+                </div>
+              </div>
+
               <Button 
-                onClick={handleWalletAuth} 
+                type="submit" 
+                size="lg"
                 className="w-full"
-                disabled={isLoading}
+                disabled={isLoading || !termsAccepted || !privacyAccepted}
               >
-                Autenticar com Carteira
+                {isLoading ? 'Criando conta...' : 'Criar Conta'}
               </Button>
-            )}
+            </form>
           </CardContent>
         </Card>
 
-        {/* Email Authentication */}
+        {/* Login Card - Secondary */}
         <Card>
-          <CardHeader>
-            <CardTitle className="text-center">Autenticação por Email</CardTitle>
-            <CardDescription className="text-center">
-              Para usuários que preferem email e senha
+          <CardHeader className="space-y-1">
+            <CardTitle className="text-xl">Já tem uma conta?</CardTitle>
+            <CardDescription>
+              Faça login para acessar sua carteira
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="signin" className="w-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="signin">Entrar</TabsTrigger>
-                <TabsTrigger value="signup">Cadastrar</TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="signin" className="space-y-4">
-                <form onSubmit={handleEmailSignIn} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="signin-email">Email</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="signin-email"
-                        type="email"
-                        placeholder="seu@email.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="pl-10"
-                        required
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="signin-password">Senha</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="signin-password"
-                        type="password"
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="pl-10"
-                        required
-                      />
-                    </div>
-                  </div>
-                  
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? 'Entrando...' : 'Entrar'}
-                  </Button>
-                </form>
-              </TabsContent>
-              
-              <TabsContent value="signup" className="space-y-4">
-                <form onSubmit={handleEmailSignUp} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-name">Nome de Exibição</Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="signup-name"
-                        type="text"
-                        placeholder="Seu Nome"
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        className="pl-10"
-                        required
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-email">Email</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="signup-email"
-                        type="email"
-                        placeholder="seu@email.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="pl-10"
-                        required
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-password">Senha</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="signup-password"
-                        type="password"
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="pl-10"
-                        required
-                        minLength={6}
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-confirm">Confirmar Senha</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="signup-confirm"
-                        type="password"
-                        placeholder="••••••••"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="pl-10"
-                        required
-                        minLength={6}
-                      />
-                    </div>
-                  </div>
-                  
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? 'Criando Conta...' : 'Criar Conta'}
-                  </Button>
-                </form>
-              </TabsContent>
-            </Tabs>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="loginEmail">Email</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="loginEmail"
+                    type="email"
+                    placeholder="seu@email.com"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    className="pl-9"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="loginPassword">Senha</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="loginPassword"
+                    type="password"
+                    placeholder="••••••••"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    className="pl-9"
+                    required
+                  />
+                </div>
+              </div>
+
+              <Button 
+                type="submit" 
+                variant="secondary"
+                className="w-full"
+                disabled={isLoading}
+              >
+                {isLoading ? 'Entrando...' : 'Entrar'}
+              </Button>
+            </form>
           </CardContent>
         </Card>
 
-        <div className="text-center text-sm text-muted-foreground">
-          <p>
-            Ao continuar, você concorda com nossos{' '}
-            <a href="#" className="underline hover:text-primary">
-              Termos de Serviço
-            </a>{' '}
-            e{' '}
-            <a href="#" className="underline hover:text-primary">
-              Política de Privacidade
-            </a>
-          </p>
-        </div>
+        <p className="text-center text-sm text-muted-foreground">
+          Ao continuar, você concorda com nossos termos e políticas de segurança.
+        </p>
       </div>
     </div>
   );

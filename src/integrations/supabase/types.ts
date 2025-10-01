@@ -199,6 +199,33 @@ export type Database = {
           },
         ]
       }
+      login_attempts: {
+        Row: {
+          created_at: string | null
+          email: string | null
+          failure_reason: string | null
+          id: string
+          ip_address: unknown | null
+          success: boolean | null
+        }
+        Insert: {
+          created_at?: string | null
+          email?: string | null
+          failure_reason?: string | null
+          id?: string
+          ip_address?: unknown | null
+          success?: boolean | null
+        }
+        Update: {
+          created_at?: string | null
+          email?: string | null
+          failure_reason?: string | null
+          id?: string
+          ip_address?: unknown | null
+          success?: boolean | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           action_url: string | null
@@ -424,50 +451,152 @@ export type Database = {
         Row: {
           auth_method: string | null
           avatar_url: string | null
+          backup_codes: string[] | null
           bio: string | null
           created_at: string | null
           display_name: string | null
           email: string | null
+          email_verified: boolean | null
           id: string
           is_active: boolean | null
+          kyc_level: number | null
+          kyc_status: string | null
           last_wallet_connection: string | null
           preferences: Json | null
+          privacy_accepted_at: string | null
+          terms_accepted_at: string | null
+          trusted_devices: Json | null
+          two_factor_enabled: boolean | null
+          two_factor_secret: string | null
           updated_at: string | null
           user_id: string
+          username: string | null
           wallet_address: string | null
           wallet_verified: boolean | null
         }
         Insert: {
           auth_method?: string | null
           avatar_url?: string | null
+          backup_codes?: string[] | null
           bio?: string | null
           created_at?: string | null
           display_name?: string | null
           email?: string | null
+          email_verified?: boolean | null
           id?: string
           is_active?: boolean | null
+          kyc_level?: number | null
+          kyc_status?: string | null
           last_wallet_connection?: string | null
           preferences?: Json | null
+          privacy_accepted_at?: string | null
+          terms_accepted_at?: string | null
+          trusted_devices?: Json | null
+          two_factor_enabled?: boolean | null
+          two_factor_secret?: string | null
           updated_at?: string | null
           user_id: string
+          username?: string | null
           wallet_address?: string | null
           wallet_verified?: boolean | null
         }
         Update: {
           auth_method?: string | null
           avatar_url?: string | null
+          backup_codes?: string[] | null
           bio?: string | null
           created_at?: string | null
           display_name?: string | null
           email?: string | null
+          email_verified?: boolean | null
           id?: string
           is_active?: boolean | null
+          kyc_level?: number | null
+          kyc_status?: string | null
           last_wallet_connection?: string | null
           preferences?: Json | null
+          privacy_accepted_at?: string | null
+          terms_accepted_at?: string | null
+          trusted_devices?: Json | null
+          two_factor_enabled?: boolean | null
+          two_factor_secret?: string | null
           updated_at?: string | null
           user_id?: string
+          username?: string | null
           wallet_address?: string | null
           wallet_verified?: boolean | null
+        }
+        Relationships: []
+      }
+      security_sessions: {
+        Row: {
+          created_at: string | null
+          device_info: Json | null
+          expires_at: string | null
+          id: string
+          ip_address: unknown | null
+          is_trusted: boolean | null
+          last_activity: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          device_info?: Json | null
+          expires_at?: string | null
+          id?: string
+          ip_address?: unknown | null
+          is_trusted?: boolean | null
+          last_activity?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          device_info?: Json | null
+          expires_at?: string | null
+          id?: string
+          ip_address?: unknown | null
+          is_trusted?: boolean | null
+          last_activity?: string | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      suspicious_activities: {
+        Row: {
+          activity_type: string
+          created_at: string | null
+          details: Json | null
+          id: string
+          ip_address: unknown | null
+          resolved: boolean | null
+          resolved_at: string | null
+          severity: string | null
+          user_id: string | null
+        }
+        Insert: {
+          activity_type: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+          ip_address?: unknown | null
+          resolved?: boolean | null
+          resolved_at?: string | null
+          severity?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          activity_type?: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+          ip_address?: unknown | null
+          resolved?: boolean | null
+          resolved_at?: string | null
+          severity?: string | null
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -563,6 +692,10 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: number
       }
+      cleanup_old_login_attempts: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       consume_auth_nonce: {
         Args: { p_nonce: string }
         Returns: boolean
@@ -631,6 +764,10 @@ export type Database = {
       get_user_voting_power: {
         Args: { p_user_id: string }
         Returns: number
+      }
+      is_email_verified: {
+        Args: { p_user_id: string }
+        Returns: boolean
       }
       verify_wallet_ownership: {
         Args: {
