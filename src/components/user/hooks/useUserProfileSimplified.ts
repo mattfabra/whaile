@@ -49,9 +49,12 @@ export const useUserProfile = () => {
         .eq('user_id', profile?.user_id);
 
       if (error) throw error;
+      
+      // Refresh profile to get updated data
       await refreshProfile();
       toast.success('Nome atualizado!');
     } catch (error) {
+      console.error('Error updating name:', error);
       toast.error('Erro ao atualizar nome');
     }
   };
@@ -64,61 +67,73 @@ export const useUserProfile = () => {
         .eq('user_id', profile?.user_id);
 
       if (error) throw error;
+      
+      // Refresh profile to get updated data
       await refreshProfile();
       toast.success('Bio atualizada!');
     } catch (error) {
+      console.error('Error updating bio:', error);
       toast.error('Erro ao atualizar bio');
     }
   };
 
   const handleEmojiSelect = async (emoji: string) => {
     try {
+      const currentPrefs = profile?.preferences || {};
       const { error } = await supabase
         .from('profiles')
         .update({
           preferences: {
-            ...profile?.preferences,
+            ...currentPrefs,
             emoji
           }
         })
         .eq('user_id', profile?.user_id);
 
       if (error) throw error;
+      
+      // Refresh profile to get updated data
       await refreshProfile();
       setShowEmojiPicker(false);
       toast.success('Emoji atualizado!');
     } catch (error) {
+      console.error('Error updating emoji:', error);
       toast.error('Erro ao atualizar emoji');
     }
   };
 
   const handleThemeChange = async (theme: "light" | "dark" | "system" | "custom") => {
     try {
+      const currentPrefs = profile?.preferences || {};
       const { error } = await supabase
         .from('profiles')
         .update({
           preferences: {
-            ...profile?.preferences,
+            ...currentPrefs,
             theme
           }
         })
         .eq('user_id', profile?.user_id);
 
       if (error) throw error;
+      
+      // Refresh profile to get updated data
       await refreshProfile();
       toast.success('Tema atualizado!');
     } catch (error) {
+      console.error('Error updating theme:', error);
       toast.error('Erro ao atualizar tema');
     }
   };
 
   const handleColorChange = async (color: string) => {
     try {
+      const currentPrefs = profile?.preferences || {};
       const { error } = await supabase
         .from('profiles')
         .update({
           preferences: {
-            ...profile?.preferences,
+            ...currentPrefs,
             customThemeColor: color,
             theme: 'custom'
           }
@@ -126,10 +141,13 @@ export const useUserProfile = () => {
         .eq('user_id', profile?.user_id);
 
       if (error) throw error;
+      
+      // Refresh profile to get updated data
       await refreshProfile();
-      toast.success('Cor do tema atualizada!');
+      toast.success('Cor atualizada!');
     } catch (error) {
-      toast.error('Erro ao atualizar cor do tema');
+      console.error('Error updating color:', error);
+      toast.error('Erro ao atualizar cor');
     }
   };
 
@@ -154,8 +172,33 @@ export const useUserProfile = () => {
     toast.info('Gestão de endereços confiáveis em desenvolvimento');
   };
 
-  const handleVisibilityToggle = () => {
-    toast.info('Configurações de visibilidade em desenvolvimento');
+  const handleVisibilityToggle = async (field: 'profile' | 'activity') => {
+    try {
+      const currentPrefs = profile?.preferences || {};
+      const currentVisibility = currentPrefs.visibility || { profile: true, activity: false };
+      
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: {
+            ...currentPrefs,
+            visibility: {
+              ...currentVisibility,
+              [field]: !currentVisibility[field]
+            }
+          }
+        })
+        .eq('user_id', profile?.user_id);
+
+      if (error) throw error;
+      
+      // Refresh profile to get updated data
+      await refreshProfile();
+      toast.success('Visibilidade atualizada!');
+    } catch (error) {
+      console.error('Error updating visibility:', error);
+      toast.error('Erro ao atualizar visibilidade');
+    }
   };
 
   const handleDisconnect = async () => {

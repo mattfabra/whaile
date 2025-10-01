@@ -1,16 +1,14 @@
-
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { 
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Edit } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Input } from "@/components/ui/input";
+import { Edit, Check, X } from "lucide-react";
 import { UserData, availableEmojis } from "../types";
 import { useUserProfile } from "../hooks/useUserProfile";
 
@@ -29,71 +27,102 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 }) => {
   const { nameInput, setNameInput, handleNameSubmit, handleEmojiSelect } = useUserProfile();
   const [editName, setEditName] = useState(false);
-  const { toast } = useToast();
+  const [localName, setLocalName] = useState(userData.name);
+
+  useEffect(() => {
+    setLocalName(userData.name);
+  }, [userData.name]);
+
+  const handleSaveName = async () => {
+    setNameInput(localName);
+    await handleNameSubmit();
+    setEditName(false);
+  };
+
+  const handleCancelEdit = () => {
+    setLocalName(userData.name);
+    setEditName(false);
+  };
 
   return (
-    <div className="text-center mb-6">
+    <div className="text-center space-y-4">
+      {/* Avatar with Emoji Picker */}
       <Dialog open={showEmojiPicker} onOpenChange={setShowEmojiPicker}>
-        <DialogTrigger asChild>
-          <Avatar className="h-20 w-20 mx-auto mb-3 border-2 border-primary/30 cursor-pointer hover:border-primary transition-colors">
-            <AvatarFallback className="text-4xl bg-primary/10">
+        <button onClick={() => setShowEmojiPicker(true)}>
+          <Avatar className="h-24 w-24 mx-auto border-2 border-primary/30 cursor-pointer hover:border-primary transition-all hover:scale-105">
+            <AvatarFallback className="text-5xl bg-gradient-to-br from-primary/10 to-primary/5">
               {userData.emoji}
             </AvatarFallback>
           </Avatar>
-        </DialogTrigger>
-        <DialogContent>
+        </button>
+        <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Choose Your Avatar</DialogTitle>
+            <DialogTitle>Escolha seu Avatar</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-4 gap-3 py-3">
+          <div className="grid grid-cols-5 gap-3 py-4">
             {availableEmojis.map(emoji => (
-              <Button 
-                key={emoji} 
-                variant="outline" 
-                className="h-12 text-2xl"
+              <button 
+                key={emoji}
+                className="h-14 w-14 text-3xl rounded-xl hover:bg-primary/10 transition-all hover:scale-110 flex items-center justify-center"
                 onClick={() => handleEmojiSelect(emoji)}
               >
                 {emoji}
-              </Button>
+              </button>
             ))}
           </div>
         </DialogContent>
       </Dialog>
 
-      {editName ? (
-        <div className="flex items-center justify-center gap-2 mb-2">
-          <input
-            type="text"
-            value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
-            className="text-xl font-bold px-2 py-1 border rounded bg-background"
-            autoFocus
-          />
-          <Button size="sm" onClick={() => {
-            handleNameSubmit();
-            setEditName(false);
-          }}>Save</Button>
+      {/* Name with Inline Edit */}
+      <div className="space-y-2">
+        {editName ? (
+          <div className="flex items-center justify-center gap-2 px-4">
+            <Input
+              value={localName}
+              onChange={(e) => setLocalName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveName();
+                if (e.key === 'Escape') handleCancelEdit();
+              }}
+              className="text-center font-bold max-w-[200px]"
+              autoFocus
+            />
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleSaveName}>
+              <Check className="h-4 w-4 text-green-600" />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleCancelEdit}>
+              <X className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-center gap-2 group">
+            <h2 className="text-2xl font-bold">{userData.name}</h2>
+            <Button 
+              variant="ghost" 
+              size="icon"
+              className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity" 
+              onClick={() => setEditName(true)}
+            >
+              <Edit className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+        
+        {/* Connection Status */}
+        <div className="flex items-center justify-center gap-2">
+          <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-muted-foreground'}`} />
+          <p className="text-sm text-muted-foreground">
+            {isConnected ? "Carteira Conectada" : "Carteira Desconectada"}
+          </p>
         </div>
-      ) : (
-        <div className="flex items-center justify-center gap-2 mb-2">
-          <h2 className="text-xl font-bold">{userData.name}</h2>
-          <Button 
-            variant="ghost" 
-            size="icon"
-            className="h-6 w-6" 
-            onClick={() => {
-              setNameInput(userData.name);
-              setEditName(true);
-            }}
-          >
-            <Edit className="h-3 w-3" />
-          </Button>
-        </div>
-      )}
-      
-      <p className="text-sm text-muted-foreground">
-        {isConnected ? "Wallet Connected" : "Wallet Disconnected"}
-      </p>
+        
+        {/* Bio Preview */}
+        {userData.bio && (
+          <p className="text-sm text-muted-foreground px-4 line-clamp-2">
+            {userData.bio}
+          </p>
+        )}
+      </div>
     </div>
   );
 };
