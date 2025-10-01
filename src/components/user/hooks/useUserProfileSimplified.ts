@@ -53,12 +53,17 @@ export const useUserProfile = () => {
     }
     
     try {
+      console.log('Updating name to:', nameInput, 'for user:', profile.user_id);
       const { error } = await supabase
         .from('profiles')
         .update({ display_name: nameInput })
         .eq('user_id', profile.user_id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error updating name:', error);
+        throw error;
+      }
+      
       await refreshProfile();
       toast.success('Nome atualizado!');
     } catch (error) {
@@ -74,12 +79,17 @@ export const useUserProfile = () => {
     }
     
     try {
+      console.log('Updating bio to:', bioInput, 'for user:', profile.user_id);
       const { error } = await supabase
         .from('profiles')
         .update({ bio: bioInput })
         .eq('user_id', profile.user_id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error updating bio:', error);
+        throw error;
+      }
+      
       await refreshProfile();
       toast.success('Bio atualizada!');
     } catch (error) {
@@ -95,17 +105,25 @@ export const useUserProfile = () => {
     }
     
     try {
+      console.log('Updating emoji to:', emoji, 'for user:', profile.user_id);
+      const updatedPreferences = {
+        ...profile.preferences,
+        emoji
+      };
+      console.log('Updated preferences:', updatedPreferences);
+      
       const { error } = await supabase
         .from('profiles')
         .update({
-          preferences: {
-            ...profile.preferences,
-            emoji
-          }
+          preferences: updatedPreferences
         })
         .eq('user_id', profile.user_id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error updating emoji:', error);
+        throw error;
+      }
+      
       await refreshProfile();
       setShowEmojiPicker(false);
       toast.success('Emoji atualizado!');
@@ -148,18 +166,26 @@ export const useUserProfile = () => {
     }
     
     try {
+      console.log('Updating color to:', color, 'for user:', profile.user_id);
+      const updatedPreferences = {
+        ...profile.preferences,
+        customThemeColor: color,
+        theme: 'custom'
+      };
+      console.log('Updated preferences:', updatedPreferences);
+      
       const { error } = await supabase
         .from('profiles')
         .update({
-          preferences: {
-            ...profile.preferences,
-            customThemeColor: color,
-            theme: 'custom'
-          }
+          preferences: updatedPreferences
         })
         .eq('user_id', profile.user_id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error updating color:', error);
+        throw error;
+      }
+      
       await refreshProfile();
       toast.success('Cor do tema atualizada!');
     } catch (error) {
@@ -202,17 +228,25 @@ export const useUserProfile = () => {
         [field]: !currentVisibility[field]
       };
       
+      console.log('Updating visibility:', field, 'to:', newVisibility[field], 'for user:', profile.user_id);
+      const updatedPreferences = {
+        ...profile.preferences,
+        visibility: newVisibility
+      };
+      console.log('Updated preferences:', updatedPreferences);
+      
       const { error } = await supabase
         .from('profiles')
         .update({
-          preferences: {
-            ...profile.preferences,
-            visibility: newVisibility
-          }
+          preferences: updatedPreferences
         })
         .eq('user_id', profile.user_id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error updating visibility:', error);
+        throw error;
+      }
+      
       await refreshProfile();
       toast.success('Visibilidade atualizada!');
     } catch (error) {
