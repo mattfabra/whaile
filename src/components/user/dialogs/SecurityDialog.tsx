@@ -1,4 +1,3 @@
-
 import React from "react";
 import { 
   Dialog,
@@ -20,6 +19,7 @@ import {
 } from "lucide-react";
 import { ProfileOption } from "../profile/ProfileOption";
 import { useUserProfile } from "../hooks/useUserProfile";
+import { TwoFactorManagement } from "@/components/auth/TwoFactorManagement";
 
 interface SecurityDialogProps {
   open: boolean;
@@ -91,21 +91,9 @@ export const SecurityDialog: React.FC<SecurityDialogProps> = ({ open, onOpenChan
             </Button>
           </div>
           
-          <div className="flex justify-between items-center">
-            <div className="flex gap-3 items-center">
-              <Key className="h-5 w-5 text-primary" />
-              <div>
-                <p className="font-medium">Two-Factor Authentication</p>
-                <p className="text-sm text-muted-foreground">Add an extra layer of security</p>
-              </div>
-            </div>
-            <Button 
-              variant={userData.use2FA ? "default" : "outline"}
-              size="sm"
-              onClick={handleTwoFAToggle}
-            >
-              {userData.use2FA ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-            </Button>
+          {/* 2FA Management Component */}
+          <div className="py-2">
+            <TwoFactorManagement />
           </div>
           
           <div className="pt-2 border-t">

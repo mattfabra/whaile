@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { TwoFactorVerification } from '@/components/auth/TwoFactorVerification';
 import { toast } from 'sonner';
 import { Wallet, Mail, Lock, User, Shield, AlertCircle, ArrowLeft } from 'lucide-react';
 
@@ -24,6 +25,10 @@ export default function Auth() {
   // Login fields
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  
+  // 2FA state
+  const [needs2FA, setNeeds2FA] = useState(false);
+  const [show2FADialog, setShow2FADialog] = useState(false);
   
   const [isLoading, setIsLoading] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState({ score: 0, message: '' });
@@ -149,12 +154,28 @@ export default function Auth() {
     
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { error, data } = await supabase.auth.signInWithPassword({
         email: loginEmail,
         password: loginPassword,
       });
 
       if (error) throw error;
+      
+      // Check if user has 2FA enabled
+      if (data.user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('two_factor_enabled')
+          .eq('user_id', data.user.id)
+          .single();
+        
+        if (profile?.two_factor_enabled) {
+          setNeeds2FA(true);
+          setShow2FADialog(true);
+          toast.info('Digite o código 2FA para completar o login');
+          return;
+        }
+      }
       
       toast.success('Login realizado com sucesso!');
     } catch (error: any) {
@@ -163,6 +184,13 @@ export default function Auth() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handle2FASuccess = () => {
+    setShow2FADialog(false);
+    setNeeds2FA(false);
+    toast.success('Login realizado com sucesso!');
+    // User state will be updated automatically by AuthContext
   };
 
   const handleWalletAuth = async () => {
@@ -437,6 +465,13 @@ export default function Auth() {
           Ao continuar, você concorda com nossos termos e políticas de segurança.
         </p>
       </div>
+
+      {/* 2FA Verification Dialog */}
+      <TwoFactorVerification
+        open={show2FADialog}
+        onOpenChange={setShow2FADialog}
+        onSuccess={handle2FASuccess}
+      />
     </div>
   );
 }
