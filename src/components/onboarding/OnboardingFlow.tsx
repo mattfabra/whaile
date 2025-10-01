@@ -48,10 +48,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   // Show completion message and redirect to auth
   useEffect(() => {
     if (state.isComplete && state.userProfile) {
+      console.log('Onboarding completed, showing completion screen');
       setShowCompletion(true);
       const timer = setTimeout(() => {
+        console.log('Redirecting to auth page');
         navigate('/auth', { replace: true, state: { fromOnboarding: true } });
-      }, 2500);
+      }, 3000);
       return () => clearTimeout(timer);
     }
   }, [state.isComplete, state.userProfile, navigate]);
@@ -80,20 +82,28 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
             </div>
           </div>
 
-          <div className="min-h-[120px] p-6 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20">
-            <p className="text-foreground leading-relaxed text-center text-lg">
-              Obrigado! Seu perfil foi configurado como{' '}
-              <span className="font-bold text-primary">
-                {profileLabels[state.userProfile]}
-              </span>
-              . <br />
-              <br />
-              Agora você pode acessar a WhAiLe 🚀
-            </p>
+          <div className="min-h-[140px] p-8 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 space-y-4">
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/20 mb-4">
+                <Sparkles className="h-8 w-8 text-primary" />
+              </div>
+              <h3 className="text-2xl font-bold text-foreground mb-2">
+                Perfil Configurado!
+              </h3>
+              <p className="text-foreground leading-relaxed text-lg">
+                Você foi classificado como{' '}
+                <span className="font-bold text-primary">
+                  {profileLabels[state.userProfile]}
+                </span>
+              </p>
+            </div>
           </div>
 
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center gap-3">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+            <p className="text-sm text-muted-foreground">
+              Preparando sua experiência personalizada...
+            </p>
           </div>
         </Card>
       </div>

@@ -30,8 +30,19 @@ export default function Auth() {
 
   // Redirect if already authenticated and onboarding is complete
   useEffect(() => {
-    if (user && profile && !needsOnboarding()) {
-      navigate('/', { replace: true });
+    if (user && profile) {
+      const stillNeedsOnboarding = needsOnboarding();
+      console.log('Auth page check:', { 
+        hasUser: !!user, 
+        hasProfile: !!profile, 
+        stillNeedsOnboarding 
+      });
+      
+      // Only redirect if onboarding is truly complete
+      if (!stillNeedsOnboarding) {
+        console.log('Redirecting to dashboard - onboarding complete');
+        navigate('/', { replace: true });
+      }
     }
   }, [user, profile, navigate, needsOnboarding]);
 
@@ -54,7 +65,10 @@ export default function Auth() {
         toast.error(error.message);
       } else {
         toast.success('Login realizado com sucesso!');
-        navigate('/', { replace: true });
+        // Wait a bit for the session to be established before redirecting
+        setTimeout(() => {
+          navigate('/', { replace: true });
+        }, 500);
       }
     } catch (error) {
       toast.error('Erro inesperado durante o login');
@@ -127,7 +141,10 @@ export default function Auth() {
     try {
       await signInWithWallet();
       toast.success('Autenticação com carteira realizada!');
-      navigate('/', { replace: true });
+      // Wait a bit for the session to be established before redirecting
+      setTimeout(() => {
+        navigate('/', { replace: true });
+      }, 500);
     } catch (error) {
       toast.error('Erro ao autenticar com carteira');
     } finally {

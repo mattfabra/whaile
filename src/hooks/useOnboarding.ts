@@ -47,51 +47,85 @@ export const useOnboarding = () => {
   // Reset onboarding if URL parameter is present
   const resetOnboardingFromURL = useCallback(async () => {
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('resetOnboarding') === 'true' && user) {
-      setIsLoading(true);
-      try {
-        // Clear database
-        const { error } = await supabase
-          .from('profiles')
-          .update({
-            preferences: {
-              ...profile?.preferences,
-              userProfile: null,
-              onboardingCompleted: false,
-              onboardingAnswers: null,
-            },
-          })
-          .eq('user_id', user.id);
+    if (urlParams.get('resetOnboarding') === 'true') {
+      console.log('Resetting onboarding from URL parameter');
+      
+      // Clear localStorage
+      localStorage.removeItem('onboardingCompleted');
+      localStorage.removeItem('userProfile');
+      localStorage.removeItem('onboardingAnswers');
+      
+      // Reset state
+      setState({
+        currentQuestion: 0,
+        answers: {},
+        isComplete: false,
+        userProfile: null,
+      });
 
-        if (error) throw error;
+      // If user is authenticated, also clear from database
+      if (user) {
+        setIsLoading(true);
+        try {
+          const { error } = await supabase
+            .from('profiles')
+            .update({
+              preferences: {
+                ...profile?.preferences,
+                onboardingCompleted: false,
+                userProfile: null,
+                onboardingAnswers: null,
+              },
+            })
+            .eq('user_id', user.id);
 
-        // Clear localStorage
-        localStorage.removeItem('userProfile');
-        localStorage.removeItem('onboardingCompleted');
-
-        // Refresh profile
-        await refreshProfile();
-
-        // Remove URL parameter
-        urlParams.delete('resetOnboarding');
-        const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
-        window.history.replaceState({}, '', newUrl);
-
-        toast.success('Onboarding resetado! Você é um novo usuário agora.');
-        window.location.reload();
-      } catch (error) {
-        console.error('Erro ao resetar onboarding:', error);
-        toast.error('Erro ao resetar onboarding.');
-      } finally {
-        setIsLoading(false);
+          if (error) {
+            console.error('Error clearing onboarding from database:', error);
+          } else {
+            await refreshProfile();
+          }
+        } catch (error) {
+          console.error('Error in resetOnboardingFromURL:', error);
+        } finally {
+          setIsLoading(false);
+        }
       }
+
+      // Remove the parameter from URL
+      urlParams.delete('resetOnboarding');
+      const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+      window.history.replaceState({}, '', newUrl);
+      
+      toast.info('Onboarding resetado. Você pode começar novamente.');
     }
   }, [user, profile, refreshProfile]);
 
-  const needsOnboarding = useCallback(() => {
-    if (!profile) return false;
-    return !profile?.preferences?.onboardingCompleted;
-  }, [profile]);
+  const needsOnboarding = useCallback((): boolean => {
+    // First check: localStorage (for immediate check and non-authenticated users)
+    const localCompleted = localStorage.getItem('onboardingCompleted');
+    const localProfile = localStorage.getItem('userProfile');
+    
+    // If localStorage has completion data, user doesn't need onboarding
+    if (localCompleted === 'true' && localProfile) {
+      return false;
+    }
+
+    // Second check: If authenticated, check profile in database
+    if (user && profile) {
+      const dbCompleted = profile?.preferences?.onboardingCompleted === true;
+      const dbProfile = profile?.preferences?.userProfile;
+      
+      // If DB has the data, sync to localStorage and don't show onboarding
+      if (dbCompleted && dbProfile) {
+        localStorage.setItem('onboardingCompleted', 'true');
+        localStorage.setItem('userProfile', dbProfile);
+        return false;
+      }
+    }
+
+    // Default: needs onboarding
+    return true;
+  }, [user, profile]);
 
   const calculateProfile = useCallback((answers: Record<number, string>): UserProfileType => {
     let totalPoints = 0;

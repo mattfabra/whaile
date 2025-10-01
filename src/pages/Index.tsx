@@ -24,11 +24,18 @@ const Index = () => {
   const { user, profile, isLoading: authLoading } = useAuth();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
   
-  // MODO TESTE: Sempre mostra onboarding ao recarregar
+  // Check if onboarding is needed after authentication
   useEffect(() => {
-    // Sempre mostra onboarding para testar
-    setShowOnboarding(true);
-  }, []);
+    if (!authLoading) {
+      const shouldShow = needsOnboarding();
+      console.log('Verificando onboarding:', { 
+        shouldShow, 
+        hasUser: !!user, 
+        hasProfile: !!profile 
+      });
+      setShowOnboarding(shouldShow);
+    }
+  }, [user, profile, authLoading, needsOnboarding]);
 
   useEffect(() => {
     console.log("Index page mounted");
