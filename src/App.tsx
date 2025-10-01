@@ -1,10 +1,9 @@
-
+import React, { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppProviders } from "./components/app/AppProviders";
 import { AppContent } from "./components/app/AppContent";
 import { applyThemeFromStorage } from "./utils/themeUtils";
-import { useEffect } from "react";
 
 // Create QueryClient outside of component to avoid recreation on each render
 const queryClient = new QueryClient({
