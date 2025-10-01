@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 export const useUserProfile = () => {
-  const { profile, refreshProfile, signOut } = useAuth();
+  const { user, profile, refreshProfile, signOut } = useAuth();
   const { disconnect } = useWalletConnection();
   
   // Transform profile data to UserData format
@@ -40,13 +40,13 @@ export const useUserProfile = () => {
   const [newTrustedAddress, setNewTrustedAddress] = useState("");
 
   const handleNameSubmit = async () => {
-    if (!nameInput.trim()) return;
+    if (!nameInput.trim() || !user?.id) return;
     
     try {
       const { error } = await supabase
         .from('profiles')
         .update({ display_name: nameInput })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', user.id);
 
       if (error) throw error;
       
@@ -60,11 +60,13 @@ export const useUserProfile = () => {
   };
 
   const handleBioSubmit = async () => {
+    if (!user?.id) return;
+    
     try {
       const { error } = await supabase
         .from('profiles')
         .update({ bio: bioInput })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', user.id);
 
       if (error) throw error;
       
@@ -78,6 +80,8 @@ export const useUserProfile = () => {
   };
 
   const handleEmojiSelect = async (emoji: string) => {
+    if (!user?.id) return;
+    
     try {
       const currentPrefs = profile?.preferences || {};
       const { error } = await supabase
@@ -88,7 +92,7 @@ export const useUserProfile = () => {
             emoji
           }
         })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', user.id);
 
       if (error) throw error;
       
@@ -103,6 +107,8 @@ export const useUserProfile = () => {
   };
 
   const handleThemeChange = async (theme: "light" | "dark" | "system" | "custom") => {
+    if (!user?.id) return;
+    
     try {
       const currentPrefs = profile?.preferences || {};
       const { error } = await supabase
@@ -113,7 +119,7 @@ export const useUserProfile = () => {
             theme
           }
         })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', user.id);
 
       if (error) throw error;
       
@@ -127,6 +133,8 @@ export const useUserProfile = () => {
   };
 
   const handleColorChange = async (color: string) => {
+    if (!user?.id) return;
+    
     try {
       const currentPrefs = profile?.preferences || {};
       const { error } = await supabase
@@ -138,7 +146,7 @@ export const useUserProfile = () => {
             theme: 'custom'
           }
         })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', user.id);
 
       if (error) throw error;
       
@@ -173,6 +181,8 @@ export const useUserProfile = () => {
   };
 
   const handleVisibilityToggle = async (field: 'profile' | 'activity') => {
+    if (!user?.id) return;
+    
     try {
       const currentPrefs = profile?.preferences || {};
       const currentVisibility = currentPrefs.visibility || { profile: true, activity: false };
@@ -188,7 +198,7 @@ export const useUserProfile = () => {
             }
           }
         })
-        .eq('user_id', profile?.user_id);
+        .eq('user_id', user.id);
 
       if (error) throw error;
       
