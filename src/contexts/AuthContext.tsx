@@ -28,7 +28,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const { isConnected, account, signer } = useWalletConnection();
 
   // Auto-create user profile when wallet connects
-  const createUserProfile = async (walletAddress: string) => {
+  const createUserProfile = async (walletAddress: string, displayName?: string) => {
     try {
       // Check if profile already exists
       const { data: existingProfile } = await supabase
@@ -45,17 +45,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       
       if (authError) throw authError;
 
+      // Use provided display name or temporary placeholder
+      const profileDisplayName = displayName || `User${walletAddress.slice(0, 6)}`;
+
       // Create profile WITHOUT wallet fields (these will be set by the verification function)
       const { data: newProfile, error: profileError } = await supabase
         .from('profiles')
         .insert({
           user_id: authData.user.id,
-          display_name: `User ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`,
+          display_name: profileDisplayName,
           auth_method: 'wallet',
           preferences: {
             theme: 'system',
             notifications: true,
-            autoSync: true
+            autoSync: true,
+            emoji: '🦈'
           }
         })
         .select()
@@ -64,7 +68,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (profileError) throw profileError;
 
       setProfile(newProfile);
-      toast.success('Perfil criado com sucesso!');
+      // Don't show success toast here - will be shown after personalization
       return newProfile;
     } catch (error) {
       console.error('Erro ao criar perfil:', error);
