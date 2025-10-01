@@ -24,18 +24,23 @@ const Index = () => {
   const { user, profile, isLoading: authLoading } = useAuth();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
   
-  // Check if onboarding is needed after authentication
+  // Check if onboarding is needed - ONLY on home route
   useEffect(() => {
-    if (!authLoading) {
+    // Only check onboarding if we're on the root route
+    if (location.pathname === '/' && !authLoading) {
       const shouldShow = needsOnboarding();
       console.log('Verificando onboarding:', { 
         shouldShow, 
+        currentPath: location.pathname,
         hasUser: !!user, 
         hasProfile: !!profile 
       });
       setShowOnboarding(shouldShow);
+    } else {
+      // If not on root route, don't show onboarding
+      setShowOnboarding(false);
     }
-  }, [user, profile, authLoading, needsOnboarding]);
+  }, [location.pathname, user, profile, authLoading, needsOnboarding]);
 
   useEffect(() => {
     console.log("Index page mounted");

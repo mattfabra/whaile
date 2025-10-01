@@ -104,41 +104,19 @@ export const useOnboarding = () => {
   }, [user, profile, refreshProfile]);
 
   const needsOnboarding = useCallback((): boolean => {
-    // FIRST: Check sessionStorage (persists during browser session, survives page reloads)
-    // This prevents onboarding loop in test mode after completion
-    const sessionCompleted = sessionStorage.getItem('onboardingCompleted');
-    if (sessionCompleted === 'true') {
-      return false;
-    }
-
-    // SECOND: Check localStorage (for returning users)
+    // MODO TESTE: Sempre verificar localStorage apenas
+    // Se não houver dados no localStorage, mostrar onboarding
     const localCompleted = localStorage.getItem('onboardingCompleted');
     const localProfile = localStorage.getItem('userProfile');
     
-    // If localStorage has completion data, user doesn't need onboarding
-    if (localCompleted === 'true' && localProfile) {
-      // Also set sessionStorage for consistency
-      sessionStorage.setItem('onboardingCompleted', 'true');
-      return false;
+    // Se localStorage não tem dados, precisa fazer onboarding
+    if (!localCompleted || !localProfile) {
+      return true;
     }
-
-    // THIRD: If authenticated, check profile in database
-    if (user && profile) {
-      const dbCompleted = profile?.preferences?.onboardingCompleted === true;
-      const dbProfile = profile?.preferences?.userProfile;
-      
-      // If DB has the data, sync to storage and don't show onboarding
-      if (dbCompleted && dbProfile) {
-        localStorage.setItem('onboardingCompleted', 'true');
-        localStorage.setItem('userProfile', dbProfile);
-        sessionStorage.setItem('onboardingCompleted', 'true');
-        return false;
-      }
-    }
-
-    // Default: needs onboarding
-    return true;
-  }, [user, profile]);
+    
+    // Se localStorage tem dados, não precisa fazer onboarding
+    return false;
+  }, []);
 
   const calculateProfile = useCallback((answers: Record<number, string>): UserProfileType => {
     let totalPoints = 0;
@@ -172,14 +150,10 @@ export const useOnboarding = () => {
       
       setIsLoading(true);
       try {
-        // Save to BOTH localStorage AND sessionStorage
-        // sessionStorage ensures it persists during browser session (prevents test mode loop)
+        // Save to localStorage only (test mode)
         localStorage.setItem('userProfile', finalProfile);
         localStorage.setItem('onboardingCompleted', 'true');
         localStorage.setItem('onboardingAnswers', JSON.stringify(newAnswers));
-        
-        sessionStorage.setItem('onboardingCompleted', 'true');
-        sessionStorage.setItem('userProfile', finalProfile);
 
         // If user is authenticated, also save to database
         if (user) {
