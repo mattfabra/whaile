@@ -16,7 +16,16 @@ export const useUserProfile = () => {
     avatar: profile?.avatar_url || null,
     emoji: profile?.preferences?.emoji || "👤",
     theme: profile?.preferences?.theme || "dark",
-    customThemeColor: profile?.preferences?.customThemeColor || "#3B82F6"
+    customThemeColor: profile?.preferences?.customThemeColor || "#3B82F6",
+    bio: profile?.bio || "",
+    useBiometrics: profile?.preferences?.useBiometrics || false,
+    usePin: profile?.preferences?.usePin || false,
+    use2FA: profile?.two_factor_enabled || false,
+    trustedAddresses: profile?.trusted_devices || [],
+    visibility: {
+      profile: profile?.preferences?.visibility?.profile ?? true,
+      activity: profile?.preferences?.visibility?.activity ?? false
+    }
   };
 
   // Simplified dialog states
