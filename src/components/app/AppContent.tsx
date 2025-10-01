@@ -29,24 +29,7 @@ export const AppContent = () => {
       window.location.href = '/';
     }
     
-    // Handle not found pages
-    const isNotFoundPage = window.location.pathname === "*" || 
-                          window.location.pathname.includes("404");
-    
-    if (!isNotFoundPage) {
-      // Check for main content after short delay
-      const timer = setTimeout(() => {
-        const mainContent = document.querySelector('main');
-        if (mainContent && mainContent.children.length > 0) {
-          console.log("Main content loaded successfully");
-        } else if (location.pathname !== "/") {
-          console.log("No main content detected, likely a routing issue");
-          navigate("/", { replace: true });
-        }
-      }, 3000);
-      
-      return () => clearTimeout(timer);
-    }
+    // Removed automatic redirect logic to prevent users being kicked out of pages like /auth
   }, [navigate, location]);
 
   return (
