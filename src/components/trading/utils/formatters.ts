@@ -18,6 +18,14 @@ export const formatCurrency = (value: number, decimals: number = 2): string => {
 };
 
 /**
+ * Formats a number as USD currency
+ */
+export const formatUSD = (value: number): string => {
+  if (isNaN(value)) return "$0.00";
+  return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+/**
  * Parses a Brazilian formatted number string back to a number
  * @param value The string value to parse, potentially with commas and periods
  * @returns The parsed number
