@@ -12,7 +12,7 @@ interface OnboardingFlowProps {
 
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) => {
   const navigate = useNavigate();
-  const { state, isLoading, answerQuestion, getCurrentQuestion } = useOnboarding();
+  const { state, isLoading, answerQuestion, goToPreviousQuestion, getCurrentQuestion } = useOnboarding();
   const [showWelcome, setShowWelcome] = useState(true);
   const [displayedText, setDisplayedText] = useState('');
   const [showCompletion, setShowCompletion] = useState(false);
@@ -193,6 +193,17 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               </Button>
             ))}
           </div>
+
+          {/* Botão de voltar */}
+          {state.currentQuestion > 0 && (
+            <button
+              onClick={goToPreviousQuestion}
+              disabled={isLoading}
+              className="mt-4 px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              ← Voltar para pergunta anterior
+            </button>
+          )}
         </div>
 
         {isLoading && (

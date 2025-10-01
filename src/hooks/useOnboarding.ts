@@ -123,26 +123,32 @@ export const useOnboarding = () => {
       // Calculate final profile
       const finalProfile = calculateProfile(newAnswers);
       
-      // Save to database
       setIsLoading(true);
       try {
-        if (!user) {
-          throw new Error('Usuário não autenticado');
+        // Save to localStorage (always)
+        localStorage.setItem('userProfile', finalProfile);
+        localStorage.setItem('onboardingCompleted', 'true');
+        localStorage.setItem('onboardingAnswers', JSON.stringify(newAnswers));
+
+        // If user is authenticated, also save to database
+        if (user) {
+          const { error } = await supabase
+            .from('profiles')
+            .update({
+              preferences: {
+                ...profile?.preferences,
+                userProfile: finalProfile,
+                onboardingCompleted: true,
+                onboardingAnswers: newAnswers,
+              },
+            })
+            .eq('user_id', user.id);
+
+          if (error) throw error;
+          
+          // Refresh profile
+          await refreshProfile();
         }
-
-        const { error } = await supabase
-          .from('profiles')
-          .update({
-            preferences: {
-              ...profile?.preferences,
-              userProfile: finalProfile,
-              onboardingCompleted: true,
-              onboardingAnswers: newAnswers,
-            },
-          })
-          .eq('user_id', user.id);
-
-        if (error) throw error;
 
         // Update local state
         setState({
@@ -151,13 +157,6 @@ export const useOnboarding = () => {
           isComplete: true,
           userProfile: finalProfile,
         });
-
-        // Save to localStorage as backup
-        localStorage.setItem('userProfile', finalProfile);
-        localStorage.setItem('onboardingCompleted', 'true');
-
-        // Refresh profile
-        await refreshProfile();
 
         toast.success(`Perfil configurado como ${finalProfile}!`);
       } catch (error) {
@@ -175,6 +174,15 @@ export const useOnboarding = () => {
       });
     }
   }, [state, user, profile, calculateProfile, refreshProfile]);
+
+  const goToPreviousQuestion = useCallback(() => {
+    if (state.currentQuestion > 0) {
+      setState({
+        ...state,
+        currentQuestion: state.currentQuestion - 1,
+      });
+    }
+  }, [state]);
 
   const getCurrentQuestion = useCallback((): OnboardingQuestion | null => {
     return ONBOARDING_QUESTIONS[state.currentQuestion] || null;
@@ -205,6 +213,7 @@ export const useOnboarding = () => {
     isLoading,
     needsOnboarding,
     answerQuestion,
+    goToPreviousQuestion,
     getCurrentQuestion,
     resetOnboarding,
     resetOnboardingFromURL,
