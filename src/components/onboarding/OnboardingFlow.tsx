@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MessageCircle, Sparkles } from 'lucide-react';
@@ -10,9 +11,11 @@ interface OnboardingFlowProps {
 }
 
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) => {
+  const navigate = useNavigate();
   const { state, isLoading, answerQuestion, getCurrentQuestion } = useOnboarding();
   const [showWelcome, setShowWelcome] = useState(true);
   const [displayedText, setDisplayedText] = useState('');
+  const [showCompletion, setShowCompletion] = useState(false);
   const currentQuestion = getCurrentQuestion();
 
   const welcomeMessage = "Olá! Antes de entrar na WhAiLe, quero conhecer melhor o seu perfil para oferecer a melhor experiência. Responda a algumas perguntas rápidas 👇";
@@ -42,12 +45,60 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     await answerQuestion(answer);
   };
 
-  // Check if onboarding is complete
+  // Show completion message and redirect to auth
   useEffect(() => {
     if (state.isComplete && state.userProfile) {
-      onComplete();
+      setShowCompletion(true);
+      const timer = setTimeout(() => {
+        navigate('/auth', { replace: true, state: { fromOnboarding: true } });
+      }, 2500);
+      return () => clearTimeout(timer);
     }
-  }, [state.isComplete, state.userProfile, onComplete]);
+  }, [state.isComplete, state.userProfile, navigate]);
+
+  // Show completion screen
+  if (showCompletion && state.userProfile) {
+    const profileLabels = {
+      iniciante: 'Iniciante',
+      intermediario: 'Intermediário',
+      experiente: 'Experiente',
+    };
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 backdrop-blur-sm p-4">
+        <Card className="w-full max-w-lg p-8 space-y-6 border-2 border-primary/20 shadow-2xl">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-3 rounded-full bg-primary/10">
+              <MessageCircle className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
+                Alfred AI
+                <Sparkles className="h-5 w-5 text-primary animate-pulse" />
+              </h2>
+              <p className="text-sm text-muted-foreground">Seu assistente pessoal</p>
+            </div>
+          </div>
+
+          <div className="min-h-[120px] p-6 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20">
+            <p className="text-foreground leading-relaxed text-center text-lg">
+              Obrigado! Seu perfil foi configurado como{' '}
+              <span className="font-bold text-primary">
+                {profileLabels[state.userProfile]}
+              </span>
+              . <br />
+              <br />
+              Agora você pode acessar a WhAiLe 🚀
+            </p>
+          </div>
+
+          <div className="flex justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   if (showWelcome) {
     return (

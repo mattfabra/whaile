@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { WalletConnectButton } from '@/components/blockchain/WalletConnectButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
+import { useOnboarding } from '@/hooks/useOnboarding';
 import { toast } from 'sonner';
 import { Mail, Lock, User, ArrowLeft } from 'lucide-react';
 
@@ -18,16 +19,21 @@ export default function Auth() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   
-  const { user, signInWithWallet, signOut } = useAuth();
+  const { user, signInWithWallet, signOut, profile } = useAuth();
   const { isConnected, account } = useWalletConnection();
+  const { needsOnboarding } = useOnboarding();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // Redirect if already authenticated
+  // Check if coming from onboarding
+  const fromOnboarding = location.state?.fromOnboarding;
+
+  // Redirect if already authenticated and onboarding is complete
   useEffect(() => {
-    if (user) {
+    if (user && profile && !needsOnboarding()) {
       navigate('/', { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, profile, navigate, needsOnboarding]);
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,19 +140,24 @@ export default function Auth() {
       <div className="w-full max-w-md space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate('/')}
-            className="absolute top-4 left-4"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Voltar
-          </Button>
+          {!fromOnboarding && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/')}
+              className="absolute top-4 left-4"
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Voltar
+            </Button>
+          )}
           
           <h1 className="text-2xl font-bold">WhAiLe DEX</h1>
           <p className="text-muted-foreground">
-            Entre ou crie sua conta para acessar a plataforma
+            {fromOnboarding 
+              ? 'Agora vamos criar sua conta para acessar a plataforma 🚀'
+              : 'Entre ou crie sua conta para acessar a plataforma'
+            }
           </p>
         </div>
 

@@ -24,11 +24,14 @@ const Index = () => {
   const { user, profile, isLoading: authLoading } = useAuth();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
   
-  // Check if onboarding is needed
+  // Check if onboarding is needed (only for authenticated users)
   useEffect(() => {
     if (!authLoading && user && profile) {
       const shouldShowOnboarding = needsOnboarding();
       setShowOnboarding(shouldShowOnboarding);
+    } else if (!authLoading && !user) {
+      // Not authenticated, don't show onboarding
+      setShowOnboarding(false);
     }
   }, [user, profile, authLoading, needsOnboarding]);
 
