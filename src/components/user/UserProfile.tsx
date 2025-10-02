@@ -55,7 +55,6 @@ export const UserProfile: React.FC = () => {
       <SheetContent side="right" className="w-[85vw] sm:max-w-md">
         <div className="space-y-6 py-3">
           <ProfileHeader 
-            userData={userData}
             isConnected={!!user}
             showEmojiPicker={showEmojiPicker}
             setShowEmojiPicker={setShowEmojiPicker}

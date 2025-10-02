@@ -9,19 +9,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { 
   Edit,
   User,
-  MessageSquare,
   Eye,
   EyeOff
 } from "lucide-react";
 import { ProfileOption } from "../profile/ProfileOption";
-import { useUserProfile } from "../hooks/useUserProfile";
 import { availableEmojis } from "../types";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 interface EditProfileDialogProps {
   open: boolean;
@@ -29,43 +29,134 @@ interface EditProfileDialogProps {
 }
 
 export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOpenChange }) => {
-  const { 
-    userData,
-    nameInput, 
-    setNameInput,
-    bioInput,
-    setBioInput,
-    handleNameSubmit,
-    handleBioSubmit,
-    handleEmojiSelect,
-    handleVisibilityToggle
-  } = useUserProfile();
+  const { user, profile, refreshProfile } = useAuth();
+  
+  // Local state synced with profile
+  const [localName, setLocalName] = useState(profile?.display_name || "");
+  const [localBio, setLocalBio] = useState(profile?.bio || "");
+  const [selectedEmoji, setSelectedEmoji] = useState(profile?.preferences?.emoji || "👤");
 
-  // Local state for real-time editing
-  const [localName, setLocalName] = useState(nameInput);
-  const [localBio, setLocalBio] = useState(userData.bio);
-  const [selectedEmoji, setSelectedEmoji] = useState(userData.emoji);
-
-  // Update local state when userData changes
+  // Update local state when profile changes
   useEffect(() => {
-    setLocalName(userData.name);
-    setLocalBio(userData.bio);
-    setSelectedEmoji(userData.emoji);
-  }, [userData.name, userData.bio, userData.emoji]);
+    if (profile) {
+      setLocalName(profile.display_name || "");
+      setLocalBio(profile.bio || "");
+      setSelectedEmoji(profile.preferences?.emoji || "👤");
+    }
+  }, [profile]);
 
-  const handleSaveName = async () => {
-    setNameInput(localName);
-    await handleNameSubmit();
+  const saveName = async (newName: string) => {
+    if (!newName.trim() || !user?.id) return;
+    
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ display_name: newName })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Nome atualizado!');
+    } catch (error) {
+      console.error('Error updating name:', error);
+      toast.error('Erro ao atualizar nome');
+    }
   };
 
-  const handleSaveBio = async () => {
-    setBioInput(localBio);
-    await handleBioSubmit();
+  const saveBio = async (newBio: string) => {
+    if (!user?.id) return;
+    
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ bio: newBio })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Bio atualizada!');
+    } catch (error) {
+      console.error('Error updating bio:', error);
+      toast.error('Erro ao atualizar bio');
+    }
   };
 
-  const handleSelectEmoji = async (emoji: string) => {
+  const saveEmoji = async (emoji: string) => {
+    if (!user?.id) return;
+    
+    try {
+      const currentPrefs = profile?.preferences || {};
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: {
+            ...currentPrefs,
+            emoji
+          }
+        })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Emoji atualizado!');
+    } catch (error) {
+      console.error('Error updating emoji:', error);
+      toast.error('Erro ao atualizar emoji');
+    }
+  };
+
+  const toggleVisibility = async (field: 'profile' | 'activity') => {
+    if (!user?.id) return;
+    
+    try {
+      const currentPrefs = profile?.preferences || {};
+      const currentVisibility = currentPrefs.visibility || { profile: true, activity: false };
+      
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: {
+            ...currentPrefs,
+            visibility: {
+              ...currentVisibility,
+              [field]: !currentVisibility[field]
+            }
+          }
+        })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Visibilidade atualizada!');
+    } catch (error) {
+      console.error('Error updating visibility:', error);
+      toast.error('Erro ao atualizar visibilidade');
+    }
+  };
+
+  const handleNameChange = (value: string) => {
+    setLocalName(value);
+  };
+
+  const handleNameBlur = () => {
+    if (localName !== profile?.display_name) {
+      saveName(localName);
+    }
+  };
+
+  const handleBioChange = (value: string) => {
+    setLocalBio(value);
+  };
+
+  const handleBioBlur = () => {
+    if (localBio !== profile?.bio) {
+      saveBio(localBio);
+    }
+  };
+
+  const handleEmojiClick = (emoji: string) => {
     setSelectedEmoji(emoji);
-    await handleEmojiSelect(emoji);
+    saveEmoji(emoji);
   };
 
   return (
@@ -99,7 +190,7 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
                 {availableEmojis.slice(0, 12).map(emoji => (
                   <button
                     key={emoji}
-                    onClick={() => handleSelectEmoji(emoji)}
+                    onClick={() => handleEmojiClick(emoji)}
                     className={`h-10 w-10 rounded-lg flex items-center justify-center text-xl transition-all hover:scale-110 ${
                       selectedEmoji === emoji 
                         ? 'bg-primary/20 ring-2 ring-primary' 
@@ -116,16 +207,13 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
           {/* Name Input */}
           <div className="space-y-3">
             <Label htmlFor="name" className="text-sm font-medium">Nome</Label>
-            <div className="flex gap-2">
-              <Input
-                id="name"
-                value={localName}
-                onChange={(e) => setLocalName(e.target.value)}
-                onBlur={handleSaveName}
-                placeholder="Seu nome"
-                className="flex-1"
-              />
-            </div>
+            <Input
+              id="name"
+              value={localName}
+              onChange={(e) => handleNameChange(e.target.value)}
+              onBlur={handleNameBlur}
+              placeholder="Seu nome"
+            />
           </div>
 
           {/* Bio Input */}
@@ -134,8 +222,8 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
             <Textarea
               id="bio"
               value={localBio}
-              onChange={(e) => setLocalBio(e.target.value)}
-              onBlur={handleSaveBio}
+              onChange={(e) => handleBioChange(e.target.value)}
+              onBlur={handleBioBlur}
               placeholder="Conte algo sobre você..."
               className="min-h-[80px] resize-none"
             />
@@ -147,7 +235,7 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
             
             <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
               <div className="flex items-center gap-3">
-                {userData.visibility.profile ? (
+                {profile?.preferences?.visibility?.profile ? (
                   <Eye className="h-4 w-4 text-primary" />
                 ) : (
                   <EyeOff className="h-4 w-4 text-muted-foreground" />
@@ -160,14 +248,14 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
                 </div>
               </div>
               <Switch
-                checked={userData.visibility.profile}
-                onCheckedChange={() => handleVisibilityToggle('profile')}
+                checked={profile?.preferences?.visibility?.profile ?? true}
+                onCheckedChange={() => toggleVisibility('profile')}
               />
             </div>
 
             <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
               <div className="flex items-center gap-3">
-                {userData.visibility.activity ? (
+                {profile?.preferences?.visibility?.activity ? (
                   <Eye className="h-4 w-4 text-primary" />
                 ) : (
                   <EyeOff className="h-4 w-4 text-muted-foreground" />
@@ -180,8 +268,8 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
                 </div>
               </div>
               <Switch
-                checked={userData.visibility.activity}
-                onCheckedChange={() => handleVisibilityToggle('activity')}
+                checked={profile?.preferences?.visibility?.activity ?? false}
+                onCheckedChange={() => toggleVisibility('activity')}
               />
             </div>
           </div>

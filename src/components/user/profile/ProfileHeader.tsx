@@ -9,39 +9,77 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Edit, Check, X } from "lucide-react";
-import { UserData, availableEmojis } from "../types";
-import { useUserProfile } from "../hooks/useUserProfile";
+import { availableEmojis } from "../types";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 interface ProfileHeaderProps {
-  userData: UserData;
   isConnected: boolean;
   showEmojiPicker: boolean;
   setShowEmojiPicker: (show: boolean) => void;
 }
 
 export const ProfileHeader: React.FC<ProfileHeaderProps> = ({ 
-  userData, 
   isConnected,
   showEmojiPicker,
   setShowEmojiPicker
 }) => {
-  const { nameInput, setNameInput, handleNameSubmit, handleEmojiSelect } = useUserProfile();
+  const { user, profile, refreshProfile } = useAuth();
   const [editName, setEditName] = useState(false);
-  const [localName, setLocalName] = useState(userData.name);
+  const [localName, setLocalName] = useState(profile?.display_name || "");
 
   useEffect(() => {
-    setLocalName(userData.name);
-    setNameInput(userData.name);
-  }, [userData.name, setNameInput]);
+    setLocalName(profile?.display_name || "");
+  }, [profile?.display_name]);
 
   const handleSaveName = async () => {
-    await handleNameSubmit();
-    setEditName(false);
+    if (!localName.trim() || !user?.id) return;
+    
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ display_name: localName })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      await refreshProfile();
+      toast.success('Nome atualizado!');
+      setEditName(false);
+    } catch (error) {
+      console.error('Error updating name:', error);
+      toast.error('Erro ao atualizar nome');
+    }
   };
 
   const handleCancelEdit = () => {
-    setLocalName(userData.name);
+    setLocalName(profile?.display_name || "");
     setEditName(false);
+  };
+
+  const handleEmojiSelect = async (emoji: string) => {
+    if (!user?.id) return;
+    
+    try {
+      const currentPrefs = profile?.preferences || {};
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: {
+            ...currentPrefs,
+            emoji
+          }
+        })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      await refreshProfile();
+      setShowEmojiPicker(false);
+      toast.success('Emoji atualizado!');
+    } catch (error) {
+      console.error('Error updating emoji:', error);
+      toast.error('Erro ao atualizar emoji');
+    }
   };
 
   return (
@@ -51,7 +89,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         <button onClick={() => setShowEmojiPicker(true)}>
           <Avatar className="h-24 w-24 mx-auto border-2 border-primary/30 cursor-pointer hover:border-primary transition-all hover:scale-105">
             <AvatarFallback className="text-5xl bg-gradient-to-br from-primary/10 to-primary/5">
-              {userData.emoji}
+              {profile?.preferences?.emoji || "👤"}
             </AvatarFallback>
           </Avatar>
         </button>
@@ -79,10 +117,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           <div className="flex items-center justify-center gap-2 px-4">
             <Input
               value={localName}
-              onChange={(e) => {
-                setLocalName(e.target.value);
-                setNameInput(e.target.value);
-              }}
+              onChange={(e) => setLocalName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSaveName();
                 if (e.key === 'Escape') handleCancelEdit();
@@ -99,7 +134,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           </div>
         ) : (
           <div className="flex items-center justify-center gap-2 group">
-            <h2 className="text-2xl font-bold">{userData.name}</h2>
+            <h2 className="text-2xl font-bold">{profile?.display_name || "Usuário Anônimo"}</h2>
             <Button 
               variant="ghost" 
               size="icon"
@@ -120,9 +155,9 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         </div>
         
         {/* Bio Preview */}
-        {userData.bio && (
+        {profile?.bio && (
           <p className="text-sm text-muted-foreground px-4 line-clamp-2">
-            {userData.bio}
+            {profile.bio}
           </p>
         )}
       </div>
