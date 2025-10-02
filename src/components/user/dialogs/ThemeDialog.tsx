@@ -84,20 +84,6 @@ export const ThemeDialog: React.FC<ThemeDialogProps> = ({ open, onOpenChange }) 
             </div>
           </div>
 
-          <div className="pt-4 border-t">
-            <div className="flex items-center gap-3 p-4 rounded-lg bg-secondary/30">
-              <div 
-                className="h-12 w-12 rounded-lg"
-                style={{ backgroundColor: userData.customThemeColor }}
-              />
-              <div>
-                <p className="text-sm font-medium">Cor Selecionada</p>
-                <p className="text-xs text-muted-foreground">
-                  {themeColors.find(c => c.color === userData.customThemeColor)?.name || 'Azul'}
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
       </DialogContent>
     </Dialog>

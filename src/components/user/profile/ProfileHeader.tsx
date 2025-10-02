@@ -31,10 +31,10 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
   useEffect(() => {
     setLocalName(userData.name);
-  }, [userData.name]);
+    setNameInput(userData.name);
+  }, [userData.name, setNameInput]);
 
   const handleSaveName = async () => {
-    setNameInput(localName);
     await handleNameSubmit();
     setEditName(false);
   };
@@ -79,7 +79,10 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           <div className="flex items-center justify-center gap-2 px-4">
             <Input
               value={localName}
-              onChange={(e) => setLocalName(e.target.value)}
+              onChange={(e) => {
+                setLocalName(e.target.value);
+                setNameInput(e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSaveName();
                 if (e.key === 'Escape') handleCancelEdit();

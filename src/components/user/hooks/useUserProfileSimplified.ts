@@ -39,6 +39,11 @@ export const useUserProfile = () => {
   const [nameInput, setNameInput] = useState(userData.name);
   const [bioInput, setBioInput] = useState("");
   const [newTrustedAddress, setNewTrustedAddress] = useState("");
+  
+  // Sync nameInput with userData changes
+  useEffect(() => {
+    setNameInput(userData.name);
+  }, [userData.name]);
 
   const handleNameSubmit = async () => {
     if (!nameInput.trim() || !user?.id) return;
@@ -54,9 +59,6 @@ export const useUserProfile = () => {
       // Refresh profile to get updated data
       await refreshProfile();
       toast.success('Nome atualizado!');
-      
-      // Force page reload to ensure UI updates
-      window.location.reload();
     } catch (error) {
       console.error('Error updating name:', error);
       toast.error('Erro ao atualizar nome');
@@ -102,13 +104,8 @@ export const useUserProfile = () => {
       
       // Refresh profile to get updated data
       await refreshProfile();
-      
-      // Force immediate re-render by updating local state
       setShowEmojiPicker(false);
       toast.success('Emoji atualizado!');
-      
-      // Force page reload to ensure UI updates
-      window.location.reload();
     } catch (error) {
       console.error('Error updating emoji:', error);
       toast.error('Erro ao atualizar emoji');

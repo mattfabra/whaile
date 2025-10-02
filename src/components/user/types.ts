@@ -31,6 +31,7 @@ export type UserData = {
 // Available theme colors with names
 export const themeColors = [
   { name: "Lavender", color: "#9b87f5" },
+  { name: "Blue", color: "#3B82F6" },
   { name: "Orange", color: "#f97316" },
   { name: "Light Green", color: "#22c55e" },
   { name: "Pink", color: "#ec4899" },
