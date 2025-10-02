@@ -27,39 +27,46 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 }) => {
   const { user, profile, refreshProfile } = useAuth();
   const [editName, setEditName] = useState(false);
-  const [localName, setLocalName] = useState(profile?.display_name || "");
+  const [name, setName] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
+  // Sync name with profile
   useEffect(() => {
-    setLocalName(profile?.display_name || "");
+    setName(profile?.display_name || "");
   }, [profile?.display_name]);
 
   const handleSaveName = async () => {
-    if (!localName.trim() || !user?.id) return;
+    if (!name.trim() || !user?.id || isSaving) return;
     
+    setIsSaving(true);
     try {
       const { error } = await supabase
         .from('profiles')
-        .update({ display_name: localName })
+        .update({ display_name: name })
         .eq('user_id', user.id);
 
       if (error) throw error;
+      
       await refreshProfile();
       toast.success('Nome atualizado!');
       setEditName(false);
     } catch (error) {
       console.error('Error updating name:', error);
       toast.error('Erro ao atualizar nome');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const handleCancelEdit = () => {
-    setLocalName(profile?.display_name || "");
+    setName(profile?.display_name || "");
     setEditName(false);
   };
 
   const handleEmojiSelect = async (emoji: string) => {
-    if (!user?.id) return;
+    if (!user?.id || isSaving) return;
     
+    setIsSaving(true);
     try {
       const currentPrefs = profile?.preferences || {};
       const { error } = await supabase
@@ -73,12 +80,15 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         .eq('user_id', user.id);
 
       if (error) throw error;
+      
       await refreshProfile();
       setShowEmojiPicker(false);
       toast.success('Emoji atualizado!');
     } catch (error) {
       console.error('Error updating emoji:', error);
       toast.error('Erro ao atualizar emoji');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -86,7 +96,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     <div className="text-center space-y-4">
       {/* Avatar with Emoji Picker */}
       <Dialog open={showEmojiPicker} onOpenChange={setShowEmojiPicker}>
-        <button onClick={() => setShowEmojiPicker(true)}>
+        <button onClick={() => setShowEmojiPicker(true)} disabled={isSaving}>
           <Avatar className="h-24 w-24 mx-auto border-2 border-primary/30 cursor-pointer hover:border-primary transition-all hover:scale-105">
             <AvatarFallback className="text-5xl bg-gradient-to-br from-primary/10 to-primary/5">
               {profile?.preferences?.emoji || "👤"}
@@ -101,8 +111,9 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             {availableEmojis.map(emoji => (
               <button 
                 key={emoji}
-                className="h-14 w-14 text-3xl rounded-xl hover:bg-primary/10 transition-all hover:scale-110 flex items-center justify-center"
+                className="h-14 w-14 text-3xl rounded-xl hover:bg-primary/10 transition-all hover:scale-110 flex items-center justify-center disabled:opacity-50"
                 onClick={() => handleEmojiSelect(emoji)}
+                disabled={isSaving}
               >
                 {emoji}
               </button>
@@ -116,19 +127,32 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         {editName ? (
           <div className="flex items-center justify-center gap-2 px-4">
             <Input
-              value={localName}
-              onChange={(e) => setLocalName(e.target.value)}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSaveName();
                 if (e.key === 'Escape') handleCancelEdit();
               }}
               className="text-center font-bold max-w-[200px]"
               autoFocus
+              disabled={isSaving}
             />
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleSaveName}>
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              className="h-8 w-8" 
+              onClick={handleSaveName}
+              disabled={isSaving}
+            >
               <Check className="h-4 w-4 text-green-600" />
             </Button>
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={handleCancelEdit}>
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              className="h-8 w-8" 
+              onClick={handleCancelEdit}
+              disabled={isSaving}
+            >
               <X className="h-4 w-4 text-destructive" />
             </Button>
           </div>
@@ -140,6 +164,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               size="icon"
               className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity" 
               onClick={() => setEditName(true)}
+              disabled={isSaving}
             >
               <Edit className="h-3.5 w-3.5" />
             </Button>
