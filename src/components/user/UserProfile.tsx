@@ -56,8 +56,6 @@ export const UserProfile: React.FC = () => {
         <div className="space-y-6 py-3">
           <ProfileHeader 
             isConnected={!!user}
-            showEmojiPicker={showEmojiPicker}
-            setShowEmojiPicker={setShowEmojiPicker}
           />
 
           <div className="space-y-1">

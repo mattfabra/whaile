@@ -7,16 +7,10 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { 
-  Edit,
-  User,
-  Eye,
-  EyeOff
-} from "lucide-react";
+import { Edit, User } from "lucide-react";
 import { ProfileOption } from "../profile/ProfileOption";
 import { availableEmojis } from "../types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -32,77 +26,45 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
   const { user, profile, refreshProfile } = useAuth();
   
   const [name, setName] = useState("");
-  const [bio, setBio] = useState("");
   const [emoji, setEmoji] = useState("👤");
-  const [isSaving, setIsSaving] = useState(false);
 
-  // Sync with profile when it changes
+  // Load from profile
   useEffect(() => {
     if (profile) {
       setName(profile.display_name || "");
-      setBio(profile.bio || "");
       setEmoji(profile.preferences?.emoji || "👤");
     }
   }, [profile]);
 
-  const updateProfile = async (updates: any) => {
-    if (!user?.id || isSaving) return;
+  const handleSave = async () => {
+    if (!user?.id) return;
     
-    setIsSaving(true);
+    if (!name.trim()) {
+      toast.error('Nome não pode ser vazio');
+      return;
+    }
+
     try {
       const { error } = await supabase
         .from('profiles')
-        .update(updates)
+        .update({ 
+          display_name: name,
+          preferences: {
+            ...(profile?.preferences || {}),
+            emoji: emoji
+          }
+        })
         .eq('user_id', user.id);
 
       if (error) throw error;
       
       await refreshProfile();
       toast.success('Perfil atualizado!');
+      onOpenChange(false);
     } catch (error) {
       console.error('Error updating profile:', error);
       toast.error('Erro ao atualizar perfil');
-    } finally {
-      setIsSaving(false);
     }
-  };
-
-  const handleNameSave = async () => {
-    if (!name.trim()) {
-      toast.error('Nome não pode ser vazio');
-      return;
-    }
-    await updateProfile({ display_name: name });
-  };
-
-  const handleBioSave = async () => {
-    await updateProfile({ bio: bio });
-  };
-
-  const handleEmojiClick = async (newEmoji: string) => {
-    setEmoji(newEmoji);
-    const currentPrefs = profile?.preferences || {};
-    await updateProfile({
-      preferences: {
-        ...currentPrefs,
-        emoji: newEmoji
-      }
-    });
-  };
-
-  const handleVisibilityToggle = async (field: 'profile' | 'activity') => {
-    const currentPrefs = profile?.preferences || {};
-    const currentVisibility = currentPrefs.visibility || { profile: true, activity: false };
-    
-    await updateProfile({
-      preferences: {
-        ...currentPrefs,
-        visibility: {
-          ...currentVisibility,
-          [field]: !currentVisibility[field]
-        }
-      }
-    });
   };
 
   return (
@@ -122,23 +84,22 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
             Editar Perfil
           </DialogTitle>
           <DialogDescription>
-            Personalize seu perfil público
+            Altere seu nome e avatar
           </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-6 py-4">
-          {/* Avatar Selection */}
+          {/* Emoji Selection */}
           <div className="space-y-3">
             <Label className="text-sm font-medium">Avatar</Label>
-            <div className="flex items-center gap-3">
-              <div className="text-4xl">{emoji}</div>
-              <div className="grid grid-cols-6 gap-2 flex-1">
-                {availableEmojis.slice(0, 12).map(e => (
+            <div className="flex flex-col gap-4">
+              <div className="text-6xl text-center">{emoji}</div>
+              <div className="grid grid-cols-6 gap-2">
+                {availableEmojis.map(e => (
                   <button
                     key={e}
-                    onClick={() => handleEmojiClick(e)}
-                    disabled={isSaving}
-                    className={`h-10 w-10 rounded-lg flex items-center justify-center text-xl transition-all hover:scale-110 ${
+                    onClick={() => setEmoji(e)}
+                    className={`h-12 w-12 rounded-lg flex items-center justify-center text-2xl transition-all hover:scale-110 ${
                       emoji === e 
                         ? 'bg-primary/20 ring-2 ring-primary' 
                         : 'bg-secondary/50 hover:bg-secondary'
@@ -158,72 +119,14 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
               id="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              onBlur={handleNameSave}
               placeholder="Seu nome"
-              disabled={isSaving}
+              onKeyDown={(e) => e.key === 'Enter' && handleSave()}
             />
           </div>
 
-          {/* Bio Input */}
-          <div className="space-y-3">
-            <Label htmlFor="bio" className="text-sm font-medium">Bio</Label>
-            <Textarea
-              id="bio"
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              onBlur={handleBioSave}
-              placeholder="Conte algo sobre você..."
-              className="min-h-[80px] resize-none"
-              disabled={isSaving}
-            />
-          </div>
-
-          {/* Visibility Settings */}
-          <div className="space-y-3 pt-4 border-t">
-            <Label className="text-sm font-medium">Privacidade</Label>
-            
-            <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
-              <div className="flex items-center gap-3">
-                {profile?.preferences?.visibility?.profile ? (
-                  <Eye className="h-4 w-4 text-primary" />
-                ) : (
-                  <EyeOff className="h-4 w-4 text-muted-foreground" />
-                )}
-                <div>
-                  <p className="text-sm font-medium">Perfil Público</p>
-                  <p className="text-xs text-muted-foreground">
-                    Outros usuários podem ver seu perfil
-                  </p>
-                </div>
-              </div>
-              <Switch
-                checked={profile?.preferences?.visibility?.profile ?? true}
-                onCheckedChange={() => handleVisibilityToggle('profile')}
-                disabled={isSaving}
-              />
-            </div>
-
-            <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
-              <div className="flex items-center gap-3">
-                {profile?.preferences?.visibility?.activity ? (
-                  <Eye className="h-4 w-4 text-primary" />
-                ) : (
-                  <EyeOff className="h-4 w-4 text-muted-foreground" />
-                )}
-                <div>
-                  <p className="text-sm font-medium">Atividade Pública</p>
-                  <p className="text-xs text-muted-foreground">
-                    Outros usuários podem ver sua atividade
-                  </p>
-                </div>
-              </div>
-              <Switch
-                checked={profile?.preferences?.visibility?.activity ?? false}
-                onCheckedChange={() => handleVisibilityToggle('activity')}
-                disabled={isSaving}
-              />
-            </div>
-          </div>
+          <Button onClick={handleSave} className="w-full">
+            Salvar Alterações
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
