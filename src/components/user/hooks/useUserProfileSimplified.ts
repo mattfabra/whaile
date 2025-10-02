@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { UserData } from "../types";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { hexToHslConverter } from "@/utils/themeUtils";
 
 export const useUserProfile = () => {
   const { user, profile, refreshProfile, signOut } = useAuth();
@@ -53,6 +54,9 @@ export const useUserProfile = () => {
       // Refresh profile to get updated data
       await refreshProfile();
       toast.success('Nome atualizado!');
+      
+      // Force page reload to ensure UI updates
+      window.location.reload();
     } catch (error) {
       console.error('Error updating name:', error);
       toast.error('Erro ao atualizar nome');
@@ -98,8 +102,13 @@ export const useUserProfile = () => {
       
       // Refresh profile to get updated data
       await refreshProfile();
+      
+      // Force immediate re-render by updating local state
       setShowEmojiPicker(false);
       toast.success('Emoji atualizado!');
+      
+      // Force page reload to ensure UI updates
+      window.location.reload();
     } catch (error) {
       console.error('Error updating emoji:', error);
       toast.error('Erro ao atualizar emoji');
@@ -149,6 +158,13 @@ export const useUserProfile = () => {
         .eq('user_id', user.id);
 
       if (error) throw error;
+      
+      // Apply theme immediately
+      const hslColor = hexToHslConverter(color);
+      document.documentElement.style.setProperty('--primary', hslColor);
+      document.documentElement.style.setProperty('--accent', hslColor);
+      document.documentElement.style.setProperty('--ring', hslColor);
+      document.documentElement.setAttribute('data-theme', 'custom');
       
       // Refresh profile to get updated data
       await refreshProfile();
