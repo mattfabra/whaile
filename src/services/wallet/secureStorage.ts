@@ -1,5 +1,3 @@
-import { Device } from '@capacitor/device';
-
 const STORAGE_KEY = 'whaile_encrypted_wallet';
 const WALLET_EXISTS_KEY = 'whaile_wallet_exists';
 
@@ -116,8 +114,13 @@ export class SecureStorage {
    */
   private static async isMobile(): Promise<boolean> {
     try {
-      const info = await Device.getInfo();
-      return info.platform !== 'web';
+      // Check if Capacitor is available
+      if (typeof window !== 'undefined' && (window as any).Capacitor) {
+        const { Device } = await import('@capacitor/device');
+        const info = await Device.getInfo();
+        return info.platform !== 'web';
+      }
+      return false;
     } catch {
       return false;
     }
@@ -132,16 +135,23 @@ export class SecureStorage {
     const isMobile = await this.isMobile();
     
     if (isMobile) {
-      // Em mobile, usar Capacitor Preferences (mais seguro)
-      const { Preferences } = await import('@capacitor/preferences');
-      await Preferences.set({
-        key: STORAGE_KEY,
-        value: JSON.stringify(encrypted)
-      });
-      await Preferences.set({
-        key: WALLET_EXISTS_KEY,
-        value: 'true'
-      });
+      try {
+        // Em mobile, usar Capacitor Preferences (mais seguro)
+        const { Preferences } = await import('@capacitor/preferences');
+        await Preferences.set({
+          key: STORAGE_KEY,
+          value: JSON.stringify(encrypted)
+        });
+        await Preferences.set({
+          key: WALLET_EXISTS_KEY,
+          value: 'true'
+        });
+      } catch (error) {
+        console.error('Error using Capacitor Preferences:', error);
+        // Fallback to localStorage if Capacitor fails
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+        localStorage.setItem(WALLET_EXISTS_KEY, 'true');
+      }
     } else {
       // Em web, usar localStorage (com dados criptografados)
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
@@ -157,9 +167,14 @@ export class SecureStorage {
     let encryptedData: string | null = null;
     
     if (isMobile) {
-      const { Preferences } = await import('@capacitor/preferences');
-      const result = await Preferences.get({ key: STORAGE_KEY });
-      encryptedData = result.value;
+      try {
+        const { Preferences } = await import('@capacitor/preferences');
+        const result = await Preferences.get({ key: STORAGE_KEY });
+        encryptedData = result.value;
+      } catch (error) {
+        console.error('Error using Capacitor Preferences:', error);
+        encryptedData = localStorage.getItem(STORAGE_KEY);
+      }
     } else {
       encryptedData = localStorage.getItem(STORAGE_KEY);
     }
@@ -179,9 +194,14 @@ export class SecureStorage {
     const isMobile = await this.isMobile();
     
     if (isMobile) {
-      const { Preferences } = await import('@capacitor/preferences');
-      const result = await Preferences.get({ key: WALLET_EXISTS_KEY });
-      return result.value === 'true';
+      try {
+        const { Preferences } = await import('@capacitor/preferences');
+        const result = await Preferences.get({ key: WALLET_EXISTS_KEY });
+        return result.value === 'true';
+      } catch (error) {
+        console.error('Error using Capacitor Preferences:', error);
+        return localStorage.getItem(WALLET_EXISTS_KEY) === 'true';
+      }
     } else {
       return localStorage.getItem(WALLET_EXISTS_KEY) === 'true';
     }
@@ -194,9 +214,15 @@ export class SecureStorage {
     const isMobile = await this.isMobile();
     
     if (isMobile) {
-      const { Preferences } = await import('@capacitor/preferences');
-      await Preferences.remove({ key: STORAGE_KEY });
-      await Preferences.remove({ key: WALLET_EXISTS_KEY });
+      try {
+        const { Preferences } = await import('@capacitor/preferences');
+        await Preferences.remove({ key: STORAGE_KEY });
+        await Preferences.remove({ key: WALLET_EXISTS_KEY });
+      } catch (error) {
+        console.error('Error using Capacitor Preferences:', error);
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(WALLET_EXISTS_KEY);
+      }
     } else {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(WALLET_EXISTS_KEY);
