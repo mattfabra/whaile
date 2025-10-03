@@ -24,21 +24,21 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [address, setAddress] = useState<string | null>(null);
   const [isLocked, setIsLocked] = useState(true);
   const [hasWallet, setHasWallet] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const [signer, setSigner] = useState<ethers.Wallet | null>(null);
-
-  // Verifica se existe wallet ao carregar
-  useEffect(() => {
-    checkWalletExists();
-  }, []);
 
   // Cria signer quando tiver privateKey
   useEffect(() => {
     if (privateKey) {
-      const provider = new ethers.JsonRpcProvider('https://eth-mainnet.g.alchemy.com/v2/demo');
-      const walletSigner = LocalWalletService.createSigner(privateKey, provider);
-      setSigner(walletSigner);
+      try {
+        const provider = new ethers.JsonRpcProvider('https://eth-mainnet.g.alchemy.com/v2/demo');
+        const walletSigner = LocalWalletService.createSigner(privateKey, provider);
+        setSigner(walletSigner);
+      } catch (error) {
+        console.error('Erro ao criar signer:', error);
+        setSigner(null);
+      }
     } else {
       setSigner(null);
     }
@@ -49,10 +49,10 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const exists = await SecureStorage.hasWallet();
       setHasWallet(exists);
       setIsLocked(exists);
+      return exists;
     } catch (error) {
       console.error('Erro ao verificar wallet:', error);
-    } finally {
-      setIsLoading(false);
+      return false;
     }
   };
 
