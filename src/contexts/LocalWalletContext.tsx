@@ -28,6 +28,20 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const [signer, setSigner] = useState<ethers.Wallet | null>(null);
 
+  // Check if wallet exists on mount
+  useEffect(() => {
+    const checkWallet = async () => {
+      try {
+        const exists = await SecureStorage.hasWallet();
+        setHasWallet(exists);
+        setIsLocked(exists);
+      } catch (error) {
+        console.error('Error checking wallet:', error);
+      }
+    };
+    checkWallet();
+  }, []);
+
   // Cria signer quando tiver privateKey
   useEffect(() => {
     if (privateKey) {
@@ -43,18 +57,6 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setSigner(null);
     }
   }, [privateKey]);
-
-  const checkWalletExists = async () => {
-    try {
-      const exists = await SecureStorage.hasWallet();
-      setHasWallet(exists);
-      setIsLocked(exists);
-      return exists;
-    } catch (error) {
-      console.error('Erro ao verificar wallet:', error);
-      return false;
-    }
-  };
 
   const createWallet = async (password: string): Promise<{ mnemonic: string; address: string }> => {
     try {

@@ -4,7 +4,7 @@ import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut } from "lucide-react
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
-import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
+import { LocalWalletButton } from "@/components/blockchain/LocalWalletButton";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 
@@ -56,7 +56,7 @@ export const Header = () => {
             <div className="flex items-center space-x-2">
               {user ? (
                 <>
-                  <WalletConnectButton variant="outline" size="sm" />
+                  <LocalWalletButton variant="outline" size="sm" />
                   <SecurityAlerts />
                   <UserProfile />
                   <Button
