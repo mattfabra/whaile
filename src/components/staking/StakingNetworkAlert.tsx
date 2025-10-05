@@ -1,16 +1,15 @@
 
 import React from 'react';
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { useLocalWallet } from '@/contexts/LocalWalletContext';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { Info, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { stakingConfig } from './config';
 import { Button } from '../ui/button';
 import { useBlockchainStaking } from './hooks/useBlockchainStaking';
 
 export const StakingNetworkAlert: React.FC = () => {
-  const { isLocked, hasWallet } = useLocalWallet();
-  const isConnected = !isLocked && hasWallet;
-  const chainId = null; // Local wallet doesn't have chainId
+  const { isConnected } = useUnifiedWallet();
+  const chainId = null; // Unified wallet doesn't expose chainId in current implementation
   const { isTestNetwork, getCurrentNetworkName } = useBlockchainStaking();
   
   // Se não estiver conectado, mostrar apenas um prompt para conectar

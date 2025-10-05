@@ -10,14 +10,14 @@ import { toast } from "sonner";
 import { formatCurrency } from "@/utils/cryptoFormatters";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { securityService } from "@/services/dex/securityService";
 import { priceService } from "@/services/dex/priceService";
 
 export const DEXSwap: React.FC = () => {
   const { user } = useAuth();
   const { assets, buyAsset, sellAsset } = useWallet();
-  const { address, isLocked, signer } = useLocalWallet();
+  const { address, isConnected, signer } = useUnifiedWallet();
   const [tokens] = useState<TokenInfo[]>(dexService.getSupportedTokens());
   const [fromToken, setFromToken] = useState<string>(tokens[0]?.symbol || "");
   const [toToken, setToToken] = useState<string>(tokens[1]?.symbol || "");
@@ -74,8 +74,8 @@ export const DEXSwap: React.FC = () => {
       return;
     }
 
-    if (!address || isLocked) {
-      toast.error("Please unlock your wallet first");
+    if (!isConnected) {
+      toast.error("Please connect your wallet first");
       return;
     }
 
@@ -275,8 +275,7 @@ export const DEXSwap: React.FC = () => {
           onClick={handleSwap}
           disabled={
             !user || 
-            !address ||
-            isLocked ||
+            !isConnected ||
             !quote || 
             isLoading || 
             !fromAmount || 
@@ -287,7 +286,7 @@ export const DEXSwap: React.FC = () => {
           size="lg"
         >
           {!user ? "Login Required" :
-           !address || isLocked ? "Unlock Wallet" :
+           !isConnected ? "Connect Wallet" :
            isLoading ? "Processing..." : 
            parseFloat(quote?.amountIn || "0") > fromTokenBalance ? "Insufficient Balance" :
            "Swap"}

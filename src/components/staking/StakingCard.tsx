@@ -10,7 +10,7 @@ import { StakeTokensDialog } from "./dialogs/StakeTokensDialog";
 import { StakingPositionsDialog } from "./dialogs/StakingPositionsDialog";
 import { WithdrawStakingDialog } from "./dialogs/WithdrawStakingDialog";
 import { StakingNetworkAlert } from "./StakingNetworkAlert";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 
 interface StakingCardProps {
   isInDialog?: boolean;
@@ -27,8 +27,7 @@ export const StakingCard = ({
   const [selectedPosition, setSelectedPosition] = useState<StakingPosition | null>(null);
   const [selectedAsset, setSelectedAsset] = useState("");
   const { stakingPositions, assets } = useWallet();
-  const { isLocked, hasWallet } = useLocalWallet();
-  const isConnected = !isLocked && hasWallet;
+  const { isConnected } = useUnifiedWallet();
 
   console.log("Current staking positions:", stakingPositions);
 

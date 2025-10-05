@@ -2,6 +2,8 @@
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { LocalWalletProvider } from '@/contexts/LocalWalletContext';
+import { WalletConnectionProvider } from '@/contexts/WalletConnectionContext';
+import { UnifiedWalletProvider } from '@/contexts/UnifiedWalletContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { WalletProvider } from '@/contexts/WalletContext';
 import { StakingProvider } from '@/contexts/StakingContext';
@@ -17,15 +19,25 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
     <BrowserRouter>
       <MobileProvider>
         <LocalWalletProvider>
-          <AuthProvider>
-            <WalletProvider>
-              <StakingProvider>
-                <InsuranceProvider>
-                  {children}
-                </InsuranceProvider>
-              </StakingProvider>
-            </WalletProvider>
-          </AuthProvider>
+          <WalletConnectionProvider>
+            {(externalAccount, externalSigner, isExternalConnected) => (
+              <UnifiedWalletProvider
+                externalAccount={externalAccount}
+                externalSigner={externalSigner}
+                isExternalConnected={isExternalConnected}
+              >
+                <AuthProvider>
+                  <WalletProvider>
+                    <StakingProvider>
+                      <InsuranceProvider>
+                        {children}
+                      </InsuranceProvider>
+                    </StakingProvider>
+                  </WalletProvider>
+                </AuthProvider>
+              </UnifiedWalletProvider>
+            )}
+          </WalletConnectionProvider>
         </LocalWalletProvider>
       </MobileProvider>
     </BrowserRouter>

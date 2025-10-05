@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { stakingConfig } from "./config";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { 
   Select,
   SelectContent,
@@ -26,8 +26,7 @@ interface TestnetConfigProps {
 }
 
 export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) => {
-  const { isLocked, hasWallet } = useLocalWallet();
-  const isConnected = !isLocked && hasWallet;
+  const { isConnected } = useUnifiedWallet();
   const [selectedNetwork, setSelectedNetwork] = useState<string>("");
   const [isChangingNetwork, setIsChangingNetwork] = useState(false);
 

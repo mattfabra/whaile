@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { multiChainService } from "@/services/web3/multiChainService";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -30,8 +30,7 @@ interface NFT {
 }
 
 export const NFTCollection: React.FC = () => {
-  const { address, isLocked, hasWallet } = useLocalWallet();
-  const isConnected = !isLocked && hasWallet;
+  const { address, isConnected } = useUnifiedWallet();
   const account = address;
   const { toast } = useToast();
   const [nfts, setNfts] = useState<NFT[]>([]);

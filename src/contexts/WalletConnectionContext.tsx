@@ -16,7 +16,11 @@ interface WalletConnectionContextType {
 
 const WalletConnectionContext = createContext<WalletConnectionContextType | undefined>(undefined);
 
-export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+interface WalletConnectionProviderProps {
+  children: React.ReactNode | ((account: string | null, signer: ethers.JsonRpcSigner | null, isConnected: boolean) => React.ReactNode);
+}
+
+export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> = ({ children }) => {
   const [account, setAccount] = useState<string | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
@@ -154,7 +158,10 @@ export const WalletConnectionProvider: React.FC<{ children: React.ReactNode }> =
 
   return (
     <WalletConnectionContext.Provider value={value}>
-      {children}
+      {typeof children === 'function' 
+        ? children(account, signer, isConnected)
+        : children
+      }
     </WalletConnectionContext.Provider>
   );
 };

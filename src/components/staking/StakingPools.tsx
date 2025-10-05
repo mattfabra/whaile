@@ -2,7 +2,7 @@
 import React, { useMemo, useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { stakingConfig } from "./config";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Badge } from "@/components/ui/badge";
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -18,9 +18,8 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   onStake, 
   isCompact = false 
 }) => {
-  const { isLocked, hasWallet } = useLocalWallet();
-  const isConnected = !isLocked && hasWallet;
-  const chainId = null; // Local wallet doesn't have chainId
+  const { isConnected } = useUnifiedWallet();
+  const chainId = null; // Unified wallet doesn't expose chainId
   const { assets } = useWallet();
   const { prices } = useCryptoPrices();
   const [searchQuery, setSearchQuery] = useState("");

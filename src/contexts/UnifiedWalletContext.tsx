@@ -1,0 +1,132 @@
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { ethers } from 'ethers';
+import { useLocalWallet } from './LocalWalletContext';
+import { walletTypeStorage } from '@/utils/walletTypeStorage';
+
+type WalletType = 'whaile' | 'external' | null;
+
+interface UnifiedWalletContextType {
+  walletType: WalletType;
+  address: string | null;
+  signer: ethers.Wallet | ethers.JsonRpcSigner | null;
+  isConnected: boolean;
+  isLoading: boolean;
+  switchWalletType: (type: WalletType) => Promise<void>;
+  externalAccount: string | null;
+  externalSigner: ethers.JsonRpcSigner | null;
+  isExternalConnected: boolean;
+}
+
+const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
+
+interface UnifiedWalletProviderProps {
+  children: ReactNode;
+  externalAccount?: string | null;
+  externalSigner?: ethers.JsonRpcSigner | null;
+  isExternalConnected?: boolean;
+}
+
+export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({ 
+  children,
+  externalAccount = null,
+  externalSigner = null,
+  isExternalConnected = false
+}) => {
+  const localWallet = useLocalWallet();
+  const [walletType, setWalletType] = useState<WalletType>(() => walletTypeStorage.getWalletType());
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Update wallet type based on availability
+  useEffect(() => {
+    const preferences = walletTypeStorage.get();
+    
+    // If user prefers external but it's not connected, fall back to WhAiLe
+    if (preferences.wallet_type_preference === 'external' && !isExternalConnected) {
+      if (localWallet.hasWallet && !localWallet.isLocked) {
+        setWalletType('whaile');
+        walletTypeStorage.setWalletType('whaile');
+      }
+    }
+    
+    // If user prefers WhAiLe but it's not available, stay null
+    if (preferences.wallet_type_preference === 'whaile' && localWallet.isLocked) {
+      setWalletType(null);
+    }
+  }, [localWallet.isLocked, localWallet.hasWallet, isExternalConnected]);
+
+  const switchWalletType = async (type: WalletType) => {
+    setIsLoading(true);
+    try {
+      if (type === 'whaile') {
+        if (!localWallet.hasWallet) {
+          throw new Error('WhAiLe wallet not created');
+        }
+        if (localWallet.isLocked) {
+          throw new Error('WhAiLe wallet is locked');
+        }
+      } else if (type === 'external') {
+        if (!isExternalConnected) {
+          throw new Error('External wallet not connected');
+        }
+      }
+
+      setWalletType(type);
+      walletTypeStorage.setWalletType(type);
+    } catch (error) {
+      console.error('Error switching wallet type:', error);
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Determine active wallet properties
+  const getActiveWallet = () => {
+    if (walletType === 'external' && isExternalConnected) {
+      return {
+        address: externalAccount,
+        signer: externalSigner,
+        isConnected: true
+      };
+    } else if (walletType === 'whaile' && !localWallet.isLocked && localWallet.address) {
+      return {
+        address: localWallet.address,
+        signer: localWallet.signer,
+        isConnected: true
+      };
+    }
+    return {
+      address: null,
+      signer: null,
+      isConnected: false
+    };
+  };
+
+  const activeWallet = getActiveWallet();
+
+  const value: UnifiedWalletContextType = {
+    walletType,
+    address: activeWallet.address,
+    signer: activeWallet.signer,
+    isConnected: activeWallet.isConnected,
+    isLoading: isLoading || localWallet.isLoading,
+    switchWalletType,
+    externalAccount,
+    externalSigner,
+    isExternalConnected
+  };
+
+  return (
+    <UnifiedWalletContext.Provider value={value}>
+      {children}
+    </UnifiedWalletContext.Provider>
+  );
+};
+
+export const useUnifiedWallet = () => {
+  const context = useContext(UnifiedWalletContext);
+  if (!context) {
+    throw new Error('useUnifiedWallet must be used within UnifiedWalletProvider');
+  }
+  return context;
+};
