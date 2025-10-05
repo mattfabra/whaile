@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { useWalletConnection } from './WalletConnectionContext';
+import { useLocalWallet } from './LocalWalletContext';
 import { toast } from 'sonner';
 
 interface AuthContextType {
@@ -25,7 +25,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { isConnected, account, signer } = useWalletConnection();
+  const { address, isLocked, hasWallet, signer } = useLocalWallet();
+  const isConnected = !isLocked && hasWallet;
+  const account = address;
 
   // Auto-create user profile when wallet connects
   const createUserProfile = async (walletAddress: string, displayName?: string) => {

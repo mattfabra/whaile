@@ -6,13 +6,14 @@ import { useNavigate } from "react-router-dom";
 import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
 import { StakingCard } from "@/components/staking/StakingCard";
 import { TestnetConfig } from "@/components/staking/TestnetConfig";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { useLocalWallet } from "@/contexts/LocalWalletContext";
 import { useWallet } from "@/contexts/WalletContext";
 
 const Staking = () => {
   const navigate = useNavigate();
   const [showTestnetConfig, setShowTestnetConfig] = useState(false);
-  const { isConnected } = useWalletConnection();
+  const { isLocked, hasWallet } = useLocalWallet();
+  const isConnected = !isLocked && hasWallet;
   const { assets } = useWallet();
 
   // Filter staking-compatible assets

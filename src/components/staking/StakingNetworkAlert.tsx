@@ -1,14 +1,16 @@
 
 import React from 'react';
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
+import { useLocalWallet } from '@/contexts/LocalWalletContext';
 import { Info, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { stakingConfig } from './config';
 import { Button } from '../ui/button';
 import { useBlockchainStaking } from './hooks/useBlockchainStaking';
 
 export const StakingNetworkAlert: React.FC = () => {
-  const { isConnected, chainId, connect } = useWalletConnection();
+  const { isLocked, hasWallet } = useLocalWallet();
+  const isConnected = !isLocked && hasWallet;
+  const chainId = null; // Local wallet doesn't have chainId
   const { isTestNetwork, getCurrentNetworkName } = useBlockchainStaking();
   
   // Se não estiver conectado, mostrar apenas um prompt para conectar
@@ -19,19 +21,11 @@ export const StakingNetworkAlert: React.FC = () => {
           <Info className="h-5 w-5 text-blue-500 mt-0.5" />
           <div className="flex-1">
             <AlertTitle className="text-blue-700 dark:text-blue-400">
-              Conectar Carteira
+              Carteira não conectada
             </AlertTitle>
             <AlertDescription className="text-blue-600 dark:text-blue-300">
-              Conecte sua carteira para fazer staking e gerenciar suas posições.
+              Conecte ou crie sua carteira para fazer staking e gerenciar suas posições.
             </AlertDescription>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={connect} 
-              className="mt-2 bg-blue-100 border-blue-300 hover:bg-blue-200 dark:bg-blue-900/30 dark:border-blue-700 dark:hover:bg-blue-800/40 text-blue-800 dark:text-blue-300"
-            >
-              Conectar Carteira
-            </Button>
           </div>
         </div>
       </Alert>
