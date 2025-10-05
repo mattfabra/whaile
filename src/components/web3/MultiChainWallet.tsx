@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Wallet, Copy, ExternalLink, RefreshCw, Send, ArrowUpDown } from 'lucide-react';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
+import { useLocalWallet } from '@/contexts/LocalWalletContext';
 import { multiChainService, SUPPORTED_CHAINS } from '@/services/web3/multiChainService';
 import { useToast } from '@/hooks/use-toast';
 
@@ -17,7 +17,9 @@ interface TokenBalance {
 }
 
 export const MultiChainWallet = () => {
-  const { isConnected, account, chainId } = useWalletConnection();
+  const { address, isLocked, hasWallet } = useLocalWallet();
+  const isConnected = !isLocked && hasWallet;
+  const account = address;
   const { toast } = useToast();
   const [selectedChain, setSelectedChain] = useState('ethereum');
   const [nativeBalance, setNativeBalance] = useState('0');

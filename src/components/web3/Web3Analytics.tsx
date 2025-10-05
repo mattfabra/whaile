@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { useLocalWallet } from "@/contexts/LocalWalletContext";
 import { multiChainService, SUPPORTED_CHAINS } from "@/services/web3/multiChainService";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar } from "recharts";
 import {
@@ -71,7 +71,9 @@ const mockData: PortfolioData = {
 };
 
 export const Web3Analytics: React.FC = () => {
-  const { isConnected, account } = useWalletConnection();
+  const { address, isLocked, hasWallet } = useLocalWallet();
+  const isConnected = !isLocked && hasWallet;
+  const account = address;
   const [data, setData] = useState<PortfolioData>(mockData);
   const [loading, setLoading] = useState(false);
   const [timeframe, setTimeframe] = useState("7d");

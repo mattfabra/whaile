@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { useLocalWallet } from "@/contexts/LocalWalletContext";
 import { multiChainService, SUPPORTED_CHAINS } from "@/services/web3/multiChainService";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -90,7 +90,9 @@ const networks: Network[] = [
 ];
 
 export const CrossChainBridge: React.FC = () => {
-  const { isConnected, account } = useWalletConnection();
+  const { address, isLocked, hasWallet } = useLocalWallet();
+  const isConnected = !isLocked && hasWallet;
+  const account = address;
   const { toast } = useToast();
   const [fromNetwork, setFromNetwork] = useState<string>("");
   const [toNetwork, setToNetwork] = useState<string>("");

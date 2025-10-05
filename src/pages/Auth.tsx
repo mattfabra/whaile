@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
+import { useLocalWallet } from '@/contexts/LocalWalletContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,7 +34,8 @@ export default function Auth() {
   const [passwordStrength, setPasswordStrength] = useState({ score: 0, message: '' });
   
   const { user } = useAuth();
-  const { connect, isConnected } = useWalletConnection();
+  const { address, isLocked, hasWallet } = useLocalWallet();
+  const isConnected = !isLocked && hasWallet;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -210,18 +211,7 @@ export default function Auth() {
   };
 
   const handleWalletAuth = async () => {
-    setIsLoading(true);
-    try {
-      if (!isConnected) {
-        await connect();
-        toast.success('Carteira conectada! O login será feito automaticamente.');
-      }
-    } catch (error) {
-      console.error('Wallet connection error:', error);
-      toast.error('Erro ao conectar carteira');
-    } finally {
-      setIsLoading(false);
-    }
+    toast.info('Crie ou faça login para usar sua carteira local.');
   };
 
   const getPasswordStrengthColor = () => {

@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { stakingConfig } from "./config";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { useLocalWallet } from "@/contexts/LocalWalletContext";
 import { 
   Select,
   SelectContent,
@@ -26,12 +26,13 @@ interface TestnetConfigProps {
 }
 
 export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) => {
-  const { provider, chainId, isConnected } = useWalletConnection();
+  const { isLocked, hasWallet } = useLocalWallet();
+  const isConnected = !isLocked && hasWallet;
   const [selectedNetwork, setSelectedNetwork] = useState<string>("");
   const [isChangingNetwork, setIsChangingNetwork] = useState(false);
 
-  // Verificar se o usuário já está em uma rede de teste
-  const currentTestnet = stakingConfig.testNetworks.find(n => n.id === chainId);
+  // Local wallet doesn't support testnets currently
+  const currentTestnet = null;
   
   const handleChangeNetwork = async () => {
     if (!window.ethereum || !selectedNetwork) return;
