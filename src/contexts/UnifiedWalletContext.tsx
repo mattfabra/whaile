@@ -54,11 +54,6 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
         walletTypeStorage.setWalletType('whaile');
       }
     }
-    
-    // If WhAiLe is locked, clear wallet type
-    if (walletType === 'whaile' && localWallet.isLocked) {
-      setWalletType(null);
-    }
   }, [localWallet.isLocked, localWallet.hasWallet, isExternalConnected, walletType]);
 
   const switchWalletType = async (type: WalletType) => {

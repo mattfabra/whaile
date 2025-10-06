@@ -5,8 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Copy, Eye, EyeOff, Check, AlertTriangle } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Copy, Eye, EyeOff, Check, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useLocalWallet } from '@/contexts/LocalWalletContext';
+import { SecurityService } from '@/services/wallet/securityService';
 import { toast } from 'sonner';
 
 interface WalletOnboardingProps {
@@ -25,6 +27,21 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
   const [confirmedBackup, setConfirmedBackup] = useState(false);
   const [mnemonicConfirm, setMnemonicConfirm] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [passwordStrength, setPasswordStrength] = useState<'weak' | 'medium' | 'strong'>('weak');
+
+  const handlePasswordChange = (value: string) => {
+    setPassword(value);
+    const validation = SecurityService.validatePasswordStrength(value);
+    setPasswordStrength(validation.strength);
+  };
+
+  const getPasswordStrengthColor = () => {
+    switch (passwordStrength) {
+      case 'weak': return 'bg-destructive';
+      case 'medium': return 'bg-warning';
+      case 'strong': return 'bg-success';
+    }
+  };
 
   const handleCreateWallet = async () => {
     if (password !== confirmPassword) {
@@ -32,8 +49,10 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
       return;
     }
 
-    if (password.length < 8) {
-      toast.error('A senha deve ter no mínimo 8 caracteres');
+    const validation = SecurityService.validatePasswordStrength(password);
+    
+    if (!validation.isValid) {
+      toast.error('Senha fraca. Requisitos: ' + validation.issues.join(', '));
       return;
     }
 
@@ -98,16 +117,40 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
               </div>
             </Card>
 
+            <Alert>
+              <ShieldCheck className="h-4 w-4" />
+              <AlertDescription className="text-xs">
+                <strong>Requisitos de senha forte:</strong>
+                <ul className="mt-1 space-y-0.5">
+                  <li>• Mínimo 12 caracteres</li>
+                  <li>• Letras maiúsculas e minúsculas</li>
+                  <li>• Números e caracteres especiais</li>
+                </ul>
+              </AlertDescription>
+            </Alert>
+
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="password">Senha de Proteção</Label>
                 <Input
                   id="password"
                   type="password"
-                  placeholder="Mínimo 8 caracteres"
+                  placeholder="Mínimo 12 caracteres"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => handlePasswordChange(e.target.value)}
                 />
+                {password && (
+                  <div className="space-y-1">
+                    <div className="flex gap-1 h-1">
+                      <div className={`flex-1 rounded ${getPasswordStrengthColor()}`} />
+                      <div className={`flex-1 rounded ${passwordStrength !== 'weak' ? getPasswordStrengthColor() : 'bg-muted'}`} />
+                      <div className={`flex-1 rounded ${passwordStrength === 'strong' ? getPasswordStrengthColor() : 'bg-muted'}`} />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Força: <span className="capitalize">{passwordStrength === 'weak' ? 'Fraca' : passwordStrength === 'medium' ? 'Média' : 'Forte'}</span>
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">

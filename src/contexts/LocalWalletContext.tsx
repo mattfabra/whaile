@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { LocalWalletService } from '@/services/wallet/localWalletService';
 import { SecureStorage } from '@/services/wallet/secureStorage';
+import { SecurityService } from '@/services/wallet/securityService';
 import { ethers } from 'ethers';
 import { toast } from 'sonner';
 
@@ -81,6 +82,29 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const unlockWallet = async (password: string): Promise<void> => {
+    // Verifica status de segurança
+    const securityStatus = await SecurityService.getSecurityStatus();
+    
+    if (securityStatus.requiresSeedPhrase) {
+      toast.error('Limite de tentativas excedido. Use a opção "Recuperar com Seed Phrase"');
+      throw new Error('Seed phrase required');
+    }
+    
+    if (securityStatus.isLocked && securityStatus.lockoutEndsAt) {
+      const remainingMs = securityStatus.lockoutEndsAt - Date.now();
+      const remainingMin = Math.ceil(remainingMs / 60000);
+      toast.error(`Muitas tentativas. Tente novamente em ${remainingMin} minuto(s)`);
+      throw new Error('Account locked');
+    }
+
+    // Calcula delay progressivo
+    const failedAttempts = 5 - securityStatus.remainingAttempts;
+    const delay = SecurityService.getProgressiveDelay(failedAttempts);
+    
+    if (delay > 0) {
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
     try {
       const loadedPrivateKey = await SecureStorage.loadWallet(password);
       const wallet = new ethers.Wallet(loadedPrivateKey);
@@ -89,10 +113,16 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setAddress(wallet.address);
       setIsLocked(false);
       
-      toast.success('Wallet desbloqueada');
+      // Reseta tentativas falhas após sucesso
+      await SecurityService.resetFailedAttempts();
+      SecurityService.updateLastActivity();
+      
+      toast.success('Wallet desbloqueada com sucesso!');
     } catch (error) {
+      // Registra tentativa falhada
+      await SecurityService.recordFailedAttempt();
+      
       console.error('Erro ao desbloquear wallet:', error);
-      toast.error('Senha incorreta');
       throw error;
     }
   };
@@ -119,6 +149,10 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setAddress(walletData.address);
       setHasWallet(true);
       setIsLocked(false);
+      
+      // Reseta sistema de segurança após recuperação
+      await SecurityService.resetSecurity();
+      SecurityService.updateLastActivity();
       
       toast.success('Wallet recuperada com sucesso');
     } catch (error) {
