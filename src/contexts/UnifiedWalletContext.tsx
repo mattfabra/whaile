@@ -40,6 +40,13 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   useEffect(() => {
     const preferences = walletTypeStorage.get();
     
+    // Auto-activate WhAiLe wallet when it's created and unlocked
+    if (localWallet.hasWallet && !localWallet.isLocked && walletType === null) {
+      setWalletType('whaile');
+      walletTypeStorage.setWalletType('whaile');
+      return;
+    }
+    
     // If user prefers external but it's not connected, fall back to WhAiLe
     if (preferences.wallet_type_preference === 'external' && !isExternalConnected) {
       if (localWallet.hasWallet && !localWallet.isLocked) {
@@ -48,11 +55,11 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
       }
     }
     
-    // If user prefers WhAiLe but it's not available, stay null
-    if (preferences.wallet_type_preference === 'whaile' && localWallet.isLocked) {
+    // If WhAiLe is locked, clear wallet type
+    if (walletType === 'whaile' && localWallet.isLocked) {
       setWalletType(null);
     }
-  }, [localWallet.isLocked, localWallet.hasWallet, isExternalConnected]);
+  }, [localWallet.isLocked, localWallet.hasWallet, isExternalConnected, walletType]);
 
   const switchWalletType = async (type: WalletType) => {
     setIsLoading(true);
