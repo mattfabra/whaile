@@ -5,6 +5,7 @@ import { NetworkProvider } from '@/contexts/NetworkContext';
 import { LocalWalletProvider } from '@/contexts/LocalWalletContext';
 import { WalletConnectionProvider } from '@/contexts/WalletConnectionContext';
 import { UnifiedWalletProvider } from '@/contexts/UnifiedWalletContext';
+import { TransactionProvider } from '@/contexts/TransactionContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { WalletProvider } from '@/contexts/WalletContext';
 import { StakingProvider } from '@/contexts/StakingContext';
@@ -28,15 +29,17 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
                   externalSigner={externalSigner}
                   isExternalConnected={isExternalConnected}
                 >
-                  <AuthProvider>
-                    <WalletProvider>
-                      <StakingProvider>
-                        <InsuranceProvider>
-                          {children}
-                        </InsuranceProvider>
-                      </StakingProvider>
-                    </WalletProvider>
-                  </AuthProvider>
+                  <TransactionProvider>
+                    <AuthProvider>
+                      <WalletProvider>
+                        <StakingProvider>
+                          <InsuranceProvider>
+                            {children}
+                          </InsuranceProvider>
+                        </StakingProvider>
+                      </WalletProvider>
+                    </AuthProvider>
+                  </TransactionProvider>
                 </UnifiedWalletProvider>
               )}
             </WalletConnectionProvider>
