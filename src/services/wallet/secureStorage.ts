@@ -26,7 +26,7 @@ export class SecureStorage {
     return await crypto.subtle.deriveKey(
       {
         name: 'PBKDF2',
-        salt,
+        salt: salt.buffer as ArrayBuffer,
         iterations: 100000,
         hash: 'SHA-256'
       },
@@ -57,8 +57,8 @@ export class SecureStorage {
 
     return {
       ciphertext: this.bufferToHex(ciphertext),
-      iv: this.bufferToHex(iv),
-      salt: this.bufferToHex(salt)
+      iv: this.bufferToHex(iv.buffer as ArrayBuffer),
+      salt: this.bufferToHex(salt.buffer as ArrayBuffer)
     };
   }
 
@@ -77,9 +77,9 @@ export class SecureStorage {
     
     try {
       const decrypted = await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv },
+        { name: 'AES-GCM', iv: iv.buffer as ArrayBuffer },
         key,
-        ciphertext
+        ciphertext.buffer as ArrayBuffer
       );
       
       const decoder = new TextDecoder();
