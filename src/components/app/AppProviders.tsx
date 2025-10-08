@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
+import { NetworkProvider } from '@/contexts/NetworkContext';
 import { LocalWalletProvider } from '@/contexts/LocalWalletContext';
 import { WalletConnectionProvider } from '@/contexts/WalletConnectionContext';
 import { UnifiedWalletProvider } from '@/contexts/UnifiedWalletContext';
@@ -18,27 +19,29 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
   return (
     <BrowserRouter>
       <MobileProvider>
-        <LocalWalletProvider>
-          <WalletConnectionProvider>
-            {(externalAccount, externalSigner, isExternalConnected) => (
-              <UnifiedWalletProvider
-                externalAccount={externalAccount}
-                externalSigner={externalSigner}
-                isExternalConnected={isExternalConnected}
-              >
-                <AuthProvider>
-                  <WalletProvider>
-                    <StakingProvider>
-                      <InsuranceProvider>
-                        {children}
-                      </InsuranceProvider>
-                    </StakingProvider>
-                  </WalletProvider>
-                </AuthProvider>
-              </UnifiedWalletProvider>
-            )}
-          </WalletConnectionProvider>
-        </LocalWalletProvider>
+        <NetworkProvider>
+          <LocalWalletProvider>
+            <WalletConnectionProvider>
+              {(externalAccount, externalSigner, isExternalConnected) => (
+                <UnifiedWalletProvider
+                  externalAccount={externalAccount}
+                  externalSigner={externalSigner}
+                  isExternalConnected={isExternalConnected}
+                >
+                  <AuthProvider>
+                    <WalletProvider>
+                      <StakingProvider>
+                        <InsuranceProvider>
+                          {children}
+                        </InsuranceProvider>
+                      </StakingProvider>
+                    </WalletProvider>
+                  </AuthProvider>
+                </UnifiedWalletProvider>
+              )}
+            </WalletConnectionProvider>
+          </LocalWalletProvider>
+        </NetworkProvider>
       </MobileProvider>
     </BrowserRouter>
   );

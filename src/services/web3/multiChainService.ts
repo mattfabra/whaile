@@ -16,7 +16,7 @@ export const SUPPORTED_CHAINS: Record<string, ChainConfig> = {
   ethereum: {
     id: 1,
     name: 'Ethereum',
-    rpcUrl: 'https://eth-mainnet.g.alchemy.com/v2/demo',
+    rpcUrl: 'https://eth.llamarpc.com',
     explorerUrl: 'https://etherscan.io',
     nativeCurrency: { symbol: 'ETH', decimals: 18 },
     supportedTokens: ['USDC', 'USDT', 'DAI', 'WBTC']
@@ -24,7 +24,7 @@ export const SUPPORTED_CHAINS: Record<string, ChainConfig> = {
   bsc: {
     id: 56,
     name: 'Binance Smart Chain',
-    rpcUrl: 'https://bsc-dataseed.binance.org',
+    rpcUrl: 'https://bsc-dataseed1.binance.org',
     explorerUrl: 'https://bscscan.com',
     nativeCurrency: { symbol: 'BNB', decimals: 18 },
     supportedTokens: ['BUSD', 'CAKE', 'XVS']

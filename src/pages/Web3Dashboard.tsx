@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Wallet, Globe, Coins, ArrowLeftRight, ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
+import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
 
 const Web3Dashboard = () => {
   const navigate = useNavigate();
@@ -34,6 +35,7 @@ const Web3Dashboard = () => {
           </div>
         </div>
         <div className="flex items-center gap-3">
+          <NetworkSwitcher />
           <WalletConnectButton variant="outline" size="sm" />
           <Badge variant="secondary" className="px-3 py-1">
             <Globe className="w-4 h-4 mr-2" />

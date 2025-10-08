@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { LocalWalletService } from '@/services/wallet/localWalletService';
 import { SecureStorage } from '@/services/wallet/secureStorage';
 import { SecurityService } from '@/services/wallet/securityService';
+import { getNetworkService } from '@/services/wallet/networkService';
 import { ethers } from 'ethers';
 import { toast } from 'sonner';
 
@@ -28,6 +29,7 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [isLoading, setIsLoading] = useState(false);
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const [signer, setSigner] = useState<ethers.Wallet | null>(null);
+  const networkService = getNetworkService();
 
   // Check if wallet exists on mount
   useEffect(() => {
@@ -43,11 +45,11 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
     checkWallet();
   }, []);
 
-  // Cria signer quando tiver privateKey
+  // Cria signer quando tiver privateKey - conectado à rede atual
   useEffect(() => {
     if (privateKey) {
       try {
-        const provider = new ethers.JsonRpcProvider('https://eth-mainnet.g.alchemy.com/v2/demo');
+        const provider = networkService.getProvider();
         const walletSigner = LocalWalletService.createSigner(privateKey, provider);
         setSigner(walletSigner);
       } catch (error) {
