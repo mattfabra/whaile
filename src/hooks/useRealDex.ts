@@ -16,55 +16,62 @@ export const useRealDex = () => {
 
   useEffect(() => {
     const initializeDex = async () => {
+      if (!isConnected) {
+        setIsInitialized(false);
+        setError('Wallet not connected');
+        return;
+      }
+
       try {
-        if (!isConnected || !currentNetwork) {
-          setIsInitialized(false);
-          return;
-        }
-
-        // Get provider from signer or create a new one
-        let provider: ethers.Provider;
-        if (signer) {
-          provider = signer.provider!;
-        } else {
-          provider = new ethers.JsonRpcProvider(currentNetwork.rpcUrls[0]);
-        }
-
-        // Uniswap V2 Router addresses for different networks
-        const routerAddresses: Record<number, string> = {
-          1: '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D', // Ethereum Mainnet
-          5: '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D', // Goerli
-          11155111: '0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E', // Sepolia (PancakeSwap)
-          137: '0xa5E0829CaCEd8fFDD4De3c43696c57F7D7A678ff', // Polygon (QuickSwap)
-          56: '0x10ED43C718714eb63d5aA57B78B54704E256024E', // BSC (PancakeSwap)
+        setError(null);
+        
+        // Get provider from current network
+        const provider = signer?.provider || new ethers.JsonRpcProvider(currentNetwork.rpcUrls[0]);
+        
+        // OFFICIAL Uniswap V2 and major DEX router addresses
+        const networkAddresses: Record<number, { router: string; factory: string; dexName: string }> = {
+          1: { // Ethereum Mainnet - Uniswap V2
+            router: '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D',
+            factory: '0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f',
+            dexName: 'Uniswap V2'
+          },
+          11155111: { // Sepolia - Uniswap V2 (official testnet deployment)
+            router: '0xC532a74256D3Db42D0Bf7a0400fEFDbad7694008',
+            factory: '0x7E0987E5b3a30e3f2828572Bb659A548460a3003',
+            dexName: 'Uniswap V2'
+          },
+          137: { // Polygon - QuickSwap (Uniswap V2 fork)
+            router: '0xa5E0829CaCEd8fFDD4De3c43696c57F7D7A678ff',
+            factory: '0x5757371414417b8C6CAad45bAeF941aBc7d3Ab32',
+            dexName: 'QuickSwap'
+          },
+          56: { // BSC - PancakeSwap V2
+            router: '0x10ED43C718714eb63d5aA57B78B54704E256024E',
+            factory: '0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73',
+            dexName: 'PancakeSwap V2'
+          },
+          97: { // BSC Testnet - PancakeSwap V2
+            router: '0xD99D1c33F9fC3444f8101754aBC46c52416550D1',
+            factory: '0x6725F303b657a9451d8BA641348b6761A6CC7a17',
+            dexName: 'PancakeSwap V2 Testnet'
+          }
         };
 
-        // Factory addresses
-        const factoryAddresses: Record<number, string> = {
-          1: '0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f', // Ethereum Mainnet
-          5: '0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f', // Goerli
-          11155111: '0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865', // Sepolia
-          137: '0x5757371414417b8C6CAad45bAeF941aBc7d3Ab32', // Polygon
-          56: '0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73', // BSC
-        };
-
-        const routerAddress = routerAddresses[currentNetwork.chainId];
-        const factoryAddress = factoryAddresses[currentNetwork.chainId];
-
-        if (!routerAddress || !factoryAddress) {
-          throw new Error(`Uniswap not supported on chain ${currentNetwork.chainId}`);
+        const addresses = networkAddresses[currentNetwork.chainId];
+        
+        if (!addresses) {
+          throw new Error(`No DEX support for ${currentNetwork.displayName} (chainId: ${currentNetwork.chainId})`);
         }
 
-        // Initialize the DEX service
         realDexService.initialize(provider, {
-          routerAddress,
-          factoryAddress
+          routerAddress: addresses.router,
+          factoryAddress: addresses.factory
         });
 
         setIsInitialized(true);
-        setError(null);
+        console.log(`✅ Real DEX initialized: ${addresses.dexName} on ${currentNetwork.displayName}`);
       } catch (err: any) {
-        console.error('Failed to initialize DEX service:', err);
+        console.error('Failed to initialize DEX:', err);
         setError(err.message || 'Failed to initialize DEX');
         setIsInitialized(false);
       }

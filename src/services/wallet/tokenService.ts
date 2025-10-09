@@ -39,7 +39,7 @@ export class TokenService {
     networkKey?: string
   ): Promise<TokenInfo> {
     const networkService = getNetworkService();
-    const provider = networkService.getProvider(networkKey);
+    const provider = await networkService.getProvider(networkKey);
 
     try {
       const contract = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
@@ -73,7 +73,7 @@ export class TokenService {
     networkKey?: string
   ): Promise<TokenBalance> {
     const networkService = getNetworkService();
-    const provider = networkService.getProvider(networkKey);
+    const provider = await networkService.getProvider(networkKey);
 
     try {
       const contract = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
@@ -107,7 +107,7 @@ export class TokenService {
     networkKey?: string
   ): Promise<string> {
     const networkService = getNetworkService();
-    const provider = networkService.getProvider(networkKey);
+    const provider = await networkService.getProvider(networkKey);
 
     try {
       const contract = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
@@ -276,8 +276,8 @@ export class TokenService {
       return gasEstimate.toString();
     } catch (error) {
       console.error('Error estimating approval gas:', error);
-      // Return a safe default
-      return '50000';
+      // Return safer default with buffer
+      return '65000';
     }
   }
 

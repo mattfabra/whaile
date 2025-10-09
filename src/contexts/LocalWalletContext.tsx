@@ -49,7 +49,7 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   useEffect(() => {
     if (privateKey) {
       try {
-        const provider = networkService.getProvider();
+        const provider = networkService.getProviderSync();
         const walletSigner = LocalWalletService.createSigner(privateKey, provider);
         setSigner(walletSigner);
       } catch (error) {
@@ -59,6 +59,25 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
     } else {
       setSigner(null);
     }
+  }, [privateKey]);
+
+  // Reconecta signer quando a rede mudar
+  useEffect(() => {
+    const unsubscribe = networkService.onNetworkChange((networkKey) => {
+      console.log('Network changed, reconnecting signer...', networkKey);
+      if (privateKey) {
+        try {
+          const provider = networkService.getProviderSync();
+          const walletSigner = LocalWalletService.createSigner(privateKey, provider);
+          setSigner(walletSigner);
+        } catch (error) {
+          console.error('Erro ao reconectar signer após mudança de rede:', error);
+          setSigner(null);
+        }
+      }
+    });
+
+    return () => unsubscribe();
   }, [privateKey]);
 
   const createWallet = async (password: string): Promise<{ mnemonic: string; address: string }> => {

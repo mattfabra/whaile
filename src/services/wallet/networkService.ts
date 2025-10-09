@@ -20,9 +20,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     name: 'ethereum',
     displayName: 'Ethereum Mainnet',
     rpcUrls: [
-      'https://eth-mainnet.g.alchemy.com/v2/demo',
       'https://eth.llamarpc.com',
-      'https://rpc.ankr.com/eth'
+      'https://rpc.ankr.com/eth',
+      'https://cloudflare-eth.com'
     ],
     blockExplorerUrls: ['https://etherscan.io'],
     nativeCurrency: {
@@ -37,9 +37,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     name: 'sepolia',
     displayName: 'Sepolia Testnet',
     rpcUrls: [
-      'https://eth-sepolia.g.alchemy.com/v2/demo',
       'https://rpc.sepolia.org',
-      'https://rpc2.sepolia.org'
+      'https://rpc2.sepolia.org',
+      'https://ethereum-sepolia.publicnode.com'
     ],
     blockExplorerUrls: ['https://sepolia.etherscan.io'],
     nativeCurrency: {
@@ -172,6 +172,8 @@ export class NetworkService {
   private providers: Map<string, ethers.JsonRpcProvider> = new Map();
   private currentNetwork: string;
   private healthCheckInterval: NodeJS.Timeout | null = null;
+  private rpcUrlIndex: Map<string, number> = new Map();
+  private networkChangeListeners: Set<(networkKey: string) => void> = new Set();
 
   constructor(initialNetwork: string = 'ethereum') {
     this.currentNetwork = initialNetwork;
@@ -186,7 +188,8 @@ export class NetworkService {
   }
 
   private createProviderWithFallback(config: NetworkConfig): ethers.JsonRpcProvider {
-    const provider = new ethers.JsonRpcProvider(config.rpcUrls[0], {
+    const currentIndex = this.rpcUrlIndex.get(config.name) || 0;
+    const provider = new ethers.JsonRpcProvider(config.rpcUrls[currentIndex], {
       chainId: config.chainId,
       name: config.name
     });
@@ -194,14 +197,28 @@ export class NetworkService {
     // Add fallback logic
     provider.on('error', async (error) => {
       console.error(`Provider error for ${config.name}:`, error);
-      // Try next RPC URL if available
-      if (config.rpcUrls.length > 1) {
-        const nextUrl = config.rpcUrls[1];
-        console.log(`Switching to fallback RPC: ${nextUrl}`);
-      }
+      await this.switchToNextRpcUrl(config.name);
     });
 
     return provider;
+  }
+
+  private async switchToNextRpcUrl(networkKey: string): Promise<void> {
+    const config = SUPPORTED_NETWORKS[networkKey];
+    if (!config || config.rpcUrls.length <= 1) return;
+
+    const currentIndex = this.rpcUrlIndex.get(networkKey) || 0;
+    const nextIndex = (currentIndex + 1) % config.rpcUrls.length;
+    
+    console.log(`Switching ${networkKey} to RPC #${nextIndex}: ${config.rpcUrls[nextIndex]}`);
+    
+    this.rpcUrlIndex.set(networkKey, nextIndex);
+    const newProvider = new ethers.JsonRpcProvider(config.rpcUrls[nextIndex], {
+      chainId: config.chainId,
+      name: config.name
+    });
+    
+    this.providers.set(networkKey, newProvider);
   }
 
   async switchNetwork(networkKey: string): Promise<boolean> {
@@ -210,6 +227,7 @@ export class NetworkService {
     }
 
     try {
+      const previousNetwork = this.currentNetwork;
       this.currentNetwork = networkKey;
       
       // Save preference
@@ -217,11 +235,30 @@ export class NetworkService {
         localStorage.setItem('whaile_preferred_network', networkKey);
       }
       
+      // Notify listeners
+      this.notifyNetworkChange(networkKey);
+      
+      console.log(`Network switched: ${previousNetwork} → ${networkKey}`);
       return true;
     } catch (error) {
       console.error('Failed to switch network:', error);
       return false;
     }
+  }
+
+  onNetworkChange(listener: (networkKey: string) => void): () => void {
+    this.networkChangeListeners.add(listener);
+    return () => this.networkChangeListeners.delete(listener);
+  }
+
+  private notifyNetworkChange(networkKey: string): void {
+    this.networkChangeListeners.forEach(listener => {
+      try {
+        listener(networkKey);
+      } catch (error) {
+        console.error('Error in network change listener:', error);
+      }
+    });
   }
 
   getCurrentNetwork(): NetworkConfig {
@@ -232,7 +269,30 @@ export class NetworkService {
     return this.currentNetwork;
   }
 
-  getProvider(networkKey?: string): ethers.JsonRpcProvider {
+  async getProvider(networkKey?: string): Promise<ethers.JsonRpcProvider> {
+    const network = networkKey || this.currentNetwork;
+    let provider = this.providers.get(network);
+    
+    if (!provider) {
+      throw new Error(`No provider for network: ${network}`);
+    }
+
+    // Retry logic: test provider and switch if needed
+    try {
+      await provider.getBlockNumber();
+    } catch (error) {
+      console.warn(`Provider for ${network} failed, attempting fallback...`);
+      await this.switchToNextRpcUrl(network);
+      provider = this.providers.get(network);
+      if (!provider) {
+        throw new Error(`No working provider for network: ${network}`);
+      }
+    }
+    
+    return provider;
+  }
+
+  getProviderSync(networkKey?: string): ethers.JsonRpcProvider {
     const network = networkKey || this.currentNetwork;
     const provider = this.providers.get(network);
     
@@ -261,7 +321,7 @@ export class NetworkService {
 
   async checkProviderHealth(networkKey: string): Promise<boolean> {
     try {
-      const provider = this.getProvider(networkKey);
+      const provider = await this.getProvider(networkKey);
       const blockNumber = await provider.getBlockNumber();
       return blockNumber > 0;
     } catch (error) {
@@ -271,20 +331,20 @@ export class NetworkService {
   }
 
   async getBalance(address: string, networkKey?: string): Promise<string> {
-    const provider = this.getProvider(networkKey);
+    const provider = await this.getProvider(networkKey);
     const balance = await provider.getBalance(address);
     return ethers.formatEther(balance);
   }
 
   async getGasPrice(networkKey?: string): Promise<string> {
-    const provider = this.getProvider(networkKey);
+    const provider = await this.getProvider(networkKey);
     const feeData = await provider.getFeeData();
     const gasPrice = feeData.gasPrice || BigInt(0);
     return ethers.formatUnits(gasPrice, 'gwei');
   }
 
   async getBlockNumber(networkKey?: string): Promise<number> {
-    const provider = this.getProvider(networkKey);
+    const provider = await this.getProvider(networkKey);
     return await provider.getBlockNumber();
   }
 
@@ -315,6 +375,8 @@ export class NetworkService {
   destroy() {
     this.stopHealthCheck();
     this.providers.clear();
+    this.networkChangeListeners.clear();
+    this.rpcUrlIndex.clear();
   }
 }
 

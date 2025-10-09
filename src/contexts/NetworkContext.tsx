@@ -28,7 +28,7 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
   const [isLoading, setIsLoading] = useState(false);
 
   const currentNetwork = SUPPORTED_NETWORKS[currentNetworkKey];
-  const provider = networkService.getProvider(currentNetworkKey);
+  const provider = networkService.getProviderSync(currentNetworkKey);
 
   useEffect(() => {
     // Start health check

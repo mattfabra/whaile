@@ -57,21 +57,35 @@ export class TransactionService {
     networkKey?: string
   ): Promise<string> {
     const networkService = getNetworkService();
-    const provider = networkService.getProvider(networkKey);
+    const provider = await networkService.getProvider(networkKey);
 
     try {
+      // Check balance first
+      const balance = await provider.getBalance(from);
+      const value = tx.value ? ethers.parseEther(tx.value) : BigInt(0);
+      
+      if (balance < value) {
+        throw new Error('Saldo insuficiente para a transação');
+      }
+
       const gasLimit = await provider.estimateGas({
         from,
         to: tx.to,
-        value: tx.value ? ethers.parseEther(tx.value) : undefined,
+        value: value > 0 ? value : undefined,
         data: tx.data
       });
 
-      return gasLimit.toString();
-    } catch (error) {
+      // Add 20% buffer to gas estimate
+      const bufferedGas = (gasLimit * BigInt(120)) / BigInt(100);
+      return bufferedGas.toString();
+    } catch (error: any) {
       console.error('Error estimating gas:', error);
-      // Return a safe default
-      return '21000'; // Minimum for ETH transfer
+      
+      // Return safer defaults based on transaction type
+      if (tx.data && tx.data !== '0x') {
+        return '100000'; // Contract interaction
+      }
+      return '21000'; // Simple ETH transfer
     }
   }
 
@@ -80,8 +94,10 @@ export class TransactionService {
    */
   static async getGasFees(networkKey?: string): Promise<GasFeeEstimate> {
     const networkService = getNetworkService();
-    const provider = networkService.getProvider(networkKey);
-    const network = networkService.getCurrentNetwork();
+    const provider = await networkService.getProvider(networkKey);
+    const network = networkKey ? 
+      networkService.getNetworkByChainId(await provider.getNetwork().then(n => Number(n.chainId))) || networkService.getCurrentNetwork()
+      : networkService.getCurrentNetwork();
 
     try {
       const feeData = await provider.getFeeData();
@@ -128,6 +144,25 @@ export class TransactionService {
   ): Promise<TransactionResponse> {
     if (!signer.provider) {
       throw new Error('Signer must be connected to a provider');
+    }
+
+    // Validate network match
+    const networkService = getNetworkService();
+    const expectedNetwork = networkKey || networkService.getCurrentNetworkKey();
+    const signerNetwork = await signer.provider.getNetwork();
+    const expectedNetworkConfig = networkService.getNetworkByChainId(
+      networkService.getCurrentNetwork().chainId
+    );
+
+    if (expectedNetworkConfig && Number(signerNetwork.chainId) !== expectedNetworkConfig.chainId) {
+      throw new Error(
+        `Network mismatch: Signer is on chain ${signerNetwork.chainId}, expected ${expectedNetworkConfig.chainId}`
+      );
+    }
+
+    // Validate address
+    if (!ethers.isAddress(tx.to)) {
+      throw new Error('Endereço de destino inválido');
     }
 
     try {
@@ -186,7 +221,7 @@ export class TransactionService {
     networkKey?: string
   ): Promise<TransactionReceipt> {
     const networkService = getNetworkService();
-    const provider = networkService.getProvider(networkKey);
+    const provider = await networkService.getProvider(networkKey);
 
     try {
       const receipt = await provider.waitForTransaction(txHash, confirmations);
@@ -221,7 +256,7 @@ export class TransactionService {
     networkKey?: string
   ): Promise<TransactionReceipt | null> {
     const networkService = getNetworkService();
-    const provider = networkService.getProvider(networkKey);
+    const provider = await networkService.getProvider(networkKey);
 
     try {
       const receipt = await provider.getTransactionReceipt(txHash);
@@ -256,7 +291,7 @@ export class TransactionService {
     networkKey?: string
   ): Promise<TransactionResponse | null> {
     const networkService = getNetworkService();
-    const provider = networkService.getProvider(networkKey);
+    const provider = await networkService.getProvider(networkKey);
 
     try {
       const tx = await provider.getTransaction(txHash);

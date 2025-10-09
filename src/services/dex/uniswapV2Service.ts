@@ -105,6 +105,12 @@ export class UniswapV2Service {
     amountIn: string
   ): Promise<SwapQuote> {
     try {
+      // First check if pair exists
+      const exists = await this.pairExists(tokenIn.address, tokenOut.address);
+      if (!exists) {
+        throw new Error(`No liquidity pair exists for ${tokenIn.symbol}/${tokenOut.symbol}`);
+      }
+
       // Convert amount to wei
       const amountInWei = ethers.parseUnits(amountIn, tokenIn.decimals);
       
@@ -138,9 +144,12 @@ export class UniswapV2Service {
         route: [tokenIn.symbol, tokenOut.symbol],
         minimumReceived
       };
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to get swap quote:', error);
-      throw new Error('Failed to get swap quote from Uniswap V2');
+      if (error.message?.includes('INSUFFICIENT_LIQUIDITY')) {
+        throw new Error(`Insufficient liquidity for ${tokenIn.symbol}/${tokenOut.symbol}`);
+      }
+      throw new Error(error.message || 'Failed to get swap quote from Uniswap V2');
     }
   }
 
@@ -161,8 +170,10 @@ export class UniswapV2Service {
       const amountInWei = ethers.parseUnits(amountIn, tokenIn.decimals);
       const amountOutMinWei = ethers.parseUnits(minimumAmountOut, tokenOut.decimals);
       
-      // Set deadline (20 minutes from now by default)
-      const txDeadline = deadline || Math.floor(Date.now() / 1000) + 1200;
+      // Set deadline - dynamic based on network speed
+      const network = await this.provider.getNetwork();
+      const deadlineMinutes = Number(network.chainId) === 1 ? 20 : 10; // 20min for mainnet, 10min for others
+      const txDeadline = deadline || Math.floor(Date.now() / 1000) + (deadlineMinutes * 60);
       
       const path = [tokenIn.address, tokenOut.address];
       const routerWithSigner = this.routerContract.connect(signer) as unknown as IUniswapV2Router;
@@ -184,8 +195,8 @@ export class UniswapV2Service {
           { value: amountInWei }
         );
       } else if (isToETH) {
-        // Approve tokens first
-        await this.approveToken(signer, tokenIn.address, amountInWei);
+        // Approve tokens first with limited approval
+        await this.approveToken(signer, tokenIn.address, amountInWei, true);
         
         // Swap tokens for ETH
         tx = await routerWithSigner.swapExactTokensForETH(
@@ -196,8 +207,8 @@ export class UniswapV2Service {
           txDeadline
         );
       } else {
-        // Approve tokens first
-        await this.approveToken(signer, tokenIn.address, amountInWei);
+        // Approve tokens first with limited approval
+        await this.approveToken(signer, tokenIn.address, amountInWei, true);
         
         // Swap tokens for tokens
         tx = await routerWithSigner.swapExactTokensForTokens(
@@ -209,17 +220,36 @@ export class UniswapV2Service {
         );
       }
 
+      console.log('✅ Swap transaction sent:', tx.hash);
       const receipt = await tx.wait();
+      
+      if (receipt?.status !== 1) {
+        throw new Error('Swap transaction reverted');
+      }
+      
+      console.log('✅ Swap confirmed in block:', receipt?.blockNumber);
       
       return {
         success: receipt?.status === 1,
         txHash: receipt?.hash
       };
     } catch (error: any) {
-      console.error('Swap execution failed:', error);
+      console.error('❌ Swap execution failed:', error);
+      
+      let errorMessage = 'Swap execution failed';
+      if (error.message?.includes('insufficient allowance')) {
+        errorMessage = 'Aprovação de token insuficiente';
+      } else if (error.message?.includes('insufficient balance')) {
+        errorMessage = 'Saldo insuficiente';
+      } else if (error.message?.includes('INSUFFICIENT_OUTPUT_AMOUNT')) {
+        errorMessage = 'Slippage muito alto. Aumente a tolerância.';
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
       return {
         success: false,
-        error: error.message || 'Swap execution failed'
+        error: errorMessage
       };
     }
   }
@@ -230,7 +260,8 @@ export class UniswapV2Service {
   private async approveToken(
     signer: ethers.Signer,
     tokenAddress: string,
-    amount: bigint
+    amount: bigint,
+    limitedApproval: boolean = false
   ): Promise<void> {
     try {
       const tokenContract = new ethers.Contract(tokenAddress, ERC20_ABI, signer);
@@ -244,16 +275,25 @@ export class UniswapV2Service {
 
       // Only approve if needed
       if (currentAllowance < amount) {
-        // Approve maximum amount for gas efficiency
+        const approvalAmount = limitedApproval 
+          ? (amount * BigInt(110)) / BigInt(100) // Approve 10% more than needed
+          : ethers.MaxUint256; // Approve maximum for convenience
+        
+        console.log(`Approving ${limitedApproval ? 'limited' : 'unlimited'} token spending...`);
         const approveTx = await tokenContract.approve(
           this.config.routerAddress,
-          ethers.MaxUint256
+          approvalAmount
         );
-        await approveTx.wait();
+        const receipt = await approveTx.wait();
+        
+        if (receipt?.status !== 1) {
+          throw new Error('Token approval transaction failed');
+        }
+        console.log('✅ Token approval confirmed');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Token approval failed:', error);
-      throw new Error('Failed to approve token spending');
+      throw new Error(error.message || 'Failed to approve token spending');
     }
   }
 

@@ -11,6 +11,7 @@ import { formatCurrency } from "@/utils/cryptoFormatters";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { useRealDex } from "@/hooks/useRealDex";
 import { securityService } from "@/services/dex/securityService";
 import { priceService } from "@/services/dex/priceService";
@@ -19,6 +20,7 @@ export const DEXSwap: React.FC = () => {
   const { user } = useAuth();
   const { assets, buyAsset, sellAsset } = useWallet();
   const { address, isConnected, signer } = useUnifiedWallet();
+  const { currentNetwork } = useNetwork();
   const { isInitialized: isDexInitialized, error: dexError } = useRealDex();
   const [tokens] = useState<TokenInfo[]>(dexService.getSupportedTokens());
   const [fromToken, setFromToken] = useState<string>(tokens[0]?.symbol || "");
@@ -36,6 +38,13 @@ export const DEXSwap: React.FC = () => {
       dexService.disableRealDex();
     }
   }, [isConnected, signer]);
+
+  // Reset quote when network changes
+  useEffect(() => {
+    setQuote(null);
+    setFromAmount("");
+    console.log('Network changed, DEX will reinitialize via useRealDex');
+  }, [currentNetwork.chainId]);
 
   // Get real balances from wallet
   const getTokenBalance = (symbol: string): number => {
