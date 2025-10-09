@@ -11,6 +11,7 @@ import { formatCurrency } from "@/utils/cryptoFormatters";
 import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useRealDex } from "@/hooks/useRealDex";
 import { securityService } from "@/services/dex/securityService";
 import { priceService } from "@/services/dex/priceService";
 
@@ -18,6 +19,7 @@ export const DEXSwap: React.FC = () => {
   const { user } = useAuth();
   const { assets, buyAsset, sellAsset } = useWallet();
   const { address, isConnected, signer } = useUnifiedWallet();
+  const { isInitialized: isDexInitialized, error: dexError } = useRealDex();
   const [tokens] = useState<TokenInfo[]>(dexService.getSupportedTokens());
   const [fromToken, setFromToken] = useState<string>(tokens[0]?.symbol || "");
   const [toToken, setToToken] = useState<string>(tokens[1]?.symbol || "");
@@ -25,6 +27,15 @@ export const DEXSwap: React.FC = () => {
   const [quote, setQuote] = useState<SwapQuote | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [slippage, setSlippage] = useState<number>(0.5);
+
+  // Enable real DEX when wallet is connected
+  useEffect(() => {
+    if (isConnected && signer) {
+      dexService.enableRealDex(signer);
+    } else {
+      dexService.disableRealDex();
+    }
+  }, [isConnected, signer]);
 
   // Get real balances from wallet
   const getTokenBalance = (symbol: string): number => {
@@ -270,6 +281,19 @@ export const DEXSwap: React.FC = () => {
           </div>
         )}
 
+        {/* DEX Status */}
+        {isConnected && dexError && (
+          <div className="text-xs text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded">
+            ⚠️ Real DEX unavailable: {dexError}. Using simulated swaps.
+          </div>
+        )}
+        
+        {isConnected && isDexInitialized && (
+          <div className="text-xs text-green-600 bg-green-50 dark:bg-green-900/20 p-2 rounded">
+            ✅ Real DEX enabled - Swaps will execute on-chain
+          </div>
+        )}
+
         {/* Swap Button */}
         <Button
           onClick={handleSwap}
@@ -289,7 +313,7 @@ export const DEXSwap: React.FC = () => {
            !isConnected ? "Connect Wallet" :
            isLoading ? "Processing..." : 
            parseFloat(quote?.amountIn || "0") > fromTokenBalance ? "Insufficient Balance" :
-           "Swap"}
+           isDexInitialized ? "Swap (Real DEX)" : "Swap (Simulated)"}
         </Button>
 
         {/* Warning for high price impact */}

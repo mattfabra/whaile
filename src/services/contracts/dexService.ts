@@ -1,11 +1,31 @@
 import { LiquidityPool, SwapQuote, LiquidityPosition, TokenInfo } from '@/types/contracts';
 import { poolService } from '@/services/dex/poolService';
 import { swapService } from '@/services/dex/swapService';
+import { realDexService } from '@/services/dex/realDexService';
 import { getContractConfig, SUPPORTED_TOKENS } from './contractConfig';
+import { ethers } from 'ethers';
 
-// This service now acts as a wrapper around the Supabase-integrated services
+// This service now acts as a wrapper that can use either real DEX or Supabase fallback
 class DEXService {
   private config = getContractConfig();
+  private useRealDex: boolean = false;
+  private signer: ethers.Signer | null = null;
+
+  /**
+   * Enable real DEX integration
+   */
+  enableRealDex(signer: ethers.Signer | null) {
+    this.useRealDex = !!signer;
+    this.signer = signer;
+  }
+
+  /**
+   * Disable real DEX integration (fallback to Supabase)
+   */
+  disableRealDex() {
+    this.useRealDex = false;
+    this.signer = null;
+  }
 
   async getAllPools(): Promise<LiquidityPool[]> {
     return await poolService.getAllPools();
@@ -25,6 +45,17 @@ class DEXService {
     tokenOut: string,
     amountIn: string
   ): Promise<SwapQuote | null> {
+    // Try real DEX first if enabled
+    if (this.useRealDex) {
+      try {
+        const realQuote = await realDexService.getSwapQuote(tokenIn, tokenOut, amountIn);
+        if (realQuote) return realQuote;
+      } catch (error) {
+        console.error('Real DEX quote failed, falling back to Supabase:', error);
+      }
+    }
+    
+    // Fallback to Supabase
     return await swapService.getSwapQuote(tokenIn, tokenOut, amountIn);
   }
 
@@ -35,10 +66,39 @@ class DEXService {
     amountOutMin: string,
     slippage: number = 0.5
   ): Promise<{ success: boolean; txHash?: string; error?: string }> {
+    // Use real DEX if enabled and signer is available
+    if (this.useRealDex && this.signer) {
+      try {
+        const result = await realDexService.executeSwap(
+          this.signer,
+          tokenIn,
+          tokenOut,
+          amountIn,
+          amountOutMin,
+          slippage
+        );
+        
+        if (result.success) {
+          // Dispatch event for wallet update
+          window.dispatchEvent(new CustomEvent('dex-swap-completed', {
+            detail: { tokenIn, tokenOut, amountIn, amountOutMin }
+          }));
+        }
+        
+        return result;
+      } catch (error: any) {
+        console.error('Real DEX swap failed:', error);
+        return {
+          success: false,
+          error: error.message || 'Real DEX swap failed'
+        };
+      }
+    }
+    
+    // Fallback to Supabase swap
     const result = await swapService.executeSwap(tokenIn, tokenOut, amountIn, amountOutMin);
     
     if (result.success) {
-      // Dispatch event for wallet update
       window.dispatchEvent(new CustomEvent('dex-swap-completed', {
         detail: { tokenIn, tokenOut, amountIn, amountOutMin }
       }));
