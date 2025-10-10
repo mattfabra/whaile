@@ -18,7 +18,11 @@ interface TokenBalance {
   address: string;
 }
 
-export function WalletDashboard() {
+interface WalletDashboardProps {
+  onSendClick?: () => void;
+}
+
+export function WalletDashboard({ onSendClick }: WalletDashboardProps) {
   const { address, balance } = useLocalWallet();
   const { currentNetwork } = useNetwork();
   const [tokens, setTokens] = useState<TokenBalance[]>([]);
@@ -125,7 +129,7 @@ export function WalletDashboard() {
           </div>
 
           <div className="flex gap-2">
-            <Button className="flex-1 gap-2">
+            <Button className="flex-1 gap-2" onClick={onSendClick}>
               <ArrowUpRight className="h-4 w-4" />
               Send
             </Button>

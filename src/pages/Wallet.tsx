@@ -58,7 +58,7 @@ export default function Wallet() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <WalletDashboard />
+          <WalletDashboard onSendClick={() => setActiveTab("send")} />
         </TabsContent>
 
         <TabsContent value="send">
