@@ -13,6 +13,7 @@ import DEX from "../../pages/DEX";
 import ProDashboard from "../../pages/ProDashboard";
 import MobileDashboard from "../../pages/MobileDashboard";
 import Web3Dashboard from "../../pages/Web3Dashboard";
+import Wallet from "../../pages/Wallet";
 import AdvancedTrading from "../../pages/AdvancedTrading";
 import AIAnalytics from "../../pages/AIAnalytics";
 import SocialTrading from "../../pages/SocialTrading";
@@ -41,14 +42,15 @@ export const AppRoutes = () => {
       } />
       <Route path="/pro" element={<ProDashboard />} />
       <Route path="/mobile" element={<MobileDashboard />} />
+      <Route path="/wallet" element={<Wallet />} />
       
       {/* Insurance routes */}
       <Route path="/defi-insurance" element={<DeFiInsurance />} />
       <Route path="/blockchain-insurance" element={<DeFiInsurance />} />
       <Route path="/p2p-insurance" element={<DeFiInsurance />} />
       
-      {/* Web3 Dashboard */}
-      <Route path="/web3" element={<Web3Dashboard />} />
+      {/* Web3 Dashboard - Redirect to DEX */}
+      <Route path="/web3" element={<Navigate to="/dex" replace />} />
       
       <Route path="/index" element={<Navigate to="/" replace />} />
       <Route path="/home" element={<Navigate to="/" replace />} />

@@ -57,6 +57,15 @@ export const Header = () => {
               {user ? (
                 <>
                   <WalletButton variant="outline" size="sm" />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => navigate('/wallet')}
+                    className="gap-1"
+                  >
+                    <Wallet className="h-3 w-3" />
+                    <span className="text-xs">My Wallet</span>
+                  </Button>
                   <SecurityAlerts />
                   <UserProfile />
                   <Button
@@ -100,15 +109,6 @@ export const Header = () => {
           >
             <Users className="h-4 w-4" />
             <span className="text-xs">Community</span>
-          </Button>
-          <Button 
-            onClick={() => navigate('/web3')}
-            variant="outline"
-            className={`gap-1 px-3 py-1 ${location.pathname === '/web3' ? 'bg-accent text-accent-foreground' : ''}`}
-            size="sm"
-          >
-            <Globe className="h-4 w-4" />
-            <span className="text-xs">Web3</span>
           </Button>
           <Button 
             onClick={() => navigate('/deposit')}
