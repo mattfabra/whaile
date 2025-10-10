@@ -8,6 +8,8 @@ import { toast } from 'sonner';
 
 interface LocalWalletContextType {
   address: string | null;
+  balance: string | null;
+  mnemonic: string | null;
   isLocked: boolean;
   hasWallet: boolean;
   isLoading: boolean;
@@ -24,6 +26,8 @@ const LocalWalletContext = createContext<LocalWalletContextType | undefined>(und
 
 export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [address, setAddress] = useState<string | null>(null);
+  const [balance, setBalance] = useState<string | null>(null);
+  const [mnemonic, setMnemonic] = useState<string | null>(null);
   const [isLocked, setIsLocked] = useState(true);
   const [hasWallet, setHasWallet] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
