@@ -37,7 +37,7 @@ export function WalletDashboard() {
       const balances = await Promise.all(
         tokenAddresses.map(async (token) => {
           try {
-            const bal = await TokenService.getTokenBalance(
+            const balanceResult = await TokenService.getTokenBalance(
               token.address,
               address
             );
@@ -45,11 +45,13 @@ export function WalletDashboard() {
               token.address
             );
             
+            const balanceStr = typeof balanceResult === 'string' ? balanceResult : balanceResult.balance;
+            
             return {
               symbol: info.symbol,
               name: info.name,
-              balance: bal,
-              balanceFormatted: parseFloat(bal).toFixed(4),
+              balance: balanceStr,
+              balanceFormatted: parseFloat(balanceStr).toFixed(4),
               decimals: info.decimals,
               address: token.address
             };

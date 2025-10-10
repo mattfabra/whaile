@@ -84,6 +84,27 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => unsubscribe();
   }, [privateKey]);
 
+  // Atualiza balance quando address ou rede mudam
+  useEffect(() => {
+    const updateBalance = async () => {
+      if (address && !isLocked) {
+        try {
+          const provider = networkService.getProviderSync();
+          const balance = await provider.getBalance(address);
+          setBalance(ethers.formatEther(balance));
+        } catch (error) {
+          console.error('Erro ao buscar balance:', error);
+        }
+      } else {
+        setBalance(null);
+      }
+    };
+    
+    updateBalance();
+    const interval = setInterval(updateBalance, 10000); // Atualiza a cada 10s
+    return () => clearInterval(interval);
+  }, [address, isLocked]);
+
   const createWallet = async (password: string): Promise<{ mnemonic: string; address: string }> => {
     try {
       const walletData = LocalWalletService.generateWallet();
@@ -92,6 +113,7 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       
       setPrivateKey(walletData.privateKey);
       setAddress(walletData.address);
+      setMnemonic(walletData.mnemonic);
       setHasWallet(true);
       setIsLocked(false);
 
@@ -138,6 +160,10 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setAddress(wallet.address);
       setIsLocked(false);
       
+      // Nota: mnemonic não é recuperável do storage encriptado
+      // apenas mantém disponível se foi setado no createWallet ou recoverWallet
+      setMnemonic(null);
+      
       // Reseta tentativas falhas após sucesso
       await SecurityService.resetFailedAttempts();
       SecurityService.updateLastActivity();
@@ -155,6 +181,8 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const lockWallet = () => {
     setPrivateKey(null);
     setAddress(null);
+    setBalance(null);
+    setMnemonic(null);
     setIsLocked(true);
     setSigner(null);
     toast.success('Wallet bloqueada');
@@ -172,6 +200,7 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       
       setPrivateKey(walletData.privateKey);
       setAddress(walletData.address);
+      setMnemonic(mnemonic);
       setHasWallet(true);
       setIsLocked(false);
       
@@ -192,6 +221,8 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       await SecureStorage.removeWallet();
       setPrivateKey(null);
       setAddress(null);
+      setBalance(null);
+      setMnemonic(null);
       setHasWallet(false);
       setIsLocked(true);
       setSigner(null);
@@ -214,6 +245,8 @@ export const LocalWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
     <LocalWalletContext.Provider
       value={{
         address,
+        balance,
+        mnemonic,
         isLocked,
         hasWallet,
         isLoading,

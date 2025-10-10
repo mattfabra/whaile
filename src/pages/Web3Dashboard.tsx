@@ -36,6 +36,15 @@ const Web3Dashboard = () => {
         </div>
         <div className="flex items-center gap-3">
           <NetworkSwitcher />
+          <Button 
+            variant="default" 
+            size="sm" 
+            onClick={() => navigate('/wallet')}
+            className="gap-2"
+          >
+            <Wallet className="h-4 w-4" />
+            My Wallet
+          </Button>
           <WalletConnectButton variant="outline" size="sm" />
           <Badge variant="secondary" className="px-3 py-1">
             <Globe className="w-4 h-4 mr-2" />
