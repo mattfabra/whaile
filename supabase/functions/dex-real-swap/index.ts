@@ -1,10 +1,25 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { ethers } from 'https://esm.sh/ethers@6.13.2';
+import { z } from 'https://deno.land/x/zod@v3.22.4/mod.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
+
+// Input validation schema
+const SwapRequestSchema = z.object({
+  tokenIn: z.string().regex(/^[A-Z]{2,10}$/, 'Invalid token symbol format'),
+  tokenOut: z.string().regex(/^[A-Z]{2,10}$/, 'Invalid token symbol format'),
+  amountIn: z.string().regex(/^[0-9]+\.?[0-9]*$/, 'Invalid amount format'),
+  minimumAmountOut: z.string().regex(/^[0-9]+\.?[0-9]*$/, 'Invalid amount format'),
+  walletAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid wallet address format'),
+  slippage: z.number().min(0).max(50).optional().default(0.5)
+}).refine(data => {
+  const amountIn = parseFloat(data.amountIn);
+  const amountOut = parseFloat(data.minimumAmountOut);
+  return amountIn > 0 && amountIn < 1e18 && amountOut > 0;
+}, { message: 'Amount must be positive and within valid range' });
 
 // Real DEX contract addresses (Uniswap V2 Router on Ethereum Mainnet)
 const UNISWAP_V2_ROUTER = '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D';
@@ -51,17 +66,26 @@ export default async function handler(req: Request) {
       });
     }
 
-    const { tokenIn, tokenOut, amountIn, minimumAmountOut, walletAddress, slippage = 0.5 } = await req.json();
-
-    // Input validation
-    if (!tokenIn || !tokenOut || !amountIn || !minimumAmountOut || !walletAddress) {
-      return new Response(JSON.stringify({ 
-        error: 'Missing required parameters' 
-      }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    const body = await req.json();
+    
+    // Comprehensive input validation
+    let validated;
+    try {
+      validated = SwapRequestSchema.parse(body);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return new Response(JSON.stringify({ 
+          error: 'Invalid input parameters',
+          details: error.errors.map(e => e.message)
+        }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      throw error;
     }
+    
+    const { tokenIn, tokenOut, amountIn, minimumAmountOut, walletAddress, slippage } = validated;
 
     // Rate limiting check
     const userAgent = req.headers.get('user-agent') || '';

@@ -1,11 +1,21 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { verifyMessage } from "https://esm.sh/ethers@6.13.2";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.52.0";
+import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+// Input validation schema
+const VerifyRequestSchema = z.object({
+  walletAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid wallet address'),
+  message: z.string().min(1).max(1000, 'Message too long'),
+  signature: z.string().regex(/^0x[a-fA-F0-9]{130,132}$/, 'Invalid signature format'),
+  nonce: z.string().regex(/^[a-f0-9]{64}$/, 'Invalid nonce format'),
+  userId: z.string().uuid('Invalid user ID').optional()
+});
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -39,14 +49,27 @@ serve(async (req) => {
     }
 
     // Handle POST request for signature verification
-    const { walletAddress, message, signature, nonce, userId } = await req.json();
-
-    if (!walletAddress || !message || !signature || !nonce) {
-      return new Response(
-        JSON.stringify({ valid: false, error: "Missing required parameters" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    const body = await req.json();
+    
+    // Validate input
+    let validated;
+    try {
+      validated = VerifyRequestSchema.parse(body);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return new Response(
+          JSON.stringify({ 
+            valid: false, 
+            error: "Invalid input parameters",
+            details: error.errors.map(e => e.message)
+          }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      throw error;
     }
+    
+    const { walletAddress, message, signature, nonce, userId } = validated;
 
     // Verify the message contains the nonce
     if (!message.includes(nonce)) {

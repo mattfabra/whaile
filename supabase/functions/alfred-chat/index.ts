@@ -1,9 +1,16 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+// Input validation schema
+const ChatRequestSchema = z.object({
+  userMessage: z.string().min(1).max(5000, 'Message too long'),
+  userProfile: z.enum(['iniciante', 'intermediario', 'experiente']).optional()
+});
 
 // Long system prompt kept server-side to avoid exposing internal logic and reduce prompt injection
 // Function to generate dynamic system prompt based on user profile
@@ -193,13 +200,26 @@ serve(async (req) => {
   }
 
   try {
-    const { userMessage, userProfile } = await req.json();
-    if (!userMessage || typeof userMessage !== "string") {
-      return new Response(JSON.stringify({ error: "Parâmetro inválido" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const body = await req.json();
+    
+    // Validate input
+    let validated;
+    try {
+      validated = ChatRequestSchema.parse(body);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return new Response(JSON.stringify({ 
+          error: "Invalid input parameters",
+          details: error.errors.map(e => e.message)
+        }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      throw error;
     }
+    
+    const { userMessage, userProfile } = validated;
 
     const result = await callHFChat(userMessage, userProfile);
     const status = result.error ? 500 : 200;
