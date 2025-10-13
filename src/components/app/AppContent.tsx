@@ -9,7 +9,6 @@ import { applyThemeFromStorage } from "@/utils/themeUtils";
 import { ThemeManager } from "@/components/theme/ThemeManager";
 import { WelcomeModal } from "@/components/onboarding/WelcomeModal";
 import { useEmailVerification } from "@/hooks/useEmailVerification";
-import { AppHeader } from "@/components/layout/AppHeader";
 import { TestnetBanner } from "@/components/layout/TestnetBanner";
 
 export const AppContent = () => {
@@ -42,13 +41,10 @@ export const AppContent = () => {
       <ThemeManager />
       <RouteLogger />
       <WelcomeModal />
-      <div className="flex min-h-screen flex-col">
-        <AppHeader />
-        <div className="container mx-auto px-4 py-4">
-          <TestnetBanner />
-        </div>
-        <AppRoutes />
+      <div className="container mx-auto px-4 py-4">
+        <TestnetBanner />
       </div>
+      <AppRoutes />
       <Toaster />
       <Sonner />
     </ErrorBoundary>

@@ -7,6 +7,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { WalletButton } from "@/components/wallet/WalletButton";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
+import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
+import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 
 export const Header = () => {
   const navigate = useNavigate();
@@ -53,10 +55,12 @@ export const Header = () => {
               <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto Wallet</p>
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-2">
               {user ? (
                 <>
+                  <NetworkSwitcher />
                   <WalletButton variant="outline" size="sm" />
+                  <WalletConnectButton variant="outline" size="sm" />
                   <Button
                     variant="ghost"
                     size="sm"
@@ -64,7 +68,7 @@ export const Header = () => {
                     className="gap-1"
                   >
                     <Wallet className="h-3 w-3" />
-                    <span className="text-xs">My Wallet</span>
+                    <span className="text-xs hidden sm:inline">My Wallet</span>
                   </Button>
                   <SecurityAlerts />
                   <UserProfile />
