@@ -894,50 +894,17 @@ export const useAlfredChat = () => {
           return;
         }
         
-        // Handle USD staking operations - use TransactionConfirmation
+        // Handle USD staking operations - use pendingStaking
         if (usdOperation.action === 'staking') {
-          const transactionConfirmation: TransactionConfirmation = {
-            action: 'staking',
-            details: {
-              token: usdOperation.slots.token,
-              amount: usdOperation.slots.amount,
-              period: usdOperation.slots.lockPeriod,
-              type: 'staking',
-              description: `Staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias`,
-              originalUsdAmount: usdOperation.slots.originalUsdAmount,
-            },
-            onConfirm: async () => {
-              try {
-                // Use default APY for staking
-                const apy = 8.5; // Default APY
-                
-                await stakingContext.stake(
-                  usdOperation.slots.token.toUpperCase(),
-                  usdOperation.slots.amount,
-                  apy
-                );
-                toast({
-                  title: "Staking executado com sucesso!",
-                  description: `Staking realizado com sucesso.`
-                });
-              } catch (error) {
-                console.error('Error executing staking:', error);
-                toast({
-                  title: "Erro no staking",
-                  description: "Ocorreu um erro ao executar o staking.",
-                  variant: "destructive"
-                });
-              }
-              setPendingConfirmation(null);
-            },
-            onCancel: () => {
-              setPendingConfirmation(null);
-              addMessage("Staking cancelado.", false);
-            }
+          const stakingIntent = {
+            asset: usdOperation.slots.token,
+            amount: usdOperation.slots.amount,
+            lockPeriod: usdOperation.slots.lockPeriod,
+            originalUsdAmount: usdOperation.slots.originalUsdAmount
           };
           
-          setPendingConfirmation(transactionConfirmation);
-          addMessage(`Abrindo confirmação: staking de ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias. Por favor, confirme ou cancele.`, false);
+          setPendingStaking(stakingIntent);
+          addMessage(`Abrindo confirmação: staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias.`, false);
           setIsLoading(false);
           return;
         }
