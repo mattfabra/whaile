@@ -7,16 +7,42 @@ import { TransactionHistory } from "@/components/wallet/TransactionHistory";
 import { TokenManagement } from "@/components/wallet/TokenManagement";
 import { ExportImport } from "@/components/wallet/ExportImport";
 import { GasStation } from "@/components/wallet/GasStation";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Navigate } from "react-router-dom";
-import { Wallet as WalletIcon, Send, BookOpen, History, Settings, Download, Fuel } from "lucide-react";
+import { Wallet as WalletIcon, Send, BookOpen, History, Settings, Download } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle } from "lucide-react";
 
 export default function Wallet() {
-  const { address, isLocked } = useLocalWallet();
+  const { address, isConnected, isLoading, walletType } = useUnifiedWallet();
   const [activeTab, setActiveTab] = useState("overview");
 
-  if (!address || isLocked) {
-    return <Navigate to="/" replace />;
+  // Show loading state while checking wallet
+  if (isLoading) {
+    return (
+      <div className="container mx-auto py-6">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center space-y-2">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
+            <p className="text-sm text-muted-foreground">Verificando wallet...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Redirect if no wallet connected
+  if (!isConnected || !address) {
+    return (
+      <div className="container mx-auto py-6">
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Nenhuma wallet conectada. Por favor, conecte uma wallet para continuar.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
   }
 
   return (
