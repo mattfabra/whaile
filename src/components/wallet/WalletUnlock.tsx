@@ -136,8 +136,13 @@ export const WalletUnlock: React.FC<WalletUnlockProps> = ({ open, onOpenChange }
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Digite sua senha"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => setPassword(e.target.value.trim())}
                   onKeyDown={(e) => e.key === 'Enter' && !isLocked && !requiresSeedPhrase && handleUnlock()}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const pastedText = e.clipboardData.getData('text').trim();
+                    setPassword(pastedText);
+                  }}
                   disabled={isLocked || requiresSeedPhrase}
                   className="pr-10"
                 />

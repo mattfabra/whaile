@@ -137,7 +137,12 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
                   type="password"
                   placeholder="Mínimo 12 caracteres"
                   value={password}
-                  onChange={(e) => handlePasswordChange(e.target.value)}
+                  onChange={(e) => handlePasswordChange(e.target.value.trim())}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const pastedText = e.clipboardData.getData('text').trim();
+                    handlePasswordChange(pastedText);
+                  }}
                 />
                 {password && (
                   <div className="space-y-1">
@@ -160,7 +165,12 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
                   type="password"
                   placeholder="Digite a senha novamente"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => setConfirmPassword(e.target.value.trim())}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const pastedText = e.clipboardData.getData('text').trim();
+                    setConfirmPassword(pastedText);
+                  }}
                 />
               </div>
             </div>

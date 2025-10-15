@@ -91,7 +91,12 @@ export const WalletRecovery: React.FC<WalletRecoveryProps> = ({ open, onOpenChan
               type="password"
               placeholder="Digite sua nova senha"
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              onChange={(e) => setNewPassword(e.target.value.trim())}
+              onPaste={(e) => {
+                e.preventDefault();
+                const pastedText = e.clipboardData.getData('text').trim();
+                setNewPassword(pastedText);
+              }}
             />
           </div>
 
@@ -102,7 +107,12 @@ export const WalletRecovery: React.FC<WalletRecoveryProps> = ({ open, onOpenChan
               type="password"
               placeholder="Digite a senha novamente"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => setConfirmPassword(e.target.value.trim())}
+              onPaste={(e) => {
+                e.preventDefault();
+                const pastedText = e.clipboardData.getData('text').trim();
+                setConfirmPassword(pastedText);
+              }}
             />
           </div>
 

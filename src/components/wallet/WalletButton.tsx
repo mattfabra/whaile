@@ -86,47 +86,71 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
   // Connected state
   if (isConnected && address) {
     return (
-      <div className="flex items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button 
-              variant={variant} 
-              size={size} 
-              className={`gap-2 ${className || ''}`}
-            >
-              <span>{getWalletIcon()}</span>
-              <Wallet className="h-4 w-4" />
-              {size !== "icon" && truncateAddress(address)}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 bg-background/95 backdrop-blur-sm z-50">
-            <DropdownMenuLabel>Minha Carteira</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setShowSelector(true)}>
-              <Settings className="h-4 w-4 mr-2" />
-              Gerenciar Carteiras
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {walletType === 'whaile' && (
-              <DropdownMenuItem onClick={() => setShowLockDialog(true)}>
-                <Lock className="h-4 w-4 mr-2" />
-                🔒 Bloquear
+      <>
+        <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant={variant} 
+                size={size} 
+                className={`gap-2 ${className || ''}`}
+              >
+                <span>{getWalletIcon()}</span>
+                <Wallet className="h-4 w-4" />
+                {size !== "icon" && truncateAddress(address)}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 bg-background/95 backdrop-blur-sm z-50">
+              <DropdownMenuLabel>Minha Carteira</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setShowSelector(true)}>
+                <Settings className="h-4 w-4 mr-2" />
+                Gerenciar Carteiras
               </DropdownMenuItem>
-            )}
-            {walletType === 'external' && (
-              <DropdownMenuItem onClick={handleDisconnectExternal}>
-                <LogOut className="h-4 w-4 mr-2" />
-                Desconectar
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <WalletSwitcher />
-      </div>
+              <DropdownMenuSeparator />
+              {walletType === 'whaile' && (
+                <DropdownMenuItem onClick={() => setShowLockDialog(true)}>
+                  <Lock className="h-4 w-4 mr-2" />
+                  🔒 Bloquear
+                </DropdownMenuItem>
+              )}
+              {walletType === 'external' && (
+                <DropdownMenuItem onClick={handleDisconnectExternal}>
+                  <LogOut className="h-4 w-4 mr-2" />
+                  Desconectar
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <WalletSwitcher />
+        </div>
+
+        {/* ALWAYS render dialogs */}
+        <WalletOnboarding 
+          open={showOnboarding} 
+          onOpenChange={setShowOnboarding}
+        />
+        
+        <WalletUnlock 
+          open={showUnlock} 
+          onOpenChange={setShowUnlock}
+        />
+
+        <WalletSelector
+          open={showSelector}
+          onOpenChange={setShowSelector}
+        />
+
+        <LockWalletDialog
+          open={showLockDialog}
+          onOpenChange={setShowLockDialog}
+          onConfirm={handleLockWallet}
+        />
+      </>
     );
   }
 
-  // Not connected or locked
+  // Not connected or locked - render button
   return (
     <>
       <Button 
@@ -139,6 +163,7 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
         {size !== "icon" && (hasWallet ? "Unlock" : "Create Wallet")}
       </Button>
 
+      {/* ALWAYS render dialogs - moved outside conditional */}
       <WalletOnboarding 
         open={showOnboarding} 
         onOpenChange={setShowOnboarding}
