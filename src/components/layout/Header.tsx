@@ -8,7 +8,6 @@ import { WalletButton } from "@/components/wallet/WalletButton";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
-import { WalletConnectButton } from "@/components/blockchain/WalletConnectButton";
 
 export const Header = () => {
   const navigate = useNavigate();
@@ -60,7 +59,6 @@ export const Header = () => {
                 <>
                   <NetworkSwitcher />
                   <WalletButton variant="outline" size="sm" />
-                  <WalletConnectButton variant="outline" size="sm" />
                   <Button
                     variant="ghost"
                     size="sm"

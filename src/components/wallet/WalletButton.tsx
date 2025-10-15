@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
-import { Wallet, Lock, Loader2, Plus } from "lucide-react";
+import { Wallet, Lock, Loader2, Settings, LogOut } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { WalletOnboarding } from "@/components/wallet/WalletOnboarding";
 import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { WalletSwitcher } from "@/components/wallet/WalletSwitcher";
 import { WalletSelector } from "@/components/wallet/WalletSelector";
+import { LockWalletDialog } from "@/components/wallet/LockWalletDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
 
 interface WalletButtonProps {
   variant?: "default" | "outline" | "secondary" | "ghost" | "link";
@@ -29,9 +32,11 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
 }) => {
   const { address, walletType, isConnected, isLoading: unifiedLoading } = useUnifiedWallet();
   const { hasWallet, isLocked, isLoading: localLoading, lockWallet } = useLocalWallet();
+  const { disconnect: disconnectExternal } = useWalletConnection();
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
   const [showSelector, setShowSelector] = useState(false);
+  const [showLockDialog, setShowLockDialog] = useState(false);
   const [isCheckingWallet, setIsCheckingWallet] = useState(true);
 
   useEffect(() => {
@@ -56,6 +61,17 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
   const getWalletIcon = () => {
     if (walletType === 'external') return '🦊';
     return '🐳';
+  };
+
+  const handleLockWallet = () => {
+    lockWallet();
+    setShowLockDialog(false);
+    toast.success('Wallet bloqueada com sucesso!');
+  };
+
+  const handleDisconnectExternal = () => {
+    disconnectExternal();
+    toast.success('Carteira externa desconectada!');
   };
 
   if (isCheckingWallet || unifiedLoading || localLoading) {
@@ -83,17 +99,24 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
               {size !== "icon" && truncateAddress(address)}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuContent align="end" className="w-56 bg-background/95 backdrop-blur-sm z-50">
             <DropdownMenuLabel>Minha Carteira</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setShowSelector(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Conectar Outra Carteira
+              <Settings className="h-4 w-4 mr-2" />
+              Gerenciar Carteiras
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             {walletType === 'whaile' && (
-              <DropdownMenuItem onClick={lockWallet}>
+              <DropdownMenuItem onClick={() => setShowLockDialog(true)}>
                 <Lock className="h-4 w-4 mr-2" />
-                Bloquear Carteira
+                🔒 Bloquear
+              </DropdownMenuItem>
+            )}
+            {walletType === 'external' && (
+              <DropdownMenuItem onClick={handleDisconnectExternal}>
+                <LogOut className="h-4 w-4 mr-2" />
+                Desconectar
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -129,6 +152,12 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
       <WalletSelector
         open={showSelector}
         onOpenChange={setShowSelector}
+      />
+
+      <LockWalletDialog
+        open={showLockDialog}
+        onOpenChange={setShowLockDialog}
+        onConfirm={handleLockWallet}
       />
     </>
   );
