@@ -35,9 +35,18 @@ serve(async (req) => {
       const { data, error } = await supabase.rpc("generate_auth_nonce");
       
       if (error) {
-        console.error("Error generating nonce:", error);
+        console.error("Error generating nonce:", {
+          message: error.message,
+          code: error.code,
+          details: error.details,
+          hint: error.hint
+        });
         return new Response(
-          JSON.stringify({ error: "Failed to generate nonce" }),
+          JSON.stringify({ 
+            error: "Failed to generate nonce",
+            details: error.message,
+            hint: error.hint || "Database extension may not be enabled"
+          }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
