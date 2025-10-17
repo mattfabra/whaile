@@ -178,9 +178,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  // Refresh profile data
+  // Phase 6: Optimized refreshProfile with cache busting and logs
   const refreshProfile = async () => {
     if (!user) return;
+
+    console.log('🔄 [AUTH] Refreshing profile for user:', user.id);
 
     try {
       const { data, error } = await supabase
@@ -190,9 +192,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         .single();
 
       if (error) throw error;
-      setProfile(data);
+      
+      const preferences = data.preferences as any;
+      console.log('✅ [AUTH] Profile fetched:', {
+        displayName: data.display_name,
+        emoji: preferences?.emoji,
+        updatedAt: data.updated_at
+      });
+      
+      // Force state update with new object reference
+      setProfile({ ...data });
     } catch (error) {
-      console.error('Erro ao atualizar perfil:', error);
+      console.error('❌ [AUTH] Error refreshing profile:', error);
     }
   };
 

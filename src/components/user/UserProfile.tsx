@@ -37,11 +37,14 @@ export const UserProfile: React.FC = () => {
     disconnect
   } = useUserProfile();
   
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
   
+  // Phase 4: Force re-render when profile changes
+  const profileKey = profile?.updated_at || 'default';
+  
   return (
-    <Sheet>
+    <Sheet key={profileKey}>
       <SheetTrigger asChild>
         <div className="flex flex-col items-center cursor-pointer">
           <Avatar className="h-10 w-10 border-2 border-primary/30">

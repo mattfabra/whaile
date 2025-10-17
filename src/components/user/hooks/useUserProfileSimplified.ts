@@ -10,7 +10,18 @@ export const useUserProfile = () => {
   const { user, profile, refreshProfile, signOut } = useAuth();
   const { disconnect } = useWalletConnection();
   
-  // Transform profile data to UserData format
+  // Simplified dialog states
+  const [showSecurityDialog, setShowSecurityDialog] = useState(false);
+  const [showThemeDialog, setShowThemeDialog] = useState(false);
+  const [showProfileDialog, setShowProfileDialog] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+
+  // Simplified handlers that use the existing pattern
+  const [nameInput, setNameInput] = useState("");
+  const [bioInput, setBioInput] = useState("");
+  const [newTrustedAddress, setNewTrustedAddress] = useState("");
+  
+  // Transform profile data to UserData format - recalculated when profile changes
   const userData: UserData = {
     name: profile?.display_name || "Usuário Anônimo",
     email: profile?.email || "",
@@ -28,22 +39,14 @@ export const useUserProfile = () => {
       activity: profile?.preferences?.visibility?.activity ?? false
     }
   };
-
-  // Simplified dialog states
-  const [showSecurityDialog, setShowSecurityDialog] = useState(false);
-  const [showThemeDialog, setShowThemeDialog] = useState(false);
-  const [showProfileDialog, setShowProfileDialog] = useState(false);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-
-  // Simplified handlers that use the existing pattern
-  const [nameInput, setNameInput] = useState(userData.name);
-  const [bioInput, setBioInput] = useState("");
-  const [newTrustedAddress, setNewTrustedAddress] = useState("");
   
-  // Sync nameInput with userData changes
+  // Phase 1: Force reactive update when profile changes
   useEffect(() => {
-    setNameInput(userData.name);
-  }, [userData.name]);
+    if (profile) {
+      setNameInput(profile?.display_name || "Usuário Anônimo");
+      setBioInput(profile?.bio || "");
+    }
+  }, [profile?.display_name, profile?.bio, profile?.updated_at]);
 
   const handleNameSubmit = async () => {
     if (!nameInput.trim() || !user?.id) return;

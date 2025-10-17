@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Edit, User } from "lucide-react";
+import { Edit, User, Loader2 } from "lucide-react";
 import { ProfileOption } from "../profile/ProfileOption";
 import { availableEmojis } from "../types";
 import { useAuth } from "@/contexts/AuthContext";
@@ -27,28 +27,44 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
   
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("👤");
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Load from profile
+  // Load from profile - Phase 1: Reactive update
   useEffect(() => {
     if (profile) {
       setName(profile.display_name || "");
       setEmoji(profile.preferences?.emoji || "👤");
     }
-  }, [profile]);
+  }, [profile?.display_name, profile?.preferences?.emoji, profile?.updated_at]);
 
+  // Phase 2 & 3: Improved save with loading, validation and debug logs
   const handleSave = async () => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      toast.error('Usuário não autenticado');
+      return;
+    }
     
     if (!name.trim()) {
       toast.error('Nome não pode ser vazio');
       return;
     }
 
+    // Phase 3: Debug logging
+    console.log('📝 [EDIT PROFILE] Iniciando salvamento:', {
+      userId: user?.id,
+      currentName: profile?.display_name,
+      newName: name.trim(),
+      currentEmoji: profile?.preferences?.emoji,
+      newEmoji: emoji
+    });
+
+    setIsSaving(true);
+    
     try {
       const { error } = await supabase
         .from('profiles')
         .update({ 
-          display_name: name,
+          display_name: name.trim(),
           preferences: {
             ...(profile?.preferences || {}),
             emoji: emoji
@@ -58,12 +74,26 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
 
       if (error) throw error;
       
+      console.log('✅ [EDIT PROFILE] Dados salvos no banco');
+      
+      // Wait for profile refresh
       await refreshProfile();
-      toast.success('Perfil atualizado!');
+      
+      console.log('🔄 [EDIT PROFILE] Profile atualizado:', {
+        newDisplayName: profile?.display_name,
+        newEmoji: profile?.preferences?.emoji
+      });
+      
+      // Small delay to ensure UI updates
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      toast.success('Perfil atualizado com sucesso!');
       onOpenChange(false);
     } catch (error) {
-      console.error('Error updating profile:', error);
-      toast.error('Erro ao atualizar perfil');
+      console.error('❌ [EDIT PROFILE] Erro ao atualizar perfil:', error);
+      toast.error('Erro ao atualizar perfil. Tente novamente.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -124,8 +154,19 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
             />
           </div>
 
-          <Button onClick={handleSave} className="w-full">
-            Salvar Alterações
+          <Button 
+            onClick={handleSave} 
+            className="w-full"
+            disabled={isSaving || !name.trim()}
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Salvando...
+              </>
+            ) : (
+              'Salvar Alterações'
+            )}
           </Button>
         </div>
       </DialogContent>
