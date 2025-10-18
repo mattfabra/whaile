@@ -561,6 +561,59 @@ const detectSimpleOperations = (text: string): OperationContext | null => {
   return null;
 };
 
+// Direct staking detection (no USD conversion)
+const detectDirectStakingOperation = (text: string): OperationContext | null => {
+  const lowerText = text.toLowerCase();
+  
+  // Check if it's a staking command
+  if (!lowerText.includes('stak') && !lowerText.includes('apostar') && !lowerText.includes('bloquear')) {
+    return null;
+  }
+  
+  // Patterns for direct staking: "staking de 1000 USDT por 90 dias"
+  const directStakingPatterns = [
+    /\b(?:staking|stak|apostar|bloquear|render)\s+(?:de\s+)?(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+por\s+(\d+)\s+dias?)?/i,
+    /\b(?:staking|stak|apostar|bloquear)\s+(\d+(?:[.,]\d+)?)\s+(\w+)(?:\s+por\s+(\d+)\s+dias?)?/i
+  ];
+  
+  for (const pattern of directStakingPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      console.log('🎯 [DIRECT STAKING] Pattern matched:', match);
+      
+      const amount = parseFloat(match[1].replace(',', '.'));
+      const tokenStr = match[2];
+      const lockPeriod = match[3] ? parseInt(match[3]) : 30; // Default 30 days
+      
+      // Resolve token
+      const tokenResult = resolveTokenFromText(tokenStr);
+      
+      if (tokenResult.type === 'exact' && amount > 0) {
+        console.log('✅ [DIRECT STAKING] Valid staking detected:', {
+          amount,
+          token: tokenResult.symbol,
+          lockPeriod
+        });
+        
+        return {
+          action: 'staking',
+          slots: {
+            amount: amount,
+            token: tokenResult.symbol,
+            lockPeriod: lockPeriod
+          },
+          missingSlots: [],
+          isComplete: true
+        };
+      } else {
+        console.log('❌ [DIRECT STAKING] Invalid token or amount');
+      }
+    }
+  }
+  
+  return null;
+};
+
 export const useAlfredChat = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -748,6 +801,33 @@ export const useAlfredChat = () => {
           setIsLoading(false);
           return;
         }
+      }
+      
+      // PRIORITY 0.8: Check for DIRECT staking operations (before USD operations)
+      console.log('🔍 [ALFRED] Starting operation detection for:', userInput);
+      console.log('🔍 [ALFRED] operationHandled flag:', operationHandled);
+      
+      const directStakingOp = detectDirectStakingOperation(userInput);
+      console.log('🔍 [DIRECT STAKING] Check result:', directStakingOp);
+
+      if (directStakingOp && directStakingOp.isComplete && !operationHandled) {
+        console.log('✅ [DIRECT STAKING] Direct staking operation detected:', directStakingOp);
+        operationHandled = true;
+        
+        const stakingIntent = {
+          asset: directStakingOp.slots.token,
+          amount: directStakingOp.slots.amount,
+          lockPeriod: directStakingOp.slots.lockPeriod
+        };
+        
+        console.log('🚀 [DIRECT STAKING] Setting pending staking intent:', stakingIntent);
+        setPendingStaking(stakingIntent);
+        console.log('🚀 [DIRECT STAKING] setPendingStaking called successfully');
+        
+        addMessage(`Abrindo confirmação: staking ${directStakingOp.slots.amount} ${directStakingOp.slots.token.toUpperCase()} por ${directStakingOp.slots.lockPeriod} dias.`, false);
+        setIsLoading(false);
+        console.log('🚪 [DIRECT STAKING] Early return executed - operation complete');
+        return;
       }
       
       // PRIORITY 1: Check for USD operations (highest priority - real USD only)

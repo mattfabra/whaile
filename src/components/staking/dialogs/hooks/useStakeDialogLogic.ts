@@ -24,6 +24,7 @@ export const useStakeDialogLogic = ({
   const { assets, createStakingPosition } = useWallet();
   const { prices } = useCryptoPrices();
   
+  // Se initialAmount existe, usa. Senão, começa vazio para permitir input manual
   const [amount, setAmount] = useState<string>(initialAmount?.toString() || "");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [percentage, setPercentage] = useState<number>(0);
