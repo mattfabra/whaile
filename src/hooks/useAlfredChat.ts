@@ -635,6 +635,7 @@ export const useAlfredChat = () => {
   const { executeTrade } = useTradeActions();
   const stakingContext = useStaking();
   const { createLendingPosition } = useLending();
+  const { createStakingPosition } = useWallet();
   
   // Get user profile for personalized responses
   const getUserProfile = useCallback(() => {
@@ -814,16 +815,45 @@ export const useAlfredChat = () => {
         console.log('✅ [DIRECT STAKING] Direct staking operation detected:', directStakingOp);
         operationHandled = true;
         
-        const stakingIntent = {
-          asset: directStakingOp.slots.token,
-          amount: directStakingOp.slots.amount,
-          lockPeriod: directStakingOp.slots.lockPeriod
+        // Create transaction confirmation for direct staking (like swap does)
+        const transactionConfirmation: TransactionConfirmation = {
+          action: 'staking',
+          details: {
+            token: directStakingOp.slots.token,
+            amount: directStakingOp.slots.amount,
+            period: directStakingOp.slots.lockPeriod,
+            type: 'staking',
+            description: `Staking ${directStakingOp.slots.amount} ${directStakingOp.slots.token.toUpperCase()} por ${directStakingOp.slots.lockPeriod} dias`
+          },
+          onConfirm: async () => {
+            try {
+              const apy = 8.5; // Default APY for staking
+              await createStakingPosition(
+                directStakingOp.slots.token.toUpperCase(),
+                directStakingOp.slots.amount,
+                apy
+              );
+              toast({
+                title: "Staking realizado!",
+                description: `Staking de ${directStakingOp.slots.amount} ${directStakingOp.slots.token.toUpperCase()} por ${directStakingOp.slots.lockPeriod} dias realizado com sucesso.`
+              });
+            } catch (error) {
+              console.error('Error creating staking position:', error);
+              toast({
+                title: "Erro no staking",
+                description: "Ocorreu um erro ao realizar o staking.",
+                variant: "destructive"
+              });
+            }
+            setPendingConfirmation(null);
+          },
+          onCancel: () => {
+            setPendingConfirmation(null);
+            addMessage("Staking cancelado.", false);
+          }
         };
         
-        console.log('🚀 [DIRECT STAKING] Setting pending staking intent:', stakingIntent);
-        setPendingStaking(stakingIntent);
-        console.log('🚀 [DIRECT STAKING] setPendingStaking called successfully');
-        
+        setPendingConfirmation(transactionConfirmation);
         addMessage(`Abrindo confirmação: staking ${directStakingOp.slots.amount} ${directStakingOp.slots.token.toUpperCase()} por ${directStakingOp.slots.lockPeriod} dias.`, false);
         setIsLoading(false);
         console.log('🚪 [DIRECT STAKING] Early return executed - operation complete');
@@ -974,7 +1004,7 @@ export const useAlfredChat = () => {
           return;
         }
         
-        // Handle USD staking operations - use pendingStaking
+        // Handle USD staking operations - use TransactionConfirmation (like swap)
         if (usdOperation.action === 'staking') {
           console.log('🎯 [STAKING] Processing USD staking operation:', {
             asset: usdOperation.slots.token,
@@ -983,17 +1013,45 @@ export const useAlfredChat = () => {
             originalUsdAmount: usdOperation.slots.originalUsdAmount
           });
           
-          const stakingIntent = {
-            asset: usdOperation.slots.token,
-            amount: usdOperation.slots.amount,
-            lockPeriod: usdOperation.slots.lockPeriod,
-            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          const transactionConfirmation: TransactionConfirmation = {
+            action: 'staking',
+            details: {
+              token: usdOperation.slots.token,
+              amount: usdOperation.slots.amount,
+              period: usdOperation.slots.lockPeriod,
+              type: 'staking',
+              description: `Staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias`,
+              originalUsdAmount: usdOperation.slots.originalUsdAmount
+            },
+            onConfirm: async () => {
+              try {
+                const apy = 8.5; // Default APY for staking
+                await createStakingPosition(
+                  usdOperation.slots.token.toUpperCase(),
+                  usdOperation.slots.amount,
+                  apy
+                );
+                toast({
+                  title: "Staking realizado!",
+                  description: `Staking de ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} realizado com sucesso.`
+                });
+              } catch (error) {
+                console.error('Error creating staking position:', error);
+                toast({
+                  title: "Erro no staking",
+                  description: "Ocorreu um erro ao realizar o staking.",
+                  variant: "destructive"
+                });
+              }
+              setPendingConfirmation(null);
+            },
+            onCancel: () => {
+              setPendingConfirmation(null);
+              addMessage("Staking cancelado.", false);
+            }
           };
           
-          console.log('🚀 [STAKING] Setting pending staking intent:', stakingIntent);
-          setPendingStaking(stakingIntent);
-          console.log('🚀 [STAKING] setPendingStaking called successfully');
-          
+          setPendingConfirmation(transactionConfirmation);
           addMessage(`Abrindo confirmação: staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias.`, false);
           setIsLoading(false);
           console.log('🚪 [STAKING] Early return executed - operation complete');

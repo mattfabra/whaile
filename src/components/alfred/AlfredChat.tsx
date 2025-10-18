@@ -10,7 +10,6 @@ import { DynamicPlaceholder } from './DynamicPlaceholder';
 import { BorrowingConfirmationDialog } from './BorrowingConfirmationDialog';
 import { CryptoInsuranceDialog } from '@/components/insurance/dialogs/CryptoInsuranceDialog';
 import { P2PInsuranceDialog } from '@/components/insurance/dialogs/P2PInsuranceDialog';
-import { StakeTokensDialog } from '@/components/staking/dialogs/StakeTokensDialog';
 
 import { useInsuranceIntentParser } from '@/hooks/useInsuranceIntentParser';
 import { useWallet } from '@/contexts/WalletContext';
@@ -44,13 +43,10 @@ export const AlfredChat = () => {
   const [lastBorrowingIntent, setLastBorrowingIntent] = useState<any>(null);
   const [lastBlockchainInsurance, setLastBlockchainInsurance] = useState<any>(null);
   const [lastP2PInsurance, setLastP2PInsurance] = useState<any>(null);
-  const [lastStakingIntent, setLastStakingIntent] = useState<any>(null);
   const [showTransactionDialog, setShowTransactionDialog] = useState(false);
   const [showBorrowingDialog, setShowBorrowingDialog] = useState(false);
   const [showBlockchainInsuranceDialog, setShowBlockchainInsuranceDialog] = useState(false);
   const [showP2PInsuranceDialog, setShowP2PInsuranceDialog] = useState(false);
-  const [showStakingDialog, setShowStakingDialog] = useState(false);
-  const [selectedStakingAsset, setSelectedStakingAsset] = useState<string>('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Helper function to detect if input is a question vs a command (for UI purposes)
@@ -108,28 +104,6 @@ export const AlfredChat = () => {
       setPendingP2PInsurance(null);
     }
   }, [pendingP2PInsurance, showP2PInsuranceDialog, setPendingP2PInsurance]);
-
-  // Auto-open staking dialog when pendingStaking is set
-  useEffect(() => {
-    console.log('🎯 [STAKING] useEffect triggered - pendingStaking:', pendingStaking);
-    
-    if (pendingStaking && !showStakingDialog) {
-      console.log('✅ [STAKING] Opening staking dialog with intent:', pendingStaking);
-      setLastStakingIntent(pendingStaking);
-      setSelectedStakingAsset(pendingStaking.asset.toUpperCase());
-      setShowStakingDialog(true);
-      
-      // Clear pending intent to prevent reopening
-      console.log('🧹 [STAKING] Clearing pendingStaking');
-      setPendingStaking(null);
-    } else {
-      console.log('⚠️ [STAKING] Dialog NOT opened because:', {
-        hasPendingIntent: !!pendingStaking,
-        isDialogAlreadyOpen: showStakingDialog
-      });
-    }
-  }, [pendingStaking, showStakingDialog, setPendingStaking]);
-
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -438,7 +412,7 @@ export const AlfredChat = () => {
         </div>
       </div>
 
-      {/* Transaction Confirmation Dialog - only show if not a borrowing or insurance action */}
+      {/* Transaction Confirmation Dialog - for swap, staking, lending, etc */}
       {pendingConfirmation && pendingConfirmation.action !== 'borrowing' && pendingConfirmation.action !== 'insurance' && !showBorrowingDialog && (
         <TransactionConfirmationDialog
           confirmation={pendingConfirmation}
@@ -501,25 +475,6 @@ export const AlfredChat = () => {
           open={showP2PInsuranceDialog}
           onClose={() => setShowP2PInsuranceDialog(false)}
           initialData={lastP2PInsurance}
-        />
-      )}
-
-      {/* Staking Dialog */}
-      {showStakingDialog && lastStakingIntent && (
-        <StakeTokensDialog
-          open={showStakingDialog}
-          onOpenChange={(open) => {
-            console.log('🚪 [STAKING] Dialog state changed:', open);
-            setShowStakingDialog(open);
-            if (!open) {
-              setLastStakingIntent(null);
-              setSelectedStakingAsset('');
-            }
-          }}
-          selectedAsset={selectedStakingAsset}
-          setSelectedAsset={setSelectedStakingAsset}
-          initialAmount={lastStakingIntent.amount}
-          initialLockPeriod={lastStakingIntent.lockPeriod}
         />
       )}
 
