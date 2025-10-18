@@ -11,16 +11,23 @@ import { toast } from "sonner";
 interface UseStakeDialogLogicProps {
   selectedAsset: string;
   open: boolean;
+  initialAmount?: number;
+  initialLockPeriod?: number;
 }
 
-export const useStakeDialogLogic = ({ selectedAsset, open }: UseStakeDialogLogicProps) => {
+export const useStakeDialogLogic = ({ 
+  selectedAsset, 
+  open, 
+  initialAmount,
+  initialLockPeriod 
+}: UseStakeDialogLogicProps) => {
   const { assets, createStakingPosition } = useWallet();
   const { prices } = useCryptoPrices();
   
-  const [amount, setAmount] = useState<string>("");
+  const [amount, setAmount] = useState<string>(initialAmount?.toString() || "");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [percentage, setPercentage] = useState<number>(0);
-  const [lockPeriod, setLockPeriod] = useState<number>(1);
+  const [lockPeriod, setLockPeriod] = useState<number>(initialLockPeriod || 1);
   const [dynamicApy, setDynamicApy] = useState<number>(5);
   
   const asset = assets.find(a => a.symbol === selectedAsset);
@@ -30,12 +37,28 @@ export const useStakeDialogLogic = ({ selectedAsset, open }: UseStakeDialogLogic
   useEffect(() => {
     if (open) {
       console.log("🔄 Resetting stake dialog values");
-      setAmount("");
+      setAmount(initialAmount?.toString() || "");
       setPercentage(0);
-      setLockPeriod(1);
+      setLockPeriod(initialLockPeriod || 1);
       setDynamicApy(5);
     }
-  }, [open]);
+  }, [open, initialAmount, initialLockPeriod]);
+  
+  // Update amount when initialAmount changes
+  useEffect(() => {
+    if (initialAmount && initialAmount > 0) {
+      console.log("🎯 [STAKING] Setting initial amount:", initialAmount);
+      setAmount(initialAmount.toString());
+    }
+  }, [initialAmount]);
+
+  // Update lockPeriod when initialLockPeriod changes
+  useEffect(() => {
+    if (initialLockPeriod && initialLockPeriod > 0) {
+      console.log("🎯 [STAKING] Setting initial lock period:", initialLockPeriod);
+      setLockPeriod(initialLockPeriod);
+    }
+  }, [initialLockPeriod]);
   
   // Calculate amount based on percentage
   const calculatedAmount = maxAmount > 0 ? (maxAmount * percentage) / 100 : 0;

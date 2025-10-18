@@ -12,13 +12,17 @@ interface StakeTokensDialogProps {
   onOpenChange: (open: boolean) => void;
   selectedAsset: string;
   setSelectedAsset: React.Dispatch<React.SetStateAction<string>>;
+  initialAmount?: number;
+  initialLockPeriod?: number;
 }
 
 export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
   open,
   onOpenChange,
   selectedAsset,
-  setSelectedAsset
+  setSelectedAsset,
+  initialAmount,
+  initialLockPeriod
 }) => {
   const {
     amount,
@@ -34,7 +38,12 @@ export const StakeTokensDialog: React.FC<StakeTokensDialogProps> = ({
     projectedEarnings,
     handleStake,
     calculateUsdValue
-  } = useStakeDialogLogic({ selectedAsset, open });
+  } = useStakeDialogLogic({ 
+    selectedAsset, 
+    open,
+    initialAmount,
+    initialLockPeriod
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

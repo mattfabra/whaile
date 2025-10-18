@@ -896,6 +896,13 @@ export const useAlfredChat = () => {
         
         // Handle USD staking operations - use pendingStaking
         if (usdOperation.action === 'staking') {
+          console.log('🎯 [STAKING] Processing USD staking operation:', {
+            asset: usdOperation.slots.token,
+            amount: usdOperation.slots.amount,
+            lockPeriod: usdOperation.slots.lockPeriod,
+            originalUsdAmount: usdOperation.slots.originalUsdAmount
+          });
+          
           const stakingIntent = {
             asset: usdOperation.slots.token,
             amount: usdOperation.slots.amount,
@@ -903,9 +910,13 @@ export const useAlfredChat = () => {
             originalUsdAmount: usdOperation.slots.originalUsdAmount
           };
           
+          console.log('🚀 [STAKING] Setting pending staking intent:', stakingIntent);
           setPendingStaking(stakingIntent);
+          console.log('🚀 [STAKING] setPendingStaking called successfully');
+          
           addMessage(`Abrindo confirmação: staking ${usdOperation.slots.originalUsdAmount} USD em ${usdOperation.slots.token.toUpperCase()} por ${usdOperation.slots.lockPeriod} dias.`, false);
           setIsLoading(false);
+          console.log('🚪 [STAKING] Early return executed - operation complete');
           return;
         }
         
