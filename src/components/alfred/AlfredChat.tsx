@@ -25,14 +25,12 @@ export const AlfredChat = () => {
     pendingBorrowingIntent,
     pendingBlockchainInsurance,
     pendingP2PInsurance,
-    pendingStaking,
     sendMessage,
     toggleMinimized,
     clearConfirmation,
     setPendingBorrowingIntent,
     setPendingBlockchainInsurance,
     setPendingP2PInsurance,
-    setPendingStaking,
   } = useAlfredChat();
   
   const { assets } = useWallet();

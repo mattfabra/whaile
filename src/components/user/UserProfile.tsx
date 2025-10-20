@@ -45,9 +45,9 @@ export const UserProfile: React.FC = () => {
   
   return (
     <Sheet key={profileKey}>
-      <SheetTrigger asChild>
+      <SheetTrigger asChild key={`trigger-${profileKey}`}>
         <div className="flex flex-col items-center cursor-pointer">
-          <Avatar className="h-10 w-10 border-2 border-primary/30">
+          <Avatar className="h-10 w-10 border-2 border-primary/30" key={`avatar-${profileKey}`}>
             <AvatarFallback className="text-lg bg-primary/10">
               {userData.emoji}
             </AvatarFallback>

@@ -68,20 +68,27 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
           preferences: {
             ...(profile?.preferences || {}),
             emoji: emoji
-          }
+          },
+          updated_at: new Date().toISOString()
         })
         .eq('user_id', user.id);
 
       if (error) throw error;
       
       console.log('✅ [EDIT PROFILE] Dados salvos no banco');
+      console.log('🔄 [EDIT PROFILE] Estado atual ANTES do refresh:', {
+        currentDisplayName: profile?.display_name,
+        currentEmoji: profile?.preferences?.emoji,
+        currentUpdatedAt: profile?.updated_at
+      });
       
       // Wait for profile refresh
       await refreshProfile();
       
-      console.log('🔄 [EDIT PROFILE] Profile atualizado:', {
+      console.log('🔄 [EDIT PROFILE] Estado atual DEPOIS do refresh:', {
         newDisplayName: profile?.display_name,
-        newEmoji: profile?.preferences?.emoji
+        newEmoji: profile?.preferences?.emoji,
+        newUpdatedAt: profile?.updated_at
       });
       
       // Small delay to ensure UI updates
