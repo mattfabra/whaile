@@ -7,15 +7,24 @@ import { TransactionHistory } from "@/components/wallet/TransactionHistory";
 import { TokenManagement } from "@/components/wallet/TokenManagement";
 import { ExportImport } from "@/components/wallet/ExportImport";
 import { GasStation } from "@/components/wallet/GasStation";
+import { LockedWalletView } from "@/components/wallet/LockedWalletView";
+import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { Navigate } from "react-router-dom";
+import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { Navigate, useNavigate } from "react-router-dom";
 import { Wallet as WalletIcon, Send, BookOpen, History, Settings, Download } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function Wallet() {
   const { address, isConnected, isLoading, walletType } = useUnifiedWallet();
+  const { isLocked, hasWallet } = useLocalWallet();
+  const { connect } = useWalletConnection();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
+  const [showUnlock, setShowUnlock] = useState(false);
 
   // Show loading state while checking wallet
   if (isLoading) {
@@ -31,14 +40,58 @@ export default function Wallet() {
     );
   }
 
-  // Redirect if no wallet connected
-  if (!isConnected || !address) {
+  // 1. Wallet não criada
+  if (!hasWallet && !isConnected) {
     return (
       <div className="container mx-auto py-6">
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Nenhuma wallet conectada. Por favor, conecte uma wallet para continuar.
+        <Alert className="border-primary/50 bg-primary/5">
+          <AlertCircle className="h-4 w-4 text-primary" />
+          <AlertDescription className="flex items-center justify-between flex-wrap gap-4">
+            <div className="space-y-1">
+              <strong className="text-base">🐳 Você ainda não tem uma Wallet WhAiLe</strong>
+              <p className="text-sm">Crie sua wallet para começar a usar todas as funcionalidades!</p>
+            </div>
+            <Button onClick={() => navigate('/wallet')} size="sm" variant="default">
+              Criar Wallet
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  // 2. Wallet bloqueada - mostrar view limitada
+  if (isLocked && hasWallet) {
+    return (
+      <div className="container mx-auto py-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <WalletIcon className="h-8 w-8" />
+            <h1 className="text-3xl font-bold">Wallet</h1>
+          </div>
+        </div>
+        
+        <LockedWalletView onUnlock={() => setShowUnlock(true)} />
+        
+        <WalletUnlock open={showUnlock} onOpenChange={setShowUnlock} />
+      </div>
+    );
+  }
+
+  // 3. Wallet externa desconectada
+  if (!isConnected && !address) {
+    return (
+      <div className="container mx-auto py-6">
+        <Alert className="border-warning/50 bg-warning/5">
+          <AlertCircle className="h-4 w-4 text-warning" />
+          <AlertDescription className="flex items-center justify-between flex-wrap gap-4">
+            <div className="space-y-1">
+              <strong className="text-base">🦊 Carteira Externa Desconectada</strong>
+              <p className="text-sm">Conecte sua carteira externa para continuar.</p>
+            </div>
+            <Button onClick={connect} size="sm" variant="outline">
+              Conectar Carteira
+            </Button>
           </AlertDescription>
         </Alert>
       </div>
