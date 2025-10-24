@@ -281,6 +281,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }, [user]);
 
+  // FASE 1: Listen for optimistic profile updates
+  useEffect(() => {
+    const handleProfileUpdate = (event: CustomEvent) => {
+      console.log('⚡ [AUTH] Received optimistic profile update:', event.detail);
+      setProfile(event.detail);
+    };
+
+    window.addEventListener('profile-updated', handleProfileUpdate as EventListener);
+    
+    return () => {
+      window.removeEventListener('profile-updated', handleProfileUpdate as EventListener);
+    };
+  }, []);
+
   const value = {
     user,
     session,

@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/button';
 import { MessageCircle, Sparkles } from 'lucide-react';
 import { useOnboarding } from '@/hooks/useOnboarding';
 import { cn } from '@/lib/utils';
+import { PersonalizationStep } from './PersonalizationStep';
+import { WalletOnboarding } from '../wallet/WalletOnboarding';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 interface OnboardingFlowProps {
   onComplete: () => void;
@@ -16,6 +20,12 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [showWelcome, setShowWelcome] = useState(true);
   const [displayedText, setDisplayedText] = useState('');
   const [showCompletion, setShowCompletion] = useState(false);
+  
+  // FASE 2: New personalization and wallet flow states
+  const [showPersonalization, setShowPersonalization] = useState(false);
+  const [showWalletCreation, setShowWalletCreation] = useState(false);
+  const [isCreatingProfile, setIsCreatingProfile] = useState(false);
+  
   const currentQuestion = getCurrentQuestion();
 
   const welcomeMessage = "Olá! Antes de entrar na WhAiLe, quero conhecer melhor o seu perfil para oferecer a melhor experiência. Responda a algumas perguntas rápidas 👇";
@@ -45,20 +55,99 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     await answerQuestion(answer);
   };
 
-  // Show completion message and redirect to auth
+  // FASE 2: Handle Alfred completion -> Personalization
   useEffect(() => {
-    if (state.isComplete && state.userProfile) {
-      console.log('Onboarding completed, showing completion screen');
+    if (state.isComplete && state.userProfile && !showPersonalization && !showWalletCreation) {
+      console.log('✅ [ONBOARDING] Alfred completo, mostrando personalização');
       setShowCompletion(true);
+      
       const timer = setTimeout(() => {
-        console.log('Redirecting to auth page');
-        navigate('/auth', { replace: true, state: { fromOnboarding: true } });
-      }, 3000);
+        setShowCompletion(false);
+        setShowPersonalization(true);
+      }, 2000);
+
       return () => clearTimeout(timer);
     }
-  }, [state.isComplete, state.userProfile, navigate]);
+  }, [state.isComplete, state.userProfile, showPersonalization, showWalletCreation]);
 
-  // Show completion screen
+  // FASE 2: Handle personalization completion
+  const handlePersonalizationComplete = async (name: string, selectedEmoji: string) => {
+    setIsCreatingProfile(true);
+
+    try {
+      console.log('📝 [ONBOARDING] Criando perfil do usuário:', { name, selectedEmoji });
+
+      // Create anonymous user
+      const { data: authData, error: authError } = await supabase.auth.signInAnonymously();
+      
+      if (authError) throw authError;
+      if (!authData.user) throw new Error('Falha ao criar usuário');
+
+      console.log('✅ [ONBOARDING] Usuário anônimo criado:', authData.user.id);
+
+      // Create profile with personalization data
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .insert({
+          user_id: authData.user.id,
+          display_name: name,
+          preferences: {
+            emoji: selectedEmoji,
+            onboarding_profile: state.userProfile
+          }
+        });
+
+      if (profileError) throw profileError;
+
+      console.log('✅ [ONBOARDING] Perfil criado com sucesso');
+      
+      // Transition to wallet creation
+      setShowPersonalization(false);
+      setShowWalletCreation(true);
+
+    } catch (error) {
+      console.error('❌ [ONBOARDING] Erro ao criar perfil:', error);
+      toast.error('Erro ao criar perfil. Tente novamente.');
+    } finally {
+      setIsCreatingProfile(false);
+    }
+  };
+
+  // FASE 2: Handle wallet creation completion
+  const handleWalletCreated = () => {
+    console.log('✅ [ONBOARDING] Wallet criada, redirecionando para dashboard');
+    toast.success('Bem-vindo à WhAiLe! 🎉');
+    
+    if (onComplete) {
+      onComplete();
+    } else {
+      navigate("/");
+    }
+  };
+
+  // FASE 2: Show wallet creation dialog
+  if (showWalletCreation) {
+    return (
+      <WalletOnboarding
+        open={showWalletCreation}
+        onOpenChange={(open) => {
+          if (!open) handleWalletCreated();
+        }}
+      />
+    );
+  }
+
+  // FASE 2: Show personalization step
+  if (showPersonalization) {
+    return (
+      <PersonalizationStep
+        onComplete={handlePersonalizationComplete}
+        isLoading={isCreatingProfile}
+      />
+    );
+  }
+
+  // Completion screen (Alfred questions)
   if (showCompletion && state.userProfile) {
     const profileLabels = {
       iniciante: 'Iniciante',

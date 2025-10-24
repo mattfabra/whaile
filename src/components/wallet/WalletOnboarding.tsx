@@ -61,6 +61,7 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
       const result = await createWallet(password);
       setMnemonic(result.mnemonic);
       setStep(2);
+      toast.success('Wallet criada com sucesso!');
     } catch (error) {
       toast.error('Erro ao criar wallet');
     } finally {
@@ -75,17 +76,22 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     setTimeout(() => setCopiedMnemonic(false), 2000);
   };
 
+  // FASE 3: Auto-close on confirmation
   const handleConfirmBackup = () => {
     if (mnemonicConfirm.trim() === mnemonic.trim()) {
-      toast.success('Wallet criada com sucesso!');
-      onOpenChange(false);
-      // Reset
+      console.log('✅ [WALLET ONBOARDING] Backup confirmado, fechando dialog');
+      toast.success('Wallet configurada com sucesso!');
+      
+      // Reset states
       setStep(1);
       setPassword('');
       setConfirmPassword('');
       setMnemonic('');
       setMnemonicConfirm('');
       setConfirmedBackup(false);
+      
+      // FASE 3: Auto-close to trigger redirect in OnboardingFlow
+      onOpenChange(false);
     } else {
       toast.error('A seed phrase não corresponde. Tente novamente.');
     }

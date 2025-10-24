@@ -37,7 +37,7 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
     }
   }, [profile?.display_name, profile?.preferences?.emoji, profile?.updated_at]);
 
-  // Phase 2 & 3: Improved save with loading, validation and debug logs
+  // FASE 1: Optimistic update with custom event
   const handleSave = async () => {
     if (!user?.id) {
       toast.error('Usuário não autenticado');
@@ -49,18 +49,28 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
       return;
     }
 
-    // Phase 3: Debug logging
-    console.log('📝 [EDIT PROFILE] Iniciando salvamento:', {
-      userId: user?.id,
-      currentName: profile?.display_name,
-      newName: name.trim(),
-      currentEmoji: profile?.preferences?.emoji,
-      newEmoji: emoji
-    });
-
     setIsSaving(true);
     
+    // 1. OPTIMISTIC UPDATE: Update UI immediately
+    const optimisticProfile = {
+      ...profile,
+      display_name: name.trim(),
+      preferences: {
+        ...(profile?.preferences || {}),
+        emoji: emoji
+      },
+      _renderKey: Date.now()
+    };
+    
+    // Dispatch custom event for immediate UI update
+    window.dispatchEvent(new CustomEvent('profile-updated', { 
+      detail: optimisticProfile 
+    }));
+    
+    console.log('⚡ [EDIT PROFILE] Optimistic update dispatched');
+    
     try {
+      // 2. SAVE TO DATABASE
       const { error } = await supabase
         .from('profiles')
         .update({ 
@@ -76,29 +86,18 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
       if (error) throw error;
       
       console.log('✅ [EDIT PROFILE] Dados salvos no banco');
-      console.log('🔄 [EDIT PROFILE] Estado atual ANTES do refresh:', {
-        currentDisplayName: profile?.display_name,
-        currentEmoji: profile?.preferences?.emoji,
-        currentUpdatedAt: profile?.updated_at
-      });
       
-      // Wait for profile refresh
+      // 3. REFRESH FROM DATABASE (ensures sync)
       await refreshProfile();
-      
-      console.log('🔄 [EDIT PROFILE] Estado atual DEPOIS do refresh:', {
-        newDisplayName: profile?.display_name,
-        newEmoji: profile?.preferences?.emoji,
-        newUpdatedAt: profile?.updated_at
-      });
-      
-      // Small delay to ensure UI updates
-      await new Promise(resolve => setTimeout(resolve, 300));
       
       toast.success('Perfil atualizado com sucesso!');
       onOpenChange(false);
     } catch (error) {
       console.error('❌ [EDIT PROFILE] Erro ao atualizar perfil:', error);
       toast.error('Erro ao atualizar perfil. Tente novamente.');
+      
+      // Rollback optimistic update on error
+      await refreshProfile();
     } finally {
       setIsSaving(false);
     }
