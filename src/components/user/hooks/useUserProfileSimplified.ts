@@ -42,11 +42,19 @@ export const useUserProfile = () => {
   
   // Phase 1: Force reactive update when profile changes
   useEffect(() => {
+    console.log('🔍 [USER PROFILE HOOK] Profile changed:', {
+      displayName: profile?.display_name,
+      emoji: profile?.preferences?.emoji,
+      updatedAt: profile?.updated_at,
+      _renderKey: profile?._renderKey
+    });
+    
     if (profile) {
       setNameInput(profile?.display_name || "Usuário Anônimo");
       setBioInput(profile?.bio || "");
+      console.log('✅ [USER PROFILE HOOK] Local states updated');
     }
-  }, [profile?.display_name, profile?.bio, profile?.updated_at]);
+  }, [profile?.display_name, profile?.bio, profile?.updated_at, profile?._renderKey]);
 
   const handleNameSubmit = async () => {
     if (!nameInput.trim() || !user?.id) return;

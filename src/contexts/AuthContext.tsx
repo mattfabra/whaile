@@ -27,6 +27,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [autoLoginAttempts, setAutoLoginAttempts] = useState(0);
   const [lastAutoLoginAttempt, setLastAutoLoginAttempt] = useState<number>(0);
+  const [hasExplicitlyLoggedOut, setHasExplicitlyLoggedOut] = useState(false);
   
   const MAX_AUTO_LOGIN_ATTEMPTS = 3;
   const AUTO_LOGIN_COOLDOWN = 5000; // 5 seconds
@@ -169,6 +170,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // Sign out
   const signOut = async () => {
     try {
+      setHasExplicitlyLoggedOut(true);
       await supabase.auth.signOut();
       setProfile(null);
       toast.success('Logout realizado com sucesso!');
@@ -200,8 +202,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         updatedAt: data.updated_at
       });
       
-      // Force state update with new object reference
-      setProfile({ ...data });
+      // Force state update with new object reference and render key
+      const profileWithRenderKey = {
+        ...data,
+        _renderKey: Date.now()
+      };
+      
+      setProfile(profileWithRenderKey);
     } catch (error) {
       console.error('❌ [AUTH] Error refreshing profile:', error);
     }
@@ -245,6 +252,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       account && 
       !user && 
       !isLoading &&
+      !hasExplicitlyLoggedOut &&
       autoLoginAttempts < MAX_AUTO_LOGIN_ATTEMPTS &&
       (now - lastAutoLoginAttempt) > AUTO_LOGIN_COOLDOWN;
 
@@ -256,13 +264,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } else if (autoLoginAttempts >= MAX_AUTO_LOGIN_ATTEMPTS) {
       console.warn('Maximum auto-login attempts reached. Please try manually.');
     }
-  }, [isConnected, account, user, isLoading, autoLoginAttempts, lastAutoLoginAttempt]);
+  }, [isConnected, account, user, isLoading, autoLoginAttempts, lastAutoLoginAttempt, hasExplicitlyLoggedOut]);
 
   // Reset auto-login counter when user logs out
   useEffect(() => {
     if (!user) {
       setAutoLoginAttempts(0);
       setLastAutoLoginAttempt(0);
+    }
+  }, [user]);
+
+  // Reset logout flag when user logs in
+  useEffect(() => {
+    if (user) {
+      setHasExplicitlyLoggedOut(false);
     }
   }, [user]);
 

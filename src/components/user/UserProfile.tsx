@@ -41,7 +41,7 @@ export const UserProfile: React.FC = () => {
   const navigate = useNavigate();
   
   // Phase 4: Force re-render when profile changes
-  const profileKey = profile?.updated_at || 'default';
+  const profileKey = `${profile?.updated_at}-${profile?._renderKey || 'default'}`;
   
   return (
     <Sheet key={profileKey}>
