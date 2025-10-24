@@ -8,6 +8,8 @@ import { LiquidityPool } from "@/types/contracts";
 import { dexService } from "@/services/contracts/dexService";
 import { formatCurrency } from "@/utils/cryptoFormatters";
 import { toast } from "sonner";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 
 interface RemoveLiquidityDialogProps {
   open: boolean;
@@ -24,8 +26,57 @@ export const RemoveLiquidityDialog: React.FC<RemoveLiquidityDialogProps> = ({
 }) => {
   const [percentage, setPercentage] = useState([25]);
   const [isLoading, setIsLoading] = useState(false);
+  const [realLPBalance, setRealLPBalance] = useState<string | null>(null);
+  const [loadingBalance, setLoadingBalance] = useState(false);
 
-  const userLPBalance = parseFloat(pool.myLiquidity || "0");
+  // Get wallet and network info
+  const { address: userAddress } = useUnifiedWallet();
+  const { currentNetwork } = useNetwork();
+
+  // Use real LP balance if available, otherwise fallback to Supabase
+  const userLPBalance = parseFloat(realLPBalance ?? pool.myLiquidity ?? "0");
+
+  // Fetch real LP balance
+  React.useEffect(() => {
+    const fetchLPBalance = async () => {
+      if (!userAddress || !pool || !currentNetwork) {
+        setRealLPBalance(null);
+        return;
+      }
+      
+      setLoadingBalance(true);
+      try {
+        const { tokenMappingService } = await import('@/services/dex/tokenMappingService');
+        const { whaileContractsService } = await import('@/services/contracts/whaileContracts');
+        
+        const token0Address = tokenMappingService.getTokenAddress(
+          pool.token0.symbol, 
+          currentNetwork.chainId
+        );
+        const token1Address = tokenMappingService.getTokenAddress(
+          pool.token1.symbol, 
+          currentNetwork.chainId
+        );
+        
+        const lpBalance = await whaileContractsService.getLPBalance(
+          token0Address,
+          token1Address,
+          userAddress
+        );
+        
+        setRealLPBalance(lpBalance);
+      } catch (error) {
+        console.error('Error fetching LP balance:', error);
+        setRealLPBalance(pool.myLiquidity || "0"); // Fallback to Supabase
+      } finally {
+        setLoadingBalance(false);
+      }
+    };
+    
+    if (open) {
+      fetchLPBalance();
+    }
+  }, [pool, userAddress, currentNetwork, open]);
   const lpToRemove = (userLPBalance * percentage[0]) / 100;
   
   // Calculate estimated token amounts to receive
@@ -43,11 +94,16 @@ export const RemoveLiquidityDialog: React.FC<RemoveLiquidityDialogProps> = ({
     try {
       const result = await dexService.removeLiquidity(
         pool.id,
-        lpToRemove.toString()
+        lpToRemove.toString(),
+        currentNetwork?.chainId
       );
 
       if (result.success) {
-        toast.success("Liquidity removed successfully!");
+        toast.success(
+          result.txHash 
+            ? `Liquidity removed! TX: ${result.txHash.slice(0, 10)}...` 
+            : "Liquidity removed successfully!"
+        );
         onSuccess();
       } else {
         toast.error(result.error || "Failed to remove liquidity");
@@ -116,7 +172,7 @@ export const RemoveLiquidityDialog: React.FC<RemoveLiquidityDialogProps> = ({
               className="bg-muted"
             />
             <p className="text-xs text-muted-foreground">
-              Available: {formatCurrency(userLPBalance, 6)} LP tokens
+              Available: {loadingBalance ? "Loading..." : `${formatCurrency(userLPBalance, 6)} LP tokens`}
             </p>
           </div>
 

@@ -111,7 +111,8 @@ class DEXService {
     token0: string,
     token1: string,
     amount0: string,
-    amount1: string
+    amount1: string,
+    chainId?: number
   ): Promise<{ success: boolean; txHash?: string; error?: string }> {
     // First find the pool
     const pool = await poolService.getPoolByTokens(token0, token1);
@@ -119,6 +120,34 @@ class DEXService {
       return { success: false, error: 'Pool not found for token pair' };
     }
 
+    // Use real DEX if enabled and signer is available
+    if (this.useRealDex && this.signer && chainId) {
+      try {
+        const result = await poolService.addLiquidityReal(
+          pool.id,
+          amount0,
+          amount1,
+          this.signer,
+          chainId
+        );
+        
+        if (result.success) {
+          window.dispatchEvent(new CustomEvent('liquidity-added', {
+            detail: { token0, token1, amount0, amount1, txHash: result.txHash }
+          }));
+        }
+        
+        return result;
+      } catch (error: any) {
+        console.error('Real DEX add liquidity failed:', error);
+        return {
+          success: false,
+          error: error.message || 'Real DEX add liquidity failed'
+        };
+      }
+    }
+
+    // Fallback to Supabase
     const result = await poolService.addLiquidity(pool.id, amount0, amount1);
     
     if (result.success) {
@@ -136,8 +165,36 @@ class DEXService {
 
   async removeLiquidity(
     poolId: string,
-    lpAmount: string
+    lpAmount: string,
+    chainId?: number
   ): Promise<{ success: boolean; txHash?: string; error?: string }> {
+    // Use real DEX if enabled and signer is available
+    if (this.useRealDex && this.signer && chainId) {
+      try {
+        const result = await poolService.removeLiquidityReal(
+          poolId,
+          lpAmount,
+          this.signer,
+          chainId
+        );
+        
+        if (result.success) {
+          window.dispatchEvent(new CustomEvent('liquidity-removed', {
+            detail: { poolId, lpAmount, txHash: result.txHash }
+          }));
+        }
+        
+        return result;
+      } catch (error: any) {
+        console.error('Real DEX remove liquidity failed:', error);
+        return {
+          success: false,
+          error: error.message || 'Real DEX remove liquidity failed'
+        };
+      }
+    }
+
+    // Fallback to Supabase
     const result = await poolService.removeLiquidity(poolId, lpAmount);
     
     if (result.success) {
