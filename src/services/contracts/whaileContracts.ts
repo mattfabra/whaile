@@ -255,6 +255,17 @@ export class WhaileContractsService {
     return pairAddress !== ethers.ZeroAddress;
   }
 
+  /**
+   * Create a new pair
+   */
+  async createPair(tokenA: string, tokenB: string): Promise<ethers.ContractTransactionResponse> {
+    if (!this.signer) throw new Error('Signer required');
+    this.ensureInitialized();
+    const addresses = this.getAddresses();
+    const factory = new ethers.Contract(addresses.WhaileFactory, WHAILE_FACTORY_ABI, this.signer);
+    return await factory.createPair(tokenA, tokenB);
+  }
+
   // ========== WhailePair Contract ==========
 
   /**

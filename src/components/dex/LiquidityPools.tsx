@@ -9,6 +9,7 @@ import { dexService } from "@/services/contracts/dexService";
 import { formatCurrency } from "@/utils/cryptoFormatters";
 import { AddLiquidityDialog } from "./dialogs/AddLiquidityDialog";
 import { RemoveLiquidityDialog } from "./dialogs/RemoveLiquidityDialog";
+import { CreatePoolDialog } from "./dialogs/CreatePoolDialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -18,6 +19,7 @@ export const LiquidityPools: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [addLiquidityOpen, setAddLiquidityOpen] = useState(false);
   const [removeLiquidityOpen, setRemoveLiquidityOpen] = useState(false);
+  const [createPoolOpen, setCreatePoolOpen] = useState(false);
   const [selectedPool, setSelectedPool] = useState<LiquidityPool | null>(null);
 
   useEffect(() => {
@@ -66,6 +68,12 @@ export const LiquidityPools: React.FC = () => {
     toast.success("Liquidity removed successfully!");
   };
 
+  const onPoolCreated = () => {
+    setCreatePoolOpen(false);
+    loadData();
+    toast.success("Pool created successfully!");
+  };
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -86,6 +94,20 @@ export const LiquidityPools: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Create Pool Button */}
+      <div className="flex justify-between items-center">
+        <div>
+          <h3 className="text-lg font-semibold">Liquidity Pools</h3>
+          <p className="text-sm text-muted-foreground">
+            Add liquidity to earn fees or create new pools
+          </p>
+        </div>
+        <Button onClick={() => setCreatePoolOpen(true)}>
+          <Plus className="h-4 w-4 mr-2" />
+          Create Pool
+        </Button>
+      </div>
+
       <Tabs defaultValue="all-pools" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="all-pools" className="text-xs md:text-sm">
@@ -261,6 +283,12 @@ export const LiquidityPools: React.FC = () => {
       </Tabs>
 
       {/* Dialogs */}
+      <CreatePoolDialog
+        open={createPoolOpen}
+        onClose={() => setCreatePoolOpen(false)}
+        onSuccess={onPoolCreated}
+      />
+
       {selectedPool && (
         <AddLiquidityDialog
           open={addLiquidityOpen}

@@ -1,5 +1,8 @@
 import { supabase } from '@/integrations/supabase/client';
 import { LiquidityPool } from '@/types/contracts';
+import { tokenMappingService } from './tokenMappingService';
+import { whaileContractsService } from '@/services/contracts/whaileContracts';
+import { ethers } from 'ethers';
 
 export class PoolService {
   async getAllPools(): Promise<LiquidityPool[]> {
@@ -318,6 +321,161 @@ export class PoolService {
   }
 
   // ========== REAL DEX INTEGRATION METHODS ==========
+
+  /**
+   * Create a new pool on-chain
+   */
+  async createPoolReal(
+    token0Symbol: string,
+    token1Symbol: string,
+    signer: any,
+    chainId: number
+  ): Promise<{ success: boolean; error?: string; poolAddress?: string; txHash?: string }> {
+    try {
+      console.log('🏗️ Creating pool on-chain:', token0Symbol, token1Symbol);
+
+      // Get token addresses
+      const token0Address = tokenMappingService.getTokenAddress(token0Symbol, chainId);
+      const token1Address = tokenMappingService.getTokenAddress(token1Symbol, chainId);
+
+      if (!token0Address || !token1Address) {
+        throw new Error('Token addresses not found');
+      }
+
+      // Initialize contracts service
+      const provider = signer.provider;
+      await whaileContractsService.initialize(provider, signer);
+
+      // Check if pool already exists
+      const existingPairAddress = await whaileContractsService.getPairAddress(
+        token0Address,
+        token1Address
+      );
+
+      if (existingPairAddress && existingPairAddress !== '0x0000000000000000000000000000000000000000') {
+        // Pool already exists, register it in Supabase
+        console.log('✅ Pool already exists on-chain:', existingPairAddress);
+
+        // Check if it's in our database
+        const { data: existingPool } = await supabase
+          .from('pools')
+          .select('*')
+          .eq('pool_address', existingPairAddress.toLowerCase())
+          .maybeSingle();
+
+        if (!existingPool) {
+          // Add to database
+          await supabase.from('pools').insert([{
+            pool_type: 'swap' as const,
+            token0_address: token0Address.toLowerCase(),
+            token1_address: token1Address.toLowerCase(),
+            token0_symbol: token0Symbol,
+            token1_symbol: token1Symbol,
+            pool_address: existingPairAddress.toLowerCase(),
+            reserve0: 0,
+            reserve1: 0,
+            total_value_locked: 0,
+            volume_24h: 0,
+            fees_24h: 0,
+            apy: 0,
+            fee_rate: 0.003,
+            is_active: true,
+            is_verified: true
+          }] as any);
+        }
+
+        return {
+          success: true,
+          poolAddress: existingPairAddress,
+          error: 'Pool already exists'
+        };
+      }
+
+      // Create new pair
+      console.log('🔨 Creating new pair on-chain...');
+      const tx = await whaileContractsService.createPair(token0Address, token1Address);
+      
+      console.log('⏳ Waiting for transaction confirmation...');
+      const receipt = await tx.wait();
+      console.log('✅ Pool created! Transaction:', receipt.hash);
+
+      // Get the new pair address
+      const pairAddress = await whaileContractsService.getPairAddress(
+        token0Address,
+        token1Address
+      );
+
+      // Add to Supabase
+      const { error: insertError } = await supabase.from('pools').insert([{
+        pool_type: 'swap' as const,
+        token0_address: token0Address.toLowerCase(),
+        token1_address: token1Address.toLowerCase(),
+        token0_symbol: token0Symbol,
+        token1_symbol: token1Symbol,
+        pool_address: pairAddress.toLowerCase(),
+        reserve0: 0,
+        reserve1: 0,
+        total_value_locked: 0,
+        volume_24h: 0,
+        fees_24h: 0,
+        apy: 0,
+        fee_rate: 0.003,
+        is_active: true,
+        is_verified: true
+      }] as any);
+
+      if (insertError) {
+        console.error('Error saving pool to database:', insertError);
+      }
+
+      return {
+        success: true,
+        poolAddress: pairAddress,
+        txHash: receipt.hash
+      };
+    } catch (error: any) {
+      console.error('Error creating pool on-chain:', error);
+      return {
+        success: false,
+        error: error.message || 'Failed to create pool'
+      };
+    }
+  }
+
+  /**
+   * Create a new pool (wrapper that detects real DEX mode)
+   */
+  async createPool(
+    token0Symbol: string,
+    token1Symbol: string,
+    signer?: any,
+    chainId?: number
+  ): Promise<{ success: boolean; error?: string; poolAddress?: string; txHash?: string }> {
+    // If signer and chainId provided, use real on-chain creation
+    if (signer && chainId) {
+      return await this.createPoolReal(token0Symbol, token1Symbol, signer, chainId);
+    }
+
+    // Fallback: just check if pool exists in Supabase (no creation)
+    const { data: existingPool } = await supabase
+      .from('pools')
+      .select('*')
+      .eq('token0_symbol', token0Symbol)
+      .eq('token1_symbol', token1Symbol)
+      .maybeSingle();
+
+    if (existingPool) {
+      return {
+        success: false,
+        error: 'Pool already exists'
+      };
+    }
+
+    return {
+      success: false,
+      error: 'Pool creation requires wallet connection'
+    };
+  }
 
   /**
    * Add liquidity using real smart contracts

@@ -59,6 +59,43 @@ class DEXService {
     return await swapService.getSwapQuote(tokenIn, tokenOut, amountIn);
   }
 
+  /**
+   * Create a new pool
+   */
+  async createPool(
+    token0: string,
+    token1: string,
+    chainId?: number
+  ): Promise<{ success: boolean; error?: string; poolAddress?: string; txHash?: string }> {
+    // If real DEX mode and signer available
+    if (this.useRealDex && this.signer) {
+      const result = await poolService.createPool(
+        token0,
+        token1,
+        this.signer,
+        chainId
+      );
+
+      if (result.success && result.txHash) {
+        window.dispatchEvent(
+          new CustomEvent('pool-created', {
+            detail: {
+              token0,
+              token1,
+              txHash: result.txHash,
+              poolAddress: result.poolAddress
+            }
+          })
+        );
+      }
+
+      return result;
+    }
+
+    // Fallback: Supabase only
+    return await poolService.createPool(token0, token1);
+  }
+
   async executeSwap(
     tokenIn: string,
     tokenOut: string,
