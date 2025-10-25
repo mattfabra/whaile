@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { SwapQuote } from '@/types/contracts';
+import { unifiedPriceOracle } from './unifiedPriceOracle';
 
 export class SwapService {
   async getSwapQuote(
@@ -40,6 +41,9 @@ export class SwapService {
       const slippage = 0.5; // 0.5% default slippage
       const minimumReceived = swapResult.amount_out * (1 - slippage / 100);
 
+      // Get price source info
+      const tokenInPrice = await unifiedPriceOracle.getTokenPrice(tokenIn, 1);
+
       return {
         amountIn,
         amountOut: swapResult.amount_out.toString(),
@@ -47,7 +51,9 @@ export class SwapService {
         slippage,
         fee: swapResult.fee.toString(),
         route: [tokenIn, tokenOut],
-        minimumReceived: minimumReceived.toString()
+        minimumReceived: minimumReceived.toString(),
+        priceSource: tokenInPrice.source,
+        priceConfidence: tokenInPrice.confidence
       };
     } catch (error) {
       console.error('Error getting swap quote:', error);

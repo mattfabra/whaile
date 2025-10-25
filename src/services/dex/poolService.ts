@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { LiquidityPool } from '@/types/contracts';
 import { tokenMappingService } from './tokenMappingService';
 import { whaileContractsService } from '@/services/contracts/whaileContracts';
+import { unifiedPriceOracle } from './unifiedPriceOracle';
 import { ethers } from 'ethers';
 
 export class PoolService {
@@ -16,30 +17,48 @@ export class PoolService {
 
       if (error) throw error;
 
-      const poolsWithUserData = await Promise.all((data || []).map(async (pool) => ({
-        id: pool.id,
-        token0: {
-          address: pool.token0_address,
-          symbol: pool.token0_symbol,
-          name: pool.token0_symbol,
-          decimals: 18
-        },
-        token1: {
-          address: pool.token1_address,
-          symbol: pool.token1_symbol,
-          name: pool.token1_symbol,
-          decimals: 18
-        },
-        reserve0: pool.reserve0?.toString() || '0',
-        reserve1: pool.reserve1?.toString() || '0',
-        totalSupply: (pool.reserve0 + pool.reserve1)?.toString() || '0',
-        fee: pool.fee_rate * 100, // Convert to percentage
-        apy: pool.apy || 0,
-        tvl: pool.total_value_locked || 0,
-        volume24h: pool.volume_24h || 0,
-        myLiquidity: await this.getUserLiquidityInPool(pool.id),
-        myShare: await this.getUserShareInPool(pool.id)
-      })));
+      const poolsWithUserData = await Promise.all((data || []).map(async (pool) => {
+        // Fetch real prices using unified oracle
+        const token0Price = await unifiedPriceOracle.getTokenPrice(pool.token0_symbol, 1);
+        const token1Price = await unifiedPriceOracle.getTokenPrice(pool.token1_symbol, 1);
+
+        // Calculate real TVL from reserves and prices
+        const reserve0 = parseFloat(String(pool.reserve0 || '0'));
+        const reserve1 = parseFloat(String(pool.reserve1 || '0'));
+        const realTVL = (reserve0 * token0Price.price) + (reserve1 * token1Price.price);
+
+        // Calculate real APY based on volume and fees
+        const volume24h = parseFloat(String(pool.volume_24h || '0'));
+        const feeRate = parseFloat(String(pool.fee_rate || '0.003'));
+        const dailyFees = volume24h * feeRate;
+        const yearlyFees = dailyFees * 365;
+        const realAPY = realTVL > 0 ? (yearlyFees / realTVL) * 100 : 0;
+
+        return {
+          id: pool.id,
+          token0: {
+            address: pool.token0_address,
+            symbol: pool.token0_symbol,
+            name: pool.token0_symbol,
+            decimals: 18
+          },
+          token1: {
+            address: pool.token1_address,
+            symbol: pool.token1_symbol,
+            name: pool.token1_symbol,
+            decimals: 18
+          },
+          reserve0: pool.reserve0?.toString() || '0',
+          reserve1: pool.reserve1?.toString() || '0',
+          totalSupply: (pool.reserve0 + pool.reserve1)?.toString() || '0',
+          fee: pool.fee_rate * 100,
+          apy: realAPY,
+          tvl: realTVL,
+          volume24h: volume24h,
+          myLiquidity: await this.getUserLiquidityInPool(pool.id),
+          myShare: await this.getUserShareInPool(pool.id)
+        };
+      }));
       
       return poolsWithUserData;
     } catch (error) {

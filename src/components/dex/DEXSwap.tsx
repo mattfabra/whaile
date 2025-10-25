@@ -287,6 +287,25 @@ export const DEXSwap: React.FC = () => {
               <span className="text-muted-foreground">Slippage Tolerance</span>
               <span>{slippage}%</span>
             </div>
+            {quote.priceSource && (
+              <div className="flex justify-between items-center text-xs pt-2 border-t border-border/50">
+                <span className="text-muted-foreground flex items-center gap-1">
+                  <Info className="h-3 w-3" />
+                  Price from
+                </span>
+                <span className="flex items-center gap-1">
+                  {quote.priceSource === 'chainlink' ? '🔗 Chainlink' : 
+                   quote.priceSource === 'pool' ? '💧 Pool Reserves' :
+                   quote.priceSource === 'coingecko' ? '🦎 CoinGecko' : 
+                   quote.priceSource === 'database' ? '💾 Database' : '⚠️ Fallback'}
+                  {quote.priceConfidence && (
+                    <span className="text-muted-foreground ml-1">
+                      ({(quote.priceConfidence * 100).toFixed(0)}%)
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
         )}
 

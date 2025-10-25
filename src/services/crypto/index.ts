@@ -49,3 +49,7 @@ export {
   loadStakingPositions
 } from './portfolioService';
 export * from './favoritesService';
+
+// Export DEX and price oracle services
+export { unifiedPriceOracle } from '../dex/unifiedPriceOracle';
+export { chainlinkPriceService } from '../web3/chainlinkPriceFeeds';
