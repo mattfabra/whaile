@@ -21,7 +21,7 @@ export type Database = {
           event_data: Json | null
           event_name: string
           id: string
-          ip_address: unknown | null
+          ip_address: unknown
           session_id: string | null
           user_agent: string | null
           user_id: string | null
@@ -33,7 +33,7 @@ export type Database = {
           event_data?: Json | null
           event_name: string
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           session_id?: string | null
           user_agent?: string | null
           user_id?: string | null
@@ -45,7 +45,7 @@ export type Database = {
           event_data?: Json | null
           event_name?: string
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           session_id?: string | null
           user_agent?: string | null
           user_id?: string | null
@@ -199,13 +199,79 @@ export type Database = {
           },
         ]
       }
+      liquidity_mining_rewards: {
+        Row: {
+          apy: number | null
+          boost_multiplier: number | null
+          claimed: boolean
+          claimed_at: string | null
+          created_at: string | null
+          id: string
+          period_end: string
+          period_start: string
+          pool_id: string | null
+          position_id: string | null
+          reward_amount: number
+          reward_token: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          apy?: number | null
+          boost_multiplier?: number | null
+          claimed?: boolean
+          claimed_at?: string | null
+          created_at?: string | null
+          id?: string
+          period_end: string
+          period_start: string
+          pool_id?: string | null
+          position_id?: string | null
+          reward_amount?: number
+          reward_token?: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          apy?: number | null
+          boost_multiplier?: number | null
+          claimed?: boolean
+          claimed_at?: string | null
+          created_at?: string | null
+          id?: string
+          period_end?: string
+          period_start?: string
+          pool_id?: string | null
+          position_id?: string | null
+          reward_amount?: number
+          reward_token?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "liquidity_mining_rewards_pool_id_fkey"
+            columns: ["pool_id"]
+            isOneToOne: false
+            referencedRelation: "pools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "liquidity_mining_rewards_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       login_attempts: {
         Row: {
           created_at: string | null
           email: string | null
           failure_reason: string | null
           id: string
-          ip_address: unknown | null
+          ip_address: unknown
           success: boolean | null
         }
         Insert: {
@@ -213,7 +279,7 @@ export type Database = {
           email?: string | null
           failure_reason?: string | null
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           success?: boolean | null
         }
         Update: {
@@ -221,8 +287,44 @@ export type Database = {
           email?: string | null
           failure_reason?: string | null
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           success?: boolean | null
+        }
+        Relationships: []
+      }
+      mining_boosts: {
+        Row: {
+          boost_type: string
+          created_at: string | null
+          end_date: string | null
+          id: string
+          is_active: boolean | null
+          metadata: Json | null
+          multiplier: number
+          start_date: string
+          user_id: string
+        }
+        Insert: {
+          boost_type: string
+          created_at?: string | null
+          end_date?: string | null
+          id?: string
+          is_active?: boolean | null
+          metadata?: Json | null
+          multiplier?: number
+          start_date?: string
+          user_id: string
+        }
+        Update: {
+          boost_type?: string
+          created_at?: string | null
+          end_date?: string | null
+          id?: string
+          is_active?: boolean | null
+          metadata?: Json | null
+          multiplier?: number
+          start_date?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -274,7 +376,7 @@ export type Database = {
           changed_by: string | null
           created_at: string
           id: string
-          ip_address: unknown | null
+          ip_address: unknown
           new_values: Json | null
           old_values: Json | null
           pool_id: string | null
@@ -285,7 +387,7 @@ export type Database = {
           changed_by?: string | null
           created_at?: string
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           new_values?: Json | null
           old_values?: Json | null
           pool_id?: string | null
@@ -296,7 +398,7 @@ export type Database = {
           changed_by?: string | null
           created_at?: string
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           new_values?: Json | null
           old_values?: Json | null
           pool_id?: string | null
@@ -572,13 +674,54 @@ export type Database = {
         }
         Relationships: []
       }
+      reward_distribution_history: {
+        Row: {
+          distribution_timestamp: string
+          id: string
+          metadata: Json | null
+          period_end: string
+          period_start: string
+          pool_id: string | null
+          total_recipients: number
+          total_rewards_distributed: number
+        }
+        Insert: {
+          distribution_timestamp?: string
+          id?: string
+          metadata?: Json | null
+          period_end: string
+          period_start: string
+          pool_id?: string | null
+          total_recipients: number
+          total_rewards_distributed: number
+        }
+        Update: {
+          distribution_timestamp?: string
+          id?: string
+          metadata?: Json | null
+          period_end?: string
+          period_start?: string
+          pool_id?: string | null
+          total_recipients?: number
+          total_rewards_distributed?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reward_distribution_history_pool_id_fkey"
+            columns: ["pool_id"]
+            isOneToOne: false
+            referencedRelation: "pools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       security_sessions: {
         Row: {
           created_at: string | null
           device_info: Json | null
           expires_at: string | null
           id: string
-          ip_address: unknown | null
+          ip_address: unknown
           is_trusted: boolean | null
           last_activity: string | null
           user_agent: string | null
@@ -589,7 +732,7 @@ export type Database = {
           device_info?: Json | null
           expires_at?: string | null
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           is_trusted?: boolean | null
           last_activity?: string | null
           user_agent?: string | null
@@ -600,7 +743,7 @@ export type Database = {
           device_info?: Json | null
           expires_at?: string | null
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           is_trusted?: boolean | null
           last_activity?: string | null
           user_agent?: string | null
@@ -614,7 +757,7 @@ export type Database = {
           created_at: string | null
           details: Json | null
           id: string
-          ip_address: unknown | null
+          ip_address: unknown
           resolved: boolean | null
           resolved_at: string | null
           severity: string | null
@@ -625,7 +768,7 @@ export type Database = {
           created_at?: string | null
           details?: Json | null
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           resolved?: boolean | null
           resolved_at?: string | null
           severity?: string | null
@@ -636,7 +779,7 @@ export type Database = {
           created_at?: string | null
           details?: Json | null
           id?: string
-          ip_address?: unknown | null
+          ip_address?: unknown
           resolved?: boolean | null
           resolved_at?: string | null
           severity?: string | null
@@ -724,6 +867,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      apply_time_lock_boost: {
+        Args: { p_lock_days: number; p_user_id: string }
+        Returns: number
+      }
+      calculate_mining_rewards: {
+        Args: {
+          p_duration_days: number
+          p_position_id: string
+          p_user_id: string
+        }
+        Returns: number
+      }
       calculate_swap_output: {
         Args: { p_amount_in: number; p_pool_id: string; p_token_in: string }
         Returns: {
@@ -736,26 +891,14 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: number
       }
-      cleanup_old_login_attempts: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      consume_auth_nonce: {
-        Args: { p_nonce: string }
-        Returns: boolean
-      }
+      cleanup_old_login_attempts: { Args: never; Returns: undefined }
+      consume_auth_nonce: { Args: { p_nonce: string }; Returns: boolean }
       execute_governance_proposal: {
         Args: { p_proposal_id: string }
         Returns: boolean
       }
-      generate_auth_nonce: {
-        Args: { p_user_id?: string }
-        Returns: string
-      }
-      get_current_user_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
+      generate_auth_nonce: { Args: { p_user_id?: string }; Returns: string }
+      get_current_user_id: { Args: never; Returns: string }
       get_pool_by_tokens: {
         Args: { p_token0: string; p_token1: string }
         Returns: {
@@ -805,14 +948,8 @@ export type Database = {
           transaction_type: Database["public"]["Enums"]["transaction_type"]
         }[]
       }
-      get_user_voting_power: {
-        Args: { p_user_id: string }
-        Returns: number
-      }
-      is_email_verified: {
-        Args: { p_user_id: string }
-        Returns: boolean
-      }
+      get_user_voting_power: { Args: { p_user_id: string }; Returns: number }
+      is_email_verified: { Args: { p_user_id: string }; Returns: boolean }
       verify_wallet_ownership: {
         Args: {
           p_message: string

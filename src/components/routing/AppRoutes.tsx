@@ -11,6 +11,7 @@ import LendingPage from "../../pages/LendingPage";
 import DeFiInsurance from "../../pages/DeFiInsurance";
 import DEX from "../../pages/DEX";
 import Analytics from "../../pages/Analytics";
+import LiquidityMining from "../../pages/LiquidityMining";
 import ProDashboard from "../../pages/ProDashboard";
 import MobileDashboard from "../../pages/MobileDashboard";
 import Web3Dashboard from "../../pages/Web3Dashboard";
@@ -42,6 +43,7 @@ export const AppRoutes = () => {
         </ProtectedRoute>
       } />
       <Route path="/analytics" element={<Analytics />} />
+      <Route path="/liquidity-mining" element={<LiquidityMining />} />
       <Route path="/pro" element={<ProDashboard />} />
       <Route path="/mobile" element={<MobileDashboard />} />
       <Route path="/wallet" element={<Wallet />} />
