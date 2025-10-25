@@ -31,6 +31,19 @@ export interface SwapQuote {
   minimumReceived: string;
   priceSource?: 'chainlink' | 'pool' | 'coingecko' | 'database' | 'fallback';
   priceConfidence?: number;
+  routeSteps?: RouteStep[];
+  routeConfidence?: number;
+}
+
+export interface RouteStep {
+  poolId: string;
+  tokenIn: string;
+  tokenOut: string;
+  amountIn: string;
+  amountOut: string;
+  priceImpact: number;
+  fee: string;
+  poolAddress?: string;
 }
 
 export interface LiquidityPosition {

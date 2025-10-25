@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowUpDown, Settings, Info } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ArrowUpDown, Settings, Info, ChevronDown } from "lucide-react";
 import { dexService } from "@/services/contracts/dexService";
 import { SwapQuote, TokenInfo } from "@/types/contracts";
 import { toast } from "sonner";
@@ -15,6 +16,7 @@ import { useNetwork } from "@/contexts/NetworkContext";
 import { useRealDex } from "@/hooks/useRealDex";
 import { securityService } from "@/services/dex/securityService";
 import { priceService } from "@/services/dex/priceService";
+import { RouteVisualization } from "./RouteVisualization";
 
 export const DEXSwap: React.FC = () => {
   const { user } = useAuth();
@@ -29,6 +31,7 @@ export const DEXSwap: React.FC = () => {
   const [quote, setQuote] = useState<SwapQuote | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [slippage, setSlippage] = useState<number>(0.5);
+  const [showRouteDetails, setShowRouteDetails] = useState(false);
 
   // Enable real DEX when wallet is connected
   useEffect(() => {
@@ -307,6 +310,29 @@ export const DEXSwap: React.FC = () => {
               </div>
             )}
           </div>
+        )}
+
+        {/* Route Visualization (for multi-hop) */}
+        {quote && quote.routeSteps && quote.routeSteps.length > 0 && (
+          <Collapsible open={showRouteDetails} onOpenChange={setShowRouteDetails}>
+            <CollapsibleTrigger asChild>
+              <Button 
+                variant="ghost" 
+                className="w-full flex items-center justify-between text-sm"
+              >
+                <span>
+                  {quote.routeSteps.length > 1 ? 'Multi-Hop Route' : 'Swap Route'} ({quote.route.length} tokens)
+                </span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${showRouteDetails ? 'rotate-180' : ''}`} />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <RouteVisualization 
+                steps={quote.routeSteps} 
+                confidence={quote.routeConfidence}
+              />
+            </CollapsibleContent>
+          </Collapsible>
         )}
 
         {/* DEX Status */}

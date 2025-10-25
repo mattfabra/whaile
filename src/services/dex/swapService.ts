@@ -1,59 +1,55 @@
 import { supabase } from '@/integrations/supabase/client';
 import { SwapQuote } from '@/types/contracts';
 import { unifiedPriceOracle } from './unifiedPriceOracle';
+import { routingService, Route } from './routingService';
 
 export class SwapService {
   async getSwapQuote(
     tokenIn: string,
     tokenOut: string,
-    amountIn: string
+    amountIn: string,
+    enableMultiHop: boolean = true
   ): Promise<SwapQuote | null> {
     try {
-      // Find pool for token pair
-      const { data: pools, error: poolError } = await supabase
-        .rpc('get_pool_by_tokens', { 
-          p_token0: tokenIn, 
-          p_token1: tokenOut 
-        });
+      console.log(`💱 [SwapService] Getting quote: ${tokenIn} → ${tokenOut}`);
 
-      if (poolError || !pools || pools.length === 0) {
-        console.error('No pool found for token pair');
-        return null;
+      let bestRoute: Route | null = null;
+
+      // Try direct route first (faster)
+      const directRoute = await routingService.findDirectRoute(tokenIn, tokenOut, amountIn);
+      
+      if (directRoute) {
+        console.log(`✅ [SwapService] Direct route found`);
+        bestRoute = directRoute;
+      } else if (enableMultiHop) {
+        // Try multi-hop routing
+        console.log(`🔍 [SwapService] No direct route, trying multi-hop...`);
+        bestRoute = await routingService.findBestRoute(tokenIn, tokenOut, amountIn);
       }
 
-      const pool = pools[0];
-
-      // Calculate swap output
-      const { data: swapData, error: swapError } = await supabase
-        .rpc('calculate_swap_output', {
-          p_pool_id: pool.id,
-          p_amount_in: parseFloat(amountIn),
-          p_token_in: tokenIn
-        });
-
-      if (swapError || !swapData || swapData.length === 0) {
-        console.error('Failed to calculate swap output');
+      if (!bestRoute) {
+        console.log('⚠️ [SwapService] No route found');
         return null;
       }
-
-      const swapResult = swapData[0];
 
       const slippage = 0.5; // 0.5% default slippage
-      const minimumReceived = swapResult.amount_out * (1 - slippage / 100);
+      const minimumReceived = parseFloat(bestRoute.totalAmountOut) * (1 - slippage / 100);
 
       // Get price source info
       const tokenInPrice = await unifiedPriceOracle.getTokenPrice(tokenIn, 1);
 
       return {
         amountIn,
-        amountOut: swapResult.amount_out.toString(),
-        priceImpact: swapResult.price_impact,
+        amountOut: bestRoute.totalAmountOut,
+        priceImpact: bestRoute.totalPriceImpact,
         slippage,
-        fee: swapResult.fee.toString(),
-        route: [tokenIn, tokenOut],
+        fee: bestRoute.totalFees,
+        route: bestRoute.path,
         minimumReceived: minimumReceived.toString(),
         priceSource: tokenInPrice.source,
-        priceConfidence: tokenInPrice.confidence
+        priceConfidence: tokenInPrice.confidence,
+        routeSteps: bestRoute.steps,
+        routeConfidence: bestRoute.confidence
       };
     } catch (error) {
       console.error('Error getting swap quote:', error);
