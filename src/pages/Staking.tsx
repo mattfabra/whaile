@@ -1,115 +1,245 @@
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Wallet } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
-import { StakingCard } from "@/components/staking/StakingCard";
-import { TestnetConfig } from "@/components/staking/TestnetConfig";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
-import { useWallet } from "@/contexts/WalletContext";
+import { useOnchainStaking } from "@/hooks/useOnchainStaking";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useNetwork } from "@/contexts/NetworkContext";
+import { LockPeriodSelector } from "@/components/staking/LockPeriodSelector";
+import { StakingPositionCard } from "@/components/staking/StakingPositionCard";
+import { useToast } from "@/hooks/use-toast";
 
 const Staking = () => {
   const navigate = useNavigate();
-  const [showTestnetConfig, setShowTestnetConfig] = useState(false);
-  const { isLocked, hasWallet } = useLocalWallet();
-  const isConnected = !isLocked && hasWallet;
-  const { assets } = useWallet();
+  const { toast } = useToast();
+  const { signer, address, isConnected } = useUnifiedWallet();
+  const { currentNetwork, provider } = useNetwork();
+  const chainId = currentNetwork.chainId;
 
-  // Filter staking-compatible assets
-  const stakingAssets = assets.filter(asset => 
-    ["BTC", "ETH", "USDT", "SOL", "ADA", "AVAX", "DOT", "MATIC"].includes(asset.symbol.toUpperCase())
-  );
+  const {
+    positions,
+    totalStaked,
+    isLoading,
+    isInitialized,
+    lockPeriods,
+    stake,
+    unstake,
+    claimRewards,
+    emergencyWithdraw,
+    estimateRewards
+  } = useOnchainStaking(provider, signer, address, chainId);
 
-  const handleBack = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    const urlParams = new URLSearchParams(window.location.search);
-    const fromSource = urlParams.get('from');
-    
-    if (fromSource === 'cryptomarket') {
-      navigate('/?openCryptoMarket=true');
+  const [selectedLockPeriod, setSelectedLockPeriod] = useState(2); // 180 dias default
+  const [stakeAmount, setStakeAmount] = useState('');
+  const [estimatedReward, setEstimatedReward] = useState('0');
+
+  const handleBack = () => {
+    navigate(-1);
+  };
+
+  const handleAmountChange = async (value: string) => {
+    setStakeAmount(value);
+    if (value && parseFloat(value) > 0) {
+      const estimate = await estimateRewards(value, selectedLockPeriod, lockPeriods[selectedLockPeriod].days);
+      setEstimatedReward(estimate);
     } else {
-      navigate(-1);
+      setEstimatedReward('0');
     }
   };
 
+  const handleStake = async () => {
+    if (!stakeAmount || parseFloat(stakeAmount) <= 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Valor inválido',
+        description: 'Digite um valor válido para fazer staking.'
+      });
+      return;
+    }
+
+    try {
+      await stake(stakeAmount, selectedLockPeriod);
+      setStakeAmount('');
+      setEstimatedReward('0');
+    } catch (error) {
+      // Error already handled in hook
+    }
+  };
+
+  if (!isConnected) {
+    return (
+      <div className="container mx-auto p-4 pb-20">
+        <Button variant="ghost" onClick={handleBack} className="mb-6" size="sm">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Voltar
+        </Button>
+
+        <Card className="p-8 text-center">
+          <h2 className="text-2xl font-bold mb-4">Conecte sua Carteira</h2>
+          <p className="text-muted-foreground mb-6">
+            Você precisa conectar uma carteira para usar o sistema de staking on-chain.
+          </p>
+          <Button onClick={() => navigate('/wallet')}>
+            Conectar Carteira
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!isInitialized) {
+    return (
+      <div className="container mx-auto p-4 pb-20">
+        <Button variant="ghost" onClick={handleBack} className="mb-6" size="sm">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Voltar
+        </Button>
+
+        <Card className="p-8 text-center">
+          <h2 className="text-2xl font-bold mb-4">Network não suportada</h2>
+          <p className="text-muted-foreground">
+            O contrato de staking não está disponível nesta network. 
+            Por favor, mude para Sepolia Testnet ou Ethereum Mainnet.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
+  const selectedPeriod = lockPeriods[selectedLockPeriod];
+
   return (
     <div className="container mx-auto p-4 pb-20">
-      <Button
-        variant="ghost"
-        onClick={handleBack}
-        className="mb-6"
-        size="sm"
-      >
+      <Button variant="ghost" onClick={handleBack} className="mb-6" size="sm">
         <ArrowLeft className="mr-2 h-4 w-4" />
         Voltar
       </Button>
 
-      <main className="grid gap-6">
-        <div className="grid gap-6 md:grid-cols-12">
-          <div className="md:col-span-9 space-y-6">
-            <StakingCard showAlert={true} />
-          </div>
+      <div className="space-y-8">
+        {/* Header Stats */}
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card className="p-6">
+            <div className="text-sm text-muted-foreground mb-2">Total em Staking</div>
+            <div className="text-3xl font-bold text-foreground">
+              {parseFloat(totalStaked).toFixed(4)} WHAI
+            </div>
+          </Card>
           
-          <div className="md:col-span-3">
-            <div className="space-y-4">
-              <div className="bg-muted rounded-lg p-4">
-                <h3 className="font-medium mb-2">Wallet Connection</h3>
-                {isConnected ? (
-                  <div className="text-sm text-muted-foreground mb-3">
-                    Your wallet is connected. You can stake your tokens directly from your wallet balance.
-                  </div>
-                ) : (
-                  <div className="text-sm text-muted-foreground mb-3">
-                    Connect your wallet to stake tokens from your external wallet.
-                  </div>
-                )}
+          <Card className="p-6">
+            <div className="text-sm text-muted-foreground mb-2">Posições Ativas</div>
+            <div className="text-3xl font-bold text-primary">
+              {positions.length}
+            </div>
+          </Card>
+
+          <Card className="p-6">
+            <div className="text-sm text-muted-foreground mb-2">Rewards Totais</div>
+            <div className="text-3xl font-bold text-accent">
+              {positions.reduce((sum, p) => sum + parseFloat(p.pendingRewards), 0).toFixed(6)} WHAI
+            </div>
+          </Card>
+        </div>
+
+        {/* Stake Form */}
+        <Card className="p-6 space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold mb-2">Fazer Staking</h2>
+            <p className="text-muted-foreground">
+              Escolha o período de lock e a quantidade de tokens WHAI para fazer staking
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Período de Lock</label>
+              <LockPeriodSelector
+                periods={lockPeriods}
+                selected={selectedLockPeriod}
+                onSelect={setSelectedLockPeriod}
+              />
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium mb-2 block">Quantidade (WHAI)</label>
+                <Input
+                  type="number"
+                  placeholder="0.00"
+                  value={stakeAmount}
+                  onChange={(e) => handleAmountChange(e.target.value)}
+                  disabled={isLoading}
+                />
               </div>
-              
-              {stakingAssets.length > 0 && (
-                <div className="bg-muted rounded-lg p-4">
-                  <h3 className="font-medium mb-2">Your Staking Assets</h3>
-                  <div className="space-y-2">
-                    {stakingAssets.map((asset, index) => (
-                      <div key={index} className="flex justify-between items-center text-sm">
-                        <span>{asset.symbol}</span>
-                        <span>{asset.amount.toFixed(4)}</span>
-                      </div>
-                    ))}
-                  </div>
+
+              <div>
+                <label className="text-sm font-medium mb-2 block">Rewards Estimados ({selectedPeriod.days} dias)</label>
+                <div className="h-10 flex items-center px-3 bg-muted rounded-md text-accent font-semibold">
+                  {parseFloat(estimatedReward).toFixed(6)} WHAI
                 </div>
-              )}
-              
-              <div className="bg-muted rounded-lg p-4">
-                <h3 className="font-medium mb-2">Testing Mode</h3>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Configure testnet to test staking without using real tokens
-                </p>
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setShowTestnetConfig(true);
-                  }}
-                  className="w-full"
-                >
-                  Configurar Testnet
-                </Button>
               </div>
             </div>
-          </div>
-        </div>
-      </main>
 
-      {showTestnetConfig && (
-        <TestnetConfig 
-          onOpenChange={setShowTestnetConfig} 
-        />
-      )}
+            <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">APY</span>
+                <span className="font-semibold text-primary">{selectedPeriod.apy}%</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Multiplicador de Rewards</span>
+                <span className="font-semibold text-foreground">{selectedPeriod.multiplier}x</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Período de Lock</span>
+                <span className="font-semibold text-foreground">{selectedPeriod.label}</span>
+              </div>
+            </div>
+
+            <Button
+              onClick={handleStake}
+              disabled={isLoading || !stakeAmount || parseFloat(stakeAmount) <= 0}
+              className="w-full"
+              size="lg"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Processando...
+                </>
+              ) : (
+                'Fazer Staking'
+              )}
+            </Button>
+          </div>
+        </Card>
+
+        {/* Positions */}
+        <div>
+          <h2 className="text-2xl font-bold mb-4">Suas Posições</h2>
+          
+          {positions.length === 0 ? (
+            <Card className="p-8 text-center">
+              <p className="text-muted-foreground">
+                Você ainda não tem posições de staking. Faça seu primeiro stake acima!
+              </p>
+            </Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {positions.map((position) => (
+                <StakingPositionCard
+                  key={position.id}
+                  position={position}
+                  onUnstake={unstake}
+                  onClaim={claimRewards}
+                  onEmergencyWithdraw={emergencyWithdraw}
+                  isLoading={isLoading}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };
