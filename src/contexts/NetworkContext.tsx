@@ -6,6 +6,7 @@ interface NetworkContextType {
   currentNetwork: NetworkConfig;
   currentNetworkKey: string;
   provider: ethers.JsonRpcProvider;
+  chainId: number;
   switchNetwork: (networkKey: string) => Promise<boolean>;
   allNetworks: NetworkConfig[];
   mainnets: NetworkConfig[];
@@ -59,6 +60,7 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
     currentNetwork,
     currentNetworkKey,
     provider,
+    chainId: currentNetwork.chainId,
     switchNetwork,
     allNetworks: networkService.getAllNetworks(),
     mainnets: networkService.getMainnets(),
