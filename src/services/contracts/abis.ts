@@ -98,3 +98,47 @@ export const LIQUIDITY_MINING_ABI = [
   "event EmergencyWithdraw(address indexed user, uint256 indexed pid, uint256 amount)",
   "event RewardClaimed(address indexed user, uint256 indexed pid, uint256 amount)"
 ];
+
+export const WHAILE_STAKING_ABI = [
+  "function whaileToken() view returns (address)",
+  "function totalStaked() view returns (uint256)",
+  "function rewardPerSecond() view returns (uint256)",
+  "function accRewardPerShare() view returns (uint256)",
+  "function lastRewardTime() view returns (uint256)",
+  "function totalRewardsDistributed() view returns (uint256)",
+  "function getUserStakeCount(address user) view returns (uint256)",
+  "function getUserStake(address user, uint256 positionId) view returns (uint256 amount, uint256 stakedAt, uint256 unlockAt, uint256 pendingRewards, uint256 multiplier)",
+  "function getPendingRewards(address user, uint256 positionId) view returns (uint256)",
+  "function lockPeriods(uint256 periodId) view returns (uint256 duration, uint256 multiplier, uint256 baseAPY)",
+  "function stake(uint256 amount, uint256 lockPeriodId)",
+  "function unstake(uint256 positionId)",
+  "function claimRewards(uint256 positionId)",
+  "function emergencyWithdraw(uint256 positionId)",
+  "function updatePool()",
+  "event Staked(address indexed user, uint256 positionId, uint256 amount, uint256 lockPeriod, uint256 multiplier)",
+  "event Unstaked(address indexed user, uint256 positionId, uint256 amount, uint256 rewards)",
+  "event RewardsClaimed(address indexed user, uint256 positionId, uint256 amount)",
+  "event EmergencyWithdraw(address indexed user, uint256 positionId, uint256 amount)"
+];
+
+export const WHAILE_GOVERNOR_ABI = [
+  "function propose(address[] targets, uint256[] values, bytes[] calldatas, string description) returns (uint256)",
+  "function castVote(uint256 proposalId, uint8 support) returns (uint256)",
+  "function castVoteWithReason(uint256 proposalId, uint8 support, string reason) returns (uint256)",
+  "function execute(address[] targets, uint256[] values, bytes[] calldatas, bytes32 descriptionHash) payable returns (uint256)",
+  "function queue(address[] targets, uint256[] values, bytes[] calldatas, bytes32 descriptionHash) returns (uint256)",
+  "function state(uint256 proposalId) view returns (uint8)",
+  "function proposalSnapshot(uint256 proposalId) view returns (uint256)",
+  "function proposalDeadline(uint256 proposalId) view returns (uint256)",
+  "function proposalVotes(uint256 proposalId) view returns (uint256 againstVotes, uint256 forVotes, uint256 abstainVotes)",
+  "function getVotes(address account, uint256 blockNumber) view returns (uint256)",
+  "function votingDelay() view returns (uint256)",
+  "function votingPeriod() view returns (uint256)",
+  "function proposalThreshold() view returns (uint256)",
+  "function quorum(uint256 blockNumber) view returns (uint256)",
+  "function quorumNumerator() view returns (uint256)",
+  "event ProposalCreated(uint256 proposalId, address proposer, address[] targets, uint256[] values, string[] signatures, bytes[] calldatas, uint256 startBlock, uint256 endBlock, string description)",
+  "event VoteCast(address indexed voter, uint256 proposalId, uint8 support, uint256 weight, string reason)",
+  "event ProposalQueued(uint256 proposalId, uint256 eta)",
+  "event ProposalExecuted(uint256 proposalId)"
+];
