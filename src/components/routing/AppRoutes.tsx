@@ -23,6 +23,7 @@ import Auth from "../../pages/Auth";
 import CryptoDetails from "../../pages/CryptoDetails";
 import Farming from "../../pages/Farming";
 import PortfolioAnalytics from "../../pages/PortfolioAnalytics";
+import Governance from "../../pages/Governance";
 import { ProtectedRoute } from "../auth/ProtectedRoute";
 
 export const AppRoutes = () => {
@@ -46,6 +47,7 @@ export const AppRoutes = () => {
       } />
       <Route path="/analytics" element={<Analytics />} />
       <Route path="/portfolio-analytics" element={<PortfolioAnalytics />} />
+      <Route path="/governance" element={<Governance />} />
       <Route path="/liquidity-mining" element={<LiquidityMining />} />
       <Route path="/farming" element={<Farming />} />
       <Route path="/pro" element={<ProDashboard />} />
