@@ -77,6 +77,14 @@ serve(async (req) => {
       // Update pool reserves
       const newReserve0 = parseFloat(pool.reserve0.toString()) + parseFloat(token0Amount)
       const newReserve1 = parseFloat(pool.reserve1.toString()) + parseFloat(token1Amount)
+      
+      // Validate amounts are positive
+      if (newReserve0 <= 0 || newReserve1 <= 0) {
+        return new Response(
+          JSON.stringify({ error: 'Invalid liquidity amounts' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
 
       const { error: updateError } = await supabase
         .from('pools')
@@ -94,17 +102,25 @@ serve(async (req) => {
       }
 
       // Record transaction
-      await supabase
+      const { error: txError } = await supabase
         .from('transactions')
         .insert({
           user_id: user.id,
-          transaction_type: 'swap',
+          transaction_type: 'add_liquidity',
           from_asset: pool.token0_symbol,
           to_asset: pool.token1_symbol,
           from_amount: parseFloat(token0Amount),
           to_amount: parseFloat(token1Amount),
-          status: 'confirmed'
+          status: 'confirmed',
+          metadata: {
+            pool_id: poolId,
+            lp_tokens: lpTokensCalculated
+          }
         })
+
+      if (txError) {
+        console.error('Transaction record error:', txError)
+      }
 
       console.log('Liquidity added successfully')
 
@@ -117,13 +133,32 @@ serve(async (req) => {
       )
 
     } else if (operation === 'remove') {
-      // Remove liquidity
+      // Calculate amounts
       const lpTokensFloat = parseFloat(lpTokens)
       const totalSupply = parseFloat(pool.reserve0.toString()) + parseFloat(pool.reserve1.toString())
+      
+      if (totalSupply <= 0 || lpTokensFloat <= 0) {
+        return new Response(
+          JSON.stringify({ error: 'Invalid liquidity parameters' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+      
       const share = lpTokensFloat / totalSupply
       
       const token0AmountCalculated = parseFloat(pool.reserve0.toString()) * share
       const token1AmountCalculated = parseFloat(pool.reserve1.toString()) * share
+      
+      const newReserve0 = parseFloat(pool.reserve0.toString()) - token0AmountCalculated
+      const newReserve1 = parseFloat(pool.reserve1.toString()) - token1AmountCalculated
+      
+      // Validate reserves won't go negative
+      if (newReserve0 < 0 || newReserve1 < 0) {
+        return new Response(
+          JSON.stringify({ error: 'Insufficient liquidity to remove' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
 
       // Update position
       const { error: positionError } = await supabase
@@ -145,9 +180,9 @@ serve(async (req) => {
       const { error: updateError } = await supabase
         .from('pools')
         .update({
-          reserve0: parseFloat(pool.reserve0.toString()) - token0AmountCalculated,
-          reserve1: parseFloat(pool.reserve1.toString()) - token1AmountCalculated,
-          total_value_locked: (parseFloat(pool.reserve0.toString()) - token0AmountCalculated) + (parseFloat(pool.reserve1.toString()) - token1AmountCalculated),
+          reserve0: newReserve0,
+          reserve1: newReserve1,
+          total_value_locked: newReserve0 + newReserve1,
           updated_at: new Date().toISOString()
         })
         .eq('id', poolId)
@@ -158,15 +193,26 @@ serve(async (req) => {
       }
 
       // Record transaction
-      await supabase
+      const { error: txError } = await supabase
         .from('transactions')
         .insert({
           user_id: user.id,
-          transaction_type: 'swap',
+          transaction_type: 'remove_liquidity',
           from_asset: `${pool.token0_symbol}/${pool.token1_symbol}`,
+          to_asset: pool.token0_symbol,
           from_amount: lpTokensFloat,
-          status: 'confirmed'
+          to_amount: token0AmountCalculated,
+          status: 'confirmed',
+          metadata: {
+            pool_id: poolId,
+            token0_received: token0AmountCalculated,
+            token1_received: token1AmountCalculated
+          }
         })
+
+      if (txError) {
+        console.error('Transaction record error:', txError)
+      }
 
       console.log('Liquidity removed successfully')
 

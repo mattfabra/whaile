@@ -5,10 +5,14 @@ import { DEXSwap } from "@/components/dex/DEXSwap";
 import { LiquidityPools } from "@/components/dex/LiquidityPools";
 import { GovernancePanel } from "@/components/dex/GovernancePanel";
 import { DEXAnalytics } from "@/components/dex/DEXAnalytics";
+import { TransactionHistory } from "@/components/dex/TransactionHistory";
 import { TrendingUp, Droplets, Vote, BarChart3 } from "lucide-react";
+import { useDEXStats } from "@/hooks/useDEXStats";
+import { formatCurrency } from "@/utils/cryptoFormatters";
 
 export default function DEX() {
   const [activeTab, setActiveTab] = useState("swap");
+  const { stats, loading: statsLoading } = useDEXStats();
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -55,20 +59,31 @@ export default function DEX() {
                     <CardTitle>Market Stats</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">24h Volume</span>
-                      <span className="font-medium">$12.5M</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Total Value Locked</span>
-                      <span className="font-medium">$45.2M</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Active Pairs</span>
-                      <span className="font-medium">156</span>
-                    </div>
+                    {statsLoading ? (
+                      <>
+                        <div className="h-6 bg-muted animate-pulse rounded" />
+                        <div className="h-6 bg-muted animate-pulse rounded" />
+                        <div className="h-6 bg-muted animate-pulse rounded" />
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">24h Volume</span>
+                          <span className="font-medium">${formatCurrency(stats.volume24h, 0)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Total Value Locked</span>
+                          <span className="font-medium">${formatCurrency(stats.totalValueLocked, 0)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Active Pools</span>
+                          <span className="font-medium">{stats.totalPools}</span>
+                        </div>
+                      </>
+                    )}
                   </CardContent>
                 </Card>
+                <TransactionHistory />
               </div>
             </div>
           </TabsContent>

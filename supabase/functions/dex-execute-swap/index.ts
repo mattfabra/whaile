@@ -91,6 +91,25 @@ serve(async (req) => {
       newReserve1 = pool.reserve1 + parseFloat(amountIn)
     }
 
+    // Validate constant product formula (x * y >= k)
+    const oldK = pool.reserve0 * pool.reserve1
+    const newK = newReserve0 * newReserve1
+    
+    if (newK < oldK * 0.99) { // Allow 1% tolerance for rounding
+      return new Response(
+        JSON.stringify({ error: 'Invalid swap: constant product violated' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Ensure reserves don't go negative
+    if (newReserve0 <= 0 || newReserve1 <= 0) {
+      return new Response(
+        JSON.stringify({ error: 'Insufficient liquidity in pool' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     // Update pool reserves
     const { error: updateError } = await supabase
       .from('pools')
