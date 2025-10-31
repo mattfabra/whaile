@@ -6,7 +6,8 @@ import { LiquidityPools } from "@/components/dex/LiquidityPools";
 import { GovernancePanel } from "@/components/dex/GovernancePanel";
 import { DEXAnalytics } from "@/components/dex/DEXAnalytics";
 import { TransactionHistory } from "@/components/dex/TransactionHistory";
-import { TrendingUp, Droplets, Vote, BarChart3 } from "lucide-react";
+import { FarmingPools } from "@/components/dex/FarmingPools";
+import { TrendingUp, Droplets, Vote, BarChart3, Sprout } from "lucide-react";
 import { useDEXStats } from "@/hooks/useDEXStats";
 import { formatCurrency } from "@/utils/cryptoFormatters";
 
@@ -29,7 +30,7 @@ export default function DEX() {
 
         {/* Main DEX Interface */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 lg:w-auto">
+          <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:w-auto">
             <TabsTrigger value="swap" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
               <TrendingUp className="h-3 w-3 md:h-4 md:w-4" />
               <span className="truncate">Swap</span>
@@ -37,6 +38,10 @@ export default function DEX() {
             <TabsTrigger value="liquidity" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
               <Droplets className="h-3 w-3 md:h-4 md:w-4" />
               <span className="truncate">Liquidity</span>
+            </TabsTrigger>
+            <TabsTrigger value="farming" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
+              <Sprout className="h-3 w-3 md:h-4 md:w-4" />
+              <span className="truncate">Farming</span>
             </TabsTrigger>
             <TabsTrigger value="governance" className="flex items-center gap-1 text-xs md:text-sm md:gap-2">
               <Vote className="h-3 w-3 md:h-4 md:w-4" />
@@ -90,6 +95,10 @@ export default function DEX() {
 
           <TabsContent value="liquidity" className="space-y-6">
             <LiquidityPools />
+          </TabsContent>
+
+          <TabsContent value="farming" className="space-y-6">
+            <FarmingPools />
           </TabsContent>
 
           <TabsContent value="governance" className="space-y-6">

@@ -3,13 +3,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, TrendingUp, Droplets } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, TrendingUp, Droplets, Search, Filter } from "lucide-react";
 import { LiquidityPool, LiquidityPosition } from "@/types/contracts";
 import { dexService } from "@/services/contracts/dexService";
 import { formatCurrency } from "@/utils/cryptoFormatters";
 import { AddLiquidityDialog } from "./dialogs/AddLiquidityDialog";
 import { RemoveLiquidityDialog } from "./dialogs/RemoveLiquidityDialog";
 import { CreatePoolDialog } from "./dialogs/CreatePoolDialog";
+import { ImpermanentLossCalculator } from "./ImpermanentLossCalculator";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -21,6 +24,8 @@ export const LiquidityPools: React.FC = () => {
   const [removeLiquidityOpen, setRemoveLiquidityOpen] = useState(false);
   const [createPoolOpen, setCreatePoolOpen] = useState(false);
   const [selectedPool, setSelectedPool] = useState<LiquidityPool | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState<'tvl' | 'apy' | 'volume'>('tvl');
 
   useEffect(() => {
     loadData();
@@ -74,6 +79,29 @@ export const LiquidityPools: React.FC = () => {
     toast.success("Pool created successfully!");
   };
 
+  // Filter and sort pools
+  const filteredPools = pools
+    .filter(pool => {
+      const searchLower = searchTerm.toLowerCase();
+      return (
+        pool.token0.symbol.toLowerCase().includes(searchLower) ||
+        pool.token1.symbol.toLowerCase().includes(searchLower) ||
+        `${pool.token0.symbol}/${pool.token1.symbol}`.toLowerCase().includes(searchLower)
+      );
+    })
+    .sort((a, b) => {
+      switch (sortBy) {
+        case 'tvl':
+          return (b.tvl || 0) - (a.tvl || 0);
+        case 'apy':
+          return (b.apy || 0) - (a.apy || 0);
+        case 'volume':
+          return 0; // Volume not available in interface
+        default:
+          return 0;
+      }
+    });
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -109,18 +137,56 @@ export const LiquidityPools: React.FC = () => {
       </div>
 
       <Tabs defaultValue="all-pools" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="all-pools" className="text-xs md:text-sm">
             <span className="truncate">All Pools</span>
           </TabsTrigger>
           <TabsTrigger value="my-positions" className="text-xs md:text-sm">
             <span className="truncate">My Positions</span>
           </TabsTrigger>
+          <TabsTrigger value="calculator" className="text-xs md:text-sm">
+            <span className="truncate">IL Calculator</span>
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="all-pools" className="space-y-4">
+          {/* Search and Filter Controls */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search pools by token..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <Select value={sortBy} onValueChange={(value: any) => setSortBy(value)}>
+              <SelectTrigger className="w-[180px]">
+                <Filter className="h-4 w-4 mr-2" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tvl">Sort by TVL</SelectItem>
+                <SelectItem value="apy">Sort by APY</SelectItem>
+                <SelectItem value="volume">Sort by Volume</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="grid gap-4">
-            {pools.map((pool) => (
+            {filteredPools.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <Droplets className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+                  <h3 className="text-lg font-semibold mb-2">No pools found</h3>
+                  <p className="text-muted-foreground">
+                    Try adjusting your search criteria
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              filteredPools.map((pool) => (
               <Card key={pool.id} className="hover:shadow-md transition-shadow">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between mb-4">
@@ -153,27 +219,18 @@ export const LiquidityPools: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                     <div>
                       <p className="text-muted-foreground">TVL</p>
                       <p className="font-medium">${formatCurrency(pool.tvl, 0)}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">24h Volume</p>
-                      <p className="font-medium">${formatCurrency(pool.volume24h, 0)}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">APY</p>
                       <p className="font-medium text-green-600">{pool.apy.toFixed(1)}%</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">My Liquidity</p>
-                      <p className="font-medium">
-                        {parseFloat(pool.myLiquidity || "0") > 0 
-                          ? `$${formatCurrency(parseFloat(pool.myLiquidity), 2)}`
-                          : "-"
-                        }
-                      </p>
+                      <p className="text-muted-foreground">Fee Rate</p>
+                      <p className="font-medium">{(pool.fee * 100).toFixed(2)}%</p>
                     </div>
                   </div>
 
@@ -188,7 +245,8 @@ export const LiquidityPools: React.FC = () => {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            ))
+            )}
           </div>
         </TabsContent>
 
@@ -279,6 +337,10 @@ export const LiquidityPools: React.FC = () => {
               })}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="calculator" className="space-y-4">
+          <ImpermanentLossCalculator />
         </TabsContent>
       </Tabs>
 

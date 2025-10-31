@@ -3,6 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TrendingUp, DollarSign, Activity, Users } from "lucide-react";
 import { swapService } from "@/services/dex/swapService";
 import { formatCurrency } from "@/utils/cryptoFormatters";
+import { VolumeChart } from "./charts/VolumeChart";
+import { TVLChart } from "./charts/TVLChart";
+import { PoolPerformanceChart } from "./charts/PoolPerformanceChart";
 
 interface AnalyticsData {
   totalValueLocked: number;
@@ -19,10 +22,39 @@ export const DEXAnalytics: React.FC = () => {
     totalPools: 0
   });
   const [loading, setLoading] = useState(true);
+  const [volumeData, setVolumeData] = useState<Array<{ date: string; volume: number }>>([]);
+  const [tvlData, setTvlData] = useState<Array<{ date: string; tvl: number }>>([]);
 
   useEffect(() => {
     loadAnalytics();
+    generateMockChartData();
   }, []);
+
+  const generateMockChartData = () => {
+    // Generate last 30 days of data
+    const days = 30;
+    const volume: Array<{ date: string; volume: number }> = [];
+    const tvl: Array<{ date: string; tvl: number }> = [];
+
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+      volume.push({
+        date: dateStr,
+        volume: Math.random() * 500000 + 200000
+      });
+
+      tvl.push({
+        date: dateStr,
+        tvl: Math.random() * 3000000 + 1000000
+      });
+    }
+
+    setVolumeData(volume);
+    setTvlData(tvl);
+  };
 
   const loadAnalytics = async () => {
     try {
@@ -54,6 +86,7 @@ export const DEXAnalytics: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -95,6 +128,14 @@ export const DEXAnalytics: React.FC = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Charts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <VolumeChart data={volumeData} />
+        <TVLChart data={tvlData} />
+      </div>
+
+      <PoolPerformanceChart />
     </div>
   );
 };
