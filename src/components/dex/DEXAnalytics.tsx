@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TrendingUp, DollarSign, Activity, Users } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TrendingUp, DollarSign, Activity, Users, Table as TableIcon, Award, BarChart3 } from "lucide-react";
 import { swapService } from "@/services/dex/swapService";
 import { formatCurrency } from "@/utils/cryptoFormatters";
 import { VolumeChart } from "./charts/VolumeChart";
 import { TVLChart } from "./charts/TVLChart";
 import { PoolPerformanceChart } from "./charts/PoolPerformanceChart";
+import { TopPools } from "./analytics/TopPools";
+import { RecentTradesTable } from "./analytics/RecentTradesTable";
+import { LPProfitTracker } from "./analytics/LPProfitTracker";
 
 interface AnalyticsData {
   totalValueLocked: number;
@@ -85,9 +89,29 @@ export const DEXAnalytics: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <Tabs defaultValue="overview" className="space-y-6">
+      <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 lg:w-auto">
+        <TabsTrigger value="overview" className="flex items-center gap-2">
+          <BarChart3 className="h-4 w-4" />
+          Overview
+        </TabsTrigger>
+        <TabsTrigger value="pools" className="flex items-center gap-2">
+          <TableIcon className="h-4 w-4" />
+          Top Pools
+        </TabsTrigger>
+        <TabsTrigger value="trades" className="flex items-center gap-2">
+          <Activity className="h-4 w-4" />
+          Recent Trades
+        </TabsTrigger>
+        <TabsTrigger value="profit" className="flex items-center gap-2">
+          <Award className="h-4 w-4" />
+          LP Tracker
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="overview" className="space-y-6">
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Value Locked</CardTitle>
@@ -135,7 +159,20 @@ export const DEXAnalytics: React.FC = () => {
         <TVLChart data={tvlData} />
       </div>
 
-      <PoolPerformanceChart />
-    </div>
+        <PoolPerformanceChart />
+      </TabsContent>
+
+      <TabsContent value="pools" className="space-y-6">
+        <TopPools />
+      </TabsContent>
+
+      <TabsContent value="trades" className="space-y-6">
+        <RecentTradesTable />
+      </TabsContent>
+
+      <TabsContent value="profit" className="space-y-6">
+        <LPProfitTracker />
+      </TabsContent>
+    </Tabs>
   );
 };

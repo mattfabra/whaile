@@ -6,12 +6,42 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+// Rate limiting map: IP -> { count, resetTime }
+const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+const RATE_LIMIT = 10; // requests per minute
+const RATE_LIMIT_WINDOW = 60000; // 1 minute in ms
+
+const checkRateLimit = (ip: string): boolean => {
+  const now = Date.now();
+  const record = rateLimitMap.get(ip);
+
+  if (!record || now > record.resetTime) {
+    rateLimitMap.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+    return true;
+  }
+
+  if (record.count >= RATE_LIMIT) {
+    return false;
+  }
+
+  record.count++;
+  return true;
+};
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
   }
 
   try {
+    // Rate limiting
+    const clientIP = req.headers.get('x-forwarded-for') || 'unknown';
+    if (!checkRateLimit(clientIP)) {
+      return new Response(
+        JSON.stringify({ error: 'Rate limit exceeded. Please try again later.' }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -19,6 +49,7 @@ serve(async (req) => {
 
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {
+      console.error('[SWAP] Missing authorization header')
       return new Response(
         JSON.stringify({ error: 'Authorization header required' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -27,7 +58,36 @@ serve(async (req) => {
 
     const { tokenIn, tokenOut, amountIn, minimumAmountOut } = await req.json()
 
-    console.log('Executing swap:', { tokenIn, tokenOut, amountIn, minimumAmountOut })
+    // Input validation
+    if (!tokenIn || !tokenOut || !amountIn || !minimumAmountOut) {
+      console.error('[SWAP] Missing required parameters')
+      return new Response(
+        JSON.stringify({ error: 'Missing required parameters' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // Validate amounts are positive numbers
+    const amountInNum = parseFloat(amountIn);
+    const minimumAmountOutNum = parseFloat(minimumAmountOut);
+    
+    if (isNaN(amountInNum) || amountInNum <= 0) {
+      console.error('[SWAP] Invalid amountIn:', amountIn)
+      return new Response(
+        JSON.stringify({ error: 'Invalid amount input' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (isNaN(minimumAmountOutNum) || minimumAmountOutNum < 0) {
+      console.error('[SWAP] Invalid minimumAmountOut:', minimumAmountOut)
+      return new Response(
+        JSON.stringify({ error: 'Invalid minimum amount output' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    console.log('[SWAP] Executing swap:', { tokenIn, tokenOut, amountIn, minimumAmountOut })
 
     // Get user from auth header
     const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''))
@@ -64,7 +124,6 @@ serve(async (req) => {
       )
     }
 
-    // Get pool data
     const { data: pools } = await supabase
       .rpc('get_pool_by_tokens', { 
         p_token0: tokenIn, 
@@ -72,13 +131,15 @@ serve(async (req) => {
       })
 
     if (!pools || pools.length === 0) {
+      console.error('[SWAP] Pool not found for tokens:', tokenIn, tokenOut)
       return new Response(
-        JSON.stringify({ error: 'Pool not found' }),
+        JSON.stringify({ error: 'Pool not found for this token pair' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
     const pool = pools[0]
+    console.log('[SWAP] Found pool:', pool.id)
 
     // Calculate new reserves
     let newReserve0: number, newReserve1: number
@@ -122,9 +183,11 @@ serve(async (req) => {
       .eq('id', pool.id)
 
     if (updateError) {
-      console.error('Pool update error:', updateError)
+      console.error('[SWAP] Pool update error:', updateError)
       throw updateError
     }
+
+    console.log('[SWAP] Pool reserves updated successfully')
 
     // Record transaction
     const { error: transactionError } = await supabase
@@ -147,23 +210,26 @@ serve(async (req) => {
       })
 
     if (transactionError) {
-      console.error('Transaction record error:', transactionError)
-      throw transactionError
+      console.error('[SWAP] Transaction record error:', transactionError)
+      // Don't throw here - pool update already succeeded
     }
 
     // Mock transaction hash
     const txHash = '0x' + Math.random().toString(16).substr(2, 64)
 
-    console.log('Swap executed successfully:', { txHash, user: user.id })
+    console.log('[SWAP] Swap executed successfully:', { txHash, user: user.id })
 
     return new Response(
       JSON.stringify({ success: true, txHash }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   } catch (error) {
-    console.error('Error in dex-execute-swap:', error)
+    console.error('[SWAP] Error in dex-execute-swap:', error)
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ 
+        error: error instanceof Error ? error.message : 'Unknown error occurred',
+        details: 'Please check your inputs and try again'
+      }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }

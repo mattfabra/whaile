@@ -6,12 +6,42 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+// Rate limiting
+const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+const RATE_LIMIT = 20; // requests per minute
+const RATE_LIMIT_WINDOW = 60000;
+
+const checkRateLimit = (ip: string): boolean => {
+  const now = Date.now();
+  const record = rateLimitMap.get(ip);
+
+  if (!record || now > record.resetTime) {
+    rateLimitMap.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+    return true;
+  }
+
+  if (record.count >= RATE_LIMIT) {
+    return false;
+  }
+
+  record.count++;
+  return true;
+};
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
   }
 
   try {
+    // Rate limiting
+    const clientIP = req.headers.get('x-forwarded-for') || 'unknown';
+    if (!checkRateLimit(clientIP)) {
+      return new Response(
+        JSON.stringify({ error: 'Rate limit exceeded' }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -27,7 +57,24 @@ serve(async (req) => {
 
     const { operation, poolId, token0Amount, token1Amount, lpTokens } = await req.json()
 
-    console.log('Liquidity operation:', { operation, poolId, token0Amount, token1Amount, lpTokens })
+    // Input validation
+    if (!operation || !poolId) {
+      console.error('[LIQUIDITY] Missing required parameters')
+      return new Response(
+        JSON.stringify({ error: 'Missing required parameters' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (operation !== 'add' && operation !== 'remove') {
+      console.error('[LIQUIDITY] Invalid operation:', operation)
+      return new Response(
+        JSON.stringify({ error: 'Invalid operation. Must be "add" or "remove"' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    console.log('[LIQUIDITY] Operation:', { operation, poolId, token0Amount, token1Amount, lpTokens })
 
     // Get user from auth header
     const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''))
@@ -53,8 +100,21 @@ serve(async (req) => {
     }
 
     if (operation === 'add') {
+      // Validate add liquidity amounts
+      const token0Num = parseFloat(token0Amount);
+      const token1Num = parseFloat(token1Amount);
+
+      if (isNaN(token0Num) || token0Num <= 0 || isNaN(token1Num) || token1Num <= 0) {
+        console.error('[LIQUIDITY] Invalid amounts:', { token0Amount, token1Amount })
+        return new Response(
+          JSON.stringify({ error: 'Invalid liquidity amounts' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+
       // Add liquidity
-      const lpTokensCalculated = Math.sqrt(parseFloat(token0Amount) * parseFloat(token1Amount))
+      const lpTokensCalculated = Math.sqrt(token0Num * token1Num)
+      console.log('[LIQUIDITY] Adding liquidity, LP tokens:', lpTokensCalculated)
 
       // Create position record
       const { error: positionError } = await supabase
@@ -211,10 +271,10 @@ serve(async (req) => {
         })
 
       if (txError) {
-        console.error('Transaction record error:', txError)
+        console.error('[LIQUIDITY] Transaction record error:', txError)
       }
 
-      console.log('Liquidity removed successfully')
+      console.log('[LIQUIDITY] Liquidity removed successfully')
 
       return new Response(
         JSON.stringify({ 
@@ -231,9 +291,12 @@ serve(async (req) => {
       { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   } catch (error) {
-    console.error('Error in dex-liquidity-operations:', error)
+    console.error('[LIQUIDITY] Error in dex-liquidity-operations:', error)
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
+      JSON.stringify({ 
+        error: error instanceof Error ? error.message : 'Unknown error occurred',
+        details: 'Please check your inputs and try again'
+      }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }
