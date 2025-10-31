@@ -17,6 +17,7 @@ import MobileDashboard from "../../pages/MobileDashboard";
 import Web3Dashboard from "../../pages/Web3Dashboard";
 import MultiChain from "../../pages/MultiChain";
 import Wallet from "../../pages/Wallet";
+import Security from "../../pages/Security";
 import AdvancedTrading from "../../pages/AdvancedTrading";
 import AIAnalytics from "../../pages/AIAnalytics";
 import SocialTrading from "../../pages/SocialTrading";
@@ -48,8 +49,9 @@ export const AppRoutes = () => {
       } />
       <Route path="/analytics" element={<Analytics />} />
       <Route path="/portfolio-analytics" element={<PortfolioAnalytics />} />
-          <Route path="/governance" element={<Governance />} />
-          <Route path="/multichain" element={<MultiChain />} />
+      <Route path="/governance" element={<Governance />} />
+      <Route path="/multichain" element={<MultiChain />} />
+      <Route path="/security" element={<Security />} />
       <Route path="/liquidity-mining" element={<LiquidityMining />} />
       <Route path="/farming" element={<Farming />} />
       <Route path="/pro" element={<ProDashboard />} />
