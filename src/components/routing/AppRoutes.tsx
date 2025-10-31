@@ -22,6 +22,7 @@ import Compliance from "../../pages/Compliance";
 import TermsOfService from "../../pages/TermsOfService";
 import PrivacyPolicy from "../../pages/PrivacyPolicy";
 import Social from "../../pages/Social";
+import AdvancedDeFi from "../../pages/AdvancedDeFi";
 import AdvancedTrading from "../../pages/AdvancedTrading";
 import AIAnalytics from "../../pages/AIAnalytics";
 import SocialTrading from "../../pages/SocialTrading";
@@ -60,6 +61,7 @@ export const AppRoutes = () => {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/social" element={<Social />} />
+        <Route path="/advanced-defi" element={<AdvancedDeFi />} />
       <Route path="/liquidity-mining" element={<LiquidityMining />} />
       <Route path="/farming" element={<Farming />} />
       <Route path="/pro" element={<ProDashboard />} />
