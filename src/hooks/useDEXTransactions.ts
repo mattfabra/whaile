@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { SwapQuote } from '@/types/contracts';
 import { swapService } from '@/services/dex/swapService';
 import { supabase } from '@/integrations/supabase/client';
+import { analyticsService } from '@/services/monitoring/analyticsService';
+import { performanceMonitor } from '@/services/monitoring/performanceMonitor';
+import { toast } from 'sonner';
 
 export const useDEXTransactions = () => {
   const [loading, setLoading] = useState(false);
@@ -20,9 +23,35 @@ export const useDEXTransactions = () => {
   ): Promise<SwapQuote | null> => {
     try {
       setLoading(true);
-      return await swapService.getSwapQuote(tokenIn, tokenOut, amountIn);
+      
+      return await performanceMonitor.measureAsync(
+        'getSwapQuote',
+        async () => {
+          const quote = await swapService.getSwapQuote(tokenIn, tokenOut, amountIn);
+          
+          if (quote) {
+            analyticsService.trackEvent({
+              event_name: 'swap_quote_fetched',
+              event_data: {
+                token_in: tokenIn,
+                token_out: tokenOut,
+                amount_in: amountIn,
+                price_impact: quote.priceImpact
+              }
+            });
+          }
+          
+          return quote;
+        },
+        'swap_quote'
+      );
     } catch (error) {
       console.error('Error getting swap quote:', error);
+      analyticsService.trackError(
+        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.stack : undefined,
+        'getSwapQuote'
+      );
       return null;
     } finally {
       setLoading(false);
@@ -37,22 +66,56 @@ export const useDEXTransactions = () => {
   ) => {
     try {
       setLoading(true);
-      const result = await swapService.executeSwap(
-        tokenIn,
-        tokenOut,
-        amountIn,
-        minimumAmountOut
+      
+      analyticsService.trackSwapInitiated(tokenIn, tokenOut, parseFloat(amountIn));
+      
+      const result = await performanceMonitor.measureAsync(
+        'executeSwap',
+        async () => {
+          return await swapService.executeSwap(
+            tokenIn,
+            tokenOut,
+            amountIn,
+            minimumAmountOut
+          );
+        },
+        'swap_execution'
       );
       
       if (result.success) {
-        await loadSwapHistory(); // Refresh history after successful swap
-        await loadAnalytics(); // Refresh analytics
+        await loadSwapHistory();
+        await loadAnalytics();
+        
+        analyticsService.trackSwapCompleted(
+          tokenIn,
+          tokenOut,
+          parseFloat(amountIn),
+          parseFloat(minimumAmountOut),
+          result.txHash || ''
+        );
+        
+        toast.success('Swap executed successfully!');
+      } else {
+        analyticsService.trackSwapFailed(
+          tokenIn,
+          tokenOut,
+          parseFloat(amountIn),
+          result.error || 'Unknown error'
+        );
+        
+        toast.error(result.error || 'Swap failed');
       }
       
       return result;
     } catch (error) {
       console.error('Error executing swap:', error);
-      return { success: false, error: 'Swap execution failed' };
+      const errorMessage = error instanceof Error ? error.message : 'Swap execution failed';
+      
+      analyticsService.trackSwapFailed(tokenIn, tokenOut, parseFloat(amountIn), errorMessage);
+      analyticsService.trackError(errorMessage, error instanceof Error ? error.stack : undefined, 'executeSwap');
+      
+      toast.error(errorMessage);
+      return { success: false, error: errorMessage };
     } finally {
       setLoading(false);
     }
@@ -63,19 +126,39 @@ export const useDEXTransactions = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const history = await swapService.getSwapHistory(user.id);
+      const history = await performanceMonitor.measureAsync(
+        'loadSwapHistory',
+        () => swapService.getSwapHistory(user.id),
+        'data_fetch'
+      );
+      
       setSwapHistory(history);
     } catch (error) {
       console.error('Error loading swap history:', error);
+      analyticsService.trackError(
+        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.stack : undefined,
+        'loadSwapHistory'
+      );
     }
   };
 
   const loadAnalytics = async () => {
     try {
-      const analyticsData = await swapService.getPoolAnalytics();
+      const analyticsData = await performanceMonitor.measureAsync(
+        'loadAnalytics',
+        () => swapService.getPoolAnalytics(),
+        'data_fetch'
+      );
+      
       setAnalytics(analyticsData);
     } catch (error) {
       console.error('Error loading analytics:', error);
+      analyticsService.trackError(
+        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.stack : undefined,
+        'loadAnalytics'
+      );
     }
   };
 
