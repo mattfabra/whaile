@@ -78,12 +78,6 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
       title: "Insurance 🛡️", 
       description: "Um Seguro nunca foi tao rapido. Protecao P2P contra falhas e eventos. tudo em Blockchain.",
       redirectPath: "/defi-insurance"
-    },
-    { 
-      id: "web3", 
-      title: "Web3 Dashboard 🌐", 
-      description: "Multi-chain wallet management and Web3 operations",
-      redirectPath: "/web3"
     }
   ];
   

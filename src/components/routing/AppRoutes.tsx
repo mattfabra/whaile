@@ -14,7 +14,6 @@ import Analytics from "../../pages/Analytics";
 import LiquidityMining from "../../pages/LiquidityMining";
 import ProDashboard from "../../pages/ProDashboard";
 import MobileDashboard from "../../pages/MobileDashboard";
-import Web3Dashboard from "../../pages/Web3Dashboard";
 import MultiChain from "../../pages/MultiChain";
 import Wallet from "../../pages/Wallet";
 import Security from "../../pages/Security";
@@ -72,9 +71,6 @@ export const AppRoutes = () => {
       <Route path="/defi-insurance" element={<DeFiInsurance />} />
       <Route path="/blockchain-insurance" element={<DeFiInsurance />} />
       <Route path="/p2p-insurance" element={<DeFiInsurance />} />
-      
-      {/* Web3 Dashboard - Redirect to DEX */}
-      <Route path="/web3" element={<Navigate to="/dex" replace />} />
       
       <Route path="/index" element={<Navigate to="/" replace />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
