@@ -2,6 +2,7 @@
 import React from 'react';
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { Info, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { stakingConfig } from './config';
 import { Button } from '../ui/button';
@@ -9,7 +10,7 @@ import { useBlockchainStaking } from './hooks/useBlockchainStaking';
 
 export const StakingNetworkAlert: React.FC = () => {
   const { isConnected } = useUnifiedWallet();
-  const chainId = null; // Unified wallet doesn't expose chainId in current implementation
+  const { chainId } = useWalletConnection();
   const { isTestNetwork, getCurrentNetworkName } = useBlockchainStaking();
   
   // Se não estiver conectado, mostrar apenas um prompt para conectar
