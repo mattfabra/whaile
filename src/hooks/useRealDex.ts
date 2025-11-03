@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useNetwork } from '@/contexts/NetworkContext';
 import { realDexService } from '@/services/dex/realDexService';
+import { priceService } from '@/services/dex/priceService';
 import { ethers } from 'ethers';
 
 /**
@@ -63,13 +64,24 @@ export const useRealDex = () => {
           throw new Error(`No DEX support for ${currentNetwork.displayName} (chainId: ${currentNetwork.chainId})`);
         }
 
+        // Initialize DEX service
         realDexService.initialize(provider, {
           routerAddress: addresses.router,
           factoryAddress: addresses.factory
         });
 
+        // Verify router contract exists and is valid
+        const verification = await realDexService.verifyRouterContract();
+        if (!verification.exists) {
+          throw new Error(verification.error || 'Router contract verification failed');
+        }
+
+        // Initialize price service with Chainlink oracle support
+        priceService.initialize(provider);
+
         setIsInitialized(true);
         console.log(`✅ Real DEX initialized: ${addresses.dexName} on ${currentNetwork.displayName}`);
+        console.log(`✅ Price oracles initialized (Chainlink + CoinGecko fallback)`);
       } catch (err: any) {
         console.error('Failed to initialize DEX:', err);
         setError(err.message || 'Failed to initialize DEX');

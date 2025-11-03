@@ -157,6 +157,21 @@ export class RealDexService {
       return null;
     }
   }
+
+  /**
+   * Verify router contract exists and is valid
+   */
+  async verifyRouterContract(): Promise<{ exists: boolean; error?: string }> {
+    try {
+      this.ensureInitialized();
+      if (!this.uniswapV2Service) {
+        return { exists: false, error: 'Uniswap service not initialized' };
+      }
+      return await this.uniswapV2Service.verifyRouterContract();
+    } catch (error: any) {
+      return { exists: false, error: error.message || 'Verification failed' };
+    }
+  }
 }
 
 // Export singleton instance

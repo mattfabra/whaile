@@ -340,4 +340,49 @@ export class UniswapV2Service {
       return false;
     }
   }
+
+  /**
+   * Verify if a contract exists at the given address
+   */
+  async verifyContractExists(address: string): Promise<boolean> {
+    try {
+      const code = await this.provider.getCode(address);
+      return code !== '0x' && code !== '0x0';
+    } catch (error) {
+      console.error('Failed to verify contract existence:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Verify router contract is deployed and accessible
+   */
+  async verifyRouterContract(): Promise<{ exists: boolean; error?: string }> {
+    try {
+      // Check if contract exists
+      const exists = await this.verifyContractExists(this.config.routerAddress);
+      if (!exists) {
+        return {
+          exists: false,
+          error: `Router contract not found at ${this.config.routerAddress}`
+        };
+      }
+
+      // Try to call WETH() to verify it's a valid router
+      try {
+        await this.routerContract.WETH();
+        return { exists: true };
+      } catch (error: any) {
+        return {
+          exists: false,
+          error: `Contract exists but is not a valid Uniswap V2 router: ${error.message}`
+        };
+      }
+    } catch (error: any) {
+      return {
+        exists: false,
+        error: `Failed to verify router contract: ${error.message}`
+      };
+    }
+  }
 }

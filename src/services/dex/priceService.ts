@@ -1,4 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
+import { ChainlinkOracleService } from './chainlinkOracleService';
+import { ethers } from 'ethers';
 
 export interface RealTimePrice {
   symbol: string;
@@ -7,12 +9,22 @@ export interface RealTimePrice {
   volume24h: number;
   lastUpdated: string;
   confidence: number;
-  source: string;
+  source: 'chainlink' | 'coingecko' | 'database' | 'fallback';
 }
 
 export class PriceService {
   private priceCache = new Map<string, RealTimePrice>();
   private cacheExpiry = 5 * 60 * 1000; // 5 minutes
+  private chainlinkService: ChainlinkOracleService | null = null;
+  private provider: ethers.Provider | null = null;
+
+  /**
+   * Initialize with provider for Chainlink oracle access
+   */
+  initialize(provider: ethers.Provider) {
+    this.provider = provider;
+    this.chainlinkService = new ChainlinkOracleService(provider);
+  }
 
   async getRealTimePrices(symbols: string[]): Promise<RealTimePrice[]> {
     const now = Date.now();
@@ -29,44 +41,171 @@ export class PriceService {
       }
     }
 
-    // Fetch missing prices from price oracle function
+    // Fetch missing prices using multi-tier approach
     if (missingSymbols.length > 0) {
-      try {
-        const response = await supabase.functions.invoke('dex-price-oracle', {
-          body: { 
-            symbols: missingSymbols.join(','),
-            force: false
-          }
-        });
-
-        if (response.data && response.data.prices) {
-          const freshPrices: RealTimePrice[] = response.data.prices.map((p: any) => ({
-            symbol: p.symbol,
-            price: p.price,
-            change24h: p.change24h,
-            volume24h: 0, // Not provided by current oracle
-            lastUpdated: response.data.updated_at,
-            confidence: p.confidence,
-            source: p.source
-          }));
-
-          // Update cache
-          freshPrices.forEach(price => {
-            this.priceCache.set(price.symbol, price);
-          });
-
-          cachedPrices.push(...freshPrices);
-        }
-      } catch (error) {
-        console.error('Failed to fetch real-time prices:', error);
-        
-        // Fallback to database prices
-        const fallbackPrices = await this.getDatabasePrices(missingSymbols);
-        cachedPrices.push(...fallbackPrices);
-      }
+      const freshPrices = await this.fetchPricesMultiTier(missingSymbols);
+      cachedPrices.push(...freshPrices);
     }
 
     return cachedPrices;
+  }
+
+  /**
+   * Fetch prices using multi-tier approach:
+   * 1. Chainlink Oracle (most reliable)
+   * 2. CoinGecko API
+   * 3. Database fallback
+   * 4. Hardcoded fallback
+   */
+  private async fetchPricesMultiTier(symbols: string[]): Promise<RealTimePrice[]> {
+    const prices: RealTimePrice[] = [];
+    const remainingSymbols = [...symbols];
+
+    // TIER 1: Try Chainlink Oracle first (if initialized)
+    if (this.chainlinkService) {
+      try {
+        const chainlinkPrices = await this.chainlinkService.getPrices(remainingSymbols);
+        
+        chainlinkPrices.forEach((chainlinkPrice, symbol) => {
+          const price: RealTimePrice = {
+            symbol,
+            price: chainlinkPrice.price,
+            change24h: 0, // Not provided by Chainlink
+            volume24h: 0,
+            lastUpdated: chainlinkPrice.updatedAt.toISOString(),
+            confidence: chainlinkPrice.confidence,
+            source: 'chainlink'
+          };
+          
+          prices.push(price);
+          this.priceCache.set(symbol, price);
+          
+          const index = remainingSymbols.indexOf(symbol);
+          if (index > -1) remainingSymbols.splice(index, 1);
+        });
+
+        console.log(`✅ Got ${chainlinkPrices.size} prices from Chainlink`);
+      } catch (error) {
+        console.warn('Chainlink oracle failed, falling back to CoinGecko:', error);
+      }
+    }
+
+    // TIER 2: Try CoinGecko API for remaining symbols
+    if (remainingSymbols.length > 0) {
+      try {
+        const coingeckoPrices = await this.fetchFromCoinGecko(remainingSymbols);
+        prices.push(...coingeckoPrices);
+        
+        coingeckoPrices.forEach(price => {
+          const index = remainingSymbols.indexOf(price.symbol);
+          if (index > -1) remainingSymbols.splice(index, 1);
+        });
+
+        console.log(`✅ Got ${coingeckoPrices.length} prices from CoinGecko`);
+      } catch (error) {
+        console.warn('CoinGecko API failed, falling back to database:', error);
+      }
+    }
+
+    // TIER 3: Try database for remaining symbols
+    if (remainingSymbols.length > 0) {
+      try {
+        const dbPrices = await this.getDatabasePrices(remainingSymbols);
+        prices.push(...dbPrices);
+        
+        dbPrices.forEach(price => {
+          const index = remainingSymbols.indexOf(price.symbol);
+          if (index > -1) remainingSymbols.splice(index, 1);
+        });
+
+        console.log(`✅ Got ${dbPrices.length} prices from database`);
+      } catch (error) {
+        console.warn('Database fallback failed:', error);
+      }
+    }
+
+    // TIER 4: Use hardcoded fallback for any remaining symbols
+    if (remainingSymbols.length > 0) {
+      console.warn(`⚠️ Using hardcoded fallback for ${remainingSymbols.length} symbols:`, remainingSymbols);
+      const fallbackPrices = remainingSymbols.map(symbol => ({
+        symbol,
+        price: this.getFallbackPrice(symbol),
+        change24h: 0,
+        volume24h: 0,
+        lastUpdated: new Date().toISOString(),
+        confidence: 0.5,
+        source: 'fallback' as const
+      }));
+      prices.push(...fallbackPrices);
+    }
+
+    return prices;
+  }
+
+  /**
+   * Fetch prices from CoinGecko API
+   */
+  private async fetchFromCoinGecko(symbols: string[]): Promise<RealTimePrice[]> {
+    try {
+      // Map symbols to CoinGecko IDs
+      const coinGeckoIds: Record<string, string> = {
+        'BTC': 'bitcoin',
+        'ETH': 'ethereum',
+        'USDT': 'tether',
+        'USDC': 'usd-coin',
+        'BNB': 'binancecoin',
+        'ADA': 'cardano',
+        'SOL': 'solana',
+        'DOT': 'polkadot',
+        'LINK': 'chainlink',
+        'UNI': 'uniswap',
+        'MATIC': 'matic-network',
+        'AVAX': 'avalanche-2',
+        'WETH': 'ethereum',
+        'WBTC': 'wrapped-bitcoin'
+      };
+
+      const ids = symbols
+        .map(s => coinGeckoIds[s.toUpperCase()])
+        .filter(id => id)
+        .join(',');
+
+      if (!ids) return [];
+
+      const response = await fetch(
+        `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true`
+      );
+
+      if (!response.ok) {
+        throw new Error(`CoinGecko API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const prices: RealTimePrice[] = [];
+
+      Object.entries(coinGeckoIds).forEach(([symbol, coinId]) => {
+        if (symbols.includes(symbol) && data[coinId]) {
+          const priceData = data[coinId];
+          const price: RealTimePrice = {
+            symbol,
+            price: priceData.usd || 0,
+            change24h: priceData.usd_24h_change || 0,
+            volume24h: priceData.usd_24h_vol || 0,
+            lastUpdated: new Date().toISOString(),
+            confidence: 0.85,
+            source: 'coingecko'
+          };
+          
+          prices.push(price);
+          this.priceCache.set(symbol, price);
+        }
+      });
+
+      return prices;
+    } catch (error) {
+      console.error('CoinGecko API error:', error);
+      throw error;
+    }
   }
 
   private async getDatabasePrices(symbols: string[]): Promise<RealTimePrice[]> {
