@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { ethers } from 'ethers';
 import { useLocalWallet } from './LocalWalletContext';
+import { useNetwork } from './NetworkContext';
 import { walletTypeStorage } from '@/utils/walletTypeStorage';
 
 type WalletType = 'whaile' | 'external' | null;
@@ -36,6 +37,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   externalChainId = null
 }) => {
   const localWallet = useLocalWallet();
+  const { chainId: whAiLeChainId } = useNetwork();
   const [walletType, setWalletType] = useState<WalletType>(() => walletTypeStorage.getWalletType());
   const [isLoading, setIsLoading] = useState(false);
 
@@ -96,12 +98,12 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
         chainId: externalChainId
       };
     } else if (walletType === 'whaile' && !localWallet.isLocked && localWallet.address) {
-      console.log('🐋 [UNIFIED WALLET] Using WhAiLe wallet with default chainId: 1 (Ethereum Mainnet)');
+      console.log('🐋 [UNIFIED WALLET] Using WhAiLe wallet with chainId:', whAiLeChainId);
       return {
         address: localWallet.address,
         signer: localWallet.signer,
         isConnected: true,
-        chainId: 1 // Ethereum Mainnet por padrão para WhAiLe
+        chainId: whAiLeChainId // ChainId dinâmico do NetworkContext
       };
     }
     console.log('❌ [UNIFIED WALLET] No wallet connected');
