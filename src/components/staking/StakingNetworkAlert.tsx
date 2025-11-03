@@ -9,12 +9,18 @@ import { Button } from '../ui/button';
 import { useBlockchainStaking } from './hooks/useBlockchainStaking';
 
 export const StakingNetworkAlert: React.FC = () => {
-  const { isConnected } = useUnifiedWallet();
-  const { chainId } = useWalletConnection();
+  const { isConnected: unifiedConnected } = useUnifiedWallet();
+  const { chainId, isConnected: externalConnected } = useWalletConnection();
   const { isTestNetwork, getCurrentNetworkName } = useBlockchainStaking();
   
-  // Se não estiver conectado, mostrar apenas um prompt para conectar
-  if (!isConnected) {
+  // Detectar qual carteira está sendo usada
+  const isUsingWhAiLe = unifiedConnected && !externalConnected;
+  
+  // Se chainId for null (WhAiLe wallet), assumir Ethereum Mainnet por padrão
+  const effectiveChainId = chainId ?? 1; // 1 = Ethereum Mainnet
+  
+  // Se não estiver conectado em nenhuma carteira, mostrar apenas um prompt para conectar
+  if (!unifiedConnected && !externalConnected) {
     return (
       <Alert variant="default" className="mb-4 bg-blue-50 border-blue-200 dark:bg-blue-950/20 dark:border-blue-800">
         <div className="flex items-start gap-2">
@@ -32,9 +38,9 @@ export const StakingNetworkAlert: React.FC = () => {
     );
   }
 
-  // Verificar se está conectado a uma rede suportada
-  const isMainnetSupported = stakingConfig.supportedNetworks.some(network => network.id === chainId);
-  const isTestnetSupported = stakingConfig.testNetworks.some(network => network.id === chainId);
+  // Verificar se está conectado a uma rede suportada usando o chainId efetivo
+  const isMainnetSupported = stakingConfig.supportedNetworks.some(network => network.id === effectiveChainId);
+  const isTestnetSupported = stakingConfig.testNetworks.some(network => network.id === effectiveChainId);
   const isNetworkSupported = isMainnetSupported || isTestnetSupported;
   
   if (!isNetworkSupported) {
@@ -83,6 +89,9 @@ export const StakingNetworkAlert: React.FC = () => {
   }
 
   // Se estiver tudo ok em mainnet
+  const networkName = stakingConfig.supportedNetworks.find(n => n.id === effectiveChainId)?.name || 'Ethereum Mainnet';
+  const walletInfo = isUsingWhAiLe ? ' usando WhAiLe Wallet' : '';
+  
   return (
     <Alert variant="default" className="mb-4 bg-green-50 border-green-200 dark:bg-green-950/20 dark:border-green-800">
       <div className="flex items-start gap-2">
@@ -92,7 +101,7 @@ export const StakingNetworkAlert: React.FC = () => {
             Rede Blockchain Conectada
           </AlertTitle>
           <AlertDescription className="text-green-600 dark:text-green-300">
-            Você está conectado à {stakingConfig.supportedNetworks.find(n => n.id === chainId)?.name} e pode fazer staking de seus ativos.
+            Você está conectado à {networkName}{walletInfo} e pode fazer staking de seus ativos.
           </AlertDescription>
         </div>
       </div>
