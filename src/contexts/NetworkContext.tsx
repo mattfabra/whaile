@@ -35,8 +35,15 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
     // Start health check
     networkService.startHealthCheck();
 
+    // Listen for network changes
+    const unsubscribe = networkService.onNetworkChange((newNetworkKey) => {
+      console.log('🔄 [NETWORK CONTEXT] Network changed to:', newNetworkKey);
+      setCurrentNetworkKey(newNetworkKey);
+    });
+
     return () => {
       networkService.stopHealthCheck();
+      unsubscribe();
     };
   }, []);
 
