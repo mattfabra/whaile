@@ -30,6 +30,7 @@ import Auth from "../../pages/Auth";
 import CryptoDetails from "../../pages/CryptoDetails";
 import Farming from "../../pages/Farming";
 import PortfolioAnalytics from "../../pages/PortfolioAnalytics";
+import AdvancedAnalytics from "../../pages/AdvancedAnalytics";
 import Governance from "../../pages/Governance";
 import { ProtectedRoute } from "../auth/ProtectedRoute";
 
@@ -59,6 +60,7 @@ export const AppRoutes = () => {
       } />
       <Route path="/analytics" element={<Analytics />} />
       <Route path="/portfolio-analytics" element={<PortfolioAnalytics />} />
+      <Route path="/advanced-analytics" element={<AdvancedAnalytics />} />
       <Route path="/governance" element={<Governance />} />
         <Route path="/multichain" element={<MultiChain />} />
         <Route path="/security" element={<Security />} />
