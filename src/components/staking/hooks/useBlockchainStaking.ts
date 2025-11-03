@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { ethers } from 'ethers';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { useToast } from '@/hooks/use-toast';
 import { stakingConfig } from '../config';
@@ -24,8 +25,14 @@ const stakingABI = [
 export const useBlockchainStaking = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [transactionHash, setTransactionHash] = useState<string | null>(null);
-  const { signer, isConnected, connect, chainId } = useWalletConnection();
+  const { signer: unifiedSigner, isConnected: unifiedConnected, chainId: unifiedChainId } = useUnifiedWallet();
+  const { chainId: externalChainId, connect } = useWalletConnection();
   const { toast } = useToast();
+  
+  // Priorizar chainId unificado, fallback para externo
+  const chainId = unifiedChainId ?? externalChainId;
+  const signer = unifiedSigner;
+  const isConnected = unifiedConnected;
 
   // Verificar se a rede atual é suportada (incluindo testnets)
   const isNetworkSupported = () => {

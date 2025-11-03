@@ -23,11 +23,12 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
         <NetworkProvider>
           <LocalWalletProvider>
             <WalletConnectionProvider>
-              {(externalAccount, externalSigner, isExternalConnected) => (
+              {(externalAccount, externalSigner, isExternalConnected, externalChainId) => (
                 <UnifiedWalletProvider
                   externalAccount={externalAccount}
                   externalSigner={externalSigner}
                   isExternalConnected={isExternalConnected}
+                  externalChainId={externalChainId}
                 >
                   <TransactionProvider>
                     <AuthProvider>

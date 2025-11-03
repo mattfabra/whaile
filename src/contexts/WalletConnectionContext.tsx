@@ -17,7 +17,7 @@ interface WalletConnectionContextType {
 const WalletConnectionContext = createContext<WalletConnectionContextType | undefined>(undefined);
 
 interface WalletConnectionProviderProps {
-  children: React.ReactNode | ((account: string | null, signer: ethers.JsonRpcSigner | null, isConnected: boolean) => React.ReactNode);
+  children: React.ReactNode | ((account: string | null, signer: ethers.JsonRpcSigner | null, isConnected: boolean, chainId: number | null) => React.ReactNode);
 }
 
 export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> = ({ children }) => {
@@ -159,7 +159,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
   return (
     <WalletConnectionContext.Provider value={value}>
       {typeof children === 'function' 
-        ? children(account, signer, isConnected)
+        ? children(account, signer, isConnected, chainId)
         : children
       }
     </WalletConnectionContext.Provider>

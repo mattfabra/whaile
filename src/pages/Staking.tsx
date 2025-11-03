@@ -9,6 +9,7 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { LockPeriodSelector } from "@/components/staking/LockPeriodSelector";
 import { StakingPositionCard } from "@/components/staking/StakingPositionCard";
+import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
 import { useToast } from "@/hooks/use-toast";
 
 const Staking = () => {
@@ -116,6 +117,8 @@ const Staking = () => {
         <ArrowLeft className="mr-2 h-4 w-4" />
         Voltar
       </Button>
+
+      <StakingNetworkAlert />
 
       <div className="space-y-8">
         {/* Header Stats */}

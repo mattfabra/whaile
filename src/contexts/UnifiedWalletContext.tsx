@@ -11,6 +11,7 @@ interface UnifiedWalletContextType {
   signer: ethers.Wallet | ethers.JsonRpcSigner | null;
   isConnected: boolean;
   isLoading: boolean;
+  chainId: number | null;
   switchWalletType: (type: WalletType) => Promise<void>;
   externalAccount: string | null;
   externalSigner: ethers.JsonRpcSigner | null;
@@ -24,13 +25,15 @@ interface UnifiedWalletProviderProps {
   externalAccount?: string | null;
   externalSigner?: ethers.JsonRpcSigner | null;
   isExternalConnected?: boolean;
+  externalChainId?: number | null;
 }
 
 export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({ 
   children,
   externalAccount = null,
   externalSigner = null,
-  isExternalConnected = false
+  isExternalConnected = false,
+  externalChainId = null
 }) => {
   const localWallet = useLocalWallet();
   const [walletType, setWalletType] = useState<WalletType>(() => walletTypeStorage.getWalletType());
@@ -88,19 +91,22 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
       return {
         address: externalAccount,
         signer: externalSigner,
-        isConnected: true
+        isConnected: true,
+        chainId: externalChainId
       };
     } else if (walletType === 'whaile' && !localWallet.isLocked && localWallet.address) {
       return {
         address: localWallet.address,
         signer: localWallet.signer,
-        isConnected: true
+        isConnected: true,
+        chainId: 1 // Ethereum Mainnet por padrão para WhAiLe
       };
     }
     return {
       address: null,
       signer: null,
-      isConnected: false
+      isConnected: false,
+      chainId: null
     };
   };
 
@@ -111,6 +117,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     address: activeWallet.address,
     signer: activeWallet.signer,
     isConnected: activeWallet.isConnected,
+    chainId: activeWallet.chainId,
     isLoading: isLoading || localWallet.isLoading,
     switchWalletType,
     externalAccount,
