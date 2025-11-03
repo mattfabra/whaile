@@ -10,6 +10,7 @@ import Staking from "../../pages/Staking";
 import LendingPage from "../../pages/LendingPage";
 import DeFiInsurance from "../../pages/DeFiInsurance";
 import DEX from "../../pages/DEX";
+import PoolDetailsPage from "../../pages/PoolDetailsPage";
 import Analytics from "../../pages/Analytics";
 import LiquidityMining from "../../pages/LiquidityMining";
 import ProDashboard from "../../pages/ProDashboard";
@@ -49,6 +50,11 @@ export const AppRoutes = () => {
       <Route path="/dex" element={
         <ProtectedRoute requireWallet={true}>
           <DEX />
+        </ProtectedRoute>
+      } />
+      <Route path="/dex/pools/:poolId" element={
+        <ProtectedRoute requireWallet={true}>
+          <PoolDetailsPage />
         </ProtectedRoute>
       } />
       <Route path="/analytics" element={<Analytics />} />

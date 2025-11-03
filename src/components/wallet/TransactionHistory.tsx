@@ -6,6 +6,7 @@ import { useNetwork } from "@/contexts/NetworkContext";
 import { useTransactionHistory } from "@/hooks/useTransactionHistory";
 import { ExternalLink, RefreshCw, ArrowUpRight, ArrowDownLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ExplorerService } from "@/services/blockchain/explorerService";
 
 export function TransactionHistory() {
   const { address } = useLocalWallet();
@@ -19,7 +20,7 @@ export function TransactionHistory() {
   }, [address, currentNetwork]);
 
   const getExplorerUrl = (hash: string) => {
-    return `${currentNetwork.blockExplorerUrls[0]}/tx/${hash}`;
+    return ExplorerService.getExplorerUrl(currentNetworkKey, 'tx', hash);
   };
 
   const truncateHash = (hash: string) => {
@@ -96,15 +97,13 @@ export function TransactionHistory() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    asChild
+                    onClick={() => {
+                      const url = getExplorerUrl(tx.hash);
+                      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                    }}
+                    disabled={!getExplorerUrl(tx.hash)}
                   >
-                    <a
-                      href={getExplorerUrl(tx.hash)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
+                    <ExternalLink className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

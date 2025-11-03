@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,8 +16,11 @@ import { CreatePoolDialog } from "./dialogs/CreatePoolDialog";
 import { ImpermanentLossCalculator } from "./ImpermanentLossCalculator";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useNetwork } from "@/contexts/NetworkContext";
 
 export const LiquidityPools: React.FC = () => {
+  const navigate = useNavigate();
+  const { currentNetworkKey } = useNetwork();
   const [pools, setPools] = useState<LiquidityPool[]>([]);
   const [userPositions, setUserPositions] = useState<LiquidityPosition[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +30,7 @@ export const LiquidityPools: React.FC = () => {
   const [selectedPool, setSelectedPool] = useState<LiquidityPool | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState<'tvl' | 'apy' | 'volume'>('tvl');
+  const [networkFilter, setNetworkFilter] = useState<string>("all");
 
   useEffect(() => {
     loadData();
@@ -83,11 +88,13 @@ export const LiquidityPools: React.FC = () => {
   const filteredPools = pools
     .filter(pool => {
       const searchLower = searchTerm.toLowerCase();
-      return (
+      const matchesSearch = (
         pool.token0.symbol.toLowerCase().includes(searchLower) ||
         pool.token1.symbol.toLowerCase().includes(searchLower) ||
         `${pool.token0.symbol}/${pool.token1.symbol}`.toLowerCase().includes(searchLower)
       );
+      const matchesNetwork = networkFilter === "all" || pool.network === networkFilter;
+      return matchesSearch && matchesNetwork;
     })
     .sort((a, b) => {
       switch (sortBy) {
@@ -96,7 +103,7 @@ export const LiquidityPools: React.FC = () => {
         case 'apy':
           return (b.apy || 0) - (a.apy || 0);
         case 'volume':
-          return 0; // Volume not available in interface
+          return 0;
         default:
           return 0;
       }
@@ -161,6 +168,15 @@ export const LiquidityPools: React.FC = () => {
                 className="pl-9"
               />
             </div>
+            <Select value={networkFilter} onValueChange={setNetworkFilter}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="All Networks" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Networks</SelectItem>
+                <SelectItem value={currentNetworkKey}>{currentNetworkKey}</SelectItem>
+              </SelectContent>
+            </Select>
             <Select value={sortBy} onValueChange={(value: any) => setSortBy(value)}>
               <SelectTrigger className="w-[180px]">
                 <Filter className="h-4 w-4 mr-2" />
@@ -187,7 +203,11 @@ export const LiquidityPools: React.FC = () => {
               </Card>
             ) : (
               filteredPools.map((pool) => (
-              <Card key={pool.id} className="hover:shadow-md transition-shadow">
+              <Card 
+                key={pool.id} 
+                className="hover:shadow-md transition-shadow cursor-pointer"
+                onClick={() => navigate(`/dex/pools/${pool.id}`)}
+              >
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center space-x-3">
@@ -197,8 +217,13 @@ export const LiquidityPools: React.FC = () => {
                         <span className="text-lg font-bold">{pool.token1.symbol}</span>
                       </div>
                       <Badge variant="secondary">{(pool.fee * 100).toFixed(1)}% Fee</Badge>
+                      {pool.network && (
+                        <Badge variant="outline" className="ml-2">
+                          {pool.network}
+                        </Badge>
+                      )}
                     </div>
-                    <div className="flex space-x-2">
+                    <div className="flex space-x-2" onClick={(e) => e.stopPropagation()}>
                       <Button
                         variant="outline"
                         size="sm"

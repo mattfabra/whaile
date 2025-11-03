@@ -7,6 +7,7 @@ import { GovernancePanel } from "@/components/dex/GovernancePanel";
 import { DEXAnalytics } from "@/components/dex/DEXAnalytics";
 import { TransactionHistory } from "@/components/dex/TransactionHistory";
 import { FarmingPools } from "@/components/dex/FarmingPools";
+import { NetworkBadge } from "@/components/dex/NetworkBadge";
 import { TrendingUp, Droplets, Vote, BarChart3, Sprout } from "lucide-react";
 import { useDEXStats } from "@/hooks/useDEXStats";
 import { formatCurrency } from "@/utils/cryptoFormatters";
@@ -19,13 +20,16 @@ export default function DEX() {
     <div className="min-h-screen bg-background pb-20">
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground mb-2">
-            Decentralized Exchange
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Trade, provide liquidity, and participate in governance
-          </p>
+        <div className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-4xl font-bold text-foreground mb-2">
+              Decentralized Exchange
+            </h1>
+            <p className="text-lg text-muted-foreground">
+              Trade, provide liquidity, and participate in governance
+            </p>
+          </div>
+          <NetworkBadge />
         </div>
 
         {/* Main DEX Interface */}

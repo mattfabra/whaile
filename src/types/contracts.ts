@@ -19,6 +19,7 @@ export interface LiquidityPool {
   volume24h: number;
   myLiquidity?: string;
   myShare?: number;
+  network?: string;
 }
 
 export interface SwapQuote {

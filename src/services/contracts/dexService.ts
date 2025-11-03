@@ -28,11 +28,13 @@ class DEXService {
   }
 
   async getAllPools(): Promise<LiquidityPool[]> {
-    return await poolService.getAllPools();
+    const pools = await poolService.getAllPools();
+    // Add network info to pools - for now using 'ethereum' as default
+    return pools.map(pool => ({ ...pool, network: pool.network || 'ethereum' }));
   }
 
   async getPool(poolId: string): Promise<LiquidityPool | null> {
-    const pools = await poolService.getAllPools();
+    const pools = await this.getAllPools();
     return pools.find(pool => pool.id === poolId) || null;
   }
 
