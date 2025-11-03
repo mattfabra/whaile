@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { RouteLogger } from "@/components/routing/RouteLogger";
-import { AppRoutes } from "@/components/routing/AppRoutes";
+import { LazyRoutes } from "@/components/routing/LazyRoutes";
 import { applyThemeFromStorage } from "@/utils/themeUtils";
 import { ThemeManager } from "@/components/theme/ThemeManager";
 import { WelcomeModal } from "@/components/onboarding/WelcomeModal";
@@ -44,7 +44,7 @@ export const AppContent = () => {
       <div className="container mx-auto px-4 py-4">
         <TestnetBanner />
       </div>
-      <AppRoutes />
+      <LazyRoutes />
       <Toaster />
       <Sonner />
     </ErrorBoundary>
