@@ -19,6 +19,8 @@ export const StakingNetworkAlert: React.FC = () => {
   // Se chainId for null (WhAiLe wallet), assumir Ethereum Mainnet por padrão
   const effectiveChainId = chainId ?? 1; // 1 = Ethereum Mainnet
   
+  console.log('🚨 [NETWORK ALERT] ChainId:', chainId, '| Effective:', effectiveChainId, '| Using WhAiLe:', isUsingWhAiLe);
+  
   // Se não estiver conectado em nenhuma carteira, mostrar apenas um prompt para conectar
   if (!unifiedConnected && !externalConnected) {
     return (

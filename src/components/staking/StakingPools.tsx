@@ -31,6 +31,8 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   // Se chainId for null (WhAiLe wallet), assumir Ethereum Mainnet por padrão
   const effectiveChainId = chainId ?? 1; // 1 = Ethereum Mainnet
   
+  console.log('🏊 [STAKING POOLS] Current chainId:', chainId, '| Effective:', effectiveChainId, '| Connected:', isConnected);
+  
   // Check if connected to a supported network
   const isNetworkSupported = stakingConfig.supportedNetworks.some(network => network.id === effectiveChainId) ||
     stakingConfig.testNetworks.some(network => network.id === effectiveChainId);
@@ -39,6 +41,8 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   const networkName = stakingConfig.supportedNetworks.find(network => network.id === effectiveChainId)?.name ||
     stakingConfig.testNetworks.find(network => network.id === effectiveChainId)?.name ||
     "Ethereum Mainnet";
+  
+  console.log('🏊 [STAKING POOLS] Network:', networkName, '| Supported:', isNetworkSupported);
   
   // Generate a memoized list of staking pools with availability flags
   const enhancedPools = useMemo(() => {

@@ -88,6 +88,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   // Determine active wallet properties
   const getActiveWallet = () => {
     if (walletType === 'external' && isExternalConnected) {
+      console.log('🔗 [UNIFIED WALLET] Using external wallet with chainId:', externalChainId);
       return {
         address: externalAccount,
         signer: externalSigner,
@@ -95,6 +96,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
         chainId: externalChainId
       };
     } else if (walletType === 'whaile' && !localWallet.isLocked && localWallet.address) {
+      console.log('🐋 [UNIFIED WALLET] Using WhAiLe wallet with default chainId: 1 (Ethereum Mainnet)');
       return {
         address: localWallet.address,
         signer: localWallet.signer,
@@ -102,6 +104,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
         chainId: 1 // Ethereum Mainnet por padrão para WhAiLe
       };
     }
+    console.log('❌ [UNIFIED WALLET] No wallet connected');
     return {
       address: null,
       signer: null,
