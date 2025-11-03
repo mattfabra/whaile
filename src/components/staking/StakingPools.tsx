@@ -18,8 +18,7 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   onStake, 
   isCompact = false 
 }) => {
-  const { isConnected } = useUnifiedWallet();
-  const chainId = null; // Unified wallet doesn't expose chainId
+  const { isConnected, chainId } = useUnifiedWallet();
   const { assets } = useWallet();
   const { prices } = useCryptoPrices();
   const [searchQuery, setSearchQuery] = useState("");
@@ -29,15 +28,17 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   // Fixed coins that should always be displayed
   const fixedCoins = ["BTC", "ETH", "USDT"];
   
+  // Se chainId for null (WhAiLe wallet), assumir Ethereum Mainnet por padrão
+  const effectiveChainId = chainId ?? 1; // 1 = Ethereum Mainnet
+  
   // Check if connected to a supported network
-  const isNetworkSupported = chainId ? 
-    stakingConfig.supportedNetworks.some(network => network.id === chainId) :
-    false;
+  const isNetworkSupported = stakingConfig.supportedNetworks.some(network => network.id === effectiveChainId) ||
+    stakingConfig.testNetworks.some(network => network.id === effectiveChainId);
   
   // Get network name if connected
-  const networkName = chainId ? 
-    stakingConfig.supportedNetworks.find(network => network.id === chainId)?.name || "Unknown Network" :
-    null;
+  const networkName = stakingConfig.supportedNetworks.find(network => network.id === effectiveChainId)?.name ||
+    stakingConfig.testNetworks.find(network => network.id === effectiveChainId)?.name ||
+    "Ethereum Mainnet";
   
   // Generate a memoized list of staking pools with availability flags
   const enhancedPools = useMemo(() => {
