@@ -128,58 +128,57 @@ export default function InstallPWA() {
         </Card>
       ) : (
         <>
-          <Card className="p-8 mb-8 bg-gradient-to-br from-primary/5 to-secondary/5">
-            <div className="flex flex-col items-center text-center">
+          {isInstallable && (
+            <Card className="p-8 mb-8 bg-gradient-to-br from-primary/5 to-secondary/5 text-center">
               <div className="inline-flex items-center justify-center w-20 h-20 bg-primary/10 rounded-full mb-6">
                 <Download className="h-10 w-10 text-primary" />
               </div>
-              
-              {isIOS ? (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 text-primary">
-                    <Apple className="h-6 w-6" />
-                    <h3 className="text-xl font-semibold">iOS Installation</h3>
-                  </div>
-                  <div className="text-left space-y-3 bg-background/50 p-6 rounded-lg">
-                    <p className="font-semibold">How to install on iPhone/iPad:</p>
-                    <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
-                      <li>Tap the <strong>Share</strong> button (square with arrow)</li>
-                      <li>Scroll down and tap <strong>"Add to Home Screen"</strong></li>
-                      <li>Tap <strong>"Add"</strong> to confirm</li>
-                      <li>Find the WhAiLe icon on your home screen!</li>
-                    </ol>
-                  </div>
-                </div>
-              ) : isInstallable ? (
-                <>
-                  <h2 className="text-2xl font-bold mb-2">Ready to Install</h2>
-                  <p className="text-muted-foreground mb-6">
-                    Add WhAiLe to your home screen for quick access
-                  </p>
-                  <Button size="lg" onClick={handleInstallClick} className="gap-2">
-                    <Download className="h-5 w-5" />
-                    Install App
-                  </Button>
-                </>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 text-primary">
-                    <Chrome className="h-6 w-6" />
-                    <h3 className="text-xl font-semibold">Browser Installation</h3>
-                  </div>
-                  <div className="text-left space-y-3 bg-background/50 p-6 rounded-lg">
-                    <p className="font-semibold">How to install on Android:</p>
-                    <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
-                      <li>Open the browser menu (three dots)</li>
-                      <li>Tap <strong>"Add to Home screen"</strong> or <strong>"Install app"</strong></li>
-                      <li>Tap <strong>"Install"</strong> to confirm</li>
-                      <li>Find the WhAiLe icon on your home screen!</li>
-                    </ol>
-                  </div>
-                </div>
-              )}
-            </div>
-          </Card>
+              <h2 className="text-2xl font-bold mb-2">Ready to Install</h2>
+              <p className="text-muted-foreground mb-6">
+                Add WhAiLe to your home screen for quick access
+              </p>
+              <Button size="lg" onClick={handleInstallClick} className="gap-2">
+                <Download className="h-5 w-5" />
+                Install App
+              </Button>
+            </Card>
+          )}
+
+          <div className="grid md:grid-cols-2 gap-6 mb-8">
+            {/* iOS Installation */}
+            <Card className="p-6 bg-gradient-to-br from-primary/5 to-secondary/5">
+              <div className="flex items-center gap-3 text-primary mb-4">
+                <Apple className="h-7 w-7" />
+                <h3 className="text-xl font-semibold">Como Instalar no iOS</h3>
+              </div>
+              <div className="space-y-3 bg-background/50 p-5 rounded-lg">
+                <p className="font-semibold text-sm">Siga estes passos no iPhone ou iPad:</p>
+                <ol className="list-decimal list-inside space-y-2.5 text-sm text-muted-foreground">
+                  <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta) no Safari</li>
+                  <li>Role para baixo e toque em <strong>"Adicionar à Tela de Início"</strong></li>
+                  <li>Toque em <strong>"Adicionar"</strong> para confirmar</li>
+                  <li>Pronto! Encontre o ícone do WhAiLe na sua tela inicial</li>
+                </ol>
+              </div>
+            </Card>
+
+            {/* Android Installation */}
+            <Card className="p-6 bg-gradient-to-br from-secondary/5 to-primary/5">
+              <div className="flex items-center gap-3 text-primary mb-4">
+                <Chrome className="h-7 w-7" />
+                <h3 className="text-xl font-semibold">Como Instalar no Android</h3>
+              </div>
+              <div className="space-y-3 bg-background/50 p-5 rounded-lg">
+                <p className="font-semibold text-sm">Siga estes passos no Chrome ou outro navegador:</p>
+                <ol className="list-decimal list-inside space-y-2.5 text-sm text-muted-foreground">
+                  <li>Abra o menu do navegador (três pontos no canto superior)</li>
+                  <li>Toque em <strong>"Adicionar à tela inicial"</strong> ou <strong>"Instalar app"</strong></li>
+                  <li>Toque em <strong>"Instalar"</strong> para confirmar</li>
+                  <li>Pronto! Encontre o ícone do WhAiLe na sua tela inicial</li>
+                </ol>
+              </div>
+            </Card>
+          </div>
 
           <div className="grid md:grid-cols-2 gap-4 mb-8">
             {features.map((feature, index) => (
