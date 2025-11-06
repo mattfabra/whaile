@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut, Book } from "lucide-react";
+import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut, Book, Download } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
@@ -94,6 +94,15 @@ export const Header = () => {
           </div>
         </div>
         <div className="flex justify-center items-center gap-2 mt-3 flex-wrap">
+          <Button 
+            onClick={() => navigate('/install')}
+            variant="default"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/install' ? 'bg-primary/90' : ''}`}
+            size="sm"
+          >
+            <Download className="h-4 w-4" />
+            <span className="text-xs">Install App</span>
+          </Button>
           <Button 
             onClick={() => navigate('/education')}
             variant="outline"
