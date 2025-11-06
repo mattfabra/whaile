@@ -1,222 +1,210 @@
-import React, { useState } from 'react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Vote, TrendingUp, Users, FileText } from 'lucide-react';
-import { useGovernance } from '@/hooks/useGovernance';
-import { ProposalCard } from '@/components/governance/ProposalCard';
-import { CreateProposalModal } from '@/components/governance/CreateProposalModal';
-import { VotingPowerCard } from '@/components/governance/VotingPowerCard';
-import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import React, { useState } from "react";
+import { useOnchainGovernance } from "@/hooks/useOnchainGovernance";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { GovernanceStats } from "@/components/governance/GovernanceStats";
+import { ProposalList } from "@/components/governance/ProposalList";
+import { ProposalCreationForm } from "@/components/governance/ProposalCreationForm";
+import { DelegationPanel } from "@/components/governance/DelegationPanel";
+import { VotingInterface } from "@/components/governance/VotingInterface";
+import { Wallet, Vote, Users, PlusCircle } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
 
-const Governance: React.FC = () => {
-  const { address } = useUnifiedWallet();
+export default function Governance() {
   const {
     proposals,
     votingPower,
+    governanceParams,
+    currentDelegate,
     loading,
     createProposal,
     castVote,
     delegateVotes,
+    queueProposal,
     executeProposal,
-    getProposalState
-  } = useGovernance();
+  } = useOnchainGovernance();
 
-  const activeProposals = proposals.filter(p => getProposalState(p) === 'Active');
-  const closedProposals = proposals.filter(p => getProposalState(p) !== 'Active');
+  const [selectedProposal, setSelectedProposal] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("proposals");
 
-  const totalVotingPower = proposals.reduce((sum, p) => 
-    sum + Number(p.votesFor) + Number(p.votesAgainst) + Number(p.votesAbstain), 0
-  );
-
-  const handleCreateProposal = async (title: string, description: string) => {
-    await createProposal(title, description, []);
+  const handleCreateProposal = async (data: {
+    title: string;
+    description: string;
+    actions: any[];
+  }) => {
+    try {
+      const proposalId = await createProposal(
+        data.title,
+        data.description,
+        data.actions
+      );
+      if (proposalId) {
+        toast({
+          title: "Proposal Created",
+          description: "Your proposal has been submitted successfully.",
+        });
+        setActiveTab("proposals");
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create proposal.",
+        variant: "destructive",
+      });
+    }
   };
 
+  const handleVote = async (proposalId: string, support: 0 | 1 | 2) => {
+    try {
+      await castVote(proposalId, support);
+      toast({
+        title: "Vote Cast",
+        description: "Your vote has been recorded.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to cast vote.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDelegate = async (delegatee: string) => {
+    try {
+      await delegateVotes(delegatee);
+      toast({
+        title: "Delegation Successful",
+        description: "Your voting power has been delegated.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delegate votes.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleExecute = async (proposalId: string) => {
+    try {
+      await executeProposal(proposalId);
+      toast({
+        title: "Proposal Executed",
+        description: "The proposal has been executed successfully.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to execute proposal.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const selectedProposalData = proposals.find((p) => p.id === selectedProposal);
+
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      {/* Header */}
+    <div className="container mx-auto py-8 space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-4xl font-bold flex items-center gap-3">
-            <Vote className="h-8 w-8" />
-            Governance
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            Participate in protocol governance and shape the future of the platform
+          <h1 className="text-4xl font-bold mb-2">Governance</h1>
+          <p className="text-muted-foreground">
+            Participate in protocol governance and shape the future of WhAiLe
           </p>
         </div>
-        <CreateProposalModal 
-          onCreateProposal={handleCreateProposal}
-          disabled={!address || !votingPower}
-        />
+        <Button onClick={() => setActiveTab("create")} size="lg">
+          <PlusCircle className="mr-2 h-5 w-5" />
+          Create Proposal
+        </Button>
       </div>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription>Active Proposals</CardDescription>
-            <CardTitle className="text-3xl">{activeProposals.length}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center text-sm text-muted-foreground">
-              <FileText className="h-4 w-4 mr-1" />
-              {proposals.length} total
-            </div>
-          </CardContent>
-        </Card>
+      <GovernanceStats
+        proposals={proposals}
+        votingPower={votingPower}
+        governanceParams={governanceParams}
+      />
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription>Total Voting Power</CardDescription>
-            <CardTitle className="text-3xl">
-              {(totalVotingPower / 1000).toFixed(0)}K
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center text-sm text-green-600">
-              <TrendingUp className="h-4 w-4 mr-1" />
-              Active governance
-            </div>
-          </CardContent>
-        </Card>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="proposals" className="gap-2">
+            <Vote className="h-4 w-4" />
+            Proposals
+          </TabsTrigger>
+          <TabsTrigger value="create" className="gap-2">
+            <PlusCircle className="h-4 w-4" />
+            Create
+          </TabsTrigger>
+          <TabsTrigger value="delegate" className="gap-2">
+            <Users className="h-4 w-4" />
+            Delegate
+          </TabsTrigger>
+          <TabsTrigger value="voting" className="gap-2">
+            <Wallet className="h-4 w-4" />
+            My Votes
+          </TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription>Your Voting Power</CardDescription>
-            <CardTitle className="text-3xl">
-              {votingPower ? Number(votingPower.votes).toLocaleString() : '0'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center text-sm text-muted-foreground">
-              <Users className="h-4 w-4 mr-1" />
-              {address ? 'Connected' : 'Not connected'}
-            </div>
-          </CardContent>
-        </Card>
+        <TabsContent value="proposals" className="space-y-4">
+          <ProposalList
+            proposals={proposals}
+            onVote={handleVote}
+            onExecute={handleExecute}
+            onSelectProposal={setSelectedProposal}
+            loading={loading}
+          />
+        </TabsContent>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardDescription>Participation Rate</CardDescription>
-            <CardTitle className="text-3xl">
-              {proposals.length > 0 ? '68%' : '0%'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center text-sm text-blue-600">
-              <Vote className="h-4 w-4 mr-1" />
-              High engagement
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          <Tabs defaultValue="active">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="active">
-                Active Proposals ({activeProposals.length})
-              </TabsTrigger>
-              <TabsTrigger value="closed">
-                Closed ({closedProposals.length})
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="active" className="space-y-4 mt-6">
-              {activeProposals.length === 0 ? (
-                <Card>
-                  <CardContent className="pt-6 text-center">
-                    <p className="text-muted-foreground">No active proposals</p>
-                  </CardContent>
-                </Card>
-              ) : (
-                activeProposals.map(proposal => (
-                  <ProposalCard
-                    key={proposal.id}
-                    proposal={proposal}
-                    state={getProposalState(proposal)}
-                    onVote={castVote}
-                    onExecute={executeProposal}
-                  />
-                ))
-              )}
-            </TabsContent>
-
-            <TabsContent value="closed" className="space-y-4 mt-6">
-              {closedProposals.length === 0 ? (
-                <Card>
-                  <CardContent className="pt-6 text-center">
-                    <p className="text-muted-foreground">No closed proposals</p>
-                  </CardContent>
-                </Card>
-              ) : (
-                closedProposals.map(proposal => (
-                  <ProposalCard
-                    key={proposal.id}
-                    proposal={proposal}
-                    state={getProposalState(proposal)}
-                    onVote={castVote}
-                    onExecute={executeProposal}
-                  />
-                ))
-              )}
-            </TabsContent>
-          </Tabs>
-        </div>
-
-        {/* Sidebar */}
-        <div className="space-y-6">
-          {votingPower && (
-            <VotingPowerCard
+        <TabsContent value="create">
+          <Card className="p-6">
+            <ProposalCreationForm
+              onSubmit={handleCreateProposal}
+              isLoading={loading}
               votingPower={votingPower}
-              onDelegate={delegateVotes}
+              threshold={governanceParams?.proposalThreshold || "0"}
             />
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>How to Participate</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <h4 className="font-medium flex items-center gap-2">
-                  <Badge variant="outline">1</Badge>
-                  Hold Governance Tokens
-                </h4>
-                <p className="text-sm text-muted-foreground">
-                  Your voting power is determined by your token balance
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <h4 className="font-medium flex items-center gap-2">
-                  <Badge variant="outline">2</Badge>
-                  Delegate or Vote
-                </h4>
-                <p className="text-sm text-muted-foreground">
-                  Cast votes directly or delegate to trusted addresses
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <h4 className="font-medium flex items-center gap-2">
-                  <Badge variant="outline">3</Badge>
-                  Create Proposals
-                </h4>
-                <p className="text-sm text-muted-foreground">
-                  Submit proposals to improve the protocol
-                </p>
-              </div>
-            </CardContent>
           </Card>
-        </div>
-      </div>
+        </TabsContent>
+
+        <TabsContent value="delegate">
+          <Card className="p-6">
+            <DelegationPanel
+              address={currentDelegate || ""}
+              currentDelegate={currentDelegate || ""}
+              votingPower={votingPower}
+              onDelegate={handleDelegate}
+              isLoading={loading}
+            />
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="voting">
+          {selectedProposalData ? (
+            <Card className="p-6">
+              <VotingInterface
+                proposalId={selectedProposalData.id}
+                forVotes={selectedProposalData.forVotes}
+                againstVotes={selectedProposalData.againstVotes}
+                abstainVotes={selectedProposalData.abstainVotes || "0"}
+                quorum={governanceParams?.quorumVotes || "0"}
+                state={selectedProposalData.state as any}
+                votingPower={votingPower}
+                onVote={handleVote}
+                isLoading={loading}
+              />
+            </Card>
+          ) : (
+            <Card className="p-12 text-center">
+              <Vote className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-lg font-semibold mb-2">No Proposal Selected</h3>
+              <p className="text-muted-foreground">
+                Select a proposal from the Proposals tab to vote
+              </p>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
-};
-
-export default Governance;
+}

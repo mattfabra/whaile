@@ -1,170 +1,114 @@
-import { useState } from 'react';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Users, Loader2, CheckCircle2 } from 'lucide-react';
-import { ethers } from 'ethers';
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { Users, Info, CheckCircle } from "lucide-react";
 
 interface DelegationPanelProps {
-  address: string | null;
+  address: string;
   currentDelegate: string;
   votingPower: string;
   onDelegate: (delegatee: string) => Promise<void>;
   isLoading: boolean;
 }
 
-export const DelegationPanel = ({
+export const DelegationPanel: React.FC<DelegationPanelProps> = ({
   address,
   currentDelegate,
   votingPower,
   onDelegate,
-  isLoading
-}: DelegationPanelProps) => {
-  const [delegatee, setDelegatee] = useState('');
-
-  const isDelegated = currentDelegate !== ethers.ZeroAddress;
-  const isDelegatedToSelf = address && currentDelegate.toLowerCase() === address.toLowerCase();
+  isLoading,
+}) => {
+  const [delegatee, setDelegatee] = useState("");
 
   const handleDelegate = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!delegatee || !ethers.isAddress(delegatee)) {
-      return;
-    }
-
     await onDelegate(delegatee);
-    setDelegatee('');
+    setDelegatee("");
   };
 
-  const handleDelegateToSelf = async () => {
-    if (!address) return;
-    await onDelegate(address);
+  const handleSelfDelegate = () => {
+    setDelegatee(address);
   };
+
+  const isDelegatingToSelf = currentDelegate.toLowerCase() === address.toLowerCase();
 
   return (
-    <Card className="p-6 space-y-6">
+    <div className="space-y-6">
       <div>
-        <div className="flex items-center gap-2 mb-2">
-          <Users className="h-5 w-5" />
-          <h3 className="text-lg font-semibold">Delegação de Votos</h3>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Delegue seus votos para participar do processo de governance
+        <h2 className="text-2xl font-bold mb-2">Delegate Voting Power</h2>
+        <p className="text-muted-foreground">
+          Delegate your voting power to another address or vote directly yourself
         </p>
       </div>
 
-      {/* Current Delegation Status */}
-      <div className="space-y-3">
-        <div className="p-4 bg-muted rounded-lg space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">Status de Delegação</span>
-            <Badge variant={isDelegated ? 'default' : 'secondary'}>
-              {isDelegated ? 'Delegado' : 'Não Delegado'}
-            </Badge>
-          </div>
-
-          {isDelegated && (
-            <>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-muted-foreground">Delegado para</span>
-                <span className="text-sm font-mono">
-                  {isDelegatedToSelf ? (
-                    <Badge variant="outline">
-                      <CheckCircle2 className="h-3 w-3 mr-1" />
-                      Você mesmo
-                    </Badge>
-                  ) : (
-                    `${currentDelegate.slice(0, 6)}...${currentDelegate.slice(-4)}`
+      <Card className="p-4 bg-muted/50">
+        <div className="flex items-start gap-3">
+          <Info className="h-5 w-5 text-primary mt-0.5" />
+          <div className="space-y-2 text-sm">
+            <p>
+              <strong>Current Voting Power:</strong> {(Number(votingPower) / 1000).toFixed(1)}K WHAI
+            </p>
+            <p>
+              <strong>Current Delegate:</strong>{" "}
+              {currentDelegate ? (
+                <>
+                  {currentDelegate.slice(0, 6)}...{currentDelegate.slice(-4)}
+                  {isDelegatingToSelf && (
+                    <CheckCircle className="inline-block ml-2 h-4 w-4 text-green-500" />
                   )}
-                </span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-muted-foreground">Voting Power</span>
-                <span className="text-sm font-semibold">
-                  {parseFloat(votingPower).toFixed(2)} WHAI
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-
-        {!isDelegated && (
-          <div className="p-4 border-2 border-dashed border-yellow-600/50 rounded-lg bg-yellow-600/5">
-            <p className="text-sm text-yellow-600 dark:text-yellow-500">
-              <strong>Atenção:</strong> Você precisa delegar seus votos (mesmo para si mesmo) antes de poder votar ou criar propostas.
+                </>
+              ) : (
+                "Not delegated"
+              )}
             </p>
           </div>
-        )}
-      </div>
+        </div>
+      </Card>
 
-      {/* Delegate to Self Button */}
-      {!isDelegatedToSelf && (
-        <Button
-          variant="outline"
-          onClick={handleDelegateToSelf}
-          disabled={isLoading}
-          className="w-full"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Delegando...
-            </>
-          ) : (
-            <>
-              <CheckCircle2 className="mr-2 h-4 w-4" />
-              Delegar para Mim Mesmo
-            </>
-          )}
-        </Button>
-      )}
-
-      {/* Delegate to Another Address */}
       <form onSubmit={handleDelegate} className="space-y-4">
-        <div>
-          <Label htmlFor="delegatee">Delegar para Outro Endereço</Label>
+        <div className="space-y-2">
+          <Label htmlFor="delegatee">Delegate Address</Label>
           <Input
             id="delegatee"
             value={delegatee}
             onChange={(e) => setDelegatee(e.target.value)}
             placeholder="0x..."
-            disabled={isLoading}
+            required
           />
-          <p className="text-xs text-muted-foreground mt-1">
-            Digite o endereço para quem deseja delegar seu voting power
-          </p>
         </div>
 
-        <Button
-          type="submit"
-          variant="default"
-          disabled={isLoading || !delegatee || !ethers.isAddress(delegatee)}
-          className="w-full"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Delegando...
-            </>
-          ) : (
-            'Delegar Votos'
-          )}
-        </Button>
+        <div className="flex gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleSelfDelegate}
+            className="flex-1"
+          >
+            <Users className="h-4 w-4 mr-2" />
+            Delegate to Self
+          </Button>
+          <Button type="submit" disabled={isLoading || !delegatee} className="flex-1">
+            {isLoading ? "Delegating..." : "Delegate"}
+          </Button>
+        </div>
       </form>
 
-      {/* Info Box */}
-      <div className="text-xs text-muted-foreground space-y-1 p-3 bg-muted/50 rounded-lg">
-        <p><strong>Como funciona:</strong></p>
-        <ul className="list-disc list-inside space-y-1 ml-2">
-          <li>Delegue seus votos para você mesmo ou outro endereço</li>
-          <li>O voting power é baseado no saldo de WHAI tokens</li>
-          <li>Você pode mudar a delegação a qualquer momento</li>
-          <li>A delegação não transfere seus tokens</li>
-        </ul>
-      </div>
-    </Card>
+      <Card className="p-4 border-amber-500/50 bg-amber-500/10">
+        <div className="flex items-start gap-3">
+          <Info className="h-5 w-5 text-amber-500 mt-0.5" />
+          <div className="text-sm">
+            <h4 className="font-semibold mb-1">About Delegation</h4>
+            <ul className="space-y-1 text-muted-foreground">
+              <li>• Delegation does not transfer your tokens</li>
+              <li>• You can change your delegate at any time</li>
+              <li>• Delegating to yourself allows you to vote directly</li>
+              <li>• Delegated voting power is used for all active proposals</li>
+            </ul>
+          </div>
+        </div>
+      </Card>
+    </div>
   );
 };
