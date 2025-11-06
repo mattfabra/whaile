@@ -30,6 +30,7 @@ const CryptoDetails = lazy(() => import('../../pages/CryptoDetails'));
 // Lazy load - Advanced features
 const MultiChain = lazy(() => import('../../pages/MultiChain'));
 const Security = lazy(() => import('../../pages/Security'));
+const SecurityAudit = lazy(() => import('../../pages/SecurityAudit'));
 const Compliance = lazy(() => import('../../pages/Compliance'));
 const Social = lazy(() => import('../../pages/Social'));
 const AdvancedDeFi = lazy(() => import('../../pages/AdvancedDeFi'));
@@ -85,6 +86,7 @@ export const LazyRoutes = () => {
         {/* Advanced features */}
         <Route path="/multichain" element={<MultiChain />} />
         <Route path="/security" element={<Security />} />
+        <Route path="/security-audit" element={<SecurityAudit />} />
         <Route path="/compliance" element={<Compliance />} />
         <Route path="/social" element={<Social />} />
         <Route path="/advanced-defi" element={<AdvancedDeFi />} />

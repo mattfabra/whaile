@@ -339,9 +339,9 @@ export class ComplianceMonitor {
         generated_at: report.generated_at.toISOString(),
         overall_status: report.overall_status,
         compliance_score: report.compliance_score,
-        checks: report.checks,
-        recommendations: report.recommendations,
-        regulatory_requirements: report.regulatory_requirements
+        checks: report.checks as any,
+        recommendations: report.recommendations as any,
+        regulatory_requirements: report.regulatory_requirements as any
       });
     } catch (error) {
       console.error('[COMPLIANCE] Error logging report:', error);
@@ -361,13 +361,13 @@ export class ComplianceMonitor {
       if (error) throw error;
 
       return (data || []).map(report => ({
-        report_id: report.report_id,
-        generated_at: new Date(report.generated_at),
-        overall_status: report.overall_status,
-        compliance_score: report.compliance_score,
-        checks: report.checks || [],
-        recommendations: report.recommendations || [],
-        regulatory_requirements: report.regulatory_requirements || []
+        report_id: report.report_id as string,
+        generated_at: new Date(report.generated_at as string),
+        overall_status: report.overall_status as 'compliant' | 'non_compliant' | 'warning',
+        compliance_score: report.compliance_score as number,
+        checks: (report.checks as any) || [],
+        recommendations: (report.recommendations as any) || [],
+        regulatory_requirements: (report.regulatory_requirements as any) || []
       }));
     } catch (error) {
       console.error('[COMPLIANCE] Error getting history:', error);

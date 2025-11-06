@@ -120,7 +120,7 @@ export class SecurityScanner {
       // Check 2FA status
       const { data: profile } = await supabase
         .from('profiles')
-        .select('two_factor_enabled, email_verified')
+        .select('two_factor_enabled, email_verified, email')
         .eq('user_id', userId)
         .single();
 
@@ -155,10 +155,11 @@ export class SecurityScanner {
       }
 
       // Check for weak password indicators (recent password changes, failed login attempts)
+      // Note: login_attempts table doesn't have user_id, so we check email from profile
       const { data: loginAttempts } = await supabase
         .from('login_attempts')
         .select('*')
-        .eq('user_id', userId)
+        .eq('email', profile?.email || '')
         .eq('success', false)
         .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
         .order('created_at', { ascending: false });
@@ -438,7 +439,7 @@ export class SecurityScanner {
         low_count: result.summary.low,
         info_count: result.summary.info,
         security_score: result.score,
-        scan_data: result.vulnerabilities
+        scan_data: result.vulnerabilities as any
       });
     } catch (error) {
       console.error('[SECURITY] Error logging scan result:', error);
@@ -458,20 +459,20 @@ export class SecurityScanner {
       if (error) throw error;
 
       return (data || []).map(scan => ({
-        scan_id: scan.scan_id,
-        started_at: new Date(scan.started_at),
-        completed_at: new Date(scan.completed_at),
-        duration_ms: scan.duration_ms,
-        vulnerabilities: scan.scan_data || [],
+        scan_id: scan.scan_id as string,
+        started_at: new Date(scan.started_at as string),
+        completed_at: new Date(scan.completed_at as string),
+        duration_ms: scan.duration_ms as number,
+        vulnerabilities: (scan.scan_data as any) || [],
         summary: {
-          total: scan.vulnerabilities_found,
-          critical: scan.critical_count,
-          high: scan.high_count,
-          medium: scan.medium_count,
-          low: scan.low_count,
-          info: scan.info_count
+          total: scan.vulnerabilities_found as number,
+          critical: scan.critical_count as number,
+          high: scan.high_count as number,
+          medium: scan.medium_count as number,
+          low: scan.low_count as number,
+          info: scan.info_count as number
         },
-        score: scan.security_score
+        score: scan.security_score as number
       }));
     } catch (error) {
       console.error('[SECURITY] Error getting scan history:', error);
@@ -489,13 +490,13 @@ export class SecurityScanner {
         .single();
 
       if (scan && scan.scan_data) {
-        const updatedVulnerabilities = (scan.scan_data as SecurityVulnerability[]).map(v =>
+        const updatedVulnerabilities = ((scan.scan_data as any) as SecurityVulnerability[]).map(v =>
           v.id === vulnerabilityId ? { ...v, status } : v
         );
 
         await supabase
           .from('security_scans')
-          .update({ scan_data: updatedVulnerabilities })
+          .update({ scan_data: updatedVulnerabilities as any })
           .eq('scan_id', scanId);
       }
     } catch (error) {

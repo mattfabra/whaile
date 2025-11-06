@@ -77,6 +77,48 @@ export type Database = {
         }
         Relationships: []
       }
+      compliance_reports: {
+        Row: {
+          checks: Json
+          compliance_score: number
+          created_at: string
+          generated_at: string
+          id: string
+          overall_status: string
+          recommendations: Json
+          regulatory_requirements: Json
+          report_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          checks: Json
+          compliance_score: number
+          created_at?: string
+          generated_at: string
+          id?: string
+          overall_status: string
+          recommendations: Json
+          regulatory_requirements: Json
+          report_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          checks?: Json
+          compliance_score?: number
+          created_at?: string
+          generated_at?: string
+          id?: string
+          overall_status?: string
+          recommendations?: Json
+          regulatory_requirements?: Json
+          report_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       governance_delegations: {
         Row: {
           created_at: string
@@ -198,6 +240,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      kyc_verifications: {
+        Row: {
+          created_at: string
+          documents: Json | null
+          id: string
+          rejection_reason: string | null
+          status: string
+          submitted_at: string | null
+          updated_at: string
+          user_id: string
+          verification_data: Json | null
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          documents?: Json | null
+          id?: string
+          rejection_reason?: string | null
+          status: string
+          submitted_at?: string | null
+          updated_at?: string
+          user_id: string
+          verification_data?: Json | null
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          documents?: Json | null
+          id?: string
+          rejection_reason?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+          user_id?: string
+          verification_data?: Json | null
+          verified_at?: string | null
+        }
+        Relationships: []
       }
       liquidity_mining_rewards: {
         Row: {
@@ -714,6 +795,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      security_scans: {
+        Row: {
+          completed_at: string
+          created_at: string
+          critical_count: number
+          duration_ms: number
+          high_count: number
+          id: string
+          info_count: number
+          low_count: number
+          medium_count: number
+          scan_data: Json | null
+          scan_id: string
+          security_score: number
+          started_at: string
+          updated_at: string
+          user_id: string
+          vulnerabilities_found: number
+        }
+        Insert: {
+          completed_at: string
+          created_at?: string
+          critical_count?: number
+          duration_ms: number
+          high_count?: number
+          id?: string
+          info_count?: number
+          low_count?: number
+          medium_count?: number
+          scan_data?: Json | null
+          scan_id: string
+          security_score: number
+          started_at: string
+          updated_at?: string
+          user_id: string
+          vulnerabilities_found?: number
+        }
+        Update: {
+          completed_at?: string
+          created_at?: string
+          critical_count?: number
+          duration_ms?: number
+          high_count?: number
+          id?: string
+          info_count?: number
+          low_count?: number
+          medium_count?: number
+          scan_data?: Json | null
+          scan_id?: string
+          security_score?: number
+          started_at?: string
+          updated_at?: string
+          user_id?: string
+          vulnerabilities_found?: number
+        }
+        Relationships: []
       }
       security_sessions: {
         Row: {
