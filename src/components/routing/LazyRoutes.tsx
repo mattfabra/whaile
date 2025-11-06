@@ -39,6 +39,9 @@ const MobileDashboard = lazy(() => import('../../pages/MobileDashboard'));
 const DeFiInsurance = lazy(() => import('../../pages/DeFiInsurance'));
 const PoolDetailsPage = lazy(() => import('../../pages/PoolDetailsPage'));
 
+// Lazy load - Documentation
+const Documentation = lazy(() => import('../../pages/Documentation'));
+
 // Lazy load - Legal pages
 const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('../../pages/PrivacyPolicy'));
@@ -103,6 +106,10 @@ export const LazyRoutes = () => {
         <Route path="/defi-insurance" element={<DeFiInsurance />} />
         <Route path="/blockchain-insurance" element={<DeFiInsurance />} />
         <Route path="/p2p-insurance" element={<DeFiInsurance />} />
+        
+        {/* Documentation */}
+        <Route path="/docs" element={<Documentation />} />
+        <Route path="/documentation" element={<Documentation />} />
         
         {/* Legal pages */}
         <Route path="/terms" element={<TermsOfService />} />

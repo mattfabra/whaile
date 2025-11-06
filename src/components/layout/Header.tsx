@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut } from "lucide-react";
+import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut, Book } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
@@ -111,6 +111,15 @@ export const Header = () => {
           >
             <Users className="h-4 w-4" />
             <span className="text-xs">Community</span>
+          </Button>
+          <Button 
+            onClick={() => navigate('/docs')}
+            variant="outline"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/docs' || location.pathname === '/documentation' ? 'bg-accent text-accent-foreground' : ''}`}
+            size="sm"
+          >
+            <Book className="h-4 w-4" />
+            <span className="text-xs">Docs</span>
           </Button>
           <Button 
             onClick={() => navigate('/deposit')}
