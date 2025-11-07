@@ -409,6 +409,78 @@ export type Database = {
         }
         Relationships: []
       }
+      monitoring_alerts: {
+        Row: {
+          alert_category: string
+          alert_type: string
+          created_at: string | null
+          id: string
+          message: string
+          metadata: Json | null
+          resolved: boolean | null
+          resolved_at: string | null
+          resolved_by: string | null
+          title: string
+          updated_at: string | null
+        }
+        Insert: {
+          alert_category: string
+          alert_type: string
+          created_at?: string | null
+          id?: string
+          message: string
+          metadata?: Json | null
+          resolved?: boolean | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          title: string
+          updated_at?: string | null
+        }
+        Update: {
+          alert_category?: string
+          alert_type?: string
+          created_at?: string | null
+          id?: string
+          message?: string
+          metadata?: Json | null
+          resolved?: boolean | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          title?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      monitoring_metrics: {
+        Row: {
+          created_at: string | null
+          id: string
+          metadata: Json | null
+          metric_name: string
+          metric_type: string
+          metric_value: number
+          timestamp: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          metadata?: Json | null
+          metric_name: string
+          metric_type: string
+          metric_value: number
+          timestamp?: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          metadata?: Json | null
+          metric_name?: string
+          metric_type?: string
+          metric_value?: number
+          timestamp?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           action_url: string | null
@@ -1030,6 +1102,7 @@ export type Database = {
         Returns: number
       }
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
+      cleanup_old_monitoring_metrics: { Args: never; Returns: undefined }
       consume_auth_nonce: { Args: { p_nonce: string }; Returns: boolean }
       execute_governance_proposal: {
         Args: { p_proposal_id: string }
