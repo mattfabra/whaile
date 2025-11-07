@@ -79,6 +79,18 @@ export const useRealDex = () => {
         // Initialize price service with Chainlink oracle support
         priceService.initialize(provider);
 
+        // Initialize Whaile contracts if signer is available
+        if (signer) {
+          try {
+            const { whaileContractsService } = await import('@/services/contracts/whaileContracts');
+            await whaileContractsService.initialize(provider, signer);
+            console.log('✅ Whaile contracts initialized with signer');
+          } catch (whaileErr) {
+            console.warn('Whaile contracts not available:', whaileErr);
+            // Continue even if Whaile contracts fail - DEX can still work with Uniswap
+          }
+        }
+
         setIsInitialized(true);
         console.log(`✅ Real DEX initialized: ${addresses.dexName} on ${currentNetwork.displayName}`);
         console.log(`✅ Price oracles initialized (Chainlink + CoinGecko fallback)`);

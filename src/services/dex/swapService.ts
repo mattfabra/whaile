@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { SwapQuote } from '@/types/contracts';
 import { unifiedPriceOracle } from './unifiedPriceOracle';
 import { routingService, Route } from './routingService';
+import { tokenMappingService } from './tokenMappingService';
 
 export class SwapService {
   async getSwapQuote(
@@ -57,14 +58,31 @@ export class SwapService {
     }
   }
 
+  /**
+   * Execute swap with real blockchain integration
+   */
   async executeSwap(
     tokenIn: string,
     tokenOut: string,
     amountIn: string,
-    minimumAmountOut: string
+    minimumAmountOut: string,
+    signer?: any,
+    chainId?: number
   ): Promise<{ success: boolean; txHash?: string; error?: string }> {
     try {
-      // Use the new real swap edge function
+      // If signer provided, use real blockchain
+      if (signer && chainId) {
+        return await this.executeSwapReal(
+          tokenIn,
+          tokenOut,
+          amountIn,
+          minimumAmountOut,
+          signer,
+          chainId
+        );
+      }
+
+      // Fallback: Use edge function for supabase-based swap
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         return { success: false, error: 'User not authenticated' };
@@ -81,7 +99,7 @@ export class SwapService {
           tokenOut,
           amountIn,
           minimumAmountOut,
-          walletAddress: user.id, // Using user ID as wallet address for now
+          walletAddress: user.id,
           slippage: 0.5
         },
         headers: {
@@ -104,12 +122,148 @@ export class SwapService {
         error: result.error
       };
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Swap execution error:', error);
       return { 
         success: false, 
-        error: 'Network error: ' + error.message 
+        error: error.message || 'Swap execution failed' 
       };
+    }
+  }
+
+  /**
+   * Execute swap using real smart contracts
+   */
+  private async executeSwapReal(
+    tokenIn: string,
+    tokenOut: string,
+    amountIn: string,
+    minimumAmountOut: string,
+    signer: any,
+    chainId: number
+  ): Promise<{ success: boolean; txHash?: string; error?: string }> {
+    try {
+      console.log('🔄 Executing real swap:', { tokenIn, tokenOut, amountIn });
+
+      const { whaileContractsService } = await import('@/services/contracts/whaileContracts');
+      const { getContractAddresses } = await import('@/config/contractAddresses');
+
+      // Initialize contracts service
+      const provider = signer.provider;
+      await whaileContractsService.initialize(provider, signer);
+
+      // Get token addresses
+      const token0Address = tokenMappingService.getTokenAddress(tokenIn, chainId);
+      const token1Address = tokenMappingService.getTokenAddress(tokenOut, chainId);
+
+      // Get router address
+      const addresses = getContractAddresses(chainId);
+      if (!addresses) {
+        return { success: false, error: 'Network not supported' };
+      }
+
+      // Check if it's ETH/WETH swap
+      const isETHIn = tokenIn.toUpperCase() === 'ETH' || tokenIn.toUpperCase() === 'WETH';
+
+      // Approve tokens if not ETH
+      if (!isETHIn) {
+        console.log('✅ Approving token...');
+        await this.approveToken(signer, token0Address, amountIn, addresses.WhaileRouter, chainId);
+      }
+
+      // Build swap path
+      const path = [token0Address, token1Address];
+      const deadline = Math.floor(Date.now() / 1000) + 1200; // 20 minutes
+
+      // Execute swap
+      console.log('🔨 Executing swap on-chain...');
+      const tx = await whaileContractsService.swapExactTokensForTokens(
+        amountIn,
+        minimumAmountOut,
+        path,
+        deadline
+      );
+
+      // Wait for confirmation
+      console.log('⏳ Waiting for confirmation...');
+      const receipt = await tx.wait();
+      console.log('✅ Swap completed:', receipt.hash);
+
+      // Save transaction to Supabase
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from('transactions').insert({
+          user_id: user.id,
+          transaction_type: 'swap',
+          from_asset: tokenIn,
+          to_asset: tokenOut,
+          from_amount: parseFloat(amountIn),
+          to_amount: parseFloat(minimumAmountOut),
+          tx_hash: receipt.hash,
+          status: 'confirmed',
+          chain_id: chainId,
+          block_number: receipt.blockNumber
+        });
+      }
+
+      return {
+        success: true,
+        txHash: receipt.hash
+      };
+
+    } catch (error: any) {
+      console.error('Real swap failed:', error);
+      return {
+        success: false,
+        error: error.message || 'Swap execution failed'
+      };
+    }
+  }
+
+  /**
+   * Approve token for router
+   */
+  private async approveToken(
+    signer: any,
+    tokenAddress: string,
+    amount: string,
+    spender: string,
+    chainId: number
+  ): Promise<void> {
+    try {
+      const { TokenService } = await import('@/services/wallet/tokenService');
+      const userAddress = await signer.getAddress();
+
+      // Check current allowance
+      const allowance = await TokenService.getAllowance(
+        tokenAddress,
+        userAddress,
+        spender,
+        chainId.toString()
+      );
+
+      // If allowance is sufficient, skip approval
+      if (parseFloat(allowance) >= parseFloat(amount)) {
+        console.log('✅ Token already approved');
+        return;
+      }
+
+      // Approve unlimited amount to save gas on future swaps
+      console.log('📝 Approving token spending...');
+      const approveTx = await TokenService.approveToken(
+        signer,
+        tokenAddress,
+        spender,
+        '115792089237316195423570985008687907853269984665640564039457584007913129639935', // uint256 max
+        chainId.toString()
+      );
+
+      await approveTx.wait();
+      console.log('✅ Token approved successfully');
+
+    } catch (error: any) {
+      console.error('Token approval failed:', error);
+      throw new Error(`Token approval failed: ${error.message}`);
     }
   }
 

@@ -6,6 +6,95 @@ import { unifiedPriceOracle } from './unifiedPriceOracle';
 import { ethers } from 'ethers';
 
 export class PoolService {
+  /**
+   * Sync pools from blockchain
+   */
+  async syncPoolsFromBlockchain(
+    chainId: number,
+    provider: any,
+    signer?: any
+  ): Promise<void> {
+    try {
+      console.log('🔄 Syncing pools from blockchain...');
+      
+      await whaileContractsService.initialize(provider, signer);
+      
+      // Get all pairs from factory
+      const factoryContract = whaileContractsService.getFactoryContract();
+      const pairsLength = await factoryContract.allPairsLength();
+      
+      console.log(`📊 Found ${pairsLength} pairs on-chain`);
+      
+      for (let i = 0; i < pairsLength; i++) {
+        const pairAddress = await factoryContract.allPairs(i);
+        
+        // Get pair contract
+        const pairContract = new ethers.Contract(
+          pairAddress,
+          ['function getReserves() external view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast)', 'function token0() external view returns (address)', 'function token1() external view returns (address)', 'function totalSupply() external view returns (uint256)'],
+          provider
+        );
+        
+        // Get pair data
+        const [reserve0, reserve1] = await pairContract.getReserves();
+        const token0 = await pairContract.token0();
+        const token1 = await pairContract.token1();
+        
+        // Get token symbols (would need token contracts, simplified here)
+        const token0Symbol = this.getTokenSymbolByAddress(token0, chainId);
+        const token1Symbol = this.getTokenSymbolByAddress(token1, chainId);
+        
+        if (!token0Symbol || !token1Symbol) continue;
+        
+        // Upsert pool in database
+        const { error: upsertError } = await supabase.from('pools').upsert({
+          name: `${token0Symbol}/${token1Symbol}`,
+          pool_type: 'swap' as const,
+          token0_address: token0.toLowerCase(),
+          token1_address: token1.toLowerCase(),
+          token0_symbol: token0Symbol,
+          token1_symbol: token1Symbol,
+          reserve0: parseFloat(ethers.formatEther(reserve0)),
+          reserve1: parseFloat(ethers.formatEther(reserve1)),
+          total_value_locked: 0,
+          volume_24h: 0,
+          fees_24h: 0,
+          apy: 0,
+          fee_rate: 0.003,
+          is_active: true,
+          is_verified: true
+        } as any);
+        
+        if (upsertError) {
+          console.error('Error upserting pool:', upsertError);
+        }
+      }
+      
+      console.log('✅ Pools synced successfully');
+    } catch (error) {
+      console.error('Error syncing pools:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get token symbol by address (helper)
+   */
+  private getTokenSymbolByAddress(address: string, chainId: number): string | null {
+    const symbols = tokenMappingService.getSupportedTokens(chainId);
+    for (const symbol of symbols) {
+      try {
+        const tokenAddress = tokenMappingService.getTokenAddress(symbol, chainId);
+        if (tokenAddress.toLowerCase() === address.toLowerCase()) {
+          return symbol;
+        }
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  }
+
   async getAllPools(): Promise<LiquidityPool[]> {
     try {
       const { data, error } = await supabase

@@ -105,6 +105,17 @@ class DEXService {
     amountOutMin: string,
     slippage: number = 0.5
   ): Promise<{ success: boolean; txHash?: string; error?: string }> {
+    // Get chainId from signer
+    let chainId: number | undefined;
+    if (this.signer) {
+      try {
+        const network = await this.signer.provider?.getNetwork();
+        chainId = network ? Number(network.chainId) : undefined;
+      } catch (error) {
+        console.error('Failed to get chainId:', error);
+      }
+    }
+
     // Use real DEX if enabled and signer is available
     if (this.useRealDex && this.signer) {
       try {
@@ -134,8 +145,15 @@ class DEXService {
       }
     }
     
-    // Fallback to Supabase swap
-    const result = await swapService.executeSwap(tokenIn, tokenOut, amountIn, amountOutMin);
+    // Fallback to Supabase swap with blockchain if possible
+    const result = await swapService.executeSwap(
+      tokenIn,
+      tokenOut,
+      amountIn,
+      amountOutMin,
+      this.signer,
+      chainId
+    );
     
     if (result.success) {
       window.dispatchEvent(new CustomEvent('dex-swap-completed', {
