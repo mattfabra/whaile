@@ -42,6 +42,7 @@ const PoolDetailsPage = lazy(() => import('../../pages/PoolDetailsPage'));
 // Lazy load - Documentation
 const Documentation = lazy(() => import('../../pages/Documentation'));
 const InstallPWA = lazy(() => import('../../pages/InstallPWA'));
+const NotificationSettings = lazy(() => import('../../pages/NotificationSettings'));
 
 // Lazy load - Legal pages
 const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
@@ -112,6 +113,9 @@ export const LazyRoutes = () => {
         <Route path="/docs" element={<Documentation />} />
         <Route path="/documentation" element={<Documentation />} />
         <Route path="/install" element={<InstallPWA />} />
+        
+        {/* Notifications */}
+        <Route path="/notifications/settings" element={<NotificationSettings />} />
         
         {/* Legal pages */}
         <Route path="/terms" element={<TermsOfService />} />

@@ -8,6 +8,7 @@ import { WalletButton } from "@/components/wallet/WalletButton";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
 export const Header = () => {
   const navigate = useNavigate();
@@ -69,6 +70,7 @@ export const Header = () => {
                     <span className="text-xs hidden sm:inline">My Wallet</span>
                   </Button>
                   <SecurityAlerts />
+                  <NotificationCenter />
                   <UserProfile />
                   <Button
                     variant="ghost"

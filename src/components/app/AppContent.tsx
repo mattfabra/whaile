@@ -10,6 +10,7 @@ import { ThemeManager } from "@/components/theme/ThemeManager";
 import { WelcomeModal } from "@/components/onboarding/WelcomeModal";
 import { useEmailVerification } from "@/hooks/useEmailVerification";
 import { TestnetBanner } from "@/components/layout/TestnetBanner";
+import { NotificationListeners } from "@/components/app/NotificationListeners";
 
 export const AppContent = () => {
   const navigate = useNavigate();
@@ -41,6 +42,7 @@ export const AppContent = () => {
       <ThemeManager />
       <RouteLogger />
       <WelcomeModal />
+      <NotificationListeners />
       <div className="container mx-auto px-4 py-4">
         <TestnetBanner />
       </div>
