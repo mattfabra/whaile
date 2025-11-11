@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { swapService } from '@/services/dex/swapService';
+import { cacheManager } from '@/utils/cacheManager';
 
 interface DEXStats {
   totalValueLocked: number;
@@ -21,7 +22,11 @@ export const useDEXStats = (refreshInterval: number = 30000) => {
   const loadStats = async () => {
     try {
       setError(null);
-      const data = await swapService.getPoolAnalytics();
+      const data = await cacheManager.getOrSet(
+        'dex-stats-analytics',
+        async () => await swapService.getPoolAnalytics(),
+        2 * 60 * 1000 // 2 min cache
+      );
       setStats(data);
     } catch (err) {
       console.error('Error loading DEX stats:', err);

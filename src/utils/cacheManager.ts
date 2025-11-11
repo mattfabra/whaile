@@ -105,6 +105,32 @@ class CacheManager {
     this.set(key, data, ttl);
     return data;
   }
+
+  /**
+   * Invalidate cache entries by pattern
+   */
+  invalidatePattern(pattern: string): void {
+    const regex = new RegExp(pattern);
+    const keysToDelete: string[] = [];
+
+    this.cache.forEach((_, key) => {
+      if (regex.test(key)) {
+        keysToDelete.push(key);
+      }
+    });
+
+    keysToDelete.forEach(key => this.cache.delete(key));
+  }
+
+  /**
+   * Get cache statistics
+   */
+  getStats() {
+    return {
+      size: this.cache.size,
+      keys: Array.from(this.cache.keys())
+    };
+  }
 }
 
 export const cacheManager = new CacheManager();

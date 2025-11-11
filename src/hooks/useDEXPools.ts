@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { LiquidityPool } from '@/types/contracts';
 import { poolService } from '@/services/dex/poolService';
+import { cacheManager } from '@/utils/cacheManager';
 
 export const useDEXPools = () => {
   const [pools, setPools] = useState<LiquidityPool[]>([]);
@@ -11,7 +12,11 @@ export const useDEXPools = () => {
     try {
       setLoading(true);
       setError(null);
-      const poolsData = await poolService.getAllPools();
+      const poolsData = await cacheManager.getOrSet(
+        'dex-pools-all',
+        async () => await poolService.getAllPools(),
+        3 * 60 * 1000 // 3 min cache
+      );
       setPools(poolsData);
     } catch (err) {
       console.error('Error loading pools:', err);
@@ -28,6 +33,7 @@ export const useDEXPools = () => {
   ) => {
     const result = await poolService.addLiquidity(poolId, token0Amount, token1Amount);
     if (result.success) {
+      cacheManager.invalidatePattern('dex-pools-*'); // Clear cache
       await loadPools(); // Refresh pools after adding liquidity
     }
     return result;
@@ -36,6 +42,7 @@ export const useDEXPools = () => {
   const removeLiquidity = async (poolId: string, lpTokens: string) => {
     const result = await poolService.removeLiquidity(poolId, lpTokens);
     if (result.success) {
+      cacheManager.invalidatePattern('dex-pools-*'); // Clear cache
       await loadPools(); // Refresh pools after removing liquidity
     }
     return result;

@@ -17,6 +17,7 @@ const Farming = lazy(() => import('../../pages/Farming'));
 const Governance = lazy(() => import('../../pages/Governance'));
 const ProDashboard = lazy(() => import('../../pages/ProDashboard'));
 const MonitoringDashboard = lazy(() => import('../../pages/MonitoringDashboard'));
+const PerformanceDashboard = lazy(() => import('../../pages/PerformanceDashboard'));
 const PortfolioAnalytics = lazy(() => import('../../pages/PortfolioAnalytics'));
 const AdvancedAnalytics = lazy(() => import('../../pages/AdvancedAnalytics'));
 
@@ -94,6 +95,7 @@ export const LazyRoutes = () => {
         <Route path="/security" element={<Security />} />
         <Route path="/security-audit" element={<SecurityAudit />} />
         <Route path="/monitoring" element={<MonitoringDashboard />} />
+        <Route path="/performance" element={<PerformanceDashboard />} />
         <Route path="/compliance" element={<Compliance />} />
         <Route path="/social" element={<Social />} />
         <Route path="/advanced-defi" element={<AdvancedDeFi />} />
