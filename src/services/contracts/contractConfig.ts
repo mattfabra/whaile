@@ -16,13 +16,13 @@ export const MAINNET_CONFIG: ContractConfig = {
 // Testnet configuration (Sepolia)
 export const TESTNET_CONFIG: ContractConfig = {
   chainId: 11155111,
-  rpcUrl: "https://eth-sepolia.g.alchemy.com/v2/demo",
+  rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
   contracts: {
-    factory: "0x0000000000000000000000000000000000000000", // Mock addresses
-    router: "0x0000000000000000000000000000000000000000",
-    token: "0x0000000000000000000000000000000000000000",
+    factory: "0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a",
+    router: "0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c",
+    token: "0x814cba55bcC89E95505fbC81E6a3F417135051D2",
     governance: "0x0000000000000000000000000000000000000000",
-    treasury: "0x0000000000000000000000000000000000000000"
+    treasury: "0x0621034418586565a1029d81766bc1f59a995b60"
   }
 };
 

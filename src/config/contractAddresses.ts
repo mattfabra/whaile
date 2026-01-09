@@ -37,11 +37,11 @@ export const CONTRACT_ADDRESSES: Record<number, NetworkContracts> = {
   },
   // Sepolia Testnet
   11155111: {
-    WhaileToken: '',
-    WhaileFactory: '',
-    WhaileRouter: '',
+    WhaileToken: '0x814cba55bcC89E95505fbC81E6a3F417135051D2',
+    WhaileFactory: '0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a',
+    WhaileRouter: '0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c',
     WETH: '0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14',
-    LiquidityMining: '',
+    LiquidityMining: '0x0621034418586565a1029d81766bc1f59a995b60',
     WhaileStaking: '',
     WhaileGovernor: '',
     WhaileTimelock: ''
