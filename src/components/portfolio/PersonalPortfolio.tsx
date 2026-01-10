@@ -3,19 +3,29 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Leaf, RefreshCw } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { useOnchainBalance } from "@/hooks/useOnchainBalance";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
 import { InsuredAssets } from "./InsuredAssets";
 import { BalanceBreakdown } from "./BalanceBreakdown";
 import { LockedCollateralSection } from "./LockedCollateralSection";
+import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 
 const DUST_THRESHOLD = 0.00001;
 
 export const PersonalPortfolio: React.FC = () => {
-  const { assets, setAssets, borrowingPositions } = useWallet();
+  const { assets: localAssets, setAssets, borrowingPositions } = useWallet();
+  const { isConnected } = useWalletConnection();
+  const { 
+    assets: onchainAssets, 
+    isLoading: isLoadingOnchain,
+    lastUpdated,
+    refresh: refreshOnchain 
+  } = useOnchainBalance();
   const { prices, refreshPrices } = useCryptoPrices();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [forceRender, setForceRender] = useState(0);
@@ -27,6 +37,9 @@ export const PersonalPortfolio: React.FC = () => {
     rank: 246,
     totalUsers: 1240
   });
+
+  // Usar assets on-chain quando conectado
+  const assets = isConnected ? onchainAssets : localAssets;
   
   // Filter assets with positive balances on every refresh trigger change
   const positiveBalanceAssets = React.useMemo(() => {
@@ -36,15 +49,17 @@ export const PersonalPortfolio: React.FC = () => {
     return validAssets;
   }, [assets, refreshTrigger, forceRender]);
 
-  // Clean up dust assets after operations
+  // Clean up dust assets after operations (only for local assets)
   useEffect(() => {
-    const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
+    if (isConnected) return; // Skip for on-chain mode
+    
+    const dustAssets = localAssets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
     if (dustAssets.length > 0) {
       console.log("Cleaning up dust assets:", dustAssets.map(a => a.symbol));
-      const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD || asset.amount === 0);
+      const cleanedAssets = localAssets.filter(asset => asset.amount > DUST_THRESHOLD || asset.amount === 0);
       setAssets(cleanedAssets);
     }
-  }, [assets, setAssets, refreshTrigger]);
+  }, [localAssets, setAssets, refreshTrigger, isConnected]);
 
   // Clean up orphaned collateral when borrowing positions change
   useEffect(() => {
@@ -169,8 +184,13 @@ export const PersonalPortfolio: React.FC = () => {
   }, []);
 
   // Manual refresh handler with enhanced asset cleanup
-  const handleRefreshPortfolio = () => {
+  const handleRefreshPortfolio = async () => {
     console.log("Manually refreshing portfolio display");
+    
+    // Se conectado, atualizar saldos on-chain
+    if (isConnected) {
+      await refreshOnchain();
+    }
     
     // Clear cached chart data to force recalculation
     localStorage.removeItem('portfolio_chart_data');
@@ -180,12 +200,14 @@ export const PersonalPortfolio: React.FC = () => {
     // Trigger immediate refresh
     setRefreshTrigger(prev => prev + 1);
     
-    // Clean up dust assets more aggressively on manual refresh
-    const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
-    if (cleanedAssets.length !== assets.length) {
-      console.log("Filtered out dust assets:", 
-        assets.filter(asset => asset.amount <= DUST_THRESHOLD).map(a => a.symbol));
-      setAssets(cleanedAssets);
+    // Clean up dust assets more aggressively on manual refresh (only for local mode)
+    if (!isConnected) {
+      const cleanedAssets = localAssets.filter(asset => asset.amount > DUST_THRESHOLD);
+      if (cleanedAssets.length !== localAssets.length) {
+        console.log("Filtered out dust assets:", 
+          localAssets.filter(asset => asset.amount <= DUST_THRESHOLD).map(a => a.symbol));
+        setAssets(cleanedAssets);
+      }
     }
     
     // Broadcast portfolio update event
@@ -204,13 +226,19 @@ export const PersonalPortfolio: React.FC = () => {
               Personal Portfolio
             </CardTitle>
             <div className="flex items-center gap-2">
+              <OnchainBalanceIndicator 
+                isLoading={isLoadingOnchain}
+                lastUpdated={lastUpdated}
+                onRefresh={refreshOnchain}
+              />
               <Button 
                 variant="ghost" 
                 size="sm" 
                 onClick={handleRefreshPortfolio}
                 className="h-7 px-2"
+                disabled={isLoadingOnchain}
               >
-                <RefreshCw className="h-3 w-3 mr-1" />
+                <RefreshCw className={`h-3 w-3 mr-1 ${isLoadingOnchain ? 'animate-spin' : ''}`} />
                 <span className="text-xs">Refresh</span>
               </Button>
               {userImpact.hasEcoMode && (
