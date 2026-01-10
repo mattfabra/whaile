@@ -1,12 +1,10 @@
 
 import { Asset, StakingPosition, LendingPosition, BorrowingPosition } from "@/types/wallet";
 
-// Novo estado inicial: apenas 10.000 USDT, todas as outras zeradas
-export const initialBalance = 10000;
+// Estado inicial: saldo zerado - saldos reais vêm da blockchain quando conectado
+export const initialBalance = 0;
 
-export const initialAssets: Asset[] = [
-  { symbol: 'USDT', name: 'Tether', amount: 10000, value: 10000 }
-];
+export const initialAssets: Asset[] = [];
 
 // Nenhuma posição inicial
 export const initialStakingPositions: StakingPosition[] = [];
