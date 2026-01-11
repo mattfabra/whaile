@@ -4,26 +4,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ArrowUpDown, Settings, Info, ChevronDown } from "lucide-react";
+import { ArrowUpDown, Settings, Info, ChevronDown, Link } from "lucide-react";
 import { dexService } from "@/services/contracts/dexService";
 import { SwapQuote, TokenInfo } from "@/types/contracts";
 import { toast } from "sonner";
 import { formatCurrency } from "@/utils/cryptoFormatters";
-import { useWallet } from "@/contexts/WalletContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useRealDex } from "@/hooks/useRealDex";
-import { securityService } from "@/services/dex/securityService";
-import { priceService } from "@/services/dex/priceService";
+import { useOnchainBalance } from "@/hooks/useOnchainBalance";
 import { RouteVisualization } from "./RouteVisualization";
 
 export const DEXSwap: React.FC = () => {
   const { user } = useAuth();
-  const { assets, buyAsset, sellAsset } = useWallet();
   const { address, isConnected, signer } = useUnifiedWallet();
   const { currentNetwork } = useNetwork();
   const { isInitialized: isDexInitialized, error: dexError } = useRealDex();
+  const { assets: onchainAssets, isLoading: isLoadingBalances, refresh: refreshBalances } = useOnchainBalance();
+  
   const [tokens] = useState<TokenInfo[]>(dexService.getSupportedTokens());
   const [fromToken, setFromToken] = useState<string>(tokens[0]?.symbol || "");
   const [toToken, setToToken] = useState<string>(tokens[1]?.symbol || "");
@@ -49,9 +48,9 @@ export const DEXSwap: React.FC = () => {
     console.log('Network changed, DEX will reinitialize via useRealDex');
   }, [currentNetwork.chainId]);
 
-  // Get real balances from wallet
+  // Get real on-chain balances (100% non-custodial)
   const getTokenBalance = (symbol: string): number => {
-    const asset = assets.find(a => a.symbol.toUpperCase() === symbol.toUpperCase());
+    const asset = onchainAssets.find(a => a.symbol.toUpperCase() === symbol.toUpperCase());
     return asset?.amount || 0;
   };
 
@@ -124,31 +123,17 @@ export const DEXSwap: React.FC = () => {
       );
 
       if (result.success) {
-        // Update wallet balances after successful swap
         const amountOut = parseFloat(quote.amountOut);
         
-        // Deduct from source asset
-        sellAsset(fromToken, amountIn, 1);
-        
-        // Add to target asset - find existing asset or create new one
-        const targetAsset = assets.find(a => a.symbol.toUpperCase() === toToken.toUpperCase());
-        const tokenInfo = tokens.find(t => t.symbol === toToken);
-        
-        if (targetAsset) {
-          // Asset exists, just add to it
-          buyAsset(toToken, targetAsset.name, amountOut, 1);
-        } else {
-          // Create new asset with proper name
-          const assetName = tokenInfo?.name || toToken;
-          buyAsset(toToken, assetName, amountOut, 1);
-        }
-
         toast.success(`Swap successful! Received ${formatCurrency(amountOut, 6)} ${toToken}`);
         setFromAmount("");
         setQuote(null);
         
-        // Trigger portfolio refresh
-        window.dispatchEvent(new CustomEvent('refresh-portfolio'));
+        // Refresh on-chain balances after swap (non-custodial - read from blockchain)
+        setTimeout(() => {
+          refreshBalances();
+          window.dispatchEvent(new CustomEvent('dex-swap-success'));
+        }, 2000); // Wait for blockchain confirmation
       } else {
         toast.error(result.error || "Swap failed");
       }
@@ -216,8 +201,9 @@ export const DEXSwap: React.FC = () => {
             </div>
           </div>
           {fromTokenInfo && (
-            <p className="text-xs text-muted-foreground">
-              Balance: {formatCurrency(fromTokenBalance, 6)} {fromTokenInfo.symbol}
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <Link className="h-3 w-3" />
+              Balance: {isLoadingBalances ? '...' : formatCurrency(fromTokenBalance, 6)} {fromTokenInfo.symbol}
             </p>
           )}
         </div>
@@ -263,8 +249,9 @@ export const DEXSwap: React.FC = () => {
             />
           </div>
           {toTokenInfo && (
-            <p className="text-xs text-muted-foreground">
-              Balance: {formatCurrency(toTokenBalance, 6)} {toTokenInfo.symbol}
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <Link className="h-3 w-3" />
+              Balance: {isLoadingBalances ? '...' : formatCurrency(toTokenBalance, 6)} {toTokenInfo.symbol}
             </p>
           )}
         </div>
