@@ -3,10 +3,10 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowDownUp, Settings, Loader2 } from 'lucide-react';
+import { ArrowDownUp, Settings, Loader2, Link } from 'lucide-react';
 import { useOnchainSwap } from '@/hooks/useOnchainSwap';
-import { useTransactionSecurity } from '@/hooks/useTransactionSecurity';
 import { useMEVProtection } from '@/hooks/useMEVProtection';
+import { useOnchainBalance } from '@/hooks/useOnchainBalance';
 import { TransactionSecurityCheck } from '@/components/security/TransactionSecurityCheck';
 import { SlippageControl } from '@/components/security/SlippageControl';
 import { MEVProtectionToggle } from '@/components/security/MEVProtectionToggle';
@@ -20,10 +20,9 @@ import {
 import { Badge } from '@/components/ui/badge';
 
 const MOCK_TOKENS = [
-  { address: '0x1234...', symbol: 'WHAI', name: 'Whaile Token' },
-  { address: '0x5678...', symbol: 'USDC', name: 'USD Coin' },
-  { address: '0x9abc...', symbol: 'WETH', name: 'Wrapped Ether' },
-  { address: '0xdef0...', symbol: 'DAI', name: 'Dai Stablecoin' },
+  { address: '0x814cba55bcC89E95505fbC81E6a3F417135051D2', symbol: 'WHAI', name: 'Whaile Token' },
+  { address: '0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14', symbol: 'WETH', name: 'Wrapped Ether' },
+  { address: 'native', symbol: 'ETH', name: 'Ethereum' },
 ];
 
 export const EnhancedSwapInterface = () => {
@@ -37,6 +36,13 @@ export const EnhancedSwapInterface = () => {
 
   const { getQuote, executeSwap, isQuoting, isSwapping, lastQuote } = useOnchainSwap();
   const { config: mevConfig } = useMEVProtection();
+  const { assets: onchainAssets, isLoading: isLoadingBalances, refresh: refreshBalances } = useOnchainBalance();
+
+  // Get on-chain balance for a token (100% non-custodial)
+  const getTokenBalance = (symbol: string): number => {
+    const asset = onchainAssets.find(a => a.symbol.toUpperCase() === symbol.toUpperCase());
+    return asset?.amount || 0;
+  };
 
   // Get quote when amount changes
   useEffect(() => {
@@ -81,6 +87,12 @@ export const EnhancedSwapInterface = () => {
       setAmountIn('');
       setAmountOut('');
       setShowSecurityCheck(false);
+      
+      // Refresh on-chain balances after swap
+      setTimeout(() => {
+        refreshBalances();
+        window.dispatchEvent(new CustomEvent('dex-swap-success'));
+      }, 2000);
     }
   };
 
@@ -133,7 +145,10 @@ export const EnhancedSwapInterface = () => {
               {tokenIn.symbol}
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground">{tokenIn.name}</p>
+          <p className="text-xs text-muted-foreground flex items-center gap-1">
+            <Link className="h-3 w-3" />
+            {tokenIn.name} • Balance: {isLoadingBalances ? '...' : getTokenBalance(tokenIn.symbol).toFixed(6)}
+          </p>
         </div>
 
         {/* Flip Button */}
@@ -163,7 +178,10 @@ export const EnhancedSwapInterface = () => {
               {tokenOut.symbol}
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground">{tokenOut.name}</p>
+          <p className="text-xs text-muted-foreground flex items-center gap-1">
+            <Link className="h-3 w-3" />
+            {tokenOut.name} • Balance: {isLoadingBalances ? '...' : getTokenBalance(tokenOut.symbol).toFixed(6)}
+          </p>
         </div>
 
         {/* Quote Details */}
