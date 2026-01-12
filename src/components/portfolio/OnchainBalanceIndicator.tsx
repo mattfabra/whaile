@@ -1,8 +1,9 @@
 
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { Badge } from "@/components/ui/badge";
-import { Link2, Link2Off, RefreshCw } from "lucide-react";
+import { Link2, Link2Off, RefreshCw, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getNetworkInfo, isNetworkSupported, getNetworkName } from "@/config/networkMapping";
 
 interface OnchainBalanceIndicatorProps {
   isLoading?: boolean;
@@ -16,16 +17,10 @@ export const OnchainBalanceIndicator = ({
   onRefresh
 }: OnchainBalanceIndicatorProps) => {
   const { isConnected, chainId, account } = useWalletConnection();
-
-  const getNetworkName = (id: number | null) => {
-    switch (id) {
-      case 1: return 'Ethereum';
-      case 11155111: return 'Sepolia';
-      case 137: return 'Polygon';
-      case 56: return 'BSC';
-      default: return 'Unknown';
-    }
-  };
+  
+  const networkInfo = getNetworkInfo(chainId);
+  const isSupported = isNetworkSupported(chainId);
+  const networkName = getNetworkName(chainId);
 
   if (!isConnected) {
     return (
@@ -38,11 +33,31 @@ export const OnchainBalanceIndicator = ({
     );
   }
 
+  // Rede não suportada
+  if (!isSupported) {
+    return (
+      <div className="flex items-center gap-2">
+        <Badge variant="destructive" className="gap-1">
+          <AlertTriangle className="w-3 h-3" />
+          {networkName}
+        </Badge>
+        {account && (
+          <Badge variant="outline" className="font-mono text-xs">
+            {account.slice(0, 6)}...{account.slice(-4)}
+          </Badge>
+        )}
+        <span className="text-xs text-destructive">
+          Troque para uma rede suportada
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center gap-2">
       <Badge variant="default" className="gap-1 bg-green-500/10 text-green-600 border-green-500/20">
         <Link2 className="w-3 h-3" />
-        {getNetworkName(chainId)}
+        {networkInfo?.icon} {networkName}
       </Badge>
       
       {account && (

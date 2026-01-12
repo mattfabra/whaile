@@ -5,6 +5,7 @@ import { fetchCryptoData } from './coingeckoApi';
 import { priceStore } from './price/priceStore';
 import { usePriceUpdateService } from './price/priceUpdateService';
 import { PRICE_CONFIG } from './price/priceConfig';
+import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
 
 export const useCryptoPrices = () => {
   // Use local state that will sync with the global store
@@ -87,7 +88,25 @@ export const useCryptoPrices = () => {
   }, [hasSignificantChange]);
 
   const getPriceBySymbol = useCallback((symbol: string): CryptoPrice | undefined => {
-    return prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
+    const foundPrice = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
+    
+    // Fallback para preços mock de tokens conhecidos (ex: WHAI)
+    if (!foundPrice) {
+      const mockPrice = MOCK_TOKEN_PRICES[symbol.toUpperCase()];
+      if (mockPrice) {
+        return {
+          symbol: symbol.toUpperCase(),
+          name: symbol,
+          price: mockPrice,
+          change24h: 0,
+          volume24h: 0,
+          marketCap: 0,
+          lastUpdated: new Date().toISOString()
+        };
+      }
+    }
+    
+    return foundPrice;
   }, [prices]);
 
   return { 

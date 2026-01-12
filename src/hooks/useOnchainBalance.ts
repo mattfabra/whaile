@@ -3,8 +3,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { ethers } from 'ethers';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { TokenService } from '@/services/wallet/tokenService';
-import { getKnownTokens, getTokenPrice, KnownToken } from '@/config/knownTokens';
+import { getKnownTokens, getTokenPrice, MOCK_TOKEN_PRICES } from '@/config/knownTokens';
 import { Asset } from '@/types/wallet';
+import { isNetworkSupported } from '@/config/networkMapping';
 
 export interface OnchainBalance {
   assets: Asset[];
@@ -29,23 +30,35 @@ export const useOnchainBalance = (): OnchainBalance => {
       return;
     }
 
+    // Verificar se a rede é suportada
+    if (!isNetworkSupported(chainId)) {
+      setAssets([]);
+      setError(`Rede não suportada (Chain ID: ${chainId})`);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
     try {
       const newAssets: Asset[] = [];
 
-      // 1. Buscar saldo de ETH nativo
+      // 1. Buscar saldo de ETH/BNB nativo
       const ethBalance = await provider.getBalance(account);
       const ethAmount = parseFloat(ethers.formatEther(ethBalance));
       
+      // Determinar símbolo nativo baseado na rede
+      const nativeSymbol = chainId === 56 || chainId === 97 ? 'BNB' : 'ETH';
+      const nativeName = chainId === 56 || chainId === 97 ? 'BNB' : 'Ethereum';
+      
       if (ethAmount > 0.00001) {
-        const ethPrice = getTokenPrice('ETH');
+        const nativePrice = getTokenPrice(nativeSymbol);
         newAssets.push({
-          symbol: 'ETH',
-          name: 'Ethereum',
+          symbol: nativeSymbol,
+          name: nativeName,
           amount: ethAmount,
-          value: ethAmount * ethPrice
+          value: ethAmount * nativePrice
         });
       }
 
