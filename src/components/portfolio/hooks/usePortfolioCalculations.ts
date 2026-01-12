@@ -4,14 +4,32 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
+import { MOCK_TOKEN_PRICES } from "@/config/knownTokens";
+import { Asset } from "@/types/wallet";
 
-export const usePortfolioCalculations = () => {
-  const { assets, stakingPositions, lendingPositions } = useWallet();
-  const { prices } = useCryptoPrices();
+interface UsePortfolioCalculationsOptions {
+  onchainAssets?: Asset[];
+  useOnchainOnly?: boolean;
+}
+
+export const usePortfolioCalculations = (options: UsePortfolioCalculationsOptions = {}) => {
+  const { onchainAssets, useOnchainOnly = false } = options;
+  const { assets: localAssets, stakingPositions, lendingPositions } = useWallet();
+  const { prices, getPriceBySymbol } = useCryptoPrices();
   const [portfolioValue, setPortfolioValue] = useState(0);
   const [availableValue, setAvailableValue] = useState(0);
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  // Usar assets on-chain quando disponíveis, senão local
+  const assets = useOnchainOnly && onchainAssets ? onchainAssets : (onchainAssets || localAssets);
+
+  // Helper para obter preço com fallback
+  const getPrice = (symbol: string): number => {
+    const priceData = getPriceBySymbol(symbol);
+    if (priceData) return priceData.price;
+    return MOCK_TOKEN_PRICES[symbol.toUpperCase()] || 0;
+  };
 
   // Enhanced calculation for portfolio value including staking and lending positions
   useEffect(() => {
@@ -34,8 +52,10 @@ export const usePortfolioCalculations = () => {
       // Calculate value from available assets
       nonZeroAssets.forEach(asset => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
-        if (priceData) {
-          const currentPrice = priceData.price;
+        // Usar helper com fallback para preços mock
+        const currentPrice = getPrice(asset.symbol);
+        
+        if (currentPrice > 0) {
           const assetValue = asset.amount * currentPrice;
           totalValue += assetValue;
           
@@ -46,7 +66,7 @@ export const usePortfolioCalculations = () => {
           totalAvailableValue += availableAssetValue;
           
           // Calculate previous value based on 24h change
-          const change24h = priceData.change24h || 0;
+          const change24h = priceData?.change24h || 0;
           const previousPrice = currentPrice / (1 + (change24h / 100));
           previousTotalValue += asset.amount * previousPrice;
           
@@ -54,12 +74,12 @@ export const usePortfolioCalculations = () => {
         }
       });
 
-      // Calculate staking value
+      // Calculate staking value (apenas se não estiver em modo on-chain puro)
       let stakingValue = 0;
-      if (stakingPositions && stakingPositions.length > 0) {
+      if (!useOnchainOnly && stakingPositions && stakingPositions.length > 0) {
         stakingPositions.forEach(position => {
           const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
-          const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
+          const currentPrice = getPrice(position.asset);
           const positionValue = position.amount * currentPrice;
           stakingValue += positionValue;
           totalValue += positionValue;
@@ -75,9 +95,9 @@ export const usePortfolioCalculations = () => {
         });
       }
 
-      // Calculate lending value (principal + accrued interest)
+      // Calculate lending value (principal + accrued interest) - apenas se não estiver em modo on-chain puro
       let lendingValue = 0;
-      if (lendingPositions && lendingPositions.length > 0) {
+      if (!useOnchainOnly && lendingPositions && lendingPositions.length > 0) {
         lendingPositions.forEach(position => {
           // Skip positions with invalid asset data
           if (!position.asset) {
@@ -86,7 +106,7 @@ export const usePortfolioCalculations = () => {
           }
           
           const priceData = prices.find(p => p.symbol.toUpperCase() === position.asset.toUpperCase());
-          const currentPrice = priceData ? priceData.price : (position.asset.toUpperCase() === "USDT" ? 1 : 0);
+          const currentPrice = getPrice(position.asset);
           
           // Calculate current interest for this position
           const currentInterest = calculateAccumulatedInterest(position);
@@ -132,7 +152,7 @@ export const usePortfolioCalculations = () => {
       setAvailableValue(0);
       setPortfolioChange(0);
     }
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger]);
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, onchainAssets, getPrice, getPriceBySymbol]);
 
   return {
     portfolioValue,

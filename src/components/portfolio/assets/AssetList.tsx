@@ -4,6 +4,7 @@ import { Asset } from "@/types/wallet";
 import { AssetListItem } from "./AssetListItem";
 import { CryptoPrice } from "@/services/crypto/types";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
+import { MOCK_TOKEN_PRICES } from "@/config/knownTokens";
 
 interface AssetListProps {
   assets: Asset[];
@@ -33,10 +34,18 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
     );
   }
 
+  // Helper para obter preço com fallback para mock
+  const getPrice = (symbol: string): number => {
+    const priceData = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
+    if (priceData) return priceData.price;
+    // Fallback para preços mock (ex: WHAI)
+    return MOCK_TOKEN_PRICES[symbol.toUpperCase()] || 0;
+  };
+
   // Sort assets by value (descending) - using consistent calculation
   const sortedAssets = [...assets].sort((a, b) => {
-    const priceA = prices.find(p => p.symbol.toUpperCase() === a.symbol.toUpperCase())?.price || 0;
-    const priceB = prices.find(p => p.symbol.toUpperCase() === b.symbol.toUpperCase())?.price || 0;
+    const priceA = getPrice(a.symbol);
+    const priceB = getPrice(b.symbol);
     
     // Use consistent calculation: amount × current_price for ALL assets including USDT
     const valueA = a.amount * priceA;
@@ -52,7 +61,8 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
       {sortedAssets.map((asset, index) => {
         const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
         const change = priceData ? priceData.change24h || 0 : 0;
-        const currentPrice = priceData ? priceData.price : 0;
+        // Use helper com fallback para mock
+        const currentPrice = getPrice(asset.symbol);
         
         // Calculate available balance (excluding locked collateral)
         const availableBalance = collateralManagementService.getAvailableBalance(asset.symbol, asset.amount);
@@ -62,7 +72,7 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
         const currentValue = asset.amount * currentPrice;
         const availableValue = availableBalance * currentPrice;
         
-        console.log(`💰 AssetList item calculation - ${asset.symbol}: Total: ${asset.amount}, Available: ${availableBalance}, Locked: ${lockedAmount}, Value: $${currentValue}`);
+        console.log(`💰 AssetList item calculation - ${asset.symbol}: Total: ${asset.amount}, Available: ${availableBalance}, Locked: ${lockedAmount}, Price: $${currentPrice}, Value: $${currentValue}`);
 
         return (
           <AssetListItem

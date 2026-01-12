@@ -27,17 +27,16 @@ export const PortfolioSummary = () => {
   // Usar saldos on-chain quando conectado, senão usar local (que agora é zero)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;
   
-  // Use the extracted calculation hook
+  // Use the extracted calculation hook com suporte a assets on-chain
   const {
-    portfolioValue: localPortfolioValue,
-    availableValue: localAvailableValue,
+    portfolioValue,
+    availableValue,
     portfolioChange,
     setRefreshTrigger
-  } = usePortfolioCalculations();
-
-  // Valor do portfolio: on-chain quando conectado
-  const portfolioValue = isConnected ? onchainTotalValue : localPortfolioValue;
-  const availableValue = isConnected ? onchainTotalValue : localAvailableValue;
+  } = usePortfolioCalculations({
+    onchainAssets: isConnected ? onchainAssets : undefined,
+    useOnchainOnly: isConnected
+  });
 
   // Use the updated chart data hook with real data
   const { chartData, isLoadingChart } = usePortfolioChartData({
