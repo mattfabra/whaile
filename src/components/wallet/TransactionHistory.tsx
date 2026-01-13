@@ -1,15 +1,15 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useTransactionHistory } from "@/hooks/useTransactionHistory";
-import { ExternalLink, RefreshCw, ArrowUpRight, ArrowDownLeft } from "lucide-react";
+import { ExternalLink, RefreshCw, ArrowUpRight, ArrowDownLeft, Link, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ExplorerService } from "@/services/blockchain/explorerService";
 
 export function TransactionHistory() {
-  const { address } = useLocalWallet();
+  const { address, walletType } = useUnifiedWallet();
   const { currentNetwork, currentNetworkKey } = useNetwork();
   const { transactions, loading, error, fetchTransactions } = useTransactionHistory(address || "", currentNetworkKey);
 
@@ -31,10 +31,21 @@ export function TransactionHistory() {
     return new Date(timestamp * 1000).toLocaleString();
   };
 
+  const getWalletIcon = () => {
+    if (walletType === 'external') return <Link className="h-3 w-3" />;
+    return <Wallet className="h-3 w-3" />;
+  };
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Transaction History</CardTitle>
+        <div className="flex items-center gap-2">
+          <CardTitle>Transaction History</CardTitle>
+          <Badge variant={walletType === 'external' ? 'default' : 'secondary'} className="gap-1">
+            {getWalletIcon()}
+            {walletType === 'external' ? 'On-Chain' : 'WhAiLe'}
+          </Badge>
+        </div>
         <Button
           variant="ghost"
           size="icon"

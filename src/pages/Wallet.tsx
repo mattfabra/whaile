@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import { WalletDashboard } from "@/components/wallet/WalletDashboard";
 import { SendReceive } from "@/components/wallet/SendReceive";
 import { AddressBook } from "@/components/wallet/AddressBook";
@@ -12,16 +13,18 @@ import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useLocalWallet } from "@/contexts/LocalWalletContext";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
-import { Navigate, useNavigate } from "react-router-dom";
-import { Wallet as WalletIcon, Send, BookOpen, History, Settings, Download } from "lucide-react";
+import { useNetwork } from "@/contexts/NetworkContext";
+import { useNavigate } from "react-router-dom";
+import { Wallet as WalletIcon, Send, BookOpen, History, Settings, Download, Link, ExternalLink } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function Wallet() {
-  const { address, isConnected, isLoading, walletType } = useUnifiedWallet();
+  const { address, isConnected, isLoading, walletType, chainId } = useUnifiedWallet();
   const { isLocked, hasWallet } = useLocalWallet();
   const { connect } = useWalletConnection();
+  const { currentNetwork } = useNetwork();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
   const [showUnlock, setShowUnlock] = useState(false);
@@ -98,15 +101,51 @@ export default function Wallet() {
     );
   }
 
+  const getWalletTypeBadge = () => {
+    if (walletType === 'external') {
+      return (
+        <Badge variant="default" className="gap-1">
+          <Link className="h-3 w-3" />
+          MetaMask
+          <span className="text-xs opacity-75">({currentNetwork?.name || `Chain ${chainId}`})</span>
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="secondary" className="gap-1">
+        <WalletIcon className="h-3 w-3" />
+        WhAiLe Wallet
+      </Badge>
+    );
+  };
+
   return (
     <div className="container mx-auto py-6 space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-4">
         <div className="flex items-center gap-3">
           <WalletIcon className="h-8 w-8" />
-          <h1 className="text-3xl font-bold">Wallet</h1>
+          <div>
+            <h1 className="text-3xl font-bold">Wallet</h1>
+            <p className="text-sm text-muted-foreground">
+              {address?.slice(0, 6)}...{address?.slice(-4)}
+            </p>
+          </div>
         </div>
-        <GasStation />
+        <div className="flex items-center gap-2">
+          {getWalletTypeBadge()}
+          <GasStation />
+        </div>
       </div>
+
+      {walletType === 'external' && (
+        <Alert className="bg-primary/5 border-primary/20">
+          <ExternalLink className="h-4 w-4" />
+          <AlertDescription>
+            <strong>Modo Non-Custodial:</strong> Saldos e transações são lidos diretamente da blockchain. 
+            Todas as operações requerem assinatura via MetaMask.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-6">
