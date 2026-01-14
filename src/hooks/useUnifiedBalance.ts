@@ -78,36 +78,53 @@ export function useUnifiedBalance(): UnifiedBalanceResult {
     try {
       const provider = signer.provider;
 
-      // Fetch native balance
+      // 1. Fetch native balance (ETH/BNB) - SEMPRE incluir
       const balance = await provider.getBalance(address);
       const formattedBalance = ethers.formatEther(balance);
       setNativeBalance(formattedBalance);
+      console.log(`🔗 [UNIFIED BALANCE] ${nativeSymbol}: ${formattedBalance}`);
 
-      // Fetch token balances for known tokens
+      // 2. Fetch token balances for known tokens
       const knownTokens = getKnownTokens(activeChainId || 11155111);
       const tokenBalances: TokenBalance[] = [];
 
       for (const token of knownTokens) {
         try {
           const contract = new ethers.Contract(token.address, ERC20_ABI, provider);
-          const balance = await contract.balanceOf(address);
-          const formattedBal = ethers.formatUnits(balance, token.decimals);
+          const rawBalance = await contract.balanceOf(address);
+          const formattedBal = ethers.formatUnits(rawBalance, token.decimals);
           const balNum = parseFloat(formattedBal);
+          const price = MOCK_TOKEN_PRICES[token.symbol] || 0;
           
-          if (balNum > 0) {
-            const price = MOCK_TOKEN_PRICES[token.symbol] || 0;
+          // WHAI SEMPRE aparece (é o token nativo da WhAiLe DEX)
+          // Outros tokens aparecem se tiverem saldo > dust threshold
+          if (token.symbol === 'WHAI' || balNum > 0.00001) {
             tokenBalances.push({
               symbol: token.symbol,
               name: token.name,
-              balance: balance.toString(),
+              balance: rawBalance.toString(),
               balanceFormatted: balNum.toFixed(4),
               decimals: token.decimals,
               address: token.address,
               value: balNum * price
             });
+            console.log(`🔗 [UNIFIED BALANCE] ${token.symbol}: ${formattedBal}`);
           }
         } catch (err) {
           console.warn(`Failed to fetch balance for ${token.symbol}:`, err);
+          
+          // WHAI aparece mesmo com erro de fetch (para visibilidade)
+          if (token.symbol === 'WHAI') {
+            tokenBalances.push({
+              symbol: token.symbol,
+              name: token.name,
+              balance: "0",
+              balanceFormatted: "0.0000",
+              decimals: token.decimals,
+              address: token.address,
+              value: 0
+            });
+          }
         }
       }
 
@@ -119,7 +136,7 @@ export function useUnifiedBalance(): UnifiedBalanceResult {
     } finally {
       setIsLoading(false);
     }
-  }, [address, signer, chainId, currentNetwork?.chainId]);
+  }, [address, signer, chainId, currentNetwork?.chainId, nativeSymbol]);
 
   // Initial fetch and auto-refresh
   useEffect(() => {
@@ -133,6 +150,7 @@ export function useUnifiedBalance(): UnifiedBalanceResult {
   // Refresh on transaction events
   useEffect(() => {
     const handleTransaction = () => {
+      console.log('🔗 [UNIFIED BALANCE] Transaction event detected, refreshing...');
       setTimeout(fetchBalances, 2000);
     };
 

@@ -41,25 +41,44 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   const [walletType, setWalletType] = useState<WalletType>(() => walletTypeStorage.getWalletType());
   const [isLoading, setIsLoading] = useState(false);
 
-  // Update wallet type based on availability
+  // ============================================================
+  // REGRA FUNDAMENTAL: Wallet externa SEMPRE tem prioridade
+  // quando conectada. My Wallet reflete a wallet ativa.
+  // ============================================================
   useEffect(() => {
-    const preferences = walletTypeStorage.get();
-    
-    // Auto-activate WhAiLe wallet when it's created and unlocked
-    if (localWallet.hasWallet && !localWallet.isLocked && walletType === null) {
-      setWalletType('whaile');
-      walletTypeStorage.setWalletType('whaile');
+    // PRIORIDADE 1: Se wallet externa está conectada, SEMPRE usar ela
+    if (isExternalConnected && externalAccount) {
+      console.log('🔗 [UNIFIED] External wallet connected, switching to EXTERNAL mode');
+      console.log('🔗 [UNIFIED] Address:', externalAccount);
+      setWalletType('external');
+      walletTypeStorage.setWalletType('external');
       return;
     }
     
-    // If user prefers external but it's not connected, fall back to WhAiLe
-    if (preferences.wallet_type_preference === 'external' && !isExternalConnected) {
+    // PRIORIDADE 2: Se wallet externa NÃO está conectada, usar WhAiLe local
+    if (!isExternalConnected) {
       if (localWallet.hasWallet && !localWallet.isLocked) {
+        console.log('🐳 [UNIFIED] Using local WhAiLe wallet');
         setWalletType('whaile');
         walletTypeStorage.setWalletType('whaile');
+      } else {
+        console.log('❌ [UNIFIED] No wallet available');
+        setWalletType(null);
       }
     }
-  }, [localWallet.isLocked, localWallet.hasWallet, isExternalConnected, walletType]);
+  }, [isExternalConnected, externalAccount, localWallet.hasWallet, localWallet.isLocked]);
+
+  // Debug log para troubleshooting
+  useEffect(() => {
+    console.log('📊 [UNIFIED WALLET] Current State:', {
+      walletType,
+      isExternalConnected,
+      externalAccount: externalAccount?.slice(0, 10),
+      hasLocalWallet: localWallet.hasWallet,
+      isLocalLocked: localWallet.isLocked,
+      externalChainId
+    });
+  }, [walletType, isExternalConnected, externalAccount, localWallet.hasWallet, localWallet.isLocked, externalChainId]);
 
   const switchWalletType = async (type: WalletType) => {
     setIsLoading(true);
@@ -87,25 +106,31 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     }
   };
 
-  // Determine active wallet properties
+  // Determine active wallet properties based on current walletType
   const getActiveWallet = () => {
-    if (walletType === 'external' && isExternalConnected) {
-      console.log('🔗 [UNIFIED WALLET] Using external wallet with chainId:', externalChainId);
+    // Estado B: Wallet externa conectada - modo espelho
+    if (walletType === 'external' && isExternalConnected && externalAccount) {
+      console.log('🔗 [UNIFIED WALLET] Active: EXTERNAL (MetaMask) chainId:', externalChainId);
       return {
         address: externalAccount,
         signer: externalSigner,
         isConnected: true,
         chainId: externalChainId
       };
-    } else if (walletType === 'whaile' && !localWallet.isLocked && localWallet.address) {
-      console.log('🐋 [UNIFIED WALLET] Using WhAiLe wallet with chainId:', whAiLeChainId);
+    } 
+    
+    // Estado A: Wallet interna WhAiLe
+    if (walletType === 'whaile' && !localWallet.isLocked && localWallet.address) {
+      console.log('🐋 [UNIFIED WALLET] Active: WHAILE (Local) chainId:', whAiLeChainId);
       return {
         address: localWallet.address,
         signer: localWallet.signer,
         isConnected: true,
-        chainId: whAiLeChainId // ChainId dinâmico do NetworkContext
+        chainId: whAiLeChainId
       };
     }
+
+    // Nenhuma wallet ativa
     console.log('❌ [UNIFIED WALLET] No wallet connected');
     return {
       address: null,

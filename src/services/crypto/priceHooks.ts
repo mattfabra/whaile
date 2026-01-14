@@ -7,6 +7,37 @@ import { usePriceUpdateService } from './price/priceUpdateService';
 import { PRICE_CONFIG } from './price/priceConfig';
 import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
 
+// Tokens fundamentais da WhAiLe DEX que SEMPRE devem aparecer
+const WHAILE_DEX_TOKENS: CryptoPrice[] = [
+  {
+    symbol: 'ETH',
+    name: 'Ethereum',
+    price: MOCK_TOKEN_PRICES['ETH'] || 3500,
+    change24h: 0,
+    volume24h: 0,
+    marketCap: 0,
+    lastUpdated: new Date().toISOString()
+  },
+  {
+    symbol: 'WHAI',
+    name: 'Whaile Token',
+    price: MOCK_TOKEN_PRICES['WHAI'] || 0.10,
+    change24h: 0,
+    volume24h: 0,
+    marketCap: 0,
+    lastUpdated: new Date().toISOString()
+  },
+  {
+    symbol: 'WETH',
+    name: 'Wrapped Ether',
+    price: MOCK_TOKEN_PRICES['WETH'] || 3500,
+    change24h: 0,
+    volume24h: 0,
+    marketCap: 0,
+    lastUpdated: new Date().toISOString()
+  }
+];
+
 export const useCryptoPrices = () => {
   // Use local state that will sync with the global store
   const [prices, setPrices] = useState<CryptoPrice[]>(priceStore.prices);
@@ -15,6 +46,31 @@ export const useCryptoPrices = () => {
   const [lastUpdate, setLastUpdate] = useState<Date>(priceStore.lastUpdate);
   
   const { updatePrices, hasSignificantChange, refreshPrices, cleanup } = usePriceUpdateService();
+  
+  // Combinar preços da API com tokens WhAiLe DEX
+  const combinedPrices = useMemo(() => {
+    const apiPrices = prices || [];
+    const result = [...apiPrices];
+    
+    // Adicionar tokens WhAiLe que não estão na lista
+    for (const token of WHAILE_DEX_TOKENS) {
+      const exists = result.some(p => p.symbol.toUpperCase() === token.symbol.toUpperCase());
+      if (!exists) {
+        result.push(token);
+      } else {
+        // Atualizar preço do token existente se for um token WhAiLe (usar preço mock)
+        const index = result.findIndex(p => p.symbol.toUpperCase() === token.symbol.toUpperCase());
+        if (index >= 0 && (token.symbol === 'WHAI' || token.symbol === 'WETH')) {
+          // Para tokens custom, manter o preço mock
+          if (token.symbol === 'WHAI') {
+            result[index] = { ...result[index], price: MOCK_TOKEN_PRICES['WHAI'] || 0.10 };
+          }
+        }
+      }
+    }
+    
+    return result;
+  }, [prices]);
   
   // Sync local state with global store when it changes
   useEffect(() => {
@@ -88,9 +144,9 @@ export const useCryptoPrices = () => {
   }, [hasSignificantChange]);
 
   const getPriceBySymbol = useCallback((symbol: string): CryptoPrice | undefined => {
-    const foundPrice = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
+    const foundPrice = combinedPrices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
     
-    // Fallback para preços mock de tokens conhecidos (ex: WHAI)
+    // Fallback para preços mock de tokens conhecidos (ex: WHAI, ETH)
     if (!foundPrice) {
       const mockPrice = MOCK_TOKEN_PRICES[symbol.toUpperCase()];
       if (mockPrice) {
@@ -107,10 +163,10 @@ export const useCryptoPrices = () => {
     }
     
     return foundPrice;
-  }, [prices]);
+  }, [combinedPrices]);
 
   return { 
-    prices, 
+    prices: combinedPrices, // Retornar preços combinados
     isLoading, 
     error, 
     getPriceBySymbol,
