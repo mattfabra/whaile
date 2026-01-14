@@ -44,7 +44,7 @@ export const useOnchainBalance = (): OnchainBalance => {
     try {
       const newAssets: Asset[] = [];
 
-      // 1. Buscar saldo de ETH/BNB nativo
+      // 1. Buscar saldo de ETH/BNB nativo - SEMPRE incluir mesmo se zero para visibilidade
       const ethBalance = await provider.getBalance(account);
       const ethAmount = parseFloat(ethers.formatEther(ethBalance));
       
@@ -52,17 +52,16 @@ export const useOnchainBalance = (): OnchainBalance => {
       const nativeSymbol = chainId === 56 || chainId === 97 ? 'BNB' : 'ETH';
       const nativeName = chainId === 56 || chainId === 97 ? 'BNB' : 'Ethereum';
       
-      if (ethAmount > 0.00001) {
-        const nativePrice = getTokenPrice(nativeSymbol);
-        newAssets.push({
-          symbol: nativeSymbol,
-          name: nativeName,
-          amount: ethAmount,
-          value: ethAmount * nativePrice
-        });
-      }
+      // ETH/BNB SEMPRE aparece na lista (mesmo com saldo 0 para testnet)
+      const nativePrice = getTokenPrice(nativeSymbol);
+      newAssets.push({
+        symbol: nativeSymbol,
+        name: nativeName,
+        amount: ethAmount,
+        value: ethAmount * nativePrice
+      });
 
-      // 2. Buscar saldos de tokens conhecidos
+      // 2. Buscar saldos de tokens conhecidos (WHAI, WETH, etc)
       const knownTokens = getKnownTokens(chainId);
       
       for (const token of knownTokens) {
@@ -73,9 +72,11 @@ export const useOnchainBalance = (): OnchainBalance => {
           );
           
           const amount = parseFloat(balance.balance);
+          const price = getTokenPrice(token.symbol);
           
-          if (amount > 0.00001) {
-            const price = getTokenPrice(token.symbol);
+          // WHAI SEMPRE aparece (é o token nativo da WhAiLe)
+          // Outros tokens aparecem se tiverem saldo > 0.00001
+          if (token.symbol === 'WHAI' || amount > 0.00001) {
             newAssets.push({
               symbol: token.symbol,
               name: token.name,
@@ -85,12 +86,22 @@ export const useOnchainBalance = (): OnchainBalance => {
           }
         } catch (tokenError) {
           console.warn(`Failed to fetch balance for ${token.symbol}:`, tokenError);
+          
+          // Se falhou mas é WHAI, adicionar com saldo 0 para visibilidade
+          if (token.symbol === 'WHAI') {
+            newAssets.push({
+              symbol: token.symbol,
+              name: token.name,
+              amount: 0,
+              value: 0
+            });
+          }
         }
       }
 
       setAssets(newAssets);
       setLastUpdated(new Date());
-      console.log('🔗 [ONCHAIN] Balances updated:', newAssets);
+      console.log('🔗 [ONCHAIN] Balances updated:', newAssets.map(a => `${a.symbol}: ${a.amount}`));
     } catch (err) {
       console.error('🔗 [ONCHAIN] Error fetching balances:', err);
       setError('Falha ao buscar saldos on-chain');
