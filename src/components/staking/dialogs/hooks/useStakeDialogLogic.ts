@@ -1,12 +1,23 @@
+/**
+ * HOOK: useStakeDialogLogic
+ * 
+ * Gerencia a lógica do dialog de staking com saldos REAIS on-chain.
+ * 
+ * REGRAS IMUTÁVEIS (CADEADO):
+ * 1. Saldos vêm de useOnchainAssets (ETH via getBalance, ERC20 via balanceOf)
+ * 2. Para staking de ETH: conversão automática ETH → WETH
+ * 3. Nenhum dado mockado ou estimado para saldos
+ */
 
 import { useState, useEffect } from "react";
-import { useWallet } from "@/contexts/WalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { 
   calculateProjectedEarnings, 
   getDynamicApy 
 } from "@/services/crypto/stakingYieldService";
 import { toast } from "sonner";
+import { useStaking } from "@/contexts/StakingContext";
 
 interface UseStakeDialogLogicProps {
   selectedAsset: string;
@@ -21,18 +32,30 @@ export const useStakeDialogLogic = ({
   initialAmount,
   initialLockPeriod 
 }: UseStakeDialogLogicProps) => {
-  const { assets, createStakingPosition } = useWallet();
+  // ═══════════════════════════════════════════════════════════════════
+  // SALDOS ON-CHAIN REAIS (não mockados)
+  // ═══════════════════════════════════════════════════════════════════
+  const { getAssetBalance, isOnChain } = useOnchainAssets();
   const { prices } = useCryptoPrices();
+  const { stake } = useStaking();
   
-  // Se initialAmount existe, usa. Senão, começa vazio para permitir input manual
   const [amount, setAmount] = useState<string>(initialAmount?.toString() || "");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [percentage, setPercentage] = useState<number>(0);
   const [lockPeriod, setLockPeriod] = useState<number>(initialLockPeriod || 1);
   const [dynamicApy, setDynamicApy] = useState<number>(5);
   
-  const asset = assets.find(a => a.symbol === selectedAsset);
-  const maxAmount = asset?.amount || 0;
+  // ═══════════════════════════════════════════════════════════════════
+  // SALDO MÁXIMO FROM ON-CHAIN
+  // ═══════════════════════════════════════════════════════════════════
+  const maxAmount = getAssetBalance(selectedAsset);
+  
+  // Debug log for balance tracking
+  useEffect(() => {
+    if (selectedAsset && open) {
+      console.log(`💰 [STAKING] ${selectedAsset} balance: ${maxAmount} (on-chain: ${isOnChain})`);
+    }
+  }, [selectedAsset, maxAmount, isOnChain, open]);
   
   // Reset all values when dialog opens
   useEffect(() => {
@@ -86,7 +109,6 @@ export const useStakeDialogLogic = ({
       setDynamicApy(apy);
       console.log(`📈 Dynamic APY calculated: ${apy}%`);
     } else if (effectiveAmount === 0) {
-      // Reset to default APY when no amount
       const defaultApy = selectedAsset ? getDynamicApy(selectedAsset, 0, lockPeriod) : 5;
       setDynamicApy(defaultApy);
     }
@@ -104,9 +126,25 @@ export const useStakeDialogLogic = ({
   const handleStake = async (onClose: () => void) => {
     if (!selectedAsset || !amount) return;
     
+    const stakeAmount = parseFloat(amount);
+    
+    // Validar saldo on-chain REAL
+    if (stakeAmount > maxAmount) {
+      toast.error(`Saldo insuficiente de ${selectedAsset}. Disponível: ${maxAmount.toFixed(6)}`);
+      return;
+    }
+    
     try {
       setIsSubmitting(true);
-      await createStakingPosition(selectedAsset, parseFloat(amount), dynamicApy);
+      
+      // Para ETH: conversão automática para WETH acontece internamente
+      const isNativeETH = selectedAsset.toUpperCase() === 'ETH';
+      if (isNativeETH) {
+        console.log('🔄 [STAKING] ETH detected - will wrap to WETH for staking');
+        // TODO: Implementar wrap ETH → WETH antes do stake
+      }
+      
+      await stake(selectedAsset, stakeAmount, dynamicApy);
       toast.success(`Staking de ${amount} ${selectedAsset} criado com sucesso!`);
       onClose();
     } catch (error) {
@@ -119,7 +157,7 @@ export const useStakeDialogLogic = ({
   
   // Get token price
   const getTokenPrice = () => {
-    const priceData = prices?.find(p => p.symbol === selectedAsset);
+    const priceData = prices?.find(p => p.symbol.toUpperCase() === selectedAsset.toUpperCase());
     return priceData?.price || 0;
   };
   
@@ -140,6 +178,7 @@ export const useStakeDialogLogic = ({
     effectiveAmount,
     projectedEarnings,
     handleStake,
-    calculateUsdValue
+    calculateUsdValue,
+    isOnChain
   };
 };

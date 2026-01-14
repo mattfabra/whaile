@@ -1,10 +1,20 @@
+/**
+ * COMPONENT: StakingPools
+ * 
+ * Lista de pools de staking com saldos REAIS on-chain.
+ * 
+ * REGRAS IMUTÁVEIS (CADEADO):
+ * 1. Saldos vêm de useOnchainAssets (ETH via getBalance, ERC20 via balanceOf)
+ * 2. ETH Sepolia aparece como opção de staking
+ * 3. Nenhum dado mockado para saldos
+ */
 
 import React, { useMemo, useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { stakingConfig } from "./config";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Badge } from "@/components/ui/badge";
-import { useWallet } from "@/contexts/WalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { StakingPoolList } from "./components/StakingPoolList";
 import { StakingPoolSearch } from "./components/StakingPoolSearch";
@@ -19,7 +29,11 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   isCompact = false 
 }) => {
   const { isConnected, chainId } = useUnifiedWallet();
-  const { assets } = useWallet();
+  
+  // ═══════════════════════════════════════════════════════════════════
+  // SALDOS ON-CHAIN REAIS (não mockados)
+  // ═══════════════════════════════════════════════════════════════════
+  const { assets: onchainAssets, getAssetBalance, isOnChain } = useOnchainAssets();
   const { prices } = useCryptoPrices();
   const [searchQuery, setSearchQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
@@ -29,9 +43,9 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   const fixedCoins = ["BTC", "ETH", "USDT"];
   
   // Se chainId for null (WhAiLe wallet), assumir Ethereum Mainnet por padrão
-  const effectiveChainId = chainId ?? 1; // 1 = Ethereum Mainnet
+  const effectiveChainId = chainId ?? 1;
   
-  console.log('🏊 [STAKING POOLS] Current chainId:', chainId, '| Effective:', effectiveChainId, '| Connected:', isConnected);
+  console.log('🏊 [STAKING POOLS] Current chainId:', chainId, '| Effective:', effectiveChainId, '| Connected:', isConnected, '| On-chain:', isOnChain);
   
   // Check if connected to a supported network
   const isNetworkSupported = stakingConfig.supportedNetworks.some(network => network.id === effectiveChainId) ||
@@ -44,23 +58,18 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
   
   console.log('🏊 [STAKING POOLS] Network:', networkName, '| Supported:', isNetworkSupported);
   
-  // Generate a memoized list of staking pools with availability flags
+  // Generate a memoized list of staking pools with REAL on-chain balances
   const enhancedPools = useMemo(() => {
     return stakingConfig.stakingPools.map(pool => {
-      // Check if user has this asset in their wallet
-      const userHasAsset = assets.some(
-        asset => asset.symbol.toUpperCase() === pool.symbol.toUpperCase() && asset.amount > 0.001
-      );
-      
-      // Get actual amount if user has the asset
-      const userAmount = userHasAsset 
-        ? assets.find(asset => asset.symbol.toUpperCase() === pool.symbol.toUpperCase())?.amount || 0
-        : 0;
+      // Get REAL on-chain balance for this asset
+      const userAmount = getAssetBalance(pool.symbol);
+      const userHasAsset = userAmount > 0.001;
       
       // Check if this is a fixed coin
       const isFixedCoin = fixedCoins.includes(pool.symbol.toUpperCase());
       
-      // Add isHeld and userAmount properties to the pool
+      console.log(`💰 [STAKING POOLS] ${pool.symbol}: ${userAmount} (has: ${userHasAsset})`);
+      
       return {
         ...pool,
         isHeld: userHasAsset,
@@ -72,13 +81,13 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
       if (a.isFixedCoin && !b.isFixedCoin) return -1;
       if (!a.isFixedCoin && b.isFixedCoin) return 1;
       
-      // Then, sort by user-held assets
+      // Then, sort by user-held assets (with on-chain balance)
       if (a.isHeld && !b.isHeld) return -1;
       if (!a.isHeld && b.isHeld) return 1;
       
       return 0;
     });
-  }, [assets, fixedCoins]);
+  }, [onchainAssets, getAssetBalance, fixedCoins]);
   
   // Filter pools based on search query for the dropdown
   const filteredPools = useMemo(() => {
@@ -123,7 +132,7 @@ export const StakingPools: React.FC<StakingPoolsProps> = ({
           >
             {isConnected 
               ? (isNetworkSupported 
-                ? networkName 
+                ? `${networkName}${isOnChain ? ' 🔗' : ''}` 
                 : "Rede não suportada")
               : "Demo Mode"}
           </Badge>

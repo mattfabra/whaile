@@ -1,11 +1,21 @@
+/**
+ * COMPONENT: CryptoSelector
+ * 
+ * Seletor de criptomoedas com saldos REAIS on-chain.
+ * 
+ * REGRAS IMUTÁVEIS (CADEADO):
+ * 1. Saldos vêm de useOnchainAssets (ETH via getBalance, ERC20 via balanceOf)
+ * 2. ETH aparece como opção selecionável
+ * 3. Nenhum dado mockado para saldos
+ */
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Link2 } from "lucide-react";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { useWallet } from "@/contexts/WalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { formatCurrency } from "../utils/formatters";
 
 interface CryptoSelectorProps {
@@ -21,7 +31,11 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
 }) => {
   const [open, setOpen] = useState(false);
   const { prices } = useCryptoPrices();
-  const { assets } = useWallet();
+  
+  // ═══════════════════════════════════════════════════════════════════
+  // SALDOS ON-CHAIN REAIS (não mockados)
+  // ═══════════════════════════════════════════════════════════════════
+  const { getAssetBalance, isOnChain } = useOnchainAssets();
   
   // Filter out excluded symbols
   const filteredPrices = prices.filter(
@@ -33,10 +47,9 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
     p => p.symbol.toUpperCase() === selectedCrypto.toUpperCase()
   );
   
-  // Get user's balance for each crypto
+  // Get user's REAL on-chain balance for each crypto
   const getCryptoBalance = (symbol: string) => {
-    const asset = assets.find(a => a.symbol.toUpperCase() === symbol.toUpperCase());
-    return asset?.amount || 0;
+    return getAssetBalance(symbol);
   };
   
   return (
@@ -57,6 +70,9 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
               />
             )}
             <span>{selectedCrypto}</span>
+            {isOnChain && selectedCrypto && (
+              <Link2 className="ml-1.5 h-3 w-3 text-emerald-500" />
+            )}
           </div>
           <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
@@ -66,36 +82,46 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
           <CommandInput placeholder="Buscar criptomoeda..." />
           <CommandEmpty>Nenhuma criptomoeda encontrada.</CommandEmpty>
           <CommandGroup className="max-h-64 overflow-auto">
-            {filteredPrices.map((crypto) => (
-              <CommandItem
-                key={crypto.symbol}
-                onSelect={() => {
-                  onSelectCrypto(crypto.symbol);
-                  setOpen(false);
-                }}
-                className="flex items-center justify-between"
-              >
-                <div className="flex items-center">
-                  {crypto.image && (
-                    <img 
-                      src={crypto.image} 
-                      alt={crypto.symbol} 
-                      className="w-5 h-5 mr-2 rounded-full"
-                    />
-                  )}
-                  <div>
-                    <div>{crypto.symbol}</div>
-                    <div className="text-xs text-muted-foreground">{crypto.name}</div>
+            {filteredPrices.map((crypto) => {
+              const balance = getCryptoBalance(crypto.symbol);
+              const hasBalance = balance > 0;
+              
+              return (
+                <CommandItem
+                  key={crypto.symbol}
+                  onSelect={() => {
+                    onSelectCrypto(crypto.symbol);
+                    setOpen(false);
+                  }}
+                  className="flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    {crypto.image && (
+                      <img 
+                        src={crypto.image} 
+                        alt={crypto.symbol} 
+                        className="w-5 h-5 mr-2 rounded-full"
+                      />
+                    )}
+                    <div>
+                      <div className="flex items-center gap-1">
+                        {crypto.symbol}
+                        {isOnChain && hasBalance && (
+                          <Link2 className="h-3 w-3 text-emerald-500" />
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground">{crypto.name}</div>
+                    </div>
                   </div>
-                </div>
-                <div className="text-xs text-right">
-                  <div>${formatCurrency(crypto.price || 0, 2)}</div>
-                  <div className="text-muted-foreground">
-                    {formatCurrency(getCryptoBalance(crypto.symbol), 6)}
+                  <div className="text-xs text-right">
+                    <div>${formatCurrency(crypto.price || 0, 2)}</div>
+                    <div className={hasBalance ? "text-foreground font-medium" : "text-muted-foreground"}>
+                      {formatCurrency(balance, 6)}
+                    </div>
                   </div>
-                </div>
-              </CommandItem>
-            ))}
+                </CommandItem>
+              );
+            })}
           </CommandGroup>
         </Command>
       </PopoverContent>

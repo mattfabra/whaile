@@ -26,10 +26,13 @@ export const stakingConfig = {
   },
   
   // Pools de staking disponíveis
+  // ETH e WHAI são tokens fundamentais da WhAiLe DEX
   stakingPools: [
-    { name: "Bitcoin", symbol: "BTC", apy: "3.5%", tvl: "$12.1M", featured: true },
     { name: "Ethereum", symbol: "ETH", apy: "5.2%", tvl: "$4.5M", featured: true },
+    { name: "Whaile Token", symbol: "WHAI", apy: "12.5%", tvl: "$500K", featured: true },
+    { name: "Bitcoin", symbol: "BTC", apy: "3.5%", tvl: "$12.1M", featured: true },
     { name: "Tether", symbol: "USDT", apy: "2.8%", tvl: "$8.7M", featured: true },
+    { name: "Wrapped Ether", symbol: "WETH", apy: "5.0%", tvl: "$2.1M", featured: true },
     { name: "Solana", symbol: "SOL", apy: "6.8%", tvl: "$2.2M", featured: true },
     { name: "Cardano", symbol: "ADA", apy: "5.5%", tvl: "$1.8M", featured: true },
     { name: "Avalanche", symbol: "AVAX", apy: "8.3%", tvl: "$1.2M" },
