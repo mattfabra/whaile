@@ -1,14 +1,23 @@
+/**
+ * HOOK: useSwapPanelState
+ * 
+ * Gerencia o estado do painel de swap com saldos REAIS on-chain.
+ * 
+ * REGRAS IMUTÁVEIS (CADEADO):
+ * 1. Saldos vêm de useOnchainAssets (ETH via getBalance, ERC20 via balanceOf)
+ * 2. Preços vêm de useCryptoPrices (com fallback para MOCK_TOKEN_PRICES)
+ * 3. Nenhum dado mockado ou estimado para saldos
+ * 4. ETH aparece como opção (conversão automática via WETH internamente)
+ */
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { useWallet } from "@/contexts/WalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { formatCurrency, parseFormattedNumber } from "../utils/formatters";
 import { TradeFormProps } from "../types";
-import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import debounce from 'lodash/debounce';
 
 export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initialFromCrypto?: string) => {
-  // Use initialFromCrypto if provided, otherwise empty string
   const [fromCrypto, setFromCrypto] = useState<string>(initialFromCrypto || "");
   const [toCrypto, setToCrypto] = useState<string>("");
   const [amount, setAmount] = useState<string>("");
@@ -16,17 +25,26 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
   const [isSufficientBalance, setIsSufficientBalance] = useState(true);
   const [isCalculating, setIsCalculating] = useState(false);
 
-  const { assets } = useWallet();
-  const { prices, isLoading: isPricesLoading, refreshPrices } = useCryptoPrices();
+  // ═══════════════════════════════════════════════════════════════════
+  // SALDOS ON-CHAIN REAIS (não mockados)
+  // ═══════════════════════════════════════════════════════════════════
+  const { assets: onchainAssets, getAssetBalance, isLoading: isAssetsLoading, isOnChain } = useOnchainAssets();
+  const { prices, isLoading: isPricesLoading } = useCryptoPrices();
 
-  // Memoize these values to prevent unnecessary recalculations
-  const fromAsset = useMemo(() => 
-    fromCrypto ? assets.find(asset => asset.symbol.toUpperCase() === fromCrypto.toUpperCase()) : undefined,
-    [assets, fromCrypto]
-  );
-  
-  const fromCryptoBalance = fromAsset ? collateralManagementService.getAvailableBalance(fromAsset.symbol, fromAsset.amount) : 0;
+  // Get from crypto balance from on-chain source
+  const fromCryptoBalance = useMemo(() => {
+    if (!fromCrypto) return 0;
+    return getAssetBalance(fromCrypto);
+  }, [fromCrypto, getAssetBalance]);
 
+  // Debug log for balance tracking
+  useEffect(() => {
+    if (fromCrypto) {
+      console.log(`💰 [SWAP] ${fromCrypto} balance: ${fromCryptoBalance} (on-chain: ${isOnChain})`);
+    }
+  }, [fromCrypto, fromCryptoBalance, isOnChain]);
+
+  // Get prices
   const fromPrice = useMemo(() => 
     fromCrypto ? prices.find(p => p.symbol.toUpperCase() === fromCrypto.toUpperCase()) : undefined,
     [prices, fromCrypto]
@@ -40,7 +58,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
   const fromCryptoPrice = fromPrice?.price || 0;
   const toCryptoPrice = toPrice?.price || 0;
 
-  // Create a debounced version of the amount change handler
+  // Debounced amount change handler
   const debouncedAmountChange = useCallback(
     debounce((value: string) => {
       if (value === "") {
@@ -61,22 +79,24 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     []
   );
 
-  // Handle amount change with debounce
   const handleAmountChange = useCallback((value: string) => {
     setAmount(value);
     setIsCalculating(true);
     debouncedAmountChange(value);
   }, [debouncedAmountChange]);
 
-  // Prices are automatically updated by useCryptoPrices hook - no manual refresh needed
-
-  // Check if user has sufficient balance - only if all fields are provided
+  // Check if user has sufficient balance (using ON-CHAIN data)
   useEffect(() => {
     if (!fromCrypto || parsedAmount <= 0) {
       setIsSufficientBalance(true);
       return;
     }
-    setIsSufficientBalance(fromCryptoBalance >= parsedAmount);
+    const hasSufficientBalance = fromCryptoBalance >= parsedAmount;
+    setIsSufficientBalance(hasSufficientBalance);
+    
+    if (!hasSufficientBalance) {
+      console.log(`⚠️ [SWAP] Insufficient balance: need ${parsedAmount} ${fromCrypto}, have ${fromCryptoBalance}`);
+    }
   }, [parsedAmount, fromCryptoBalance, fromCrypto]);
 
   const handleSwapCryptos = useCallback(() => {
@@ -90,11 +110,17 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
 
   const handleMaxClick = useCallback(() => {
     if (fromCrypto && fromCryptoBalance > 0) {
-      const maxAvailableBalance = fromAsset ? collateralManagementService.getAvailableBalance(fromAsset.symbol, fromAsset.amount) : 0;
-      setAmount(formatCurrency(maxAvailableBalance, 8));
-      setParsedAmount(maxAvailableBalance);
+      // For native ETH, leave a small amount for gas
+      const isNativeToken = fromCrypto.toUpperCase() === 'ETH' || fromCrypto.toUpperCase() === 'BNB';
+      const maxAmount = isNativeToken 
+        ? Math.max(0, fromCryptoBalance - 0.01) // Reserve 0.01 for gas
+        : fromCryptoBalance;
+      
+      setAmount(formatCurrency(maxAmount, 8));
+      setParsedAmount(maxAmount);
+      console.log(`🎯 [SWAP] Max clicked: ${maxAmount} ${fromCrypto} (native: ${isNativeToken})`);
     }
-  }, [fromCryptoBalance, fromCrypto, fromAsset]);
+  }, [fromCryptoBalance, fromCrypto]);
 
   const handleConfirm = useCallback(() => {
     if (
@@ -104,16 +130,29 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       !isSufficientBalance ||
       fromCryptoPrice <= 0 ||
       toCryptoPrice <= 0
-    )
+    ) {
+      console.log('❌ [SWAP] Confirm blocked:', {
+        fromCrypto,
+        toCrypto,
+        parsedAmount,
+        isSufficientBalance,
+        fromCryptoPrice,
+        toCryptoPrice
+      });
       return;
+    }
       
     const totalValueInUsd = parsedAmount * fromCryptoPrice;
     const amountToReceive = totalValueInUsd / toCryptoPrice;
+    
+    // Get asset names from on-chain assets or prices
+    const fromAsset = onchainAssets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
     const fromCryptoName = fromAsset?.name || fromCrypto;
-    const toCryptoInfo = prices.find(
-      p => p.symbol.toUpperCase() === toCrypto.toUpperCase()
-    );
+    
+    const toCryptoInfo = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase());
     const toCryptoName = toCryptoInfo?.name || toCrypto;
+
+    console.log(`✅ [SWAP] Confirming: ${parsedAmount} ${fromCrypto} → ${amountToReceive.toFixed(6)} ${toCrypto}`);
 
     onConfirm({
       type: "SWAP",
@@ -136,11 +175,11 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     toCrypto,
     prices,
     fromCryptoBalance,
-    fromAsset,
+    onchainAssets,
     onConfirm,
   ]);
 
-  const isLoading = isPricesLoading || isCalculating;
+  const isLoading = isPricesLoading || isCalculating || isAssetsLoading;
   const canCalculate = Boolean(fromCrypto && toCrypto && parsedAmount > 0);
 
   return {
@@ -158,6 +197,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     fromCryptoPrice,
     toCryptoPrice,
     isLoading,
-    canCalculate
+    canCalculate,
+    isOnChain
   };
 };
