@@ -110,7 +110,7 @@ export default function Wallet() {
               <strong className="text-base">🦊 Carteira Externa Desconectada</strong>
               <p className="text-sm">Conecte sua carteira externa para continuar.</p>
             </div>
-            <Button onClick={connect} size="sm" variant="outline">
+            <Button onClick={() => connect()} size="sm" variant="outline">
               Conectar Carteira
             </Button>
           </AlertDescription>

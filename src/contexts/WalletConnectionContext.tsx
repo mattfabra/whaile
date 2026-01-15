@@ -10,7 +10,7 @@ interface WalletConnectionContextType {
   signer: ethers.JsonRpcSigner | null;
   isConnecting: boolean;
   isConnected: boolean;
-  connect: () => Promise<void>;
+  connect: (isAutoConnect?: boolean) => Promise<void>;
   disconnect: () => void;
 }
 
@@ -33,13 +33,15 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
   // Check if window.ethereum is available
   const isMetaMaskAvailable = typeof window !== 'undefined' && window.ethereum !== undefined;
 
-  const connect = async () => {
+  const connect = async (isAutoConnect: boolean = false) => {
     if (!isMetaMaskAvailable) {
-      toast({
-        title: "MetaMask não encontrado",
-        description: "Por favor instale a extensão MetaMask para seu navegador.",
-        variant: "destructive",
-      });
+      if (!isAutoConnect) {
+        toast({
+          title: "MetaMask não encontrado",
+          description: "Por favor instale a extensão MetaMask para seu navegador.",
+          variant: "destructive",
+        });
+      }
       return;
     }
 
@@ -50,6 +52,11 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
       setProvider(browserProvider);
 
       const accounts = await browserProvider.send("eth_requestAccounts", []);
+      
+      if (!accounts || accounts.length === 0) {
+        throw new Error("No accounts returned");
+      }
+      
       const network = await browserProvider.getNetwork();
       const walletSigner = await browserProvider.getSigner();
       
@@ -57,27 +64,59 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
       setChainId(Number(network.chainId));
       setSigner(walletSigner);
       setIsConnected(true);
-      setManualDisconnect(false); // Resetar o estado de desconexão manual ao conectar
+      setManualDisconnect(false);
 
-      toast({
-        title: "Carteira conectada",
-        description: `Conectado à ${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`,
-      });
-    } catch (error) {
+      if (!isAutoConnect) {
+        toast({
+          title: "Carteira conectada",
+          description: `Conectado à ${accounts[0].slice(0, 6)}...${accounts[0].slice(-4)}`,
+        });
+      }
+    } catch (error: any) {
       console.error("Erro ao conectar carteira:", error);
       
-      // Check if this is a "waiting for user" error
-      const errorObj = error as any;
-      if (errorObj?.error?.code === -32002) {
+      // Reset state on error
+      setAccount(null);
+      setChainId(null);
+      setProvider(null);
+      setSigner(null);
+      setIsConnected(false);
+      
+      // Don't show toast for auto-connect failures
+      if (isAutoConnect) {
+        console.log("Auto-connect failed silently");
+        return;
+      }
+      
+      // Handle specific error codes
+      const errorCode = error?.code || error?.error?.code;
+      const errorMessage = error?.message || "";
+      
+      if (errorCode === 4001 || errorMessage.includes("User rejected") || errorMessage.includes("user rejected")) {
+        // User rejected the request
+        toast({
+          title: "Conexão cancelada",
+          description: "Você rejeitou a solicitação de conexão.",
+          variant: "default",
+        });
+      } else if (errorCode === -32002 || errorMessage.includes("pending")) {
+        // Request already pending
         toast({
           title: "Solicitação pendente",
-          description: "Verifique sua carteira para aprovar a conexão.",
-          variant: "default", // Changed from "warning" to "default"
+          description: "Verifique sua carteira MetaMask para aprovar a conexão.",
+          variant: "default",
+        });
+      } else if (errorMessage.includes("Failed to connect")) {
+        // Generic connection failure
+        toast({
+          title: "Falha na conexão",
+          description: "Verifique se o MetaMask está desbloqueado e tente novamente.",
+          variant: "destructive",
         });
       } else {
         toast({
           title: "Erro ao conectar",
-          description: "Não foi possível conectar à sua carteira.",
+          description: "Não foi possível conectar à sua carteira. Tente novamente.",
           variant: "destructive",
         });
       }
@@ -103,7 +142,11 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
   useEffect(() => {
     // Check if previously connected and if não foi uma desconexão manual
     if (isMetaMaskAvailable && localStorage.getItem('walletConnected') === 'true' && !manualDisconnect) {
-      connect();
+      // Use silent auto-connect to avoid error toasts on page load
+      connect(true).catch(() => {
+        // Silently fail on auto-connect
+        console.log("Auto-connect failed, user will need to manually connect");
+      });
     }
 
     // Setup event listeners for account and chain changes

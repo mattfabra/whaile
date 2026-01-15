@@ -40,7 +40,7 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
   }
 
   return (
-    <Button variant={variant} size={size} onClick={connect} className={`gap-2 ${className || ''}`}>
+    <Button variant={variant} size={size} onClick={() => connect()} className={`gap-2 ${className || ''}`}>
       <Wallet className="h-4 w-4" />
       Connect Wallet
     </Button>
