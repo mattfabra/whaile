@@ -96,8 +96,19 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
         }
       }
 
+      const previousType = walletType;
       setWalletType(type);
       walletTypeStorage.setWalletType(type);
+      
+      // 🔥 CRITICAL: Dispatch event to force all balance hooks to refresh
+      console.log(`🔄 [UNIFIED] Wallet type changed: ${previousType} → ${type}`);
+      window.dispatchEvent(new CustomEvent('wallet-type-changed', {
+        detail: { 
+          newType: type, 
+          previousType,
+          newAddress: type === 'external' ? externalAccount : localWallet.address
+        }
+      }));
     } catch (error) {
       console.error('Error switching wallet type:', error);
       throw error;
