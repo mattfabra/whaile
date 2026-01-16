@@ -3,8 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Leaf, RefreshCw } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
-import { useOnchainBalance } from "@/hooks/useOnchainBalance";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
@@ -19,13 +19,15 @@ const DUST_THRESHOLD = 0.00001;
 
 export const PersonalPortfolio: React.FC = () => {
   const { assets: localAssets, setAssets, borrowingPositions } = useWallet();
-  const { isConnected } = useWalletConnection();
+  // 🔒 UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
+  const { isConnected, walletType } = useUnifiedWallet();
+  // 🔒 UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
   const { 
     assets: onchainAssets, 
     isLoading: isLoadingOnchain,
     lastUpdated,
     refresh: refreshOnchain 
-  } = useOnchainBalance();
+  } = useOnchainAssets();
   const { prices, refreshPrices } = useCryptoPrices();
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [forceRender, setForceRender] = useState(0);
@@ -38,16 +40,16 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  // Usar assets on-chain quando conectado
+  // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const assets = isConnected ? onchainAssets : localAssets;
   
   // Filter assets with positive balances on every refresh trigger change
   const positiveBalanceAssets = React.useMemo(() => {
     // Apply a stricter filter to remove any potential dust assets
     const validAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
-    console.log("Filtered portfolio assets:", validAssets);
+    console.log(`[PersonalPortfolio] Assets (${walletType}):`, validAssets.map(a => `${a.symbol}: ${a.amount}`));
     return validAssets;
-  }, [assets, refreshTrigger, forceRender]);
+  }, [assets, refreshTrigger, forceRender, walletType]);
 
   // Clean up dust assets after operations (only for local assets)
   useEffect(() => {

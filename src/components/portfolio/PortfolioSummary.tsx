@@ -1,7 +1,6 @@
-
 import { useWallet } from "@/contexts/WalletContext";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
-import { useOnchainBalance } from "@/hooks/useOnchainBalance";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { PortfolioValueHeader } from "./PortfolioValueHeader";
 import { PortfolioChartSection } from "./PortfolioChartSection";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
@@ -14,17 +13,18 @@ import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
 
 export const PortfolioSummary = () => {
   const { assets: localAssets } = useWallet();
-  const { isConnected } = useWalletConnection();
+  // 🔒 UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
+  const { isConnected, walletType } = useUnifiedWallet();
+  // 🔒 UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
   const { 
     assets: onchainAssets, 
-    totalValue: onchainTotalValue, 
     isLoading: isLoadingOnchain,
     lastUpdated,
     refresh: refreshOnchain 
-  } = useOnchainBalance();
+  } = useOnchainAssets();
   const { transactions } = useTransactionHistory();
   
-  // Usar saldos on-chain quando conectado, senão usar local (que agora é zero)
+  // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;
   
   // Use the extracted calculation hook com suporte a assets on-chain
