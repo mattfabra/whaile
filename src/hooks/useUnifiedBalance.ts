@@ -147,6 +147,23 @@ export function useUnifiedBalance(): UnifiedBalanceResult {
     return () => clearInterval(interval);
   }, [fetchBalances]);
 
+  // 🔥 CRITICAL: Listen for wallet type changes
+  useEffect(() => {
+    const handleWalletTypeChanged = (event: CustomEvent) => {
+      console.log('🔄 [UNIFIED BALANCE] Wallet type changed, resetting...', event.detail);
+      setNativeBalance("0");
+      setTokens([]);
+      
+      // Small delay to let context update, then fetch
+      setTimeout(fetchBalances, 500);
+    };
+
+    window.addEventListener('wallet-type-changed', handleWalletTypeChanged as EventListener);
+    return () => {
+      window.removeEventListener('wallet-type-changed', handleWalletTypeChanged as EventListener);
+    };
+  }, [fetchBalances]);
+
   // Refresh on transaction events
   useEffect(() => {
     const handleTransaction = () => {

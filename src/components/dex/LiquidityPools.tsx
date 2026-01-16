@@ -14,6 +14,7 @@ import { AddLiquidityDialog } from "./dialogs/AddLiquidityDialog";
 import { RemoveLiquidityDialog } from "./dialogs/RemoveLiquidityDialog";
 import { CreatePoolDialog } from "./dialogs/CreatePoolDialog";
 import { ImpermanentLossCalculator } from "./ImpermanentLossCalculator";
+import { CreateWETHWHAIPoolButton } from "./CreateWETHWHAIPoolButton";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useNetwork } from "@/contexts/NetworkContext";
@@ -129,6 +130,9 @@ export const LiquidityPools: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* WETH/WHAI Pool Management - On-Chain */}
+      <CreateWETHWHAIPoolButton />
+
       {/* Create Pool Button */}
       <div className="flex justify-between items-center">
         <div>

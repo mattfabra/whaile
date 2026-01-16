@@ -53,6 +53,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
   // Determine active chain ID
   const activeChainId = chainId || currentNetwork?.chainId || 11155111;
@@ -65,10 +66,18 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
   const nativeName = networkInfo?.name || "Ethereum";
 
   const fetchBalances = useCallback(async () => {
+    // 🔒 PROTECTION: Don't clear during transitions
+    if (isTransitioning) {
+      console.log("⏳ [ONCHAIN ASSETS] Transition in progress, skipping fetch");
+      return;
+    }
+
     if (!address || !signer?.provider) {
-      console.log("🔗 [ONCHAIN ASSETS] No address or provider, clearing assets");
-      setAssets([]);
-      setError(null);
+      console.log("🔗 [ONCHAIN ASSETS] No address or provider, waiting...");
+      // 🔒 PROTECTION: Only clear if assets are empty (avoid overwrite)
+      if (assets.length === 0) {
+        setError(null);
+      }
       return;
     }
 
@@ -150,29 +159,56 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
         }
       }
 
-      setAssets(newAssets);
-      setLastUpdated(new Date());
-      console.log(`🔗 [ONCHAIN ASSETS] Total: ${newAssets.length} assets loaded`);
+      // 🔒 PROTECTION: Only update if we have valid data
+      if (newAssets.length > 0) {
+        setAssets(newAssets);
+        setLastUpdated(new Date());
+        console.log(`🔗 [ONCHAIN ASSETS] Total: ${newAssets.length} assets loaded`);
+      } else {
+        console.log("⚠️ [ONCHAIN ASSETS] No assets found, keeping previous state");
+      }
     } catch (err: any) {
       console.error("❌ [ONCHAIN ASSETS] Error fetching balances:", err);
       setError(err.message || "Failed to fetch balances");
+      // 🔒 PROTECTION: Don't clear assets on error - keep last valid state
     } finally {
       setIsLoading(false);
     }
-  }, [address, signer, activeChainId, nativeSymbol, nativeName]);
+  }, [address, signer, activeChainId, nativeSymbol, nativeName, walletType, isTransitioning, assets.length]);
 
   // Initial fetch and on changes
   useEffect(() => {
     fetchBalances();
   }, [fetchBalances]);
 
-  // Auto-refresh every 30 seconds
+  // Auto-refresh every 30 seconds (but not during transitions)
   useEffect(() => {
-    if (!isConnected || !address) return;
+    if (!isConnected || !address || isTransitioning) return;
 
     const interval = setInterval(fetchBalances, 30000);
     return () => clearInterval(interval);
-  }, [isConnected, address, fetchBalances]);
+  }, [isConnected, address, fetchBalances, isTransitioning]);
+
+  // 🔥 CRITICAL: Listen for wallet type changes and reset properly
+  useEffect(() => {
+    const handleWalletTypeChanged = (event: CustomEvent) => {
+      console.log('🔄 [ONCHAIN ASSETS] Wallet type changed, resetting...', event.detail);
+      setIsTransitioning(true);
+      setAssets([]); // Clear for new wallet
+      setError(null);
+      
+      // Small delay to let context update, then fetch
+      setTimeout(() => {
+        setIsTransitioning(false);
+        fetchBalances();
+      }, 500);
+    };
+
+    window.addEventListener('wallet-type-changed', handleWalletTypeChanged as EventListener);
+    return () => {
+      window.removeEventListener('wallet-type-changed', handleWalletTypeChanged as EventListener);
+    };
+  }, [fetchBalances]);
 
   // Refresh on transaction events
   useEffect(() => {
