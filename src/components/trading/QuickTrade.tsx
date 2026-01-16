@@ -4,17 +4,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SwapPanel } from "./quick-trade/SwapPanel";
 import { TradingConfirmationDialog } from "./quick-trade/TradingConfirmationDialog";
 import { TradeDetails } from "./types";
-import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { toast } from "sonner";
 
 export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0); // Add this to force refresh of child components
+  const [refreshKey, setRefreshKey] = useState(0);
   const { refreshPrices } = useCryptoPrices();
-  const { assets, setAssets } = useWallet();
+  
+  // 🔥 CRITICAL: Usar saldos ON-CHAIN, não do WalletContext (que pode ser local/mock)
+  const { assets, getAssetBalance, isOnChain, refresh: refreshAssets } = useOnchainAssets();
   
   // Refresh prices on initial load and tab change
   useEffect(() => {
@@ -25,20 +27,21 @@ export const QuickTrade = () => {
   const handleConfirmTrade = (details: TradeDetails) => {
     // Enhanced debugging for swap operations
     if (details.type === "SWAP") {
-      console.log("SWAP confirmation details:", {
+      console.log("🔄 [QUICK TRADE] SWAP confirmation details:", {
         from: `${details.fromAmount} ${details.fromCrypto}`,
         to: `${details.toAmount} ${details.toCrypto}`,
         price: details.price,
-        fromName: details.fromCryptoName,
-        toName: details.toCryptoName
+        isOnChain
       });
     }
     
-    // Validate again before showing dialog
-    const fromAsset = assets.find(a => a.symbol.toUpperCase() === details.fromCrypto.toUpperCase());
+    // 🔥 CRITICAL: Validar usando saldo ON-CHAIN via getAssetBalance
+    const onchainBalance = getAssetBalance(details.fromCrypto);
     
-    if (!fromAsset || fromAsset.amount < details.fromAmount) {
-      toast.error(`Saldo insuficiente de ${details.fromCrypto}`);
+    console.log(`💰 [QUICK TRADE] Balance check: ${details.fromCrypto} - have ${onchainBalance}, need ${details.fromAmount} (on-chain: ${isOnChain})`);
+    
+    if (onchainBalance < details.fromAmount) {
+      toast.error(`Saldo insuficiente de ${details.fromCrypto}. Você tem ${onchainBalance.toFixed(6)}, precisa de ${details.fromAmount.toFixed(6)}`);
       return;
     }
     
@@ -51,48 +54,21 @@ export const QuickTrade = () => {
     setIsConfirmDialogOpen(false);
   };
 
-  // Enhanced function for after trade completion with more aggressive refresh
+  // Enhanced function for after trade completion
   const handleTradeComplete = () => {
     setIsConfirmDialogOpen(false);
     
-    // CRITICAL FIX: First clean any dust assets that might remain
-    const DUST_THRESHOLD = 0.00001;
-    const dustAssets = assets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
-    
-    if (dustAssets.length > 0) {
-      console.log("CRITICAL: Removing dust assets after trade:", 
-        dustAssets.map(a => `${a.symbol}: ${a.amount}`));
-      const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD || asset.amount === 0);
-      setAssets(cleanedAssets);
-    }
+    // Refresh on-chain balances
+    refreshAssets();
     
     // Refresh crypto prices to reflect changes
     refreshPrices();
     
-    // Force refresh of the BuySellPanel or SwapPanel components
+    // Force refresh of the SwapPanel components
     setRefreshKey(prev => prev + 1);
     
     // Create a detailed event based on the trade type
     const tradeType = tradeDetails?.type || 'UNKNOWN';
-    
-    // CRITICAL FIX: For SWAP operations, verify the source asset was removed if needed
-    if (tradeType === 'SWAP' && tradeDetails) {
-      const { fromCrypto, fromAmount } = tradeDetails;
-      const fromAsset = assets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
-      
-      // If we're swapping the entire balance, ensure the asset is gone
-      if (fromAsset && Math.abs(fromAsset.amount - fromAmount) < DUST_THRESHOLD) {
-        console.log(`CRITICAL: Verifying ${fromCrypto} is removed after full swap`);
-        const updatedAssets = assets.filter(a => 
-          a.symbol.toUpperCase() !== fromCrypto.toUpperCase() || a.amount > DUST_THRESHOLD
-        );
-        
-        if (updatedAssets.length !== assets.length) {
-          console.log(`CRITICAL: Force removing ${fromCrypto} after swap completion`);
-          setAssets(updatedAssets);
-        }
-      }
-    }
     
     const refreshEvent = new CustomEvent('portfolio-updated', { 
       detail: { 
@@ -105,30 +81,13 @@ export const QuickTrade = () => {
     });
     window.dispatchEvent(refreshEvent);
     
-    console.log(`${tradeType} operation completed, portfolio update dispatched`);
+    console.log(`✅ [QUICK TRADE] ${tradeType} completed, portfolio update dispatched`);
     
-    // Add multiple refresh stages with delays to ensure UI updates
+    // Add refresh with delay to ensure UI updates
     setTimeout(() => {
-      // Reset trade details
       setTradeDetails(null);
-      
-      // Force another refresh of components after a brief delay
       setRefreshKey(prev => prev + 1);
-      
-      // Dispatch another portfolio update event after initial delay
-      const delayedRefreshEvent = new CustomEvent('portfolio-updated', { 
-        detail: { timestamp: Date.now(), source: 'delayed-refresh' } 
-      });
-      window.dispatchEvent(delayedRefreshEvent);
-      
-      // Add one more refresh with longer delay for slower components
-      setTimeout(() => {
-        refreshPrices();
-        const finalRefreshEvent = new CustomEvent('portfolio-updated', { 
-          detail: { timestamp: Date.now(), source: 'final-refresh' } 
-        });
-        window.dispatchEvent(finalRefreshEvent);
-      }, 500);
+      refreshAssets();
     }, 300);
   };
 
