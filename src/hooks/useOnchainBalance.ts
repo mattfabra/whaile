@@ -1,3 +1,18 @@
+/**
+ * @deprecated Este hook está DEPRECADO. Use useOnchainAssets em vez disso.
+ * 
+ * MOTIVO DA DEPRECAÇÃO:
+ * Este hook usa useWalletConnection que SÓ reconhece wallets externas (MetaMask).
+ * Para garantir sincronização entre todas as wallets (interna WhAiLe + externa),
+ * use useOnchainAssets que usa useUnifiedWallet como fonte única de verdade.
+ * 
+ * MIGRAÇÃO:
+ * - import { useOnchainBalance } from "@/hooks/useOnchainBalance";
+ * + import { useOnchainAssets } from "@/hooks/useOnchainAssets";
+ * 
+ * - const { assets, isLoading, refresh } = useOnchainBalance();
+ * + const { assets, isLoading, refresh } = useOnchainAssets();
+ */
 
 import { useState, useEffect, useCallback } from 'react';
 import { ethers } from 'ethers';

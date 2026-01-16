@@ -171,12 +171,43 @@ export default function Auth() {
     
     setIsLoading(true);
     try {
+      console.log('🔐 [AUTH] Attempting login for:', loginEmail);
+      
       const { error, data } = await supabase.auth.signInWithPassword({
         email: loginEmail,
         password: loginPassword,
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('🔐 [AUTH] Login error:', error.message, error.status);
+        
+        // Tratamento específico de erros
+        if (error.message.includes('Invalid login credentials')) {
+          toast.error('Email ou senha incorretos. Verifique suas credenciais e tente novamente.');
+          return;
+        }
+        
+        if (error.message.includes('Email not confirmed')) {
+          toast.error('Por favor, confirme seu email antes de fazer login. Verifique sua caixa de entrada.');
+          return;
+        }
+        
+        if (error.message.includes('Invalid email')) {
+          toast.error('Formato de email inválido.');
+          return;
+        }
+        
+        if (error.status === 429) {
+          toast.error('Muitas tentativas de login. Aguarde alguns minutos antes de tentar novamente.');
+          return;
+        }
+        
+        // Erro genérico
+        toast.error(error.message || 'Erro ao fazer login. Tente novamente.');
+        return;
+      }
+      
+      console.log('🔐 [AUTH] Login successful for user:', data.user?.id);
       
       // Check if user has 2FA enabled
       if (data.user) {
@@ -196,8 +227,8 @@ export default function Auth() {
       
       toast.success('Login realizado com sucesso!');
     } catch (error: any) {
-      console.error('Login error:', error);
-      toast.error(error.message || 'Erro ao fazer login');
+      console.error('🔐 [AUTH] Unexpected login error:', error);
+      toast.error('Erro inesperado ao fazer login. Verifique sua conexão e tente novamente.');
     } finally {
       setIsLoading(false);
     }
