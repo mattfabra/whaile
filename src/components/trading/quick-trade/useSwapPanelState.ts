@@ -123,6 +123,12 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
   }, [fromCryptoBalance, fromCrypto]);
 
   const handleConfirm = useCallback(() => {
+    // 🔥 CRITICAL: Bloquear se assets ainda estão carregando (race condition fix)
+    if (isAssetsLoading) {
+      console.log('⏳ [SWAP] Confirm blocked - assets still loading');
+      return;
+    }
+    
     if (
       !fromCrypto ||
       !toCrypto ||
@@ -137,7 +143,8 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
         parsedAmount,
         isSufficientBalance,
         fromCryptoPrice,
-        toCryptoPrice
+        toCryptoPrice,
+        isAssetsLoading
       });
       return;
     }
@@ -177,6 +184,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     fromCryptoBalance,
     onchainAssets,
     onConfirm,
+    isAssetsLoading,
   ]);
 
   const isLoading = isPricesLoading || isCalculating || isAssetsLoading;
@@ -198,6 +206,7 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     toCryptoPrice,
     isLoading,
     canCalculate,
-    isOnChain
+    isOnChain,
+    isAssetsLoading, // Expor para UI mostrar estado de loading
   };
 };
