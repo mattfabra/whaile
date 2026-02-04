@@ -16,7 +16,7 @@ export const QuickTrade = () => {
   const { refreshPrices } = useCryptoPrices();
   
   // 🔥 CRITICAL: Usar saldos ON-CHAIN, não do WalletContext (que pode ser local/mock)
-  const { assets, getAssetBalance, isOnChain, refresh: refreshAssets } = useOnchainAssets();
+  const { assets, getAssetBalance, isOnChain, isLoading: isAssetsLoading, refresh: refreshAssets } = useOnchainAssets();
   
   // Refresh prices on initial load and tab change
   useEffect(() => {
@@ -25,13 +25,21 @@ export const QuickTrade = () => {
   
   // Function to open confirmation dialog with trade details
   const handleConfirmTrade = (details: TradeDetails) => {
+    // 🔥 CRITICAL: Bloquear se saldos ainda estão carregando (race condition fix)
+    if (isAssetsLoading) {
+      toast.info("Aguarde, carregando saldos on-chain...");
+      console.log("⏳ [QUICK TRADE] Blocked - assets still loading");
+      return;
+    }
+    
     // Enhanced debugging for swap operations
     if (details.type === "SWAP") {
       console.log("🔄 [QUICK TRADE] SWAP confirmation details:", {
         from: `${details.fromAmount} ${details.fromCrypto}`,
         to: `${details.toAmount} ${details.toCrypto}`,
         price: details.price,
-        isOnChain
+        isOnChain,
+        isAssetsLoading
       });
     }
     

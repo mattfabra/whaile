@@ -13,7 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useRealDex } from "@/hooks/useRealDex";
-import { useOnchainBalance } from "@/hooks/useOnchainBalance";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { RouteVisualization } from "./RouteVisualization";
 
 export const DEXSwap: React.FC = () => {
@@ -21,7 +21,7 @@ export const DEXSwap: React.FC = () => {
   const { address, isConnected, signer } = useUnifiedWallet();
   const { currentNetwork } = useNetwork();
   const { isInitialized: isDexInitialized, error: dexError } = useRealDex();
-  const { assets: onchainAssets, isLoading: isLoadingBalances, refresh: refreshBalances } = useOnchainBalance();
+  const { assets: onchainAssets, isLoading: isLoadingBalances, refresh: refreshBalances } = useOnchainAssets();
   
   const [tokens] = useState<TokenInfo[]>(dexService.getSupportedTokens());
   const [fromToken, setFromToken] = useState<string>(tokens[0]?.symbol || "");
