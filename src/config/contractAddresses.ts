@@ -42,7 +42,7 @@ export const CONTRACT_ADDRESSES: Record<number, NetworkContracts> = {
     WhaileRouter: '0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c',
     WETH: '0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14',
     LiquidityMining: '0x0621034418586565a1029d81766bc1f59a995b60',
-    WhaileStaking: '',
+    WhaileStaking: '0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484',
     WhaileGovernor: '',
     WhaileTimelock: ''
   },
