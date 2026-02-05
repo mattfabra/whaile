@@ -1,215 +1,239 @@
 
-# Plano de Correção: Race Condition, Pool WETH/WHAI e Staking
+# Guia Completo: Navegação, Pool e Tokens
 
-## Resumo Executivo
+## Resumo do Problema
 
-Este plano aborda 4 problemas críticos identificados:
-1. Race condition na validação de saldos no Quick Trade
-2. DEXSwap usando hook depreciado
-3. Interface de Pool WETH/WHAI (já implementada - apenas validar)
-4. Deploy do contrato WhaileStaking na Sepolia
+Você está na página `/deposit` (depósito de fiat), mas para criar pools e adicionar liquidez precisa acessar a página **`/dex`** (Decentralized Exchange).
 
 ---
 
-## Problema 1: Race Condition no Quick Trade
+## Passo 1: Acessar a DEX
 
-### Causa Raiz
-Quando os saldos on-chain estão sendo carregados (`isLoading: true`), a função `getAssetBalance()` retorna `0`. O componente `QuickTrade.tsx` valida o saldo imediatamente ao confirmar, mesmo quando os dados ainda não carregaram.
+### Como chegar à página DEX
 
-### Solução
-Adicionar verificação de estado de carregamento antes de permitir swaps:
+**Opção A - Pela URL diretamente:**
+Digite na barra de endereços: `/dex`
 
-**Arquivo**: `src/components/trading/QuickTrade.tsx`
+**Opção B - Pelo Menu:**
+Na página principal, procure por um botão ou link chamado "DEX" ou "Exchange"
 
-```text
-Alterações:
-1. Extrair `isLoading` do hook useOnchainAssets
-2. Bloquear confirmação de trade enquanto isLoading === true
-3. Adicionar mensagem visual de "Carregando saldos..."
+### O que você verá na DEX
+
+Quando acessar `/dex`, verá uma barra com **5 abas**:
+- **Swap** - Trocar tokens
+- **Liquidity** - Criar pools e adicionar liquidez (é aqui que você precisa ir!)
+- **Farming** - Staking de LP tokens
+- **Governance** - Votação
+- **Analytics** - Estatísticas
+
+---
+
+## Passo 2: Obter ETH Sepolia e WHAI Tokens
+
+### Qual wallet usar?
+
+**Recomendação: MetaMask** (para facilitar o processo inicial)
+
+Motivo: Os faucets de Sepolia funcionam melhor com MetaMask, e você pode depois transferir para a wallet WhAiLe se preferir.
+
+### Como obter ETH Sepolia (gratuito para testes)
+
+| Faucet | Link | Requisitos |
+|--------|------|------------|
+| Alchemy Sepolia | https://sepoliafaucet.com | Conta Alchemy gratuita |
+| Infura Sepolia | https://www.infura.io/faucet/sepolia | Conta Infura gratuita |
+| Google Cloud Faucet | https://cloud.google.com/application/web3/faucet/ethereum/sepolia | Conta Google |
+
+**Passos:**
+1. Abra MetaMask
+2. Selecione a rede "Sepolia" (se não tiver, adicione manualmente ou vá em Configurações > Redes)
+3. Copie seu endereço MetaMask
+4. Vá para um dos faucets acima
+5. Cole seu endereço e solicite ETH
+6. Aguarde alguns minutos - você receberá 0.1-0.5 ETH Sepolia
+
+### Como obter WHAI Tokens
+
+O token WHAI já está deployado na Sepolia: `0x814cba55bcC89E95505fbC81E6a3F417135051D2`
+
+**Opções para obter WHAI:**
+
+1. **Se você é o owner do contrato:** Você já deve ter o supply inicial de 100M WHAI
+2. **Transferir de outra wallet:** Se você fez o deploy, o WHAI está no endereço que deployou
+3. **Adicionar token ao MetaMask:** Import Token > Cole o endereço acima
+
+---
+
+## Passo 3: Criar Pool WETH/WHAI (na aba Liquidity)
+
+### Pré-requisitos
+- ETH Sepolia na wallet (mínimo 0.02 ETH para pool + gas)
+- WHAI tokens na wallet (mínimo 100 WHAI)
+- Wallet conectada ao app
+
+### Interface na aba Liquidity
+
+Quando acessar `/dex` e clicar na aba **Liquidity**, você verá:
+
+```
+┌─────────────────────────────────────────────────┐
+│  Pool WETH/WHAI                       [Status]  │
+├─────────────────────────────────────────────────┤
+│  Status: Pool não criado                        │
+│  Total de pools: 0                              │
+│                                                 │
+│  [🔵 Criar Pool WETH/WHAI]                      │
+└─────────────────────────────────────────────────┘
 ```
 
-**Arquivo**: `src/components/trading/quick-trade/useSwapPanelState.ts`
+**Ação:** Clique no botão azul "Criar Pool WETH/WHAI"
 
-```text
-Alterações:
-1. Expor `isAssetsLoading` para componentes filhos
-2. Bloquear `handleConfirm` enquanto assets estão carregando
-3. Melhorar log de debug para rastreamento
+Isso vai:
+1. Chamar o WhaileFactory no Sepolia
+2. Criar o par WETH/WHAI
+3. Mostrar o endereço do pool criado
+
+---
+
+## Passo 4: Adicionar Liquidez Inicial
+
+Após criar o pool, a interface vai mostrar campos para adicionar liquidez:
+
+```
+┌─────────────────────────────────────────────────┐
+│  Pool WETH/WHAI                        [Ativo]  │
+├─────────────────────────────────────────────────┤
+│  Status: ✓ Pool Ativo                           │
+│  Endereço: 0x...                                │
+│  Reserva WETH: 0.000000 WETH                    │
+│  Reserva WHAI: 0.00 WHAI                        │
+│─────────────────────────────────────────────────│
+│  Adicionar Liquidez                             │
+│                                                 │
+│  ETH (será convertido para WETH):               │
+│  [ 0.01 ]                                       │
+│                                                 │
+│  WHAI:                                          │
+│  [ 100 ]                                        │
+│                                                 │
+│  [💧 Adicionar Liquidez]                        │
+└─────────────────────────────────────────────────┘
 ```
 
----
-
-## Problema 2: DEXSwap usando hook depreciado
-
-### Causa Raiz
-O componente `DEXSwap.tsx` importa e usa `useOnchainBalance` (linha 16), que foi marcado como depreciado. Deveria usar `useOnchainAssets`.
-
-### Solução
-
-**Arquivo**: `src/components/dex/DEXSwap.tsx`
-
-```text
-Alterações:
-1. Substituir import de useOnchainBalance por useOnchainAssets
-2. Atualizar chamadas para usar a nova API
-3. Garantir sincronização com UnifiedWalletContext
-```
+**Ação:**
+1. Digite a quantidade de ETH (ex: `0.01`)
+2. Digite a quantidade de WHAI (ex: `100`)
+3. Clique em "Adicionar Liquidez"
+4. Confirme a transação no MetaMask (2 transações: approve + add)
 
 ---
 
-## Problema 3: Pool WETH/WHAI - Validação
+## Passo 5: Atualizar Endereço do Staking
 
-### Status Atual
-A interface de criação de pool já existe e está funcional:
-- Componente: `CreateWETHWHAIPoolButton.tsx`
-- Serviço: `poolCreator.ts`
-- Hook: `useLiquidityChecker.ts`
-- Integrado em: `LiquidityPools.tsx`
+Você informou que já fez o deploy do WhaileStaking:
+**Endereço:** `0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484`
 
-### Ação Necessária
-Nenhuma alteração de código. O pool precisa ser criado manualmente via interface:
+### Alteração necessária
 
-```text
-1. Acessar DEX > Liquidity
-2. Conectar wallet com ETH e WHAI
-3. Clicar em "Criar Pool WETH/WHAI"
-4. Adicionar liquidez inicial (ex: 0.01 ETH + 100 WHAI)
-```
+Arquivo: `src/config/contractAddresses.ts`
 
----
-
-## Problema 4: Deploy do WhaileStaking
-
-### Status Atual
-- Contrato existe: `contracts/staking/WhaileStaking.sol`
-- NÃO deployado na Sepolia (campo vazio em `contractAddresses.ts`)
-- Script de deploy existe: `scripts/deploy-staking.ts`
-
-### Opção A: Deploy via Remix (Recomendado)
-
-Para evitar problemas de ambiente Node.js, o deploy será feito via Remix IDE:
-
-**Passo 1**: Criar arquivo flattened do WhaileStaking com todas as dependências
-**Passo 2**: Usuário faz deploy via Remix com parâmetros:
-  - `_whaileToken`: 0x814cba55bcC89E95505fbC81E6a3F417135051D2
-  - `initialOwner`: endereço do deployer
-  - `_rewardPerSecond`: 100000000000000000 (0.1 WHAI/segundo)
-
-**Passo 3**: Atualizar `contractAddresses.ts` com endereço deployado
-
-### Arquivo a Criar: `contracts/staking/WhaileStakingFlat.sol`
-
-```text
-Arquivo flattened contendo:
-- IERC20 (OpenZeppelin)
-- SafeERC20 (OpenZeppelin)
-- Ownable (OpenZeppelin)
-- ReentrancyGuard (OpenZeppelin)
-- WhaileStaking
-```
-
----
-
-## Arquivos a Modificar
-
-| Arquivo | Tipo | Descrição |
-|---------|------|-----------|
-| `src/components/trading/QuickTrade.tsx` | Modificar | Adicionar verificação de isLoading |
-| `src/components/trading/quick-trade/useSwapPanelState.ts` | Modificar | Expor estado de loading |
-| `src/components/trading/quick-trade/SwapActionSection.tsx` | Modificar | Mostrar indicador de loading |
-| `src/components/dex/DEXSwap.tsx` | Modificar | Trocar useOnchainBalance por useOnchainAssets |
-| `contracts/staking/WhaileStakingFlat.sol` | Criar | Versão flattened para Remix |
-
----
-
-## Detalhes Técnicos
-
-### 1. Correção Race Condition - QuickTrade.tsx
+Atualizar a linha do Sepolia (chainId 11155111):
 
 ```typescript
-// Antes:
-const { assets, getAssetBalance, isOnChain, refresh } = useOnchainAssets();
+// De:
+WhaileStaking: '',
 
-// Depois:
-const { assets, getAssetBalance, isOnChain, isLoading, refresh } = useOnchainAssets();
-
-// Na validação:
-const handleConfirmTrade = (details: TradeDetails) => {
-  // NOVO: Bloquear se ainda está carregando
-  if (isLoading) {
-    toast.info("Aguarde, carregando saldos on-chain...");
-    return;
-  }
-  // ... resto da validação
-};
+// Para:
+WhaileStaking: '0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484',
 ```
 
-### 2. Correção DEXSwap.tsx
+---
+
+## Resumo Visual do Fluxo
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│                         FLUXO COMPLETO                             │
+├────────────────────────────────────────────────────────────────────┤
+│                                                                    │
+│   1. OBTER TOKENS                                                  │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  Faucet Sepolia  │ ──▶ │  MetaMask        │                    │
+│   │  (ETH grátis)    │     │  +0.1 ETH        │                    │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+│   2. ACESSAR DEX                                                   │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  Navegar para    │ ──▶ │  /dex            │                    │
+│   │  /dex            │     │  Aba: Liquidity  │                    │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+│   3. CRIAR POOL                                                    │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  Botão: Criar    │ ──▶ │  Pool WETH/WHAI  │                    │
+│   │  Pool WETH/WHAI  │     │  criado on-chain │                    │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+│   4. ADICIONAR LIQUIDEZ                                            │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  0.01 ETH        │ ──▶ │  Pool funded     │                    │
+│   │  100 WHAI        │     │  Swaps habilitados│                   │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+│   5. TESTAR SWAP                                                   │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  DEX > Swap      │ ──▶ │  ETH ↔ WHAI      │                    │
+│   │  ETH → WHAI      │     │  funcionando!    │                    │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Checklist de Ações
+
+| # | Ação | Status |
+|---|------|--------|
+| 1 | Navegar para `/dex` | Pendente |
+| 2 | Obter ETH Sepolia via faucet | Pendente |
+| 3 | Verificar WHAI na MetaMask | Pendente |
+| 4 | Clicar aba "Liquidity" | Pendente |
+| 5 | Criar Pool WETH/WHAI | Pendente |
+| 6 | Adicionar liquidez inicial | Pendente |
+| 7 | Testar swap ETH → WHAI | Pendente |
+| 8 | Atualizar WhaileStaking address | A implementar |
+
+---
+
+## Seção Técnica
+
+### Contratos na Sepolia
+
+| Contrato | Endereço |
+|----------|----------|
+| WhaileToken (WHAI) | `0x814cba55bcC89E95505fbC81E6a3F417135051D2` |
+| WhaileFactory | `0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a` |
+| WhaileRouter | `0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c` |
+| WETH (Sepolia) | `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` |
+| LiquidityMining | `0x0621034418586565a1029d81766bc1f59a995b60` |
+| WhaileStaking | `0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484` ← NOVO |
+
+### Alteração de Código Necessária
+
+Arquivo `src/config/contractAddresses.ts`, linha 29-35:
 
 ```typescript
-// Antes:
-import { useOnchainBalance } from "@/hooks/useOnchainBalance";
-const { assets: onchainAssets, isLoading: isLoadingBalances, refresh: refreshBalances } = useOnchainBalance();
-
-// Depois:
-import { useOnchainAssets } from "@/hooks/useOnchainAssets";
-const { assets: onchainAssets, isLoading: isLoadingBalances, refresh: refreshBalances } = useOnchainAssets();
+// Sepolia Testnet
+11155111: {
+  WhaileToken: '0x814cba55bcC89E95505fbC81E6a3F417135051D2',
+  WhaileFactory: '0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a',
+  WhaileRouter: '0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c',
+  WETH: '0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14',
+  LiquidityMining: '0x0621034418586565a1029d81766bc1f59a995b60',
+  WhaileStaking: '0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484', // ADICIONAR
+  WhaileGovernor: '',
+  WhaileTimelock: ''
+},
 ```
 
-### 3. Estrutura do WhaileStakingFlat.sol
-
-```solidity
-// SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
-
-// === OpenZeppelin Interfaces ===
-interface IERC20 { ... }
-
-// === SafeERC20 Library ===
-library SafeERC20 { ... }
-
-// === Context ===
-abstract contract Context { ... }
-
-// === Ownable ===
-abstract contract Ownable is Context { ... }
-
-// === ReentrancyGuard ===
-abstract contract ReentrancyGuard { ... }
-
-// === WhaileStaking ===
-contract WhaileStaking is Ownable, ReentrancyGuard { ... }
-```
-
----
-
-## Testes a Realizar
-
-1. **Race Condition**:
-   - Recarregar página e tentar swap imediatamente
-   - Trocar de wallet e tentar swap imediatamente
-   - Verificar que mensagem de "Carregando..." aparece
-
-2. **DEXSwap**:
-   - Verificar saldos on-chain no swap principal
-   - Confirmar que balances atualizam corretamente
-
-3. **Pool WETH/WHAI**:
-   - Acessar DEX > Liquidity
-   - Criar pool (se não existir)
-   - Adicionar liquidez
-   - Tentar swap ETH → WHAI
-
-4. **Staking** (após deploy):
-   - Fazer stake de WHAI com diferentes lock periods
-   - Verificar rewards acumulados
-   - Testar unstake após período
-
----
-
-## Próximos Passos Após Implementação
-
-1. Deploy do WhaileStaking via Remix
-2. Transferir WHAI para contrato de staking (rewards)
-3. Criar pool WETH/WHAI e adicionar liquidez inicial
-4. Testar fluxo completo: ETH → WHAI → Staking → Rewards
