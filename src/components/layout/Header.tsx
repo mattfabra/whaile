@@ -147,15 +147,6 @@ export const Header = () => {
             <Vote className="h-4 w-4" />
             <span className="text-xs hidden sm:inline">Govern</span>
           </Button>
-          <Button 
-            onClick={() => navigate('/analytics')}
-            variant={isActive('/analytics') ? 'default' : 'outline'}
-            className="gap-1 px-2 md:px-3 py-1"
-            size="sm"
-          >
-            <BarChart3 className="h-4 w-4" />
-            <span className="text-xs hidden sm:inline">Analytics</span>
-          </Button>
         </div>
 
         {/* Secondary Navigation - Info & Support */}

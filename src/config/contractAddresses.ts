@@ -8,6 +8,7 @@ export interface NetworkContracts {
   WETH: string;
   LiquidityMining: string;
   WhaileStaking?: string;
+  WhaileLending?: string;
   WhaileGovernor?: string;
   WhaileTimelock?: string;
 }

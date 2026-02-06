@@ -46,47 +46,69 @@ export const useYieldFarming = () => {
     return new ethers.Contract(contractAddress, LIQUIDITY_MINING_ABI, signer);
   }, [chainId, signer]);
 
-  // Load pools
+  const [contractDeployed, setContractDeployed] = useState(false);
+
+  // Check if mining contract has pools configured
+  const checkContractStatus = useCallback(async () => {
+    if (!provider || !chainId) return;
+
+    try {
+      const contracts = CONTRACT_ADDRESSES[chainId];
+      const miningAddress = contracts?.LiquidityMining;
+      
+      if (miningAddress) {
+        const code = await provider.getCode(miningAddress);
+        setContractDeployed(code !== '0x');
+      } else {
+        setContractDeployed(false);
+      }
+    } catch (error) {
+      console.error('Error checking mining contract:', error);
+      setContractDeployed(false);
+    }
+  }, [provider, chainId]);
+
+  // Load pools from on-chain contract
   const loadPools = useCallback(async () => {
     if (!address || !provider) return;
 
     setIsLoading(true);
     try {
-      // Mock pools - in production, load from contract
-      const mockPools: FarmingPool[] = [
-        {
-          id: 0,
-          name: 'WHAI-USDC LP',
-          lpToken: '0x...',
-          tokenA: 'WHAI',
-          tokenB: 'USDC',
-          apy: 125.5,
-          tvl: 1250000,
-          userStaked: '0',
-          pendingRewards: '0',
-          allocPoint: 100
-        },
-        {
-          id: 1,
-          name: 'WHAI-WETH LP',
-          lpToken: '0x...',
-          tokenA: 'WHAI',
-          tokenB: 'WETH',
-          apy: 98.3,
-          tvl: 850000,
-          userStaked: '0',
-          pendingRewards: '0',
-          allocPoint: 80
+      const contract = getMiningContract();
+      
+      if (contract && contractDeployed) {
+        try {
+          // Try to get pool count from contract
+          // Note: This requires poolLength() function in contract
+          const poolCount = await contract.totalAllocPoint().catch(() => 0);
+          
+          if (poolCount > 0) {
+            // Load actual pools from contract
+            const loadedPools: FarmingPool[] = [];
+            
+            // For now, we check if pools exist by checking totalAllocPoint
+            // When pools are added to the contract, we'll iterate and load them
+            
+            setPools(loadedPools);
+          } else {
+            // No pools configured yet
+            setPools([]);
+          }
+        } catch (contractError) {
+          console.log('No pools configured in LiquidityMining contract');
+          setPools([]);
         }
-      ];
-
-      setPools(mockPools);
+      } else {
+        // Contract not deployed or not accessible
+        setPools([]);
+      }
     } catch (error) {
       console.error('Error loading pools:', error);
+      setPools([]);
     } finally {
       setIsLoading(false);
     }
-  }, [address, provider]);
+  }, [address, provider, getMiningContract, contractDeployed]);
 
   // Stake LP tokens
   const stake = useCallback(async (poolId: number, amount: string): Promise<boolean> => {
@@ -160,6 +182,10 @@ export const useYieldFarming = () => {
   }, [getMiningContract, toast, loadPools]);
 
   useEffect(() => {
+    checkContractStatus();
+  }, [checkContractStatus]);
+
+  useEffect(() => {
     loadPools();
     const interval = setInterval(loadPools, 30000);
     return () => clearInterval(interval);
@@ -170,6 +196,7 @@ export const useYieldFarming = () => {
     isLoading,
     isStaking,
     isHarvesting,
+    contractDeployed,
     stake,
     harvest,
     refreshPools: loadPools,
