@@ -141,16 +141,23 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
 
   useEffect(() => {
     // Check if previously connected and if não foi uma desconexão manual
-    if (isMetaMaskAvailable && localStorage.getItem('walletConnected') === 'true' && !manualDisconnect) {
-      // Use silent auto-connect to avoid error toasts on page load
-      connect(true).catch(() => {
-        // Silently fail on auto-connect
-        console.log("Auto-connect failed, user will need to manually connect");
-      });
-    }
+    const attemptAutoConnect = async () => {
+      if (isMetaMaskAvailable && localStorage.getItem('walletConnected') === 'true' && !manualDisconnect) {
+        try {
+          // Use silent auto-connect to avoid error toasts on page load
+          await connect(true);
+        } catch (error) {
+          // Silently fail on auto-connect - remove stored connection state
+          console.log("Auto-connect failed silently, clearing stored state");
+          localStorage.removeItem('walletConnected');
+        }
+      }
+    };
+
+    attemptAutoConnect();
 
     // Setup event listeners for account and chain changes
-    if (isMetaMaskAvailable) {
+    if (isMetaMaskAvailable && window.ethereum) {
       const handleAccountsChanged = (accounts: string[]) => {
         if (accounts.length === 0) {
           disconnect();
@@ -169,12 +176,20 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
         window.location.reload();
       };
 
-      window.ethereum.on('accountsChanged', handleAccountsChanged);
-      window.ethereum.on('chainChanged', handleChainChanged);
+      try {
+        window.ethereum.on('accountsChanged', handleAccountsChanged);
+        window.ethereum.on('chainChanged', handleChainChanged);
+      } catch (error) {
+        console.warn("Failed to setup MetaMask event listeners:", error);
+      }
 
       return () => {
-        window.ethereum.removeListener('accountsChanged', handleAccountsChanged);
-        window.ethereum.removeListener('chainChanged', handleChainChanged);
+        try {
+          window.ethereum?.removeListener('accountsChanged', handleAccountsChanged);
+          window.ethereum?.removeListener('chainChanged', handleChainChanged);
+        } catch (error) {
+          console.warn("Failed to remove MetaMask event listeners:", error);
+        }
       };
     }
   }, [account, isMetaMaskAvailable, manualDisconnect]);
