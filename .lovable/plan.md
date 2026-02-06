@@ -1,246 +1,181 @@
 
-# Plano de Unificação: WhAiLe como DEX Única
+# Plano de Correção: Rotas Quebradas e Conexão On-Chain Obrigatória
 
 ## Diagnóstico Completo
 
-### Problema Identificado
-O projeto WhAiLe possui **duas experiências DEX separadas e fragmentadas**:
+### Estado Atual das Rotas e Páginas
 
-```text
-┌────────────────────────────────────────────────────────────────────┐
-│                     ARQUITETURA ATUAL (FRAGMENTADA)                │
-├────────────────────────────────────────────────────────────────────┤
-│                                                                    │
-│   PÁGINA PRINCIPAL (/)                   ROTA /dex (OCULTA)        │
-│   ┌─────────────────────────┐           ┌─────────────────────────┐│
-│   │ Portfolio Value         │           │ Swap (DEXSwap)          ││
-│   │ Personal Portfolio      │           │ Liquidity (Pools)       ││
-│   │ Breakdown               │           │ Farming (LP Staking)    ││
-│   │                         │           │ Governance              ││
-│   │ CARROSSEL:              │           │ Analytics               ││
-│   │ - Quick Trade           │           │                         ││
-│   │ - Crypto Market         │           │ ⚠️ SEM LINK NO MENU!    ││
-│   │ - Staking               │           │ ⚠️ Só acessa por URL    ││
-│   │ - Lending               │           └─────────────────────────┘│
-│   │ - Insurance             │                                      │
-│   └─────────────────────────┘                                      │
-│                                                                    │
-│   OUTRAS ROTAS OCULTAS:                                            │
-│   ├── /farming              (página separada de Farming)           │
-│   ├── /liquidity-mining     (rewards e boosts)                     │
-│   ├── /governance           (votação completa)                     │
-│   ├── /analytics            (analytics separado)                   │
-│   ├── /advanced-defi        (flash loans, options, perpetuals)     │
-│   ├── /staking              (página full de staking)               │
-│   └── /lending              (página full de lending)               │
-│                                                                    │
-└────────────────────────────────────────────────────────────────────┘
-```
+| Rota Carrossel | Destino | Status | Problema |
+|----------------|---------|--------|----------|
+| Trade | `/trade` | Funcional | OK - usa DEXSwap com useOnchainAssets |
+| Crypto Market | `/trade?tab=market` | Funcional | OK - usa CryptoMarket |
+| Earn | `/earn` | Funcional | Staking OK (on-chain), Farming usa MOCK DATA |
+| Borrow | `/lending` | Funcional | USA useWallet() - DADOS LOCAIS, NÃO ON-CHAIN |
+| Insurance | `/defi-insurance` | Funcional | USA modo demo/mock para cálculos |
 
-### Mapeamento de Funcionalidades Duplicadas
+### Problemas Identificados por Categoria
 
-| Feature | Dashboard (/) | /dex | Páginas Avulsas |
-|---------|--------------|------|-----------------|
-| Swap | QuickTrade (carrossel) | DEXSwap (completo) | - |
-| Staking | StakingCard (modal) | - | /staking (página full) |
-| Farming | - | FarmingPools (aba) | /farming, /liquidity-mining |
-| Liquidity | - | LiquidityPools (aba) | - |
-| Governance | - | GovernancePanel (simples) | /governance (completo) |
-| Analytics | - | DEXAnalytics (aba) | /analytics (página full) |
-| Lending | LendingDialog (modal) | - | /lending (página full) |
-| Advanced DeFi | - | - | /advanced-defi |
-
----
-
-## Solução Proposta: Unificação Completa
-
-### Nova Arquitetura
-
-```text
-┌────────────────────────────────────────────────────────────────────┐
-│                     ARQUITETURA UNIFICADA                          │
-├────────────────────────────────────────────────────────────────────┤
-│                                                                    │
-│   HEADER COM NAVEGAÇÃO PRINCIPAL                                   │
-│   ┌────────────────────────────────────────────────────────────┐   │
-│   │ [Home] [Trade] [Earn] [Borrow] [Governance] [Analytics]    │   │
-│   └────────────────────────────────────────────────────────────┘   │
-│                                                                    │
-│   HOME (/)                                                         │
-│   ├── Portfolio Value + Personal Portfolio + Breakdown             │
-│   └── Carrossel RÁPIDO (atalhos para outras seções)                │
-│       ├── Trade → /trade                                           │
-│       ├── Crypto Market → /trade (aba Market)                      │
-│       ├── Earn → /earn                                             │
-│       ├── Borrow → /borrow                                         │
-│       └── Insurance → /defi-insurance                              │
-│                                                                    │
-│   TRADE (/trade) - Substitui /dex                                  │
-│   ├── Swap (DEXSwap unificado com QuickTrade)                      │
-│   ├── Liquidity (LiquidityPools)                                   │
-│   └── Market (CryptoMarket)                                        │
-│                                                                    │
-│   EARN (/earn) - Unifica staking + farming + mining                │
-│   ├── Staking (On-chain WHAI)                                      │
-│   ├── Farming (LP tokens)                                          │
-│   ├── Mining Rewards                                               │
-│   └── Boosts                                                       │
-│                                                                    │
-│   BORROW (/borrow) - Substitui /lending                            │
-│   ├── Lend (emprestar e ganhar juros)                              │
-│   └── Borrow (tomar empréstimo)                                    │
-│                                                                    │
-│   GOVERNANCE (/governance) - Mantém como está                      │
-│   ├── Proposals                                                    │
-│   ├── Create Proposal                                              │
-│   ├── Delegate                                                     │
-│   └── My Votes                                                     │
-│                                                                    │
-│   ANALYTICS (/analytics) - Unifica analytics                       │
-│   ├── Overview                                                     │
-│   ├── Prices                                                       │
-│   ├── Portfolio                                                    │
-│   └── Pools                                                        │
-│                                                                    │
-└────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Plano de Implementação
-
-### Fase 1: Reestruturação da Navegação
-
-**1.1 Atualizar Header.tsx**
-Adicionar botões de navegação para as seções principais:
-
+**1. Farming - Mock Data**
 ```typescript
-// Novos botões no Header
-<Button onClick={() => navigate('/trade')}>Trade</Button>
-<Button onClick={() => navigate('/earn')}>Earn</Button>  
-<Button onClick={() => navigate('/borrow')}>Borrow</Button>
-<Button onClick={() => navigate('/governance')}>Governance</Button>
-<Button onClick={() => navigate('/analytics')}>Analytics</Button>
-```
-
-**1.2 Remover botões secundários**
-- Remover "Deposit" do header (mover para dentro de Trade/Earn)
-- Manter "Education", "Community", "Docs", "Install"
-
-### Fase 2: Criar Página Trade Unificada
-
-**2.1 Criar `src/pages/Trade.tsx`**
-Página que unifica:
-- DEXSwap (swap on-chain)
-- LiquidityPools (criar/adicionar liquidez)
-- CryptoMarket (análise de mercado)
-
-**2.2 Estrutura de abas:**
-```text
-[Swap] [Liquidity] [Market]
-```
-
-**2.3 Redirecionar /dex para /trade**
-Manter /dex como redirect para não quebrar links externos.
-
-### Fase 3: Criar Página Earn Unificada
-
-**3.1 Criar `src/pages/Earn.tsx`**
-Unifica:
-- Staking (on-chain WHAI via WhaileStaking)
-- Farming (LP tokens via FarmingPools)
-- Mining Rewards (RewardsDashboard)
-- Boosts (BoostManager)
-
-**3.2 Estrutura de abas:**
-```text
-[Staking] [Farming] [Rewards] [Boosts]
-```
-
-**3.3 Eliminar páginas avulsas:**
-- /staking → redirect para /earn?tab=staking
-- /farming → redirect para /earn?tab=farming
-- /liquidity-mining → redirect para /earn?tab=rewards
-
-### Fase 4: Renomear Lending para Borrow
-
-**4.1 Manter `src/pages/LendingPage.tsx`**
-Apenas adicionar ao header e garantir navegação consistente.
-
-**4.2 Atualizar rota:**
-- /lending permanece
-- Adicionar /borrow como alias
-
-### Fase 5: Atualizar Carrossel da Home
-
-**5.1 Modificar `src/components/dashboard/FeatureCarousel.tsx`**
-Transformar em atalhos rápidos que navegam para as seções principais:
-
-```typescript
-const features: FeatureItem[] = [
-  { 
-    id: "trade", 
-    title: "Trade 💱", 
-    description: "Swap tokens e forneça liquidez",
-    redirectPath: "/trade"
-  },
-  { 
-    id: "market", 
-    title: "Crypto Market 📈", 
-    description: "Análise de mercado em tempo real",
-    redirectPath: "/trade?tab=market"
-  },
-  { 
-    id: "earn", 
-    title: "Earn 🌾", 
-    description: "Staking e Farming com até 50% APY",
-    redirectPath: "/earn"
-  },
-  { 
-    id: "borrow", 
-    title: "Borrow 💸", 
-    description: "Empreste ou tome empréstimos",
-    redirectPath: "/lending"
-  },
-  { 
-    id: "insurance", 
-    title: "Insurance 🛡️", 
-    description: "Proteção P2P em blockchain",
-    redirectPath: "/defi-insurance"
-  }
+// src/hooks/useYieldFarming.ts linha 55-83
+const mockPools: FarmingPool[] = [
+  { id: 0, name: 'WHAI-USDC LP', ... },
+  { id: 1, name: 'WHAI-WETH LP', ... }
 ];
+setPools(mockPools);
 ```
+O hook tenta se conectar ao contrato LiquidityMining, mas retorna dados mockados.
 
-### Fase 6: Limpeza de Rotas
-
-**6.1 Rotas a MANTER:**
-- `/` (Home)
-- `/trade` (NOVO - substitui /dex)
-- `/earn` (NOVO - unifica staking/farming)
-- `/lending` ou `/borrow`
-- `/governance`
-- `/analytics`
-- `/defi-insurance`
-- `/wallet`
-- `/auth`
-
-**6.2 Rotas a REDIRECIONAR:**
+**2. Lending/Borrow - Dados Locais**
 ```typescript
-<Route path="/dex" element={<Navigate to="/trade" replace />} />
-<Route path="/dex/pools/:poolId" element={<Navigate to="/trade?tab=liquidity" replace />} />
-<Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />
-<Route path="/farming" element={<Navigate to="/earn?tab=farming" replace />} />
-<Route path="/liquidity-mining" element={<Navigate to="/earn?tab=rewards" replace />} />
-<Route path="/advanced-defi" element={<Navigate to="/trade?tab=advanced" replace />} />
+// src/pages/LendingPage.tsx linha 15
+const { lendingPositions, borrowingPositions } = useWallet();
+```
+Usa WalletContext que mantém estado local, não lê da blockchain.
+
+**3. Header - Analytics ainda presente**
+O Header atual tem botão para Analytics, que deve ser removido conforme solicitado.
+
+---
+
+## Solução Proposta
+
+### Fase 1: Remover Analytics do Header e Rotas
+
+**Arquivo: `src/components/layout/Header.tsx`**
+
+Remover o botão Analytics da navegação principal (linhas 150-158).
+
+**Arquivo: `src/components/routing/AppRoutes.tsx`**
+
+Manter rota `/analytics` mas remover do fluxo principal - pode ser acessada diretamente se necessário, mas não estará na navegação.
+
+---
+
+### Fase 2: Corrigir Farming para On-Chain
+
+**Arquivo: `src/hooks/useYieldFarming.ts`**
+
+Modificar para ler dados reais do contrato LiquidityMining quando disponível:
+
+```typescript
+const loadPools = useCallback(async () => {
+  if (!address || !provider) return;
+  
+  setIsLoading(true);
+  try {
+    const contract = getMiningContract();
+    
+    // Se contrato existe, buscar dados on-chain
+    if (contract) {
+      const poolCount = await contract.poolLength();
+      const loadedPools: FarmingPool[] = [];
+      
+      for (let i = 0; i < poolCount; i++) {
+        const poolInfo = await contract.poolInfo(i);
+        const userInfo = await contract.userInfo(i, address);
+        const pending = await contract.pendingRewards(i, address);
+        
+        loadedPools.push({
+          id: i,
+          lpToken: poolInfo.lpToken,
+          // ... mapear dados reais
+        });
+      }
+      
+      setPools(loadedPools);
+    } else {
+      // Fallback: mostrar que não há pools configurados
+      setPools([]);
+    }
+  } finally {
+    setIsLoading(false);
+  }
+}, [address, provider, getMiningContract]);
 ```
 
-**6.3 Rotas a REMOVER (código morto):**
-- `/pro`
-- `/mobile`
-- `/advanced-trading`
-- `/social-trading`
-- `/ai-analytics`
-- `/social`
+---
+
+### Fase 3: Migrar Lending para On-Chain
+
+**Problema:** LendingPage usa `useWallet()` que é estado local.
+
+**Solução:** Criar `useOnchainLending` hook que lê dados da blockchain.
+
+**Novo arquivo: `src/hooks/useOnchainLending.ts`**
+
+```typescript
+export const useOnchainLending = () => {
+  const { address, signer } = useUnifiedWallet();
+  const { provider, chainId } = useNetwork();
+  
+  // Por ora, sem contrato de lending deployado
+  // Mostrar estado vazio indicando que não há posições on-chain
+  
+  const [positions, setPositions] = useState<LendingPosition[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  
+  // Quando contrato for deployado, adicionar lógica de leitura
+  
+  return {
+    lendingPositions: positions,
+    borrowingPositions: [],
+    isLoading,
+    // ... operações on-chain
+  };
+};
+```
+
+**Modificar: `src/pages/LendingPage.tsx`**
+
+```typescript
+// Antes:
+const { lendingPositions, borrowingPositions } = useWallet();
+
+// Depois:
+const { lendingPositions, borrowingPositions, isLoading } = useOnchainLending();
+// OU mostrar mensagem clara de que lending on-chain ainda não está disponível
+```
+
+---
+
+### Fase 4: Garantir Consistência de Wallet
+
+Verificar que todas as páginas usam os hooks corretos:
+
+| Página | Hook Atual | Hook Correto |
+|--------|-----------|--------------|
+| Trade | useUnifiedWallet + useOnchainAssets | OK |
+| Earn/Staking | useUnifiedWallet + useOnchainStaking | OK |
+| Earn/Farming | useUnifiedWallet + useYieldFarming | Precisa corrigir useYieldFarming |
+| Lending | useWallet (local) | useUnifiedWallet + useOnchainLending |
+| Insurance | useDeFiInsurance | Adicionar integração on-chain |
+
+---
+
+### Fase 5: Atualizar UI para Indicar Estado On-Chain
+
+Adicionar indicadores visuais em todas as páginas:
+
+**Componente: On-Chain Status Badge**
+
+```typescript
+const OnChainStatusBadge = ({ isOnChain, contractAddress }) => (
+  <Badge variant={isOnChain ? "default" : "secondary"}>
+    {isOnChain ? (
+      <>
+        <Link className="h-3 w-3 mr-1" />
+        On-Chain
+      </>
+    ) : (
+      <>
+        <AlertTriangle className="h-3 w-3 mr-1" />
+        Contrato não deployado
+      </>
+    )}
+  </Badge>
+);
+```
 
 ---
 
@@ -248,42 +183,85 @@ const features: FeatureItem[] = [
 
 | Arquivo | Ação | Descrição |
 |---------|------|-----------|
-| `src/components/layout/Header.tsx` | Modificar | Adicionar navegação principal |
-| `src/pages/Trade.tsx` | Criar | Página unificada Trade |
-| `src/pages/Earn.tsx` | Criar | Página unificada Earn |
-| `src/components/routing/AppRoutes.tsx` | Modificar | Atualizar rotas e redirects |
-| `src/components/dashboard/FeatureCarousel.tsx` | Modificar | Transformar em atalhos |
-| `src/pages/DEX.tsx` | Refatorar | Mover conteúdo para Trade.tsx |
+| `src/components/layout/Header.tsx` | Modificar | Remover botão Analytics |
+| `src/hooks/useYieldFarming.ts` | Modificar | Remover mock, ler dados on-chain |
+| `src/hooks/useOnchainLending.ts` | Criar | Hook para lending on-chain |
+| `src/pages/LendingPage.tsx` | Modificar | Usar useOnchainLending ou mostrar estado vazio |
+| `src/components/earn/FarmingContent.tsx` | Modificar | Adicionar indicador de status on-chain |
 
 ---
 
-## Garantias de Integridade
+## Contratos Necessários (Não Deployados)
 
-### Wallet Unificada
-Todas as páginas continuarão usando:
-- `useUnifiedWallet()` para endereço/signer
-- `useOnchainAssets()` para saldos on-chain
-- `useNetwork()` para rede atual
+Para que Farming e Lending funcionem 100% on-chain, os seguintes contratos precisam ser deployados:
 
-### Estado Consistente
-- Nenhuma duplicação de contextos
-- Mesmo fonte de verdade para saldos
-- Eventos de atualização propagam globalmente
+| Contrato | Status | Endereço |
+|----------|--------|----------|
+| WhaileStaking | Deployado | 0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484 |
+| LiquidityMining | Deployado | 0x0621034418586565a1029d81766bc1f59a995b60 |
+| WhaileLending | NÃO DEPLOYADO | - |
 
-### UI Consistente
-- Mesmo design system (shadcn/ui)
-- Mesma experiência de loading/error states
-- Navegação clara e previsível
+**Ação Recomendada:** 
+- Farming: Precisa criar pools no LiquidityMining
+- Lending: Precisa criar e deployar contrato WhaileLending
 
 ---
 
-## Resultado Final
+## UX Quando Funcionalidade Não Está Disponível On-Chain
 
-Após a implementação, a WhAiLe terá:
+Em vez de mostrar dados mockados, mostrar estado claro:
 
-1. **Uma única experiência de navegação** - Header com menu principal
-2. **Zero features ocultas** - Tudo acessível pelo menu
-3. **Fluxo claro** - Home → Trade/Earn/Borrow/Governance
-4. **Arquitetura limpa** - Sem duplicação de código ou estado
-5. **UX profissional** - Comportamento consistente em toda a app
+```typescript
+// Farming sem pools configurados
+<Card className="p-8 text-center">
+  <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+  <h3 className="text-xl font-bold mb-2">Farming em Preparação</h3>
+  <p className="text-muted-foreground mb-4">
+    Os pools de farming serão ativados em breve. 
+    Por enquanto, você pode usar o Staking para ganhar rewards.
+  </p>
+  <Button onClick={() => navigate('/earn?tab=staking')}>
+    Ir para Staking
+  </Button>
+</Card>
+```
 
+---
+
+## Checklist de Validação Final
+
+Após implementação, verificar:
+
+1. **Trade (/trade)**
+   - Swap funciona com saldo real
+   - Liquidity mostra pools on-chain
+   - Market mostra dados de mercado
+
+2. **Earn (/earn)**
+   - Staking conecta ao WhaileStaking (0x185e4A...)
+   - Farming mostra estado apropriado (pools ou "em preparação")
+   - Rewards lê do contrato real
+
+3. **Borrow (/lending)**
+   - Mostra estado claro (sem contrato deployado)
+   - Não mostra dados mockados
+
+4. **Insurance (/defi-insurance)**
+   - Funciona com cálculos (pode ser off-chain por design)
+
+5. **Navegação**
+   - Header não tem Analytics
+   - Carrossel leva para páginas funcionais
+   - Wallet conectada é refletida em todas as páginas
+
+---
+
+## Resultado Esperado
+
+Após as correções:
+
+1. **Zero dados mockados visíveis** - Usuário vê apenas o que existe on-chain
+2. **Estado claro** - Se algo não está disponível, mensagem clara
+3. **Consistência de wallet** - Mesmo saldo em todas as páginas
+4. **Navegação limpa** - Sem Analytics, rotas funcionais
+5. **Non-custodial** - Todas operações assinam via wallet conectada
