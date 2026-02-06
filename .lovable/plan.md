@@ -1,267 +1,239 @@
 
-# Plano de Correção: Rotas Quebradas e Conexão On-Chain Obrigatória
+# Guia Completo: Navegação, Pool e Tokens
 
-## Diagnóstico Completo
+## Resumo do Problema
 
-### Estado Atual das Rotas e Páginas
-
-| Rota Carrossel | Destino | Status | Problema |
-|----------------|---------|--------|----------|
-| Trade | `/trade` | Funcional | OK - usa DEXSwap com useOnchainAssets |
-| Crypto Market | `/trade?tab=market` | Funcional | OK - usa CryptoMarket |
-| Earn | `/earn` | Funcional | Staking OK (on-chain), Farming usa MOCK DATA |
-| Borrow | `/lending` | Funcional | USA useWallet() - DADOS LOCAIS, NÃO ON-CHAIN |
-| Insurance | `/defi-insurance` | Funcional | USA modo demo/mock para cálculos |
-
-### Problemas Identificados por Categoria
-
-**1. Farming - Mock Data**
-```typescript
-// src/hooks/useYieldFarming.ts linha 55-83
-const mockPools: FarmingPool[] = [
-  { id: 0, name: 'WHAI-USDC LP', ... },
-  { id: 1, name: 'WHAI-WETH LP', ... }
-];
-setPools(mockPools);
-```
-O hook tenta se conectar ao contrato LiquidityMining, mas retorna dados mockados.
-
-**2. Lending/Borrow - Dados Locais**
-```typescript
-// src/pages/LendingPage.tsx linha 15
-const { lendingPositions, borrowingPositions } = useWallet();
-```
-Usa WalletContext que mantém estado local, não lê da blockchain.
-
-**3. Header - Analytics ainda presente**
-O Header atual tem botão para Analytics, que deve ser removido conforme solicitado.
+Você está na página `/deposit` (depósito de fiat), mas para criar pools e adicionar liquidez precisa acessar a página **`/dex`** (Decentralized Exchange).
 
 ---
 
-## Solução Proposta
+## Passo 1: Acessar a DEX
 
-### Fase 1: Remover Analytics do Header e Rotas
+### Como chegar à página DEX
 
-**Arquivo: `src/components/layout/Header.tsx`**
+**Opção A - Pela URL diretamente:**
+Digite na barra de endereços: `/dex`
 
-Remover o botão Analytics da navegação principal (linhas 150-158).
+**Opção B - Pelo Menu:**
+Na página principal, procure por um botão ou link chamado "DEX" ou "Exchange"
 
-**Arquivo: `src/components/routing/AppRoutes.tsx`**
+### O que você verá na DEX
 
-Manter rota `/analytics` mas remover do fluxo principal - pode ser acessada diretamente se necessário, mas não estará na navegação.
+Quando acessar `/dex`, verá uma barra com **5 abas**:
+- **Swap** - Trocar tokens
+- **Liquidity** - Criar pools e adicionar liquidez (é aqui que você precisa ir!)
+- **Farming** - Staking de LP tokens
+- **Governance** - Votação
+- **Analytics** - Estatísticas
 
 ---
 
-### Fase 2: Corrigir Farming para On-Chain
+## Passo 2: Obter ETH Sepolia e WHAI Tokens
 
-**Arquivo: `src/hooks/useYieldFarming.ts`**
+### Qual wallet usar?
 
-Modificar para ler dados reais do contrato LiquidityMining quando disponível:
+**Recomendação: MetaMask** (para facilitar o processo inicial)
 
-```typescript
-const loadPools = useCallback(async () => {
-  if (!address || !provider) return;
-  
-  setIsLoading(true);
-  try {
-    const contract = getMiningContract();
-    
-    // Se contrato existe, buscar dados on-chain
-    if (contract) {
-      const poolCount = await contract.poolLength();
-      const loadedPools: FarmingPool[] = [];
-      
-      for (let i = 0; i < poolCount; i++) {
-        const poolInfo = await contract.poolInfo(i);
-        const userInfo = await contract.userInfo(i, address);
-        const pending = await contract.pendingRewards(i, address);
-        
-        loadedPools.push({
-          id: i,
-          lpToken: poolInfo.lpToken,
-          // ... mapear dados reais
-        });
-      }
-      
-      setPools(loadedPools);
-    } else {
-      // Fallback: mostrar que não há pools configurados
-      setPools([]);
-    }
-  } finally {
-    setIsLoading(false);
-  }
-}, [address, provider, getMiningContract]);
+Motivo: Os faucets de Sepolia funcionam melhor com MetaMask, e você pode depois transferir para a wallet WhAiLe se preferir.
+
+### Como obter ETH Sepolia (gratuito para testes)
+
+| Faucet | Link | Requisitos |
+|--------|------|------------|
+| Alchemy Sepolia | https://sepoliafaucet.com | Conta Alchemy gratuita |
+| Infura Sepolia | https://www.infura.io/faucet/sepolia | Conta Infura gratuita |
+| Google Cloud Faucet | https://cloud.google.com/application/web3/faucet/ethereum/sepolia | Conta Google |
+
+**Passos:**
+1. Abra MetaMask
+2. Selecione a rede "Sepolia" (se não tiver, adicione manualmente ou vá em Configurações > Redes)
+3. Copie seu endereço MetaMask
+4. Vá para um dos faucets acima
+5. Cole seu endereço e solicite ETH
+6. Aguarde alguns minutos - você receberá 0.1-0.5 ETH Sepolia
+
+### Como obter WHAI Tokens
+
+O token WHAI já está deployado na Sepolia: `0x814cba55bcC89E95505fbC81E6a3F417135051D2`
+
+**Opções para obter WHAI:**
+
+1. **Se você é o owner do contrato:** Você já deve ter o supply inicial de 100M WHAI
+2. **Transferir de outra wallet:** Se você fez o deploy, o WHAI está no endereço que deployou
+3. **Adicionar token ao MetaMask:** Import Token > Cole o endereço acima
+
+---
+
+## Passo 3: Criar Pool WETH/WHAI (na aba Liquidity)
+
+### Pré-requisitos
+- ETH Sepolia na wallet (mínimo 0.02 ETH para pool + gas)
+- WHAI tokens na wallet (mínimo 100 WHAI)
+- Wallet conectada ao app
+
+### Interface na aba Liquidity
+
+Quando acessar `/dex` e clicar na aba **Liquidity**, você verá:
+
+```
+┌─────────────────────────────────────────────────┐
+│  Pool WETH/WHAI                       [Status]  │
+├─────────────────────────────────────────────────┤
+│  Status: Pool não criado                        │
+│  Total de pools: 0                              │
+│                                                 │
+│  [🔵 Criar Pool WETH/WHAI]                      │
+└─────────────────────────────────────────────────┘
 ```
 
+**Ação:** Clique no botão azul "Criar Pool WETH/WHAI"
+
+Isso vai:
+1. Chamar o WhaileFactory no Sepolia
+2. Criar o par WETH/WHAI
+3. Mostrar o endereço do pool criado
+
 ---
 
-### Fase 3: Migrar Lending para On-Chain
+## Passo 4: Adicionar Liquidez Inicial
 
-**Problema:** LendingPage usa `useWallet()` que é estado local.
+Após criar o pool, a interface vai mostrar campos para adicionar liquidez:
 
-**Solução:** Criar `useOnchainLending` hook que lê dados da blockchain.
-
-**Novo arquivo: `src/hooks/useOnchainLending.ts`**
-
-```typescript
-export const useOnchainLending = () => {
-  const { address, signer } = useUnifiedWallet();
-  const { provider, chainId } = useNetwork();
-  
-  // Por ora, sem contrato de lending deployado
-  // Mostrar estado vazio indicando que não há posições on-chain
-  
-  const [positions, setPositions] = useState<LendingPosition[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  
-  // Quando contrato for deployado, adicionar lógica de leitura
-  
-  return {
-    lendingPositions: positions,
-    borrowingPositions: [],
-    isLoading,
-    // ... operações on-chain
-  };
-};
+```
+┌─────────────────────────────────────────────────┐
+│  Pool WETH/WHAI                        [Ativo]  │
+├─────────────────────────────────────────────────┤
+│  Status: ✓ Pool Ativo                           │
+│  Endereço: 0x...                                │
+│  Reserva WETH: 0.000000 WETH                    │
+│  Reserva WHAI: 0.00 WHAI                        │
+│─────────────────────────────────────────────────│
+│  Adicionar Liquidez                             │
+│                                                 │
+│  ETH (será convertido para WETH):               │
+│  [ 0.01 ]                                       │
+│                                                 │
+│  WHAI:                                          │
+│  [ 100 ]                                        │
+│                                                 │
+│  [💧 Adicionar Liquidez]                        │
+└─────────────────────────────────────────────────┘
 ```
 
-**Modificar: `src/pages/LendingPage.tsx`**
-
-```typescript
-// Antes:
-const { lendingPositions, borrowingPositions } = useWallet();
-
-// Depois:
-const { lendingPositions, borrowingPositions, isLoading } = useOnchainLending();
-// OU mostrar mensagem clara de que lending on-chain ainda não está disponível
-```
+**Ação:**
+1. Digite a quantidade de ETH (ex: `0.01`)
+2. Digite a quantidade de WHAI (ex: `100`)
+3. Clique em "Adicionar Liquidez"
+4. Confirme a transação no MetaMask (2 transações: approve + add)
 
 ---
 
-### Fase 4: Garantir Consistência de Wallet
+## Passo 5: Atualizar Endereço do Staking
 
-Verificar que todas as páginas usam os hooks corretos:
+Você informou que já fez o deploy do WhaileStaking:
+**Endereço:** `0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484`
 
-| Página | Hook Atual | Hook Correto |
-|--------|-----------|--------------|
-| Trade | useUnifiedWallet + useOnchainAssets | OK |
-| Earn/Staking | useUnifiedWallet + useOnchainStaking | OK |
-| Earn/Farming | useUnifiedWallet + useYieldFarming | Precisa corrigir useYieldFarming |
-| Lending | useWallet (local) | useUnifiedWallet + useOnchainLending |
-| Insurance | useDeFiInsurance | Adicionar integração on-chain |
+### Alteração necessária
 
----
+Arquivo: `src/config/contractAddresses.ts`
 
-### Fase 5: Atualizar UI para Indicar Estado On-Chain
-
-Adicionar indicadores visuais em todas as páginas:
-
-**Componente: On-Chain Status Badge**
+Atualizar a linha do Sepolia (chainId 11155111):
 
 ```typescript
-const OnChainStatusBadge = ({ isOnChain, contractAddress }) => (
-  <Badge variant={isOnChain ? "default" : "secondary"}>
-    {isOnChain ? (
-      <>
-        <Link className="h-3 w-3 mr-1" />
-        On-Chain
-      </>
-    ) : (
-      <>
-        <AlertTriangle className="h-3 w-3 mr-1" />
-        Contrato não deployado
-      </>
-    )}
-  </Badge>
-);
+// De:
+WhaileStaking: '',
+
+// Para:
+WhaileStaking: '0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484',
 ```
 
 ---
 
-## Arquivos a Modificar
+## Resumo Visual do Fluxo
 
-| Arquivo | Ação | Descrição |
-|---------|------|-----------|
-| `src/components/layout/Header.tsx` | Modificar | Remover botão Analytics |
-| `src/hooks/useYieldFarming.ts` | Modificar | Remover mock, ler dados on-chain |
-| `src/hooks/useOnchainLending.ts` | Criar | Hook para lending on-chain |
-| `src/pages/LendingPage.tsx` | Modificar | Usar useOnchainLending ou mostrar estado vazio |
-| `src/components/earn/FarmingContent.tsx` | Modificar | Adicionar indicador de status on-chain |
-
----
-
-## Contratos Necessários (Não Deployados)
-
-Para que Farming e Lending funcionem 100% on-chain, os seguintes contratos precisam ser deployados:
-
-| Contrato | Status | Endereço |
-|----------|--------|----------|
-| WhaileStaking | Deployado | 0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484 |
-| LiquidityMining | Deployado | 0x0621034418586565a1029d81766bc1f59a995b60 |
-| WhaileLending | NÃO DEPLOYADO | - |
-
-**Ação Recomendada:** 
-- Farming: Precisa criar pools no LiquidityMining
-- Lending: Precisa criar e deployar contrato WhaileLending
-
----
-
-## UX Quando Funcionalidade Não Está Disponível On-Chain
-
-Em vez de mostrar dados mockados, mostrar estado claro:
-
-```typescript
-// Farming sem pools configurados
-<Card className="p-8 text-center">
-  <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-  <h3 className="text-xl font-bold mb-2">Farming em Preparação</h3>
-  <p className="text-muted-foreground mb-4">
-    Os pools de farming serão ativados em breve. 
-    Por enquanto, você pode usar o Staking para ganhar rewards.
-  </p>
-  <Button onClick={() => navigate('/earn?tab=staking')}>
-    Ir para Staking
-  </Button>
-</Card>
+```
+┌────────────────────────────────────────────────────────────────────┐
+│                         FLUXO COMPLETO                             │
+├────────────────────────────────────────────────────────────────────┤
+│                                                                    │
+│   1. OBTER TOKENS                                                  │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  Faucet Sepolia  │ ──▶ │  MetaMask        │                    │
+│   │  (ETH grátis)    │     │  +0.1 ETH        │                    │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+│   2. ACESSAR DEX                                                   │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  Navegar para    │ ──▶ │  /dex            │                    │
+│   │  /dex            │     │  Aba: Liquidity  │                    │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+│   3. CRIAR POOL                                                    │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  Botão: Criar    │ ──▶ │  Pool WETH/WHAI  │                    │
+│   │  Pool WETH/WHAI  │     │  criado on-chain │                    │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+│   4. ADICIONAR LIQUIDEZ                                            │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  0.01 ETH        │ ──▶ │  Pool funded     │                    │
+│   │  100 WHAI        │     │  Swaps habilitados│                   │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+│   5. TESTAR SWAP                                                   │
+│   ┌──────────────────┐     ┌──────────────────┐                    │
+│   │  DEX > Swap      │ ──▶ │  ETH ↔ WHAI      │                    │
+│   │  ETH → WHAI      │     │  funcionando!    │                    │
+│   └──────────────────┘     └──────────────────┘                    │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Checklist de Validação Final
+## Checklist de Ações
 
-Após implementação, verificar:
-
-1. **Trade (/trade)**
-   - Swap funciona com saldo real
-   - Liquidity mostra pools on-chain
-   - Market mostra dados de mercado
-
-2. **Earn (/earn)**
-   - Staking conecta ao WhaileStaking (0x185e4A...)
-   - Farming mostra estado apropriado (pools ou "em preparação")
-   - Rewards lê do contrato real
-
-3. **Borrow (/lending)**
-   - Mostra estado claro (sem contrato deployado)
-   - Não mostra dados mockados
-
-4. **Insurance (/defi-insurance)**
-   - Funciona com cálculos (pode ser off-chain por design)
-
-5. **Navegação**
-   - Header não tem Analytics
-   - Carrossel leva para páginas funcionais
-   - Wallet conectada é refletida em todas as páginas
+| # | Ação | Status |
+|---|------|--------|
+| 1 | Navegar para `/dex` | Pendente |
+| 2 | Obter ETH Sepolia via faucet | Pendente |
+| 3 | Verificar WHAI na MetaMask | Pendente |
+| 4 | Clicar aba "Liquidity" | Pendente |
+| 5 | Criar Pool WETH/WHAI | Pendente |
+| 6 | Adicionar liquidez inicial | Pendente |
+| 7 | Testar swap ETH → WHAI | Pendente |
+| 8 | Atualizar WhaileStaking address | A implementar |
 
 ---
 
-## Resultado Esperado
+## Seção Técnica
 
-Após as correções:
+### Contratos na Sepolia
 
-1. **Zero dados mockados visíveis** - Usuário vê apenas o que existe on-chain
-2. **Estado claro** - Se algo não está disponível, mensagem clara
-3. **Consistência de wallet** - Mesmo saldo em todas as páginas
-4. **Navegação limpa** - Sem Analytics, rotas funcionais
-5. **Non-custodial** - Todas operações assinam via wallet conectada
+| Contrato | Endereço |
+|----------|----------|
+| WhaileToken (WHAI) | `0x814cba55bcC89E95505fbC81E6a3F417135051D2` |
+| WhaileFactory | `0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a` |
+| WhaileRouter | `0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c` |
+| WETH (Sepolia) | `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` |
+| LiquidityMining | `0x0621034418586565a1029d81766bc1f59a995b60` |
+| WhaileStaking | `0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484` ← NOVO |
+
+### Alteração de Código Necessária
+
+Arquivo `src/config/contractAddresses.ts`, linha 29-35:
+
+```typescript
+// Sepolia Testnet
+11155111: {
+  WhaileToken: '0x814cba55bcC89E95505fbC81E6a3F417135051D2',
+  WhaileFactory: '0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a',
+  WhaileRouter: '0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c',
+  WETH: '0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14',
+  LiquidityMining: '0x0621034418586565a1029d81766bc1f59a995b60',
+  WhaileStaking: '0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484', // ADICIONAR
+  WhaileGovernor: '',
+  WhaileTimelock: ''
+},
+```
+

@@ -1,9 +1,6 @@
 import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { 
-  GraduationCap, Users, Wallet, LogIn, LogOut, Book, Download,
-  TrendingUp, Coins, HandCoins, Vote, BarChart3, Home
-} from "lucide-react";
+import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut, Book, Download } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
@@ -34,6 +31,7 @@ export const Header = () => {
         const userData = JSON.parse(savedData);
         
         if (userData.theme === "custom" && userData.customThemeColor) {
+          // Convert hex to HSL for CSS variables
           const hslColor = hexToHslConverter(userData.customThemeColor);
           document.documentElement.style.setProperty('--primary', hslColor);
           document.documentElement.style.setProperty('--accent', hslColor);
@@ -45,9 +43,7 @@ export const Header = () => {
     } catch (error) {
       console.error("Error reapplying theme in Header:", error);
     }
-  }, [location.pathname]);
-  
-  const isActive = (path: string) => location.pathname === path;
+  }, [location.pathname]); // Re-apply when route changes
   
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -55,7 +51,7 @@ export const Header = () => {
         <div className="flex flex-col items-center">
           <div className="flex items-center justify-between w-full">
             <div className="w-10"></div>
-            <div className="flex flex-col items-center cursor-pointer" onClick={() => navigate('/')}>
+            <div className="flex flex-col items-center">
               <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto Wallet</p>
             </div>
@@ -99,93 +95,51 @@ export const Header = () => {
             </div>
           </div>
         </div>
-        
-        {/* Primary Navigation - DeFi Features */}
-        <div className="flex justify-center items-center gap-1 md:gap-2 mt-3 flex-wrap">
-          <Button 
-            onClick={() => navigate('/')}
-            variant={isActive('/') ? 'default' : 'ghost'}
-            className="gap-1 px-2 md:px-3 py-1"
-            size="sm"
-          >
-            <Home className="h-4 w-4" />
-            <span className="text-xs hidden sm:inline">Home</span>
-          </Button>
-          <Button 
-            onClick={() => navigate('/trade')}
-            variant={isActive('/trade') ? 'default' : 'outline'}
-            className="gap-1 px-2 md:px-3 py-1"
-            size="sm"
-          >
-            <TrendingUp className="h-4 w-4" />
-            <span className="text-xs">Trade</span>
-          </Button>
-          <Button 
-            onClick={() => navigate('/earn')}
-            variant={isActive('/earn') ? 'default' : 'outline'}
-            className="gap-1 px-2 md:px-3 py-1"
-            size="sm"
-          >
-            <Coins className="h-4 w-4" />
-            <span className="text-xs">Earn</span>
-          </Button>
-          <Button 
-            onClick={() => navigate('/lending')}
-            variant={isActive('/lending') ? 'default' : 'outline'}
-            className="gap-1 px-2 md:px-3 py-1"
-            size="sm"
-          >
-            <HandCoins className="h-4 w-4" />
-            <span className="text-xs">Borrow</span>
-          </Button>
-          <Button 
-            onClick={() => navigate('/governance')}
-            variant={isActive('/governance') ? 'default' : 'outline'}
-            className="gap-1 px-2 md:px-3 py-1"
-            size="sm"
-          >
-            <Vote className="h-4 w-4" />
-            <span className="text-xs hidden sm:inline">Govern</span>
-          </Button>
-        </div>
-
-        {/* Secondary Navigation - Info & Support */}
-        <div className="flex justify-center items-center gap-1 md:gap-2 mt-2 flex-wrap">
+        <div className="flex justify-center items-center gap-2 mt-3 flex-wrap">
           <Button 
             onClick={() => navigate('/install')}
-            variant="ghost"
-            className={`gap-1 px-2 py-1 text-muted-foreground hover:text-foreground ${isActive('/install') ? 'text-foreground' : ''}`}
+            variant="default"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/install' ? 'bg-primary/90' : ''}`}
             size="sm"
           >
-            <Download className="h-3 w-3" />
-            <span className="text-xs">Install</span>
+            <Download className="h-4 w-4" />
+            <span className="text-xs">Install App</span>
           </Button>
           <Button 
             onClick={() => navigate('/education')}
-            variant="ghost"
-            className={`gap-1 px-2 py-1 text-muted-foreground hover:text-foreground ${isActive('/education') ? 'text-foreground' : ''}`}
+            variant="outline"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/education' ? 'bg-accent text-accent-foreground' : ''}`}
             size="sm"
           >
-            <GraduationCap className="h-3 w-3" />
-            <span className="text-xs">Learn</span>
+            <GraduationCap className="h-4 w-4" />
+            <span className="text-xs">Education</span>
           </Button>
           <Button 
             onClick={() => navigate('/community')}
-            variant="ghost"
-            className={`gap-1 px-2 py-1 text-muted-foreground hover:text-foreground ${isActive('/community') ? 'text-foreground' : ''}`}
+            variant="outline"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/community' ? 'bg-accent text-accent-foreground' : ''}`}
             size="sm"
           >
-            <Users className="h-3 w-3" />
+            <Users className="h-4 w-4" />
             <span className="text-xs">Community</span>
           </Button>
           <Button 
             onClick={() => navigate('/docs')}
-            variant="ghost"
-            className={`gap-1 px-2 py-1 text-muted-foreground hover:text-foreground ${isActive('/docs') ? 'text-foreground' : ''}`}
+            variant="outline"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/docs' || location.pathname === '/documentation' ? 'bg-accent text-accent-foreground' : ''}`}
             size="sm"
           >
-            <Book className="h-3 w-3" />
+            <Book className="h-4 w-4" />
             <span className="text-xs">Docs</span>
+          </Button>
+          <Button 
+            onClick={() => navigate('/deposit')}
+            variant="outline"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/deposit' ? 'bg-accent text-accent-foreground' : ''}`}
+            size="sm"
+          >
+            <Wallet className="h-4 w-4" />
+            <span className="text-xs">Deposit</span>
           </Button>
         </div>
       </div>
