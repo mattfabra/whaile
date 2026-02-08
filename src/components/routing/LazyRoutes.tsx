@@ -7,19 +7,14 @@ import { PageLoader } from '../performance/PageLoader';
 import Index from '../../pages/Index';
 import Auth from '../../pages/Auth';
 
-// Lazy load - Secondary pages
+// Lazy load - Core features
 const Analytics = lazy(() => import('../../pages/Analytics'));
 const Wallet = lazy(() => import('../../pages/Wallet'));
 const Staking = lazy(() => import('../../pages/Staking'));
-const DEX = lazy(() => import('../../pages/DEX'));
 const LendingPage = lazy(() => import('../../pages/LendingPage'));
-const Farming = lazy(() => import('../../pages/Farming'));
 const Governance = lazy(() => import('../../pages/Governance'));
-const ProDashboard = lazy(() => import('../../pages/ProDashboard'));
 const MonitoringDashboard = lazy(() => import('../../pages/MonitoringDashboard'));
 const PerformanceDashboard = lazy(() => import('../../pages/PerformanceDashboard'));
-const PortfolioAnalytics = lazy(() => import('../../pages/PortfolioAnalytics'));
-const AdvancedAnalytics = lazy(() => import('../../pages/AdvancedAnalytics'));
 
 // Lazy load - Utility pages
 const Community = lazy(() => import('../../pages/Community'));
@@ -33,11 +28,7 @@ const CryptoDetails = lazy(() => import('../../pages/CryptoDetails'));
 const MultiChain = lazy(() => import('../../pages/MultiChain'));
 const Security = lazy(() => import('../../pages/Security'));
 const SecurityAudit = lazy(() => import('../../pages/SecurityAudit'));
-const Compliance = lazy(() => import('../../pages/Compliance'));
 const Social = lazy(() => import('../../pages/Social'));
-const AdvancedDeFi = lazy(() => import('../../pages/AdvancedDeFi'));
-const LiquidityMining = lazy(() => import('../../pages/LiquidityMining'));
-const MobileDashboard = lazy(() => import('../../pages/MobileDashboard'));
 const DeFiInsurance = lazy(() => import('../../pages/DeFiInsurance'));
 const PoolDetailsPage = lazy(() => import('../../pages/PoolDetailsPage'));
 
@@ -64,18 +55,12 @@ export const LazyRoutes = () => {
         <Route path="/crypto/:symbol" element={<CryptoDetails />} />
         <Route path="/deposit" element={<DepositPage />} />
         
-        {/* Core features */}
+        {/* Core features - Unified Earn page */}
         <Route path="/wallet" element={<Wallet />} />
         <Route path="/staking" element={<Staking />} />
         <Route path="/lending" element={<LendingPage />} />
-        <Route path="/farming" element={<Farming />} />
         
-        {/* DEX routes with protection */}
-        <Route path="/dex" element={
-          <ProtectedRoute requireWallet={true}>
-            <DEX />
-          </ProtectedRoute>
-        } />
+        {/* Pool Details - kept for deep linking */}
         <Route path="/dex/pools/:poolId" element={
           <ProtectedRoute requireWallet={true}>
             <PoolDetailsPage />
@@ -84,8 +69,6 @@ export const LazyRoutes = () => {
         
         {/* Analytics routes */}
         <Route path="/analytics" element={<Analytics />} />
-        <Route path="/portfolio-analytics" element={<PortfolioAnalytics />} />
-        <Route path="/advanced-analytics" element={<AdvancedAnalytics />} />
         
         {/* Governance */}
         <Route path="/governance" element={<Governance />} />
@@ -96,12 +79,7 @@ export const LazyRoutes = () => {
         <Route path="/security-audit" element={<SecurityAudit />} />
         <Route path="/monitoring" element={<MonitoringDashboard />} />
         <Route path="/performance" element={<PerformanceDashboard />} />
-        <Route path="/compliance" element={<Compliance />} />
         <Route path="/social" element={<Social />} />
-        <Route path="/advanced-defi" element={<AdvancedDeFi />} />
-        <Route path="/liquidity-mining" element={<LiquidityMining />} />
-        <Route path="/pro" element={<ProDashboard />} />
-        <Route path="/mobile" element={<MobileDashboard />} />
         
         {/* Community routes */}
         <Route path="/education" element={<EducationPage />} />
@@ -125,7 +103,22 @@ export const LazyRoutes = () => {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         
-        {/* Redirects */}
+        {/* Redirects - consolidate fragmented routes to Earn hub */}
+        <Route path="/dex" element={<Navigate to="/staking?tab=liquidity" replace />} />
+        <Route path="/farming" element={<Navigate to="/staking?tab=farming" replace />} />
+        <Route path="/liquidity-mining" element={<Navigate to="/staking?tab=farming" replace />} />
+        <Route path="/earn" element={<Navigate to="/staking" replace />} />
+        
+        {/* Removed routes - redirect to home */}
+        <Route path="/portfolio-analytics" element={<Navigate to="/" replace />} />
+        <Route path="/advanced-analytics" element={<Navigate to="/" replace />} />
+        <Route path="/compliance" element={<Navigate to="/" replace />} />
+        <Route path="/social-trading" element={<Navigate to="/" replace />} />
+        <Route path="/advanced-defi" element={<Navigate to="/" replace />} />
+        <Route path="/pro" element={<Navigate to="/" replace />} />
+        <Route path="/mobile" element={<Navigate to="/" replace />} />
+        
+        {/* Legacy redirects */}
         <Route path="/index" element={<Navigate to="/" replace />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="" element={<Index />} />
