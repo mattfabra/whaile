@@ -1,239 +1,279 @@
 
-# Guia Completo: Navegação, Pool e Tokens
+# Plano de Consolidacao: WhAiLe como DEX Unica
 
-## Resumo do Problema
+## Resumo Executivo
 
-Você está na página `/deposit` (depósito de fiat), mas para criar pools e adicionar liquidez precisa acessar a página **`/dex`** (Decentralized Exchange).
-
----
-
-## Passo 1: Acessar a DEX
-
-### Como chegar à página DEX
-
-**Opção A - Pela URL diretamente:**
-Digite na barra de endereços: `/dex`
-
-**Opção B - Pelo Menu:**
-Na página principal, procure por um botão ou link chamado "DEX" ou "Exchange"
-
-### O que você verá na DEX
-
-Quando acessar `/dex`, verá uma barra com **5 abas**:
-- **Swap** - Trocar tokens
-- **Liquidity** - Criar pools e adicionar liquidez (é aqui que você precisa ir!)
-- **Farming** - Staking de LP tokens
-- **Governance** - Votação
-- **Analytics** - Estatísticas
+A aplicacao WhAiLe atualmente possui **37+ paginas** no diretorio `src/pages`, com muitas rotas escondidas, desconectadas do carrossel principal e que causam fragmentacao da experiencia. Este plano consolida tudo em uma **DEX unica e coesa**.
 
 ---
 
-## Passo 2: Obter ETH Sepolia e WHAI Tokens
+## Diagnostico Atual
 
-### Qual wallet usar?
+### Carrossel da Home (FeatureCarousel.tsx)
+Atualmente tem **5 itens** funcionais:
+1. Quick Trade - Funcional, abre dialog com swap
+2. Crypto Market - Funcional, abre dialog com mercado
+3. Staking - Funcional, abre dialog com StakingCard
+4. Emprestimos e Financiamentos - Funcional, abre LendingDialog
+5. Insurance - Redireciona para `/defi-insurance`
 
-**Recomendação: MetaMask** (para facilitar o processo inicial)
+### Rotas Ativas (AppRoutes.tsx)
+Total de ~40 rotas, incluindo muitas escondidas:
 
-Motivo: Os faucets de Sepolia funcionam melhor com MetaMask, e você pode depois transferir para a wallet WhAiLe se preferir.
-
-### Como obter ETH Sepolia (gratuito para testes)
-
-| Faucet | Link | Requisitos |
-|--------|------|------------|
-| Alchemy Sepolia | https://sepoliafaucet.com | Conta Alchemy gratuita |
-| Infura Sepolia | https://www.infura.io/faucet/sepolia | Conta Infura gratuita |
-| Google Cloud Faucet | https://cloud.google.com/application/web3/faucet/ethereum/sepolia | Conta Google |
-
-**Passos:**
-1. Abra MetaMask
-2. Selecione a rede "Sepolia" (se não tiver, adicione manualmente ou vá em Configurações > Redes)
-3. Copie seu endereço MetaMask
-4. Vá para um dos faucets acima
-5. Cole seu endereço e solicite ETH
-6. Aguarde alguns minutos - você receberá 0.1-0.5 ETH Sepolia
-
-### Como obter WHAI Tokens
-
-O token WHAI já está deployado na Sepolia: `0x814cba55bcC89E95505fbC81E6a3F417135051D2`
-
-**Opções para obter WHAI:**
-
-1. **Se você é o owner do contrato:** Você já deve ter o supply inicial de 100M WHAI
-2. **Transferir de outra wallet:** Se você fez o deploy, o WHAI está no endereço que deployou
-3. **Adicionar token ao MetaMask:** Import Token > Cole o endereço acima
+| Rota | Status | Acao |
+|------|--------|------|
+| `/` | Principal | Manter |
+| `/auth` | Autenticacao | Manter |
+| `/staking` | Funcional on-chain | Manter |
+| `/lending` | Funcional | Manter |
+| `/dex` | DEX paralela (escondida) | **Redistribuir funcionalidades** |
+| `/defi-insurance` | Funcional | Manter |
+| `/wallet` | Funcional | Manter |
+| `/governance` | Funcional on-chain | Manter (fora do carrossel) |
+| `/farming` | Duplicado | **Remover - integrar em Staking** |
+| `/liquidity-mining` | Duplicado | **Remover - integrar em Staking** |
+| `/portfolio-analytics` | Desnecessario | **Remover** |
+| `/advanced-analytics` | Desnecessario | **Remover** |
+| `/compliance` | Desnecessario | **Remover** |
+| `/social-trading` | Desnecessario | **Remover** |
+| `/advanced-defi` | Desnecessario | **Remover** |
+| `/pro` | Desnecessario | **Remover** |
+| `/mobile` | Desnecessario | **Remover** |
 
 ---
 
-## Passo 3: Criar Pool WETH/WHAI (na aba Liquidity)
+## Arquitetura Final
 
-### Pré-requisitos
-- ETH Sepolia na wallet (mínimo 0.02 ETH para pool + gas)
-- WHAI tokens na wallet (mínimo 100 WHAI)
-- Wallet conectada ao app
+### Carrossel da Home (5 cards)
 
-### Interface na aba Liquidity
-
-Quando acessar `/dex` e clicar na aba **Liquidity**, você verá:
-
-```
-┌─────────────────────────────────────────────────┐
-│  Pool WETH/WHAI                       [Status]  │
-├─────────────────────────────────────────────────┤
-│  Status: Pool não criado                        │
-│  Total de pools: 0                              │
-│                                                 │
-│  [🔵 Criar Pool WETH/WHAI]                      │
-└─────────────────────────────────────────────────┘
+```text
++------------------+------------------+------------------+
+|   Quick Trade    |   Crypto Market  |      Earn        |
+|   (dialog)       |   (dialog)       |   -> /staking    |
++------------------+------------------+------------------+
+|      Borrow      |    Insurance     |
+|   -> /lending    | -> /defi-insurance|
++------------------+------------------+
 ```
 
-**Ação:** Clique no botão azul "Criar Pool WETH/WHAI"
+### Mudanca no Card "Staking" para "Earn"
+O card Staking sera renomeado para **"Earn"** e redirecionara para `/staking` que tera:
+- Staking on-chain (atual)
+- Farming (absorvido de `/farming`)
+- Liquidity Mining (absorvido de `/liquidity-mining`)
+- Opcao de adicionar liquidez (funcionalidade do DEX)
 
-Isso vai:
-1. Chamar o WhaileFactory no Sepolia
-2. Criar o par WETH/WHAI
-3. Mostrar o endereço do pool criado
-
----
-
-## Passo 4: Adicionar Liquidez Inicial
-
-Após criar o pool, a interface vai mostrar campos para adicionar liquidez:
-
-```
-┌─────────────────────────────────────────────────┐
-│  Pool WETH/WHAI                        [Ativo]  │
-├─────────────────────────────────────────────────┤
-│  Status: ✓ Pool Ativo                           │
-│  Endereço: 0x...                                │
-│  Reserva WETH: 0.000000 WETH                    │
-│  Reserva WHAI: 0.00 WHAI                        │
-│─────────────────────────────────────────────────│
-│  Adicionar Liquidez                             │
-│                                                 │
-│  ETH (será convertido para WETH):               │
-│  [ 0.01 ]                                       │
-│                                                 │
-│  WHAI:                                          │
-│  [ 100 ]                                        │
-│                                                 │
-│  [💧 Adicionar Liquidez]                        │
-└─────────────────────────────────────────────────┘
-```
-
-**Ação:**
-1. Digite a quantidade de ETH (ex: `0.01`)
-2. Digite a quantidade de WHAI (ex: `100`)
-3. Clique em "Adicionar Liquidez"
-4. Confirme a transação no MetaMask (2 transações: approve + add)
+### Redistribuicao do /dex
+A pagina `/dex` sera **removida como rota acessivel** e suas funcionalidades serao:
+- **Swap** -> Ja existe no Quick Trade (dialog)
+- **Liquidity** -> Integrar na pagina `/staking` como aba "Liquidez"
+- **Farming** -> Integrar na pagina `/staking` como aba "Farming"
+- **Governance** -> Manter em `/governance` (menu secundario)
+- **Analytics** -> Remover (nao essencial neste estagio)
 
 ---
 
-## Passo 5: Atualizar Endereço do Staking
+## Arquivos a Modificar
 
-Você informou que já fez o deploy do WhaileStaking:
-**Endereço:** `0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484`
+### 1. FeatureCarousel.tsx
+Modificar para:
+- Renomear "Staking" para "Earn"
+- Trocar de dialog para `redirectPath: "/staking"`
 
-### Alteração necessária
+### 2. AppRoutes.tsx
+Modificar para:
+- Remover rotas desnecessarias
+- Redirecionar `/dex` -> `/staking`
+- Redirecionar `/farming` -> `/staking`
+- Redirecionar `/liquidity-mining` -> `/staking`
 
-Arquivo: `src/config/contractAddresses.ts`
+### 3. Staking.tsx
+Modificar para:
+- Adicionar sistema de abas: Staking | Farming | Liquidez
+- Integrar componente FarmingPools
+- Integrar componente LiquidityPools (com CreateWETHWHAIPoolButton)
+- Manter logica on-chain existente
 
-Atualizar a linha do Sepolia (chainId 11155111):
+---
+
+## Arquivos a Remover
+
+### Paginas a Deletar
+1. `src/pages/PortfolioAnalytics.tsx`
+2. `src/pages/AdvancedAnalytics.tsx`
+3. `src/pages/Compliance.tsx`
+4. `src/pages/SocialTrading.tsx`
+5. `src/pages/AdvancedDeFi.tsx`
+6. `src/pages/ProDashboard.tsx`
+7. `src/pages/MobileDashboard.tsx`
+8. `src/pages/LiquidityMining.tsx` (apos integracao)
+9. `src/pages/Farming.tsx` (apos integracao)
+10. `src/pages/DEX.tsx` (apos redistribuicao)
+
+---
+
+## Detalhes Tecnicos
+
+### Modificacao 1: FeatureCarousel.tsx
+
+Alterar o array `features`:
 
 ```typescript
-// De:
-WhaileStaking: '',
+// ANTES:
+{ 
+  id: "staking", 
+  title: "Staking", 
+  description: "Faca staking...",
+  component: <StakingCard isInDialog={true} /> 
+}
 
-// Para:
-WhaileStaking: '0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484',
+// DEPOIS:
+{ 
+  id: "earn", 
+  title: "Earn", 
+  description: "Staking, Farming e Liquidez - ganhe rendimentos com seus ativos",
+  redirectPath: "/staking"
+}
 ```
 
----
-
-## Resumo Visual do Fluxo
-
-```
-┌────────────────────────────────────────────────────────────────────┐
-│                         FLUXO COMPLETO                             │
-├────────────────────────────────────────────────────────────────────┤
-│                                                                    │
-│   1. OBTER TOKENS                                                  │
-│   ┌──────────────────┐     ┌──────────────────┐                    │
-│   │  Faucet Sepolia  │ ──▶ │  MetaMask        │                    │
-│   │  (ETH grátis)    │     │  +0.1 ETH        │                    │
-│   └──────────────────┘     └──────────────────┘                    │
-│                                                                    │
-│   2. ACESSAR DEX                                                   │
-│   ┌──────────────────┐     ┌──────────────────┐                    │
-│   │  Navegar para    │ ──▶ │  /dex            │                    │
-│   │  /dex            │     │  Aba: Liquidity  │                    │
-│   └──────────────────┘     └──────────────────┘                    │
-│                                                                    │
-│   3. CRIAR POOL                                                    │
-│   ┌──────────────────┐     ┌──────────────────┐                    │
-│   │  Botão: Criar    │ ──▶ │  Pool WETH/WHAI  │                    │
-│   │  Pool WETH/WHAI  │     │  criado on-chain │                    │
-│   └──────────────────┘     └──────────────────┘                    │
-│                                                                    │
-│   4. ADICIONAR LIQUIDEZ                                            │
-│   ┌──────────────────┐     ┌──────────────────┐                    │
-│   │  0.01 ETH        │ ──▶ │  Pool funded     │                    │
-│   │  100 WHAI        │     │  Swaps habilitados│                   │
-│   └──────────────────┘     └──────────────────┘                    │
-│                                                                    │
-│   5. TESTAR SWAP                                                   │
-│   ┌──────────────────┐     ┌──────────────────┐                    │
-│   │  DEX > Swap      │ ──▶ │  ETH ↔ WHAI      │                    │
-│   │  ETH → WHAI      │     │  funcionando!    │                    │
-│   └──────────────────┘     └──────────────────┘                    │
-│                                                                    │
-└────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Checklist de Ações
-
-| # | Ação | Status |
-|---|------|--------|
-| 1 | Navegar para `/dex` | Pendente |
-| 2 | Obter ETH Sepolia via faucet | Pendente |
-| 3 | Verificar WHAI na MetaMask | Pendente |
-| 4 | Clicar aba "Liquidity" | Pendente |
-| 5 | Criar Pool WETH/WHAI | Pendente |
-| 6 | Adicionar liquidez inicial | Pendente |
-| 7 | Testar swap ETH → WHAI | Pendente |
-| 8 | Atualizar WhaileStaking address | A implementar |
-
----
-
-## Seção Técnica
-
-### Contratos na Sepolia
-
-| Contrato | Endereço |
-|----------|----------|
-| WhaileToken (WHAI) | `0x814cba55bcC89E95505fbC81E6a3F417135051D2` |
-| WhaileFactory | `0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a` |
-| WhaileRouter | `0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c` |
-| WETH (Sepolia) | `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` |
-| LiquidityMining | `0x0621034418586565a1029d81766bc1f59a995b60` |
-| WhaileStaking | `0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484` ← NOVO |
-
-### Alteração de Código Necessária
-
-Arquivo `src/config/contractAddresses.ts`, linha 29-35:
+### Modificacao 2: AppRoutes.tsx
 
 ```typescript
-// Sepolia Testnet
-11155111: {
-  WhaileToken: '0x814cba55bcC89E95505fbC81E6a3F417135051D2',
-  WhaileFactory: '0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a',
-  WhaileRouter: '0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c',
-  WETH: '0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14',
-  LiquidityMining: '0x0621034418586565a1029d81766bc1f59a995b60',
-  WhaileStaking: '0x185e4A233ADb8410bfF6Da49e7d530FdcaB12484', // ADICIONAR
-  WhaileGovernor: '',
-  WhaileTimelock: ''
-},
+// REMOVER estas rotas:
+import PortfolioAnalytics from "../../pages/PortfolioAnalytics";
+import AdvancedAnalytics from "../../pages/AdvancedAnalytics";
+import Compliance from "../../pages/Compliance";
+import SocialTrading from "../../pages/SocialTrading";
+import AdvancedDeFi from "../../pages/AdvancedDeFi";
+import ProDashboard from "../../pages/ProDashboard";
+import MobileDashboard from "../../pages/MobileDashboard";
+import DEX from "../../pages/DEX";
+import LiquidityMining from "../../pages/LiquidityMining";
+import Farming from "../../pages/Farming";
+
+// ADICIONAR redirecionamentos:
+<Route path="/dex" element={<Navigate to="/staking" replace />} />
+<Route path="/farming" element={<Navigate to="/staking" replace />} />
+<Route path="/liquidity-mining" element={<Navigate to="/staking" replace />} />
+
+// REMOVER estas rotas completamente:
+<Route path="/portfolio-analytics" ... />
+<Route path="/advanced-analytics" ... />
+<Route path="/compliance" ... />
+<Route path="/social-trading" ... />
+<Route path="/advanced-defi" ... />
+<Route path="/pro" ... />
+<Route path="/mobile" ... />
 ```
 
+### Modificacao 3: Staking.tsx
+
+Transformar em pagina com abas:
+
+```typescript
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FarmingPools } from "@/components/dex/FarmingPools";
+import { LiquidityPools } from "@/components/dex/LiquidityPools";
+import { Coins, Sprout, Droplets } from "lucide-react";
+
+// Dentro do return:
+<Tabs defaultValue="staking" className="w-full">
+  <TabsList className="grid w-full grid-cols-3">
+    <TabsTrigger value="staking">
+      <Coins className="h-4 w-4 mr-2" />
+      Staking
+    </TabsTrigger>
+    <TabsTrigger value="farming">
+      <Sprout className="h-4 w-4 mr-2" />
+      Farming
+    </TabsTrigger>
+    <TabsTrigger value="liquidity">
+      <Droplets className="h-4 w-4 mr-2" />
+      Liquidez
+    </TabsTrigger>
+  </TabsList>
+
+  <TabsContent value="staking">
+    {/* Conteudo atual do Staking */}
+  </TabsContent>
+
+  <TabsContent value="farming">
+    <FarmingPools />
+  </TabsContent>
+
+  <TabsContent value="liquidity">
+    <LiquidityPools />
+  </TabsContent>
+</Tabs>
+```
+
+---
+
+## Fluxo de Navegacao Final
+
+```text
+HOME (/)
+  |
+  +-- Carrossel
+  |     |
+  |     +-- Quick Trade (dialog)
+  |     +-- Crypto Market (dialog)
+  |     +-- Earn -> /staking
+  |     |     +-- Tab: Staking (on-chain WHAI)
+  |     |     +-- Tab: Farming (LP token staking)
+  |     |     +-- Tab: Liquidez (criar pool, adicionar liquidez)
+  |     +-- Borrow -> /lending
+  |     +-- Insurance -> /defi-insurance
+  |
+  +-- Header Menu
+        |
+        +-- My Wallet -> /wallet
+        +-- Education -> /education
+        +-- Community -> /community
+        +-- Docs -> /docs
+        +-- Deposit -> /deposit
+
+ROTAS SECUNDARIAS (nao no carrossel):
+  +-- /governance (votacao, delegacao)
+  +-- /rewards (centro de recompensas)
+  +-- /analytics (estatisticas basicas)
+```
+
+---
+
+## Verificacoes de Integridade
+
+### Conexao Blockchain
+Todas as funcionalidades mantidas usam:
+- `useUnifiedWallet` para wallet ativa
+- `useOnchainAssets` para saldos reais
+- `useNetwork` para rede ativa
+- Hooks on-chain especificos (`useOnchainStaking`, `useLiquidityChecker`)
+
+### Nenhum Mock/Local
+- QuickTrade: Usa `useOnchainAssets` com protecao contra race condition
+- Staking: Usa `useOnchainStaking` direto do contrato
+- Liquidity: Usa `useLiquidityChecker` e servicos on-chain
+- Insurance: Usa hooks DeFi reais
+
+---
+
+## Ordem de Implementacao
+
+1. **Modificar Staking.tsx** - Adicionar abas com Farming e Liquidity
+2. **Modificar AppRoutes.tsx** - Adicionar redirecionamentos e remover rotas
+3. **Modificar FeatureCarousel.tsx** - Atualizar card Staking -> Earn
+4. **Deletar arquivos** - Remover paginas desnecessarias
+5. **Testar** - Verificar todos os fluxos funcionam corretamente
+
+---
+
+## Resultado Esperado
+
+| Aspecto | Antes | Depois |
+|---------|-------|--------|
+| Rotas totais | ~40 | ~20 |
+| Paginas paralelas | 10+ | 0 |
+| DEXs na aplicacao | 2 | 1 |
+| Cards do carrossel | 5 (3 dialogs, 1 redirect) | 5 (2 dialogs, 3 redirects) |
+| Features desconectadas | Muitas | Nenhuma |
