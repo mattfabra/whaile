@@ -16,8 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { QuickTrade } from "@/components/trading/QuickTrade";
 import { CryptoMarket } from "@/components/trading/crypto-market/CryptoMarket";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { StakingCard } from "@/components/staking/StakingCard";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { LendingDialog } from "@/components/lending/LendingDialog";
 
 type FeatureItem = {
@@ -62,16 +61,16 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
       component: <CryptoMarket /> 
     },
     { 
-      id: "staking", 
-      title: "Staking 🔒", 
-      description: "Faça staking dos seus ativos crypto e ganhe até 12.8% APY com nossa plataforma segura",
-      component: <StakingCard isInDialog={true} /> 
+      id: "earn", 
+      title: "Earn 🌱", 
+      description: "Staking, Farming e Liquidez - ganhe rendimentos com seus ativos crypto",
+      redirectPath: "/staking"
     },
     { 
-      id: "lending", 
-      title: "Empréstimos e Financiamentos 💸", 
+      id: "borrow", 
+      title: "Borrow 💸", 
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
-      customDialog: <LendingDialog />
+      redirectPath: "/lending"
     },
     { 
       id: "insurance", 
