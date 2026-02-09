@@ -18,7 +18,7 @@ export const TESTNET_CONFIG: ContractConfig = {
   chainId: 11155111,
   rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
   contracts: {
-    factory: "0xB8EC493f762b214fB4d2f9c2Ccd34a26B46cb96a",
+    factory: "0x34dB1424505d8f5aeB2EC1373E1f61cd17C5F04A",
     router: "0x22D82bE7D99Fad3E8BAfD3a06b8b6ea34a4d053c",
     token: "0x814cba55bcC89E95505fbC81E6a3F417135051D2",
     governance: "0x0000000000000000000000000000000000000000",
