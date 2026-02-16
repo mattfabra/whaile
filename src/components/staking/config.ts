@@ -56,7 +56,7 @@ export const stakingConfig = {
   
   // Redes de teste suportadas
   testNetworks: [
-    { id: 11155111, name: "Sepolia Testnet", chainId: "0xaa36a7", rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com", currencySymbol: "ETH", blockExplorer: "https://sepolia.etherscan.io", faucetUrl: "https://sepoliafaucet.com/", contracts: { token: "0x814cba55bcC89E95505fbC81E6a3F417135051D2", factory: "0x34dB1424505d8f5aeB2EC1373E1f61cd17C5F04A", router: "0xD2dd85Ed62F345C83f0B42994477e9A72d196676", liquidityMining: "0x0621034418586565a1029d81766bc1f59a995b60" } },
+    { id: 11155111, name: "Sepolia Testnet", chainId: "0xaa36a7", rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com", currencySymbol: "ETH", blockExplorer: "https://sepolia.etherscan.io", faucetUrl: "https://sepoliafaucet.com/", contracts: { token: "", factory: "", router: "", liquidityMining: "" } },
     { id: 97, name: "BSC Testnet", chainId: "0x61", rpcUrl: "https://bsc-testnet-rpc.publicnode.com", currencySymbol: "BNB", blockExplorer: "https://testnet.bscscan.com", faucetUrl: "https://testnet.binance.org/faucet-smart" }
   ],
   
