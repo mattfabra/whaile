@@ -68,7 +68,7 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     },
     { 
       id: "borrow", 
-      title: "Borrow 💸", 
+      title: "Lending & Borrow 💸", 
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
       redirectPath: "/lending"
     },
