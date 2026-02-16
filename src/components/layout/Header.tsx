@@ -132,15 +132,7 @@ export const Header = () => {
             <Book className="h-4 w-4" />
             <span className="text-xs">Docs</span>
           </Button>
-          <Button 
-            onClick={() => navigate('/deposit')}
-            variant="outline"
-            className={`gap-1 px-3 py-1 ${location.pathname === '/deposit' ? 'bg-accent text-accent-foreground' : ''}`}
-            size="sm"
-          >
-            <Wallet className="h-4 w-4" />
-            <span className="text-xs">Deposit</span>
-          </Button>
+          {/* Deposit button hidden */}
         </div>
       </div>
     </header>
