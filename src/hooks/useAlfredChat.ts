@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { queryAlfred, queryIntentEngine, streamAlfred, createSession, type ChatMessage } from '@/services/alfred/alfredService';
 import { processIntentResponse, sanitizeInput, fillIntentSlot } from '@/services/alfred/intentProcessor';
 import { detectIntentViaRegex } from '@/services/alfred/regexFallback';
+import { validateIntent } from '@/services/alfred/validationEngine';
 import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
 import { useStaking } from '@/contexts/StakingContext';
 import { useLending } from '@/hooks/useLending';
@@ -64,7 +65,14 @@ export const useAlfredChat = () => {
   const { profile } = useAuth();
   const { executeTrade } = useTradeActions();
   const { createLendingPosition } = useLending();
-  const { createStakingPosition } = useWallet();
+  const { createStakingPosition, assets } = useWallet();
+
+  // Balance provider for validation engine
+  const getBalance = useCallback((symbol: string): number => {
+    const asset = assets.find(a => a.symbol === symbol);
+    return asset?.amount || 0;
+  }, [assets]);
+  const balanceProvider = { getBalance };
 
   // Initialize session
   useEffect(() => {
@@ -117,8 +125,22 @@ export const useAlfredChat = () => {
     return history;
   }, [messages]);
 
-  // ── Execute a complete intent by opening the right confirmation ──
+  // ── Validate and execute a complete intent ──
   const executeCompleteIntent = useCallback((intent: AlfredIntent) => {
+    // Run validation engine
+    const validation = validateIntent(intent, balanceProvider);
+
+    // Show warnings
+    if (validation.warnings.length > 0) {
+      validation.warnings.forEach(w => addMessage(`⚠️ ${w}`, false));
+    }
+
+    // Block if invalid
+    if (!validation.valid) {
+      validation.errors.forEach(e => addMessage(`❌ ${e}`, false));
+      addMessage("Operação bloqueada pela validação. Corrija os problemas acima e tente novamente.", false);
+      return;
+    }
     const params = intent.parameters as any;
 
     switch (intent.intent) {
@@ -245,7 +267,7 @@ export const useAlfredChat = () => {
       default:
         addMessage("Operação não reconhecida.", false);
     }
-  }, [addMessage, executeTrade, createStakingPosition, createLendingPosition, toast]);
+  }, [addMessage, executeTrade, createStakingPosition, createLendingPosition, toast, balanceProvider]);
 
   // ── Fallback to streaming chat ──
   const fallbackToChat = useCallback(async (userInput: string, conversationHistory: ChatMessage[]) => {

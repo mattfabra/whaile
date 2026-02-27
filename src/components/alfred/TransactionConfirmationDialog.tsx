@@ -212,6 +212,11 @@ export const TransactionConfirmationDialog: React.FC<TransactionConfirmationDial
             
             {renderTransactionDetails()}
           </div>
+
+          {/* Institutional Disclaimer */}
+          <p className="text-xs text-muted-foreground italic border-t border-border pt-3">
+            ⚠️ Alfred fornece informações e simulações. A decisão final é sempre do usuário. Operações com criptoativos envolvem riscos, incluindo perda total do capital.
+          </p>
         </div>
 
         <DialogFooter className="gap-2">
