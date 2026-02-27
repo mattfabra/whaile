@@ -214,7 +214,13 @@ function getUserIdFromRequest(req: Request): string | null {
   } catch { return null; }
 }
 
-async function persistMessages(sessionId: string, userId: string, userMsg: string, assistantMsg: string) {
+async function persistMessages(
+  sessionId: string,
+  userId: string,
+  userMsg: string,
+  assistantMsg: string,
+  metadata?: Record<string, unknown>
+) {
   try {
     const supabase = getSupabaseAdmin();
     const { data: session } = await supabase.from("conversation_sessions").select("id").eq("id", sessionId).single();
@@ -225,7 +231,7 @@ async function persistMessages(sessionId: string, userId: string, userMsg: strin
     }
     await supabase.from("conversation_messages").insert([
       { session_id: sessionId, role: "user", content: userMsg },
-      { session_id: sessionId, role: "assistant", content: assistantMsg },
+      { session_id: sessionId, role: "assistant", content: assistantMsg, metadata: metadata || {} },
     ]);
   } catch (e) { console.error("Persist error:", e); }
 }
@@ -405,9 +411,15 @@ serve(async (req) => {
       }
 
       if (result.intent) {
-        // Persist intent interaction
+        // Persist intent interaction with audit metadata
         if (sessionId && userId && lastUserMessage) {
-          persistMessages(sessionId, userId, lastUserMessage, JSON.stringify(result.intent));
+          const auditMeta = {
+            intent_type: result.intent.intent,
+            confidence: result.intent.confidence,
+            missing_fields: result.intent.missing_fields || [],
+            timestamp: new Date().toISOString(),
+          };
+          persistMessages(sessionId, userId, lastUserMessage, JSON.stringify(result.intent), auditMeta);
         }
         return new Response(JSON.stringify(result.intent), {
           status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
