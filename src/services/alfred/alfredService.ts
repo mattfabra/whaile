@@ -11,6 +11,18 @@ export interface AlfredResponse {
   error?: string;
 }
 
+// ── Timeout helper ──
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`Timeout: ${label} excedeu ${ms / 1000}s`)), ms)
+    ),
+  ]);
+}
+
+const LLM_TIMEOUT = 30_000; // 30s
+
 // ── Intent Engine: call LLM in intent mode with tool calling ──
 export async function queryIntentEngine(
   messages: ChatMessage[],
@@ -18,9 +30,10 @@ export async function queryIntentEngine(
   sessionId?: string
 ): Promise<{ intent?: AlfredIntent; error?: string }> {
   try {
-    const { data, error } = await supabase.functions.invoke("alfred-chat", {
+    const invokePromise = supabase.functions.invoke("alfred-chat", {
       body: { messages, userProfile, sessionId, mode: "intent" },
     });
+    const { data, error } = await withTimeout(invokePromise, LLM_TIMEOUT, "Intent Engine");
     if (error) return { error: error.message };
     // The edge function returns the intent JSON directly
     if (data?.intent) return { intent: data.intent as AlfredIntent };

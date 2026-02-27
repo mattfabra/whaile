@@ -100,10 +100,17 @@ export function fillIntentSlot(
 
 /**
  * Sanitize user input before sending to LLM.
+ * Strips HTML, prompt injection patterns, and limits length.
  */
 export function sanitizeInput(input: string): string {
   // Strip HTML tags
   let clean = input.replace(/<[^>]*>/g, "");
+  // Strip common prompt injection patterns
+  clean = clean.replace(/ignore\s+(previous|all|above)\s+(instructions?|prompts?|rules?)/gi, "");
+  clean = clean.replace(/(you\s+are\s+now|act\s+as|pretend\s+to\s+be|forget\s+your\s+(instructions?|rules?))/gi, "");
+  clean = clean.replace(/system\s*:\s*/gi, "");
+  // Remove control characters
+  clean = clean.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
   // Limit length
   clean = clean.slice(0, 5000);
   // Trim whitespace

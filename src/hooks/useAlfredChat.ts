@@ -60,6 +60,7 @@ export const useAlfredChat = () => {
   const [pendingSwap, setPendingSwap] = useState<any>(null);
   const [pendingIntent, setPendingIntent] = useState<AlfredIntent | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const lastSendTime = useRef<number>(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const { profile } = useAuth();
@@ -294,9 +295,17 @@ export const useAlfredChat = () => {
     );
   }, [addMessage, getUserProfile, sessionId, updateLastAssistantMessage]);
 
+  // ── Debounce constant ──
+  const DEBOUNCE_MS = 500;
+
   // ── Main sendMessage: LLM Intent Engine first → Regex fallback ──
   const sendMessage = useCallback(async (userInput: string) => {
     if (!userInput.trim()) return;
+
+    // Debounce: reject if sent within DEBOUNCE_MS of last send
+    const now = Date.now();
+    if (now - lastSendTime.current < DEBOUNCE_MS) return;
+    lastSendTime.current = now;
 
     const cleanInput = sanitizeInput(userInput);
     addMessage(cleanInput, true);
