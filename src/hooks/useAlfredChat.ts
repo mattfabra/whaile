@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { queryAlfred } from '@/services/alfred/alfredService';
+import { queryAlfred, streamAlfred, createSession, loadSessionMessages, type ChatMessage } from '@/services/alfred/alfredService';
 import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
 import { useStaking } from '@/contexts/StakingContext';
 import { useLending } from '@/hooks/useLending';
@@ -627,6 +627,7 @@ export const useAlfredChat = () => {
   const [currentContext, setCurrentContext] = useState<OperationContext | null>(null);
   const [tokenDisambiguation, setTokenDisambiguation] = useState<TokenDisambiguation | null>(null);
   const [disambiguationAttempts, setDisambiguationAttempts] = useState(0);
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { prices } = useCryptoPrices();
   const { toast } = useToast();
@@ -636,6 +637,17 @@ export const useAlfredChat = () => {
   const stakingContext = useStaking();
   const { createLendingPosition } = useLending();
   const { createStakingPosition } = useWallet();
+  
+  // Initialize session on mount
+  useEffect(() => {
+    const initSession = async () => {
+      const newSessionId = await createSession();
+      if (newSessionId) {
+        setSessionId(newSessionId);
+      }
+    };
+    initSession();
+  }, []);
   
   // Get user profile for personalized responses
   const getUserProfile = useCallback(() => {
@@ -650,6 +662,23 @@ export const useAlfredChat = () => {
       timestamp: new Date()
     };
     setMessages(prev => [...prev, newMessage]);
+  }, []);
+
+  // Update the last assistant message progressively (for streaming)
+  const updateLastAssistantMessage = useCallback((text: string) => {
+    setMessages(prev => {
+      const lastMsg = prev[prev.length - 1];
+      if (lastMsg && !lastMsg.isUser) {
+        return [...prev.slice(0, -1), { ...lastMsg, text }];
+      }
+      // If no assistant message yet, add one
+      return [...prev, {
+        id: Date.now().toString(),
+        text,
+        isUser: false,
+        timestamp: new Date()
+      }];
+    });
   }, []);
 
   const scrollToBottom = useCallback(() => {
@@ -723,22 +752,61 @@ export const useAlfredChat = () => {
     addMessage(userInput, true);
     setIsLoading(true);
     
-    // Check if it's a question - if so, skip operation detection and go directly to Alfred API
+    // Check if it's a question - if so, skip operation detection and go directly to Alfred API with streaming
     if (isQuestion(userInput)) {
-      console.log('❓ Question detected, skipping operation detection and going to Alfred API');
+      console.log('❓ Question detected, skipping operation detection and going to Alfred API (streaming)');
       try {
         const userProfile = getUserProfile();
-        const response = await queryAlfred(userInput, userProfile || undefined);
-        if (response.error) {
-          addMessage(`Erro: ${response.error}`, false);
-        } else {
-          addMessage(response.reply || "Desculpe, não consegui processar sua pergunta.", false);
-        }
+        
+        // Build conversation history from current messages
+        const conversationHistory: ChatMessage[] = messages.map(m => ({
+          role: m.isUser ? 'user' as const : 'assistant' as const,
+          content: m.text
+        }));
+        conversationHistory.push({ role: 'user', content: userInput });
+
+        // Add placeholder assistant message for streaming
+        addMessage('', false);
+
+        await streamAlfred(
+          {
+            messages: conversationHistory,
+            userProfile: userProfile || undefined,
+            sessionId: sessionId || undefined,
+          },
+          // onToken: update message progressively
+          (_token, fullText) => {
+            updateLastAssistantMessage(fullText);
+          },
+          // onComplete
+          (fullText) => {
+            if (!fullText) {
+              updateLastAssistantMessage("Desculpe, não consegui processar sua pergunta.");
+            }
+            setIsLoading(false);
+          },
+          // onError: fallback to non-streaming
+          async (error) => {
+            console.warn('Streaming failed, falling back to non-streaming:', error);
+            try {
+              const response = await queryAlfred(userInput, userProfile || undefined);
+              if (response.error) {
+                updateLastAssistantMessage(`Erro: ${response.error}`);
+              } else {
+                updateLastAssistantMessage(response.reply || "Desculpe, não consegui processar sua pergunta.");
+              }
+            } catch (fallbackError) {
+              console.error('Fallback also failed:', fallbackError);
+              updateLastAssistantMessage("Desculpe, ocorreu um erro ao processar sua pergunta.");
+            }
+            setIsLoading(false);
+          }
+        );
       } catch (error) {
         console.error('Error querying Alfred:', error);
         addMessage("Desculpe, ocorreu um erro ao processar sua pergunta.", false);
+        setIsLoading(false);
       }
-      setIsLoading(false);
       return;
     }
     
@@ -1287,12 +1355,44 @@ export const useAlfredChat = () => {
         return;
       }
       
-      // Default to Alfred query ONLY if no operation was handled
-      console.log('📞 [ALFRED API] No operation detected, querying Alfred Edge Function...');
+      // Default to Alfred streaming query ONLY if no operation was handled
+      console.log('📞 [ALFRED API] No operation detected, querying Alfred with streaming...');
       const userProfile = getUserProfile();
-      const result = await queryAlfred(userInput, userProfile || undefined);
-      const response = result.reply || result.error || "Desculpe, não consegui processar sua solicitação.";
-      addMessage(response, false);
+      
+      // Build conversation history
+      const conversationHistory: ChatMessage[] = messages.map(m => ({
+        role: m.isUser ? 'user' as const : 'assistant' as const,
+        content: m.text
+      }));
+      conversationHistory.push({ role: 'user', content: userInput });
+
+      // Add placeholder for streaming
+      addMessage('', false);
+
+      await streamAlfred(
+        {
+          messages: conversationHistory,
+          userProfile: userProfile || undefined,
+          sessionId: sessionId || undefined,
+        },
+        (_token, fullText) => {
+          updateLastAssistantMessage(fullText);
+        },
+        (_fullText) => {
+          setIsLoading(false);
+        },
+        async (error) => {
+          console.warn('Streaming fallback:', error);
+          try {
+            const result = await queryAlfred(userInput, userProfile || undefined);
+            const response = result.reply || result.error || "Desculpe, não consegui processar sua solicitação.";
+            updateLastAssistantMessage(response);
+          } catch {
+            updateLastAssistantMessage("Desculpe, ocorreu um erro. Tente novamente.");
+          }
+          setIsLoading(false);
+        }
+      );
       
     } catch (error) {
       console.error('Error sending message:', error);
@@ -1300,7 +1400,7 @@ export const useAlfredChat = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [addMessage, executeTrade, getUserProfile]);
+  }, [addMessage, executeTrade, getUserProfile, messages, sessionId, updateLastAssistantMessage]);
 
   return {
     messages,

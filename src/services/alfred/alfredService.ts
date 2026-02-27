@@ -1,6 +1,20 @@
 import { supabase } from "@/integrations/supabase/client";
 
-async function queryAlfred(userMessage: string, userProfile?: string): Promise<{ reply?: string; error?: string }> {
+interface ChatMessage {
+  role: "user" | "assistant" | "system";
+  content: string;
+}
+
+interface AlfredResponse {
+  reply?: string;
+  error?: string;
+}
+
+// Legacy: single message query (backward compatible)
+async function queryAlfred(
+  userMessage: string,
+  userProfile?: string
+): Promise<AlfredResponse> {
   try {
     const { data, error } = await supabase.functions.invoke("alfred-chat", {
       body: { userMessage, userProfile },
@@ -14,4 +28,164 @@ async function queryAlfred(userMessage: string, userProfile?: string): Promise<{
   }
 }
 
-export { queryAlfred };
+// New: query with full conversation history
+async function queryAlfredWithHistory(
+  messages: ChatMessage[],
+  userProfile?: string,
+  sessionId?: string
+): Promise<AlfredResponse> {
+  try {
+    const { data, error } = await supabase.functions.invoke("alfred-chat", {
+      body: { messages, userProfile, sessionId },
+    });
+
+    if (error) return { error: error.message };
+    if (data?.reply) return { reply: data.reply };
+    return { error: data?.error || "Falha ao obter resposta" };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+// New: streaming query with SSE
+async function streamAlfred(
+  params: {
+    userMessage?: string;
+    messages?: ChatMessage[];
+    userProfile?: string;
+    sessionId?: string;
+  },
+  onToken: (token: string, fullText: string) => void,
+  onComplete: (fullText: string) => void,
+  onError: (error: string) => void
+): Promise<void> {
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://ugbpfywxmeiiouwjoowz.supabase.co";
+    const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc";
+
+    const url = `${supabaseUrl}/functions/v1/alfred-chat`;
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      apikey: anonKey,
+    };
+
+    if (accessToken) {
+      headers["Authorization"] = `Bearer ${accessToken}`;
+    }
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        ...params,
+        stream: true,
+      }),
+    });
+
+    if (!response.ok) {
+      const errData = await response.json();
+      onError(errData?.error || "Falha na conexão streaming");
+      return;
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) {
+      onError("Stream não disponível");
+      return;
+    }
+
+    const decoder = new TextDecoder();
+    let fullText = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      const chunk = decoder.decode(value, { stream: true });
+      const lines = chunk.split("\n");
+
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          const data = line.slice(6).trim();
+          if (data === "[DONE]") {
+            onComplete(fullText);
+            return;
+          }
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed.error) {
+              onError(parsed.error);
+              return;
+            }
+            if (parsed.token) {
+              fullText = parsed.fullText || fullText + parsed.token;
+              onToken(parsed.token, fullText);
+            }
+          } catch {
+            // Skip unparseable
+          }
+        }
+      }
+    }
+
+    // If stream ends without [DONE], still complete
+    if (fullText) {
+      onComplete(fullText);
+    }
+  } catch (e) {
+    onError((e as Error).message);
+  }
+}
+
+// Session management helpers
+async function createSession(): Promise<string | null> {
+  try {
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData?.user) return null;
+
+    const { data, error } = await supabase
+      .from("conversation_sessions")
+      .insert({ user_id: userData.user.id })
+      .select("id")
+      .single();
+
+    if (error) {
+      console.error("Error creating session:", error);
+      return null;
+    }
+    return data?.id || null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadSessionMessages(
+  sessionId: string
+): Promise<ChatMessage[]> {
+  try {
+    const { data, error } = await supabase
+      .from("conversation_messages")
+      .select("role, content")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true })
+      .limit(40);
+
+    if (error || !data) return [];
+    return data as ChatMessage[];
+  } catch {
+    return [];
+  }
+}
+
+export {
+  queryAlfred,
+  queryAlfredWithHistory,
+  streamAlfred,
+  createSession,
+  loadSessionMessages,
+};
+export type { ChatMessage, AlfredResponse };
