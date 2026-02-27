@@ -291,6 +291,11 @@ export function CryptoInsuranceDialog({
             )}
           </div>
         </ScrollArea>
+
+        {/* Institutional Disclaimer */}
+        <p className="text-xs text-muted-foreground italic px-1">
+          ⚠️ Alfred fornece informações e simulações. A decisão final é sempre do usuário. Operações com criptoativos envolvem riscos, incluindo perda total do capital.
+        </p>
         
         <DialogFooter className="flex-shrink-0 mt-4 pt-4 border-t">
           <Button onClick={onClose} variant="outline">

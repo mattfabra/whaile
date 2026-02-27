@@ -251,6 +251,11 @@ export const BorrowingConfirmationDialog: React.FC<BorrowingConfirmationDialogPr
               </AlertDescription>
             </Alert>
           )}
+
+          {/* Institutional Disclaimer */}
+          <p className="text-xs text-muted-foreground italic border-t border-border pt-3">
+            ⚠️ Alfred fornece informações e simulações. A decisão final é sempre do usuário. Operações com criptoativos envolvem riscos, incluindo perda total do capital.
+          </p>
         </div>
 
         <DialogFooter>
