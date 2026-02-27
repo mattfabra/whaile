@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Asset } from '@/types/wallet';
 import { RiskType } from '@/services/insurance/types';
+import { isQuestion } from '@/services/alfred/questionDetector';
 
 interface InsuranceIntent {
   coverageAmount?: number;
@@ -18,45 +19,6 @@ interface InsuranceIntent {
   };
   isGenericCommand?: boolean; // true for "seguro blockchain" or "seguro p2p"
 }
-
-// Helper function to detect if input is a question vs a command
-const isQuestion = (text: string): boolean => {
-  const lowerText = text.toLowerCase().trim();
-  
-  // Strong question indicators that should always be treated as questions
-  const strongQuestionWords = ['como', 'o que', 'quando', 'por que', 'por quê', 'qual', 'onde', 'what', 'how', 'when', 'why', 'where', 'which'];
-  const hasStrongQuestionWord = strongQuestionWords.some(word => lowerText.includes(word));
-  
-  // Question patterns that indicate informational requests
-  const questionPatterns = [
-    'como funciona',
-    'o que é',
-    'o que significa',
-    'serve para',
-    'explica',
-    'explicar',
-    'pode explicar',
-    'me explica',
-    'queria saber',
-    'gostaria de saber',
-    'posso saber',
-    'consegue explicar'
-  ];
-  
-  const hasQuestionPattern = questionPatterns.some(pattern => lowerText.includes(pattern));
-  
-  // Check for question mark
-  const hasQuestionMark = text.includes('?');
-  
-  // Enhanced detection: if it has a strong question word OR a clear question pattern OR question mark
-  const isDefinitelyQuestion = hasStrongQuestionWord || hasQuestionPattern || hasQuestionMark;
-  
-  // Additional check: if text contains question words with informational context
-  const informationalContext = lowerText.includes('funciona') || lowerText.includes('significa') || lowerText.includes('serve');
-  const hasQuestionContext = hasStrongQuestionWord && informationalContext;
-  
-  return isDefinitelyQuestion || hasQuestionContext;
-};
 
 export const useInsuranceIntentParser = (inputValue: string, userAssets?: Asset[]): InsuranceIntent | null => {
   const [parsedIntent, setParsedIntent] = useState<InsuranceIntent | null>(null);
