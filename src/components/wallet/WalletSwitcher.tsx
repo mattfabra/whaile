@@ -10,13 +10,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Check, ChevronDown } from "lucide-react";
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useLocalWallet } from '@/contexts/LocalWalletContext';
+import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
 import { AlfredWalletDialog } from './AlfredWalletDialog';
 import { toast } from 'sonner';
 
 export const WalletSwitcher: React.FC = () => {
   const { walletType, switchWalletType, isExternalConnected } = useUnifiedWallet();
-  const { hasWallet, isLocked } = useLocalWallet();
+  const { hasWallet, isLocked } = usePrivyWallet();
   const [showDialog, setShowDialog] = useState(false);
   const [dialogType, setDialogType] = useState<'switch-to-external' | 'switch-to-whaile'>('switch-to-external');
 

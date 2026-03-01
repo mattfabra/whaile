@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Wallet, Lock, Loader2, Settings, LogOut } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { WalletOnboarding } from "@/components/wallet/WalletOnboarding";
 import { WalletUnlock } from "@/components/wallet/WalletUnlock";
@@ -31,7 +31,7 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
   className
 }) => {
   const { address, walletType, isConnected, isLoading: unifiedLoading } = useUnifiedWallet();
-  const { hasWallet, isLocked, isLoading: localLoading, lockWallet } = useLocalWallet();
+  const { hasWallet, isLocked, isLoading: localLoading, lockWallet } = usePrivyWallet();
   const { disconnect: disconnectExternal } = useWalletConnection();
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);

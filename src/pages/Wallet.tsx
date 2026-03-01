@@ -11,7 +11,7 @@ import { GasStation } from "@/components/wallet/GasStation";
 import { LockedWalletView } from "@/components/wallet/LockedWalletView";
 import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 
 export default function Wallet() {
   const { address, isConnected, isLoading, walletType, chainId } = useUnifiedWallet();
-  const { isLocked, hasWallet } = useLocalWallet();
+  const { isLocked, hasWallet } = usePrivyWallet();
   const { connect } = useWalletConnection();
   const { currentNetwork } = useNetwork();
   const navigate = useNavigate();

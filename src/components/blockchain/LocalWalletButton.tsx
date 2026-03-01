@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Wallet, Lock, Loader2 } from "lucide-react";
-import { useLocalWallet } from "@/contexts/LocalWalletContext";
+import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { WalletOnboarding } from "@/components/wallet/WalletOnboarding";
 import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 
@@ -16,7 +16,7 @@ export const LocalWalletButton: React.FC<LocalWalletButtonProps> = ({
   size = "default",
   className
 }) => {
-  const { address, isLocked, hasWallet, isLoading } = useLocalWallet();
+  const { address, isLocked, hasWallet, isLoading } = usePrivyWallet();
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
   const [isCheckingWallet, setIsCheckingWallet] = useState(true);
