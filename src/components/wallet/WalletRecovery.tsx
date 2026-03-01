@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
 import { AlertTriangle } from 'lucide-react';
-import { useLocalWallet } from '@/contexts/LocalWalletContext';
+import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
 import { toast } from 'sonner';
 
 interface WalletRecoveryProps {
@@ -14,7 +14,7 @@ interface WalletRecoveryProps {
 }
 
 export const WalletRecovery: React.FC<WalletRecoveryProps> = ({ open, onOpenChange }) => {
-  const { recoverWallet } = useLocalWallet();
+  const { recoverWallet } = usePrivyWallet();
   const [mnemonic, setMnemonic] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

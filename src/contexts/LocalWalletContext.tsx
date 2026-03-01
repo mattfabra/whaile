@@ -1,3 +1,8 @@
+/**
+ * @deprecated Use PrivyWalletContext instead.
+ * This module is preserved for rollback purposes only.
+ * All consumers should import from '@/contexts/PrivyWalletContext'.
+ */
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { LocalWalletService } from '@/services/wallet/localWalletService';
 import { SecureStorage } from '@/services/wallet/secureStorage';

@@ -1,6 +1,6 @@
 
 import React, { createContext, useContext } from 'react';
-import { useLocalWallet } from '@/contexts/LocalWalletContext';
+import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
 import { useWallet } from '@/contexts/WalletContext';
 import { toast } from "@/components/ui/use-toast";
 import { useInsuranceData } from './useInsuranceData';
@@ -15,7 +15,7 @@ const isDemoMode = true;
 const InsuranceContext = createContext<InsuranceContextType | undefined>(undefined);
 
 export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { address, isLocked, hasWallet } = useLocalWallet();
+  const { address, isLocked, hasWallet } = usePrivyWallet();
   const isConnected = !isLocked && hasWallet;
   const account = address;
   const wallet = useWallet();

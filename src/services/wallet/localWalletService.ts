@@ -1,3 +1,7 @@
+/**
+ * @deprecated Use Privy embedded wallets instead.
+ * This module is preserved for rollback purposes only.
+ */
 import { ethers } from 'ethers';
 
 export interface WalletData {

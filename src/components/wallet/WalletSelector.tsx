@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Wallet } from "lucide-react";
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useLocalWallet } from '@/contexts/LocalWalletContext';
+import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
 import { AlfredWalletDialog } from './AlfredWalletDialog';
 import { WalletOnboarding } from './WalletOnboarding';
 import { WalletUnlock } from './WalletUnlock';
@@ -27,7 +27,7 @@ export const WalletSelector: React.FC<WalletSelectorProps> = ({
 }) => {
   const { connect, isConnecting } = useWalletConnection();
   const { switchWalletType } = useUnifiedWallet();
-  const { hasWallet, isLocked } = useLocalWallet();
+  const { hasWallet, isLocked } = usePrivyWallet();
   const [showAlfredDialog, setShowAlfredDialog] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
