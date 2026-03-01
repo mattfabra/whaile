@@ -1,160 +1,111 @@
 
 
-# Alfred 2.0 — Plano de Implementação
+## PR 6 — Integração Privy como Infraestrutura da WhAiLe Wallet
 
-Este é um projeto grande, dividido em 5 PRs sequenciais. Abaixo está o plano completo.
+### Contexto
 
----
-
-## PR 1: Correções Críticas + Memória + Streaming
-
-### 1.1 Corrigir bug do System Prompt
-**Arquivo:** `supabase/functions/alfred-chat/index.ts` (linha 155)
-- Mudar `return basePrompt;` para retornar a variável com o prompt completo (que já está montada na linha 58 como template literal, mas nunca é retornada)
-- A função já constrói `basePrompt + profileSpecificStyle + resto das regras` mas retorna apenas `basePrompt`
-
-### 1.2 Criar tabelas de memória de conversa
-**Migração SQL:**
-- `conversation_sessions` (id uuid PK, user_id uuid NOT NULL, created_at timestamptz, updated_at timestamptz)
-- `conversation_messages` (id uuid PK, session_id uuid FK, role text NOT NULL, content text NOT NULL, metadata jsonb DEFAULT '{}', created_at timestamptz)
-- RLS: usuários só acessam suas próprias sessões/mensagens
-- Índice em session_id + created_at
-
-### 1.3 Refatorar edge function para streaming + memória
-**Arquivo:** `supabase/functions/alfred-chat/index.ts`
-- Aceitar `messages[]` (histórico completo) em vez de `userMessage` string única
-- Aceitar `sessionId` para persistência
-- Salvar mensagens na tabela `conversation_messages` via supabase client (service_role)
-- Retornar como `text/event-stream` (SSE) em vez de JSON completo
-- Manter fallback não-streaming para compatibilidade
-
-### 1.4 Atualizar serviço frontend
-**Arquivo:** `src/services/alfred/alfredService.ts`
-- Criar `streamAlfred()` que consome SSE token-by-token
-- Manter `queryAlfred()` como fallback
-
-### 1.5 Atualizar hook e UI para streaming
-**Arquivos:** `src/hooks/useAlfredChat.ts`, `src/components/alfred/AlfredChat.tsx`
-- Gerenciar `sessionId` (criar ao iniciar conversa, persistir)
-- Enviar histórico de mensagens para a edge function
-- Renderizar resposta progressivamente (atualizar último message conforme tokens chegam)
-
-### 1.6 Adicionar governança ao System Prompt
-- Adicionar seção "LIMITES INEGOCIÁVEIS DO ALFRED" ao prompt completo
-- Incluir todas as restrições listadas (sem aconselhamento financeiro, sem execução automática, etc.)
+Substituir a wallet local (ethers.Wallet + AES localStorage) pela infraestrutura Privy (MPC embedded wallet). Para o usuário, continua sendo "WhAiLe Wallet". Privy fica invisível.
 
 ---
 
-## PR 2: Intent Engine Estruturado
+### Arquitetura Atual vs. Nova
 
-### 2.1 Criar tipos de Intent
-**Novo arquivo:** `src/types/alfredIntents.ts`
-- Definir `AlfredIntent` union type: `SwapIntent | StakingIntent | LendingIntent | BorrowIntent | InsuranceIntent | PortfolioIntent | ExplanationIntent | UnknownIntent`
-- Cada intent com `intent`, `confidence`, `parameters`, `missing_fields`, `message` (para respostas educativas)
-- Criar Zod schemas para validação
+```text
+ANTES:
+  LocalWalletContext (ethers.Wallet local, AES, seed phrase)
+  WalletConnectionContext (MetaMask window.ethereum)
+  UnifiedWalletContext (unifica ambas)
 
-### 2.2 Atualizar edge function para structured output
-**Arquivo:** `supabase/functions/alfred-chat/index.ts`
-- Adicionar modo `intent` vs `chat` no request
-- No modo `intent`: usar tool calling / response_format JSON para forçar resposta estruturada
-- System prompt instruindo o modelo a SEMPRE retornar JSON no schema definido
-- Criar duas "rotas" na edge function: uma para intent parsing (JSON), outra para explicações (streaming text)
-
-### 2.3 Criar Intent Processor no frontend
-**Novo arquivo:** `src/services/alfred/intentProcessor.ts`
-- Receber JSON do LLM
-- Validar com Zod
-- Se `missing_fields.length > 0` → gerar pergunta para próximo campo
-- Se completo → enviar para Validation Engine
-- Se confidence < 0.75 → pedir esclarecimento
-- Regex como fallback apenas se LLM falhar (timeout, erro de rede, JSON inválido)
-
-### 2.4 Refatorar useAlfredChat
-**Arquivo:** `src/hooks/useAlfredChat.ts`
-- Novo pipeline: `sendMessage → callIntentEngine → validateIntent → openConfirmation`
-- Mover todas as funções de detecção regex para módulo separado `src/services/alfred/regexFallback.ts`
-- Reduzir hook de 1333 linhas para ~300 linhas
-- Pipeline claro: LLM first → Zod validate → process intent → fallback to regex only on LLM failure
+DEPOIS:
+  PrivyProvider (infraestrutura invisível)
+  PrivyWalletContext (substitui LocalWalletContext, mesma interface)
+  WalletConnectionContext (MetaMask — mantido ou migrado para Privy)
+  UnifiedWalletContext (unifica ambas, sem mudança de interface)
+```
 
 ---
 
-## PR 3: Validation Engine
+### Tarefas
 
-### 3.1 Criar Validation Engine
-**Novo arquivo:** `src/services/alfred/validationEngine.ts`
-- `validateSwapIntent()`: verificar saldo, calcular price impact, estimar gas
-- `validateStakingIntent()`: verificar saldo, validar período mínimo/máximo
-- `validateLendingIntent()`: verificar saldo
-- `validateBorrowIntent()`: verificar colateral, calcular LTV, health factor
-- `validateInsuranceIntent()`: validar cobertura, duração, token pagamento
-- Todos retornam `{ valid: boolean, errors: string[], warnings: string[], estimatedGas?: number, priceImpact?: number }`
+**1. Instalar `@privy-io/react-auth` e configurar App ID**
+- Adicionar pacote npm
+- `VITE_PRIVY_APP_ID=cmm7zruuz008g0clam5tkbnie` no `.env`
+- A chave é pública (publishable), seguro no frontend
 
-### 3.2 Integrar no pipeline
-- Intent completo → Validation Engine → se válido → abrir pop-up → se confirmado → executar
-- Se inválido → mostrar erros ao usuário, não abrir pop-up
+**2. Adicionar `PrivyProvider` no `AppProviders.tsx`**
+- Envolver toda a app com `PrivyProvider` (antes do NetworkProvider)
+- Config: `embeddedWallets: { createOnLogin: 'all-users' }`, login methods: `['email', 'google']`
+- Appearance: branding customizado WhAiLe (sem menção a Privy)
 
-### 3.3 Adicionar disclaimer institucional
-- Em todos os pop-ups de confirmação (TransactionConfirmationDialog, BorrowingConfirmationDialog, Insurance dialogs):
-  - Adicionar texto: "Alfred fornece informações e simulações. A decisão final é sempre do usuário. Operações envolvem riscos."
+**3. Criar `PrivyWalletContext` (substitui `LocalWalletContext`)**
+- Expõe a **mesma interface** (`address`, `signer`, `isLocked`, `hasWallet`, `isLoading`, etc.)
+- Internamente usa `usePrivy()` e `useWallets()` do SDK Privy
+- `createWallet` → `login()` do Privy (email/Google) → embedded wallet criada automaticamente
+- `lockWallet` → `logout()` do Privy
+- `unlockWallet` → `login()` novamente
+- `signer` → obtido via `wallet.getEthersProvider().getSigner()`
+- Sem seed phrase, sem password local, sem AES — tudo via MPC do Privy
 
----
+**4. Atualizar `UnifiedWalletContext`**
+- Trocar `useLocalWallet()` por `usePrivyWallet()` (novo hook)
+- Lógica de prioridade mantida: MetaMask conectada → external, senão → embedded Privy
+- Interface pública inalterada — todos os consumidores continuam funcionando
 
-## PR 4: Segurança e Hardening
+**5. Atualizar componentes de UI**
+- **WalletOnboarding**: Simplificar — em vez de senha + seed phrase, mostrar login via email/Google com branding WhAiLe
+- **WalletUnlock**: Simplificar — chamar `login()` do Privy
+- **WalletButton, WalletSelector, LocalWalletButton**: Trocar `useLocalWallet` → `usePrivyWallet`
+- **ExportImport, WalletRecovery**: Desabilitar/remover (Privy gerencia chaves via MPC)
+- **Auth.tsx**: Integrar com Privy login para criar wallet automaticamente no signup
 
-### 4.1 Implementar proteções no Intent Processor
-- Confidence threshold: rejeitar < 0.75
-- Bloqueio se `missing_fields.length > 0` (nunca executar incompleto)
-- Bloqueio se JSON inválido do LLM
-- Bloqueio se intent não reconhecida (`UnknownIntent`)
-- Sanitização de input (strip HTML, limitar comprimento)
+**6. Atualizar `AuthContext`**
+- Trocar referência a `useLocalWallet` para `usePrivyWallet`
+- Login Supabase pode ser vinculado ao login Privy (mesmo email)
 
-### 4.2 Timeout e rate limiting
-- Timeout de 30s na chamada LLM
-- Debounce no envio de mensagens (500ms)
+**7. Manter compatibilidade com contratos**
+- O signer do Privy (`ethersProvider.getSigner()`) é compatível com ethers.js v6
+- Todos os hooks on-chain (`useOnchainAssets`, `useUnifiedBalance`, `TransactionContext`) continuam inalterados — consomem `UnifiedWalletContext` que mantém a mesma interface
 
-### 4.3 Logs auditáveis
-- Salvar em `conversation_messages.metadata`: intent detectado, confidence, validation result, ação executada
-- Nunca logar dados sensíveis (chaves privadas, etc.)
-
-### 4.4 Anti-prompt-injection
-- Input sanitization antes de enviar ao LLM
-- System prompt com instruções anti-injection
-- Validar que resposta JSON do LLM está dentro do schema esperado (já feito via Zod)
-
----
-
-## PR 5: Refatoração Final Frontend
-
-### 5.1 Modularizar código
-- `src/services/alfred/intentProcessor.ts` — processamento de intents
-- `src/services/alfred/validationEngine.ts` — validação
-- `src/services/alfred/regexFallback.ts` — regex legacy (só fallback)
-- `src/services/alfred/alfredService.ts` — comunicação com backend
-- `src/services/alfred/tokenNormalization.ts` — já existe, manter
-- `src/hooks/useAlfredChat.ts` — hook enxuto (~300 linhas)
-
-### 5.2 Unificar pop-ups via sistema de intent
-- Criar `IntentConfirmationRouter` que recebe um `AlfredIntent` validado e abre o dialog correto
-- Eliminar lógica espalhada de `setPendingBorrowingIntent`, `setPendingBlockchainInsurance`, etc.
-- Um único state: `pendingIntent: AlfredIntent | null`
-
-### 5.3 Limpeza
-- Remover console.logs de debug excessivos
-- Remover código morto
-- Remover duplicação de `isQuestion()` (existe em 2 arquivos)
+**8. Deprecar módulos locais (não deletar ainda)**
+- Marcar como deprecated: `LocalWalletContext`, `localWalletService.ts`, `secureStorage.ts`, `securityService.ts`
+- Manter arquivos para rollback caso necessário
 
 ---
 
-## Detalhes Técnicos
+### Detalhes Técnicos
 
-### Modelo LLM
-O projeto já usa Hugging Face Router com `gpt-oss-20b`. Para structured output confiável, considerar migrar para **Lovable AI Gateway** (`google/gemini-3-flash-preview`) que suporta tool calling nativo. Porém, como o projeto já tem `HF_API_KEY` configurada e lógica implementada, manter HF no PR1 e avaliar migração no PR2 se o modelo atual não suportar tool calling adequadamente.
+**PrivyProvider config:**
+```typescript
+{
+  appId: import.meta.env.VITE_PRIVY_APP_ID,
+  config: {
+    embeddedWallets: {
+      createOnLogin: 'all-users',
+      noPromptOnSignature: true,
+    },
+    loginMethods: ['email', 'google'],
+    appearance: {
+      theme: 'dark',
+      logo: '/whaile-logo.png', // branding WhAiLe
+      showWalletLoginFirst: false,
+    },
+  }
+}
+```
 
-### Config TOML
-Atualizar `supabase/config.toml` se novas edge functions forem criadas (ex: separar intent parsing de chat).
+**Impacto nos consumidores:**
+- 15 arquivos importam `useLocalWallet` — todos migram para `usePrivyWallet` (mesma interface)
+- `useUnifiedWallet`, `useOnchainAssets`, `useUnifiedBalance` — sem mudança
+- Smart contracts, TransactionContext — sem mudança (signer compatível)
 
-### Ordem de Implementação
-PR1 → PR2 → PR3 → PR4 → PR5 (sequencial, cada um depende do anterior)
+---
 
-Cada PR será implementado com código funcional, sem mocks, e testável end-to-end.
+### Riscos e Mitigações
+
+| Risco | Mitigação |
+|---|---|
+| Privy SDK pesado | Lazy load do PrivyProvider |
+| Incompatibilidade signer | Privy retorna ethers.providers.Web3Provider compatível |
+| Rollback necessário | LocalWalletContext mantido como deprecated |
+| Branding Privy aparecendo | Config `appearance` + CSS overrides |
 
