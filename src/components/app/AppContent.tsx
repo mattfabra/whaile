@@ -28,11 +28,7 @@ export const AppContent = () => {
     console.log("Application protocol:", window.location.protocol);
     console.log("Application is in iframe:", window.self !== window.top);
     
-    // Handle empty content
-    if (document.body.children.length <= 1 || document.body.innerHTML.trim() === '') {
-      console.log("Empty body detected, forcing re-render");
-      window.location.href = '/';
-    }
+    // Empty body detection removed — was causing infinite reload loops in production
     
     // Removed automatic redirect logic to prevent users being kicked out of pages like /auth
   }, [navigate, location]);

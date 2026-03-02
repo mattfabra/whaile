@@ -24,23 +24,22 @@ const Index = () => {
   const { user, profile, isLoading: authLoading } = useAuth();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
   
-  // Check if onboarding is needed - ONLY on home route
+  // Check if onboarding is needed - ONLY once on mount
   useEffect(() => {
-    // Only check onboarding if we're on the root route
+    // Guard: only evaluate once per session to prevent loops
+    if (sessionStorage.getItem('onboardingChecked')) {
+      setShowOnboarding(false);
+      return;
+    }
+    
     if (location.pathname === '/' && !authLoading) {
       const shouldShow = needsOnboarding();
-      console.log('Verificando onboarding:', { 
-        shouldShow, 
-        currentPath: location.pathname,
-        hasUser: !!user, 
-        hasProfile: !!profile 
-      });
+      console.log('Verificando onboarding (once):', { shouldShow });
       setShowOnboarding(shouldShow);
-    } else {
-      // If not on root route, don't show onboarding
-      setShowOnboarding(false);
+      sessionStorage.setItem('onboardingChecked', 'true');
     }
-  }, [location.pathname, user, profile, authLoading, needsOnboarding]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading]);
 
   useEffect(() => {
     console.log("Index page mounted");
@@ -71,6 +70,7 @@ const Index = () => {
 
   const handleOnboardingComplete = () => {
     setShowOnboarding(false);
+    sessionStorage.setItem('onboardingChecked', 'true');
   };
 
   const handleShowInsurance = () => {
