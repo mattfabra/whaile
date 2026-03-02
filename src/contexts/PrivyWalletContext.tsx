@@ -2,18 +2,16 @@
  * PrivyWalletContext — Substitui LocalWalletContext usando infraestrutura Privy (MPC).
  * Para o usuário, continua sendo "WhAiLe Wallet". Privy é invisível.
  * 
- * Expõe a MESMA interface que LocalWalletContext para manter compatibilidade
- * com todos os consumidores existentes.
+ * Gracefully degrades when Privy SDK is unavailable (e.g., iframe environments).
  */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { usePrivy, useWallets } from '@privy-io/react-auth';
 import { ethers } from 'ethers';
 import { getNetworkService } from '@/services/wallet/networkService';
 
 interface PrivyWalletContextType {
   address: string | null;
   balance: string | null;
-  mnemonic: string | null; // Always null — Privy manages keys via MPC
+  mnemonic: string | null;
   isLocked: boolean;
   hasWallet: boolean;
   isLoading: boolean;
@@ -24,60 +22,52 @@ interface PrivyWalletContextType {
   recoverWallet: (mnemonic: string, password: string) => Promise<void>;
   deleteWallet: () => Promise<void>;
   signMessage: (message: string) => Promise<string>;
+  privyAvailable: boolean;
 }
 
 const PrivyWalletContext = createContext<PrivyWalletContextType | undefined>(undefined);
 
-export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { ready, authenticated, login, logout, user } = usePrivy();
+// Inner provider that uses Privy hooks (only rendered when PrivyProvider is present)
+const PrivyWalletProviderWithHooks: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Dynamic import of hooks to avoid crash when PrivyProvider is absent
+  const { usePrivy, useWallets } = require('@privy-io/react-auth');
+  const { ready, authenticated, login, logout } = usePrivy();
   const { wallets } = useWallets();
   const [balance, setBalance] = useState<string | null>(null);
   const [signer, setSigner] = useState<ethers.JsonRpcSigner | null>(null);
   const networkService = getNetworkService();
 
-  // Find embedded wallet (created by Privy)
-  const embeddedWallet = wallets.find(w => w.walletClientType === 'privy');
+  const embeddedWallet = wallets.find((w: any) => w.walletClientType === 'privy');
   const address = embeddedWallet?.address ?? null;
   const hasWallet = authenticated && !!embeddedWallet;
   const isLocked = !authenticated;
   const isLoading = !ready;
 
-  // Create/update signer when embedded wallet or network changes
   useEffect(() => {
     let cancelled = false;
-
     const setupSigner = async () => {
-      if (!embeddedWallet) {
-        setSigner(null);
-        return;
-      }
-
+      if (!embeddedWallet) { setSigner(null); return; }
       try {
         const ethereumProvider = await embeddedWallet.getEthereumProvider();
         const provider = new ethers.BrowserProvider(ethereumProvider);
         const walletSigner = await provider.getSigner();
-        if (!cancelled) {
-          setSigner(walletSigner);
-        }
+        if (!cancelled) setSigner(walletSigner);
       } catch (error) {
         console.error('[PrivyWallet] Error creating signer:', error);
         if (!cancelled) setSigner(null);
       }
     };
-
     setupSigner();
     return () => { cancelled = true; };
   }, [embeddedWallet?.address]);
 
-  // Reconnect signer on network change
   useEffect(() => {
     const unsubscribe = networkService.onNetworkChange(async () => {
       if (!embeddedWallet) return;
       try {
         const ethereumProvider = await embeddedWallet.getEthereumProvider();
         const provider = new ethers.BrowserProvider(ethereumProvider);
-        const walletSigner = await provider.getSigner();
-        setSigner(walletSigner);
+        setSigner(await provider.getSigner());
       } catch (error) {
         console.error('[PrivyWallet] Error reconnecting signer:', error);
         setSigner(null);
@@ -86,13 +76,9 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => unsubscribe();
   }, [embeddedWallet?.address]);
 
-  // Update balance
   useEffect(() => {
     const updateBalance = async () => {
-      if (!address || isLocked) {
-        setBalance(null);
-        return;
-      }
+      if (!address || isLocked) { setBalance(null); return; }
       try {
         const provider = networkService.getProviderSync();
         const bal = await provider.getBalance(address);
@@ -101,82 +87,103 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
         console.error('[PrivyWallet] Error fetching balance:', error);
       }
     };
-
     updateBalance();
     const interval = setInterval(updateBalance, 10000);
     return () => clearInterval(interval);
   }, [address, isLocked]);
 
-  // createWallet → triggers Privy login (email/Google), embedded wallet created automatically
-  const createWallet = useCallback(async (_password?: string): Promise<{ mnemonic: string; address: string }> => {
-    try {
-      login();
-      // Privy login is async via modal — we return a placeholder.
-      // The actual wallet will appear in the wallets array after auth completes.
-      return { mnemonic: '', address: '' };
-    } catch (error) {
-      console.error('[PrivyWallet] Error creating wallet:', error);
-      throw error;
-    }
+  const createWallet = useCallback(async () => {
+    login();
+    return { mnemonic: '', address: '' };
   }, [login]);
 
-  // unlockWallet → triggers Privy login
-  const unlockWallet = useCallback(async (_password?: string): Promise<void> => {
-    try {
-      login();
-    } catch (error) {
-      console.error('[PrivyWallet] Error unlocking wallet:', error);
-      throw error;
-    }
-  }, [login]);
-
-  // lockWallet → Privy logout
-  const lockWallet = useCallback(() => {
-    logout();
-    setSigner(null);
-    setBalance(null);
-  }, [logout]);
-
-  // recoverWallet → no-op (Privy handles recovery via MPC)
-  const recoverWallet = useCallback(async (_mnemonic: string, _password: string): Promise<void> => {
-    console.warn('[PrivyWallet] recoverWallet is a no-op — Privy manages key recovery via MPC');
+  const unlockWallet = useCallback(async () => { login(); }, [login]);
+  const lockWallet = useCallback(() => { logout(); setSigner(null); setBalance(null); }, [logout]);
+  const recoverWallet = useCallback(async () => {
+    console.warn('[PrivyWallet] recoverWallet no-op — Privy manages recovery via MPC');
   }, []);
-
-  // deleteWallet → logout (Privy manages wallet lifecycle)
-  const deleteWallet = useCallback(async (): Promise<void> => {
-    await logout();
-    setSigner(null);
-    setBalance(null);
-  }, [logout]);
-
-  // signMessage
-  const signMessage = useCallback(async (message: string): Promise<string> => {
+  const deleteWallet = useCallback(async () => { await logout(); setSigner(null); setBalance(null); }, [logout]);
+  const signMessage = useCallback(async (message: string) => {
     if (!signer) throw new Error('Wallet não disponível');
     return await signer.signMessage(message);
   }, [signer]);
 
   return (
-    <PrivyWalletContext.Provider
-      value={{
-        address,
-        balance,
-        mnemonic: null, // Privy — no mnemonic exposed
-        isLocked,
-        hasWallet,
-        isLoading,
-        signer,
-        createWallet,
-        unlockWallet,
-        lockWallet,
-        recoverWallet,
-        deleteWallet,
-        signMessage,
-      }}
-    >
+    <PrivyWalletContext.Provider value={{
+      address, balance, mnemonic: null, isLocked, hasWallet, isLoading, signer,
+      createWallet, unlockWallet, lockWallet, recoverWallet, deleteWallet, signMessage,
+      privyAvailable: true,
+    }}>
       {children}
     </PrivyWalletContext.Provider>
   );
 };
+
+// Fallback provider when Privy is not available (iframe, missing config, etc.)
+const PrivyWalletProviderFallback: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const noop = useCallback(async () => {
+    console.warn('[PrivyWallet] Privy not available in this environment');
+  }, []);
+
+  return (
+    <PrivyWalletContext.Provider value={{
+      address: null, balance: null, mnemonic: null,
+      isLocked: true, hasWallet: false, isLoading: false, signer: null,
+      createWallet: async () => { noop(); return { mnemonic: '', address: '' }; },
+      unlockWallet: noop,
+      lockWallet: () => {},
+      recoverWallet: noop,
+      deleteWallet: noop,
+      signMessage: async () => { throw new Error('Privy not available'); },
+      privyAvailable: false,
+    }}>
+      {children}
+    </PrivyWalletContext.Provider>
+  );
+};
+
+// Main provider — tries Privy hooks, falls back gracefully
+export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [useHooks, setUseHooks] = useState(true);
+
+  // Check if we're inside a PrivyProvider by trying to use the context
+  useEffect(() => {
+    try {
+      const { usePrivy } = require('@privy-io/react-auth');
+      // If the module loads, we'll try rendering with hooks
+    } catch {
+      setUseHooks(false);
+    }
+  }, []);
+
+  if (!useHooks) {
+    return <PrivyWalletProviderFallback>{children}</PrivyWalletProviderFallback>;
+  }
+
+  return (
+    <PrivyHooksBoundary fallback={<PrivyWalletProviderFallback>{children}</PrivyWalletProviderFallback>}>
+      <PrivyWalletProviderWithHooks>{children}</PrivyWalletProviderWithHooks>
+    </PrivyHooksBoundary>
+  );
+};
+
+// Error boundary for hook-level crashes
+class PrivyHooksBoundary extends React.Component<
+  { children: React.ReactNode; fallback: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: any) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(error: Error) {
+    console.warn('[PrivyHooksBoundary] Privy hooks crashed, using fallback:', error.message);
+  }
+  render() {
+    return this.state.hasError ? this.props.fallback : this.props.children;
+  }
+}
 
 export const usePrivyWallet = () => {
   const context = useContext(PrivyWalletContext);
@@ -186,8 +193,5 @@ export const usePrivyWallet = () => {
   return context;
 };
 
-/**
- * @deprecated Use usePrivyWallet() instead.
- * Alias mantido para compatibilidade durante migração.
- */
+/** @deprecated Use usePrivyWallet() instead. */
 export const useLocalWallet = usePrivyWallet;
