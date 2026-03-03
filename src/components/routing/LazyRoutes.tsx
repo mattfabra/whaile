@@ -10,7 +10,7 @@ import Auth from '../../pages/Auth';
 // Lazy load - Core features
 const Analytics = lazy(() => import('../../pages/Analytics'));
 const Wallet = lazy(() => import('../../pages/Wallet'));
-const Staking = lazy(() => import('../../pages/Staking'));
+const Earn = lazy(() => import('../../pages/Earn'));
 const LendingPage = lazy(() => import('../../pages/LendingPage'));
 const Governance = lazy(() => import('../../pages/Governance'));
 const MonitoringDashboard = lazy(() => import('../../pages/MonitoringDashboard'));
@@ -57,7 +57,7 @@ export const LazyRoutes = () => {
         
         {/* Core features - Unified Earn page */}
         <Route path="/wallet" element={<Wallet />} />
-        <Route path="/staking" element={<Staking />} />
+        <Route path="/earn" element={<Earn />} />
         <Route path="/lending" element={<LendingPage />} />
         
         {/* Pool Details - kept for deep linking */}
@@ -104,10 +104,10 @@ export const LazyRoutes = () => {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         
         {/* Redirects - consolidate fragmented routes to Earn hub */}
-        <Route path="/dex" element={<Navigate to="/staking?tab=liquidity" replace />} />
-        <Route path="/farming" element={<Navigate to="/staking?tab=farming" replace />} />
-        <Route path="/liquidity-mining" element={<Navigate to="/staking?tab=farming" replace />} />
-        <Route path="/earn" element={<Navigate to="/staking" replace />} />
+        <Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />
+        <Route path="/dex" element={<Navigate to="/earn?tab=liquidity" replace />} />
+        <Route path="/farming" element={<Navigate to="/earn?tab=farming" replace />} />
+        <Route path="/liquidity-mining" element={<Navigate to="/earn?tab=farming" replace />} />
         
         {/* Removed routes - redirect to home */}
         <Route path="/portfolio-analytics" element={<Navigate to="/" replace />} />

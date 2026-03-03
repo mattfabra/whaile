@@ -6,7 +6,7 @@ import DepositPage from "../../pages/Deposit";
 import EducationPage from "../../pages/Education";
 import Community from "../../pages/Community";
 import RewardsCenter from "../../pages/RewardsCenter";
-import Staking from "../../pages/Staking";
+import Earn from "../../pages/Earn";
 import LendingPage from "../../pages/LendingPage";
 import DeFiInsurance from "../../pages/DeFiInsurance";
 import PoolDetailsPage from "../../pages/PoolDetailsPage";
@@ -37,41 +37,14 @@ export const AppRoutes = () => {
       <Route path="/community" element={<Community />} />
       <Route path="/rewards" element={<RewardsCenter />} />
       
-      {/* Earn - Unified Staking/Farming/Liquidity page */}
-      <Route path="/staking" element={<Staking />} />
-      
-      {/* Borrow */}
-      <Route path="/lending" element={<LendingPage />} />
-      
-      {/* Insurance */}
-      <Route path="/defi-insurance" element={<DeFiInsurance />} />
-      <Route path="/blockchain-insurance" element={<DeFiInsurance />} />
-      <Route path="/p2p-insurance" element={<DeFiInsurance />} />
-      
-      {/* Pool Details - kept for deep linking */}
-      <Route path="/dex/pools/:poolId" element={
-        <ProtectedRoute requireWallet={true}>
-          <PoolDetailsPage />
-        </ProtectedRoute>
-      } />
-      
-      {/* Analytics and secondary pages */}
-      <Route path="/analytics" element={<Analytics />} />
-      <Route path="/governance" element={<Governance />} />
-      <Route path="/multichain" element={<MultiChain />} />
-      <Route path="/security" element={<Security />} />
-      <Route path="/terms" element={<TermsOfService />} />
-      <Route path="/privacy" element={<PrivacyPolicy />} />
-      <Route path="/social" element={<Social />} />
-      <Route path="/wallet" element={<Wallet />} />
-      <Route path="/advanced-trading" element={<AdvancedTrading />} />
-      <Route path="/ai-analytics" element={<AIAnalytics />} />
+      {/* Earn - Unified hub */}
+      <Route path="/earn" element={<Earn />} />
       
       {/* Redirects - consolidate fragmented routes */}
-      <Route path="/dex" element={<Navigate to="/staking?tab=liquidity" replace />} />
-      <Route path="/farming" element={<Navigate to="/staking?tab=farming" replace />} />
-      <Route path="/liquidity-mining" element={<Navigate to="/staking?tab=farming" replace />} />
-      <Route path="/earn" element={<Navigate to="/staking" replace />} />
+      <Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />
+      <Route path="/dex" element={<Navigate to="/earn?tab=liquidity" replace />} />
+      <Route path="/farming" element={<Navigate to="/earn?tab=farming" replace />} />
+      <Route path="/liquidity-mining" element={<Navigate to="/earn?tab=farming" replace />} />
       
       {/* Removed routes - redirect to home */}
       <Route path="/portfolio-analytics" element={<Navigate to="/" replace />} />
