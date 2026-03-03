@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WalletOnboarding } from "@/components/wallet/WalletOnboarding";
 import { Badge } from "@/components/ui/badge";
 import { WalletDashboard } from "@/components/wallet/WalletDashboard";
 import { SendReceive } from "@/components/wallet/SendReceive";
@@ -20,6 +20,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 export default function Wallet() {
   const { address, isConnected, isLoading, walletType, chainId } = useUnifiedWallet();
   const { isLocked, hasWallet } = usePrivyWallet();
@@ -28,6 +30,7 @@ export default function Wallet() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
   const [showUnlock, setShowUnlock] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   // Botão de voltar sempre visível
   const BackButton = () => (
@@ -70,11 +73,12 @@ export default function Wallet() {
               <strong className="text-base">🐳 Você ainda não tem uma Wallet WhAiLe</strong>
               <p className="text-sm">Crie sua wallet para começar a usar todas as funcionalidades!</p>
             </div>
-            <Button onClick={() => navigate('/wallet')} size="sm" variant="default">
+            <Button onClick={() => setShowOnboarding(true)} size="sm" variant="default">
               Criar Wallet
             </Button>
           </AlertDescription>
         </Alert>
+        <WalletOnboarding open={showOnboarding} onOpenChange={setShowOnboarding} />
       </div>
     );
   }

@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ShieldCheck, Mail } from 'lucide-react';
+import { ShieldCheck, Mail, Loader2, AlertCircle } from 'lucide-react';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
+import { toast } from 'sonner';
 
 interface WalletOnboardingProps {
   open: boolean;
@@ -12,18 +13,33 @@ interface WalletOnboardingProps {
 }
 
 export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpenChange }) => {
-  const { createWallet, hasWallet } = usePrivyWallet();
+  const { createWallet, hasWallet, privyAvailable } = usePrivyWallet();
+  const [isCreating, setIsCreating] = useState(false);
 
   // Auto-close when wallet is created via Privy
   React.useEffect(() => {
     if (hasWallet && open) {
       onOpenChange(false);
+      setIsCreating(false);
     }
   }, [hasWallet, open, onOpenChange]);
 
   const handleCreateWallet = async () => {
-    await createWallet();
-    // Privy will open its own login modal
+    if (!privyAvailable) {
+      toast.error('Serviço de wallet indisponível neste ambiente. Acesse pelo site publicado: whaile-dex.lovable.app');
+      return;
+    }
+    try {
+      setIsCreating(true);
+      await createWallet();
+      // Privy will open its own login modal
+    } catch (error) {
+      console.error('[WalletOnboarding] Error creating wallet:', error);
+      toast.error('Erro ao iniciar criação da wallet. Tente novamente.');
+    } finally {
+      // Small delay before resetting to let Privy modal appear
+      setTimeout(() => setIsCreating(false), 2000);
+    }
   };
 
   return (
@@ -60,13 +76,28 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
             </AlertDescription>
           </Alert>
 
+          {!privyAvailable && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="text-xs">
+                Serviço de wallet indisponível neste ambiente de preview. 
+                Acesse <strong>whaile-dex.lovable.app</strong> para criar sua wallet.
+              </AlertDescription>
+            </Alert>
+          )}
+
           <Button 
             className="w-full" 
             size="lg"
             onClick={handleCreateWallet}
+            disabled={isCreating}
           >
-            <Mail className="h-4 w-4 mr-2" />
-            Criar Wallet com Email / Google
+            {isCreating ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Mail className="h-4 w-4 mr-2" />
+            )}
+            {isCreating ? 'Iniciando...' : 'Criar Wallet com Email / Google'}
           </Button>
 
           <p className="text-xs text-center text-muted-foreground">
