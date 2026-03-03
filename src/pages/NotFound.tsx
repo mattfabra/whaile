@@ -37,7 +37,7 @@ const NotFound = () => {
     { path: "/deposit", name: "Deposit" },
     { path: "/education", name: "Education" },
     { path: "/community", name: "Community" },
-    { path: "/staking", name: "Staking" }
+    { path: "/earn", name: "Earn" }
   ];
 
   return (
