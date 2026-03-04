@@ -73,11 +73,11 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
           </Alert>
 
           {!privyAvailable && (
-            <Alert variant="destructive">
+            <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription className="text-xs">
-                Serviço de wallet indisponível neste ambiente de preview. 
-                Acesse <strong>whaile-dex.lovable.app</strong> para criar sua wallet.
+                O serviço de autenticação está carregando. Se o botão não responder, 
+                tente recarregar a página.
               </AlertDescription>
             </Alert>
           )}
