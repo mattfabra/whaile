@@ -25,17 +25,13 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
   }, [hasWallet, open, onOpenChange]);
 
   const handleCreateWallet = async () => {
-    if (!privyAvailable) {
-      toast.error('Serviço de wallet indisponível neste ambiente. Acesse pelo site publicado: whaile-dex.lovable.app');
-      return;
-    }
     try {
       setIsCreating(true);
       await createWallet();
       // Privy will open its own login modal
     } catch (error) {
       console.error('[WalletOnboarding] Error creating wallet:', error);
-      toast.error('Erro ao iniciar criação da wallet. Tente novamente.');
+      toast.error('Erro ao criar wallet. Verifique sua conexão e tente novamente.');
     } finally {
       // Small delay before resetting to let Privy modal appear
       setTimeout(() => setIsCreating(false), 2000);
