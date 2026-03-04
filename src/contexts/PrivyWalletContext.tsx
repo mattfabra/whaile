@@ -129,9 +129,9 @@ const PrivyWalletProviderFallback: React.FC<{ children: React.ReactNode }> = ({ 
     <PrivyWalletContext.Provider value={{
       address: null, balance: null, mnemonic: null,
       isLocked: true, hasWallet: false, isLoading: false, signer: null,
-      createWallet: async () => { 
-        console.warn('[PrivyWallet] Cannot create wallet — Privy SDK not initialized. Ensure VITE_PRIVY_APP_ID is set.');
-        return { mnemonic: '', address: '' }; 
+      createWallet: async () => {
+        console.error('[PrivyWallet] Cannot create wallet — Privy SDK not initialized.');
+        throw new Error('Privy SDK not initialized');
       },
       unlockWallet: noopWarn,
       lockWallet: () => {},
