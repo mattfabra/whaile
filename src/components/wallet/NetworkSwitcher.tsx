@@ -1,14 +1,5 @@
 import { useState } from 'react';
 import { useNetwork } from '@/contexts/NetworkContext';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Globe, Check, AlertCircle } from 'lucide-react';
@@ -18,27 +9,31 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { SUPPORTED_NETWORKS } from '@/services/wallet/networkService';
 
 export const NetworkSwitcher = () => {
-  const { 
-    currentNetwork, 
-    currentNetworkKey, 
-    switchNetwork, 
-    mainnets, 
+  const {
+    currentNetwork,
+    switchNetwork,
+    mainnets,
     testnets,
     isTestnet,
-    isLoading 
+    isLoading
   } = useNetwork();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
 
-  const handleNetworkChange = async (networkKey: string) => {
+  const getNetworkKeyByChainId = (chainId: number) => {
+    return Object.entries(SUPPORTED_NETWORKS).find(([, network]) => network.chainId === chainId)?.[0];
+  };
+
+  const handleNetworkChange = async (networkKey: string, networkName: string) => {
     const success = await switchNetwork(networkKey);
-    
+
     if (success) {
       toast({
         title: 'Network switched',
-        description: `Connected to ${currentNetwork.displayName}`,
+        description: `Connected to ${networkName}`,
       });
       setOpen(false);
     } else {
@@ -76,16 +71,13 @@ export const NetworkSwitcher = () => {
         </div>
 
         <div className="max-h-[400px] overflow-y-auto">
-          {/* Mainnets */}
           <div className="px-2 pb-2">
             <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
               Mainnets
             </div>
             <div className="space-y-1">
               {mainnets.map((network) => {
-                const networkKey = Object.keys(SUPPORTED_NETWORKS).find(
-                  key => SUPPORTED_NETWORKS[key].chainId === network.chainId
-                );
+                const networkKey = getNetworkKeyByChainId(network.chainId);
                 const isActive = currentNetwork.chainId === network.chainId;
 
                 return (
@@ -93,7 +85,7 @@ export const NetworkSwitcher = () => {
                     key={network.chainId}
                     variant={isActive ? 'secondary' : 'ghost'}
                     className="w-full justify-start gap-3"
-                    onClick={() => networkKey && handleNetworkChange(networkKey)}
+                    onClick={() => networkKey && handleNetworkChange(networkKey, network.displayName)}
                     disabled={isLoading}
                   >
                     <div className="flex items-center justify-between w-full">
@@ -115,7 +107,6 @@ export const NetworkSwitcher = () => {
             </div>
           </div>
 
-          {/* Testnets */}
           <div className="px-2 pb-2 border-t pt-2">
             <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground flex items-center gap-2">
               <AlertCircle className="h-3 w-3" />
@@ -123,9 +114,7 @@ export const NetworkSwitcher = () => {
             </div>
             <div className="space-y-1">
               {testnets.map((network) => {
-                const networkKey = Object.keys(SUPPORTED_NETWORKS).find(
-                  key => SUPPORTED_NETWORKS[key].chainId === network.chainId
-                );
+                const networkKey = getNetworkKeyByChainId(network.chainId);
                 const isActive = currentNetwork.chainId === network.chainId;
 
                 return (
@@ -133,7 +122,7 @@ export const NetworkSwitcher = () => {
                     key={network.chainId}
                     variant={isActive ? 'secondary' : 'ghost'}
                     className="w-full justify-start gap-3"
-                    onClick={() => networkKey && handleNetworkChange(networkKey)}
+                    onClick={() => networkKey && handleNetworkChange(networkKey, network.displayName)}
                     disabled={isLoading}
                   >
                     <div className="flex items-center justify-between w-full">
@@ -166,5 +155,3 @@ export const NetworkSwitcher = () => {
   );
 };
 
-// Import reference for the Object.keys usage
-import { SUPPORTED_NETWORKS } from '@/services/wallet/networkService';

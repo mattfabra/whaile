@@ -25,7 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export default function Wallet() {
   const { address, isConnected, isLoading, walletType, chainId } = useUnifiedWallet();
   const { isLocked, hasWallet } = usePrivyWallet();
-  const { connect } = useWalletConnection();
+  const { connect, isConnecting } = useWalletConnection();
   const { currentNetwork } = useNetwork();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
@@ -34,9 +34,9 @@ export default function Wallet() {
 
   // Botão de voltar sempre visível
   const BackButton = () => (
-    <Button 
-      variant="ghost" 
-      size="sm" 
+    <Button
+      variant="ghost"
+      size="sm"
       onClick={() => navigate('/')}
       className="gap-2"
     >
@@ -73,9 +73,14 @@ export default function Wallet() {
               <strong className="text-base">🐳 Você ainda não tem uma Wallet WhAiLe</strong>
               <p className="text-sm">Crie sua wallet para começar a usar todas as funcionalidades!</p>
             </div>
-            <Button onClick={() => setShowOnboarding(true)} size="sm" variant="default">
-              Criar Wallet
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button onClick={() => setShowOnboarding(true)} size="sm" variant="default">
+                Create Wallet
+              </Button>
+              <Button onClick={() => connect()} size="sm" variant="outline" disabled={isConnecting}>
+                {isConnecting ? 'Conectando...' : 'Connect Wallet'}
+              </Button>
+            </div>
           </AlertDescription>
         </Alert>
         <WalletOnboarding open={showOnboarding} onOpenChange={setShowOnboarding} />

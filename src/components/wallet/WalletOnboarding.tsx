@@ -3,8 +3,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ShieldCheck, Mail, Loader2, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Mail, Loader2, Link } from 'lucide-react';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
+import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { toast } from 'sonner';
 
 interface WalletOnboardingProps {
@@ -13,10 +14,10 @@ interface WalletOnboardingProps {
 }
 
 export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpenChange }) => {
-  const { createWallet, hasWallet, privyAvailable } = usePrivyWallet();
+  const { createWallet, hasWallet } = usePrivyWallet();
+  const { connect, isConnecting } = useWalletConnection();
   const [isCreating, setIsCreating] = useState(false);
 
-  // Auto-close when wallet is created via Privy
   React.useEffect(() => {
     if (hasWallet && open) {
       onOpenChange(false);
@@ -28,13 +29,21 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     try {
       setIsCreating(true);
       await createWallet();
-      // Privy will open its own login modal
     } catch (error) {
       console.error('[WalletOnboarding] Error creating wallet:', error);
       toast.error('Erro ao criar wallet. Verifique sua conexão e tente novamente.');
     } finally {
-      // Small delay before resetting to let Privy modal appear
-      setTimeout(() => setIsCreating(false), 2000);
+      setIsCreating(false);
+    }
+  };
+
+  const handleConnectWallet = async () => {
+    try {
+      await connect();
+      onOpenChange(false);
+    } catch (error) {
+      console.error('[WalletOnboarding] Error connecting external wallet:', error);
+      toast.error('Erro ao conectar carteira externa.');
     }
   };
 
@@ -72,29 +81,28 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
             </AlertDescription>
           </Alert>
 
-          {!privyAvailable && (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription className="text-xs">
-                O serviço de autenticação está carregando. Se o botão não responder, 
-                tente recarregar a página.
-              </AlertDescription>
-            </Alert>
-          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Button
+              className="w-full"
+              size="lg"
+              onClick={handleCreateWallet}
+              disabled={isCreating || isConnecting}
+            >
+              {isCreating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Mail className="h-4 w-4 mr-2" />}
+              {isCreating ? 'Iniciando...' : 'Create Wallet'}
+            </Button>
 
-          <Button 
-            className="w-full" 
-            size="lg"
-            onClick={handleCreateWallet}
-            disabled={isCreating}
-          >
-            {isCreating ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Mail className="h-4 w-4 mr-2" />
-            )}
-            {isCreating ? 'Iniciando...' : 'Criar Wallet com Email / Google'}
-          </Button>
+            <Button
+              className="w-full"
+              size="lg"
+              variant="outline"
+              onClick={handleConnectWallet}
+              disabled={isCreating || isConnecting}
+            >
+              {isConnecting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Link className="h-4 w-4 mr-2" />}
+              Connect Wallet
+            </Button>
+          </div>
 
           <p className="text-xs text-center text-muted-foreground">
             Ao continuar, você concorda com os Termos de Uso e Política de Privacidade.
@@ -104,3 +112,4 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     </Dialog>
   );
 };
+
