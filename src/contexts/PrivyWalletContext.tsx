@@ -121,20 +121,23 @@ const PrivyWalletProviderWithHooks: React.FC<{ children: React.ReactNode }> = ({
 
 // Fallback provider when Privy is not available (iframe, missing config, etc.)
 const PrivyWalletProviderFallback: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const noop = useCallback(async () => {
-    console.warn('[PrivyWallet] Privy not available in this environment');
+  const noopWarn = useCallback(async () => {
+    console.warn('[PrivyWallet] Privy not available — check VITE_PRIVY_APP_ID configuration');
   }, []);
 
   return (
     <PrivyWalletContext.Provider value={{
       address: null, balance: null, mnemonic: null,
       isLocked: true, hasWallet: false, isLoading: false, signer: null,
-      createWallet: async () => { noop(); return { mnemonic: '', address: '' }; },
-      unlockWallet: noop,
+      createWallet: async () => { 
+        console.warn('[PrivyWallet] Cannot create wallet — Privy SDK not initialized. Ensure VITE_PRIVY_APP_ID is set.');
+        return { mnemonic: '', address: '' }; 
+      },
+      unlockWallet: noopWarn,
       lockWallet: () => {},
-      recoverWallet: noop,
-      deleteWallet: noop,
-      signMessage: async () => { throw new Error('Privy not available'); },
+      recoverWallet: noopWarn,
+      deleteWallet: noopWarn,
+      signMessage: async () => { throw new Error('Privy not available — configure VITE_PRIVY_APP_ID'); },
       privyAvailable: false,
     }}>
       {children}
