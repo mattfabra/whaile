@@ -52,7 +52,7 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
 
   const handleClick = () => {
     if (!hasWallet) {
-      setShowOnboarding(true);
+      setShowSelector(true);
     } else if (isLocked && hasWallet) {
       setShowUnlock(true);
     }
@@ -160,7 +160,7 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
         className={`gap-2 ${className || ''}`}
       >
         {isLocked ? <Lock className="h-4 w-4" /> : <Wallet className="h-4 w-4" />}
-        {size !== "icon" && (hasWallet ? "Unlock" : "Create Wallet")}
+        {size !== "icon" && (hasWallet ? "Unlock" : "Create / Connect")}
       </Button>
 
       {/* ALWAYS render dialogs - moved outside conditional */}

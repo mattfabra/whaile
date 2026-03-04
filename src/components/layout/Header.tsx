@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, Globe, LogIn, LogOut, Book, Download } from "lucide-react";
+import { GraduationCap, Users, Wallet, LogIn, LogOut, Book, Download } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,10 +9,12 @@ import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 
 export const Header = () => {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const { walletType } = useUnifiedWallet();
 
   const handleAuthAction = () => {
     if (user) {
@@ -22,14 +24,14 @@ export const Header = () => {
     }
   };
   const location = useLocation();
-  
+
   // Ensure theme is applied whenever Header is rendered or route changes
   useEffect(() => {
     try {
       const savedData = localStorage.getItem('whAileUserData');
       if (savedData) {
         const userData = JSON.parse(savedData);
-        
+
         if (userData.theme === "custom" && userData.customThemeColor) {
           // Convert hex to HSL for CSS variables
           const hslColor = hexToHslConverter(userData.customThemeColor);
@@ -44,7 +46,7 @@ export const Header = () => {
       console.error("Error reapplying theme in Header:", error);
     }
   }, [location.pathname]); // Re-apply when route changes
-  
+
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="px-4 py-3">
@@ -58,7 +60,7 @@ export const Header = () => {
             <div className="flex items-center gap-2">
               {user ? (
                 <>
-                  <NetworkSwitcher />
+                  {walletType === 'whaile' && <NetworkSwitcher />}
                   <WalletButton variant="outline" size="sm" />
                   <Button
                     variant="ghost"
@@ -96,7 +98,7 @@ export const Header = () => {
           </div>
         </div>
         <div className="flex justify-center items-center gap-2 mt-3 flex-wrap">
-          <Button 
+          <Button
             onClick={() => navigate('/install')}
             variant="default"
             className={`gap-1 px-3 py-1 ${location.pathname === '/install' ? 'bg-primary/90' : ''}`}
@@ -105,7 +107,7 @@ export const Header = () => {
             <Download className="h-4 w-4" />
             <span className="text-xs">Install App</span>
           </Button>
-          <Button 
+          <Button
             onClick={() => navigate('/education')}
             variant="outline"
             className={`gap-1 px-3 py-1 ${location.pathname === '/education' ? 'bg-accent text-accent-foreground' : ''}`}
@@ -114,7 +116,7 @@ export const Header = () => {
             <GraduationCap className="h-4 w-4" />
             <span className="text-xs">Education</span>
           </Button>
-          <Button 
+          <Button
             onClick={() => navigate('/community')}
             variant="outline"
             className={`gap-1 px-3 py-1 ${location.pathname === '/community' ? 'bg-accent text-accent-foreground' : ''}`}
@@ -123,7 +125,7 @@ export const Header = () => {
             <Users className="h-4 w-4" />
             <span className="text-xs">Community</span>
           </Button>
-          <Button 
+          <Button
             onClick={() => navigate('/docs')}
             variant="outline"
             className={`gap-1 px-3 py-1 ${location.pathname === '/docs' || location.pathname === '/documentation' ? 'bg-accent text-accent-foreground' : ''}`}
@@ -138,3 +140,4 @@ export const Header = () => {
     </header>
   );
 };
+
