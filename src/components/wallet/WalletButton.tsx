@@ -52,7 +52,7 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
 
   const handleClick = () => {
     if (!hasWallet) {
-      setShowOnboarding(true);
+      setShowSelector(true);
     } else if (isLocked && hasWallet) {
       setShowUnlock(true);
     }
