@@ -16,7 +16,7 @@ const isInIframe = (): boolean => {
 };
 
 const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
-  const privyAppId = import.meta.env.VITE_PRIVY_APP_ID;
+  const privyAppId = import.meta.env.VITE_PRIVY_APP_ID || 'cmm7zruuz008g0clam5tkbnie';
   const [privyFailed, setPrivyFailed] = useState(false);
   const inIframe = isInIframe();
 
