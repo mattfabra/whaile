@@ -60,7 +60,7 @@ export const Header = () => {
             <div className="flex items-center gap-2">
               {user ? (
                 <>
-                  {walletType === 'whaile' && <NetworkSwitcher />}
+                  <NetworkSwitcher />
                   <WalletButton variant="outline" size="sm" />
                   <Button
                     variant="ghost"
