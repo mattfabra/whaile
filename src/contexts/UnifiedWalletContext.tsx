@@ -93,6 +93,19 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     }
   };
 
+  const disconnectWallet = () => {
+    console.log('🔒 [UNIFIED] Disconnecting active wallet');
+    setWalletType(null);
+    walletTypeStorage.setWalletType(null);
+  };
+
+  const lockAllWallets = () => {
+    console.log('🔒 [UNIFIED] Locking all wallets');
+    setWalletType(null);
+    walletTypeStorage.setWalletType(null);
+    localStorage.removeItem('walletConnected');
+  };
+
   const getActiveWallet = () => {
     if (walletType === 'external' && isExternalConnected && externalAccount) {
       return {
