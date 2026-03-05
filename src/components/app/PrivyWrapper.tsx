@@ -1,23 +1,56 @@
-import React from 'react';
-import { PrivyProvider } from '@privy-io/react-auth';
+import React, { useState, useEffect } from 'react';
 import { PrivyWalletProvider } from '@/contexts/PrivyWalletContext';
 
 interface PrivyWrapperProps {
   children: React.ReactNode;
 }
 
-const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
-  const privyAppId = import.meta.env.VITE_PRIVY_APP_ID || 'cmm7zruuz008g0clam5tkbnie';
+const PRIVY_APP_ID = import.meta.env.VITE_PRIVY_APP_ID || 'cmm7zruuz008g0clam5tkbnie';
 
-  if (!privyAppId) {
-    console.warn('[PrivyWrapper] Missing Privy App ID, running in fallback mode');
-    return <PrivyWalletProvider>{children}</PrivyWalletProvider>;
+/**
+ * PrivyWrapper — Loads the Privy SDK dynamically to avoid bundle issues.
+ * Falls back gracefully if the SDK crashes (e.g., iframe CSP restrictions).
+ */
+const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
+  const [PrivyModule, setPrivyModule] = useState<any>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    
+    const loadPrivy = async () => {
+      try {
+        const mod = await import('@privy-io/react-auth');
+        if (!cancelled) {
+          setPrivyModule(mod);
+          console.log('[PrivyWrapper] Privy SDK loaded successfully');
+        }
+      } catch (error) {
+        console.warn('[PrivyWrapper] Failed to load Privy SDK:', error);
+        if (!cancelled) setLoadFailed(true);
+      }
+    };
+
+    loadPrivy();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Still loading
+  if (!PrivyModule && !loadFailed) {
+    return <PrivyWalletProvider privySdkReady={false}>{children}</PrivyWalletProvider>;
   }
 
+  // Load failed — use fallback
+  if (loadFailed || !PrivyModule) {
+    return <PrivyWalletProvider privySdkReady={false}>{children}</PrivyWalletProvider>;
+  }
+
+  const { PrivyProvider } = PrivyModule;
+
   return (
-    <PrivyErrorBoundary fallback={<PrivyWalletProvider>{children}</PrivyWalletProvider>}>
+    <PrivyErrorBoundary fallback={<PrivyWalletProvider privySdkReady={false}>{children}</PrivyWalletProvider>}>
       <PrivyProvider
-        appId={privyAppId}
+        appId={PRIVY_APP_ID}
         config={{
           embeddedWallets: {
             ethereum: {
@@ -32,7 +65,7 @@ const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
           },
         }}
       >
-        <PrivyWalletProvider>{children}</PrivyWalletProvider>
+        <PrivyWalletProvider privySdkReady={true}>{children}</PrivyWalletProvider>
       </PrivyProvider>
     </PrivyErrorBoundary>
   );
@@ -52,16 +85,12 @@ class PrivyErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error) {
-    console.warn('[PrivyErrorBoundary] Privy crashed, falling back:', error.message);
+    console.warn('[PrivyErrorBoundary] Privy crashed, using fallback:', error.message);
   }
 
   render() {
-    if (this.state.hasError) {
-      return this.props.fallback;
-    }
-    return this.props.children;
+    return this.state.hasError ? this.props.fallback : this.props.children;
   }
 }
 
 export default PrivyWrapper;
-
