@@ -3,7 +3,7 @@ import { ethers } from 'ethers';
 import { useNetwork } from './NetworkContext';
 import { walletTypeStorage } from '@/utils/walletTypeStorage';
 
-type WalletType = 'external' | null;
+type WalletType = 'whaile' | 'external' | null;
 
 interface UnifiedWalletContextType {
   walletType: WalletType;
@@ -16,6 +16,9 @@ interface UnifiedWalletContextType {
   externalAccount: string | null;
   externalSigner: ethers.JsonRpcSigner | null;
   isExternalConnected: boolean;
+  privyAddress: string | null;
+  privySigner: ethers.JsonRpcSigner | null;
+  isPrivyConnected: boolean;
 }
 
 const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
@@ -26,6 +29,10 @@ interface UnifiedWalletProviderProps {
   externalSigner?: ethers.JsonRpcSigner | null;
   isExternalConnected?: boolean;
   externalChainId?: number | null;
+  privyAddress?: string | null;
+  privySigner?: ethers.JsonRpcSigner | null;
+  isPrivyConnected?: boolean;
+  privyChainId?: number | null;
 }
 
 export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({ 
@@ -33,28 +40,45 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   externalAccount = null,
   externalSigner = null,
   isExternalConnected = false,
-  externalChainId = null
+  externalChainId = null,
+  privyAddress = null,
+  privySigner = null,
+  isPrivyConnected = false,
+  privyChainId = null,
 }) => {
   const { chainId: networkChainId } = useNetwork();
   const [walletType, setWalletType] = useState<WalletType>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  // Auto-detect wallet type based on connections
   useEffect(() => {
     if (isExternalConnected && externalAccount) {
       console.log('🔗 [UNIFIED] External wallet connected');
       setWalletType('external');
       walletTypeStorage.setWalletType('external');
+    } else if (isPrivyConnected && privyAddress) {
+      console.log('🐳 [UNIFIED] WhAiLe wallet connected');
+      setWalletType('whaile');
+      walletTypeStorage.setWalletType('whaile');
     } else {
       console.log('❌ [UNIFIED] No wallet available');
       setWalletType(null);
     }
-  }, [isExternalConnected, externalAccount]);
+  }, [isExternalConnected, externalAccount, isPrivyConnected, privyAddress]);
+
+  // Dispatch wallet-type-changed event on transitions
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('wallet-type-changed', { detail: { walletType } }));
+  }, [walletType]);
 
   const switchWalletType = async (type: WalletType) => {
     setIsLoading(true);
     try {
-      if (type === 'external') {
-        if (!isExternalConnected) throw new Error('External wallet not connected');
+      if (type === 'external' && !isExternalConnected) {
+        throw new Error('External wallet not connected');
+      }
+      if (type === 'whaile' && !isPrivyConnected) {
+        throw new Error('WhAiLe wallet not connected');
       }
       setWalletType(type);
       walletTypeStorage.setWalletType(type);
@@ -74,6 +98,15 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
         signer: externalSigner,
         isConnected: true,
         chainId: externalChainId
+      };
+    }
+
+    if (walletType === 'whaile' && isPrivyConnected && privyAddress) {
+      return {
+        address: privyAddress,
+        signer: privySigner,
+        isConnected: true,
+        chainId: privyChainId
       };
     }
 
@@ -97,7 +130,10 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     switchWalletType,
     externalAccount,
     externalSigner,
-    isExternalConnected
+    isExternalConnected,
+    privyAddress,
+    privySigner,
+    isPrivyConnected,
   };
 
   return (
