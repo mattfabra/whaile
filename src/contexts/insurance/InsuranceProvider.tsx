@@ -1,6 +1,6 @@
 
 import React, { createContext, useContext } from 'react';
-import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useWallet } from '@/contexts/WalletContext';
 import { toast } from "@/components/ui/use-toast";
 import { useInsuranceData } from './useInsuranceData';
