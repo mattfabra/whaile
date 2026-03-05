@@ -27,6 +27,7 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
   const { connect, isConnecting } = useWalletConnection();
   const [isCreating, setIsCreating] = useState(false);
   const inIframe = isInIframe();
+  const needsNewTab = !privyAvailable; // Always use new tab when SDK unavailable
 
   // Close dialog when wallet is created
   React.useEffect(() => {
@@ -37,19 +38,15 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
   }, [hasWallet, open, onOpenChange]);
 
   const handleOpenInNewTab = () => {
-    window.open(window.location.href, '_blank');
-    toast.info('Abra a nova aba e tente novamente por lá.');
+    // Build clean URL without lovable token
+    const cleanUrl = window.location.origin + window.location.pathname;
+    window.open(cleanUrl, '_blank');
+    toast.info('Abra a nova aba para criar ou conectar sua wallet.');
   };
 
   const handleCreateWallet = async () => {
-    // If in iframe and Privy isn't available, guide user to new tab
-    if (inIframe && !privyAvailable) {
+    if (needsNewTab) {
       handleOpenInNewTab();
-      return;
-    }
-
-    if (!privyAvailable) {
-      toast.error('Privy SDK não está pronto. Recarregue a página e tente novamente.');
       return;
     }
 
