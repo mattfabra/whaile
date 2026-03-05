@@ -121,8 +121,8 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
             </div>
           </Card>
 
-          {/* Iframe warning */}
-          {inIframe && !privyAvailable && (
+          {/* SDK not available warning */}
+          {needsNewTab && (
             <Alert className="border-amber-500/50 bg-amber-500/5">
               <ExternalLink className="h-4 w-4" />
               <AlertDescription className="text-xs">
@@ -133,8 +133,8 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
           )}
 
           <div className="grid grid-cols-1 gap-3">
-            {/* Open in new tab button — shown when in iframe with no SDK */}
-            {inIframe && !privyAvailable ? (
+            {/* Open in new tab button — shown when SDK unavailable */}
+            {needsNewTab ? (
               <Button
                 className="w-full"
                 size="lg"
