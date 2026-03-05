@@ -34,11 +34,8 @@ export const WalletGate = () => {
           Você precisa conectar uma carteira para usar as funcionalidades de Earn.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Button onClick={() => setShowOnboarding(true)}>
-            Create Wallet
-          </Button>
           <Button variant="outline" onClick={handleConnect} disabled={isConnecting}>
-            {isConnecting ? 'Conectando...' : 'Connect Wallet'}
+            {isConnecting ? 'Conectando...' : '🦊 Connect MetaMask'}
           </Button>
         </div>
       </Card>
@@ -46,4 +43,3 @@ export const WalletGate = () => {
     </>
   );
 };
-
