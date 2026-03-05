@@ -13,6 +13,8 @@ interface UnifiedWalletContextType {
   isLoading: boolean;
   chainId: number | null;
   switchWalletType: (type: WalletType) => Promise<void>;
+  disconnectWallet: () => void;
+  lockAllWallets: () => void;
   externalAccount: string | null;
   externalSigner: ethers.JsonRpcSigner | null;
   isExternalConnected: boolean;
