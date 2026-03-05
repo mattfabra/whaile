@@ -93,9 +93,12 @@ const PrivyWalletProviderWithHooks: React.FC<{ children: React.ReactNode }> = ({
   }, [address, isLocked]);
 
   const createWallet = useCallback(async () => {
-    login();
-    return { mnemonic: '', address: '' };
-  }, [login]);
+    console.log('[PrivyWallet] Calling Privy login() to create embedded wallet...');
+    await login();
+    // After login, Privy auto-creates embedded wallet (createOnLogin: 'all-users')
+    // The wallet will appear in the wallets array after auth completes
+    return { mnemonic: '', address: embeddedWallet?.address || '' };
+  }, [login, embeddedWallet?.address]);
 
   const unlockWallet = useCallback(async () => { login(); }, [login]);
   const lockWallet = useCallback(() => { logout(); setSigner(null); setBalance(null); }, [logout]);
