@@ -1,89 +1,86 @@
 
 
-## PR — Nova Estrutura Completa do Earn (4 Categorias)
+# Privy + MetaMask Wallet Integration Plan
 
-### Resumo
+## Current State
+- Privy was previously removed entirely from the codebase. No `PrivyProvider`, no `PrivyWalletContext` exists.
+- MetaMask connection works via `WalletConnectionContext` using `window.ethereum`.
+- `UnifiedWalletContext` only supports `WalletType = 'external' | null`.
+- Header shows auth-based UI (login/logout via Supabase) rather than wallet-based UI.
+- The `@privy-io/react-auth` package is still installed.
 
-Substituir a página `/staking` (3 tabs: Staking/Farming/Liquidez) por uma nova arquitetura com **4 categorias**: Staking, Liquidez (Padrão + Proteção), Farming, e Renda Real. Toda operação integrada com `useUnifiedWallet` (Privy + MetaMask).
+## What Will Be Built
 
----
+### 1. Privy Provider Setup
+Create `src/components/app/PrivyWrapper.tsx`:
+- Wrap the app with `PrivyProvider` using app ID `cmme0uzjx001b0cgt2hcb023n`
+- Configure `loginMethods: ['email', 'google']`
+- Configure `embeddedWallets: { createOnLogin: 'users-without-wallets' }`
+- No environment checks or iframe restrictions -- it must work everywhere
 
-### Arquitetura de Arquivos
+### 2. Privy Wallet Context
+Create `src/contexts/PrivyWalletContext.tsx`:
+- Expose `{ login, logout, isAuthenticated, address, ready, user }` from `usePrivy()`
+- Use `useWallets()` from Privy to get the embedded wallet and its provider/signer
+- Provide a `createWallet` function that calls `login()` from Privy
+- Convert the Privy embedded wallet's provider to an `ethers.BrowserProvider` + signer for compatibility with existing hooks
 
-```text
-src/pages/Earn.tsx                    ← Nova página principal (substitui Staking.tsx)
-src/components/earn/
-  ├── EarnStaking.tsx                 ← Tab Staking (migra lógica atual do Staking.tsx)
-  ├── EarnLiquidity.tsx               ← Tab Liquidez (sub-tabs: Padrão + Proteção)
-  │   ├── StandardLiquidity.tsx       ← Liquidez Padrão (migra LiquidityPools)
-  │   └── ProtectedLiquidity.tsx      ← Liquidez com Proteção (novo, "Coming Soon")
-  ├── EarnFarming.tsx                 ← Tab Farming (migra FarmingPools)
-  └── EarnRealYield.tsx               ← Tab Renda Real (novo, "Coming Soon")
-      ├── BrazilAssets.tsx            ← Títulos BR
-      └── USAAssets.tsx               ← Títulos EUA
-```
+### 3. Unified Wallet Context Update
+Update `UnifiedWalletContext.tsx`:
+- Extend `WalletType` to `'whaile' | 'external' | null`
+- Accept Privy wallet props (address, signer, isConnected) alongside external wallet props
+- Priority: if user has a Privy (WhAiLe) wallet active, use it; if external connected, use external
+- Dispatch `wallet-type-changed` event on transitions
 
----
+### 4. AppProviders Update
+Update `AppProviders.tsx`:
+- Wrap everything with `PrivyWrapper` at the outermost level
+- Pass Privy wallet data into `UnifiedWalletProvider`
 
-### Tarefas
+### 5. Header Redesign
+Update `Header.tsx` to follow the spec:
+- **Not connected**: Show `[Create Wallet]` and `[Connect Wallet]` buttons
+- **Connected**: Show `[Address (truncated)]`, `[NetworkSwitcher]`, `[My Wallet]` button
+- Remove dependency on Supabase auth for wallet UI (keep auth for user profile features separately)
 
-**1. Criar `src/pages/Earn.tsx`**
-- 4 tabs: Staking, Liquidez, Farming, Renda Real
-- Ícones: Coins, Droplets, Sprout, Landmark
-- Wallet connection gate (igual ao atual) usando `useUnifiedWallet`
-- URL params `?tab=` para deep linking
-- Substituir `/staking` por `/earn` como rota principal
+### 6. WalletOnboarding Dialog
+Rewrite `WalletOnboarding.tsx`:
+- Two clear options: "Criar WhAiLe Wallet" (triggers Privy `login()`) and "Conectar MetaMask" (triggers `window.ethereum` connection)
+- No iframe checks, no "open in new tab" messages
+- Clean error handling with toast notifications
 
-**2. Criar `EarnStaking.tsx`**
-- Migrar toda a lógica de staking da atual `Staking.tsx` (useOnchainStaking, LockPeriodSelector, etc.)
-- Layout conforme spec: resumo do produto, área de depósito (campo + Max + saldo), posições do usuário
-- Botão "Travar e Começar" (renomear de "Fazer Staking")
-- Manter integração com `useOnchainStaking` hook existente
+### 7. Wallet Page (My Wallet)
+Update `Wallet.tsx`:
+- When not connected: show Create Wallet + Connect Wallet buttons
+- When connected: show full dashboard with wallet summary, assets, DeFi positions tabs, quick action buttons (Swap, Add Liquidity, Stake, Farm), and transaction history
+- Show network selector in the wallet summary area
 
-**3. Criar `EarnLiquidity.tsx`**
-- Sub-tabs: "Padrão" e "Com Proteção"
-- **Padrão**: Migrar `LiquidityPools` existente, adaptar layout (seleção de par, depósito, participação %, taxas acumuladas, remover)
-- **Com Proteção**: Componente "Coming Soon" com explicação do conceito (parte AMM + parte ativos estáveis/RWA). Marcado como "Em Preparação"
+### 8. Network Switcher Behavior
+- For **external wallets** (MetaMask): call `wallet_switchEthereumChain` / `wallet_addEthereumChain` on `window.ethereum`
+- For **WhAiLe wallets** (Privy): update session network state via NetworkContext
+- Only show when user is connected
 
-**4. Criar `EarnFarming.tsx`**
-- Migrar `FarmingPools` existente
-- Layout: lista pools elegíveis, depositar LP Token, recompensas acumuladas, resgatar, retirar LP
-- Manter `useFarming` hook existente
+### 9. WalletGate (Earn) Update
+Update `WalletGate.tsx` to show both Create and Connect options.
 
-**5. Criar `EarnRealYield.tsx`**
-- Novo módulo "Renda Real" com sub-categorias Brasil e EUA
-- Estado: "Coming Soon" para todas as sub-categorias
-- UI: cards informativos para cada tipo de ativo (Títulos Públicos BR, Crédito Privado BR, Títulos Gov EUA, Crédito Privado EUA)
-- Cada card mostra: nome, país, perfil (Estável/Moderado), rendimento estimado, frequência
+## Files to Create
+- `src/components/app/PrivyWrapper.tsx`
+- `src/contexts/PrivyWalletContext.tsx`
 
-**6. Atualizar rotas**
-- `/earn` → nova página Earn
-- `/staking` → redirect para `/earn?tab=staking`
-- `/farming` → redirect para `/earn?tab=farming`
-- `/dex` → redirect para `/earn?tab=liquidity`
-- `/earn` sem param → tab Staking por default
+## Files to Modify
+- `src/components/app/AppProviders.tsx`
+- `src/contexts/UnifiedWalletContext.tsx`
+- `src/components/layout/Header.tsx`
+- `src/components/wallet/WalletOnboarding.tsx`
+- `src/components/wallet/WalletButton.tsx`
+- `src/components/wallet/WalletSelector.tsx`
+- `src/components/wallet/NetworkSwitcher.tsx`
+- `src/components/earn/WalletGate.tsx`
+- `src/pages/Wallet.tsx`
 
-**7. Componente de Wallet Gate reutilizável**
-- Extrair lógica de "Conectar Carteira" como `WalletGate` component
-- Detecta tipo de wallet (Privy embedded vs MetaMask)
-- Botão único "Conectar Wallet" que abre seleção
-- Reutilizado em todas as 4 tabs
-
----
-
-### Detalhes Técnicos
-
-**Integrações mantidas (sem mudança):**
-- `useOnchainStaking` — staking on-chain existente
-- `useFarming` — farming hook existente  
-- `LiquidityPools` / `dexService` — liquidez existente
-- `useUnifiedWallet` — wallet unificada (Privy + MetaMask)
-
-**Módulos "Coming Soon":**
-- Liquidez com Proteção e Renda Real exibem cards informativos sem funcionalidade ativa
-- Seguem policy de "Under Preparation" (sem dados mockados)
-
-**Arquivos deprecados/removidos:**
-- `src/pages/Staking.tsx` → substituído por `Earn.tsx`
-- `src/components/staking/StakingCard.tsx` → lógica migrada para `EarnStaking.tsx`
+## Key Technical Decisions
+- Privy's `login()` handles its own modal/UI -- we just call it, no need for custom auth forms
+- The `@privy-io/react-auth` package is already installed, no new dependencies needed
+- App ID is public/publishable, safe to hardcode
+- No iframe or environment restrictions on the Privy flow
 
