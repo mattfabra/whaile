@@ -27,6 +27,7 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
   const { connect, isConnecting } = useWalletConnection();
   const [isCreating, setIsCreating] = useState(false);
   const inIframe = isInIframe();
+  const needsNewTab = !privyAvailable; // Always use new tab when SDK unavailable
 
   // Close dialog when wallet is created
   React.useEffect(() => {
@@ -37,19 +38,15 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
   }, [hasWallet, open, onOpenChange]);
 
   const handleOpenInNewTab = () => {
-    window.open(window.location.href, '_blank');
-    toast.info('Abra a nova aba e tente novamente por lá.');
+    // Build clean URL without lovable token
+    const cleanUrl = window.location.origin + window.location.pathname;
+    window.open(cleanUrl, '_blank');
+    toast.info('Abra a nova aba para criar ou conectar sua wallet.');
   };
 
   const handleCreateWallet = async () => {
-    // If in iframe and Privy isn't available, guide user to new tab
-    if (inIframe && !privyAvailable) {
+    if (needsNewTab) {
       handleOpenInNewTab();
-      return;
-    }
-
-    if (!privyAvailable) {
-      toast.error('Privy SDK não está pronto. Recarregue a página e tente novamente.');
       return;
     }
 
@@ -60,11 +57,7 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     } catch (error: any) {
       console.error('[WalletOnboarding] Create wallet error:', error);
       if (error?.message === 'PRIVY_NOT_AVAILABLE') {
-        if (inIframe) {
-          handleOpenInNewTab();
-        } else {
-          toast.error('Privy não disponível. Recarregue a página.');
-        }
+        handleOpenInNewTab();
       } else if (!error?.message?.includes('closed') && !error?.message?.includes('cancelled')) {
         toast.error('Erro ao criar wallet. Tente novamente.');
       }
@@ -128,8 +121,8 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
             </div>
           </Card>
 
-          {/* Iframe warning */}
-          {inIframe && !privyAvailable && (
+          {/* SDK not available warning */}
+          {needsNewTab && (
             <Alert className="border-amber-500/50 bg-amber-500/5">
               <ExternalLink className="h-4 w-4" />
               <AlertDescription className="text-xs">
@@ -140,8 +133,8 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
           )}
 
           <div className="grid grid-cols-1 gap-3">
-            {/* Open in new tab button — shown when in iframe with no SDK */}
-            {inIframe && !privyAvailable ? (
+            {/* Open in new tab button — shown when SDK unavailable */}
+            {needsNewTab ? (
               <Button
                 className="w-full"
                 size="lg"
