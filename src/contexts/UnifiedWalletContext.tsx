@@ -13,6 +13,8 @@ interface UnifiedWalletContextType {
   isLoading: boolean;
   chainId: number | null;
   switchWalletType: (type: WalletType) => Promise<void>;
+  disconnectWallet: () => void;
+  lockAllWallets: () => void;
   externalAccount: string | null;
   externalSigner: ethers.JsonRpcSigner | null;
   isExternalConnected: boolean;
@@ -91,6 +93,19 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     }
   };
 
+  const disconnectWallet = () => {
+    console.log('🔒 [UNIFIED] Disconnecting active wallet');
+    setWalletType(null);
+    walletTypeStorage.setWalletType(null);
+  };
+
+  const lockAllWallets = () => {
+    console.log('🔒 [UNIFIED] Locking all wallets');
+    setWalletType(null);
+    walletTypeStorage.setWalletType(null);
+    localStorage.removeItem('walletConnected');
+  };
+
   const getActiveWallet = () => {
     if (walletType === 'external' && isExternalConnected && externalAccount) {
       return {
@@ -128,6 +143,8 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     chainId: activeWallet.chainId,
     isLoading,
     switchWalletType,
+    disconnectWallet,
+    lockAllWallets,
     externalAccount,
     externalSigner,
     isExternalConnected,

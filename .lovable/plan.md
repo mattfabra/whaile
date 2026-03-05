@@ -1,83 +1,89 @@
 
 
-# First-Access Flow Restructuring Plan
+## PR — Nova Estrutura Completa do Earn (4 Categorias)
 
-## Summary
-Restructure the onboarding to follow: Questionnaire → Privy Account Creation → Social Profile (username + avatar) → Dashboard. The build output shown is a successful build (not an error), so we proceed with the feature work.
+### Resumo
 
-## Current State
-- Onboarding flow exists: Welcome → 3 questions → PersonalizationStep (name + emoji) → WalletOnboarding dialog
-- PersonalizationStep currently creates an anonymous Supabase user (wrong -- should use Privy)
-- Username has no validation rules (min/max, allowed chars, uniqueness)
-- Flow order is: questions → personalization → wallet (needs to be: questions → Privy account → social profile)
+Substituir a página `/staking` (3 tabs: Staking/Farming/Liquidez) por uma nova arquitetura com **4 categorias**: Staking, Liquidez (Padrão + Proteção), Farming, e Renda Real. Toda operação integrada com `useUnifiedWallet` (Privy + MetaMask).
 
-## Changes
+---
 
-### 1. Reorder OnboardingFlow Steps
-**File: `src/components/onboarding/OnboardingFlow.tsx`**
-- After questionnaire completes, show **Privy account creation** step (not personalization)
-- New step order: `showWelcome` → questions → `showAccountCreation` → `showPersonalization` → complete
-- Remove anonymous Supabase user creation from `handlePersonalizationComplete`
-- Instead, the Privy login creates the account + wallet automatically
-- After Privy auth succeeds, transition to social profile step
-- After social profile is filled, save to Supabase profiles table using the Privy-authenticated user
+### Arquitetura de Arquivos
 
-### 2. Create Account Creation Step Component
-**New file: `src/components/onboarding/AccountCreationStep.tsx`**
-- Full-screen step with message: "Crie sua conta Whaile para começar"
-- Two buttons: "Criar com Email" and "Criar com Google" (both call `privyLogin()`)
-- Listen to Privy `isAuthenticated` + `address` to detect completion
-- On success, auto-advance to social profile step
-- Show the WhAiLe Wallet address briefly as confirmation
+```text
+src/pages/Earn.tsx                    ← Nova página principal (substitui Staking.tsx)
+src/components/earn/
+  ├── EarnStaking.tsx                 ← Tab Staking (migra lógica atual do Staking.tsx)
+  ├── EarnLiquidity.tsx               ← Tab Liquidez (sub-tabs: Padrão + Proteção)
+  │   ├── StandardLiquidity.tsx       ← Liquidez Padrão (migra LiquidityPools)
+  │   └── ProtectedLiquidity.tsx      ← Liquidez com Proteção (novo, "Coming Soon")
+  ├── EarnFarming.tsx                 ← Tab Farming (migra FarmingPools)
+  └── EarnRealYield.tsx               ← Tab Renda Real (novo, "Coming Soon")
+      ├── BrazilAssets.tsx            ← Títulos BR
+      └── USAAssets.tsx               ← Títulos EUA
+```
 
-### 3. Update PersonalizationStep with Username Validation
-**File: `src/components/onboarding/PersonalizationStep.tsx`**
-- Rename "Nome de Exibição" to "Nome de Usuário" (username)
-- Add validation rules: 3-20 chars, only `[a-zA-Z0-9_]`, no spaces
-- Show real-time validation feedback
-- Check username uniqueness against Supabase `profiles.username`
-- Keep the emoji/avatar selection as-is
-- On submit, save to Supabase `profiles` table (using Privy user ID mapped to Supabase)
+---
 
-### 4. Profile Saving Logic
-**File: `src/components/onboarding/OnboardingFlow.tsx`**
-- After personalization completes, upsert into `profiles` table:
-  - `username`, `avatar_url` (emoji), `display_name`, `wallet_address` (from Privy), `preferences.userLevel`
-- The Supabase user association: since the user authenticated via Privy (not Supabase auth), we'll need to either:
-  - Create a Supabase session via the existing `AuthContext` linking, OR
-  - Use the Privy user ID as a reference in the profile
-- Mark onboarding as complete in localStorage + profile preferences
+### Tarefas
 
-### 5. Header Wallet Lock/Disconnect Logic
-**File: `src/components/layout/Header.tsx`**
-- When connected via WhAiLe Wallet and user connects MetaMask: disconnect WhAiLe, activate external
-- When connected via external and user creates WhAiLe Wallet: disconnect external, activate WhAiLe
-- Add a "Lock" button next to the wallet address that disconnects the active wallet (calls `privyLogout()` or disconnects MetaMask)
-- Only one wallet active at a time (mutual exclusion)
+**1. Criar `src/pages/Earn.tsx`**
+- 4 tabs: Staking, Liquidez, Farming, Renda Real
+- Ícones: Coins, Droplets, Sprout, Landmark
+- Wallet connection gate (igual ao atual) usando `useUnifiedWallet`
+- URL params `?tab=` para deep linking
+- Substituir `/staking` por `/earn` como rota principal
 
-### 6. UnifiedWalletContext Mutual Exclusion
-**File: `src/contexts/UnifiedWalletContext.tsx`**
-- Add `disconnectWallet()` function that clears the active wallet
-- When switching from whaile→external or external→whaile, automatically disconnect the other
-- Add `lockWallet()` that disconnects both and clears state
+**2. Criar `EarnStaking.tsx`**
+- Migrar toda a lógica de staking da atual `Staking.tsx` (useOnchainStaking, LockPeriodSelector, etc.)
+- Layout conforme spec: resumo do produto, área de depósito (campo + Max + saldo), posições do usuário
+- Botão "Travar e Começar" (renomear de "Fazer Staking")
+- Manter integração com `useOnchainStaking` hook existente
 
-### 7. Connect Wallet in Header (Post-Login)
-**File: `src/components/layout/Header.tsx`**
-- When user is authenticated (has WhAiLe account) but wallet is locked/disconnected, show:
-  - "WhAiLe Wallet" button (reconnect Privy)
-  - "Connect Wallet" button (MetaMask)
-- When connected, show: `[Address] [Network] [Lock] [My Wallet]`
+**3. Criar `EarnLiquidity.tsx`**
+- Sub-tabs: "Padrão" e "Com Proteção"
+- **Padrão**: Migrar `LiquidityPools` existente, adaptar layout (seleção de par, depósito, participação %, taxas acumuladas, remover)
+- **Com Proteção**: Componente "Coming Soon" com explicação do conceito (parte AMM + parte ativos estáveis/RWA). Marcado como "Em Preparação"
 
-## Files to Create
-- `src/components/onboarding/AccountCreationStep.tsx`
+**4. Criar `EarnFarming.tsx`**
+- Migrar `FarmingPools` existente
+- Layout: lista pools elegíveis, depositar LP Token, recompensas acumuladas, resgatar, retirar LP
+- Manter `useFarming` hook existente
 
-## Files to Modify
-- `src/components/onboarding/OnboardingFlow.tsx` (reorder steps, remove anonymous auth)
-- `src/components/onboarding/PersonalizationStep.tsx` (username validation, rules)
-- `src/components/layout/Header.tsx` (lock button, mutual exclusion UI)
-- `src/contexts/UnifiedWalletContext.tsx` (lock/disconnect, mutual exclusion)
+**5. Criar `EarnRealYield.tsx`**
+- Novo módulo "Renda Real" com sub-categorias Brasil e EUA
+- Estado: "Coming Soon" para todas as sub-categorias
+- UI: cards informativos para cada tipo de ativo (Títulos Públicos BR, Crédito Privado BR, Títulos Gov EUA, Crédito Privado EUA)
+- Cada card mostra: nome, país, perfil (Estável/Moderado), rendimento estimado, frequência
 
-## Database
-- No schema changes needed. The existing `profiles` table already has `username`, `display_name`, `wallet_address`, `preferences` (jsonb), and `avatar_url` columns.
-- Username uniqueness will be checked via a query before insert (a unique constraint on `username` column would be ideal but can be added as a migration).
+**6. Atualizar rotas**
+- `/earn` → nova página Earn
+- `/staking` → redirect para `/earn?tab=staking`
+- `/farming` → redirect para `/earn?tab=farming`
+- `/dex` → redirect para `/earn?tab=liquidity`
+- `/earn` sem param → tab Staking por default
+
+**7. Componente de Wallet Gate reutilizável**
+- Extrair lógica de "Conectar Carteira" como `WalletGate` component
+- Detecta tipo de wallet (Privy embedded vs MetaMask)
+- Botão único "Conectar Wallet" que abre seleção
+- Reutilizado em todas as 4 tabs
+
+---
+
+### Detalhes Técnicos
+
+**Integrações mantidas (sem mudança):**
+- `useOnchainStaking` — staking on-chain existente
+- `useFarming` — farming hook existente  
+- `LiquidityPools` / `dexService` — liquidez existente
+- `useUnifiedWallet` — wallet unificada (Privy + MetaMask)
+
+**Módulos "Coming Soon":**
+- Liquidez com Proteção e Renda Real exibem cards informativos sem funcionalidade ativa
+- Seguem policy de "Under Preparation" (sem dados mockados)
+
+**Arquivos deprecados/removidos:**
+- `src/pages/Staking.tsx` → substituído por `Earn.tsx`
+- `src/components/staking/StakingCard.tsx` → lógica migrada para `EarnStaking.tsx`
 
