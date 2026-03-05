@@ -19,7 +19,9 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
           logo: undefined,
         },
         embeddedWallets: {
-          createOnLogin: 'users-without-wallets',
+          ethereum: {
+            createOnLogin: 'users-without-wallets',
+          },
         },
       }}
     >
