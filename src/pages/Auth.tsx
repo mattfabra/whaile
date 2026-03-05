@@ -34,8 +34,7 @@ export default function Auth() {
   const [passwordStrength, setPasswordStrength] = useState({ score: 0, message: '' });
   
   const { user } = useAuth();
-  const { address, isLocked, hasWallet } = usePrivyWallet();
-  const isConnected = !isLocked && hasWallet;
+  const { address, isConnected } = useUnifiedWallet();
   const navigate = useNavigate();
   const location = useLocation();
 

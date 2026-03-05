@@ -32,8 +32,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const MAX_AUTO_LOGIN_ATTEMPTS = 3;
   const AUTO_LOGIN_COOLDOWN = 5000; // 5 seconds
   
-  const { address, isLocked, hasWallet, signer } = usePrivyWallet();
-  const isConnected = !isLocked && hasWallet;
+  const { address, isConnected, signer } = useUnifiedWallet();
   const account = address;
 
   // Auto-create user profile when wallet connects

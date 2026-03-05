@@ -15,8 +15,7 @@ const isDemoMode = true;
 const InsuranceContext = createContext<InsuranceContextType | undefined>(undefined);
 
 export const InsuranceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { address, isLocked, hasWallet } = usePrivyWallet();
-  const isConnected = !isLocked && hasWallet;
+  const { address, isConnected } = useUnifiedWallet();
   const account = address;
   const wallet = useWallet();
   const { addFunds, balance, assets } = wallet;
