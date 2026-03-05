@@ -130,8 +130,8 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
 
           {/* Iframe warning */}
           {inIframe && !privyAvailable && (
-            <Alert className="border-amber-500/50 bg-amber-500/10">
-              <ExternalLink className="h-4 w-4 text-amber-500" />
+            <Alert className="border-amber-500/50 bg-amber-500/5">
+              <ExternalLink className="h-4 w-4" />
               <AlertDescription className="text-xs">
                 <strong>Ambiente de preview detectado.</strong> Para criar wallet ou conectar MetaMask, 
                 abra o app em uma nova aba clicando no botão abaixo.
