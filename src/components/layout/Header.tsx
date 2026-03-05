@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, LogIn, LogOut, Book, Download, Plus } from "lucide-react";
+import { GraduationCap, Users, Wallet, LogOut, Book, Download, Lock, Plus } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
@@ -16,9 +16,9 @@ import { toast } from "sonner";
 export const Header = () => {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { isConnected, address, walletType } = useUnifiedWallet();
-  const { login: privyLogin } = usePrivyWallet();
-  const { connect: connectMetaMask, isConnecting } = useWalletConnection();
+  const { isConnected, address, walletType, lockAllWallets, disconnectWallet } = useUnifiedWallet();
+  const { login: privyLogin, isAuthenticated: isPrivyAuth } = usePrivyWallet();
+  const { connect: connectMetaMask, disconnect: disconnectExternal, isConnecting } = useWalletConnection();
   const location = useLocation();
 
   const truncateAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
@@ -28,6 +28,10 @@ export const Header = () => {
   };
 
   const handleConnectWallet = () => {
+    // If WhAiLe wallet is active, disconnect it first
+    if (walletType === 'whaile') {
+      disconnectWallet();
+    }
     const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
     if (!hasEthereum) {
       toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
@@ -40,6 +44,22 @@ export const Header = () => {
       return;
     }
     connectMetaMask();
+  };
+
+  const handleReconnectWhaile = () => {
+    // If external wallet is active, disconnect it first
+    if (walletType === 'external') {
+      disconnectExternal();
+    }
+    privyLogin();
+  };
+
+  const handleLockWallet = () => {
+    if (walletType === 'external') {
+      disconnectExternal();
+    }
+    lockAllWallets();
+    toast.info('Wallet bloqueada com sucesso.');
   };
 
   const handleAuthAction = () => {
@@ -95,6 +115,15 @@ export const Header = () => {
                   <Button
                     variant="ghost"
                     size="sm"
+                    onClick={handleLockWallet}
+                    className="gap-1"
+                    title="Bloquear Wallet"
+                  >
+                    <Lock className="h-3 w-3" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => navigate('/wallet')}
                     className="gap-1"
                   >
@@ -111,25 +140,51 @@ export const Header = () => {
                 </>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={handleCreateWallet}
-                    className="gap-1"
-                  >
-                    <Plus className="h-3 w-3" />
-                    <span className="text-xs">Create Wallet</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleConnectWallet}
-                    disabled={isConnecting}
-                    className="gap-1"
-                  >
-                    <Wallet className="h-3 w-3" />
-                    <span className="text-xs">{isConnecting ? 'Connecting...' : 'Connect Wallet'}</span>
-                  </Button>
+                  {isPrivyAuth ? (
+                    <>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={handleReconnectWhaile}
+                        className="gap-1"
+                      >
+                        <Wallet className="h-3 w-3" />
+                        <span className="text-xs">WhAiLe Wallet</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleConnectWallet}
+                        disabled={isConnecting}
+                        className="gap-1"
+                      >
+                        <Wallet className="h-3 w-3" />
+                        <span className="text-xs">{isConnecting ? 'Connecting...' : 'Connect Wallet'}</span>
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={handleCreateWallet}
+                        className="gap-1"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span className="text-xs">Create Wallet</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleConnectWallet}
+                        disabled={isConnecting}
+                        className="gap-1"
+                      >
+                        <Wallet className="h-3 w-3" />
+                        <span className="text-xs">{isConnecting ? 'Connecting...' : 'Connect Wallet'}</span>
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
