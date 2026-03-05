@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { usePrivyWallet } from './PrivyWalletContext';
+import { useUnifiedWallet } from './UnifiedWalletContext';
 import { toast } from 'sonner';
 
 interface AuthContextType {
