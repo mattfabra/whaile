@@ -6,7 +6,7 @@ import { MessageCircle, Sparkles } from 'lucide-react';
 import { useOnboarding } from '@/hooks/useOnboarding';
 import { cn } from '@/lib/utils';
 import { PersonalizationStep } from './PersonalizationStep';
-import { WalletOnboarding } from '../wallet/WalletOnboarding';
+import { AccountCreationStep } from './AccountCreationStep';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -21,10 +21,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [displayedText, setDisplayedText] = useState('');
   const [showCompletion, setShowCompletion] = useState(false);
   
-  // FASE 2: New personalization and wallet flow states
+  // Flow states: welcome → questions → accountCreation → personalization → done
+  const [showAccountCreation, setShowAccountCreation] = useState(false);
   const [showPersonalization, setShowPersonalization] = useState(false);
-  const [showWalletCreation, setShowWalletCreation] = useState(false);
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
   
   const currentQuestion = getCurrentQuestion();
 
@@ -42,7 +43,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
           clearInterval(interval);
         }
       }, 30);
-
       return () => clearInterval(interval);
     }
   }, [showWelcome]);
@@ -55,89 +55,81 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     await answerQuestion(answer);
   };
 
-  // FASE 2: Handle Alfred completion -> Personalization
+  // After questionnaire completes → show account creation
   useEffect(() => {
-    if (state.isComplete && state.userProfile && !showPersonalization && !showWalletCreation) {
-      console.log('✅ [ONBOARDING] Alfred completo, mostrando personalização');
+    if (state.isComplete && state.userProfile && !showAccountCreation && !showPersonalization) {
+      console.log('✅ [ONBOARDING] Questionário completo, mostrando criação de conta');
       setShowCompletion(true);
-      
       const timer = setTimeout(() => {
         setShowCompletion(false);
-        setShowPersonalization(true);
+        setShowAccountCreation(true);
       }, 2000);
-
       return () => clearTimeout(timer);
     }
-  }, [state.isComplete, state.userProfile, showPersonalization, showWalletCreation]);
+  }, [state.isComplete, state.userProfile, showAccountCreation, showPersonalization]);
 
-  // FASE 2: Handle personalization completion
-  const handlePersonalizationComplete = async (name: string, selectedEmoji: string) => {
+  // After Privy account created → show personalization
+  const handleAccountCreated = (address: string) => {
+    console.log('✅ [ONBOARDING] Conta criada, wallet:', address);
+    setWalletAddress(address);
+    setShowAccountCreation(false);
+    setShowPersonalization(true);
+  };
+
+  // After personalization → save profile & complete
+  const handlePersonalizationComplete = async (username: string, selectedEmoji: string) => {
     setIsCreatingProfile(true);
-
     try {
-      console.log('📝 [ONBOARDING] Criando perfil do usuário:', { name, selectedEmoji });
+      console.log('📝 [ONBOARDING] Salvando perfil:', { username, selectedEmoji, walletAddress });
 
-      // Create anonymous user
-      const { data: authData, error: authError } = await supabase.auth.signInAnonymously();
+      // Get current Supabase auth user (Privy should have linked or we use anon)
+      const { data: { user } } = await supabase.auth.getUser();
       
-      if (authError) throw authError;
-      if (!authData.user) throw new Error('Falha ao criar usuário');
+      if (user) {
+        // Upsert profile with all onboarding data
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .upsert({
+            user_id: user.id,
+            username: username,
+            display_name: username,
+            avatar_url: selectedEmoji,
+            wallet_address: walletAddress,
+            preferences: {
+              emoji: selectedEmoji,
+              userProfile: state.userProfile,
+              onboardingCompleted: true,
+              onboardingAnswers: state.answers,
+            }
+          }, { onConflict: 'user_id' });
 
-      console.log('✅ [ONBOARDING] Usuário anônimo criado:', authData.user.id);
+        if (profileError) {
+          console.error('❌ [ONBOARDING] Erro ao salvar perfil:', profileError);
+          // Don't block completion if profile save fails
+        }
+      }
 
-      // Create profile with personalization data
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .insert({
-          user_id: authData.user.id,
-          display_name: name,
-          preferences: {
-            emoji: selectedEmoji,
-            onboarding_profile: state.userProfile
-          }
-        });
+      // Mark onboarding as complete in localStorage
+      localStorage.setItem('onboardingCompleted', 'true');
+      localStorage.setItem('userProfile', state.userProfile || '');
+      localStorage.setItem('whAileUsername', username);
 
-      if (profileError) throw profileError;
-
-      console.log('✅ [ONBOARDING] Perfil criado com sucesso');
-      
-      // Transition to wallet creation
-      setShowPersonalization(false);
-      setShowWalletCreation(true);
-
+      toast.success('Bem-vindo à WhAiLe! 🎉');
+      onComplete();
     } catch (error) {
-      console.error('❌ [ONBOARDING] Erro ao criar perfil:', error);
+      console.error('❌ [ONBOARDING] Erro:', error);
       toast.error('Erro ao criar perfil. Tente novamente.');
     } finally {
       setIsCreatingProfile(false);
     }
   };
 
-  // FASE 2: Handle wallet creation completion
-  const handleWalletCreated = () => {
-    console.log('✅ [ONBOARDING] Wallet criada, redirecionando para dashboard');
-    toast.success('Bem-vindo à WhAiLe! 🎉');
-    
-    if (onComplete) {
-      onComplete();
-    } else {
-      navigate("/");
-    }
-  };
-
-  // FASE 2: Show wallet creation dialog
-  if (showWalletCreation) {
-    return (
-      <WalletOnboarding
-        open={showWalletCreation}
-        onOpenChange={(open) => {
-          if (!open) handleWalletCreated();
-        }}
-      />
-    );
+  // RENDER: Account Creation Step
+  if (showAccountCreation) {
+    return <AccountCreationStep onComplete={handleAccountCreated} />;
   }
 
-  // FASE 2: Show personalization step
+  // RENDER: Personalization Step
   if (showPersonalization) {
     return (
       <PersonalizationStep
@@ -147,7 +139,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     );
   }
 
-  // Completion screen (Alfred questions)
+  // RENDER: Completion screen (after questionnaire)
   if (showCompletion && state.userProfile) {
     const profileLabels = {
       iniciante: 'Iniciante',
@@ -170,35 +162,28 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               <p className="text-sm text-muted-foreground">Seu assistente pessoal</p>
             </div>
           </div>
-
           <div className="min-h-[140px] p-8 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 space-y-4">
             <div className="text-center">
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/20 mb-4">
                 <Sparkles className="h-8 w-8 text-primary" />
               </div>
-              <h3 className="text-2xl font-bold text-foreground mb-2">
-                Perfil Configurado!
-              </h3>
+              <h3 className="text-2xl font-bold text-foreground mb-2">Perfil Configurado!</h3>
               <p className="text-foreground leading-relaxed text-lg">
                 Você foi classificado como{' '}
-                <span className="font-bold text-primary">
-                  {profileLabels[state.userProfile]}
-                </span>
+                <span className="font-bold text-primary">{profileLabels[state.userProfile]}</span>
               </p>
             </div>
           </div>
-
           <div className="flex flex-col items-center gap-3">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            <p className="text-sm text-muted-foreground">
-              Preparando sua experiência personalizada...
-            </p>
+            <p className="text-sm text-muted-foreground">Preparando criação da sua conta...</p>
           </div>
         </Card>
       </div>
     );
   }
 
+  // RENDER: Welcome screen
   if (showWelcome) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 backdrop-blur-sm p-4">
@@ -215,7 +200,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               <p className="text-sm text-muted-foreground">Seu assistente pessoal</p>
             </div>
           </div>
-
           <div className="min-h-[120px] p-4 rounded-lg bg-muted/50 border border-border/50">
             <p className="text-foreground leading-relaxed">
               {displayedText}
@@ -224,7 +208,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               )}
             </p>
           </div>
-
           <Button
             onClick={handleStartOnboarding}
             className="w-full"
@@ -238,9 +221,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     );
   }
 
-  if (!currentQuestion) {
-    return null;
-  }
+  // RENDER: Questions
+  if (!currentQuestion) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 backdrop-blur-sm p-4">
@@ -251,27 +233,19 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
           </div>
           <div className="flex-1">
             <h2 className="text-xl font-bold text-foreground">Alfred AI</h2>
-            <p className="text-sm text-muted-foreground">
-              Pergunta {state.currentQuestion + 1} de 3
-            </p>
+            <p className="text-sm text-muted-foreground">Pergunta {state.currentQuestion + 1} de 3</p>
           </div>
         </div>
-
-        {/* Progress bar */}
         <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
           <div
             className="h-full bg-primary transition-all duration-300"
             style={{ width: `${((state.currentQuestion + 1) / 3) * 100}%` }}
           />
         </div>
-
         <div className="space-y-4">
           <div className="p-4 rounded-lg bg-muted/50 border border-border/50">
-            <p className="text-foreground font-medium leading-relaxed">
-              {currentQuestion.question}
-            </p>
+            <p className="text-foreground font-medium leading-relaxed">{currentQuestion.question}</p>
           </div>
-
           <div className="space-y-3">
             {currentQuestion.options.map((option) => (
               <Button
@@ -284,16 +258,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   "w-full justify-start text-left h-auto py-4 px-6",
                   "hover:bg-primary/10 hover:border-primary/50",
                   "transition-all duration-200",
-                  state.answers[currentQuestion.id] === option.value &&
-                    "bg-primary/10 border-primary"
+                  state.answers[currentQuestion.id] === option.value && "bg-primary/10 border-primary"
                 )}
               >
                 <span className="flex-1">{option.text}</span>
               </Button>
             ))}
           </div>
-
-          {/* Botão de voltar */}
           {state.currentQuestion > 0 && (
             <button
               onClick={goToPreviousQuestion}
@@ -304,11 +275,8 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
             </button>
           )}
         </div>
-
         {isLoading && (
-          <div className="text-center text-sm text-muted-foreground">
-            Salvando seu perfil...
-          </div>
+          <div className="text-center text-sm text-muted-foreground">Salvando seu perfil...</div>
         )}
       </Card>
     </div>
