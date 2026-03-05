@@ -13,7 +13,7 @@ const VerifyRequestSchema = z.object({
   walletAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid wallet address'),
   message: z.string().min(1).max(1000, 'Message too long'),
   signature: z.string().regex(/^0x[a-fA-F0-9]{130,132}$/, 'Invalid signature format'),
-  nonce: z.string().regex(/^[a-f0-9]{64}$/, 'Invalid nonce format'),
+  nonce: z.string().regex(/^[a-f0-9]{32,64}$/, 'Invalid nonce format'),
   userId: z.string().uuid('Invalid user ID').optional()
 });
 
