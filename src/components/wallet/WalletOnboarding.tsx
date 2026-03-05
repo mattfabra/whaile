@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ShieldCheck, Mail, Loader2, Link } from 'lucide-react';
+import { ShieldCheck, Mail, Loader2, ExternalLink } from 'lucide-react';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { toast } from 'sonner';
@@ -13,11 +13,22 @@ interface WalletOnboardingProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/** Detect if running inside an iframe */
+const isInIframe = (): boolean => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+};
+
 export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpenChange }) => {
   const { createWallet, hasWallet, privyAvailable } = usePrivyWallet();
   const { connect, isConnecting } = useWalletConnection();
   const [isCreating, setIsCreating] = useState(false);
+  const inIframe = isInIframe();
 
+  // Close dialog when wallet is created
   React.useEffect(() => {
     if (hasWallet && open) {
       onOpenChange(false);
@@ -25,32 +36,57 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     }
   }, [hasWallet, open, onOpenChange]);
 
+  const handleOpenInNewTab = () => {
+    window.open(window.location.href, '_blank');
+    toast.info('Abra a nova aba e tente novamente por lá.');
+  };
+
   const handleCreateWallet = async () => {
-    if (!privyAvailable) {
-      toast.error('Serviço de wallet não está disponível. Tente recarregar a página ou acessar pelo site publicado.');
+    // If in iframe and Privy isn't available, guide user to new tab
+    if (inIframe && !privyAvailable) {
+      handleOpenInNewTab();
       return;
     }
+
+    if (!privyAvailable) {
+      toast.error('Privy SDK não está pronto. Recarregue a página e tente novamente.');
+      return;
+    }
+
     try {
       setIsCreating(true);
       await createWallet();
-      // Privy login modal will open - the wallet creation happens after auth
+      // Privy modal opens → wallet created after auth
     } catch (error: any) {
-      console.error('[WalletOnboarding] Error creating wallet:', error);
-      // Don't show error if user just closed the Privy modal
-      if (error?.message?.includes('user closed') || error?.message?.includes('cancelled')) {
-        return;
+      console.error('[WalletOnboarding] Create wallet error:', error);
+      if (error?.message === 'PRIVY_NOT_AVAILABLE') {
+        if (inIframe) {
+          handleOpenInNewTab();
+        } else {
+          toast.error('Privy não disponível. Recarregue a página.');
+        }
+      } else if (!error?.message?.includes('closed') && !error?.message?.includes('cancelled')) {
+        toast.error('Erro ao criar wallet. Tente novamente.');
       }
-      toast.error('Erro ao criar wallet. Verifique sua conexão e tente novamente.');
     } finally {
       setIsCreating(false);
     }
   };
 
   const handleConnectWallet = async () => {
+    // Check if in iframe — MetaMask won't inject into iframes
+    if (inIframe) {
+      const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
+      if (!hasEthereum) {
+        toast.info('MetaMask não funciona dentro do iframe do editor. Abrindo em nova aba...', { duration: 4000 });
+        setTimeout(() => handleOpenInNewTab(), 1500);
+        return;
+      }
+    }
+
     const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
-    
     if (!hasEthereum) {
-      toast.error('MetaMask não encontrado. Instale a extensão MetaMask no seu navegador e tente novamente.', {
+      toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
         duration: 5000,
         action: {
           label: 'Instalar',
@@ -63,9 +99,12 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     try {
       await connect();
       onOpenChange(false);
-    } catch (error) {
-      console.error('[WalletOnboarding] Error connecting external wallet:', error);
-      toast.error('Erro ao conectar carteira externa. Verifique se o MetaMask está desbloqueado.');
+      toast.success('Carteira conectada com sucesso!');
+    } catch (error: any) {
+      console.error('[WalletOnboarding] Connect wallet error:', error);
+      if (error?.code !== 4001) {
+        toast.error('Erro ao conectar. Verifique se o MetaMask está desbloqueado.');
+      }
     }
   };
 
@@ -73,57 +112,68 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Criar WhAiLe Wallet</DialogTitle>
+          <DialogTitle className="text-2xl">Começar com WhAiLe</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-6">
-          <Card className="p-6 bg-muted/50">
+        <div className="space-y-5">
+          <Card className="p-5 bg-muted/50">
             <div className="flex items-start gap-3">
               <ShieldCheck className="h-5 w-5 text-primary mt-0.5" />
-              <div className="space-y-2">
-                <h3 className="font-semibold">Wallet Segura & Não-Custodial</h3>
+              <div className="space-y-1">
+                <h3 className="font-semibold">Segura & Não-Custodial</h3>
                 <p className="text-sm text-muted-foreground">
-                  Sua WhAiLe Wallet será criada automaticamente com segurança de nível institucional.
-                  Você mantém controle total dos seus ativos — ninguém mais pode acessar seus fundos.
+                  Controle total dos seus ativos. Chaves protegidas por criptografia MPC.
                 </p>
               </div>
             </div>
           </Card>
 
-          <Alert>
-            <Mail className="h-4 w-4" />
-            <AlertDescription className="text-xs">
-              <strong>Como funciona:</strong>
-              <ul className="mt-1 space-y-0.5">
-                <li>• Faça login com email ou Google</li>
-                <li>• Sua wallet é criada automaticamente</li>
-                <li>• Chaves protegidas por criptografia MPC</li>
-                <li>• Sem seed phrase para perder — recuperação segura</li>
-              </ul>
-            </AlertDescription>
-          </Alert>
+          {/* Iframe warning */}
+          {inIframe && !privyAvailable && (
+            <Alert className="border-amber-500/50 bg-amber-500/5">
+              <ExternalLink className="h-4 w-4" />
+              <AlertDescription className="text-xs">
+                <strong>Ambiente de preview detectado.</strong> Para criar wallet ou conectar MetaMask, 
+                abra o app em uma nova aba clicando no botão abaixo.
+              </AlertDescription>
+            </Alert>
+          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={handleCreateWallet}
-              disabled={isCreating || isConnecting}
-            >
-              {isCreating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Mail className="h-4 w-4 mr-2" />}
-              {isCreating ? 'Iniciando...' : 'Create Wallet'}
-            </Button>
+          <div className="grid grid-cols-1 gap-3">
+            {/* Open in new tab button — shown when in iframe with no SDK */}
+            {inIframe && !privyAvailable ? (
+              <Button
+                className="w-full"
+                size="lg"
+                onClick={handleOpenInNewTab}
+              >
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Abrir em nova aba
+              </Button>
+            ) : (
+              <>
+                <Button
+                  className="w-full"
+                  size="lg"
+                  onClick={handleCreateWallet}
+                  disabled={isCreating || isConnecting}
+                >
+                  {isCreating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Mail className="h-4 w-4 mr-2" />}
+                  {isCreating ? 'Iniciando...' : '🐳 Criar WhAiLe Wallet'}
+                </Button>
 
-            <Button
-              className="w-full"
-              size="lg"
-              variant="outline"
-              onClick={handleConnectWallet}
-              disabled={isCreating || isConnecting}
-            >
-              {isConnecting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Link className="h-4 w-4 mr-2" />}
-              Connect Wallet
-            </Button>
+                <Button
+                  className="w-full"
+                  size="lg"
+                  variant="outline"
+                  onClick={handleConnectWallet}
+                  disabled={isCreating || isConnecting}
+                >
+                  {isConnecting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <span className="mr-2">🦊</span>}
+                  {isConnecting ? 'Conectando...' : 'Conectar MetaMask'}
+                </Button>
+              </>
+            )}
           </div>
 
           <p className="text-xs text-center text-muted-foreground">
@@ -134,4 +184,3 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     </Dialog>
   );
 };
-
