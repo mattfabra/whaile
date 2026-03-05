@@ -4,10 +4,26 @@ import { Button } from "@/components/ui/button";
 import { Wallet } from "lucide-react";
 import { WalletOnboarding } from "@/components/wallet/WalletOnboarding";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { toast } from "sonner";
 
 export const WalletGate = () => {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const { connect, isConnecting } = useWalletConnection();
+
+  const handleConnect = () => {
+    const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
+    if (!hasEthereum) {
+      toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
+        duration: 5000,
+        action: {
+          label: 'Instalar',
+          onClick: () => window.open('https://metamask.io/download/', '_blank'),
+        },
+      });
+      return;
+    }
+    connect();
+  };
 
   return (
     <>
@@ -21,7 +37,7 @@ export const WalletGate = () => {
           <Button onClick={() => setShowOnboarding(true)}>
             Create Wallet
           </Button>
-          <Button variant="outline" onClick={() => connect()} disabled={isConnecting}>
+          <Button variant="outline" onClick={handleConnect} disabled={isConnecting}>
             {isConnecting ? 'Conectando...' : 'Connect Wallet'}
           </Button>
         </div>

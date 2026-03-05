@@ -14,7 +14,7 @@ interface WalletOnboardingProps {
 }
 
 export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpenChange }) => {
-  const { createWallet, hasWallet } = usePrivyWallet();
+  const { createWallet, hasWallet, privyAvailable } = usePrivyWallet();
   const { connect, isConnecting } = useWalletConnection();
   const [isCreating, setIsCreating] = useState(false);
 
@@ -26,11 +26,20 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
   }, [hasWallet, open, onOpenChange]);
 
   const handleCreateWallet = async () => {
+    if (!privyAvailable) {
+      toast.error('Serviço de wallet não está disponível. Tente recarregar a página ou acessar pelo site publicado.');
+      return;
+    }
     try {
       setIsCreating(true);
       await createWallet();
-    } catch (error) {
+      // Privy login modal will open - the wallet creation happens after auth
+    } catch (error: any) {
       console.error('[WalletOnboarding] Error creating wallet:', error);
+      // Don't show error if user just closed the Privy modal
+      if (error?.message?.includes('user closed') || error?.message?.includes('cancelled')) {
+        return;
+      }
       toast.error('Erro ao criar wallet. Verifique sua conexão e tente novamente.');
     } finally {
       setIsCreating(false);
@@ -38,12 +47,25 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
   };
 
   const handleConnectWallet = async () => {
+    const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
+    
+    if (!hasEthereum) {
+      toast.error('MetaMask não encontrado. Instale a extensão MetaMask no seu navegador e tente novamente.', {
+        duration: 5000,
+        action: {
+          label: 'Instalar',
+          onClick: () => window.open('https://metamask.io/download/', '_blank'),
+        },
+      });
+      return;
+    }
+
     try {
       await connect();
       onOpenChange(false);
     } catch (error) {
       console.error('[WalletOnboarding] Error connecting external wallet:', error);
-      toast.error('Erro ao conectar carteira externa.');
+      toast.error('Erro ao conectar carteira externa. Verifique se o MetaMask está desbloqueado.');
     }
   };
 

@@ -77,7 +77,22 @@ export default function Wallet() {
               <Button onClick={() => setShowOnboarding(true)} size="sm" variant="default">
                 Create Wallet
               </Button>
-              <Button onClick={() => connect()} size="sm" variant="outline" disabled={isConnecting}>
+              <Button onClick={() => {
+                const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
+                if (!hasEthereum) {
+                  import('sonner').then(({ toast }) => {
+                    toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
+                      duration: 5000,
+                      action: {
+                        label: 'Instalar',
+                        onClick: () => window.open('https://metamask.io/download/', '_blank'),
+                      },
+                    });
+                  });
+                  return;
+                }
+                connect();
+              }} size="sm" variant="outline" disabled={isConnecting}>
                 {isConnecting ? 'Conectando...' : 'Connect Wallet'}
               </Button>
             </div>
