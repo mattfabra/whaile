@@ -143,6 +143,8 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     chainId: activeWallet.chainId,
     isLoading,
     switchWalletType,
+    disconnectWallet,
+    lockAllWallets,
     externalAccount,
     externalSigner,
     isExternalConnected,
