@@ -3,8 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ShieldCheck, Mail, Loader2, ExternalLink } from 'lucide-react';
-import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
+import { ShieldCheck, Loader2 } from 'lucide-react';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { toast } from 'sonner';
 
@@ -13,70 +12,10 @@ interface WalletOnboardingProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** Detect if running inside an iframe */
-const isInIframe = (): boolean => {
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
-};
-
 export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpenChange }) => {
-  const { createWallet, hasWallet, privyAvailable } = usePrivyWallet();
   const { connect, isConnecting } = useWalletConnection();
-  const [isCreating, setIsCreating] = useState(false);
-  const inIframe = isInIframe();
-  const needsNewTab = !privyAvailable; // Always use new tab when SDK unavailable
-
-  // Close dialog when wallet is created
-  React.useEffect(() => {
-    if (hasWallet && open) {
-      onOpenChange(false);
-      setIsCreating(false);
-    }
-  }, [hasWallet, open, onOpenChange]);
-
-  const handleOpenInNewTab = () => {
-    // Build clean URL without lovable token
-    const cleanUrl = window.location.origin + window.location.pathname;
-    window.open(cleanUrl, '_blank');
-    toast.info('Abra a nova aba para criar ou conectar sua wallet.');
-  };
-
-  const handleCreateWallet = async () => {
-    if (needsNewTab) {
-      handleOpenInNewTab();
-      return;
-    }
-
-    try {
-      setIsCreating(true);
-      await createWallet();
-      // Privy modal opens → wallet created after auth
-    } catch (error: any) {
-      console.error('[WalletOnboarding] Create wallet error:', error);
-      if (error?.message === 'PRIVY_NOT_AVAILABLE') {
-        handleOpenInNewTab();
-      } else if (!error?.message?.includes('closed') && !error?.message?.includes('cancelled')) {
-        toast.error('Erro ao criar wallet. Tente novamente.');
-      }
-    } finally {
-      setIsCreating(false);
-    }
-  };
 
   const handleConnectWallet = async () => {
-    // Check if in iframe — MetaMask won't inject into iframes
-    if (inIframe) {
-      const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
-      if (!hasEthereum) {
-        toast.info('MetaMask não funciona dentro do iframe do editor. Abrindo em nova aba...', { duration: 4000 });
-        setTimeout(() => handleOpenInNewTab(), 1500);
-        return;
-      }
-    }
-
     const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
     if (!hasEthereum) {
       toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
@@ -105,7 +44,7 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-2xl">Começar com WhAiLe</DialogTitle>
+          <DialogTitle className="text-2xl">Conectar Carteira</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-5">
@@ -113,60 +52,24 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
             <div className="flex items-start gap-3">
               <ShieldCheck className="h-5 w-5 text-primary mt-0.5" />
               <div className="space-y-1">
-                <h3 className="font-semibold">Segura & Não-Custodial</h3>
+                <h3 className="font-semibold">Segura & Non-Custodial</h3>
                 <p className="text-sm text-muted-foreground">
-                  Controle total dos seus ativos. Chaves protegidas por criptografia MPC.
+                  Conecte sua carteira MetaMask para controle total dos seus ativos.
                 </p>
               </div>
             </div>
           </Card>
 
-          {/* SDK not available warning */}
-          {needsNewTab && (
-            <Alert className="border-amber-500/50 bg-amber-500/5">
-              <ExternalLink className="h-4 w-4" />
-              <AlertDescription className="text-xs">
-                <strong>Ambiente de preview detectado.</strong> Para criar wallet ou conectar MetaMask, 
-                abra o app em uma nova aba clicando no botão abaixo.
-              </AlertDescription>
-            </Alert>
-          )}
-
           <div className="grid grid-cols-1 gap-3">
-            {/* Open in new tab button — shown when SDK unavailable */}
-            {needsNewTab ? (
-              <Button
-                className="w-full"
-                size="lg"
-                onClick={handleOpenInNewTab}
-              >
-                <ExternalLink className="h-4 w-4 mr-2" />
-                Abrir em nova aba
-              </Button>
-            ) : (
-              <>
-                <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={handleCreateWallet}
-                  disabled={isCreating || isConnecting}
-                >
-                  {isCreating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Mail className="h-4 w-4 mr-2" />}
-                  {isCreating ? 'Iniciando...' : '🐳 Criar WhAiLe Wallet'}
-                </Button>
-
-                <Button
-                  className="w-full"
-                  size="lg"
-                  variant="outline"
-                  onClick={handleConnectWallet}
-                  disabled={isCreating || isConnecting}
-                >
-                  {isConnecting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <span className="mr-2">🦊</span>}
-                  {isConnecting ? 'Conectando...' : 'Conectar MetaMask'}
-                </Button>
-              </>
-            )}
+            <Button
+              className="w-full"
+              size="lg"
+              onClick={handleConnectWallet}
+              disabled={isConnecting}
+            >
+              {isConnecting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <span className="mr-2">🦊</span>}
+              {isConnecting ? 'Conectando...' : 'Conectar MetaMask'}
+            </Button>
           </div>
 
           <p className="text-xs text-center text-muted-foreground">

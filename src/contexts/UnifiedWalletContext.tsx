@@ -1,15 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { ethers } from 'ethers';
-import { usePrivyWallet } from './PrivyWalletContext';
 import { useNetwork } from './NetworkContext';
 import { walletTypeStorage } from '@/utils/walletTypeStorage';
 
-type WalletType = 'whaile' | 'external' | null;
+type WalletType = 'external' | null;
 
 interface UnifiedWalletContextType {
   walletType: WalletType;
   address: string | null;
-  signer: ethers.Wallet | ethers.JsonRpcSigner | null;
+  signer: ethers.JsonRpcSigner | null;
   isConnected: boolean;
   isLoading: boolean;
   chainId: number | null;
@@ -36,57 +35,30 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   isExternalConnected = false,
   externalChainId = null
 }) => {
-  const privyWallet = usePrivyWallet();
-  const { chainId: whAiLeChainId } = useNetwork();
-  const [walletType, setWalletType] = useState<WalletType>(() => walletTypeStorage.getWalletType());
+  const { chainId: networkChainId } = useNetwork();
+  const [walletType, setWalletType] = useState<WalletType>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // ============================================================
-  // REGRA FUNDAMENTAL: Wallet externa SEMPRE tem prioridade
-  // quando conectada. My Wallet reflete a wallet ativa.
-  // ============================================================
   useEffect(() => {
     if (isExternalConnected && externalAccount) {
-      console.log('🔗 [UNIFIED] External wallet connected, switching to EXTERNAL mode');
+      console.log('🔗 [UNIFIED] External wallet connected');
       setWalletType('external');
       walletTypeStorage.setWalletType('external');
-      return;
+    } else {
+      console.log('❌ [UNIFIED] No wallet available');
+      setWalletType(null);
     }
-    
-    if (!isExternalConnected) {
-      if (privyWallet.hasWallet && !privyWallet.isLocked) {
-        console.log('🐳 [UNIFIED] Using Privy embedded WhAiLe wallet');
-        setWalletType('whaile');
-        walletTypeStorage.setWalletType('whaile');
-      } else {
-        console.log('❌ [UNIFIED] No wallet available');
-        setWalletType(null);
-      }
-    }
-  }, [isExternalConnected, externalAccount, privyWallet.hasWallet, privyWallet.isLocked]);
+  }, [isExternalConnected, externalAccount]);
 
   const switchWalletType = async (type: WalletType) => {
     setIsLoading(true);
     try {
-      if (type === 'whaile') {
-        if (!privyWallet.hasWallet) throw new Error('WhAiLe wallet not created');
-        if (privyWallet.isLocked) throw new Error('WhAiLe wallet is locked');
-      } else if (type === 'external') {
+      if (type === 'external') {
         if (!isExternalConnected) throw new Error('External wallet not connected');
       }
-
-      const previousType = walletType;
       setWalletType(type);
       walletTypeStorage.setWalletType(type);
-      
-      console.log(`🔄 [UNIFIED] Wallet type changed: ${previousType} → ${type}`);
-      window.dispatchEvent(new CustomEvent('wallet-type-changed', {
-        detail: { 
-          newType: type, 
-          previousType,
-          newAddress: type === 'external' ? externalAccount : privyWallet.address
-        }
-      }));
+      console.log(`🔄 [UNIFIED] Wallet type changed to: ${type}`);
     } catch (error) {
       console.error('Error switching wallet type:', error);
       throw error;
@@ -102,15 +74,6 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
         signer: externalSigner,
         isConnected: true,
         chainId: externalChainId
-      };
-    } 
-    
-    if (walletType === 'whaile' && !privyWallet.isLocked && privyWallet.address) {
-      return {
-        address: privyWallet.address,
-        signer: privyWallet.signer,
-        isConnected: true,
-        chainId: whAiLeChainId
       };
     }
 
@@ -130,7 +93,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     signer: activeWallet.signer,
     isConnected: activeWallet.isConnected,
     chainId: activeWallet.chainId,
-    isLoading: isLoading || privyWallet.isLoading,
+    isLoading,
     switchWalletType,
     externalAccount,
     externalSigner,
