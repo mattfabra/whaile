@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { ShieldCheck, Loader2 } from 'lucide-react';
+import { ShieldCheck, Loader2, Plus, Wallet } from 'lucide-react';
 import { useWalletConnection } from '@/contexts/WalletConnectionContext';
+import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
 import { toast } from 'sonner';
 
 interface WalletOnboardingProps {
@@ -14,8 +14,14 @@ interface WalletOnboardingProps {
 
 export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpenChange }) => {
   const { connect, isConnecting } = useWalletConnection();
+  const { login: privyLogin } = usePrivyWallet();
 
-  const handleConnectWallet = async () => {
+  const handleCreateWallet = () => {
+    privyLogin();
+    onOpenChange(false);
+  };
+
+  const handleConnectMetaMask = async () => {
     const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
     if (!hasEthereum) {
       toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
@@ -54,7 +60,7 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
               <div className="space-y-1">
                 <h3 className="font-semibold">Segura & Non-Custodial</h3>
                 <p className="text-sm text-muted-foreground">
-                  Conecte sua carteira MetaMask para controle total dos seus ativos.
+                  Crie uma Wallet WhAiLe ou conecte sua carteira externa para controle total dos seus ativos.
                 </p>
               </div>
             </div>
@@ -62,13 +68,33 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
 
           <div className="grid grid-cols-1 gap-3">
             <Button
-              className="w-full"
+              className="w-full h-14 justify-start gap-3"
               size="lg"
-              onClick={handleConnectWallet}
+              onClick={handleCreateWallet}
+            >
+              <span className="text-xl">🐳</span>
+              <div className="flex flex-col items-start">
+                <span className="font-medium">Criar WhAiLe Wallet</span>
+                <span className="text-xs opacity-75">Email ou Google — rápido e fácil</span>
+              </div>
+            </Button>
+
+            <Button
+              variant="outline"
+              className="w-full h-14 justify-start gap-3"
+              size="lg"
+              onClick={handleConnectMetaMask}
               disabled={isConnecting}
             >
-              {isConnecting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <span className="mr-2">🦊</span>}
-              {isConnecting ? 'Conectando...' : 'Conectar MetaMask'}
+              {isConnecting ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <span className="text-xl">🦊</span>
+              )}
+              <div className="flex flex-col items-start">
+                <span className="font-medium">{isConnecting ? 'Conectando...' : 'Conectar MetaMask'}</span>
+                <span className="text-xs text-muted-foreground">Extensão do navegador</span>
+              </div>
             </Button>
           </div>
 

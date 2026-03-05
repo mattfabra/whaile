@@ -1,20 +1,46 @@
 import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, LogIn, LogOut, Book, Download } from "lucide-react";
+import { GraduationCap, Users, Wallet, LogIn, LogOut, Book, Download, Plus } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
-import { WalletButton } from "@/components/wallet/WalletButton";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
+import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { toast } from "sonner";
 
 export const Header = () => {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { walletType } = useUnifiedWallet();
+  const { isConnected, address, walletType } = useUnifiedWallet();
+  const { login: privyLogin } = usePrivyWallet();
+  const { connect: connectMetaMask, isConnecting } = useWalletConnection();
+  const location = useLocation();
+
+  const truncateAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+
+  const handleCreateWallet = () => {
+    privyLogin();
+  };
+
+  const handleConnectWallet = () => {
+    const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
+    if (!hasEthereum) {
+      toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
+        duration: 5000,
+        action: {
+          label: 'Instalar',
+          onClick: () => window.open('https://metamask.io/download/', '_blank'),
+        },
+      });
+      return;
+    }
+    connectMetaMask();
+  };
 
   const handleAuthAction = () => {
     if (user) {
@@ -23,7 +49,6 @@ export const Header = () => {
       navigate('/auth');
     }
   };
-  const location = useLocation();
 
   // Ensure theme is applied whenever Header is rendered or route changes
   useEffect(() => {
@@ -31,21 +56,18 @@ export const Header = () => {
       const savedData = localStorage.getItem('whAileUserData');
       if (savedData) {
         const userData = JSON.parse(savedData);
-
         if (userData.theme === "custom" && userData.customThemeColor) {
-          // Convert hex to HSL for CSS variables
           const hslColor = hexToHslConverter(userData.customThemeColor);
           document.documentElement.style.setProperty('--primary', hslColor);
           document.documentElement.style.setProperty('--accent', hslColor);
           document.documentElement.style.setProperty('--ring', hslColor);
           document.documentElement.setAttribute('data-theme', 'custom');
-          console.log(`Custom theme reapplied in Header for route ${location.pathname}:`, hslColor);
         }
       }
     } catch (error) {
       console.error("Error reapplying theme in Header:", error);
     }
-  }, [location.pathname]); // Re-apply when route changes
+  }, [location.pathname]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -58,41 +80,57 @@ export const Header = () => {
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto DEX.</p>
             </div>
             <div className="flex items-center gap-2">
-              {user ? (
+              {isConnected && address ? (
                 <>
                   <NetworkSwitcher />
-                  <WalletButton variant="outline" size="sm" />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate('/wallet')}
+                    className="gap-1"
+                  >
+                    <Wallet className="h-3 w-3" />
+                    <span className="text-xs">{truncateAddress(address)}</span>
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => navigate('/wallet')}
                     className="gap-1"
                   >
-                    <Wallet className="h-3 w-3" />
                     <span className="text-xs hidden sm:inline">My Wallet</span>
                   </Button>
                   <SecurityAlerts />
                   <NotificationCenter />
-                  <UserProfile />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleAuthAction}
-                    className="gap-1"
-                  >
-                    <LogOut className="h-3 w-3" />
-                  </Button>
+                  {user && <UserProfile />}
+                  {user && (
+                    <Button variant="ghost" size="sm" onClick={handleAuthAction} className="gap-1">
+                      <LogOut className="h-3 w-3" />
+                    </Button>
+                  )}
                 </>
               ) : (
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={handleAuthAction}
-                  className="gap-1"
-                >
-                  <LogIn className="h-3 w-3" />
-                  <span className="text-xs">Entrar</span>
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={handleCreateWallet}
+                    className="gap-1"
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span className="text-xs">Create Wallet</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleConnectWallet}
+                    disabled={isConnecting}
+                    className="gap-1"
+                  >
+                    <Wallet className="h-3 w-3" />
+                    <span className="text-xs">{isConnecting ? 'Connecting...' : 'Connect Wallet'}</span>
+                  </Button>
+                </div>
               )}
             </div>
           </div>
@@ -134,10 +172,8 @@ export const Header = () => {
             <Book className="h-4 w-4" />
             <span className="text-xs">Docs</span>
           </Button>
-          {/* Deposit button hidden */}
         </div>
       </div>
     </header>
   );
 };
-

@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet } from "lucide-react";
+import { Wallet, Plus } from "lucide-react";
 import { WalletOnboarding } from "@/components/wallet/WalletOnboarding";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { toast } from "sonner";
 
 export const WalletGate = () => {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const { connect, isConnecting } = useWalletConnection();
+  const { login: privyLogin } = usePrivyWallet();
 
   const handleConnect = () => {
     const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
@@ -25,6 +27,10 @@ export const WalletGate = () => {
     connect();
   };
 
+  const handleCreateWallet = () => {
+    privyLogin();
+  };
+
   return (
     <>
       <Card className="p-8 text-center">
@@ -34,6 +40,10 @@ export const WalletGate = () => {
           Você precisa conectar uma carteira para usar as funcionalidades de Earn.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Button onClick={handleCreateWallet}>
+            <Plus className="h-4 w-4 mr-1" />
+            🐳 Create WhAiLe Wallet
+          </Button>
           <Button variant="outline" onClick={handleConnect} disabled={isConnecting}>
             {isConnecting ? 'Conectando...' : '🦊 Connect MetaMask'}
           </Button>
