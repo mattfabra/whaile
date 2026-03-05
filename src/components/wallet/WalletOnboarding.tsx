@@ -57,11 +57,7 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     } catch (error: any) {
       console.error('[WalletOnboarding] Create wallet error:', error);
       if (error?.message === 'PRIVY_NOT_AVAILABLE') {
-        if (inIframe) {
-          handleOpenInNewTab();
-        } else {
-          toast.error('Privy não disponível. Recarregue a página.');
-        }
+        handleOpenInNewTab();
       } else if (!error?.message?.includes('closed') && !error?.message?.includes('cancelled')) {
         toast.error('Erro ao criar wallet. Tente novamente.');
       }
