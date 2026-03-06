@@ -24,11 +24,6 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
             createOnLogin: 'users-without-wallets',
           },
         },
-        externalWallets: {
-          coinbaseWallet: {
-            connectionOptions: 'smartWalletOnly',
-          },
-        },
       }}
     >
       {children}
