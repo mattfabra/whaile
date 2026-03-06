@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile } = useAuth();
   const { isConnected, address, walletType, isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet } = useUnifiedWallet();
+  const { disconnectExternalWallet } = usePrivyWallet();
 
   // Account
   const [displayName, setDisplayName] = useState("");
@@ -412,6 +414,7 @@ const Settings: React.FC = () => {
                   size="sm"
                   className="text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={() => {
+                    disconnectExternalWallet();
                     disconnectWallet();
                     toast.success("Carteira desconectada");
                   }}
