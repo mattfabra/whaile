@@ -11,6 +11,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { toast } from "sonner";
 
 export const Header = () => {
