@@ -30,6 +30,7 @@ const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile } = useAuth();
   const { isConnected, address, walletType, isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet } = useUnifiedWallet();
+  const { disconnectExternalWallet } = usePrivyWallet();
 
   // Account
   const [displayName, setDisplayName] = useState("");
