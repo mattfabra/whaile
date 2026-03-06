@@ -40,6 +40,7 @@ export const AppRoutes = () => {
       
       {/* Earn - Unified hub */}
       <Route path="/earn" element={<Earn />} />
+      <Route path="/settings" element={<SettingsPage />} />
       
       {/* Redirects - consolidate fragmented routes */}
       <Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />
