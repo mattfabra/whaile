@@ -11,6 +11,7 @@ import { StakingProvider } from '@/contexts/StakingContext';
 import { InsuranceProvider } from '@/contexts/insurance/InsuranceProvider';
 import { MobileProvider } from '@/contexts/MobileContext';
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
+import { WalletConnectionProvider } from '@/contexts/WalletConnectionContext';
 
 interface AppProvidersProps {
   children: React.ReactNode;
