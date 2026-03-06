@@ -22,6 +22,7 @@ import AIAnalytics from "../../pages/AIAnalytics";
 import Auth from "../../pages/Auth";
 import CryptoDetails from "../../pages/CryptoDetails";
 import Governance from "../../pages/Governance";
+import SettingsPage from "../../pages/Settings";
 import { ProtectedRoute } from "../auth/ProtectedRoute";
 
 export const AppRoutes = () => {
