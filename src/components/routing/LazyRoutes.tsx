@@ -36,6 +36,7 @@ const PoolDetailsPage = lazy(() => import('../../pages/PoolDetailsPage'));
 const Documentation = lazy(() => import('../../pages/Documentation'));
 const InstallPWA = lazy(() => import('../../pages/InstallPWA'));
 const NotificationSettings = lazy(() => import('../../pages/NotificationSettings'));
+const SettingsPage = lazy(() => import('../../pages/Settings'));
 
 // Lazy load - Legal pages
 const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
