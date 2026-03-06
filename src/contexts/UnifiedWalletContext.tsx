@@ -53,6 +53,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   const { chainId: networkChainId } = useNetwork();
   const [walletType, setWalletType] = useState<WalletType>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isManuallyLocked, setIsManuallyLocked] = useState(false);
 
   // Auto-detect wallet type based on connections
   useEffect(() => {
