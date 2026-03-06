@@ -414,6 +414,7 @@ const Settings: React.FC = () => {
                   size="sm"
                   className="text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={() => {
+                    disconnectExternalWallet();
                     disconnectWallet();
                     toast.success("Carteira desconectada");
                   }}
