@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, LogOut, Book, Download, Lock, Plus } from "lucide-react";
+import { GraduationCap, Users, Wallet, LogOut, Book, Download, Lock, Plus, Settings } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
