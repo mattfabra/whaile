@@ -108,10 +108,26 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
 
   const lockAllWallets = () => {
     console.log('🔒 [UNIFIED] Locking all wallets');
+    setIsManuallyLocked(true);
     setWalletType(null);
     walletTypeStorage.setWalletType(null);
     localStorage.removeItem('walletConnected');
   };
+
+  const unlockWallet = () => {
+    console.log('🔓 [UNIFIED] Unlocking wallet');
+    setIsManuallyLocked(false);
+    // Re-detect active wallet
+    if (isExternalConnected && externalAccount) {
+      setWalletType('external');
+      walletTypeStorage.setWalletType('external');
+    } else if (isPrivyConnected && privyAddress) {
+      setWalletType('whaile');
+      walletTypeStorage.setWalletType('whaile');
+    }
+  };
+
+  const isWalletLocked = isManuallyLocked && (isPrivyConnected || isExternalConnected);
 
   const getActiveWallet = () => {
     if (walletType === 'external' && isExternalConnected && externalAccount) {
