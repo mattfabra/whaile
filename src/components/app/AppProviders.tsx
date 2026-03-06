@@ -40,6 +40,7 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
                   </TransactionProvider>
                 </UnifiedWalletBridge>
               </PrivyWalletProvider>
+              </WalletConnectionProvider>
             </NotificationsProvider>
           </NetworkProvider>
         </MobileProvider>
