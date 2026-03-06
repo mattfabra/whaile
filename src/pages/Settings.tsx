@@ -1,0 +1,436 @@
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft, Save, Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/contexts/AuthContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { supabase } from "@/integrations/supabase/client";
+import { hexToHslConverter } from "@/utils/themeUtils";
+import { toast } from "sonner";
+
+const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
+
+const ACCENT_COLORS = [
+  { name: "Azul Whaile", primary: "#3B82F6", accent: "#3B82F6" },
+  { name: "Verde", primary: "#22c55e", accent: "#22c55e" },
+  { name: "Lavanda", primary: "#9b87f5", accent: "#9b87f5" },
+  { name: "Rosa", primary: "#ec4899", accent: "#ec4899" },
+  { name: "Bronze", primary: "#c4a882", accent: "#d4956a" },
+];
+
+const SLIPPAGE_PRESETS = [0.1, 0.5, 1];
+
+const Settings: React.FC = () => {
+  const navigate = useNavigate();
+  const { user, profile, refreshProfile } = useAuth();
+  const { isConnected, address, walletType, isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet } = useUnifiedWallet();
+
+  // Account
+  const [displayName, setDisplayName] = useState("");
+  const [selectedEmoji, setSelectedEmoji] = useState("🐳");
+  const [nameError, setNameError] = useState("");
+
+  // Appearance
+  const [selectedColor, setSelectedColor] = useState(0);
+
+  // Preferences
+  const [language, setLanguage] = useState<"pt" | "en">("pt");
+  const [slippage, setSlippage] = useState("0.5");
+  const [notifications, setNotifications] = useState(true);
+
+  // Loading
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setDisplayName(profile.display_name || "");
+      setSelectedEmoji(profile.preferences?.emoji || "🐳");
+      setNotifications(profile.preferences?.notifications !== false);
+      setSlippage(String(profile.preferences?.slippage ?? "0.5"));
+      setLanguage(profile.preferences?.language || "pt");
+
+      const currentColor = profile.preferences?.customThemeColor;
+      if (currentColor) {
+        const idx = ACCENT_COLORS.findIndex(c => c.primary === currentColor);
+        if (idx >= 0) setSelectedColor(idx);
+      }
+    }
+  }, [profile]);
+
+  const validateName = (name: string) => {
+    if (name.length < 3) return "Mínimo de 3 caracteres";
+    if (name.length > 20) return "Máximo de 20 caracteres";
+    if (!/^[a-zA-Z0-9_]+$/.test(name)) return "Apenas letras, números e underline";
+    return "";
+  };
+
+  const handleNameChange = (val: string) => {
+    const noSpaces = val.replace(/\s/g, "");
+    setDisplayName(noSpaces);
+    setNameError(noSpaces ? validateName(noSpaces) : "");
+  };
+
+  const handleSaveAccount = async () => {
+    if (!user?.id) return;
+    const error = validateName(displayName);
+    if (error) { setNameError(error); return; }
+
+    setSaving(true);
+    try {
+      const currentPrefs = profile?.preferences || {};
+      const { error: dbError } = await supabase
+        .from("profiles")
+        .update({
+          display_name: displayName,
+          preferences: { ...currentPrefs, emoji: selectedEmoji },
+        })
+        .eq("user_id", user.id);
+
+      if (dbError) throw dbError;
+      await refreshProfile();
+      toast.success("Perfil atualizado!");
+    } catch {
+      toast.error("Erro ao salvar perfil");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleColorSelect = async (index: number) => {
+    setSelectedColor(index);
+    if (!user?.id) return;
+
+    const color = ACCENT_COLORS[index];
+    const hsl = hexToHslConverter(color.primary);
+    const accentHsl = hexToHslConverter(color.accent);
+
+    document.documentElement.style.setProperty("--primary", hsl);
+    document.documentElement.style.setProperty("--accent", accentHsl);
+    document.documentElement.style.setProperty("--ring", hsl);
+
+    try {
+      const currentPrefs = profile?.preferences || {};
+      await supabase
+        .from("profiles")
+        .update({
+          preferences: {
+            ...currentPrefs,
+            customThemeColor: color.primary,
+            accentColor: color.accent,
+            theme: "custom",
+          },
+        })
+        .eq("user_id", user.id);
+      await refreshProfile();
+      toast.success("Cor atualizada!");
+    } catch {
+      toast.error("Erro ao atualizar cor");
+    }
+  };
+
+  const handleSavePreferences = async () => {
+    if (!user?.id) return;
+    setSaving(true);
+    try {
+      const currentPrefs = profile?.preferences || {};
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          preferences: {
+            ...currentPrefs,
+            language,
+            slippage: parseFloat(slippage) || 0.5,
+            notifications,
+          },
+        })
+        .eq("user_id", user.id);
+      if (error) throw error;
+      await refreshProfile();
+      toast.success("Preferências salvas!");
+    } catch {
+      toast.error("Erro ao salvar preferências");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const truncateAddress = (addr: string) =>
+    addr ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : "";
+
+  return (
+    <div className="min-h-screen bg-background pb-20">
+      {/* Top bar */}
+      <div className="sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border px-4 py-3 flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <h1 className="text-lg font-semibold text-foreground">Configurações</h1>
+      </div>
+
+      <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
+        {/* ── MINHA CONTA ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Minha Conta</CardTitle>
+            <CardDescription>Personalize seu perfil na plataforma</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {/* Display name */}
+            <div className="space-y-2">
+              <Label htmlFor="displayName">Nome de exibição</Label>
+              <Input
+                id="displayName"
+                value={displayName}
+                onChange={(e) => handleNameChange(e.target.value)}
+                placeholder="Seu nome"
+                maxLength={20}
+                className={nameError ? "border-destructive" : ""}
+              />
+              {nameError && (
+                <p className="text-xs text-destructive">{nameError}</p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                3-20 caracteres. Letras, números e underline apenas.
+              </p>
+            </div>
+
+            {/* Emoji avatar */}
+            <div className="space-y-2">
+              <Label>Avatar</Label>
+              <div className="flex flex-wrap gap-2">
+                {ANIMAL_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => setSelectedEmoji(emoji)}
+                    className={`text-2xl w-11 h-11 rounded-xl flex items-center justify-center transition-all
+                      ${selectedEmoji === emoji
+                        ? "bg-primary/20 ring-2 ring-primary scale-110"
+                        : "bg-muted hover:bg-muted/80"
+                      }`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Button
+              onClick={handleSaveAccount}
+              disabled={saving || !!nameError}
+              className="w-full gap-2"
+            >
+              <Save className="h-4 w-4" />
+              Salvar alterações
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* ── APARÊNCIA ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Aparência</CardTitle>
+            <CardDescription>Escolha a cor de destaque da plataforma</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-3">
+              {ACCENT_COLORS.map((color, i) => (
+                <button
+                  key={color.name}
+                  onClick={() => handleColorSelect(i)}
+                  className="flex flex-col items-center gap-1.5 group"
+                  title={color.name}
+                >
+                  <div className="relative">
+                    {/* For Bronze, show dual-tone */}
+                    {color.name === "Bronze" ? (
+                      <div
+                        className={`w-10 h-10 rounded-full overflow-hidden transition-all
+                          ${selectedColor === i
+                            ? "ring-2 ring-offset-2 ring-offset-background ring-primary scale-110"
+                            : "ring-1 ring-border group-hover:scale-105"
+                          }`}
+                        style={{
+                          background: `linear-gradient(135deg, ${color.primary} 50%, ${color.accent} 50%)`,
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className={`w-10 h-10 rounded-full transition-all
+                          ${selectedColor === i
+                            ? "ring-2 ring-offset-2 ring-offset-background ring-primary scale-110"
+                            : "ring-1 ring-border group-hover:scale-105"
+                          }`}
+                        style={{ backgroundColor: color.primary }}
+                      />
+                    )}
+                    {selectedColor === i && (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Check className="h-4 w-4 text-white drop-shadow" />
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">{color.name}</span>
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* ── PREFERÊNCIAS ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Preferências</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {/* Language */}
+            <div className="space-y-2">
+              <Label>Idioma</Label>
+              <div className="flex gap-2">
+                {(["pt", "en"] as const).map((lang) => (
+                  <Button
+                    key={lang}
+                    variant={language === lang ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setLanguage(lang)}
+                  >
+                    {lang === "pt" ? "Português" : "English"}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Slippage */}
+            <div className="space-y-2">
+              <Label>Margem de variação do preço</Label>
+              <p className="text-xs text-muted-foreground">
+                Ao trocar moedas, o preço pode mudar entre o momento que você clica e a
+                confirmação. Essa margem define o quanto de diferença você aceita. Se o
+                preço variar além desse limite, a troca é cancelada automaticamente para
+                proteger você.
+              </p>
+              <div className="flex gap-2 items-center">
+                {SLIPPAGE_PRESETS.map((val) => (
+                  <Button
+                    key={val}
+                    variant={parseFloat(slippage) === val ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setSlippage(String(val))}
+                  >
+                    {val}%
+                  </Button>
+                ))}
+                <div className="relative flex-1 max-w-[100px]">
+                  <Input
+                    type="number"
+                    min="0.01"
+                    max="50"
+                    step="0.1"
+                    value={slippage}
+                    onChange={(e) => setSlippage(e.target.value)}
+                    className="pr-6 text-sm"
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                    %
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Notifications */}
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label>Notificações</Label>
+                <p className="text-xs text-muted-foreground">
+                  Receba alertas sobre transações e atualizações
+                </p>
+              </div>
+              <Switch
+                checked={notifications}
+                onCheckedChange={setNotifications}
+              />
+            </div>
+
+            <Button
+              onClick={handleSavePreferences}
+              disabled={saving}
+              className="w-full gap-2"
+            >
+              <Save className="h-4 w-4" />
+              Salvar preferências
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* ── MINHAS CARTEIRAS ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Minhas Carteiras</CardTitle>
+            <CardDescription>Gerencie suas carteiras conectadas</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {/* WhAiLe Wallet — always shown */}
+            <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
+              <div className="flex items-center gap-3">
+                <span className="text-xl">🐳</span>
+                <div>
+                  <p className="text-sm font-medium text-foreground">Wallet Whaile</p>
+                  <p className="text-xs text-muted-foreground">
+                    {isPrivyConnected && privyAddress
+                      ? truncateAddress(privyAddress)
+                      : "Carteira principal"}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs text-primary font-medium px-2 py-1 rounded-full bg-primary/10">
+                Principal
+              </span>
+            </div>
+
+            {/* External wallets */}
+            {isExternalConnected && externalAccount && (
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
+                <div className="flex items-center gap-3">
+                  <span className="text-xl">🦊</span>
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Carteira externa</p>
+                    <p className="text-xs text-muted-foreground">
+                      {truncateAddress(externalAccount)}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive border-destructive/30 hover:bg-destructive/10"
+                  onClick={() => {
+                    disconnectWallet();
+                    toast.success("Carteira desconectada");
+                  }}
+                >
+                  Desconectar
+                </Button>
+              </div>
+            )}
+
+            {!isExternalConnected && (
+              <p className="text-xs text-muted-foreground text-center py-2">
+                Nenhuma carteira externa conectada
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+export default Settings;

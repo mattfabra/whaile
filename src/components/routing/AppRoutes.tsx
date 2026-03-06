@@ -22,6 +22,7 @@ import AIAnalytics from "../../pages/AIAnalytics";
 import Auth from "../../pages/Auth";
 import CryptoDetails from "../../pages/CryptoDetails";
 import Governance from "../../pages/Governance";
+import SettingsPage from "../../pages/Settings";
 import { ProtectedRoute } from "../auth/ProtectedRoute";
 
 export const AppRoutes = () => {
@@ -39,6 +40,7 @@ export const AppRoutes = () => {
       
       {/* Earn - Unified hub */}
       <Route path="/earn" element={<Earn />} />
+      <Route path="/settings" element={<SettingsPage />} />
       
       {/* Redirects - consolidate fragmented routes */}
       <Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />
