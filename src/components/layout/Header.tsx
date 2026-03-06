@@ -17,10 +17,11 @@ import { toast } from "sonner";
 export const Header = () => {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { isConnected, address, walletType, lockAllWallets, disconnectWallet } = useUnifiedWallet();
+  const { isConnected, address, walletType, lockAllWallets, unlockWallet, isWalletLocked, disconnectWallet } = useUnifiedWallet();
   const { login: privyLogin, isAuthenticated: isPrivyAuth } = usePrivyWallet();
   const { connect: connectMetaMask, disconnect: disconnectExternal, isConnecting } = useWalletConnection();
   const location = useLocation();
+  const [showUnlockModal, setShowUnlockModal] = React.useState(false);
 
   const truncateAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
