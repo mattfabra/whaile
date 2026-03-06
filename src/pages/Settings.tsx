@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { toast } from "sonner";
