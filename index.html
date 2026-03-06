@@ -50,19 +50,36 @@
   <body>
     <div id="root"></div>
     <script>
-      // Force clear old service workers and caches to ensure latest version
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then(function(registrations) {
-          registrations.forEach(function(registration) {
-            registration.unregister();
+      // Aggressively clear ALL service workers and caches on every page load
+      // This ensures the Lovable preview always shows the latest version
+      (function() {
+        if ('serviceWorker' in navigator) {
+          // Unregister ALL service workers
+          navigator.serviceWorker.getRegistrations().then(function(registrations) {
+            for (var i = 0; i < registrations.length; i++) {
+              registrations[i].unregister().then(function(success) {
+                if (success) console.log('[Cache Bust] Service worker unregistered');
+              });
+            }
           });
+          // Delete ALL caches
+          if ('caches' in window) {
+            caches.keys().then(function(names) {
+              for (var i = 0; i < names.length; i++) {
+                caches.delete(names[i]);
+              }
+              if (names.length > 0) console.log('[Cache Bust] Cleared ' + names.length + ' cache(s)');
+            });
+          }
+        }
+        // Prevent bfcache (back-forward cache) from serving stale pages
+        window.addEventListener('pageshow', function(event) {
+          if (event.persisted) {
+            console.log('[Cache Bust] Page restored from bfcache, reloading...');
+            window.location.reload();
+          }
         });
-        caches.keys().then(function(names) {
-          names.forEach(function(name) {
-            caches.delete(name);
-          });
-        });
-      }
+      })();
     </script>
     <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
     <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>
