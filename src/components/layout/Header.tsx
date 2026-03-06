@@ -226,6 +226,15 @@ export const Header = () => {
             <Book className="h-4 w-4" />
             <span className="text-xs">Docs</span>
           </Button>
+          <Button
+            onClick={() => navigate('/settings')}
+            variant="outline"
+            className={`gap-1 px-3 py-1 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
+            size="sm"
+          >
+            <Settings className="h-4 w-4" />
+            <span className="text-xs">Settings</span>
+          </Button>
         </div>
       </div>
       <WalletUnlock

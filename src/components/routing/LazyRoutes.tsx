@@ -99,6 +99,7 @@ export const LazyRoutes = () => {
         
         {/* Notifications */}
         <Route path="/notifications/settings" element={<NotificationSettings />} />
+        <Route path="/settings" element={<SettingsPage />} />
         
         {/* Legal pages */}
         <Route path="/terms" element={<TermsOfService />} />
