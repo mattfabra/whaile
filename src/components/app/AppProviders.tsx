@@ -24,12 +24,13 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
         <MobileProvider>
           <NetworkProvider>
             <NotificationsProvider>
-              <PrivyWalletProvider>
-                <UnifiedWalletBridge>
-                  <TransactionProvider>
-                    <AuthProvider>
-                      <WalletProvider>
-                        <StakingProvider>
+              <WalletConnectionProvider>
+                <PrivyWalletProvider>
+                  <UnifiedWalletBridge>
+                    <TransactionProvider>
+                      <AuthProvider>
+                        <WalletProvider>
+                          <StakingProvider>
                           <InsuranceProvider>
                             {children}
                           </InsuranceProvider>
