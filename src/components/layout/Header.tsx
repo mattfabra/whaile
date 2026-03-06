@@ -11,15 +11,17 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { toast } from "sonner";
 
 export const Header = () => {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { isConnected, address, walletType, lockAllWallets, disconnectWallet } = useUnifiedWallet();
+  const { isConnected, address, walletType, lockAllWallets, unlockWallet, isWalletLocked, disconnectWallet } = useUnifiedWallet();
   const { login: privyLogin, isAuthenticated: isPrivyAuth } = usePrivyWallet();
   const { connect: connectMetaMask, disconnect: disconnectExternal, isConnecting } = useWalletConnection();
   const location = useLocation();
+  const [showUnlockModal, setShowUnlockModal] = React.useState(false);
 
   const truncateAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
@@ -47,11 +49,22 @@ export const Header = () => {
   };
 
   const handleReconnectWhaile = () => {
+    // If wallet is locked, show unlock modal instead
+    if (isWalletLocked) {
+      setShowUnlockModal(true);
+      return;
+    }
     // If external wallet is active, disconnect it first
     if (walletType === 'external') {
       disconnectExternal();
     }
     privyLogin();
+  };
+
+  const handleUnlockConfirm = () => {
+    unlockWallet();
+    setShowUnlockModal(false);
+    toast.success('Wallet desbloqueada com sucesso!');
   };
 
   const handleLockWallet = () => {
@@ -229,6 +242,11 @@ export const Header = () => {
           </Button>
         </div>
       </div>
+      <WalletUnlock
+        open={showUnlockModal}
+        onOpenChange={setShowUnlockModal}
+        onConfirm={handleUnlockConfirm}
+      />
     </header>
   );
 };
