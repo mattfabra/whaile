@@ -1,28 +1,22 @@
 import React from 'react';
 import { UnifiedWalletProvider } from '@/contexts/UnifiedWalletContext';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
-import { ethers } from 'ethers';
 
-interface UnifiedWalletBridgeProps {
-  children: React.ReactNode;
-  externalAccount: string | null;
-  externalSigner: ethers.JsonRpcSigner | null;
-  isExternalConnected: boolean;
-  externalChainId: number | null;
-}
-
-export const UnifiedWalletBridge: React.FC<UnifiedWalletBridgeProps> = ({
-  children,
-  externalAccount,
-  externalSigner,
-  isExternalConnected,
-  externalChainId,
-}) => {
-  const { address: privyAddress, signer: privySigner, isAuthenticated, chainId: privyChainId } = usePrivyWallet();
+export const UnifiedWalletBridge: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const {
+    address: privyAddress,
+    signer: privySigner,
+    isAuthenticated,
+    chainId: privyChainId,
+    externalAddress,
+    externalSigner,
+    isExternalConnected,
+    externalChainId,
+  } = usePrivyWallet();
 
   return (
     <UnifiedWalletProvider
-      externalAccount={externalAccount}
+      externalAccount={externalAddress}
       externalSigner={externalSigner}
       isExternalConnected={isExternalConnected}
       externalChainId={externalChainId}

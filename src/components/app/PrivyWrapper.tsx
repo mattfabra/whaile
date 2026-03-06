@@ -12,11 +12,12 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
     <PrivyProvider
       appId={PRIVY_APP_ID}
       config={{
-        loginMethods: ['email', 'google'],
+        loginMethods: ['email', 'google', 'wallet'],
         appearance: {
           theme: 'dark',
           accentColor: '#3b82f6',
           logo: undefined,
+          walletList: ['metamask', 'phantom', 'rainbow', 'coinbase_wallet', 'detected_wallets'],
         },
         embeddedWallets: {
           ethereum: {
