@@ -49,11 +49,22 @@ export const Header = () => {
   };
 
   const handleReconnectWhaile = () => {
+    // If wallet is locked, show unlock modal instead
+    if (isWalletLocked) {
+      setShowUnlockModal(true);
+      return;
+    }
     // If external wallet is active, disconnect it first
     if (walletType === 'external') {
       disconnectExternal();
     }
     privyLogin();
+  };
+
+  const handleUnlockConfirm = () => {
+    unlockWallet();
+    setShowUnlockModal(false);
+    toast.success('Wallet desbloqueada com sucesso!');
   };
 
   const handleLockWallet = () => {
