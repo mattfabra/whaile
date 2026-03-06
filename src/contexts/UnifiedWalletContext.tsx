@@ -168,6 +168,8 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     switchWalletType,
     disconnectWallet,
     lockAllWallets,
+    unlockWallet,
+    isWalletLocked,
     externalAccount,
     externalSigner,
     isExternalConnected,

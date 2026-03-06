@@ -242,6 +242,11 @@ export const Header = () => {
           </Button>
         </div>
       </div>
+      <WalletUnlock
+        open={showUnlockModal}
+        onOpenChange={setShowUnlockModal}
+        onConfirm={handleUnlockConfirm}
+      />
     </header>
   );
 };
