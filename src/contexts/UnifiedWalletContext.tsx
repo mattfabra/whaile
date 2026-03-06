@@ -15,6 +15,8 @@ interface UnifiedWalletContextType {
   switchWalletType: (type: WalletType) => Promise<void>;
   disconnectWallet: () => void;
   lockAllWallets: () => void;
+  unlockWallet: () => void;
+  isWalletLocked: boolean;
   externalAccount: string | null;
   externalSigner: ethers.JsonRpcSigner | null;
   isExternalConnected: boolean;
