@@ -10,7 +10,6 @@ import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { toast } from "sonner";
 
@@ -18,8 +17,7 @@ export const Header = () => {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { isConnected, address, walletType, lockAllWallets, unlockWallet, isWalletLocked, disconnectWallet } = useUnifiedWallet();
-  const { login: privyLogin, isAuthenticated: isPrivyAuth } = usePrivyWallet();
-  const { connect: connectMetaMask, disconnect: disconnectExternal, isConnecting } = useWalletConnection();
+  const { login: privyLogin, isAuthenticated: isPrivyAuth, connectWallet, disconnectExternalWallet } = usePrivyWallet();
   const location = useLocation();
   const [showUnlockModal, setShowUnlockModal] = React.useState(false);
 
@@ -34,18 +32,8 @@ export const Header = () => {
     if (walletType === 'whaile') {
       disconnectWallet();
     }
-    const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
-    if (!hasEthereum) {
-      toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
-        duration: 5000,
-        action: {
-          label: 'Instalar',
-          onClick: () => window.open('https://metamask.io/download/', '_blank'),
-        },
-      });
-      return;
-    }
-    connectMetaMask();
+    // Use Privy's native connectWallet modal
+    connectWallet();
   };
 
   const handleReconnectWhaile = () => {
@@ -56,7 +44,7 @@ export const Header = () => {
     }
     // If external wallet is active, disconnect it first
     if (walletType === 'external') {
-      disconnectExternal();
+      disconnectExternalWallet();
     }
     privyLogin();
   };
@@ -69,7 +57,7 @@ export const Header = () => {
 
   const handleLockWallet = () => {
     if (walletType === 'external') {
-      disconnectExternal();
+      disconnectExternalWallet();
     }
     lockAllWallets();
     toast.info('Wallet bloqueada com sucesso.');
@@ -168,11 +156,10 @@ export const Header = () => {
                         variant="outline"
                         size="sm"
                         onClick={handleConnectWallet}
-                        disabled={isConnecting}
                         className="gap-1"
                       >
                         <Wallet className="h-3 w-3" />
-                        <span className="text-xs">{isConnecting ? 'Connecting...' : 'Connect Wallet'}</span>
+                        <span className="text-xs">Connect Wallet</span>
                       </Button>
                     </>
                   ) : (
@@ -190,11 +177,10 @@ export const Header = () => {
                         variant="outline"
                         size="sm"
                         onClick={handleConnectWallet}
-                        disabled={isConnecting}
                         className="gap-1"
                       >
                         <Wallet className="h-3 w-3" />
-                        <span className="text-xs">{isConnecting ? 'Connecting...' : 'Connect Wallet'}</span>
+                        <span className="text-xs">Connect Wallet</span>
                       </Button>
                     </>
                   )}
