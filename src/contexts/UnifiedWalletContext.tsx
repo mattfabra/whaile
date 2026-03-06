@@ -55,8 +55,12 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isManuallyLocked, setIsManuallyLocked] = useState(false);
 
-  // Auto-detect wallet type based on connections
+  // Auto-detect wallet type based on connections (skip if manually locked)
   useEffect(() => {
+    if (isManuallyLocked) {
+      console.log('🔒 [UNIFIED] Wallet is manually locked, skipping auto-detect');
+      return;
+    }
     if (isExternalConnected && externalAccount) {
       console.log('🔗 [UNIFIED] External wallet connected');
       setWalletType('external');
@@ -69,7 +73,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
       console.log('❌ [UNIFIED] No wallet available');
       setWalletType(null);
     }
-  }, [isExternalConnected, externalAccount, isPrivyConnected, privyAddress]);
+  }, [isExternalConnected, externalAccount, isPrivyConnected, privyAddress, isManuallyLocked]);
 
   // Dispatch wallet-type-changed event on transitions
   useEffect(() => {
