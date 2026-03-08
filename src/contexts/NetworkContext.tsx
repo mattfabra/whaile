@@ -1,11 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { getNetworkService, NetworkConfig, SUPPORTED_NETWORKS } from '@/services/wallet/networkService';
-import { ethers } from 'ethers';
 
 interface NetworkContextType {
   currentNetwork: NetworkConfig;
   currentNetworkKey: string;
-  provider: ethers.JsonRpcProvider;
+  provider: any; // Compatibilidade — usar getNetworkService().getConnection() para Solana
   chainId: number;
   switchNetwork: (networkKey: string) => Promise<boolean>;
   allNetworks: NetworkConfig[];
@@ -28,14 +27,12 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
   );
   const [isLoading, setIsLoading] = useState(false);
 
-  const currentNetwork = SUPPORTED_NETWORKS[currentNetworkKey];
+  const currentNetwork = SUPPORTED_NETWORKS[currentNetworkKey] || SUPPORTED_NETWORKS.solana;
   const provider = networkService.getProviderSync(currentNetworkKey);
 
   useEffect(() => {
-    // Start health check
     networkService.startHealthCheck();
 
-    // Listen for network changes
     const unsubscribe = networkService.onNetworkChange((newNetworkKey) => {
       console.log('🔄 [NETWORK CONTEXT] Network changed to:', newNetworkKey);
       setCurrentNetworkKey(newNetworkKey);

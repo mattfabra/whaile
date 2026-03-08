@@ -68,17 +68,12 @@ export default function Wallet() {
               size="lg"
               variant="outline"
               onClick={() => {
-                const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
-                if (!hasEthereum) {
-                  setShowOnboarding(true);
-                  return;
-                }
-                connectMetaMask();
+                setShowOnboarding(true);
               }}
               disabled={isConnecting}
               className="gap-2"
             >
-              🦊 {isConnecting ? 'Conectando...' : 'Connect MetaMask'}
+              🔗 {isConnecting ? 'Conectando...' : 'Connect Wallet'}
             </Button>
           </div>
         </Card>
@@ -97,7 +92,7 @@ export default function Wallet() {
             <div>
               <h1 className="text-3xl font-bold">My Wallet</h1>
               <p className="text-sm text-muted-foreground">
-                {walletType === 'whaile' ? '🐳 WhAiLe Wallet' : '🦊 MetaMask'} · {address?.slice(0, 6)}...{address?.slice(-4)}
+                {walletType === 'whaile' ? '🐳 WhAiLe Wallet' : '🔗 Wallet'} · {address?.slice(0, 6)}...{address?.slice(-4)}
               </p>
             </div>
           </div>
@@ -106,8 +101,7 @@ export default function Wallet() {
           <SolanaNetworkIndicator />
           <Badge variant="default" className="gap-1">
             <Link className="h-3 w-3" />
-            On-Chain
-            <span className="text-xs opacity-75">({currentNetwork?.name || `Chain ${chainId}`})</span>
+            Solana
           </Badge>
         </div>
       </div>
@@ -116,7 +110,7 @@ export default function Wallet() {
         <ExternalLink className="h-4 w-4" />
         <AlertDescription>
           <strong>🔗 Modo Non-Custodial:</strong> Saldos e transações são lidos diretamente da blockchain. 
-          Todas as operações requerem assinatura via {walletType === 'whaile' ? 'WhAiLe Wallet' : 'MetaMask'}.
+          Todas as operações requerem assinatura via {walletType === 'whaile' ? 'WhAiLe Wallet' : 'sua wallet'}.
         </AlertDescription>
       </Alert>
 

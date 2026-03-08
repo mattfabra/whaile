@@ -3,9 +3,9 @@
  * 
  * Seletor de criptomoedas com saldos REAIS on-chain.
  * 
- * REGRAS IMUTÁVEIS (CADEADO):
- * 1. Saldos vêm de useOnchainAssets (ETH via getBalance, ERC20 via balanceOf)
- * 2. ETH aparece como opção selecionável
+ * REGRAS:
+ * 1. Saldos vêm de useOnchainAssets (SOL via getBalance, SPL tokens via getTokenAccountsByOwner)
+ * 2. SOL aparece como opção selecionável
  * 3. Nenhum dado mockado para saldos
  */
 
