@@ -106,8 +106,7 @@ export default function Wallet() {
           <SolanaNetworkIndicator />
           <Badge variant="default" className="gap-1">
             <Link className="h-3 w-3" />
-            On-Chain
-            <span className="text-xs opacity-75">({currentNetwork?.name || `Chain ${chainId}`})</span>
+            Solana
           </Badge>
         </div>
       </div>
