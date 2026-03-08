@@ -153,6 +153,15 @@ const Settings: React.FC = () => {
     document.documentElement.style.setProperty("--accent", accentHsl);
     document.documentElement.style.setProperty("--ring", hsl);
 
+    // Sync to localStorage so ThemeManager can restore on reload
+    try {
+      const savedData = JSON.parse(localStorage.getItem('whAileUserData') || '{}');
+      savedData.theme = 'custom';
+      savedData.customThemeColor = color.primary;
+      savedData.accentColor = color.accent;
+      localStorage.setItem('whAileUserData', JSON.stringify(savedData));
+    } catch {}
+
     try {
       const currentPrefs = profile?.preferences || {};
       await supabase

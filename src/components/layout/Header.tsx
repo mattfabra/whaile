@@ -12,6 +12,12 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { toast } from "sonner";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export const Header = () => {
   const navigate = useNavigate();
