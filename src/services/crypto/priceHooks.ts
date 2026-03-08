@@ -146,7 +146,7 @@ export const useCryptoPrices = () => {
   const getPriceBySymbol = useCallback((symbol: string): CryptoPrice | undefined => {
     const foundPrice = combinedPrices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
     
-    // Fallback para preços mock de tokens conhecidos (ex: WHAI, ETH)
+    // Fallback para preços mock de tokens conhecidos (ex: WHAI, SOL)
     if (!foundPrice) {
       const mockPrice = MOCK_TOKEN_PRICES[symbol.toUpperCase()];
       if (mockPrice) {
