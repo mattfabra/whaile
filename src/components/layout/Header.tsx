@@ -109,7 +109,7 @@ export const Header = () => {
             <div className="flex items-center gap-2">
               {isConnected && address ? (
                 <>
-                  <NetworkSwitcher />
+                  <SolanaNetworkIndicator />
                   <Button
                     variant="outline"
                     size="sm"

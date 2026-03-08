@@ -103,7 +103,7 @@ export default function Wallet() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <NetworkSwitcher />
+          <SolanaNetworkIndicator />
           <Badge variant="default" className="gap-1">
             <Link className="h-3 w-3" />
             On-Chain
