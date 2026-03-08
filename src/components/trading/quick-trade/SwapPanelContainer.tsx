@@ -38,6 +38,8 @@ export const SwapPanelContainer: React.FC<SwapPanelContainerProps> = ({ onConfir
           onConfirm={swapState.handleConfirm}
           isLoading={swapState.isLoading}
           canCalculate={swapState.canCalculate}
+          jupiterQuote={swapState.jupiterQuote}
+          quoteError={swapState.quoteError}
         />
       </CardContent>
     </Card>

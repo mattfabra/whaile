@@ -3,17 +3,39 @@ import React, { useMemo } from "react";
 import { PriceInfoProps } from "../types";
 import { formatCurrency } from "../utils/formatters";
 import { Skeleton } from "@/components/ui/skeleton";
+import { QuoteResult } from "@/services/solana/jupiterService";
 
-export const PriceInfo: React.FC<PriceInfoProps> = ({ 
+interface ExtendedPriceInfoProps extends PriceInfoProps {
+  jupiterQuote?: QuoteResult | null;
+}
+
+export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({ 
   fromCrypto, 
   toCrypto, 
   amount, 
   prices,
   type,
-  isLoading = false
+  isLoading = false,
+  jupiterQuote = null,
 }) => {
   const calculationResult = useMemo(() => {
-    // Find prices for both cryptocurrencies
+    // If we have a Jupiter quote, use it directly
+    if (jupiterQuote && type === "SWAP") {
+      const rate = jupiterQuote.inputAmount / jupiterQuote.outputAmount;
+      return {
+        fromValue: jupiterQuote.inputAmount,
+        toValue: jupiterQuote.outputAmount,
+        rate,
+        rateFormatted: `${formatCurrency(rate, 6)} ${fromCrypto}/${toCrypto}`,
+        fee: jupiterQuote.fee,
+        priceImpact: jupiterQuote.priceImpact,
+        minimumReceived: jupiterQuote.minimumReceived,
+        route: jupiterQuote.route,
+        isJupiter: true,
+      };
+    }
+
+    // Fallback: Find prices for both cryptocurrencies
     const fromPrice = prices.find(p => 
       p.symbol.toUpperCase() === fromCrypto.toUpperCase()
     )?.price || 0;
@@ -27,40 +49,37 @@ export const PriceInfo: React.FC<PriceInfoProps> = ({
         fromValue: 0,
         toValue: 0,
         rate: 0,
-        rateFormatted: "0,00"
+        rateFormatted: "0,00",
+        fee: 0,
+        priceImpact: 0,
+        minimumReceived: 0,
+        route: [],
+        isJupiter: false,
       };
     }
     
     let fromValue = 0;
     let toValue = 0;
     
-    // Calculate based on trade type
     if (type === "BUY") {
-      // When buying, amount is how much of toCrypto we want to buy
       toValue = amount;
-      fromValue = amount * toPrice; // Cost in USDT
+      fromValue = amount * toPrice;
     } else if (type === "SELL") {
-      // When selling, amount is how much of fromCrypto we're selling
       fromValue = amount;
-      toValue = amount * fromPrice; // Value in USDT
+      toValue = amount * fromPrice;
     } else if (type === "SWAP") {
-      // When swapping, amount is how much of fromCrypto we're swapping
       fromValue = amount;
-      // Convert to USD then to the target crypto
       const valueInUsd = amount * fromPrice;
       toValue = valueInUsd / toPrice;
     }
     
-    // Calculate the exchange rate
     let rate = 0;
     let rateDisplay = "";
     
     if (type === "BUY" || type === "SELL") {
-      // For buy/sell, always show rate as USDT per crypto
       rate = toPrice;
       rateDisplay = `${formatCurrency(rate, 2)} ${fromCrypto}/${toCrypto}`;
     } else {
-      // For swap, show rate as fromCrypto per toCrypto
       rate = fromPrice / toPrice;
       rateDisplay = `${formatCurrency(rate, 6)} ${fromCrypto}/${toCrypto}`;
     }
@@ -69,11 +88,15 @@ export const PriceInfo: React.FC<PriceInfoProps> = ({
       fromValue,
       toValue,
       rate,
-      rateFormatted: rateDisplay
+      rateFormatted: rateDisplay,
+      fee: 0,
+      priceImpact: 0,
+      minimumReceived: 0,
+      route: [],
+      isJupiter: false,
     };
-  }, [fromCrypto, toCrypto, amount, prices, type]);
+  }, [fromCrypto, toCrypto, amount, prices, type, jupiterQuote]);
   
-  // Format decimal precision based on currency type
   const getDecimalPrecision = (symbol: string) => {
     return ["USDT", "USDC", "DAI", "BUSD"].includes(symbol.toUpperCase()) ? 2 : 8;
   };
@@ -123,9 +146,41 @@ export const PriceInfo: React.FC<PriceInfoProps> = ({
       </div>
       
       <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">Taxa:</span>
-        <span>0,00 {fromCrypto}</span>
+        <span className="text-muted-foreground">Taxa da transação:</span>
+        <span>
+          {calculationResult.fee > 0 
+            ? `${formatCurrency(calculationResult.fee, 6)} ${fromCrypto}`
+            : `0,00 ${fromCrypto}`
+          }
+        </span>
       </div>
+
+      {calculationResult.isJupiter && calculationResult.priceImpact > 0 && (
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">Margem de variação do preço:</span>
+          <span className={calculationResult.priceImpact > 1 ? 'text-destructive' : ''}>
+            {calculationResult.priceImpact.toFixed(2)}%
+          </span>
+        </div>
+      )}
+
+      {calculationResult.isJupiter && calculationResult.minimumReceived > 0 && (
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">Mínimo a receber:</span>
+          <span>
+            {formatCurrency(calculationResult.minimumReceived, getDecimalPrecision(toCrypto))} {toCrypto}
+          </span>
+        </div>
+      )}
+
+      {calculationResult.isJupiter && calculationResult.route.length > 0 && (
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">Via:</span>
+          <span className="text-xs text-muted-foreground">
+            {calculationResult.route.join(' → ')}
+          </span>
+        </div>
+      )}
     </div>
   );
 };
