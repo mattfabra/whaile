@@ -6,7 +6,7 @@ import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
-import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
+import { SolanaNetworkIndicator } from "@/components/wallet/SolanaNetworkIndicator";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
