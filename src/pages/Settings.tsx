@@ -36,6 +36,7 @@ const Settings: React.FC = () => {
   const [displayName, setDisplayName] = useState("");
   const [selectedEmoji, setSelectedEmoji] = useState("🐳");
   const [nameError, setNameError] = useState("");
+  const [isEditingName, setIsEditingName] = useState(false);
 
   // Appearance
   const [selectedColor, setSelectedColor] = useState(0);
