@@ -1,8 +1,10 @@
 /**
  * Hook: useJupiterSwap
  * 
- * Integrates Jupiter V6 API into the swap flow.
- * Provides quote fetching and swap execution via Solana.
+ * Integração exclusiva com Jupiter V6 API para swaps na Solana.
+ * - Busca cotações em tempo real
+ * - Auto-refresh a cada 30 segundos
+ * - Execução via Privy wallet
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -11,6 +13,8 @@ import { VersionedTransaction } from '@solana/web3.js';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
 import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
+
+const QUOTE_REFRESH_INTERVAL = 30_000; // 30 seconds
 
 interface UseJupiterSwapReturn {
   quote: QuoteResult | null;
@@ -30,6 +34,8 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [isJupiterAvailable, setIsJupiterAvailable] = useState(false);
   const latestRequestRef = useRef(0);
+  const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
 
   const { address, user } = usePrivyWallet();
 
@@ -40,44 +46,76 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     });
   }, []);
 
-  // Debounced quote fetching
-  const debouncedFetch = useCallback(
-    debounce(async (inputSymbol: string, outputSymbol: string, amount: number, requestId: number) => {
-      try {
-        setIsLoadingQuote(true);
-        setQuoteError(null);
+  // Internal fetch (non-debounced, used by auto-refresh too)
+  const fetchQuoteInternal = useCallback(async (
+    inputSymbol: string, outputSymbol: string, amount: number, requestId: number
+  ) => {
+    try {
+      setIsLoadingQuote(true);
+      setQuoteError(null);
 
-        const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount);
+      const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount);
 
-        // Only update if this is still the latest request
-        if (latestRequestRef.current !== requestId) return;
+      if (latestRequestRef.current !== requestId) return;
 
-        if (result) {
-          setQuote(result);
-        } else {
-          setQuoteError('Não foi possível obter a cotação para este par');
-        }
-      } catch (error) {
-        if (latestRequestRef.current === requestId) {
-          setQuoteError('Erro ao buscar cotação');
-        }
-      } finally {
-        if (latestRequestRef.current === requestId) {
-          setIsLoadingQuote(false);
-        }
+      if (result) {
+        setQuote(result);
+      } else {
+        setQuoteError('Não foi possível obter a cotação para este par');
       }
+    } catch {
+      if (latestRequestRef.current === requestId) {
+        setQuoteError('Erro ao buscar cotação');
+      }
+    } finally {
+      if (latestRequestRef.current === requestId) {
+        setIsLoadingQuote(false);
+      }
+    }
+  }, []);
+
+  // Debounced quote fetching for user input
+  const debouncedFetch = useCallback(
+    debounce((inputSymbol: string, outputSymbol: string, amount: number, requestId: number) => {
+      fetchQuoteInternal(inputSymbol, outputSymbol, amount, requestId);
     }, 500),
-    []
+    [fetchQuoteInternal]
   );
+
+  // Auto-refresh interval
+  useEffect(() => {
+    if (refreshIntervalRef.current) {
+      clearInterval(refreshIntervalRef.current);
+      refreshIntervalRef.current = null;
+    }
+
+    if (lastParamsRef.current && lastParamsRef.current.amount > 0) {
+      refreshIntervalRef.current = setInterval(() => {
+        const params = lastParamsRef.current;
+        if (!params) return;
+        const requestId = Date.now();
+        latestRequestRef.current = requestId;
+        fetchQuoteInternal(params.input, params.output, params.amount, requestId);
+      }, QUOTE_REFRESH_INTERVAL);
+    }
+
+    return () => {
+      if (refreshIntervalRef.current) {
+        clearInterval(refreshIntervalRef.current);
+      }
+    };
+  }, [quote, fetchQuoteInternal]);
 
   const fetchQuote = useCallback(
     (inputSymbol: string, outputSymbol: string, amount: number) => {
       if (!inputSymbol || !outputSymbol || amount <= 0) {
         setQuote(null);
         setQuoteError(null);
+        lastParamsRef.current = null;
         return;
       }
 
+      lastParamsRef.current = { input: inputSymbol, output: outputSymbol, amount };
       const requestId = Date.now();
       latestRequestRef.current = requestId;
       setIsLoadingQuote(true);
@@ -89,6 +127,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const clearQuote = useCallback(() => {
     setQuote(null);
     setQuoteError(null);
+    lastParamsRef.current = null;
   }, []);
 
   /**
@@ -100,7 +139,6 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       return { success: false, error: 'Nenhuma cotação disponível' };
     }
 
-    // Get Solana wallet from Privy
     const solanaAddress = user?.wallet?.address;
     if (!solanaAddress) {
       return { success: false, error: 'Conecte sua carteira para realizar a troca' };
@@ -109,10 +147,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     setIsExecuting(true);
 
     try {
-      // Sign transaction using Privy's embedded wallet
       const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
-        // Use Privy's signTransaction method
-        // The wallet provider from Privy handles Solana transaction signing
         const provider = await (window as any).solana;
         if (provider?.signTransaction) {
           return await provider.signTransaction(tx);
@@ -165,10 +200,11 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         }));
 
         setQuote(null);
+        lastParamsRef.current = null;
         return { success: true };
       }
 
-      return { success: false, error: result.error };
+      return { success: false, error: result.error || 'Algo deu errado, tente novamente' };
     } catch (error: any) {
       console.error('[Jupiter] Execute swap error:', error);
       return { success: false, error: 'Algo deu errado, tente novamente' };
