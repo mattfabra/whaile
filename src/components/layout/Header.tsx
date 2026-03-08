@@ -21,7 +21,7 @@ import {
 
 export const Header = () => {
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const { isConnected, address, walletType, lockAllWallets, unlockWallet, isWalletLocked, disconnectWallet } = useUnifiedWallet();
   const { login: privyLogin, isAuthenticated: isPrivyAuth, connectWallet, disconnectExternalWallet } = usePrivyWallet();
   const location = useLocation();
