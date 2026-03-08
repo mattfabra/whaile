@@ -96,11 +96,48 @@ const Settings: React.FC = () => {
 
       if (dbError) throw dbError;
       await refreshProfile();
+      setIsEditingName(false);
       toast.success("Perfil atualizado!");
     } catch {
       toast.error("Erro ao salvar perfil");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleEmojiSelect = async (emoji: string) => {
+    setSelectedEmoji(emoji);
+    if (!user?.id) return;
+    try {
+      const currentPrefs = profile?.preferences || {};
+      await supabase
+        .from("profiles")
+        .update({
+          preferences: { ...currentPrefs, emoji },
+        })
+        .eq("user_id", user.id);
+      await refreshProfile();
+      toast.success("Avatar atualizado!");
+    } catch {
+      toast.error("Erro ao atualizar avatar");
+    }
+  };
+
+  const handleNotificationsChange = async (value: boolean) => {
+    setNotifications(value);
+    if (!user?.id) return;
+    try {
+      const currentPrefs = profile?.preferences || {};
+      await supabase
+        .from("profiles")
+        .update({
+          preferences: { ...currentPrefs, notifications: value },
+        })
+        .eq("user_id", user.id);
+      await refreshProfile();
+      toast.success(value ? "Notificações ativadas" : "Notificações desativadas");
+    } catch {
+      toast.error("Erro ao salvar notificações");
     }
   };
 
