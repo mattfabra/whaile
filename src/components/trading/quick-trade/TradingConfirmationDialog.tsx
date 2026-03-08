@@ -4,7 +4,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { TradeDetails } from "../types";
 import { CircleDollarSign, Loader2, CheckCircle2 } from "lucide-react";
-import { useTradeActions } from "../hooks/useTradeActions";
 import { useJupiterSwap } from "@/hooks/useJupiterSwap";
 import { formatCurrency } from "../utils/formatters";
 import { toast } from "sonner";
