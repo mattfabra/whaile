@@ -73,7 +73,7 @@ export default function Wallet() {
               disabled={isConnecting}
               className="gap-2"
             >
-              🦊 {isConnecting ? 'Conectando...' : 'Connect MetaMask'}
+              🔗 {isConnecting ? 'Conectando...' : 'Connect Wallet'}
             </Button>
           </div>
         </Card>
