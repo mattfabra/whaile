@@ -12,10 +12,16 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
 import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { toast } from "sonner";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export const Header = () => {
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const { isConnected, address, walletType, lockAllWallets, unlockWallet, isWalletLocked, disconnectWallet } = useUnifiedWallet();
   const { login: privyLogin, isAuthenticated: isPrivyAuth, connectWallet, disconnectExternalWallet } = usePrivyWallet();
   const location = useLocation();
@@ -132,11 +138,29 @@ export const Header = () => {
                   </Button>
                   <SecurityAlerts />
                   <NotificationCenter />
-                  {user && <UserProfile />}
-                  {user && (
-                    <Button variant="ghost" size="sm" onClick={handleAuthAction} className="gap-1">
-                      <LogOut className="h-3 w-3" />
-                    </Button>
+                  {user && profile && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button className="flex flex-col items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity min-h-0">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-base">
+                            {profile.preferences?.emoji || "👤"}
+                          </div>
+                          <span className="text-[9px] text-muted-foreground leading-tight max-w-[60px] truncate">
+                            {profile.display_name || "Usuário"}
+                          </span>
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-40">
+                        <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
+                          <Settings className="h-3.5 w-3.5 mr-2" />
+                          Configurações
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={handleAuthAction} className="cursor-pointer text-destructive">
+                          <LogOut className="h-3.5 w-3.5 mr-2" />
+                          Sair
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
                 </>
               ) : (
