@@ -68,12 +68,7 @@ export default function Wallet() {
               size="lg"
               variant="outline"
               onClick={() => {
-                const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
-                if (!hasEthereum) {
-                  setShowOnboarding(true);
-                  return;
-                }
-                connectMetaMask();
+                setShowOnboarding(true);
               }}
               disabled={isConnecting}
               className="gap-2"
