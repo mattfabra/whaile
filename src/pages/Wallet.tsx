@@ -110,7 +110,7 @@ export default function Wallet() {
         <ExternalLink className="h-4 w-4" />
         <AlertDescription>
           <strong>🔗 Modo Non-Custodial:</strong> Saldos e transações são lidos diretamente da blockchain. 
-          Todas as operações requerem assinatura via {walletType === 'whaile' ? 'WhAiLe Wallet' : 'MetaMask'}.
+          Todas as operações requerem assinatura via {walletType === 'whaile' ? 'WhAiLe Wallet' : 'sua wallet'}.
         </AlertDescription>
       </Alert>
 
