@@ -3,8 +3,9 @@ import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { TradeDetails } from "../types";
-import { CircleDollarSign, Loader2 } from "lucide-react";
+import { CircleDollarSign, Loader2, CheckCircle2 } from "lucide-react";
 import { useTradeActions } from "../hooks/useTradeActions";
+import { useJupiterSwap } from "@/hooks/useJupiterSwap";
 import { formatCurrency } from "../utils/formatters";
 import { toast } from "sonner";
 
@@ -23,19 +24,20 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
   const { executeTrade } = useTradeActions();
+  const { executeSwap: executeJupiterSwap, quote: jupiterQuote, fetchQuote } = useJupiterSwap();
 
   // Format for display
   const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
   const formattedToAmount = formatCurrency(tradeDetails.toAmount, 8);
   const formattedPrice = formatCurrency(tradeDetails.price, 6);
-  const formattedFee = formatCurrency(tradeDetails.fee || 0, 4);
+  const formattedFee = formatCurrency(tradeDetails.fee || 0, 6);
   
   // Define labels based on trade type
   const getTradeActionLabel = () => {
     switch (tradeDetails.type) {
       case "BUY": return "Comprar";
       case "SELL": return "Vender";
-      case "SWAP": return "Trocar";
+      case "SWAP": return "Confirmar troca";
       default: return "Executar";
     }
   };
@@ -66,47 +68,54 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       console.log("Executing trade with details:", tradeDetails);
       
       if (tradeDetails.type === "SWAP") {
-        console.log(`SWAP confirmation - From: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} To: ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
+        // Try Jupiter swap first
+        console.log(`🪐 [SWAP] Attempting Jupiter swap: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} → ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
+        
+        const jupiterResult = await executeJupiterSwap();
+        
+        if (jupiterResult.success) {
+          toast.success("Troca realizada com sucesso! ✓");
+          onTradeComplete();
+          onClose();
+          return;
+        }
+        
+        // If Jupiter fails, fallback to existing trade system
+        console.log(`⚠️ [SWAP] Jupiter failed (${jupiterResult.error}), using fallback`);
       }
       
+      // Fallback: Use existing trade actions
       const result = await executeTrade(tradeDetails);
       console.log("Trade execution result:", result);
       
       if (result.success) {
-        toast.success(result.message || "Operação realizada com sucesso");
-        
-        // Important: Call onTradeComplete to refresh the UI and update all components
+        toast.success("Troca realizada com sucesso! ✓");
         onTradeComplete();
-        
-        // Close dialog on success
         onClose();
       } else {
-        toast.error(result.message || "Falha ao executar a operação");
-        // We keep the dialog open on errors so the user can see what went wrong
+        toast.error(result.message || "Algo deu errado, tente novamente");
       }
     } catch (error) {
       console.error("Error executing trade:", error);
-      toast.error("Erro ao executar a transação");
+      toast.error("Algo deu errado, tente novamente");
     } finally {
       setIsExecuting(false);
     }
   };
 
-  // Handle cancel action - Adicionando manipulador direto para o botão de cancelar
   const handleCancel = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     onClose();
   };
 
-  // Render the confirmation dialog
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle className="text-center text-xl flex items-center justify-center gap-2">
             <CircleDollarSign className="h-5 w-5" />
-            Confirmar {getTradeActionLabel()}
+            {tradeDetails.type === "SWAP" ? "Confirmar troca" : `Confirmar ${getTradeActionLabel()}`}
           </DialogTitle>
         </DialogHeader>
         
@@ -128,7 +137,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
             </div>
             {tradeDetails.fee > 0 && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Taxa</span>
+                <span className="text-muted-foreground">Taxa da transação</span>
                 <span className="font-medium">{formattedFee} {tradeDetails.fromCrypto}</span>
               </div>
             )}
