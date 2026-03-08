@@ -16,7 +16,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
+import { SolanaNetworkIndicator } from "@/components/wallet/SolanaNetworkIndicator";
 
 export default function Wallet() {
   const { address, isConnected, isLoading, chainId, walletType } = useUnifiedWallet();
