@@ -410,7 +410,7 @@ const Settings: React.FC = () => {
               </div>
               <Switch
                 checked={notifications}
-                onCheckedChange={setNotifications}
+                onCheckedChange={handleNotificationsChange}
               />
             </div>
 
