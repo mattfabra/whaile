@@ -92,7 +92,7 @@ export default function Wallet() {
             <div>
               <h1 className="text-3xl font-bold">My Wallet</h1>
               <p className="text-sm text-muted-foreground">
-                {walletType === 'whaile' ? '🐳 WhAiLe Wallet' : '🦊 MetaMask'} · {address?.slice(0, 6)}...{address?.slice(-4)}
+                {walletType === 'whaile' ? '🐳 WhAiLe Wallet' : '🔗 Wallet'} · {address?.slice(0, 6)}...{address?.slice(-4)}
               </p>
             </div>
           </div>
