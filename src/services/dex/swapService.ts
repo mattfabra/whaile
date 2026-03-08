@@ -34,15 +34,12 @@ export class SwapService {
         amountOut: quote.outputAmount.toString(),
         priceImpact: quote.priceImpact,
         slippage: 0.5,
-        fee: quote.fee,
+        fee: quote.fee.toString(),
         route: quote.route,
         minimumReceived: quote.minimumReceived.toString(),
-        priceSource: 'jupiter_v6',
+        priceSource: 'coingecko' as const,
         priceConfidence: 1,
-        routeSteps: quote.rawQuote.routePlan.map(s => ({
-          label: s.swapInfo.label,
-          percent: s.percent,
-        })),
+        routeSteps: [],
         routeConfidence: 1
       };
     } catch (error) {
