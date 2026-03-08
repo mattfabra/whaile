@@ -10,9 +10,9 @@ import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
 // Tokens fundamentais da WhAiLe DEX que SEMPRE devem aparecer
 const WHAILE_DEX_TOKENS: CryptoPrice[] = [
   {
-    symbol: 'ETH',
-    name: 'Ethereum',
-    price: MOCK_TOKEN_PRICES['ETH'] || 3500,
+    symbol: 'SOL',
+    name: 'Solana',
+    price: MOCK_TOKEN_PRICES['SOL'] || 180,
     change24h: 0,
     volume24h: 0,
     marketCap: 0,
@@ -28,9 +28,9 @@ const WHAILE_DEX_TOKENS: CryptoPrice[] = [
     lastUpdated: new Date().toISOString()
   },
   {
-    symbol: 'WETH',
-    name: 'Wrapped Ether',
-    price: MOCK_TOKEN_PRICES['WETH'] || 3500,
+    symbol: 'USDC',
+    name: 'USD Coin',
+    price: MOCK_TOKEN_PRICES['USDC'] || 1,
     change24h: 0,
     volume24h: 0,
     marketCap: 0,
