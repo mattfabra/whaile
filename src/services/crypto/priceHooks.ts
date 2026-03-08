@@ -60,7 +60,7 @@ export const useCryptoPrices = () => {
       } else {
         // Atualizar preço do token existente se for um token WhAiLe (usar preço mock)
         const index = result.findIndex(p => p.symbol.toUpperCase() === token.symbol.toUpperCase());
-        if (index >= 0 && (token.symbol === 'WHAI' || token.symbol === 'WETH')) {
+        if (index >= 0 && (token.symbol === 'WHAI')) {
           // Para tokens custom, manter o preço mock
           if (token.symbol === 'WHAI') {
             result[index] = { ...result[index], price: MOCK_TOKEN_PRICES['WHAI'] || 0.10 };
