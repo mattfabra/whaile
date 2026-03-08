@@ -22,8 +22,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   onTradeComplete,
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
-  const { executeTrade } = useTradeActions();
-  const { executeSwap: executeJupiterSwap, quote: jupiterQuote, fetchQuote } = useJupiterSwap();
+  const { executeSwap: executeJupiterSwap } = useJupiterSwap();
 
   // Format for display
   const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
