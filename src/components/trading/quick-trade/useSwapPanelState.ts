@@ -2,10 +2,11 @@
  * HOOK: useSwapPanelState
  * 
  * Gerencia o estado do painel de swap com saldos REAIS on-chain.
+ * Integrado com Jupiter V6 API para cotações reais na Solana.
  * 
  * REGRAS IMUTÁVEIS (CADEADO):
  * 1. Saldos vêm de useOnchainAssets (ETH via getBalance, ERC20 via balanceOf)
- * 2. Preços vêm de useCryptoPrices (com fallback para MOCK_TOKEN_PRICES)
+ * 2. Cotações vêm do Jupiter V6 API (Solana) com fallback para cálculo por preços
  * 3. Nenhum dado mockado ou estimado para saldos
  * 4. ETH aparece como opção (conversão automática via WETH internamente)
  */
@@ -13,6 +14,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
+import { useJupiterSwap } from "@/hooks/useJupiterSwap";
 import { formatCurrency, parseFormattedNumber } from "../utils/formatters";
 import { TradeFormProps } from "../types";
 import debounce from 'lodash/debounce';
@@ -30,6 +32,11 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
   // ═══════════════════════════════════════════════════════════════════
   const { assets: onchainAssets, getAssetBalance, isLoading: isAssetsLoading, isOnChain } = useOnchainAssets();
   const { prices, isLoading: isPricesLoading } = useCryptoPrices();
+
+  // ═══════════════════════════════════════════════════════════════════
+  // JUPITER V6 - Cotações reais via Solana
+  // ═══════════════════════════════════════════════════════════════════
+  const { quote: jupiterQuote, isLoadingQuote, fetchQuote, clearQuote, quoteError, isJupiterAvailable } = useJupiterSwap();
 
   // Get from crypto balance from on-chain source
   const fromCryptoBalance = useMemo(() => {
@@ -57,6 +64,17 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
   
   const fromCryptoPrice = fromPrice?.price || 0;
   const toCryptoPrice = toPrice?.price || 0;
+
+  // ═══════════════════════════════════════════════════════════════════
+  // JUPITER QUOTE: Buscar cotação automaticamente quando tokens e valor mudam
+  // ═══════════════════════════════════════════════════════════════════
+  useEffect(() => {
+    if (fromCrypto && toCrypto && parsedAmount > 0) {
+      fetchQuote(fromCrypto, toCrypto, parsedAmount);
+    } else {
+      clearQuote();
+    }
+  }, [fromCrypto, toCrypto, parsedAmount, fetchQuote, clearQuote]);
 
   // Debounced amount change handler
   const debouncedAmountChange = useCallback(
@@ -105,15 +123,16 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       setToCrypto(fromCrypto);
       setAmount("");
       setParsedAmount(0);
+      clearQuote();
     }
-  }, [fromCrypto, toCrypto]);
+  }, [fromCrypto, toCrypto, clearQuote]);
 
   const handleMaxClick = useCallback(() => {
     if (fromCrypto && fromCryptoBalance > 0) {
-      // For native ETH, leave a small amount for gas
-      const isNativeToken = fromCrypto.toUpperCase() === 'ETH' || fromCrypto.toUpperCase() === 'BNB';
+      // For native SOL, leave a small amount for fees
+      const isNativeToken = fromCrypto.toUpperCase() === 'SOL' || fromCrypto.toUpperCase() === 'ETH' || fromCrypto.toUpperCase() === 'BNB';
       const maxAmount = isNativeToken 
-        ? Math.max(0, fromCryptoBalance - 0.01) // Reserve 0.01 for gas
+        ? Math.max(0, fromCryptoBalance - 0.01) // Reserve for fees
         : fromCryptoBalance;
       
       setAmount(formatCurrency(maxAmount, 8));
@@ -148,9 +167,21 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       });
       return;
     }
-      
-    const totalValueInUsd = parsedAmount * fromCryptoPrice;
-    const amountToReceive = totalValueInUsd / toCryptoPrice;
+
+    // Use Jupiter quote if available, otherwise fallback to price calculation
+    let amountToReceive: number;
+    let fee: number;
+
+    if (jupiterQuote) {
+      amountToReceive = jupiterQuote.outputAmount;
+      fee = jupiterQuote.fee;
+      console.log(`✅ [SWAP] Using Jupiter quote: ${parsedAmount} ${fromCrypto} → ${amountToReceive.toFixed(6)} ${toCrypto}`);
+    } else {
+      const totalValueInUsd = parsedAmount * fromCryptoPrice;
+      amountToReceive = totalValueInUsd / toCryptoPrice;
+      fee = 0;
+      console.log(`✅ [SWAP] Using price calc: ${parsedAmount} ${fromCrypto} → ${amountToReceive.toFixed(6)} ${toCrypto}`);
+    }
     
     // Get asset names from on-chain assets or prices
     const fromAsset = onchainAssets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
@@ -159,8 +190,6 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     const toCryptoInfo = prices.find(p => p.symbol.toUpperCase() === toCrypto.toUpperCase());
     const toCryptoName = toCryptoInfo?.name || toCrypto;
 
-    console.log(`✅ [SWAP] Confirming: ${parsedAmount} ${fromCrypto} → ${amountToReceive.toFixed(6)} ${toCrypto}`);
-
     onConfirm({
       type: "SWAP",
       fromCrypto,
@@ -168,10 +197,10 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       fromAmount: parsedAmount,
       toAmount: amountToReceive,
       price: fromCryptoPrice / toCryptoPrice,
-      fee: 0,
+      fee,
       availableBalance: fromCryptoBalance,
       fromCryptoName,
-      toCryptoName
+      toCryptoName,
     });
   }, [
     parsedAmount,
@@ -185,9 +214,10 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     onchainAssets,
     onConfirm,
     isAssetsLoading,
+    jupiterQuote,
   ]);
 
-  const isLoading = isPricesLoading || isCalculating || isAssetsLoading;
+  const isLoading = isPricesLoading || isCalculating || isAssetsLoading || isLoadingQuote;
   const canCalculate = Boolean(fromCrypto && toCrypto && parsedAmount > 0);
 
   return {
@@ -207,6 +237,11 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     isLoading,
     canCalculate,
     isOnChain,
-    isAssetsLoading, // Expor para UI mostrar estado de loading
+    isAssetsLoading,
+    // Jupiter data
+    jupiterQuote,
+    isLoadingQuote,
+    quoteError,
+    isJupiterAvailable,
   };
 };
