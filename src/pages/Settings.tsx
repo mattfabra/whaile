@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Check } from "lucide-react";
+import { ArrowLeft, Save, Check, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +36,7 @@ const Settings: React.FC = () => {
   const [displayName, setDisplayName] = useState("");
   const [selectedEmoji, setSelectedEmoji] = useState("🐳");
   const [nameError, setNameError] = useState("");
+  const [isEditingName, setIsEditingName] = useState(false);
 
   // Appearance
   const [selectedColor, setSelectedColor] = useState(0);
@@ -95,11 +96,48 @@ const Settings: React.FC = () => {
 
       if (dbError) throw dbError;
       await refreshProfile();
+      setIsEditingName(false);
       toast.success("Perfil atualizado!");
     } catch {
       toast.error("Erro ao salvar perfil");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleEmojiSelect = async (emoji: string) => {
+    setSelectedEmoji(emoji);
+    if (!user?.id) return;
+    try {
+      const currentPrefs = profile?.preferences || {};
+      await supabase
+        .from("profiles")
+        .update({
+          preferences: { ...currentPrefs, emoji },
+        })
+        .eq("user_id", user.id);
+      await refreshProfile();
+      toast.success("Avatar atualizado!");
+    } catch {
+      toast.error("Erro ao atualizar avatar");
+    }
+  };
+
+  const handleNotificationsChange = async (value: boolean) => {
+    setNotifications(value);
+    if (!user?.id) return;
+    try {
+      const currentPrefs = profile?.preferences || {};
+      await supabase
+        .from("profiles")
+        .update({
+          preferences: { ...currentPrefs, notifications: value },
+        })
+        .eq("user_id", user.id);
+      await refreshProfile();
+      toast.success(value ? "Notificações ativadas" : "Notificações desativadas");
+    } catch {
+      toast.error("Erro ao salvar notificações");
     }
   };
 
@@ -185,14 +223,27 @@ const Settings: React.FC = () => {
             {/* Display name */}
             <div className="space-y-2">
               <Label htmlFor="displayName">Nome de exibição</Label>
-              <Input
-                id="displayName"
-                value={displayName}
-                onChange={(e) => handleNameChange(e.target.value)}
-                placeholder="Seu nome"
-                maxLength={20}
-                className={nameError ? "border-destructive" : ""}
-              />
+              <div className="flex gap-2 items-center">
+                <Input
+                  id="displayName"
+                  value={displayName}
+                  onChange={(e) => handleNameChange(e.target.value)}
+                  placeholder="Seu nome"
+                  maxLength={20}
+                  disabled={!isEditingName}
+                  className={`${nameError ? "border-destructive" : ""} ${!isEditingName ? "opacity-70" : ""}`}
+                />
+                {!isEditingName && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setIsEditingName(true)}
+                    className="shrink-0"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
               {nameError && (
                 <p className="text-xs text-destructive">{nameError}</p>
               )}
@@ -208,7 +259,7 @@ const Settings: React.FC = () => {
                 {ANIMAL_EMOJIS.map((emoji) => (
                   <button
                     key={emoji}
-                    onClick={() => setSelectedEmoji(emoji)}
+                    onClick={() => handleEmojiSelect(emoji)}
                     className={`text-2xl w-11 h-11 rounded-xl flex items-center justify-center transition-all
                       ${selectedEmoji === emoji
                         ? "bg-primary/20 ring-2 ring-primary scale-110"
@@ -221,14 +272,16 @@ const Settings: React.FC = () => {
               </div>
             </div>
 
-            <Button
-              onClick={handleSaveAccount}
-              disabled={saving || !!nameError}
-              className="w-full gap-2"
-            >
-              <Save className="h-4 w-4" />
-              Salvar alterações
-            </Button>
+            {isEditingName && (
+              <Button
+                onClick={handleSaveAccount}
+                disabled={saving || !!nameError}
+                className="w-full gap-2"
+              >
+                <Save className="h-4 w-4" />
+                Salvar alterações
+              </Button>
+            )}
           </CardContent>
         </Card>
 
@@ -357,7 +410,7 @@ const Settings: React.FC = () => {
               </div>
               <Switch
                 checked={notifications}
-                onCheckedChange={setNotifications}
+                onCheckedChange={handleNotificationsChange}
               />
             </div>
 
