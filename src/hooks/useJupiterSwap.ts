@@ -65,9 +65,10 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         // Only set error if tokens are valid Solana tokens but quote failed
         setQuote(null);
       }
-    } catch {
+    } catch (err) {
       if (latestRequestRef.current === requestId) {
-        setQuoteError('Erro ao buscar cotação');
+        console.error('[Jupiter] Quote fetch error:', err);
+        setQuoteError('Erro ao buscar cotação. Tente novamente.');
       }
     } finally {
       if (latestRequestRef.current === requestId) {
