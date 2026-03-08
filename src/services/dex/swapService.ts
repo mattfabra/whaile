@@ -1,56 +1,49 @@
+/**
+ * SwapService - Delegação para Jupiter V6 API
+ * 
+ * Toda lógica de cotação e execução de swap agora passa pela Jupiter API V6.
+ * Métodos de analytics/histórico mantidos para compatibilidade com outros componentes.
+ */
+
 import { supabase } from '@/integrations/supabase/client';
 import { SwapQuote } from '@/types/contracts';
-import { unifiedPriceOracle } from './unifiedPriceOracle';
-import { routingService, Route } from './routingService';
-import { tokenMappingService } from './tokenMappingService';
+import { jupiterService } from '@/services/solana/jupiterService';
 
 export class SwapService {
+  /**
+   * Get swap quote via Jupiter V6
+   */
   async getSwapQuote(
     tokenIn: string,
     tokenOut: string,
     amountIn: string,
-    enableMultiHop: boolean = true
+    _enableMultiHop: boolean = true
   ): Promise<SwapQuote | null> {
     try {
-      console.log(`💱 [SwapService] Getting quote: ${tokenIn} → ${tokenOut}`);
+      console.log(`💱 [SwapService] Getting Jupiter quote: ${tokenIn} → ${tokenOut}`);
 
-      let bestRoute: Route | null = null;
+      const quote = await jupiterService.getQuote(tokenIn, tokenOut, parseFloat(amountIn));
 
-      // Try direct route first (faster)
-      const directRoute = await routingService.findDirectRoute(tokenIn, tokenOut, amountIn);
-      
-      if (directRoute) {
-        console.log(`✅ [SwapService] Direct route found`);
-        bestRoute = directRoute;
-      } else if (enableMultiHop) {
-        // Try multi-hop routing
-        console.log(`🔍 [SwapService] No direct route, trying multi-hop...`);
-        bestRoute = await routingService.findBestRoute(tokenIn, tokenOut, amountIn);
-      }
-
-      if (!bestRoute) {
-        console.log('⚠️ [SwapService] No route found');
+      if (!quote) {
+        console.log('⚠️ [SwapService] No Jupiter quote available');
         return null;
       }
 
-      const slippage = 0.5; // 0.5% default slippage
-      const minimumReceived = parseFloat(bestRoute.totalAmountOut) * (1 - slippage / 100);
-
-      // Get price source info
-      const tokenInPrice = await unifiedPriceOracle.getTokenPrice(tokenIn, 1);
-
       return {
         amountIn,
-        amountOut: bestRoute.totalAmountOut,
-        priceImpact: bestRoute.totalPriceImpact,
-        slippage,
-        fee: bestRoute.totalFees,
-        route: bestRoute.path,
-        minimumReceived: minimumReceived.toString(),
-        priceSource: tokenInPrice.source,
-        priceConfidence: tokenInPrice.confidence,
-        routeSteps: bestRoute.steps,
-        routeConfidence: bestRoute.confidence
+        amountOut: quote.outputAmount.toString(),
+        priceImpact: quote.priceImpact,
+        slippage: 0.5,
+        fee: quote.fee,
+        route: quote.route,
+        minimumReceived: quote.minimumReceived.toString(),
+        priceSource: 'jupiter_v6',
+        priceConfidence: 1,
+        routeSteps: quote.rawQuote.routePlan.map(s => ({
+          label: s.swapInfo.label,
+          percent: s.percent,
+        })),
+        routeConfidence: 1
       };
     } catch (error) {
       console.error('Error getting swap quote:', error);
@@ -59,212 +52,21 @@ export class SwapService {
   }
 
   /**
-   * Execute swap with real blockchain integration
+   * Execute swap via Jupiter V6 (requires signer context from hook)
+   * For direct execution, use useJupiterSwap hook instead.
    */
   async executeSwap(
     tokenIn: string,
     tokenOut: string,
     amountIn: string,
     minimumAmountOut: string,
-    signer?: any,
-    chainId?: number
+    _signer?: any,
+    _chainId?: number
   ): Promise<{ success: boolean; txHash?: string; error?: string }> {
-    try {
-      // If signer provided, use real blockchain
-      if (signer && chainId) {
-        return await this.executeSwapReal(
-          tokenIn,
-          tokenOut,
-          amountIn,
-          minimumAmountOut,
-          signer,
-          chainId
-        );
-      }
-
-      // Fallback: Use edge function for supabase-based swap
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        return { success: false, error: 'User not authenticated' };
-      }
-
-      const { data: session } = await supabase.auth.getSession();
-      if (!session.session?.access_token) {
-        return { success: false, error: 'No valid session' };
-      }
-
-      const response = await supabase.functions.invoke('dex-real-swap', {
-        body: {
-          tokenIn,
-          tokenOut,
-          amountIn,
-          minimumAmountOut,
-          walletAddress: user.id,
-          slippage: 0.5
-        },
-        headers: {
-          Authorization: `Bearer ${session.session.access_token}`,
-        }
-      });
-
-      if (response.error) {
-        console.error('Swap function error:', response.error);
-        return { 
-          success: false, 
-          error: response.error.message || 'Swap execution failed' 
-        };
-      }
-
-      const result = response.data;
-      return { 
-        success: result.success,
-        txHash: result.txHash,
-        error: result.error
-      };
-
-    } catch (error: any) {
-      console.error('Swap execution error:', error);
-      return { 
-        success: false, 
-        error: error.message || 'Swap execution failed' 
-      };
-    }
-  }
-
-  /**
-   * Execute swap using real smart contracts
-   */
-  private async executeSwapReal(
-    tokenIn: string,
-    tokenOut: string,
-    amountIn: string,
-    minimumAmountOut: string,
-    signer: any,
-    chainId: number
-  ): Promise<{ success: boolean; txHash?: string; error?: string }> {
-    try {
-      console.log('🔄 Executing real swap:', { tokenIn, tokenOut, amountIn });
-
-      const { whaileContractsService } = await import('@/services/contracts/whaileContracts');
-      const { getContractAddresses } = await import('@/config/contractAddresses');
-
-      // Initialize contracts service
-      const provider = signer.provider;
-      await whaileContractsService.initialize(provider, signer);
-
-      // Get token addresses
-      const token0Address = tokenMappingService.getTokenAddress(tokenIn, chainId);
-      const token1Address = tokenMappingService.getTokenAddress(tokenOut, chainId);
-
-      // Get router address
-      const addresses = getContractAddresses(chainId);
-      if (!addresses) {
-        return { success: false, error: 'Network not supported' };
-      }
-
-      // Check if it's ETH/WETH swap
-      const isETHIn = tokenIn.toUpperCase() === 'ETH' || tokenIn.toUpperCase() === 'WETH';
-
-      // Approve tokens if not ETH
-      if (!isETHIn) {
-        console.log('✅ Approving token...');
-        await this.approveToken(signer, token0Address, amountIn, addresses.WhaileRouter, chainId);
-      }
-
-      // Build swap path
-      const path = [token0Address, token1Address];
-      const deadline = Math.floor(Date.now() / 1000) + 1200; // 20 minutes
-
-      // Execute swap
-      console.log('🔨 Executing swap on-chain...');
-      const tx = await whaileContractsService.swapExactTokensForTokens(
-        amountIn,
-        minimumAmountOut,
-        path,
-        deadline
-      );
-
-      // Wait for confirmation
-      console.log('⏳ Waiting for confirmation...');
-      const receipt = await tx.wait();
-      console.log('✅ Swap completed:', receipt.hash);
-
-      // Save transaction to Supabase
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await supabase.from('transactions').insert({
-          user_id: user.id,
-          transaction_type: 'swap',
-          from_asset: tokenIn,
-          to_asset: tokenOut,
-          from_amount: parseFloat(amountIn),
-          to_amount: parseFloat(minimumAmountOut),
-          tx_hash: receipt.hash,
-          status: 'confirmed',
-          chain_id: chainId,
-          block_number: receipt.blockNumber
-        });
-      }
-
-      return {
-        success: true,
-        txHash: receipt.hash
-      };
-
-    } catch (error: any) {
-      console.error('Real swap failed:', error);
-      return {
-        success: false,
-        error: error.message || 'Swap execution failed'
-      };
-    }
-  }
-
-  /**
-   * Approve token for router
-   */
-  private async approveToken(
-    signer: any,
-    tokenAddress: string,
-    amount: string,
-    spender: string,
-    chainId: number
-  ): Promise<void> {
-    try {
-      const { TokenService } = await import('@/services/wallet/tokenService');
-      const userAddress = await signer.getAddress();
-
-      // Check current allowance
-      const allowance = await TokenService.getAllowance(
-        tokenAddress,
-        userAddress,
-        spender,
-        chainId.toString()
-      );
-
-      // If allowance is sufficient, skip approval
-      if (parseFloat(allowance) >= parseFloat(amount)) {
-        console.log('✅ Token already approved');
-        return;
-      }
-
-      // Approve unlimited amount to save gas on future swaps
-      console.log('📝 Approving token spending...');
-      const approveTx = await TokenService.approveToken(
-        signer,
-        tokenAddress,
-        spender,
-        '115792089237316195423570985008687907853269984665640564039457584007913129639935', // uint256 max
-        chainId.toString()
-      );
-
-      await approveTx.wait();
-      console.log('✅ Token approved successfully');
-
-    } catch (error: any) {
-      console.error('Token approval failed:', error);
-      throw new Error(`Token approval failed: ${error.message}`);
-    }
+    // Swap execution is handled by useJupiterSwap hook which has wallet context.
+    // This method exists for backward compatibility.
+    console.warn('[SwapService] executeSwap called directly - use useJupiterSwap hook for wallet-signed swaps');
+    return { success: false, error: 'Use useJupiterSwap hook for swap execution' };
   }
 
   async getSwapHistory(userId: string): Promise<any[]> {
@@ -278,7 +80,6 @@ export class SwapService {
         .limit(50);
 
       if (error) throw error;
-
       return data || [];
     } catch (error) {
       console.error('Error fetching swap history:', error);

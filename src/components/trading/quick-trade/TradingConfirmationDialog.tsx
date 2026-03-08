@@ -65,33 +65,16 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     try {
       console.log("Executing trade with details:", tradeDetails);
       
-      if (tradeDetails.type === "SWAP") {
-        // Try Jupiter swap first
-        console.log(`🪐 [SWAP] Attempting Jupiter swap: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} → ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
-        
-        const jupiterResult = await executeJupiterSwap();
-        
-        if (jupiterResult.success) {
-          toast.success("Troca realizada com sucesso! ✓");
-          onTradeComplete();
-          onClose();
-          return;
-        }
-        
-        // If Jupiter fails, fallback to existing trade system
-        console.log(`⚠️ [SWAP] Jupiter failed (${jupiterResult.error}), using fallback`);
-      }
+      console.log(`🪐 [SWAP] Executing Jupiter swap: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} → ${tradeDetails.toAmount} ${tradeDetails.toCrypto}`);
       
-      // Fallback: Use existing trade actions
-      const result = await executeTrade(tradeDetails);
-      console.log("Trade execution result:", result);
+      const result = await executeJupiterSwap();
       
       if (result.success) {
         toast.success("Troca realizada com sucesso! ✓");
         onTradeComplete();
         onClose();
       } else {
-        toast.error(result.message || "Algo deu errado, tente novamente");
+        toast.error(result.error || "Algo deu errado, tente novamente");
       }
     } catch (error) {
       console.error("Error executing trade:", error);

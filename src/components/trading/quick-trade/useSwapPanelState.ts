@@ -168,20 +168,15 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
       return;
     }
 
-    // Use Jupiter quote if available, otherwise fallback to price calculation
-    let amountToReceive: number;
-    let fee: number;
-
-    if (jupiterQuote) {
-      amountToReceive = jupiterQuote.outputAmount;
-      fee = jupiterQuote.fee;
-      console.log(`✅ [SWAP] Using Jupiter quote: ${parsedAmount} ${fromCrypto} → ${amountToReceive.toFixed(6)} ${toCrypto}`);
-    } else {
-      const totalValueInUsd = parsedAmount * fromCryptoPrice;
-      amountToReceive = totalValueInUsd / toCryptoPrice;
-      fee = 0;
-      console.log(`✅ [SWAP] Using price calc: ${parsedAmount} ${fromCrypto} → ${amountToReceive.toFixed(6)} ${toCrypto}`);
+    // Jupiter V6 - cotação exclusiva
+    if (!jupiterQuote) {
+      console.log('⚠️ [SWAP] Confirm blocked - no Jupiter quote available');
+      return;
     }
+
+    const amountToReceive = jupiterQuote.outputAmount;
+    const fee = jupiterQuote.fee;
+    console.log(`✅ [SWAP] Jupiter quote: ${parsedAmount} ${fromCrypto} → ${amountToReceive.toFixed(6)} ${toCrypto}`);
     
     // Get asset names from on-chain assets or prices
     const fromAsset = onchainAssets.find(a => a.symbol.toUpperCase() === fromCrypto.toUpperCase());
