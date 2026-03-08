@@ -16,7 +16,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { NetworkSwitcher } from "@/components/wallet/NetworkSwitcher";
+import { SolanaNetworkIndicator } from "@/components/wallet/SolanaNetworkIndicator";
 
 export default function Wallet() {
   const { address, isConnected, isLoading, chainId, walletType } = useUnifiedWallet();
@@ -103,7 +103,7 @@ export default function Wallet() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <NetworkSwitcher />
+          <SolanaNetworkIndicator />
           <Badge variant="default" className="gap-1">
             <Link className="h-3 w-3" />
             On-Chain
