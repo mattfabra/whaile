@@ -60,8 +60,10 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
 
       if (result) {
         setQuote(result);
+        setQuoteError(null);
       } else {
-        setQuoteError('Não foi possível obter a cotação para este par');
+        // Only set error if tokens are valid Solana tokens but quote failed
+        setQuote(null);
       }
     } catch {
       if (latestRequestRef.current === requestId) {
