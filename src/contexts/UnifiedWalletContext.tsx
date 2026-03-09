@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { ethers } from 'ethers';
 import { useNetwork } from './NetworkContext';
 import { walletTypeStorage } from '@/utils/walletTypeStorage';
 
@@ -8,7 +7,6 @@ type WalletType = 'whaile' | 'external' | null;
 interface UnifiedWalletContextType {
   walletType: WalletType;
   address: string | null;
-  signer: ethers.JsonRpcSigner | null;
   isConnected: boolean;
   isLoading: boolean;
   chainId: number | null;
@@ -18,10 +16,8 @@ interface UnifiedWalletContextType {
   unlockWallet: () => void;
   isWalletLocked: boolean;
   externalAccount: string | null;
-  externalSigner: ethers.JsonRpcSigner | null;
   isExternalConnected: boolean;
   privyAddress: string | null;
-  privySigner: ethers.JsonRpcSigner | null;
   isPrivyConnected: boolean;
 }
 
@@ -30,11 +26,9 @@ const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>
 interface UnifiedWalletProviderProps {
   children: ReactNode;
   externalAccount?: string | null;
-  externalSigner?: ethers.JsonRpcSigner | null;
   isExternalConnected?: boolean;
   externalChainId?: number | null;
   privyAddress?: string | null;
-  privySigner?: ethers.JsonRpcSigner | null;
   isPrivyConnected?: boolean;
   privyChainId?: number | null;
 }
@@ -42,11 +36,9 @@ interface UnifiedWalletProviderProps {
 export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({ 
   children,
   externalAccount = null,
-  externalSigner = null,
   isExternalConnected = false,
   externalChainId = null,
   privyAddress = null,
-  privySigner = null,
   isPrivyConnected = false,
   privyChainId = null,
 }) => {
@@ -117,7 +109,6 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   const unlockWallet = () => {
     console.log('🔓 [UNIFIED] Unlocking wallet');
     setIsManuallyLocked(false);
-    // Re-detect active wallet
     if (isExternalConnected && externalAccount) {
       setWalletType('external');
       walletTypeStorage.setWalletType('external');
@@ -133,7 +124,6 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     if (walletType === 'external' && isExternalConnected && externalAccount) {
       return {
         address: externalAccount,
-        signer: externalSigner,
         isConnected: true,
         chainId: externalChainId
       };
@@ -142,7 +132,6 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     if (walletType === 'whaile' && isPrivyConnected && privyAddress) {
       return {
         address: privyAddress,
-        signer: privySigner,
         isConnected: true,
         chainId: privyChainId
       };
@@ -150,7 +139,6 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
 
     return {
       address: null,
-      signer: null,
       isConnected: false,
       chainId: null
     };
@@ -161,7 +149,6 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   const value: UnifiedWalletContextType = {
     walletType,
     address: activeWallet.address,
-    signer: activeWallet.signer,
     isConnected: activeWallet.isConnected,
     chainId: activeWallet.chainId,
     isLoading,
@@ -171,10 +158,8 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
     unlockWallet,
     isWalletLocked,
     externalAccount,
-    externalSigner,
     isExternalConnected,
     privyAddress,
-    privySigner,
     isPrivyConnected,
   };
 
