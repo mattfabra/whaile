@@ -110,7 +110,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
         // Generic connection failure
         toast({
           title: "Falha na conexão",
-          description: "Verifique se o MetaMask está desbloqueado e tente novamente.",
+          description: "Verifique se sua carteira está desbloqueada e tente novamente.",
           variant: "destructive",
         });
       } else {
