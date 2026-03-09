@@ -86,7 +86,7 @@ export function SendReceive() {
         value: ethers.parseEther(amount),
       };
 
-      // Request signature via connected wallet (MetaMask popup for external)
+      // Request signature via connected wallet
       toast({
         title: walletType === 'external' ? "Confirme na sua carteira" : "Assinando transação...",
         description: "A transação será enviada após confirmação",
