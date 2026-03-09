@@ -31,7 +31,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
   const { toast } = useToast();
 
   // Check if window.ethereum is available
-  const isMetaMaskAvailable = typeof window !== 'undefined' && window.ethereum !== undefined;
+  const isEthereumAvailable = typeof window !== 'undefined' && window.ethereum !== undefined;
 
   const connect = async (isAutoConnect: boolean = false) => {
     if (!isMetaMaskAvailable) {
