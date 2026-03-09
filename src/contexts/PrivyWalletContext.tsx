@@ -51,7 +51,6 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   // Retry logic for embedded Solana wallet address
   useEffect(() => {
-    // Clear previous timer
     if (retryTimerRef.current) {
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
@@ -63,10 +62,10 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return;
     }
 
-    if (embeddedWallet?.address) {
-      setSolanaAddress(embeddedWallet.address);
+    if (embeddedAddressFromLinked) {
+      setSolanaAddress(embeddedAddressFromLinked);
       retryCountRef.current = 0;
-      console.log(`🐳 [PrivyWallet] Solana embedded wallet: ${embeddedWallet.address}`);
+      console.log(`🐳 [PrivyWallet] Solana embedded wallet: ${embeddedAddressFromLinked}`);
       return;
     }
 
@@ -75,7 +74,6 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
       retryCountRef.current += 1;
       console.log(`⏳ [PrivyWallet] Solana wallet not found, retry ${retryCountRef.current}/${MAX_RETRIES}...`);
       retryTimerRef.current = setTimeout(() => {
-        // Force re-evaluation via state change
         setSolanaAddress((prev) => prev);
       }, RETRY_DELAY_MS);
     } else {
@@ -88,7 +86,7 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
         clearTimeout(retryTimerRef.current);
       }
     };
-  }, [authenticated, embeddedWallet?.address, solanaWallets.length]);
+  }, [authenticated, embeddedAddressFromLinked, solanaWallets.length]);
 
   const externalAddress = externalWallet?.address ?? null;
   const isExternalConnected = !!externalAddress;
