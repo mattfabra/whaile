@@ -165,7 +165,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
 
       const handleChainChanged = (chainIdHex: string) => {
         setChainId(Number(chainIdHex));
-        // Reload the page as recommended by MetaMask
+        // Reload the page as recommended
         window.location.reload();
       };
 
