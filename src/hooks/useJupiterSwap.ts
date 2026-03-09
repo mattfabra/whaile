@@ -7,7 +7,7 @@
  * - Execução via Privy wallet
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { jupiterService, QuoteResult, JupiterQuoteResponse } from '@/services/solana/jupiterService';
 import { VersionedTransaction } from '@solana/web3.js';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
