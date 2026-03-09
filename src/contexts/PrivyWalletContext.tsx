@@ -26,27 +26,24 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   // Primary: get Solana address from the Solana wallets hook
   const solanaAddress = useMemo(() => {
-    // First try the Solana wallets hook (most reliable)
-    const embeddedSolana = solanaWallets.find(w => w.walletClientType === 'privy');
-    if (embeddedSolana?.address) {
-      return embeddedSolana.address;
-    }
-    // Fallback: check linkedAccounts
+    const embeddedSolana = solanaWallets.find((w: any) => w.walletClientType === 'privy');
+    if (embeddedSolana?.address) return embeddedSolana.address;
+    if (solanaWallets.length > 0 && solanaWallets[0]?.address) return solanaWallets[0].address;
     const linked = user?.linkedAccounts?.find(
       (a: any) => a.type === 'solana_wallet' && a.walletClientType === 'privy'
     );
-    return linked?.address ?? null;
+    if (linked) return (linked as any).address ?? null;
+    const anySolana = user?.linkedAccounts?.find((a: any) => a.type === 'solana_wallet');
+    return anySolana ? (anySolana as any).address ?? null : null;
   }, [solanaWallets, user?.linkedAccounts, retryCount]);
 
-  // External Solana wallet (Phantom etc.)
   const externalSolanaAddress = useMemo(() => {
-    const ext = solanaWallets.find(w => w.walletClientType !== 'privy');
+    const ext = solanaWallets.find((w: any) => w.walletClientType !== 'privy');
     if (ext?.address) return ext.address;
-    // Fallback: linkedAccounts
     const linked = user?.linkedAccounts?.find(
       (a: any) => a.type === 'solana_wallet' && a.walletClientType !== 'privy'
     );
-    return linked?.address ?? null;
+    return linked ? (linked as any).address ?? null : null;
   }, [solanaWallets, user?.linkedAccounts, retryCount]);
 
   const isExternalConnected = !!externalSolanaAddress;
