@@ -69,10 +69,10 @@ export default function Wallet() {
               onClick={() => {
                 setShowOnboarding(true);
               }}
-              disabled={isConnecting}
+              
               className="gap-2"
             >
-              🔗 {isConnecting ? 'Conectando...' : 'Connect Wallet'}
+              🔗 Connect Wallet
             </Button>
           </div>
         </Card>
