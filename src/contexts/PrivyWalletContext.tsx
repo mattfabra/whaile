@@ -82,7 +82,7 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [solanaAddress, externalSolanaAddress, authenticated, solanaWallets, user?.linkedAccounts]);
 
   const disconnectExternalWallet = () => {
-    const ext = solanaWallets.find(w => w.walletClientType !== 'privy');
+    const ext = solanaWallets.find((w: any) => w.walletClientType !== 'privy');
     if (ext) {
       ext.disconnect();
     }
