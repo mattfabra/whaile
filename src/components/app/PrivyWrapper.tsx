@@ -1,12 +1,7 @@
 import React from 'react';
 import { PrivyProvider } from '@privy-io/react-auth';
-import { toSolanaWalletConnectors } from '@privy-io/react-auth/solana';
 
 const PRIVY_APP_ID = 'cmme0uzjx001b0cgt2hcb023n';
-
-const solanaConnectors = toSolanaWalletConnectors({
-  shouldAutoConnect: true,
-});
 
 interface PrivyWrapperProps {
   children: React.ReactNode;
@@ -28,11 +23,6 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
         embeddedWallets: {
           solana: {
             createOnLogin: 'all-users',
-          },
-        },
-        externalWallets: {
-          solana: {
-            connectors: solanaConnectors,
           },
         },
       }}
