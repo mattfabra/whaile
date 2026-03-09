@@ -150,7 +150,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
     }
 
     // Setup event listeners for account and chain changes
-    if (isMetaMaskAvailable) {
+    if (isEthereumAvailable) {
       const handleAccountsChanged = (accounts: string[]) => {
         if (accounts.length === 0) {
           disconnect();
