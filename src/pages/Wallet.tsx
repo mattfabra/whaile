@@ -20,8 +20,7 @@ import { SolanaNetworkIndicator } from "@/components/wallet/SolanaNetworkIndicat
 
 export default function Wallet() {
   const { address, isConnected, isLoading, chainId, walletType } = useUnifiedWallet();
-  const { login: privyLogin } = usePrivyWallet();
-  const { isAuthenticated } = usePrivyWallet();
+  const { login: privyLogin, isAuthenticated } = usePrivyWallet();
   const { currentNetwork } = useNetwork();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
