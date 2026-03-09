@@ -30,14 +30,23 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const retryCountRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Find embedded Solana wallet (Privy-created)
-  const embeddedWallet = solanaWallets.find(
-    (w) => w.walletClientType === 'privy'
-  );
+  // Extract embedded Solana address from user.linkedAccounts (reliable source)
+  const embeddedAddressFromLinked = (() => {
+    if (!user?.linkedAccounts) return null;
+    const solanaAccount = (user.linkedAccounts as any[]).find(
+      (account) => account.type === 'solana_wallet' && account.walletClientType === 'privy'
+    );
+    return solanaAccount?.address ?? null;
+  })();
 
-  // Find external Solana wallet (Phantom, Solflare, etc.)
+  // Find the matching wallet object from solanaWallets for signing
+  const embeddedWallet = embeddedAddressFromLinked
+    ? solanaWallets.find((w) => w.address === embeddedAddressFromLinked)
+    : solanaWallets[0]; // fallback to first wallet
+
+  // Find external Solana wallet (any wallet that isn't the embedded one)
   const externalWallet = solanaWallets.find(
-    (w) => w.walletClientType !== 'privy'
+    (w) => w.address !== embeddedAddressFromLinked
   );
 
   // Retry logic for embedded Solana wallet address
