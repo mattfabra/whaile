@@ -222,7 +222,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     } finally {
       setIsExecuting(false);
     }
-  }, [quote, user]);
+  }, [quote, solanaAddress]);
 
   return {
     quote,
