@@ -141,7 +141,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
 
   useEffect(() => {
     // Check if previously connected and if não foi uma desconexão manual
-    if (isMetaMaskAvailable && localStorage.getItem('walletConnected') === 'true' && !manualDisconnect) {
+    if (isEthereumAvailable && localStorage.getItem('walletConnected') === 'true' && !manualDisconnect) {
       // Use silent auto-connect to avoid error toasts on page load
       connect(true).catch(() => {
         // Silently fail on auto-connect
