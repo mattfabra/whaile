@@ -8,7 +8,7 @@ import { TransactionHistory } from "@/components/wallet/TransactionHistory";
 import { TokenManagement } from "@/components/wallet/TokenManagement";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
 import { Wallet as WalletIcon, Send, BookOpen, History, Settings, Link, ExternalLink, ArrowLeft, Home, Plus, ArrowRightLeft, Layers, TrendingUp } from "lucide-react";
