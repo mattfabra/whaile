@@ -112,6 +112,8 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
     </PrivyWalletContext.Provider>
   );
 };
+
+export const usePrivyWallet = () => {
   const context = useContext(PrivyWalletContext);
   if (!context) {
     throw new Error('usePrivyWallet must be used within PrivyWalletProvider');
