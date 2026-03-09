@@ -34,11 +34,11 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
   const isEthereumAvailable = typeof window !== 'undefined' && window.ethereum !== undefined;
 
   const connect = async (isAutoConnect: boolean = false) => {
-    if (!isMetaMaskAvailable) {
+    if (!isEthereumAvailable) {
       if (!isAutoConnect) {
         toast({
-          title: "MetaMask não encontrado",
-          description: "Por favor instale a extensão MetaMask para seu navegador.",
+          title: "Wallet não encontrada",
+          description: "Use o Privy para conectar sua carteira Solana.",
           variant: "destructive",
         });
       }
