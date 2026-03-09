@@ -53,7 +53,7 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (authenticated && !solanaAddress && retryCount < 5) {
       const timer = setTimeout(() => {
         console.log(`🔄 [PrivyWallet] Retry #${retryCount + 1} looking for Solana wallet... wallets:`, 
-          solanaWallets.map(w => ({ type: w.walletClientType, addr: w.address?.slice(0, 8) }))
+          solanaWallets.map((w: any) => ({ type: w.walletClientType, addr: w.address?.slice(0, 8) }))
         );
         setRetryCount(prev => prev + 1);
       }, 2000);
