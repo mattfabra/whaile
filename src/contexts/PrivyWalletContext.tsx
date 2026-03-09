@@ -89,13 +89,13 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const value: PrivyWalletContextType = {
     isAuthenticated: authenticated,
     isReady: ready,
-    address,
-    chainId: null, // Solana doesn't use EVM chainId
+    address: solanaAddress,
+    chainId: null,
     login,
     logout,
     connectWallet,
     user,
-    externalAddress,
+    externalAddress: externalSolanaAddress,
     externalChainId: null,
     isExternalConnected,
     disconnectExternalWallet,
