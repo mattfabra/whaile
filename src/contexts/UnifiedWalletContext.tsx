@@ -150,6 +150,7 @@ export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({
   const value: UnifiedWalletContextType = {
     walletType,
     address: activeWallet.address,
+    signer: null, // Solana signing is handled via Privy SDK directly
     isConnected: activeWallet.isConnected,
     chainId: activeWallet.chainId,
     isLoading,
