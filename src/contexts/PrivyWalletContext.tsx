@@ -24,10 +24,11 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { wallets } = useWallets();
 
   // Extract Solana embedded wallet address from user.linkedAccounts
+  // Extract Solana embedded wallet address from user.linkedAccounts
   const solanaAddress = useMemo(() => {
     if (!user?.linkedAccounts) return null;
-    const solanaAccount = user.linkedAccounts.find(
-      (account: any) => account.type === 'solana_wallet' && account.walletClientType === 'privy'
+    const solanaAccount = (user.linkedAccounts as any[]).find(
+      (account) => account.type === 'solana_wallet' && account.walletClientType === 'privy'
     );
     return solanaAccount?.address ?? null;
   }, [user]);
@@ -35,8 +36,8 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Find first external Solana wallet (e.g. Phantom connected via Privy)
   const externalSolanaWallet = useMemo(() => {
     if (!user?.linkedAccounts) return null;
-    return user.linkedAccounts.find(
-      (account: any) => account.type === 'solana_wallet' && account.walletClientType !== 'privy'
+    return (user.linkedAccounts as any[]).find(
+      (account) => account.type === 'solana_wallet' && account.walletClientType !== 'privy'
     ) ?? null;
   }, [user]);
 

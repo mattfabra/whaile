@@ -7,6 +7,7 @@ type WalletType = 'whaile' | 'external' | null;
 interface UnifiedWalletContextType {
   walletType: WalletType;
   address: string | null;
+  signer: any | null; // Kept for backward compatibility; Solana uses different signing
   isConnected: boolean;
   isLoading: boolean;
   chainId: number | null;
