@@ -64,7 +64,7 @@ export const WalletButton: React.FC<WalletButtonProps> = ({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56 bg-background/95 backdrop-blur-sm z-50">
           <DropdownMenuLabel>
-            {walletType === 'whaile' ? '🐳 WhAiLe Wallet' : '🦊 MetaMask'}
+            {walletType === 'whaile' ? '🐳 WhAiLe Wallet' : '🔗 Carteira Externa'}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={handleDisconnect}>

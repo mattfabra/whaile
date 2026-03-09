@@ -36,7 +36,7 @@ export const WalletSwitcher: React.FC = () => {
         
         <DropdownMenuItem className="cursor-pointer">
           <div className="flex items-center justify-between w-full">
-            <span>🦊 MetaMask</span>
+            <span>🔗 Carteira Externa</span>
             {walletType === 'external' && <Check className="h-4 w-4" />}
           </div>
         </DropdownMenuItem>

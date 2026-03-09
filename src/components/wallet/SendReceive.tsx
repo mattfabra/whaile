@@ -159,7 +159,7 @@ export function SendReceive() {
           <Alert>
             <AlertTriangle className="h-4 w-4" />
             <AlertDescription>
-              Transações serão assinadas pela sua carteira externa (MetaMask). 
+              Transações serão assinadas pela sua carteira externa. 
               A DEX apenas monta a transação.
             </AlertDescription>
           </Alert>

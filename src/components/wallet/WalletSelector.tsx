@@ -7,9 +7,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
-import { toast } from 'sonner';
 
 interface WalletSelectorProps {
   open: boolean;
@@ -20,7 +18,6 @@ export const WalletSelector: React.FC<WalletSelectorProps> = ({
   open,
   onOpenChange
 }) => {
-  const { connect, isConnecting } = useWalletConnection();
   const { login: privyLogin } = usePrivyWallet();
 
   const handleCreateWallet = () => {
@@ -28,20 +25,9 @@ export const WalletSelector: React.FC<WalletSelectorProps> = ({
     onOpenChange(false);
   };
 
-  const handleConnectMetaMask = async () => {
-    const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
-    if (!hasEthereum) {
-      toast.error('MetaMask não encontrado. Instale a extensão.');
-      return;
-    }
-    try {
-      await connect();
-      toast.success('Carteira conectada!');
-      onOpenChange(false);
-    } catch (error) {
-      console.error('Error connecting external wallet:', error);
-      toast.error('Erro ao conectar carteira externa');
-    }
+  const handleConnectExternal = () => {
+    privyLogin();
+    onOpenChange(false);
   };
 
   return (
@@ -72,28 +58,13 @@ export const WalletSelector: React.FC<WalletSelectorProps> = ({
           <Button
             variant="outline"
             className="justify-start gap-3 h-14"
-            onClick={handleConnectMetaMask}
-            disabled={isConnecting}
-          >
-            <span className="text-2xl">🦊</span>
-            <div className="flex flex-col items-start">
-              <span className="font-medium">MetaMask</span>
-              <span className="text-xs text-muted-foreground">
-                Conectar via extensão do navegador
-              </span>
-            </div>
-          </Button>
-
-          <Button
-            variant="outline"
-            className="justify-start gap-3 h-14"
-            disabled
+            onClick={handleConnectExternal}
           >
             <span className="text-2xl">🔗</span>
             <div className="flex flex-col items-start">
-              <span className="font-medium">WalletConnect</span>
+              <span className="font-medium">Carteira Externa</span>
               <span className="text-xs text-muted-foreground">
-                Em breve
+                Conectar via Privy (Phantom, Solflare, etc.)
               </span>
             </div>
           </Button>

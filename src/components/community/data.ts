@@ -160,7 +160,7 @@ export const communityPosts: Post[] = [
         likes: 2
       }
     ],
-    tags: ["Tutorial", "Metamask", "Segurança"]
+    tags: ["Tutorial", "Wallet", "Segurança"]
   },
   {
     id: 3,

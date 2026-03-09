@@ -177,7 +177,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
         window.ethereum.removeListener('chainChanged', handleChainChanged);
       };
     }
-  }, [account, isMetaMaskAvailable, manualDisconnect]);
+  }, [account, isEthereumAvailable, manualDisconnect]);
 
   // Save connection state
   useEffect(() => {

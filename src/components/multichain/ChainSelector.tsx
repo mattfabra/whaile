@@ -45,8 +45,8 @@ export const ChainSelector: React.FC = () => {
             </Badge>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Rede controlada pela MetaMask</p>
-            <p className="text-xs text-muted-foreground">Mude a rede diretamente na sua wallet</p>
+            <p>Rede Solana</p>
+            <p className="text-xs text-muted-foreground">Rede configurada automaticamente</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>

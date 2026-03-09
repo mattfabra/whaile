@@ -126,7 +126,7 @@ Real-time subscriptions
 
 1. **Connect Wallet**
    - Click "Connect Wallet" in the navigation
-   - Select your wallet provider (MetaMask, WalletConnect, etc.)
+   - Select your wallet provider (Phantom, Solflare, or WhAiLe Wallet)
    - Approve the connection request
 
 2. **Fund Your Wallet**

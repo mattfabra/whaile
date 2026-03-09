@@ -11,8 +11,8 @@ export function ExportImport() {
         <AlertTriangle className="h-4 w-4" />
         <AlertTitle>Não disponível</AlertTitle>
         <AlertDescription>
-          A exportação de seed phrase não está disponível para carteiras externas (MetaMask).
-          Gerencie suas chaves diretamente pela extensão MetaMask.
+           A exportação de seed phrase não está disponível para carteiras externas.
+           Gerencie suas chaves diretamente pela sua wallet externa.
         </AlertDescription>
       </Alert>
     </div>
