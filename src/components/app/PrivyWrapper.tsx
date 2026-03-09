@@ -20,7 +20,7 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
           walletList: ['metamask', 'phantom', 'rainbow', 'coinbase_wallet', 'detected_wallets'],
         },
         embeddedWallets: {
-          solana: {
+          ethereum: {
             createOnLogin: 'users-without-wallets',
           },
         },

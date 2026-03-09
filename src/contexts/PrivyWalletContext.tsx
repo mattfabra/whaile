@@ -4,12 +4,13 @@ import { usePrivy, useWallets } from '@privy-io/react-auth';
 interface PrivyWalletContextType {
   isAuthenticated: boolean;
   isReady: boolean;
-  address: string | null;
+  address: string | null; // Solana address (base58)
   chainId: number | null;
   login: () => void;
   logout: () => Promise<void>;
   connectWallet: () => void;
   user: any;
+  // External wallet info (non-embedded, e.g. Phantom)
   externalAddress: string | null;
   externalChainId: number | null;
   isExternalConnected: boolean;
@@ -21,69 +22,46 @@ const PrivyWalletContext = createContext<PrivyWalletContextType | undefined>(und
 export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { ready, authenticated, login, logout, connectWallet, user } = usePrivy();
   const { wallets } = useWallets();
-  const [retryCount, setRetryCount] = useState(0);
 
-  // Extract Solana embedded wallet address from linkedAccounts
+  // Extract Solana embedded wallet address from user.linkedAccounts
+  // Extract Solana embedded wallet address from user.linkedAccounts
   const solanaAddress = useMemo(() => {
-    const accounts = (user?.linkedAccounts as any[]) ?? [];
-    // Primary: embedded Solana wallet
-    const embedded = accounts.find(
-      (a) => a.type === 'solana_wallet' && a.walletClientType === 'privy'
+    if (!user?.linkedAccounts) return null;
+    const solanaAccount = (user.linkedAccounts as any[]).find(
+      (account) => account.type === 'solana_wallet' && account.walletClientType === 'privy'
     );
-    if (embedded?.address) return embedded.address;
-    // Fallback: any Solana wallet
-    const anySolana = accounts.find((a) => a.type === 'solana_wallet');
-    return anySolana?.address ?? null;
-  }, [user?.linkedAccounts, retryCount]);
+    return solanaAccount?.address ?? null;
+  }, [user]);
 
-  // Extract external Solana wallet (Phantom etc.)
-  const externalSolanaAddress = useMemo(() => {
-    const accounts = (user?.linkedAccounts as any[]) ?? [];
-    const ext = accounts.find(
-      (a) => a.type === 'solana_wallet' && a.walletClientType !== 'privy'
-    );
-    if (ext?.address) return ext.address;
-    // Fallback: check wallets array for non-embedded
-    const extW = wallets.find((w: any) => w.walletClientType !== 'privy' && w.connectorType !== 'embedded');
-    return extW?.address ?? null;
-  }, [user?.linkedAccounts, wallets, retryCount]);
+  // Find first external Solana wallet (e.g. Phantom connected via Privy)
+  const externalSolanaWallet = useMemo(() => {
+    if (!user?.linkedAccounts) return null;
+    return (user.linkedAccounts as any[]).find(
+      (account) => account.type === 'solana_wallet' && account.walletClientType !== 'privy'
+    ) ?? null;
+  }, [user]);
 
-  const isExternalConnected = !!externalSolanaAddress;
+  // Also check wallets array for external non-embedded wallets
+  const externalWalletFromArray = useMemo(() => {
+    return wallets.find(w => w.walletClientType !== 'privy' && w.connectorType !== 'embedded') ?? null;
+  }, [wallets]);
 
-  // Retry if authenticated but no Solana address found yet (Privy may still be creating it)
-  useEffect(() => {
-    if (authenticated && !solanaAddress && retryCount < 5) {
-      const timer = setTimeout(() => {
-        console.log(`🔄 [PrivyWallet] Retry #${retryCount + 1} looking for Solana wallet...`,
-          'LinkedAccounts:', (user?.linkedAccounts as any[])?.map((a: any) => ({ type: a.type, client: a.walletClientType }))
-        );
-        setRetryCount(prev => prev + 1);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [authenticated, solanaAddress, retryCount, user?.linkedAccounts]);
+  const externalAddress = externalSolanaWallet?.address ?? externalWalletFromArray?.address ?? null;
+  const isExternalConnected = !!externalAddress;
 
-  // Reset retry on user change
-  useEffect(() => {
-    setRetryCount(0);
-  }, [user?.id]);
+  const address = solanaAddress;
 
   useEffect(() => {
     if (solanaAddress) {
       console.log(`🐳 [PrivyWallet] Solana embedded wallet: ${solanaAddress}`);
     }
-    if (externalSolanaAddress) {
-      console.log(`🔗 [PrivyWallet] External Solana wallet: ${externalSolanaAddress}`);
+    if (externalAddress) {
+      console.log(`🔗 [PrivyWallet] External wallet: ${externalAddress}`);
     }
-    if (authenticated && !solanaAddress) {
-      console.log('⚠️ [PrivyWallet] Authenticated but no Solana wallet yet. LinkedAccounts:',
-        (user?.linkedAccounts as any[])?.map((a: any) => ({ type: a.type, client: a.walletClientType }))
-      );
-    }
-  }, [solanaAddress, externalSolanaAddress, authenticated, user?.linkedAccounts]);
+  }, [solanaAddress, externalAddress]);
 
   const disconnectExternalWallet = () => {
-    const extWallet = wallets.find((w: any) => w.walletClientType !== 'privy' && w.connectorType !== 'embedded');
+    const extWallet = wallets.find(w => w.walletClientType !== 'privy' && w.connectorType !== 'embedded');
     if (extWallet) {
       extWallet.disconnect();
     }
@@ -92,13 +70,13 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const value: PrivyWalletContextType = {
     isAuthenticated: authenticated,
     isReady: ready,
-    address: solanaAddress,
-    chainId: null,
+    address,
+    chainId: null, // Solana doesn't use EVM chainId
     login,
     logout,
     connectWallet,
     user,
-    externalAddress: externalSolanaAddress,
+    externalAddress,
     externalChainId: null,
     isExternalConnected,
     disconnectExternalWallet,
