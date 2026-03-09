@@ -151,7 +151,6 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       return { success: false, error: 'Nenhuma cotação disponível' };
     }
 
-    const solanaAddress = user?.wallet?.address;
     if (!solanaAddress) {
       return { success: false, error: 'Conecte sua carteira para realizar a troca' };
     }
