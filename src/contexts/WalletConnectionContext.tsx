@@ -103,7 +103,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
         // Request already pending
         toast({
           title: "Solicitação pendente",
-          description: "Verifique sua carteira MetaMask para aprovar a conexão.",
+          description: "Verifique sua carteira para aprovar a conexão.",
           variant: "default",
         });
       } else if (errorMessage.includes("Failed to connect")) {
