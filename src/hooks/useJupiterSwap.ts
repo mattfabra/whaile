@@ -7,7 +7,7 @@
  * - Execução via Privy wallet
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { jupiterService, QuoteResult, JupiterQuoteResponse } from '@/services/solana/jupiterService';
 import { VersionedTransaction } from '@solana/web3.js';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
@@ -37,7 +37,16 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
 
-  const { address, user } = usePrivyWallet();
+  const { address: privyAddress, user } = usePrivyWallet();
+
+  // Get Solana address from linkedAccounts
+  const solanaAddress = useMemo(() => {
+    if (!user?.linkedAccounts) return privyAddress;
+    const solanaAccount = (user.linkedAccounts as any[]).find(
+      (account) => account.type === 'solana_wallet'
+    );
+    return solanaAccount?.address ?? privyAddress;
+  }, [user, privyAddress]);
 
   // Load Jupiter token list on mount
   useEffect(() => {
@@ -142,7 +151,6 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       return { success: false, error: 'Nenhuma cotação disponível' };
     }
 
-    const solanaAddress = user?.wallet?.address;
     if (!solanaAddress) {
       return { success: false, error: 'Conecte sua carteira para realizar a troca' };
     }
@@ -214,7 +222,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     } finally {
       setIsExecuting(false);
     }
-  }, [quote, user]);
+  }, [quote, solanaAddress]);
 
   return {
     quote,
