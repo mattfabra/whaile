@@ -15,7 +15,7 @@ export const WalletSwitcher: React.FC = () => {
   const { walletType, isExternalConnected } = useUnifiedWallet();
 
   const getWalletLabel = () => {
-    if (walletType === 'external') return '🦊 MetaMask';
+    if (walletType === 'external') return '🔗 Carteira Externa';
     return 'Selecionar Carteira';
   };
 
