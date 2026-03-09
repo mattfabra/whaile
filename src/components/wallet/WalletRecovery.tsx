@@ -18,13 +18,13 @@ export const WalletRecovery: React.FC<WalletRecoveryProps> = ({ open, onOpenChan
             Recuperar Wallet
           </DialogTitle>
           <DialogDescription>
-            A recuperação de wallet é gerenciada diretamente pelo MetaMask.
+            A recuperação de wallet é gerenciada pelo Privy.
           </DialogDescription>
         </DialogHeader>
         <Alert>
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
-            Para recuperar sua carteira, utilize a opção de importação de seed phrase diretamente na extensão MetaMask.
+            Para recuperar sua carteira, utilize as opções de recuperação disponíveis no Privy (email, Google, etc.).
           </AlertDescription>
         </Alert>
       </DialogContent>

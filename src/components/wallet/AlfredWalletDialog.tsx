@@ -37,7 +37,7 @@ export const AlfredWalletDialog: React.FC<AlfredWalletDialogProps> = ({
       case 'switch-to-external':
         return {
           title: 'Conectar Carteira Externa',
-          description: 'Você deseja usar sua carteira externa (MetaMask, TrustWallet, Ledger, etc.) para assinar transações em vez da carteira WhAiLe? Todas as operações (swap, staking, lending, seguros) usarão a carteira externa.',
+          description: 'Você deseja usar sua carteira externa (Phantom, Solflare, Ledger, etc.) para assinar transações em vez da carteira WhAiLe? Todas as operações (swap, staking, lending, seguros) usarão a carteira externa.',
           showCancel: true,
           confirmText: 'Sim, usar carteira externa',
           cancelText: 'Cancelar'

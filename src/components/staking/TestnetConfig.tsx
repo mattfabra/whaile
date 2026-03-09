@@ -50,7 +50,7 @@ export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) =>
         params: [{ chainId: network.chainId }],
       });
     } catch (switchError: any) {
-      // Essa rede não está instalada no MetaMask
+      // Essa rede não está instalada na wallet
       if (switchError.code === 4902) {
         try {
           await window.ethereum.request({

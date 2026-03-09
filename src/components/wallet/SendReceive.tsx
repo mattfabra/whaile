@@ -86,7 +86,7 @@ export function SendReceive() {
         value: ethers.parseEther(amount),
       };
 
-      // Request signature via connected wallet (MetaMask popup for external)
+      // Request signature via connected wallet
       toast({
         title: walletType === 'external' ? "Confirme na sua carteira" : "Assinando transação...",
         description: "A transação será enviada após confirmação",
@@ -159,7 +159,7 @@ export function SendReceive() {
           <Alert>
             <AlertTriangle className="h-4 w-4" />
             <AlertDescription>
-              Transações serão assinadas pela sua carteira externa (MetaMask). 
+              Transações serão assinadas pela sua carteira externa. 
               A DEX apenas monta a transação.
             </AlertDescription>
           </Alert>

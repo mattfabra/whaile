@@ -2,10 +2,8 @@ import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ShieldCheck, Loader2, Plus, Wallet } from 'lucide-react';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
+import { ShieldCheck, Plus, Wallet } from 'lucide-react';
 import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
-import { toast } from 'sonner';
 
 interface WalletOnboardingProps {
   open: boolean;
@@ -13,7 +11,6 @@ interface WalletOnboardingProps {
 }
 
 export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpenChange }) => {
-  const { connect, isConnecting } = useWalletConnection();
   const { login: privyLogin } = usePrivyWallet();
 
   const handleCreateWallet = () => {
@@ -21,29 +18,9 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
     onOpenChange(false);
   };
 
-  const handleConnectMetaMask = async () => {
-    const hasEthereum = typeof window !== 'undefined' && !!(window as any).ethereum;
-    if (!hasEthereum) {
-      toast.error('MetaMask não encontrado. Instale a extensão no seu navegador.', {
-        duration: 5000,
-        action: {
-          label: 'Instalar',
-          onClick: () => window.open('https://metamask.io/download/', '_blank'),
-        },
-      });
-      return;
-    }
-
-    try {
-      await connect();
-      onOpenChange(false);
-      toast.success('Carteira conectada com sucesso!');
-    } catch (error: any) {
-      console.error('[WalletOnboarding] Connect wallet error:', error);
-      if (error?.code !== 4001) {
-        toast.error('Erro ao conectar. Verifique se o MetaMask está desbloqueado.');
-      }
-    }
+  const handleConnectExternal = () => {
+    privyLogin();
+    onOpenChange(false);
   };
 
   return (
@@ -83,17 +60,12 @@ export const WalletOnboarding: React.FC<WalletOnboardingProps> = ({ open, onOpen
               variant="outline"
               className="w-full h-14 justify-start gap-3"
               size="lg"
-              onClick={handleConnectMetaMask}
-              disabled={isConnecting}
+              onClick={handleConnectExternal}
             >
-              {isConnecting ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <span className="text-xl">🦊</span>
-              )}
+              <span className="text-xl">🔗</span>
               <div className="flex flex-col items-start">
-                <span className="font-medium">{isConnecting ? 'Conectando...' : 'Conectar MetaMask'}</span>
-                <span className="text-xs text-muted-foreground">Extensão do navegador</span>
+                <span className="font-medium">Carteira Externa</span>
+                <span className="text-xs text-muted-foreground">Conectar via Privy (Phantom, Solflare, etc.)</span>
               </div>
             </Button>
           </div>

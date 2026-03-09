@@ -8,7 +8,7 @@ import { TransactionHistory } from "@/components/wallet/TransactionHistory";
 import { TokenManagement } from "@/components/wallet/TokenManagement";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
+
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
 import { Wallet as WalletIcon, Send, BookOpen, History, Settings, Link, ExternalLink, ArrowLeft, Home, Plus, ArrowRightLeft, Layers, TrendingUp } from "lucide-react";
@@ -20,8 +20,7 @@ import { SolanaNetworkIndicator } from "@/components/wallet/SolanaNetworkIndicat
 
 export default function Wallet() {
   const { address, isConnected, isLoading, chainId, walletType } = useUnifiedWallet();
-  const { login: privyLogin } = usePrivyWallet();
-  const { connect: connectMetaMask, isConnecting } = useWalletConnection();
+  const { login: privyLogin, isAuthenticated } = usePrivyWallet();
   const { currentNetwork } = useNetwork();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
@@ -70,10 +69,10 @@ export default function Wallet() {
               onClick={() => {
                 setShowOnboarding(true);
               }}
-              disabled={isConnecting}
+              
               className="gap-2"
             >
-              🔗 {isConnecting ? 'Conectando...' : 'Connect Wallet'}
+              🔗 Connect Wallet
             </Button>
           </div>
         </Card>

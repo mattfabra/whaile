@@ -2,7 +2,7 @@
  * @deprecated Este hook está DEPRECADO. Use useOnchainAssets em vez disso.
  * 
  * MOTIVO DA DEPRECAÇÃO:
- * Este hook usa useWalletConnection que SÓ reconhece wallets externas (MetaMask).
+ * Este hook usa useWalletConnection que SÓ reconhece wallets externas via window.ethereum.
  * Para garantir sincronização entre todas as wallets (interna WhAiLe + externa),
  * use useOnchainAssets que usa useUnifiedWallet como fonte única de verdade.
  * 

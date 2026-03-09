@@ -31,14 +31,14 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
   const { toast } = useToast();
 
   // Check if window.ethereum is available
-  const isMetaMaskAvailable = typeof window !== 'undefined' && window.ethereum !== undefined;
+  const isEthereumAvailable = typeof window !== 'undefined' && window.ethereum !== undefined;
 
   const connect = async (isAutoConnect: boolean = false) => {
-    if (!isMetaMaskAvailable) {
+    if (!isEthereumAvailable) {
       if (!isAutoConnect) {
         toast({
-          title: "MetaMask não encontrado",
-          description: "Por favor instale a extensão MetaMask para seu navegador.",
+          title: "Wallet não encontrada",
+          description: "Use o Privy para conectar sua carteira Solana.",
           variant: "destructive",
         });
       }
@@ -103,14 +103,14 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
         // Request already pending
         toast({
           title: "Solicitação pendente",
-          description: "Verifique sua carteira MetaMask para aprovar a conexão.",
+          description: "Verifique sua carteira para aprovar a conexão.",
           variant: "default",
         });
       } else if (errorMessage.includes("Failed to connect")) {
         // Generic connection failure
         toast({
           title: "Falha na conexão",
-          description: "Verifique se o MetaMask está desbloqueado e tente novamente.",
+          description: "Verifique se sua carteira está desbloqueada e tente novamente.",
           variant: "destructive",
         });
       } else {
@@ -141,7 +141,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
 
   useEffect(() => {
     // Check if previously connected and if não foi uma desconexão manual
-    if (isMetaMaskAvailable && localStorage.getItem('walletConnected') === 'true' && !manualDisconnect) {
+    if (isEthereumAvailable && localStorage.getItem('walletConnected') === 'true' && !manualDisconnect) {
       // Use silent auto-connect to avoid error toasts on page load
       connect(true).catch(() => {
         // Silently fail on auto-connect
@@ -150,7 +150,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
     }
 
     // Setup event listeners for account and chain changes
-    if (isMetaMaskAvailable) {
+    if (isEthereumAvailable) {
       const handleAccountsChanged = (accounts: string[]) => {
         if (accounts.length === 0) {
           disconnect();
@@ -165,7 +165,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
 
       const handleChainChanged = (chainIdHex: string) => {
         setChainId(Number(chainIdHex));
-        // Reload the page as recommended by MetaMask
+        // Reload the page as recommended
         window.location.reload();
       };
 
@@ -177,7 +177,7 @@ export const WalletConnectionProvider: React.FC<WalletConnectionProviderProps> =
         window.ethereum.removeListener('chainChanged', handleChainChanged);
       };
     }
-  }, [account, isMetaMaskAvailable, manualDisconnect]);
+  }, [account, isEthereumAvailable, manualDisconnect]);
 
   // Save connection state
   useEffect(() => {

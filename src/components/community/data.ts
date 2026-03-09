@@ -141,7 +141,7 @@ export const communityPosts: Post[] = [
       tier: "expert",
       verified: false
     },
-    content: "Preparei um passo a passo completo para configurar a Metamask, incluindo dicas de segurança que aprendi nos últimos 3 anos trabalhando com cripto. Não esqueçam de ativar a autenticação de dois fatores!",
+    content: "Preparei um passo a passo completo para configurar sua wallet Solana, incluindo dicas de segurança que aprendi nos últimos 3 anos trabalhando com cripto. Não esqueçam de ativar a autenticação de dois fatores!",
     date: "2023-04-04T18:22:00Z",
     likes: 38,
     comments: [
@@ -160,7 +160,7 @@ export const communityPosts: Post[] = [
         likes: 2
       }
     ],
-    tags: ["Tutorial", "Metamask", "Segurança"]
+    tags: ["Tutorial", "Wallet", "Segurança"]
   },
   {
     id: 3,

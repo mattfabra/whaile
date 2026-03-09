@@ -60,7 +60,7 @@ const Documentation = () => {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground mb-4">
-                Start by connecting your Web3 wallet (MetaMask, WalletConnect, etc.)
+                Start by connecting your Solana wallet (Phantom, Solflare, etc.) or create a WhAiLe Wallet
               </p>
               <div className="bg-muted p-4 rounded-lg">
                 <code className="text-sm">
