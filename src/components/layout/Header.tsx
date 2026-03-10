@@ -131,7 +131,7 @@ export const Header = () => {
                 </div>
 
                 {/* Address dropdown */}
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm" className="gap-1 text-xs font-mono">
                       {walletAddress ? abbreviateAddress(walletAddress) : '...'}
