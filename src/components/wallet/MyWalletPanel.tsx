@@ -240,8 +240,14 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
             <DialogDescription>Compartilhe seu endereço Solana para receber tokens</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-4">
-            <div className="bg-white rounded-lg p-2">
-              <canvas ref={canvasRef} />
+            <div className="bg-white rounded-lg p-4">
+              {walletAddress ? (
+                <QRCodeSVG value={walletAddress} size={200} />
+              ) : (
+                <div className="w-[200px] h-[200px] flex items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              )}
             </div>
             <div className="w-full">
               <label className="text-xs text-muted-foreground font-medium">Seu endereço</label>
