@@ -7,7 +7,7 @@ import { AddressBook } from "@/components/wallet/AddressBook";
 import { TransactionHistory } from "@/components/wallet/TransactionHistory";
 import { TokenManagement } from "@/components/wallet/TokenManagement";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
+import { usePrivy } from "@privy-io/react-auth";
 
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useNavigate } from "react-router-dom";
@@ -19,8 +19,8 @@ import { Card } from "@/components/ui/card";
 import { SolanaNetworkIndicator } from "@/components/wallet/SolanaNetworkIndicator";
 
 export default function Wallet() {
-  const { address, isConnected, isLoading, chainId, walletType } = useUnifiedWallet();
-  const { login: privyLogin, isAuthenticated } = usePrivyWallet();
+  const { address, isConnected, isLoading, walletType } = useUnifiedWallet();
+  const { login, authenticated } = usePrivy();
   const { currentNetwork } = useNetwork();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
@@ -59,17 +59,14 @@ export default function Wallet() {
             Crie uma wallet ou conecte uma existente para visualizar seus ativos e operar na DEX.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Button size="lg" onClick={() => privyLogin()} className="gap-2">
+            <Button size="lg" onClick={() => login()} className="gap-2">
               <Plus className="h-4 w-4" />
               🐳 Create WhAiLe Wallet
             </Button>
             <Button
               size="lg"
               variant="outline"
-              onClick={() => {
-                setShowOnboarding(true);
-              }}
-              
+              onClick={() => login()}
               className="gap-2"
             >
               🔗 Connect Wallet

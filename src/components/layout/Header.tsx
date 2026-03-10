@@ -2,14 +2,13 @@ import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { GraduationCap, Users, Wallet, LogOut, Book, Download, Lock, Plus, Settings } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { UserProfile } from "@/components/user/UserProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { SolanaNetworkIndicator } from "@/components/wallet/SolanaNetworkIndicator";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { usePrivyWallet } from "@/contexts/PrivyWalletContext";
+import { usePrivy } from "@privy-io/react-auth";
 import { WalletUnlock } from "@/components/wallet/WalletUnlock";
 import { toast } from "sonner";
 import {
@@ -21,38 +20,24 @@ import {
 
 export const Header = () => {
   const navigate = useNavigate();
-  const { user, profile, signOut } = useAuth();
+  const { user: supabaseUser, profile, signOut } = useAuth();
   const { isConnected, address, walletType, lockAllWallets, unlockWallet, isWalletLocked, disconnectWallet } = useUnifiedWallet();
-  const { login: privyLogin, isAuthenticated: isPrivyAuth, connectWallet, disconnectExternalWallet } = usePrivyWallet();
+  const { login, logout, authenticated, user: privyUser } = usePrivy();
   const location = useLocation();
   const [showUnlockModal, setShowUnlockModal] = React.useState(false);
 
-  const truncateAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+  const truncateAddress = (addr: string) => `${addr.slice(0, 4)}...${addr.slice(-4)}`;
 
-  const handleCreateWallet = () => {
-    privyLogin();
-  };
-
-  const handleConnectWallet = () => {
-    // If WhAiLe wallet is active, disconnect it first
-    if (walletType === 'whaile') {
-      disconnectWallet();
-    }
-    // Use Privy's native connectWallet modal
-    connectWallet();
-  };
-
-  const handleReconnectWhaile = () => {
-    // If wallet is locked, show unlock modal instead
+  const handleWhaileWalletClick = () => {
     if (isWalletLocked) {
       setShowUnlockModal(true);
       return;
     }
-    // If external wallet is active, disconnect it first
-    if (walletType === 'external') {
-      disconnectExternalWallet();
-    }
-    privyLogin();
+    login();
+  };
+
+  const handleConnectWallet = () => {
+    login();
   };
 
   const handleUnlockConfirm = () => {
@@ -62,16 +47,26 @@ export const Header = () => {
   };
 
   const handleLockWallet = () => {
-    if (walletType === 'external') {
-      disconnectExternalWallet();
-    }
     lockAllWallets();
     toast.info('Wallet bloqueada com sucesso.');
   };
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+      disconnectWallet();
+      if (supabaseUser) {
+        await signOut();
+      }
+      toast.success('Logout realizado com sucesso.');
+    } catch (err) {
+      console.error('Logout error:', err);
+    }
+  };
+
   const handleAuthAction = () => {
-    if (user) {
-      signOut();
+    if (supabaseUser || authenticated) {
+      handleLogout();
     } else {
       navigate('/auth');
     }
@@ -96,6 +91,9 @@ export const Header = () => {
     }
   }, [location.pathname]);
 
+  // Determine if wallet is active (authenticated + address available + not locked)
+  const isWalletActive = isConnected && address && !isWalletLocked;
+
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="px-4 py-3">
@@ -107,7 +105,7 @@ export const Header = () => {
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto DEX.</p>
             </div>
             <div className="flex items-center gap-2">
-              {isConnected && address ? (
+              {isWalletActive ? (
                 <>
                   <SolanaNetworkIndicator />
                   <Button
@@ -138,7 +136,7 @@ export const Header = () => {
                   </Button>
                   <SecurityAlerts />
                   <NotificationCenter />
-                  {user && profile && (
+                  {(supabaseUser && profile) && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button className="flex flex-col items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity min-h-0">
@@ -162,40 +160,35 @@ export const Header = () => {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}
+                  {/* If Privy authenticated but no Supabase profile, show logout button */}
+                  {authenticated && !(supabaseUser && profile) && (
+                    <Button variant="ghost" size="sm" onClick={handleLogout} title="Sair">
+                      <LogOut className="h-3 w-3" />
+                    </Button>
+                  )}
                 </>
               ) : (
                 <div className="flex items-center gap-2">
-                  {isPrivyAuth ? (
-                    <>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={handleReconnectWhaile}
-                        className="gap-1"
-                      >
-                        <Wallet className="h-3 w-3" />
-                        <span className="text-xs">WhAiLe Wallet</span>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleConnectWallet}
-                        className="gap-1"
-                      >
-                        <Wallet className="h-3 w-3" />
-                        <span className="text-xs">Connect Wallet</span>
-                      </Button>
-                    </>
+                  {isWalletLocked && authenticated ? (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={handleWhaileWalletClick}
+                      className="gap-1"
+                    >
+                      <Lock className="h-3 w-3" />
+                      <span className="text-xs">Unlock Wallet</span>
+                    </Button>
                   ) : (
                     <>
                       <Button
                         variant="default"
                         size="sm"
-                        onClick={handleCreateWallet}
+                        onClick={handleWhaileWalletClick}
                         className="gap-1"
                       >
-                        <Plus className="h-3 w-3" />
-                        <span className="text-xs">Create Wallet</span>
+                        <Wallet className="h-3 w-3" />
+                        <span className="text-xs">WhAiLe Wallet</span>
                       </Button>
                       <Button
                         variant="outline"
