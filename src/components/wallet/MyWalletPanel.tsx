@@ -1,17 +1,55 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Copy, Lock, ExternalLink, Loader2, Coins } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, X } from 'lucide-react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import QRCode from 'qrcode';
 
 interface MyWalletPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+type PanelView = 'main' | 'send';
+
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
   const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, login } = useUnifiedWallet();
+
+  const [view, setView] = useState<PanelView>('main');
+  const [receiveOpen, setReceiveOpen] = useState(false);
+
+  // Send form state
+  const [sendTo, setSendTo] = useState('');
+  const [sendAmount, setSendAmount] = useState('');
+  const [sendToken, setSendToken] = useState('SOL');
+
+  // QR code
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Reset view when panel closes
+  useEffect(() => {
+    if (!open) {
+      setView('main');
+      setSendTo('');
+      setSendAmount('');
+      setSendToken('SOL');
+    }
+  }, [open]);
+
+  // Generate QR code when receive modal opens
+  useEffect(() => {
+    if (receiveOpen && walletAddress && canvasRef.current) {
+      QRCode.toCanvas(canvasRef.current, walletAddress, {
+        width: 200,
+        margin: 2,
+        color: { dark: '#000000', light: '#ffffff' },
+      });
+    }
+  }, [receiveOpen, walletAddress]);
 
   const copyAddress = () => {
     if (walletAddress) {
@@ -29,84 +67,208 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     login();
   };
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle className="text-lg">Minha Carteira</SheetTitle>
-          <SheetDescription>Gerencie sua Whaile Wallet</SheetDescription>
-        </SheetHeader>
+  const handleViewHistory = () => {
+    if (walletAddress) {
+      window.open(`https://solscan.io/account/${walletAddress}`, '_blank');
+    }
+  };
 
-        <div className="mt-6 space-y-6">
-          {/* Address */}
-          <div className="space-y-2">
-            <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
-              <code className="text-xs flex-1 break-all text-foreground">{walletAddress}</code>
-              <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
-                <Copy className="h-3.5 w-3.5" />
+  const handleSendConfirm = () => {
+    if (!sendTo || !sendAmount) {
+      toast.error('Preencha todos os campos');
+      return;
+    }
+    // TODO: Implement actual Solana transfer via @solana/web3.js
+    toast.info('Funcionalidade de envio será implementada em breve');
+    setView('main');
+    setSendTo('');
+    setSendAmount('');
+  };
+
+  return (
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle className="text-lg">
+              {view === 'send' ? (
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setView('main')}>
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                  Enviar
+                </div>
+              ) : (
+                'Minha Carteira'
+              )}
+            </SheetTitle>
+            <SheetDescription>
+              {view === 'send' ? 'Envie tokens para outro endereço Solana' : 'Gerencie sua Whaile Wallet'}
+            </SheetDescription>
+          </SheetHeader>
+
+          {view === 'main' && (
+            <div className="mt-6 space-y-6">
+              {/* Address */}
+              <div className="space-y-2">
+                <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
+                  <code className="text-xs flex-1 break-all text-foreground">{walletAddress}</code>
+                  <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
+                    <Copy className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* SOL Balance */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-muted-foreground font-medium">Saldo</label>
+                  {isLoadingBalance && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+                </div>
+                <div className="p-4 rounded-lg bg-muted/50 border border-border">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] flex items-center justify-center">
+                      <span className="text-xs font-bold text-white">S</span>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-foreground">{solBalance.toFixed(4)} SOL</p>
+                      <p className="text-xs text-muted-foreground">Solana</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tokens */}
+              <div className="space-y-2">
+                <label className="text-xs text-muted-foreground font-medium">Tokens</label>
+                {tokens.length === 0 ? (
+                  <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
+                    <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
+                    <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {tokens.map((token, i) => (
+                      <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
+                        <div className="min-w-0">
+                          <p className="text-xs font-mono truncate text-foreground">{token.mint.slice(0, 8)}...{token.mint.slice(-4)}</p>
+                        </div>
+                        <p className="text-sm font-medium text-foreground">{token.amount.toFixed(4)}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick Actions */}
+              <div className="grid grid-cols-3 gap-2">
+                <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setView('send')}>
+                  <Send className="h-4 w-4" />
+                  <span className="text-[10px]">Enviar</span>
+                </Button>
+                <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setReceiveOpen(true)}>
+                  <QrCode className="h-4 w-4" />
+                  <span className="text-[10px]">Receber</span>
+                </Button>
+                <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={handleViewHistory}>
+                  <History className="h-4 w-4" />
+                  <span className="text-[10px]">Ver histórico</span>
+                </Button>
+              </div>
+
+              {/* Other Actions */}
+              <div className="space-y-2 pt-2">
+                <Button variant="outline" className="w-full gap-2" onClick={refreshBalance} disabled={isLoadingBalance}>
+                  {isLoadingBalance ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Atualizar saldos
+                </Button>
+                <Button variant="outline" className="w-full gap-2" onClick={handleConnectExternal}>
+                  <ExternalLink className="h-4 w-4" />
+                  Conectar wallet externa
+                </Button>
+                <Button variant="destructive" className="w-full gap-2" onClick={handleLock}>
+                  <Lock className="h-4 w-4" />
+                  Bloquear carteira
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Send View */}
+          {view === 'send' && (
+            <div className="mt-6 space-y-4">
+              <div className="space-y-2">
+                <label className="text-xs text-muted-foreground font-medium">Token</label>
+                <Select value={sendToken} onValueChange={setSendToken}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="SOL">SOL ({solBalance.toFixed(4)})</SelectItem>
+                    {tokens.map((token, i) => (
+                      <SelectItem key={i} value={token.mint}>
+                        {token.mint.slice(0, 6)}... ({token.amount.toFixed(4)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs text-muted-foreground font-medium">Endereço de destino</label>
+                <Input
+                  placeholder="Endereço Solana (base58)"
+                  value={sendTo}
+                  onChange={(e) => setSendTo(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs text-muted-foreground font-medium">Valor</label>
+                <Input
+                  type="number"
+                  placeholder="0.00"
+                  value={sendAmount}
+                  onChange={(e) => setSendAmount(e.target.value)}
+                  min="0"
+                  step="any"
+                />
+              </div>
+
+              <Button className="w-full gap-2 mt-4" onClick={handleSendConfirm}>
+                <Send className="h-4 w-4" />
+                Confirmar envio
               </Button>
             </div>
-          </div>
+          )}
+        </SheetContent>
+      </Sheet>
 
-          {/* SOL Balance */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs text-muted-foreground font-medium">Saldo</label>
-              {isLoadingBalance && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+      {/* Receive Modal */}
+      <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Receber</DialogTitle>
+            <DialogDescription>Compartilhe seu endereço Solana para receber tokens</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-4 py-4">
+            <div className="bg-white rounded-lg p-2">
+              <canvas ref={canvasRef} />
             </div>
-            <div className="p-4 rounded-lg bg-muted/50 border border-border">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] flex items-center justify-center">
-                  <span className="text-xs font-bold text-white">S</span>
-                </div>
-                <div>
-                  <p className="font-semibold text-foreground">{solBalance.toFixed(4)} SOL</p>
-                  <p className="text-xs text-muted-foreground">Solana</p>
-                </div>
+            <div className="w-full">
+              <label className="text-xs text-muted-foreground font-medium">Seu endereço</label>
+              <div className="flex items-center gap-2 p-3 mt-1 rounded-lg bg-muted/50 border border-border">
+                <code className="text-xs flex-1 break-all text-foreground">{walletAddress}</code>
+                <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
               </div>
             </div>
           </div>
-
-          {/* Tokens */}
-          <div className="space-y-2">
-            <label className="text-xs text-muted-foreground font-medium">Tokens</label>
-            {tokens.length === 0 ? (
-              <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
-                <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
-                <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {tokens.map((token, i) => (
-                  <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
-                    <div className="min-w-0">
-                      <p className="text-xs font-mono truncate text-foreground">{token.mint.slice(0, 8)}...{token.mint.slice(-4)}</p>
-                    </div>
-                    <p className="text-sm font-medium text-foreground">{token.amount.toFixed(4)}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Actions */}
-          <div className="space-y-2 pt-2">
-            <Button variant="outline" className="w-full gap-2" onClick={refreshBalance} disabled={isLoadingBalance}>
-              {isLoadingBalance ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Atualizar saldos
-            </Button>
-            <Button variant="outline" className="w-full gap-2" onClick={handleConnectExternal}>
-              <ExternalLink className="h-4 w-4" />
-              Conectar wallet externa
-            </Button>
-            <Button variant="destructive" className="w-full gap-2" onClick={handleLock}>
-              <Lock className="h-4 w-4" />
-              Bloquear carteira
-            </Button>
-          </div>
-        </div>
-      </SheetContent>
-    </Sheet>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
