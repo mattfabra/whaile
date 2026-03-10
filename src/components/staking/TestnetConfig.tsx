@@ -45,7 +45,7 @@ export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) =>
     }
     
     try {
-      await window.ethereum.request({
+      await (window as any).ethereum.request({
         method: 'wallet_switchEthereumChain',
         params: [{ chainId: network.chainId }],
       });
