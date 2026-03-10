@@ -183,6 +183,10 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                   <Lock className="h-4 w-4" />
                   Bloquear carteira
                 </Button>
+                <Button variant="outline" className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLogoutConfirmOpen(true)}>
+                  <LogOut className="h-4 w-4" />
+                  Sair da conta
+                </Button>
               </div>
             </div>
           )}
