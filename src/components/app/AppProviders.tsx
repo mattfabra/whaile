@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { PrivyWrapper } from '@/components/app/PrivyWrapper';
+import { UnifiedWalletProviderInner } from '@/contexts/UnifiedWalletContext';
 import { NetworkProvider } from '@/contexts/NetworkContext';
 import { UnifiedWalletProvider } from '@/contexts/UnifiedWalletContext';
 import { TransactionProvider } from '@/contexts/TransactionContext';
@@ -17,28 +18,30 @@ interface AppProvidersProps {
 
 export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
   return (
-    <PrivyWrapper>
-      <BrowserRouter>
-        <MobileProvider>
-          <NetworkProvider>
-            <NotificationsProvider>
-              <UnifiedWalletProvider>
-                <TransactionProvider>
-                  <AuthProvider>
-                    <WalletProvider>
-                      <StakingProvider>
-                        <InsuranceProvider>
-                          {children}
-                        </InsuranceProvider>
-                      </StakingProvider>
-                    </WalletProvider>
-                  </AuthProvider>
-                </TransactionProvider>
-              </UnifiedWalletProvider>
-            </NotificationsProvider>
-          </NetworkProvider>
-        </MobileProvider>
-      </BrowserRouter>
-    </PrivyWrapper>
+    <BrowserRouter>
+      <MobileProvider>
+        <NetworkProvider>
+          <NotificationsProvider>
+            <UnifiedWalletProvider>
+              <TransactionProvider>
+                <AuthProvider>
+                  <WalletProvider>
+                    <StakingProvider>
+                      <InsuranceProvider>
+                        <PrivyWrapper>
+                          <UnifiedWalletProviderInner>
+                            {children}
+                          </UnifiedWalletProviderInner>
+                        </PrivyWrapper>
+                      </InsuranceProvider>
+                    </StakingProvider>
+                  </WalletProvider>
+                </AuthProvider>
+              </TransactionProvider>
+            </UnifiedWalletProvider>
+          </NotificationsProvider>
+        </NetworkProvider>
+      </MobileProvider>
+    </BrowserRouter>
   );
 };
