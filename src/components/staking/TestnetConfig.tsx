@@ -34,7 +34,7 @@ export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) =>
   const currentTestnet = null;
   
   const handleChangeNetwork = async () => {
-    if (!window.ethereum || !selectedNetwork) return;
+    if (!selectedNetwork || !(window as any).ethereum) return;
     
     setIsChangingNetwork(true);
     
@@ -45,7 +45,7 @@ export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) =>
     }
     
     try {
-      await window.ethereum.request({
+      await (window as any).ethereum.request({
         method: 'wallet_switchEthereumChain',
         params: [{ chainId: network.chainId }],
       });
@@ -53,7 +53,7 @@ export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) =>
       // Essa rede não está instalada na wallet
       if (switchError.code === 4902) {
         try {
-          await window.ethereum.request({
+          await (window as any).ethereum.request({
             method: 'wallet_addEthereumChain',
             params: [
               {

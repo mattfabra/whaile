@@ -10,7 +10,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { jupiterService, QuoteResult, JupiterQuoteResponse } from '@/services/solana/jupiterService';
 import { VersionedTransaction } from '@solana/web3.js';
-import { usePrivyWallet } from '@/contexts/PrivyWalletContext';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
 
@@ -37,16 +37,9 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
 
-  const { address: privyAddress, user } = usePrivyWallet();
+  const { address } = useUnifiedWallet();
 
-  // Get Solana address from linkedAccounts
-  const solanaAddress = useMemo(() => {
-    if (!user?.linkedAccounts) return privyAddress;
-    const solanaAccount = (user.linkedAccounts as any[]).find(
-      (account) => account.type === 'solana_wallet'
-    );
-    return solanaAccount?.address ?? privyAddress;
-  }, [user, privyAddress]);
+  const solanaAddress = address;
 
   // Load Jupiter token list on mount
   useEffect(() => {

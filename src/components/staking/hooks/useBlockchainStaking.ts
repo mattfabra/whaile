@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { ethers } from 'ethers';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { useToast } from '@/hooks/use-toast';
 import { stakingConfig } from '../config';
 
@@ -26,11 +25,9 @@ export const useBlockchainStaking = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [transactionHash, setTransactionHash] = useState<string | null>(null);
   const { signer: unifiedSigner, isConnected: unifiedConnected, chainId: unifiedChainId } = useUnifiedWallet();
-  const { chainId: externalChainId, connect } = useWalletConnection();
   const { toast } = useToast();
   
-  // Priorizar chainId unificado, fallback para externo
-  const chainId = unifiedChainId ?? externalChainId;
+  const chainId = unifiedChainId;
   const signer = unifiedSigner;
   const isConnected = unifiedConnected;
 
@@ -85,11 +82,8 @@ export const useBlockchainStaking = () => {
         variant: "destructive",
       });
       
-      try {
-        await connect();
-      } catch (error) {
-        return false;
-      }
+      // Wallet connection removed
+      return false;
     }
 
     if (!signer) {

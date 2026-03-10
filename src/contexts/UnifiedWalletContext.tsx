@@ -1,13 +1,11 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { useNetwork } from './NetworkContext';
-import { walletTypeStorage } from '@/utils/walletTypeStorage';
+import React, { createContext, useContext, ReactNode } from 'react';
 
 type WalletType = 'whaile' | 'external' | null;
 
 interface UnifiedWalletContextType {
   walletType: WalletType;
   address: string | null;
-  signer: any | null; // Kept for backward compatibility; Solana uses different signing
+  signer: any | null;
   isConnected: boolean;
   isLoading: boolean;
   chainId: number | null;
@@ -24,145 +22,23 @@ interface UnifiedWalletContextType {
 
 const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
 
-interface UnifiedWalletProviderProps {
-  children: ReactNode;
-  externalAccount?: string | null;
-  isExternalConnected?: boolean;
-  externalChainId?: number | null;
-  privyAddress?: string | null;
-  isPrivyConnected?: boolean;
-  privyChainId?: number | null;
-}
-
-export const UnifiedWalletProvider: React.FC<UnifiedWalletProviderProps> = ({ 
-  children,
-  externalAccount = null,
-  isExternalConnected = false,
-  externalChainId = null,
-  privyAddress = null,
-  isPrivyConnected = false,
-  privyChainId = null,
-}) => {
-  const { chainId: networkChainId } = useNetwork();
-  const [walletType, setWalletType] = useState<WalletType>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isManuallyLocked, setIsManuallyLocked] = useState(false);
-
-  // Auto-detect wallet type based on connections (skip if manually locked)
-  useEffect(() => {
-    if (isManuallyLocked) {
-      console.log('🔒 [UNIFIED] Wallet is manually locked, skipping auto-detect');
-      return;
-    }
-    if (isExternalConnected && externalAccount) {
-      console.log('🔗 [UNIFIED] External wallet connected');
-      setWalletType('external');
-      walletTypeStorage.setWalletType('external');
-    } else if (isPrivyConnected && privyAddress) {
-      console.log('🐳 [UNIFIED] WhAiLe wallet connected');
-      setWalletType('whaile');
-      walletTypeStorage.setWalletType('whaile');
-    } else {
-      console.log('❌ [UNIFIED] No wallet available');
-      setWalletType(null);
-    }
-  }, [isExternalConnected, externalAccount, isPrivyConnected, privyAddress, isManuallyLocked]);
-
-  // Dispatch wallet-type-changed event on transitions
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent('wallet-type-changed', { detail: { walletType } }));
-  }, [walletType]);
-
-  const switchWalletType = async (type: WalletType) => {
-    setIsLoading(true);
-    try {
-      if (type === 'external' && !isExternalConnected) {
-        throw new Error('External wallet not connected');
-      }
-      if (type === 'whaile' && !isPrivyConnected) {
-        throw new Error('WhAiLe wallet not connected');
-      }
-      setWalletType(type);
-      walletTypeStorage.setWalletType(type);
-      console.log(`🔄 [UNIFIED] Wallet type changed to: ${type}`);
-    } catch (error) {
-      console.error('Error switching wallet type:', error);
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const disconnectWallet = () => {
-    console.log('🔒 [UNIFIED] Disconnecting active wallet');
-    setWalletType(null);
-    walletTypeStorage.setWalletType(null);
-  };
-
-  const lockAllWallets = () => {
-    console.log('🔒 [UNIFIED] Locking all wallets');
-    setIsManuallyLocked(true);
-    setWalletType(null);
-    walletTypeStorage.setWalletType(null);
-    localStorage.removeItem('walletConnected');
-  };
-
-  const unlockWallet = () => {
-    console.log('🔓 [UNIFIED] Unlocking wallet');
-    setIsManuallyLocked(false);
-    if (isExternalConnected && externalAccount) {
-      setWalletType('external');
-      walletTypeStorage.setWalletType('external');
-    } else if (isPrivyConnected && privyAddress) {
-      setWalletType('whaile');
-      walletTypeStorage.setWalletType('whaile');
-    }
-  };
-
-  const isWalletLocked = isManuallyLocked && (isPrivyConnected || isExternalConnected);
-
-  const getActiveWallet = () => {
-    if (walletType === 'external' && isExternalConnected && externalAccount) {
-      return {
-        address: externalAccount,
-        isConnected: true,
-        chainId: externalChainId
-      };
-    }
-
-    if (walletType === 'whaile' && isPrivyConnected && privyAddress) {
-      return {
-        address: privyAddress,
-        isConnected: true,
-        chainId: privyChainId
-      };
-    }
-
-    return {
-      address: null,
-      isConnected: false,
-      chainId: null
-    };
-  };
-
-  const activeWallet = getActiveWallet();
-
+export const UnifiedWalletProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const value: UnifiedWalletContextType = {
-    walletType,
-    address: activeWallet.address,
-    signer: null, // Solana signing is handled via Privy SDK directly
-    isConnected: activeWallet.isConnected,
-    chainId: activeWallet.chainId,
-    isLoading,
-    switchWalletType,
-    disconnectWallet,
-    lockAllWallets,
-    unlockWallet,
-    isWalletLocked,
-    externalAccount,
-    isExternalConnected,
-    privyAddress,
-    isPrivyConnected,
+    walletType: null,
+    address: null,
+    signer: null,
+    isConnected: false,
+    isLoading: false,
+    chainId: null,
+    switchWalletType: async () => {},
+    disconnectWallet: () => {},
+    lockAllWallets: () => {},
+    unlockWallet: () => {},
+    isWalletLocked: false,
+    externalAccount: null,
+    isExternalConnected: false,
+    privyAddress: null,
+    isPrivyConnected: false,
   };
 
   return (

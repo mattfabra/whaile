@@ -1,6 +1,5 @@
 
 import { useState, useEffect } from 'react';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { toast } from "@/components/ui/use-toast";
 import { 
   InsurancePolicy,
@@ -9,16 +8,15 @@ import {
 } from '@/services/insurance/types';
 import { v4 as uuidv4 } from 'uuid';
 
-// Empty demo data - no pre-loaded policies, claims, or contributions
 const demoInsurancePolicies: InsurancePolicy[] = [];
 const demoClaims: InsuranceClaim[] = [];
 const demoContributions: InsuranceContribution[] = [];
 
-// Enable demo mode for testing without wallet connection
 const isDemoMode = true;
 
 export function useInsuranceData(isDemoMode = false, effectiveAccount?: string) {
-  const { isConnected, account } = useWalletConnection();
+  const isConnected = false;
+  const account: string | null = null;
   
   const [policies, setPolicies] = useState<InsurancePolicy[]>([]);
   const [claims, setClaims] = useState<InsuranceClaim[]>([]);
