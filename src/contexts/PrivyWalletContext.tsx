@@ -40,7 +40,7 @@ export const PrivyWalletProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   // Also try to find Solana wallet from wallets array (backup)
   const solanaWalletFromArray = useMemo(() => {
-    return wallets.find(w => w.walletClientType === 'privy' && w.chainType === 'solana') ?? null;
+    return wallets.find(w => w.walletClientType === 'privy') ?? null;
   }, [wallets]);
 
   // Find external Solana wallet from user.linkedAccounts
