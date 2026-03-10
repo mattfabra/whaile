@@ -34,7 +34,7 @@ export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) =>
   const currentTestnet = null;
   
   const handleChangeNetwork = async () => {
-    if (!window.ethereum || !selectedNetwork) return;
+    if (!selectedNetwork || !(window as any).ethereum) return;
     
     setIsChangingNetwork(true);
     
