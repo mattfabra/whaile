@@ -27,7 +27,6 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
             createOnLogin: 'all-users',
           },
         },
-        walletChainType: 'solana-only',
       }}
     >
       {children}
