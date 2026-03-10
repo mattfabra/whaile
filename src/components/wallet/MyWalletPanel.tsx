@@ -99,10 +99,14 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
               <div className="space-y-2">
                 <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
                 <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
-                  <code className="text-xs flex-1 break-all text-foreground">{walletAddress}</code>
-                  <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
+                  <code className="text-xs flex-1 break-all text-foreground">
+                    {walletAddress || <span className="text-muted-foreground italic">Carregando endereço...</span>}
+                  </code>
+                  {walletAddress && (
+                    <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                 </div>
               </div>
 
