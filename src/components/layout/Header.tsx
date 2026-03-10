@@ -93,11 +93,7 @@ export const Header = () => {
                       </span>
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40">
-                    <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
-                      <Settings className="h-3.5 w-3.5 mr-2" />
-                      Configurações
-                    </DropdownMenuItem>
+                   <DropdownMenuContent align="end" className="w-40" onCloseAutoFocus={(e) => e.preventDefault()}>
                     <DropdownMenuItem onClick={handleAuthAction} className="cursor-pointer text-destructive">
                       <LogOut className="h-3.5 w-3.5 mr-2" />
                       Sair
