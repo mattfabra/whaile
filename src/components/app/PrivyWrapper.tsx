@@ -22,12 +22,11 @@ const PrivyOverlayCleanup: React.FC = () => {
     document.body.style.top = '';
     document.documentElement.style.overflow = '';
 
-    // 2. Remove all fixed/absolute overlays that block the screen
-    //    Privy injects generic divs (not always with "privy" in attributes)
+    // 2. Hide (don't remove!) fixed/absolute overlays that block the screen
+    //    Removing DOM nodes managed by React causes "removeChild" errors.
     const allElements = document.querySelectorAll('body > div, body > section');
     allElements.forEach((el) => {
       const htmlEl = el as HTMLElement;
-      // Skip our React root
       if (htmlEl.id === 'root') return;
       
       const style = window.getComputedStyle(htmlEl);
@@ -43,23 +42,25 @@ const PrivyOverlayCleanup: React.FC = () => {
       const isTransparentOverlay = style.backgroundColor.includes('rgba') && style.opacity !== '0';
 
       if (isOverlay && (coversScreen || hasBackdrop || isBlack || isTransparentOverlay)) {
-        // Check if it has actual interactive Privy content
         const hasActiveContent = htmlEl.querySelector('iframe[src*="privy"], form[class*="privy"]');
         if (!hasActiveContent) {
-          console.log('[PrivyCleanup] Removing orphaned overlay:', htmlEl.tagName, htmlEl.id, htmlEl.className);
-          htmlEl.remove();
+          // Hide instead of removing to avoid React DOM conflicts
+          htmlEl.style.display = 'none';
+          htmlEl.style.pointerEvents = 'none';
+          htmlEl.style.opacity = '0';
+          htmlEl.style.visibility = 'hidden';
         }
       }
     });
 
-    // 3. Remove headlessui portal roots (used by Privy's dialog system)
+    // 3. Hide headlessui portal roots
     document.querySelectorAll('#headlessui-portal-root, [data-headlessui-portal]').forEach((el) => {
       if (!el.querySelector('iframe[src*="privy"]')) {
-        el.remove();
+        (el as HTMLElement).style.display = 'none';
       }
     });
 
-    // 4. Remove any privy-specific containers that are empty
+    // 4. Hide privy-specific containers that are empty
     document.querySelectorAll('[id*="privy"], [class*="privy"], [data-privy]').forEach((el) => {
       const htmlEl = el as HTMLElement;
       if (htmlEl.id === 'root') return;
@@ -67,19 +68,7 @@ const PrivyOverlayCleanup: React.FC = () => {
       if (style.position === 'fixed' || style.position === 'absolute') {
         const hasIframe = htmlEl.querySelector('iframe');
         if (!hasIframe || htmlEl.offsetHeight === 0) {
-          htmlEl.remove();
-        }
-      }
-    });
-
-    // 5. Remove any stale style tags that Privy injected for backdrop
-    document.querySelectorAll('style').forEach((styleEl) => {
-      if (styleEl.textContent?.includes('pointer-events: none') && 
-          styleEl.textContent?.includes('body')) {
-        // Don't remove if a Privy modal is actually open
-        const activeModal = document.querySelector('iframe[src*="privy"]');
-        if (!activeModal) {
-          styleEl.remove();
+          htmlEl.style.display = 'none';
         }
       }
     });
