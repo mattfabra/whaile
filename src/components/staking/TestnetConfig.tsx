@@ -53,7 +53,7 @@ export const TestnetConfig: React.FC<TestnetConfigProps> = ({ onOpenChange }) =>
       // Essa rede não está instalada na wallet
       if (switchError.code === 4902) {
         try {
-          await window.ethereum.request({
+          await (window as any).ethereum.request({
             method: 'wallet_addEthereumChain',
             params: [
               {

@@ -2,22 +2,19 @@
 import React from 'react';
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { Info, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { stakingConfig } from './config';
 import { Button } from '../ui/button';
 import { useBlockchainStaking } from './hooks/useBlockchainStaking';
 
 export const StakingNetworkAlert: React.FC = () => {
-  const { isConnected: unifiedConnected } = useUnifiedWallet();
-  const { chainId, isConnected: externalConnected } = useWalletConnection();
+  const { isConnected: unifiedConnected, chainId } = useUnifiedWallet();
   const { isTestNetwork, getCurrentNetworkName } = useBlockchainStaking();
   
-  // Detectar qual carteira está sendo usada
+  const externalConnected = false;
   const isUsingWhAiLe = unifiedConnected && !externalConnected;
   
-  // Se chainId for null (WhAiLe wallet), assumir Ethereum Mainnet por padrão
-  const effectiveChainId = chainId ?? 1; // 1 = Ethereum Mainnet
+  const effectiveChainId = chainId ?? 1;
   
   console.log('🚨 [NETWORK ALERT] ChainId:', chainId, '| Effective:', effectiveChainId, '| Using WhAiLe:', isUsingWhAiLe);
   

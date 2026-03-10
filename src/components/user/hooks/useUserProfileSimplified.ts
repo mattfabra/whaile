@@ -1,14 +1,13 @@
 import { useState, useEffect } from "react";
 import { UserData } from "../types";
 import { useAuth } from "@/contexts/AuthContext";
-import { useWalletConnection } from "@/contexts/WalletConnectionContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { hexToHslConverter } from "@/utils/themeUtils";
 
 export const useUserProfile = () => {
   const { user, profile, refreshProfile, signOut } = useAuth();
-  const { disconnect } = useWalletConnection();
+  const disconnect = () => {}; // Wallet system removed
   
   // Simplified dialog states
   const [showSecurityDialog, setShowSecurityDialog] = useState(false);

@@ -1,6 +1,5 @@
 
 import { ethers } from 'ethers';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import {
   InsuranceContribution,
   InsurancePolicy,

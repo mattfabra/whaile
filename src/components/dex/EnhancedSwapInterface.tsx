@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { ArrowDownUp, Settings, Loader2, Link } from 'lucide-react';
 import { useOnchainSwap } from '@/hooks/useOnchainSwap';
 import { useMEVProtection } from '@/hooks/useMEVProtection';
-import { useOnchainBalance } from '@/hooks/useOnchainBalance';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { TransactionSecurityCheck } from '@/components/security/TransactionSecurityCheck';
 import { SlippageControl } from '@/components/security/SlippageControl';
 import { MEVProtectionToggle } from '@/components/security/MEVProtectionToggle';

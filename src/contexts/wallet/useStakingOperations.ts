@@ -3,7 +3,6 @@ import { useState, useEffect } from 'react';
 import { StakingPosition, Asset } from '@/types/wallet';
 import { useToast } from "@/hooks/use-toast";
 import { useBlockchainStaking } from '@/components/staking/hooks/useBlockchainStaking';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { updateAllStakingRewards, formatStakingNumber } from '@/services/crypto/stakingYieldService';
 import { errorManager } from '@/services/error/errorManager';
 
@@ -15,7 +14,8 @@ export const useStakingOperations = (
   const [stakingPositions, setStakingPositions] = useState<StakingPosition[]>(initialStakingPositions);
   const { toast } = useToast();
   const { stakeTokens, withdrawTokens } = useBlockchainStaking();
-  const { account, isConnected } = useWalletConnection();
+  const account: string | null = null;
+  const isConnected = false;
 
   // MELHORADO: Update rewards with error handling
   useEffect(() => {
