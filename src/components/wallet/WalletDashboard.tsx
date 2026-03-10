@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { useUnifiedBalance } from "@/hooks/useUnifiedBalance";
+import { useSolanaBalance } from "@/hooks/useSolanaBalance";
 import { Copy, QrCode, ArrowUpRight, ArrowDownLeft, RefreshCw, Link, Wallet } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,17 +14,15 @@ interface WalletDashboardProps {
 }
 
 export function WalletDashboard({ onSendClick }: WalletDashboardProps) {
-  const { address } = useUnifiedWallet();
+  const { address, walletType } = useUnifiedWallet();
   const { 
-    nativeBalance, 
-    nativeSymbol, 
+    solBalance, 
+    solBalanceFormatted, 
     tokens, 
     isLoading, 
-    isOnChain, 
-    walletType,
     lastUpdated,
     refresh 
-  } = useUnifiedBalance();
+  } = useSolanaBalance(address);
   
   const [showQR, setShowQR] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -81,7 +79,7 @@ export function WalletDashboard({ onSendClick }: WalletDashboardProps) {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <div className="text-4xl font-bold">
-              {parseFloat(nativeBalance).toFixed(4)} {nativeSymbol}
+              {solBalanceFormatted} SOL
             </div>
             <div className="flex items-center gap-2 text-muted-foreground">
               <span className="text-sm">{truncateAddress(address || "")}</span>
@@ -122,21 +120,23 @@ export function WalletDashboard({ onSendClick }: WalletDashboardProps) {
         <CardContent>
           {tokens.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-4">
-              {isLoading ? "Loading tokens..." : "No tokens found"}
+              {isLoading ? "Loading tokens..." : "No SPL tokens found"}
             </p>
           ) : (
             <div className="space-y-2">
               {tokens.map((token) => (
-                <div key={token.address} className="flex items-center justify-between p-3 rounded-lg border">
+                <div key={token.mint} className="flex items-center justify-between p-3 rounded-lg border">
                   <div>
                     <div className="font-medium">{token.symbol}</div>
                     <div className="text-sm text-muted-foreground">{token.name}</div>
                   </div>
                   <div className="text-right">
                     <div className="font-medium">{token.balanceFormatted}</div>
-                    <div className="text-sm text-muted-foreground">
-                      ${token.value.toFixed(2)}
-                    </div>
+                    {token.value > 0 && (
+                      <div className="text-sm text-muted-foreground">
+                        ${token.value.toFixed(2)}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -148,7 +148,7 @@ export function WalletDashboard({ onSendClick }: WalletDashboardProps) {
       <Dialog open={showQR} onOpenChange={setShowQR}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Receive {nativeSymbol}</DialogTitle>
+            <DialogTitle>Receive SOL</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="flex justify-center">
