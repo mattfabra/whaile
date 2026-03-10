@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
+import { usePrivy, useWallets } from '@privy-io/react-auth';
 import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
 
 type WalletType = 'whaile' | 'external' | null;
@@ -43,42 +44,10 @@ const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>
 
 const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
-// Safely import Privy hooks - they may not be available if PrivyProvider failed
-function usePrivySafe() {
-  try {
-    const { usePrivy } = require('@privy-io/react-auth');
-    return usePrivy();
-  } catch {
-    return { authenticated: false, login: () => {}, logout: async () => {}, user: null, ready: true };
-  }
-}
-
-function useWalletsSafe() {
-  try {
-    const { useWallets } = require('@privy-io/react-auth');
-    return useWallets();
-  } catch {
-    return { wallets: [] };
-  }
-}
-
-export const UnifiedWalletProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  let privyData = { authenticated: false, login: () => {}, logout: async () => {}, user: null as any, ready: true };
-  let walletsData = { wallets: [] as any[] };
-
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const { usePrivy, useWallets } = require('@privy-io/react-auth');
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    privyData = usePrivy();
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    walletsData = useWallets();
-  } catch (e) {
-    console.warn('[UnifiedWallet] Privy hooks not available, running in fallback mode');
-  }
-
-  const { authenticated, login: privyLogin, logout: privyLogout, user, ready } = privyData;
-  const { wallets } = walletsData;
+// This is the real provider that uses Privy hooks — must be rendered inside PrivyProvider
+export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { authenticated, login: privyLogin, logout: privyLogout, user, ready } = usePrivy();
+  const { wallets } = useWallets();
 
   const [isLocked, setIsLocked] = useState(false);
   const [solBalance, setSolBalance] = useState(0);
@@ -188,6 +157,26 @@ export const UnifiedWalletProvider: React.FC<{ children: ReactNode }> = ({ child
 
   return (
     <UnifiedWalletContext.Provider value={value}>
+      {children}
+    </UnifiedWalletContext.Provider>
+  );
+};
+
+// Fallback provider for when Privy is not available
+const fallbackValue: UnifiedWalletContextType = {
+  isAuthenticated: false, walletAddress: null, solBalance: 0, tokens: [],
+  isLocked: false, login: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
+  isLoadingBalance: false, refreshBalance: () => {},
+  walletType: null, address: null, signer: null, isConnected: false,
+  isLoading: false, chainId: null, switchWalletType: async () => {},
+  disconnectWallet: () => {}, lockAllWallets: () => {}, unlockWallet: () => {},
+  isWalletLocked: false, externalAccount: null, isExternalConnected: false,
+  privyAddress: null, isPrivyConnected: false,
+};
+
+export const UnifiedWalletProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  return (
+    <UnifiedWalletContext.Provider value={fallbackValue}>
       {children}
     </UnifiedWalletContext.Provider>
   );
