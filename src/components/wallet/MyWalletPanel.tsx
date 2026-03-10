@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft } from 'lucide-react';
+import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, LogOut } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -17,10 +18,11 @@ interface MyWalletPanelProps {
 type PanelView = 'main' | 'send';
 
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
-  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, login } = useUnifiedWallet();
+  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, login, logout } = useUnifiedWallet();
 
   const [view, setView] = useState<PanelView>('main');
   const [receiveOpen, setReceiveOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   // Send form state
   const [sendTo, setSendTo] = useState('');
@@ -181,6 +183,10 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                   <Lock className="h-4 w-4" />
                   Bloquear carteira
                 </Button>
+                <Button variant="outline" className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLogoutConfirmOpen(true)}>
+                  <LogOut className="h-4 w-4" />
+                  Sair da conta
+                </Button>
               </div>
             </div>
           )}
@@ -265,6 +271,24 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Logout Confirmation */}
+      <AlertDialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Deseja sair da sua conta Whaile?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você será desconectado e redirecionado para a tela inicial.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => { onOpenChange(false); await logout(); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Sair
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };

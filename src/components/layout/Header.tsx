@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { GraduationCap, Users, LogOut, Book, Download, Settings, Lock, Wallet, ExternalLink } from "lucide-react";
+import { useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
@@ -81,7 +82,7 @@ export const Header = () => {
               <SecurityAlerts />
               <NotificationCenter />
               {(supabaseUser && profile) && (
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <button className="flex flex-col items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity min-h-0">
                       <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-base">
@@ -92,11 +93,7 @@ export const Header = () => {
                       </span>
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40">
-                    <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
-                      <Settings className="h-3.5 w-3.5 mr-2" />
-                      Configurações
-                    </DropdownMenuItem>
+                   <DropdownMenuContent align="end" className="w-40" onCloseAutoFocus={(e) => e.preventDefault()}>
                     <DropdownMenuItem onClick={handleAuthAction} className="cursor-pointer text-destructive">
                       <LogOut className="h-3.5 w-3.5 mr-2" />
                       Sair
@@ -134,17 +131,13 @@ export const Header = () => {
                 </div>
 
                 {/* Address dropdown */}
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm" className="gap-1 text-xs font-mono">
                       {walletAddress ? abbreviateAddress(walletAddress) : '...'}
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="center" className="w-40">
-                    <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
-                      <Settings className="h-3.5 w-3.5 mr-2" />
-                      Configurações
-                    </DropdownMenuItem>
+                  <DropdownMenuContent align="center" className="w-40" onCloseAutoFocus={(e) => e.preventDefault()}>
                     <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-destructive">
                       <LogOut className="h-3.5 w-3.5 mr-2" />
                       Sair
