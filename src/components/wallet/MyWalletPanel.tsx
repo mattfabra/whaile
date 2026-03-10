@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, X } from 'lucide-react';
+import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft } from 'lucide-react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import QRCode from 'qrcode';
+import { QRCodeSVG } from 'qrcode.react';
 
 interface MyWalletPanelProps {
   open: boolean;
@@ -27,9 +27,6 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   const [sendAmount, setSendAmount] = useState('');
   const [sendToken, setSendToken] = useState('SOL');
 
-  // QR code
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
   // Reset view when panel closes
   useEffect(() => {
     if (!open) {
@@ -39,17 +36,6 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
       setSendToken('SOL');
     }
   }, [open]);
-
-  // Generate QR code when receive modal opens
-  useEffect(() => {
-    if (receiveOpen && walletAddress && canvasRef.current) {
-      QRCode.toCanvas(canvasRef.current, walletAddress, {
-        width: 200,
-        margin: 2,
-        color: { dark: '#000000', light: '#ffffff' },
-      });
-    }
-  }, [receiveOpen, walletAddress]);
 
   const copyAddress = () => {
     if (walletAddress) {
@@ -113,10 +99,14 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
               <div className="space-y-2">
                 <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
                 <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
-                  <code className="text-xs flex-1 break-all text-foreground">{walletAddress}</code>
-                  <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
+                  <code className="text-xs flex-1 break-all text-foreground">
+                    {walletAddress || <span className="text-muted-foreground italic">Carregando endereço...</span>}
+                  </code>
+                  {walletAddress && (
+                    <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -254,8 +244,14 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
             <DialogDescription>Compartilhe seu endereço Solana para receber tokens</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-4">
-            <div className="bg-white rounded-lg p-2">
-              <canvas ref={canvasRef} />
+            <div className="bg-white rounded-lg p-4">
+              {walletAddress ? (
+                <QRCodeSVG value={walletAddress} size={200} />
+              ) : (
+                <div className="w-[200px] h-[200px] flex items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              )}
             </div>
             <div className="w-full">
               <label className="text-xs text-muted-foreground font-medium">Seu endereço</label>
