@@ -59,36 +59,52 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
   useEffect(() => {
     if (!authenticated || !ready) {
+      console.log('[UnifiedWallet] Not authenticated or not ready, clearing address');
       setResolvedAddress(null);
       retryCountRef.current = 0;
       return;
     }
 
     const tryResolve = () => {
-      if (wallets && wallets.length > 0 && wallets[0]?.address) {
-        const addr = wallets[0].address;
-        if (!addr.startsWith('0x')) {
-          setResolvedAddress(addr);
-          retryCountRef.current = 0;
-          return;
-        }
-      }
+      console.log('[UnifiedWallet] Attempting to resolve Solana address...');
+      console.log('[UnifiedWallet] user:', user ? 'present' : 'null');
+      console.log('[UnifiedWallet] linkedAccounts:', user?.linkedAccounts?.length ?? 0);
+      console.log('[UnifiedWallet] wallets:', wallets?.length ?? 0);
 
+      // Priority 1: Check user.linkedAccounts for solana_wallet
       if (user?.linkedAccounts) {
         const solanaAccount = user.linkedAccounts.find(
-          (a: any) => a.type === 'solana_wallet'
+          (a: any) => a.type === 'solana_wallet' || a.chainType === 'solana'
         ) as any;
+        console.log('[UnifiedWallet] Found solana account:', solanaAccount?.address ?? 'none');
         if (solanaAccount?.address && !solanaAccount.address.startsWith('0x')) {
+          console.log('[UnifiedWallet] ✅ Resolved Solana address from linkedAccounts:', solanaAccount.address);
           setResolvedAddress(solanaAccount.address);
           retryCountRef.current = 0;
           return;
         }
       }
 
-      if (retryCountRef.current < 5) {
+      // Priority 2: Check wallets array for non-EVM address
+      if (wallets && wallets.length > 0) {
+        for (const w of wallets) {
+          console.log('[UnifiedWallet] Wallet:', w.address, 'type:', (w as any).walletClientType, 'chain:', (w as any).chainType);
+          if (w.address && !w.address.startsWith('0x')) {
+            console.log('[UnifiedWallet] ✅ Resolved Solana address from wallets array:', w.address);
+            setResolvedAddress(w.address);
+            retryCountRef.current = 0;
+            return;
+          }
+        }
+      }
+
+      // Retry up to 3 times every 2 seconds
+      if (retryCountRef.current < 3) {
         retryCountRef.current++;
-        console.log(`[Wallet] Retry ${retryCountRef.current}/5 to resolve Solana address...`);
+        console.log(`[UnifiedWallet] ⏳ Retry ${retryCountRef.current}/3 in 2s...`);
         retryTimerRef.current = setTimeout(tryResolve, 2000);
+      } else {
+        console.warn('[UnifiedWallet] ❌ Failed to resolve Solana address after 3 retries');
       }
     };
 
