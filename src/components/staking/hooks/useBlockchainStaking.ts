@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { ethers } from 'ethers';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWalletConnection } from '@/contexts/WalletConnectionContext';
 import { useToast } from '@/hooks/use-toast';
 import { stakingConfig } from '../config';
 
