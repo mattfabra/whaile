@@ -1,89 +1,81 @@
 
 
-## PR — Nova Estrutura Completa do Earn (4 Categorias)
+## Plan: Build Complete Wallet Ecosystem from Scratch with Privy + Solana
 
-### Resumo
+### Overview
 
-Substituir a página `/staking` (3 tabs: Staking/Farming/Liquidez) por uma nova arquitetura com **4 categorias**: Staking, Liquidez (Padrão + Proteção), Farming, e Renda Real. Toda operação integrada com `useUnifiedWallet` (Privy + MetaMask).
+Build a clean, complete wallet system integrated with Privy SDK for the WhAiLe DEX. This involves 6 files: env config, Privy provider wrapper, new wallet context, header updates, My Wallet panel, and unlock modal.
 
----
+### Current State
 
-### Arquitetura de Arquivos
+- No `VITE_PRIVY_APP_ID` in `.env` (needs adding with known ID `cmme0uzjx001b0cgt2hcb023n`)
+- No Privy provider wrapper exists (was deleted)
+- `UnifiedWalletContext.tsx` is a stub with static null values — used by ~39 files
+- Header has no wallet UI elements currently
+- `@privy-io/react-auth` and `@solana/web3.js` are already installed
 
-```text
-src/pages/Earn.tsx                    ← Nova página principal (substitui Staking.tsx)
-src/components/earn/
-  ├── EarnStaking.tsx                 ← Tab Staking (migra lógica atual do Staking.tsx)
-  ├── EarnLiquidity.tsx               ← Tab Liquidez (sub-tabs: Padrão + Proteção)
-  │   ├── StandardLiquidity.tsx       ← Liquidez Padrão (migra LiquidityPools)
-  │   └── ProtectedLiquidity.tsx      ← Liquidez com Proteção (novo, "Coming Soon")
-  ├── EarnFarming.tsx                 ← Tab Farming (migra FarmingPools)
-  └── EarnRealYield.tsx               ← Tab Renda Real (novo, "Coming Soon")
-      ├── BrazilAssets.tsx            ← Títulos BR
-      └── USAAssets.tsx               ← Títulos EUA
-```
+### Implementation Steps
 
----
+#### 1. Add Privy App ID to `.env`
+Add `VITE_PRIVY_APP_ID="cmme0uzjx001b0cgt2hcb023n"` to the env file.
 
-### Tarefas
+#### 2. Create `src/components/app/PrivyWrapper.tsx`
+- Wrap children in `PrivyProvider` with config:
+  - `appId` from env
+  - `loginMethods: ['email', 'google']`
+  - `embeddedWallets.solana.createOnLogin: 'all-users'`
+  - `walletChainType: 'solana-only'`
+- Wrap in `AppProviders.tsx` as the outermost provider (outside BrowserRouter won't work since Privy doesn't need router — place it around the entire tree in `App.tsx` or inside `AppProviders` as outermost).
 
-**1. Criar `src/pages/Earn.tsx`**
-- 4 tabs: Staking, Liquidez, Farming, Renda Real
-- Ícones: Coins, Droplets, Sprout, Landmark
-- Wallet connection gate (igual ao atual) usando `useUnifiedWallet`
-- URL params `?tab=` para deep linking
-- Substituir `/staking` por `/earn` como rota principal
+#### 3. Rewrite `src/contexts/UnifiedWalletContext.tsx`
+Replace the stub with a real implementation that:
+- Uses `usePrivy()` for `authenticated`, `login`, `logout`, `user`
+- Uses `useSolanaWallets()` for `wallets[0]?.address`
+- Implements retry (3 attempts, 2s interval) to resolve Solana address after login
+- Fetches SOL balance via `@solana/web3.js` Connection + `getBalance()` using `VITE_SOLANA_RPC_URL`
+- Fetches SPL token balances via `getTokenAccountsByOwner`
+- Exposes: `isAuthenticated`, `walletAddress`, `solBalance`, `tokens`, `isLocked`, `login()`, `logout()`, `lock()`, `unlock()`
+- **Maintains backward compatibility**: keeps `isConnected`, `address`, `isWalletLocked`, etc. mapped from new values so the 39 dependent files don't break
 
-**2. Criar `EarnStaking.tsx`**
-- Migrar toda a lógica de staking da atual `Staking.tsx` (useOnchainStaking, LockPeriodSelector, etc.)
-- Layout conforme spec: resumo do produto, área de depósito (campo + Max + saldo), posições do usuário
-- Botão "Travar e Começar" (renomear de "Fazer Staking")
-- Manter integração com `useOnchainStaking` hook existente
+#### 4. Update `src/components/layout/Header.tsx`
+Add wallet UI section between the title and nav buttons:
+- **Not logged in**: "Whaile Wallet" button → calls `login()`
+- **Locked**: "Whaile Wallet" button with lock icon → opens unlock modal
+- **Logged in**: Abbreviated address (4...4) + Solana indicator + "My Wallet" button
+- Address click opens dropdown with Settings + Sair options
+- No changes to existing header visual structure (nav buttons, title, etc.)
 
-**3. Criar `EarnLiquidity.tsx`**
-- Sub-tabs: "Padrão" e "Com Proteção"
-- **Padrão**: Migrar `LiquidityPools` existente, adaptar layout (seleção de par, depósito, participação %, taxas acumuladas, remover)
-- **Com Proteção**: Componente "Coming Soon" com explicação do conceito (parte AMM + parte ativos estáveis/RWA). Marcado como "Em Preparação"
+#### 5. Create `src/components/wallet/MyWalletPanel.tsx`
+A dialog/sheet that shows:
+- Full Solana address + copy button
+- Real SOL balance from context
+- Token list from context
+- "Bloquear carteira" button → calls `lock()`
+- "Conectar wallet externa" button → opens Privy modal for external wallets
 
-**4. Criar `EarnFarming.tsx`**
-- Migrar `FarmingPools` existente
-- Layout: lista pools elegíveis, depositar LP Token, recompensas acumuladas, resgatar, retirar LP
-- Manter `useFarming` hook existente
+#### 6. Create `src/components/wallet/UnlockModal.tsx`
+Simple confirmation dialog:
+- Title: "Sua carteira está bloqueada"
+- Text: "Deseja desbloquear sua carteira Whaile?"
+- Buttons: "Cancelar" / "Desbloquear"
+- On confirm → calls `unlock()`
 
-**5. Criar `EarnRealYield.tsx`**
-- Novo módulo "Renda Real" com sub-categorias Brasil e EUA
-- Estado: "Coming Soon" para todas as sub-categorias
-- UI: cards informativos para cada tipo de ativo (Títulos Públicos BR, Crédito Privado BR, Títulos Gov EUA, Crédito Privado EUA)
-- Cada card mostra: nome, país, perfil (Estável/Moderado), rendimento estimado, frequência
+### Files to Create/Edit
 
-**6. Atualizar rotas**
-- `/earn` → nova página Earn
-- `/staking` → redirect para `/earn?tab=staking`
-- `/farming` → redirect para `/earn?tab=farming`
-- `/dex` → redirect para `/earn?tab=liquidity`
-- `/earn` sem param → tab Staking por default
+| File | Action |
+|------|--------|
+| `.env` | Add VITE_PRIVY_APP_ID |
+| `src/components/app/PrivyWrapper.tsx` | Create — Privy provider |
+| `src/components/app/AppProviders.tsx` | Edit — add PrivyWrapper |
+| `src/contexts/UnifiedWalletContext.tsx` | Rewrite — real Privy+Solana logic |
+| `src/components/layout/Header.tsx` | Edit — add wallet UI states |
+| `src/components/wallet/MyWalletPanel.tsx` | Create — wallet dashboard panel |
+| `src/components/wallet/UnlockModal.tsx` | Create — lock confirmation dialog |
 
-**7. Componente de Wallet Gate reutilizável**
-- Extrair lógica de "Conectar Carteira" como `WalletGate` component
-- Detecta tipo de wallet (Privy embedded vs MetaMask)
-- Botão único "Conectar Wallet" que abre seleção
-- Reutilizado em todas as 4 tabs
+### Key Decisions
 
----
-
-### Detalhes Técnicos
-
-**Integrações mantidas (sem mudança):**
-- `useOnchainStaking` — staking on-chain existente
-- `useFarming` — farming hook existente  
-- `LiquidityPools` / `dexService` — liquidez existente
-- `useUnifiedWallet` — wallet unificada (Privy + MetaMask)
-
-**Módulos "Coming Soon":**
-- Liquidez com Proteção e Renda Real exibem cards informativos sem funcionalidade ativa
-- Seguem policy de "Under Preparation" (sem dados mockados)
-
-**Arquivos deprecados/removidos:**
-- `src/pages/Staking.tsx` → substituído por `Earn.tsx`
-- `src/components/staking/StakingCard.tsx` → lógica migrada para `EarnStaking.tsx`
+- Reuse `UnifiedWalletContext` (not create a new context) to avoid breaking 39+ files that import `useUnifiedWallet`
+- Map new fields (`isAuthenticated` → `isConnected`, `walletAddress` → `address`) for backward compat
+- All data is real (Privy auth + Solana RPC) — zero mock data
+- Portuguese labels throughout UI
 
