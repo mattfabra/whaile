@@ -27,9 +27,6 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   const [sendAmount, setSendAmount] = useState('');
   const [sendToken, setSendToken] = useState('SOL');
 
-  // QR code
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
   // Reset view when panel closes
   useEffect(() => {
     if (!open) {
@@ -39,17 +36,6 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
       setSendToken('SOL');
     }
   }, [open]);
-
-  // Generate QR code when receive modal opens
-  useEffect(() => {
-    if (receiveOpen && walletAddress && canvasRef.current) {
-      QRCode.toCanvas(canvasRef.current, walletAddress, {
-        width: 200,
-        margin: 2,
-        color: { dark: '#000000', light: '#ffffff' },
-      });
-    }
-  }, [receiveOpen, walletAddress]);
 
   const copyAddress = () => {
     if (walletAddress) {
