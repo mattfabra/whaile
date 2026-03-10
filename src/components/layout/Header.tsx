@@ -1,16 +1,11 @@
 import React, { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, Wallet, LogOut, Book, Download, Lock, Plus, Settings } from "lucide-react";
+import { GraduationCap, Users, LogOut, Book, Download, Settings } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
-import { SolanaNetworkIndicator } from "@/components/wallet/SolanaNetworkIndicator";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
-import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { usePrivy } from "@privy-io/react-auth";
-import { WalletUnlock } from "@/components/wallet/WalletUnlock";
-import { toast } from "sonner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,52 +16,11 @@ import {
 export const Header = () => {
   const navigate = useNavigate();
   const { user: supabaseUser, profile, signOut } = useAuth();
-  const { isConnected, address, walletType, lockAllWallets, unlockWallet, isWalletLocked, disconnectWallet } = useUnifiedWallet();
-  const { login, logout, authenticated, user: privyUser } = usePrivy();
   const location = useLocation();
-  const [showUnlockModal, setShowUnlockModal] = React.useState(false);
 
-  const truncateAddress = (addr: string) => `${addr.slice(0, 4)}...${addr.slice(-4)}`;
-
-  const handleWhaileWalletClick = () => {
-    if (isWalletLocked) {
-      setShowUnlockModal(true);
-      return;
-    }
-    login();
-  };
-
-  const handleConnectWallet = () => {
-    login();
-  };
-
-  const handleUnlockConfirm = () => {
-    unlockWallet();
-    setShowUnlockModal(false);
-    toast.success('Wallet desbloqueada com sucesso!');
-  };
-
-  const handleLockWallet = () => {
-    lockAllWallets();
-    toast.info('Wallet bloqueada com sucesso.');
-  };
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-      disconnectWallet();
-      if (supabaseUser) {
-        await signOut();
-      }
-      toast.success('Logout realizado com sucesso.');
-    } catch (err) {
-      console.error('Logout error:', err);
-    }
-  };
-
-  const handleAuthAction = () => {
-    if (supabaseUser || authenticated) {
-      handleLogout();
+  const handleAuthAction = async () => {
+    if (supabaseUser) {
+      await signOut();
     } else {
       navigate('/auth');
     }
@@ -91,9 +45,6 @@ export const Header = () => {
     }
   }, [location.pathname]);
 
-  // Determine if wallet is active (authenticated + address available + not locked)
-  const isWalletActive = isConnected && address && !isWalletLocked;
-
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="px-4 py-3">
@@ -105,103 +56,31 @@ export const Header = () => {
               <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto DEX.</p>
             </div>
             <div className="flex items-center gap-2">
-              {isWalletActive ? (
-                <>
-                  <SolanaNetworkIndicator />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigate('/wallet')}
-                    className="gap-1"
-                  >
-                    <Wallet className="h-3 w-3" />
-                    <span className="text-xs">{truncateAddress(address)}</span>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleLockWallet}
-                    className="gap-1"
-                    title="Bloquear Wallet"
-                  >
-                    <Lock className="h-3 w-3" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate('/wallet')}
-                    className="gap-1"
-                  >
-                    <span className="text-xs hidden sm:inline">My Wallet</span>
-                  </Button>
-                  <SecurityAlerts />
-                  <NotificationCenter />
-                  {(supabaseUser && profile) && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button className="flex flex-col items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity min-h-0">
-                          <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-base">
-                            {profile.preferences?.emoji || "👤"}
-                          </div>
-                          <span className="text-[9px] text-muted-foreground leading-tight max-w-[60px] truncate">
-                            {profile.display_name || "Usuário"}
-                          </span>
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
-                          <Settings className="h-3.5 w-3.5 mr-2" />
-                          Configurações
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={handleAuthAction} className="cursor-pointer text-destructive">
-                          <LogOut className="h-3.5 w-3.5 mr-2" />
-                          Sair
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                  {/* If Privy authenticated but no Supabase profile, show logout button */}
-                  {authenticated && !(supabaseUser && profile) && (
-                    <Button variant="ghost" size="sm" onClick={handleLogout} title="Sair">
-                      <LogOut className="h-3 w-3" />
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <div className="flex items-center gap-2">
-                  {isWalletLocked && authenticated ? (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={handleWhaileWalletClick}
-                      className="gap-1"
-                    >
-                      <Lock className="h-3 w-3" />
-                      <span className="text-xs">Unlock Wallet</span>
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={handleWhaileWalletClick}
-                        className="gap-1"
-                      >
-                        <Wallet className="h-3 w-3" />
-                        <span className="text-xs">WhAiLe Wallet</span>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleConnectWallet}
-                        className="gap-1"
-                      >
-                        <Wallet className="h-3 w-3" />
-                        <span className="text-xs">Connect Wallet</span>
-                      </Button>
-                    </>
-                  )}
-                </div>
+              <SecurityAlerts />
+              <NotificationCenter />
+              {(supabaseUser && profile) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button className="flex flex-col items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity min-h-0">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-base">
+                        {profile.preferences?.emoji || "👤"}
+                      </div>
+                      <span className="text-[9px] text-muted-foreground leading-tight max-w-[60px] truncate">
+                        {profile.display_name || "Usuário"}
+                      </span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-40">
+                    <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
+                      <Settings className="h-3.5 w-3.5 mr-2" />
+                      Configurações
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleAuthAction} className="cursor-pointer text-destructive">
+                      <LogOut className="h-3.5 w-3.5 mr-2" />
+                      Sair
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           </div>
@@ -254,11 +133,6 @@ export const Header = () => {
           </Button>
         </div>
       </div>
-      <WalletUnlock
-        open={showUnlockModal}
-        onOpenChange={setShowUnlockModal}
-        onConfirm={handleUnlockConfirm}
-      />
     </header>
   );
 };
