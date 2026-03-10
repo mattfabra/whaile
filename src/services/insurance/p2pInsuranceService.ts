@@ -55,7 +55,7 @@ const CONTRACT_ADDRESSES = {
 };
 
 export function useP2PInsurance() {
-  const { provider, signer, isConnected, account } = useWalletConnection();
+  const provider = null; const signer = null; const isConnected = false; const account: string | null = null;
   
   // Get all insurance pools
   const getPools = async (): Promise<InsurancePool[]> => {

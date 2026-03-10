@@ -36,7 +36,7 @@ export const EnhancedSwapInterface = () => {
 
   const { getQuote, executeSwap, isQuoting, isSwapping, lastQuote } = useOnchainSwap();
   const { config: mevConfig } = useMEVProtection();
-  const { assets: onchainAssets, isLoading: isLoadingBalances, refresh: refreshBalances } = useOnchainBalance();
+  const onchainAssets: any[] = []; const isLoadingBalances = false; const refreshBalances = () => {};
 
   // Get on-chain balance for a token (100% non-custodial)
   const getTokenBalance = (symbol: string): number => {

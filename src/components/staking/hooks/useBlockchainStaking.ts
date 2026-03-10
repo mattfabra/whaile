@@ -82,11 +82,8 @@ export const useBlockchainStaking = () => {
         variant: "destructive",
       });
       
-      try {
-        await connect();
-      } catch (error) {
-        return false;
-      }
+      // Wallet connection removed
+      return false;
     }
 
     if (!signer) {
