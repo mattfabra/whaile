@@ -1,11 +1,14 @@
-import React, { useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, LogOut, Book, Download, Settings } from "lucide-react";
+import { GraduationCap, Users, LogOut, Book, Download, Settings, Lock, Wallet } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { MyWalletPanel } from "@/components/wallet/MyWalletPanel";
+import { UnlockModal } from "@/components/wallet/UnlockModal";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,10 +16,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+const abbreviateAddress = (addr: string) =>
+  addr ? `${addr.slice(0, 4)}...${addr.slice(-4)}` : '';
+
 export const Header = () => {
   const navigate = useNavigate();
   const { user: supabaseUser, profile, signOut } = useAuth();
+  const { isAuthenticated, walletAddress, isLocked, login, logout } = useUnifiedWallet();
   const location = useLocation();
+
+  const [walletPanelOpen, setWalletPanelOpen] = useState(false);
+  const [unlockModalOpen, setUnlockModalOpen] = useState(false);
 
   const handleAuthAction = async () => {
     if (supabaseUser) {
@@ -44,6 +54,18 @@ export const Header = () => {
       console.error("Error reapplying theme in Header:", error);
     }
   }, [location.pathname]);
+
+  const handleWalletButtonClick = () => {
+    if (!isAuthenticated) {
+      login();
+    } else if (isLocked) {
+      setUnlockModalOpen(true);
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -84,7 +106,56 @@ export const Header = () => {
               )}
             </div>
           </div>
+
+          {/* Wallet section */}
+          <div className="flex items-center justify-center gap-2 mt-2 w-full">
+            {!isAuthenticated ? (
+              <Button onClick={handleWalletButtonClick} variant="default" size="sm" className="gap-2">
+                <Wallet className="h-4 w-4" />
+                <span className="text-xs">Whaile Wallet</span>
+              </Button>
+            ) : isLocked ? (
+              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" className="gap-2">
+                <Lock className="h-4 w-4" />
+                <span className="text-xs">Whaile Wallet</span>
+              </Button>
+            ) : (
+              <div className="flex items-center gap-2">
+                {/* Solana network indicator */}
+                <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-muted/50 border border-border">
+                  <div className="w-3 h-3 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195]" />
+                  <span className="text-[10px] text-muted-foreground">Solana</span>
+                </div>
+
+                {/* Address dropdown */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-1 text-xs font-mono">
+                      {walletAddress ? abbreviateAddress(walletAddress) : '...'}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="center" className="w-40">
+                    <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
+                      <Settings className="h-3.5 w-3.5 mr-2" />
+                      Configurações
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-destructive">
+                      <LogOut className="h-3.5 w-3.5 mr-2" />
+                      Sair
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* My Wallet button */}
+                <Button onClick={() => setWalletPanelOpen(true)} variant="default" size="sm" className="gap-1 text-xs">
+                  <Wallet className="h-3.5 w-3.5" />
+                  My Wallet
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
+
         <div className="flex justify-center items-center gap-2 mt-3 flex-wrap">
           <Button
             onClick={() => navigate('/install')}
@@ -133,6 +204,10 @@ export const Header = () => {
           </Button>
         </div>
       </div>
+
+      {/* Panels */}
+      <MyWalletPanel open={walletPanelOpen} onOpenChange={setWalletPanelOpen} />
+      <UnlockModal open={unlockModalOpen} onOpenChange={setUnlockModalOpen} />
     </header>
   );
 };
