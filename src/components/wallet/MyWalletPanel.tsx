@@ -271,6 +271,24 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Logout Confirmation */}
+      <AlertDialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Deseja sair da sua conta Whaile?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Você será desconectado e redirecionado para a tela inicial.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => { onOpenChange(false); await logout(); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Sair
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };
