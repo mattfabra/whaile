@@ -48,7 +48,7 @@ const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta
 
 export const UnifiedWalletProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { authenticated, login: privyLogin, logout: privyLogout, user, ready } = usePrivy();
-  const { wallets } = useSolanaWallets();
+  const { wallets } = useWallets();
 
   const [isLocked, setIsLocked] = useState(false);
   const [solBalance, setSolBalance] = useState(0);
