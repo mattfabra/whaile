@@ -23,7 +23,7 @@ const abbreviateAddress = (addr: string) =>
 export const Header = () => {
   const navigate = useNavigate();
   const { user: supabaseUser, profile, signOut } = useAuth();
-  const { isAuthenticated, walletAddress, isLocked, login, logout } = useUnifiedWallet();
+  const { isAuthenticated, walletAddress, isLocked, login, connectExternalWallet, logout } = useUnifiedWallet();
   const location = useLocation();
 
   const [walletPanelOpen, setWalletPanelOpen] = useState(false);
