@@ -149,6 +149,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   }, [fetchBalances]);
 
   const login = useCallback(() => { privyLogin(); }, [privyLogin]);
+  const connectExternalWallet = useCallback(() => {
+    privyConnectWallet({ walletChainType: 'solana' });
+  }, [privyConnectWallet]);
   const logout = useCallback(async () => {
     await privyLogout();
     setIsLocked(false); setResolvedAddress(null); setSolBalance(0); setTokens([]);
