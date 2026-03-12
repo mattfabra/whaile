@@ -112,7 +112,7 @@ export const Header = () => {
                   <Wallet className="h-4 w-4" />
                   <span className="text-xs">Whaile Wallet</span>
                 </Button>
-                <Button onClick={() => login()} variant="outline" size="sm" className="gap-2">
+                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" className="gap-2">
                   <ExternalLink className="h-4 w-4" />
                   <span className="text-xs">Conectar wallet externa</span>
                 </Button>

@@ -52,7 +52,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   };
 
   const handleConnectExternal = () => {
-    login();
+    connectExternalWallet();
   };
 
   const handleViewHistory = () => {

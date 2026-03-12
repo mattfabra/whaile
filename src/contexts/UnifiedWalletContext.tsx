@@ -186,7 +186,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 // Fallback provider for when Privy is not available
 const fallbackValue: UnifiedWalletContextType = {
   isAuthenticated: false, walletAddress: null, solBalance: 0, tokens: [],
-  isLocked: false, login: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
+  isLocked: false, login: () => {}, connectExternalWallet: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
   isLoadingBalance: false, refreshBalance: () => {},
   walletType: null, address: null, signer: null, isConnected: false,
   isLoading: false, chainId: null, switchWalletType: async () => {},
