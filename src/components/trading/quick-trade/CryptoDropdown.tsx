@@ -24,7 +24,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   const [search, setSearch] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { tokens, isLoading, getTokenBySymbol } = useJupiterTokenList(search, excludeSymbols);
+  const { tokens, isLoading, getTokenBySymbol, ensureLoaded } = useJupiterTokenList(search, excludeSymbols);
 
   // Apply whitelist filter if provided
   const displayTokens = useMemo(() => {
