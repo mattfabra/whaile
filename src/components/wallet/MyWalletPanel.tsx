@@ -18,7 +18,7 @@ interface MyWalletPanelProps {
 type PanelView = 'main' | 'send';
 
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
-  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, login, logout } = useUnifiedWallet();
+  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
 
   const [view, setView] = useState<PanelView>('main');
   const [receiveOpen, setReceiveOpen] = useState(false);
