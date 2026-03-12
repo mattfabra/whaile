@@ -110,38 +110,101 @@ class JupiterService {
     }
 
     const endpoints = [
+      'https://tokens.jup.ag/tokens?tags=verified',
       'https://token.jup.ag/strict',
       'https://token.jup.ag/all',
+      'https://cache.jup.ag/tokens',
     ];
 
-    for (const url of endpoints) {
-      try {
-        console.log(`🪐 [Jupiter] Trying token list: ${url}`);
-        const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        
-        const data = await response.json();
-        if (!Array.isArray(data) || data.length === 0) throw new Error('Empty or invalid response');
+    const errors: Array<{ url: string; reason: string; elapsed: number }> = [];
 
-        this.tokenList = data;
+    for (let i = 0; i < endpoints.length; i++) {
+      const url = endpoints[i];
+      const start = Date.now();
+      console.log(`🪐 [Jupiter][TokenList] Attempt ${i + 1}/${endpoints.length}: ${url}`);
+
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+
+        const response = await fetch(url, {
+          signal: controller.signal,
+          mode: 'cors',
+        });
+        clearTimeout(timeout);
+
+        if (!response.ok) {
+          const bodySnippet = await response.text().catch(() => '');
+          const reason = `http_error status=${response.status} body=${bodySnippet.slice(0, 200)}`;
+          const elapsed = Date.now() - start;
+          console.warn(`🪐 [Jupiter][TokenList] Failed ${url} reason=${reason} elapsed=${elapsed}ms`);
+          errors.push({ url, reason, elapsed });
+          continue;
+        }
+
+        const data = await response.json();
+        const elapsed = Date.now() - start;
+
+        if (!Array.isArray(data) || data.length === 0) {
+          const reason = `parse_error: response is ${Array.isArray(data) ? 'empty array' : typeof data}`;
+          console.warn(`🪐 [Jupiter][TokenList] Failed ${url} reason=${reason} elapsed=${elapsed}ms`);
+          errors.push({ url, reason, elapsed });
+          continue;
+        }
+
+        // Validate minimum fields on first token
+        const sample = data[0];
+        if (!sample.address || !sample.symbol) {
+          const reason = `parse_error: missing required fields (address/symbol) in token object`;
+          console.warn(`🪐 [Jupiter][TokenList] Failed ${url} reason=${reason} elapsed=${elapsed}ms`);
+          errors.push({ url, reason, elapsed });
+          continue;
+        }
+
+        // Normalize: ensure decimals and name exist
+        this.tokenList = data.map((t: any) => ({
+          address: t.address,
+          symbol: t.symbol,
+          name: t.name || t.symbol,
+          decimals: t.decimals ?? 6,
+          logoURI: t.logoURI || t.logo_uri || undefined,
+        }));
         this.tokenListLoaded = true;
-        
+
         for (const token of this.tokenList) {
           if (!TOKEN_MINTS[token.symbol.toUpperCase()]) {
             TOKEN_MINTS[token.symbol.toUpperCase()] = token.address;
           }
         }
-        
-        console.log(`🪐 [Jupiter] Loaded ${this.tokenList.length} verified tokens from ${url}`);
+
+        console.log(`✅ [Jupiter][TokenList] Success from ${url} count=${this.tokenList.length} elapsed=${elapsed}ms`);
         return this.tokenList;
-      } catch (error) {
-        console.warn(`[Jupiter] Failed to load from ${url}:`, error);
+
+      } catch (error: any) {
+        const elapsed = Date.now() - start;
+        let reason = 'unknown';
+
+        if (error.name === 'AbortError') {
+          reason = 'timeout (15s)';
+        } else if (error instanceof TypeError || error.message?.includes('Failed to fetch') || error.message?.includes('NetworkError')) {
+          reason = `cors_or_network: ${error.message}`;
+        } else {
+          reason = `${error.name}: ${error.message}`;
+        }
+
+        console.warn(`🪐 [Jupiter][TokenList] Failed ${url} reason=${reason} elapsed=${elapsed}ms`);
+        errors.push({ url, reason, elapsed });
       }
     }
 
-    // Fallback: return hardcoded priority tokens
-    console.warn('[Jupiter] All endpoints failed, using fallback token list');
-    return this.getFallbackTokens();
+    // All endpoints failed
+    console.warn('❌ [Jupiter][TokenList] All endpoints failed, using fallback list. Summary:');
+    errors.forEach((e, i) => console.warn(`  ${i + 1}. ${e.url} → ${e.reason} (${e.elapsed}ms)`));
+
+    const fallback = this.getFallbackTokens();
+    this.tokenList = fallback;
+    this.tokenListLoaded = true;
+    return fallback;
   }
 
   private getFallbackTokens(): JupiterTokenInfo[] {
