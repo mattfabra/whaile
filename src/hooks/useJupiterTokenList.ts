@@ -78,22 +78,29 @@ async function loadTokens(): Promise<JupiterDisplayToken[]> {
   return cachePromise;
 }
 
+const MAX_DISPLAY = 20;
+const DEFAULT_DISPLAY = 10;
+
 export const useJupiterTokenList = (search: string = '', excludeSymbols: string[] = []) => {
   const [allTokens, setAllTokens] = useState<JupiterDisplayToken[]>(cachedTokens || []);
-  const [isLoading, setIsLoading] = useState(!cachedTokens);
+  const [isLoading, setIsLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(!!cachedTokens);
 
-  useEffect(() => {
+  // Lazy load: only call this when dropdown opens
+  const ensureLoaded = useCallback(() => {
+    if (hasLoaded || isLoading) return;
     if (cachedTokens) {
       setAllTokens(cachedTokens);
-      setIsLoading(false);
+      setHasLoaded(true);
       return;
     }
     setIsLoading(true);
     loadTokens().then((tokens) => {
       setAllTokens(tokens);
+      setHasLoaded(true);
       setIsLoading(false);
     });
-  }, []);
+  }, [hasLoaded, isLoading]);
 
   const filteredTokens = useMemo(() => {
     const excludeSet = new Set(excludeSymbols.map(s => s.toUpperCase()));
@@ -122,12 +129,14 @@ export const useJupiterTokenList = (search: string = '', excludeSymbols: string[
       return 0;
     });
 
-    return filtered;
+    // Limit results: 10 default, 20 when searching
+    const limit = lowerSearch ? MAX_DISPLAY : DEFAULT_DISPLAY;
+    return filtered.slice(0, limit);
   }, [allTokens, search, excludeSymbols]);
 
   const getTokenBySymbol = useCallback((symbol: string): JupiterDisplayToken | undefined => {
     return allTokens.find(t => t.symbol.toUpperCase() === symbol.toUpperCase());
   }, [allTokens]);
 
-  return { tokens: filteredTokens, isLoading, getTokenBySymbol };
+  return { tokens: filteredTokens, isLoading, getTokenBySymbol, ensureLoaded };
 };

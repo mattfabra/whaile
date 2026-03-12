@@ -24,7 +24,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   const [search, setSearch] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { tokens, isLoading, getTokenBySymbol } = useJupiterTokenList(search, excludeSymbols);
+  const { tokens, isLoading, getTokenBySymbol, ensureLoaded } = useJupiterTokenList(search, excludeSymbols);
 
   // Apply whitelist filter if provided
   const displayTokens = useMemo(() => {
@@ -54,7 +54,10 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
       <button
         type="button"
         className="w-full flex justify-between items-center bg-background border rounded px-3 py-2"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          ensureLoaded();
+          setOpen((o) => !o);
+        }}
       >
         <div className="flex items-center">
           <CryptoLogo 
