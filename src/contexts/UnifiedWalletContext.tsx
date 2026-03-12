@@ -18,6 +18,7 @@ interface UnifiedWalletContextType {
   tokens: TokenInfo[];
   isLocked: boolean;
   login: () => void;
+  connectExternalWallet: () => void;
   logout: () => Promise<void>;
   lock: () => void;
   unlock: () => void;
