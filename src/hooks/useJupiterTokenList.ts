@@ -18,7 +18,7 @@ export interface JupiterDisplayToken {
 }
 
 // Priority tokens pinned to top
-const PRIORITY_SYMBOLS = ['SOL', 'USDT', 'USDC', 'WBTC', 'WETH'];
+const PRIORITY_SYMBOLS = ['SOL', 'USDT', 'USDC', 'WBTC', 'WETH', 'BONK', 'JUP', 'RAY', 'PYTH', 'RNDR'];
 
 // Display name overrides
 const NAME_OVERRIDES: Record<string, string> = {
