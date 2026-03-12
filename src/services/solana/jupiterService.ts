@@ -109,26 +109,53 @@ class JupiterService {
       return this.tokenList;
     }
 
-    try {
-      const response = await fetch('https://token.jup.ag/strict');
-      if (!response.ok) throw new Error('Failed to load token list');
-      
-      this.tokenList = await response.json();
-      this.tokenListLoaded = true;
-      
-      // Update TOKEN_MINTS with loaded data
-      for (const token of this.tokenList) {
-        if (!TOKEN_MINTS[token.symbol.toUpperCase()]) {
-          TOKEN_MINTS[token.symbol.toUpperCase()] = token.address;
+    const endpoints = [
+      'https://token.jup.ag/strict',
+      'https://token.jup.ag/all',
+    ];
+
+    for (const url of endpoints) {
+      try {
+        console.log(`🪐 [Jupiter] Trying token list: ${url}`);
+        const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        const data = await response.json();
+        if (!Array.isArray(data) || data.length === 0) throw new Error('Empty or invalid response');
+
+        this.tokenList = data;
+        this.tokenListLoaded = true;
+        
+        for (const token of this.tokenList) {
+          if (!TOKEN_MINTS[token.symbol.toUpperCase()]) {
+            TOKEN_MINTS[token.symbol.toUpperCase()] = token.address;
+          }
         }
+        
+        console.log(`🪐 [Jupiter] Loaded ${this.tokenList.length} verified tokens from ${url}`);
+        return this.tokenList;
+      } catch (error) {
+        console.warn(`[Jupiter] Failed to load from ${url}:`, error);
       }
-      
-      console.log(`🪐 [Jupiter] Loaded ${this.tokenList.length} verified tokens`);
-      return this.tokenList;
-    } catch (error) {
-      console.error('[Jupiter] Failed to load token list:', error);
-      return [];
     }
+
+    // Fallback: return hardcoded priority tokens
+    console.warn('[Jupiter] All endpoints failed, using fallback token list');
+    return this.getFallbackTokens();
+  }
+
+  private getFallbackTokens(): JupiterTokenInfo[] {
+    return [
+      { address: 'So11111111111111111111111111111111111111112', symbol: 'SOL', name: 'Solana', decimals: 9, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png' },
+      { address: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', symbol: 'USDT', name: 'Tether USD', decimals: 6, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB/logo.svg' },
+      { address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', symbol: 'USDC', name: 'USD Coin', decimals: 6, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v/logo.png' },
+      { address: '3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh', symbol: 'WBTC', name: 'Wrapped BTC (Portal)', decimals: 8, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh/logo.png' },
+      { address: '7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs', symbol: 'WETH', name: 'Wrapped Ether (Wormhole)', decimals: 8, logoURI: 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs/logo.png' },
+      { address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', symbol: 'BONK', name: 'Bonk', decimals: 5 },
+      { address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', symbol: 'JUP', name: 'Jupiter', decimals: 6 },
+      { address: '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R', symbol: 'RAY', name: 'Raydium', decimals: 6 },
+      { address: 'mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So', symbol: 'MSOL', name: 'Marinade Staked SOL', decimals: 9 },
+    ];
   }
 
   /**
