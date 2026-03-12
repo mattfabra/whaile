@@ -23,7 +23,7 @@ const abbreviateAddress = (addr: string) =>
 export const Header = () => {
   const navigate = useNavigate();
   const { user: supabaseUser, profile, signOut } = useAuth();
-  const { isAuthenticated, walletAddress, isLocked, login, logout } = useUnifiedWallet();
+  const { isAuthenticated, walletAddress, isLocked, login, connectExternalWallet, logout } = useUnifiedWallet();
   const location = useLocation();
 
   const [walletPanelOpen, setWalletPanelOpen] = useState(false);
@@ -112,7 +112,7 @@ export const Header = () => {
                   <Wallet className="h-4 w-4" />
                   <span className="text-xs">Whaile Wallet</span>
                 </Button>
-                <Button onClick={() => login()} variant="outline" size="sm" className="gap-2">
+                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" className="gap-2">
                   <ExternalLink className="h-4 w-4" />
                   <span className="text-xs">Conectar wallet externa</span>
                 </Button>

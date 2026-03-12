@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
-import { usePrivy, useWallets } from '@privy-io/react-auth';
+import { usePrivy, useWallets, useConnectWallet } from '@privy-io/react-auth';
 import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
 
 type WalletType = 'whaile' | 'external' | null;
@@ -18,6 +18,7 @@ interface UnifiedWalletContextType {
   tokens: TokenInfo[];
   isLocked: boolean;
   login: () => void;
+  connectExternalWallet: () => void;
   logout: () => Promise<void>;
   lock: () => void;
   unlock: () => void;
@@ -48,6 +49,7 @@ const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta
 export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { authenticated, login: privyLogin, logout: privyLogout, user, ready } = usePrivy();
   const { wallets } = useWallets();
+  const { connectWallet: privyConnectWallet } = useConnectWallet();
 
   const [isLocked, setIsLocked] = useState(false);
   const [solBalance, setSolBalance] = useState(0);
@@ -147,6 +149,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   }, [fetchBalances]);
 
   const login = useCallback(() => { privyLogin(); }, [privyLogin]);
+  const connectExternalWallet = useCallback(() => {
+    privyConnectWallet({ walletChainType: 'solana-only' });
+  }, [privyConnectWallet]);
   const logout = useCallback(async () => {
     await privyLogout();
     setIsLocked(false); setResolvedAddress(null); setSolBalance(0); setTokens([]);
@@ -157,7 +162,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const value: UnifiedWalletContextType = {
     isAuthenticated: authenticated,
     walletAddress: resolvedAddress,
-    solBalance, tokens, isLocked, login, logout, lock, unlock,
+    solBalance, tokens, isLocked, login, connectExternalWallet, logout, lock, unlock,
     isLoadingBalance, refreshBalance: fetchBalances,
     walletType: authenticated ? 'whaile' : null,
     address: resolvedAddress, signer: null,
@@ -181,7 +186,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 // Fallback provider for when Privy is not available
 const fallbackValue: UnifiedWalletContextType = {
   isAuthenticated: false, walletAddress: null, solBalance: 0, tokens: [],
-  isLocked: false, login: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
+  isLocked: false, login: () => {}, connectExternalWallet: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
   isLoadingBalance: false, refreshBalance: () => {},
   walletType: null, address: null, signer: null, isConnected: false,
   isLoading: false, chainId: null, switchWalletType: async () => {},
