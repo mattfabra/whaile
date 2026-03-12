@@ -162,7 +162,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const value: UnifiedWalletContextType = {
     isAuthenticated: authenticated,
     walletAddress: resolvedAddress,
-    solBalance, tokens, isLocked, login, logout, lock, unlock,
+    solBalance, tokens, isLocked, login, connectExternalWallet, logout, lock, unlock,
     isLoadingBalance, refreshBalance: fetchBalances,
     walletType: authenticated ? 'whaile' : null,
     address: resolvedAddress, signer: null,
