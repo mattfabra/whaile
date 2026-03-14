@@ -53,7 +53,8 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
     return ["USDT", "USDC", "DAI", "BUSD"].includes(symbol.toUpperCase()) ? 2 : 8;
   };
   
-  if (isLoading) {
+  // Show loading when waiting for Jupiter quote (amount entered but no quote yet)
+  if (isLoading || (amount > 0 && !jupiterQuote)) {
     return (
       <div className="space-y-2 p-3 rounded-md bg-muted/50">
         <div className="flex justify-between">
