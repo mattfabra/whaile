@@ -247,18 +247,24 @@ class JupiterService {
       const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
       const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
       
-      // Calculate total fees from route plan
-      let totalFeeSmallestUnit = 0;
+      // Calculate total fees per feeMint, then convert to SOL
+      const SOL_MINT = 'So11111111111111111111111111111111111111112';
+      const SOL_DECIMALS = 9;
+      let totalFeeSolSmallestUnit = 0;
       const routeLabels: string[] = [];
       
       for (const step of quote.routePlan) {
-        totalFeeSmallestUnit += parseInt(step.swapInfo.feeAmount);
+        const feeAmount = parseInt(step.swapInfo.feeAmount);
+        // Only sum fees denominated in SOL; skip others (LP fees already reflected in output)
+        if (step.swapInfo.feeMint === SOL_MINT) {
+          totalFeeSolSmallestUnit += feeAmount;
+        }
         if (!routeLabels.includes(step.swapInfo.label)) {
           routeLabels.push(step.swapInfo.label);
         }
       }
 
-      const fee = totalFeeSmallestUnit / Math.pow(10, inputToken.decimals);
+      const fee = totalFeeSolSmallestUnit / Math.pow(10, SOL_DECIMALS);
       const priceImpact = parseFloat(quote.priceImpactPct);
 
       console.log(`🪐 [Jupiter] Quote: ${amountIn} ${inputSymbol} → ${outputAmount.toFixed(6)} ${outputSymbol} (impact: ${priceImpact}%)`);

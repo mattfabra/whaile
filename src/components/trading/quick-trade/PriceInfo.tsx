@@ -19,8 +19,8 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
   jupiterQuote = null,
 }) => {
   const calculationResult = useMemo(() => {
-    // If we have a Jupiter quote, use it directly
-    if (jupiterQuote && type === "SWAP") {
+    // Only use Jupiter quote data — no manual calculations
+    if (jupiterQuote) {
       const rate = jupiterQuote.inputAmount / jupiterQuote.outputAmount;
       return {
         fromValue: jupiterQuote.inputAmount,
@@ -35,60 +35,12 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
       };
     }
 
-    // Fallback: Find prices for both cryptocurrencies
-    const fromPrice = prices.find(p => 
-      p.symbol.toUpperCase() === fromCrypto.toUpperCase()
-    )?.price || 0;
-    
-    const toPrice = prices.find(p => 
-      p.symbol.toUpperCase() === toCrypto.toUpperCase()
-    )?.price || 0;
-    
-    if (fromPrice <= 0 || toPrice <= 0) {
-      return {
-        fromValue: 0,
-        toValue: 0,
-        rate: 0,
-        rateFormatted: "0,00",
-        fee: 0,
-        priceImpact: 0,
-        minimumReceived: 0,
-        route: [],
-        isJupiter: false,
-      };
-    }
-    
-    let fromValue = 0;
-    let toValue = 0;
-    
-    if (type === "BUY") {
-      toValue = amount;
-      fromValue = amount * toPrice;
-    } else if (type === "SELL") {
-      fromValue = amount;
-      toValue = amount * fromPrice;
-    } else if (type === "SWAP") {
-      fromValue = amount;
-      const valueInUsd = amount * fromPrice;
-      toValue = valueInUsd / toPrice;
-    }
-    
-    let rate = 0;
-    let rateDisplay = "";
-    
-    if (type === "BUY" || type === "SELL") {
-      rate = toPrice;
-      rateDisplay = `${formatCurrency(rate, 2)} ${fromCrypto}/${toCrypto}`;
-    } else {
-      rate = fromPrice / toPrice;
-      rateDisplay = `${formatCurrency(rate, 6)} ${fromCrypto}/${toCrypto}`;
-    }
-    
+    // No quote available — return zeros (loading skeleton handles UX)
     return {
-      fromValue,
-      toValue,
-      rate,
-      rateFormatted: rateDisplay,
+      fromValue: 0,
+      toValue: 0,
+      rate: 0,
+      rateFormatted: "—",
       fee: 0,
       priceImpact: 0,
       minimumReceived: 0,
@@ -101,7 +53,8 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
     return ["USDT", "USDC", "DAI", "BUSD"].includes(symbol.toUpperCase()) ? 2 : 8;
   };
   
-  if (isLoading) {
+  // Show loading when waiting for Jupiter quote (amount entered but no quote yet)
+  if (isLoading || (amount > 0 && !jupiterQuote)) {
     return (
       <div className="space-y-2 p-3 rounded-md bg-muted/50">
         <div className="flex justify-between">
