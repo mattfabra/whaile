@@ -270,9 +270,9 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                 />
               </div>
 
-              <Button className="w-full gap-2 mt-4" onClick={handleSendConfirm}>
-                <Send className="h-4 w-4" />
-                Confirmar envio
+              <Button className="w-full gap-2 mt-4" onClick={handleSendConfirm} disabled={isSending}>
+                {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {isSending ? 'Enviando...' : 'Confirmar envio'}
               </Button>
             </div>
           )}
