@@ -1,53 +1,89 @@
 
 
-## Diagnóstico
+## PR — Nova Estrutura Completa do Earn (4 Categorias)
 
-### Problema 1 — Cotação zerada para wBTC/wETH
-Em `jupiterService.ts` linha 183-188, o fallback de `findTokenBySymbol` usa decimals hardcoded errados:
-```ts
-decimals: upperSymbol === 'SOL' ? 9 : 6
-```
-WBTC e WETH têm 8 decimais, mas recebem 6. O `amount` enviado à Jupiter Quote API fica errado (100x menor), gerando cotação zero ou erro.
+### Resumo
 
-**Correção**: Usar um mapa de decimais conhecidos no fallback de `findTokenBySymbol`, cobrindo SOL(9), USDC/USDT/JUP/RAY/PYTH(6), WBTC/WETH/RNDR(8), BONK(5).
-
-### Problema 2 — Ícones não carregam
-Os tokens BONK, JUP, RAY, PYTH, RNDR no fallback (linhas 162-166) não têm `logoURI`. Quando a API do Jupiter carrega com sucesso, os logoURIs vêm da API e funcionam. Mas se cai no fallback, ficam sem ícone.
-
-Além disso, `CryptoLogo` com `image` undefined já mostra o fallback genérico corretamente (error=true de início). Mas se a API carrega e retorna URLs de logo que ficam pendentes sem resolver, o componente mostra skeleton infinitamente.
-
-**Correção**: 
-1. Adicionar logoURIs aos tokens de fallback que estão sem.
-2. Adicionar timeout de 5s no `CryptoLogo` — se a imagem não carregar em 5s, mostrar ícone genérico.
-
-### Problema 3 — Taxa em SOL e nomes de exibição
-- A taxa no `PriceInfo` mostra em unidades do token de entrada, mas deveria mostrar em SOL como "Taxa da transação".
-- wBTC/wETH devem aparecer como "BTC"/"ETH" nos símbolos exibidos na interface (não só no nome).
-
-**Correção**:
-1. No `PriceInfo`, a fee do Jupiter já vem em unidades do input token. Para exibir em SOL, precisamos do fee em SOL da routePlan (feeMint). Alternativamente, converter usando o preço.
-2. Adicionar display overrides de símbolo: WBTC→BTC, WETH→ETH em `useJupiterTokenList` e `CryptoDropdown`.
+Substituir a página `/staking` (3 tabs: Staking/Farming/Liquidez) por uma nova arquitetura com **4 categorias**: Staking, Liquidez (Padrão + Proteção), Farming, e Renda Real. Toda operação integrada com `useUnifiedWallet` (Privy + MetaMask).
 
 ---
 
-## Plano de implementação
+### Arquitetura de Arquivos
 
-### 1. `src/services/solana/jupiterService.ts`
-- Corrigir `findTokenBySymbol` fallback para usar mapa de decimais corretos por token.
-- Adicionar logoURIs para BONK, JUP, RAY, PYTH, RNDR no fallback.
+```text
+src/pages/Earn.tsx                    ← Nova página principal (substitui Staking.tsx)
+src/components/earn/
+  ├── EarnStaking.tsx                 ← Tab Staking (migra lógica atual do Staking.tsx)
+  ├── EarnLiquidity.tsx               ← Tab Liquidez (sub-tabs: Padrão + Proteção)
+  │   ├── StandardLiquidity.tsx       ← Liquidez Padrão (migra LiquidityPools)
+  │   └── ProtectedLiquidity.tsx      ← Liquidez com Proteção (novo, "Coming Soon")
+  ├── EarnFarming.tsx                 ← Tab Farming (migra FarmingPools)
+  └── EarnRealYield.tsx               ← Tab Renda Real (novo, "Coming Soon")
+      ├── BrazilAssets.tsx            ← Títulos BR
+      └── USAAssets.tsx               ← Títulos EUA
+```
 
-### 2. `src/hooks/useJupiterTokenList.ts`
-- Adicionar `SYMBOL_DISPLAY` overrides: WBTC→BTC, WETH→ETH.
-- Aplicar override de símbolo no `sanitizeName` e no mapeamento de tokens.
+---
 
-### 3. `src/components/common/CryptoLogo.tsx`
-- Adicionar timeout de 5s: se a imagem não carregar, forçar fallback genérico (ícone Coins).
+### Tarefas
 
-### 4. `src/components/trading/quick-trade/PriceInfo.tsx`
-- Mudar exibição da taxa para SOL (buscar fee da routePlan onde feeMint === SOL mint, ou converter).
+**1. Criar `src/pages/Earn.tsx`**
+- 4 tabs: Staking, Liquidez, Farming, Renda Real
+- Ícones: Coins, Droplets, Sprout, Landmark
+- Wallet connection gate (igual ao atual) usando `useUnifiedWallet`
+- URL params `?tab=` para deep linking
+- Substituir `/staking` por `/earn` como rota principal
 
-### 5. `src/components/trading/quick-trade/CryptoDropdown.tsx`
-- Exibir símbolo sanitizado (BTC em vez de WBTC) no dropdown.
+**2. Criar `EarnStaking.tsx`**
+- Migrar toda a lógica de staking da atual `Staking.tsx` (useOnchainStaking, LockPeriodSelector, etc.)
+- Layout conforme spec: resumo do produto, área de depósito (campo + Max + saldo), posições do usuário
+- Botão "Travar e Começar" (renomear de "Fazer Staking")
+- Manter integração com `useOnchainStaking` hook existente
 
-Nenhuma alteração visual de layout. Apenas correção de dados e lógica.
+**3. Criar `EarnLiquidity.tsx`**
+- Sub-tabs: "Padrão" e "Com Proteção"
+- **Padrão**: Migrar `LiquidityPools` existente, adaptar layout (seleção de par, depósito, participação %, taxas acumuladas, remover)
+- **Com Proteção**: Componente "Coming Soon" com explicação do conceito (parte AMM + parte ativos estáveis/RWA). Marcado como "Em Preparação"
+
+**4. Criar `EarnFarming.tsx`**
+- Migrar `FarmingPools` existente
+- Layout: lista pools elegíveis, depositar LP Token, recompensas acumuladas, resgatar, retirar LP
+- Manter `useFarming` hook existente
+
+**5. Criar `EarnRealYield.tsx`**
+- Novo módulo "Renda Real" com sub-categorias Brasil e EUA
+- Estado: "Coming Soon" para todas as sub-categorias
+- UI: cards informativos para cada tipo de ativo (Títulos Públicos BR, Crédito Privado BR, Títulos Gov EUA, Crédito Privado EUA)
+- Cada card mostra: nome, país, perfil (Estável/Moderado), rendimento estimado, frequência
+
+**6. Atualizar rotas**
+- `/earn` → nova página Earn
+- `/staking` → redirect para `/earn?tab=staking`
+- `/farming` → redirect para `/earn?tab=farming`
+- `/dex` → redirect para `/earn?tab=liquidity`
+- `/earn` sem param → tab Staking por default
+
+**7. Componente de Wallet Gate reutilizável**
+- Extrair lógica de "Conectar Carteira" como `WalletGate` component
+- Detecta tipo de wallet (Privy embedded vs MetaMask)
+- Botão único "Conectar Wallet" que abre seleção
+- Reutilizado em todas as 4 tabs
+
+---
+
+### Detalhes Técnicos
+
+**Integrações mantidas (sem mudança):**
+- `useOnchainStaking` — staking on-chain existente
+- `useFarming` — farming hook existente  
+- `LiquidityPools` / `dexService` — liquidez existente
+- `useUnifiedWallet` — wallet unificada (Privy + MetaMask)
+
+**Módulos "Coming Soon":**
+- Liquidez com Proteção e Renda Real exibem cards informativos sem funcionalidade ativa
+- Seguem policy de "Under Preparation" (sem dados mockados)
+
+**Arquivos deprecados/removidos:**
+- `src/pages/Staking.tsx` → substituído por `Earn.tsx`
+- `src/components/staking/StakingCard.tsx` → lógica migrada para `EarnStaking.tsx`
 

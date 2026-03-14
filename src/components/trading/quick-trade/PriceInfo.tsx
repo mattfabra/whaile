@@ -149,8 +149,8 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
         <span className="text-muted-foreground">Taxa da transação:</span>
         <span>
           {calculationResult.fee > 0 
-            ? `${formatCurrency(calculationResult.fee, 6)} ${fromCrypto}`
-            : `0,00 ${fromCrypto}`
+            ? `${formatCurrency(calculationResult.fee, 6)} SOL`
+            : `0,00 SOL`
           }
         </span>
       </div>

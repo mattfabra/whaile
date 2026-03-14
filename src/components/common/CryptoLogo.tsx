@@ -49,13 +49,23 @@ export const CryptoLogo: React.FC<CryptoLogoProps> = ({
     }
   };
 
-  // Verificar cache ao montar o componente
+  // Verificar cache ao montar + timeout de 5s
   useEffect(() => {
     if (image && imageCache[image] === true) {
       setLoading(false);
       setError(false);
+      return;
     }
-  }, [image]);
+    if (!image) return;
+    const timer = setTimeout(() => {
+      if (loading) {
+        setLoading(false);
+        setError(true);
+        imageCache[image] = false;
+      }
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [image, loading]);
 
   const sizeClasses = getSize();
   

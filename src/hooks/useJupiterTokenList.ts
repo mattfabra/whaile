@@ -18,7 +18,7 @@ export interface JupiterDisplayToken {
 }
 
 // Priority tokens pinned to top
-const PRIORITY_SYMBOLS = ['SOL', 'USDT', 'USDC', 'WBTC', 'WETH', 'BONK', 'JUP', 'RAY', 'PYTH', 'RNDR'];
+const PRIORITY_SYMBOLS = ['SOL', 'USDT', 'USDC', 'BTC', 'ETH', 'BONK', 'JUP', 'RAY', 'PYTH', 'RNDR'];
 
 // Display name overrides
 const NAME_OVERRIDES: Record<string, string> = {
@@ -28,9 +28,10 @@ const NAME_OVERRIDES: Record<string, string> = {
   'wETH': 'Ethereum',
 };
 
-// Symbol display overrides (show BTC instead of WBTC in some cases)
+// Symbol display overrides
 const SYMBOL_DISPLAY: Record<string, string> = {
-  // Keep original symbols for now, just fix names
+  'WBTC': 'BTC',
+  'WETH': 'ETH',
 };
 
 function sanitizeName(name: string, symbol: string): string {
@@ -60,7 +61,7 @@ async function loadTokens(): Promise<JupiterDisplayToken[]> {
 
   cachePromise = jupiterService.loadTokenList().then((tokens) => {
     const mapped: JupiterDisplayToken[] = tokens.map((t) => ({
-      symbol: t.symbol,
+      symbol: SYMBOL_DISPLAY[t.symbol.toUpperCase()] || SYMBOL_DISPLAY[t.symbol] || t.symbol,
       name: sanitizeName(t.name, t.symbol),
       address: t.address,
       decimals: t.decimals,
