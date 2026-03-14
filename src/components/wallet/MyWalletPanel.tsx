@@ -63,16 +63,51 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     }
   };
 
-  const handleSendConfirm = () => {
+  const handleSendConfirm = async () => {
     if (!sendTo || !sendAmount) {
       toast.error('Preencha todos os campos');
       return;
     }
-    // TODO: Implement actual Solana transfer via @solana/web3.js
-    toast.info('Funcionalidade de envio será implementada em breve');
-    setView('main');
-    setSendTo('');
-    setSendAmount('');
+    if (!walletAddress) {
+      toast.error('Carteira não conectada');
+      return;
+    }
+    if (sendToken !== 'SOL') {
+      toast.info('Envio de tokens SPL será implementado em breve');
+      return;
+    }
+
+    const amount = parseFloat(sendAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast.error('Valor inválido');
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      const result = await sendSolTransfer(walletAddress, sendTo, amount);
+
+      if (result.success) {
+        toast.success(`Enviado ${amount} SOL com sucesso!`, {
+          description: `TX: ${result.signature?.slice(0, 16)}...`,
+          action: {
+            label: 'Ver no Solscan',
+            onClick: () => window.open(`https://solscan.io/tx/${result.signature}`, '_blank'),
+          },
+        });
+        setView('main');
+        setSendTo('');
+        setSendAmount('');
+        // Auto-refresh balance after confirmation
+        refreshBalance();
+      } else {
+        toast.error(result.error || 'Erro ao enviar transação');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Erro inesperado');
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
