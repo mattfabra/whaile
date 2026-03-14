@@ -61,7 +61,7 @@ async function loadTokens(): Promise<JupiterDisplayToken[]> {
 
   cachePromise = jupiterService.loadTokenList().then((tokens) => {
     const mapped: JupiterDisplayToken[] = tokens.map((t) => ({
-      symbol: t.symbol,
+      symbol: SYMBOL_DISPLAY[t.symbol.toUpperCase()] || SYMBOL_DISPLAY[t.symbol] || t.symbol,
       name: sanitizeName(t.name, t.symbol),
       address: t.address,
       decimals: t.decimals,

@@ -67,6 +67,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
             className="mr-2"
           />
           <span>{selectedToken ? `${selectedToken.name} (${selectedToken.symbol})` : (value || placeholder)}</span>
+
         </div>
         <ChevronDown className="h-4 w-4 ml-2" />
       </button>
