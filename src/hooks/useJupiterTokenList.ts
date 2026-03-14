@@ -28,9 +28,10 @@ const NAME_OVERRIDES: Record<string, string> = {
   'wETH': 'Ethereum',
 };
 
-// Symbol display overrides (show BTC instead of WBTC in some cases)
+// Symbol display overrides
 const SYMBOL_DISPLAY: Record<string, string> = {
-  // Keep original symbols for now, just fix names
+  'WBTC': 'BTC',
+  'WETH': 'ETH',
 };
 
 function sanitizeName(name: string, symbol: string): string {
