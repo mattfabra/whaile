@@ -29,6 +29,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   const [sendTo, setSendTo] = useState('');
   const [sendAmount, setSendAmount] = useState('');
   const [sendToken, setSendToken] = useState('SOL');
+  const [isSending, setIsSending] = useState(false);
 
   // Reset view when panel closes
   useEffect(() => {
