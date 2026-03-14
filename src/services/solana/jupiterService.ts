@@ -179,12 +179,16 @@ class JupiterService {
       const fromList = this.tokenList.find(t => t.address === knownMint);
       if (fromList) return fromList;
       
-      // Return minimal info from known mints
+      // Return minimal info from known mints with correct decimals
+      const KNOWN_DECIMALS: Record<string, number> = {
+        SOL: 9, USDC: 6, USDT: 6, WBTC: 8, BTC: 8, WETH: 8, ETH: 8,
+        BONK: 5, JUP: 6, RAY: 6, PYTH: 6, RNDR: 8,
+      };
       return {
         address: knownMint,
         symbol: upperSymbol,
         name: upperSymbol,
-        decimals: upperSymbol === 'SOL' ? 9 : 6,
+        decimals: KNOWN_DECIMALS[upperSymbol] ?? 6,
       };
     }
 
