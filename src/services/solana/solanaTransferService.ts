@@ -21,7 +21,8 @@ export interface TransferResult {
 export async function sendSolTransfer(
   fromAddress: string,
   toAddress: string,
-  amountSol: number
+  amountSol: number,
+  signTransaction: (tx: Transaction) => Promise<Transaction>
 ): Promise<TransferResult> {
   try {
     // Validate destination address
