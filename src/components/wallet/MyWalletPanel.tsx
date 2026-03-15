@@ -85,7 +85,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
 
     setIsSending(true);
     try {
-      const result = await sendSolTransfer(walletAddress, sendTo, amount);
+      const result = await sendSolTransfer(walletAddress, sendTo, amount, signTransaction);
 
       if (result.success) {
         toast.success(`Enviado ${amount} SOL com sucesso!`, {

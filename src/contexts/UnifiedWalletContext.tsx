@@ -216,7 +216,7 @@ const fallbackValue: UnifiedWalletContextType = {
   isAuthenticated: false, walletAddress: null, solBalance: 0, tokens: [],
   isLocked: false, login: () => {}, connectExternalWallet: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
   isLoadingBalance: false, refreshBalance: () => {},
-  walletType: null, address: null, signer: null, isConnected: false,
+  walletType: null, address: null, signer: null, signTransaction: async () => { throw new Error('Wallet not connected'); }, isConnected: false,
   isLoading: false, chainId: null, switchWalletType: async () => {},
   disconnectWallet: () => {}, lockAllWallets: () => {}, unlockWallet: () => {},
   isWalletLocked: false, externalAccount: null, isExternalConnected: false,
