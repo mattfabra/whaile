@@ -27,6 +27,7 @@ interface UnifiedWalletContextType {
   walletType: WalletType;
   address: string | null;
   signer: any | null;
+  signTransaction: (tx: Transaction) => Promise<Transaction>;
   isConnected: boolean;
   isLoading: boolean;
   chainId: number | null;
