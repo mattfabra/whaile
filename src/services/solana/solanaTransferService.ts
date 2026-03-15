@@ -21,7 +21,8 @@ export interface TransferResult {
 export async function sendSolTransfer(
   fromAddress: string,
   toAddress: string,
-  amountSol: number
+  amountSol: number,
+  signTransaction: (tx: Transaction) => Promise<Transaction>
 ): Promise<TransferResult> {
   try {
     // Validate destination address
@@ -63,14 +64,9 @@ export async function sendSolTransfer(
     transaction.recentBlockhash = blockhash;
     transaction.feePayer = fromPubkey;
 
-    // Sign via Privy/Phantom provider
-    const provider = (window as any).solana;
-    if (!provider?.signTransaction) {
-      return { success: false, error: 'Carteira Solana não disponível para assinatura' };
-    }
-
+    // Sign via provided signer (Privy embedded or external wallet)
     console.log('📤 [SOL Transfer] Signing transaction...');
-    const signedTx = await provider.signTransaction(transaction);
+    const signedTx = await signTransaction(transaction);
 
     // Send via Helius RPC
     console.log('📤 [SOL Transfer] Sending transaction via RPC...');

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { usePrivy, useWallets, useConnectWallet } from '@privy-io/react-auth';
-import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { Connection, PublicKey, LAMPORTS_PER_SOL, Transaction } from '@solana/web3.js';
 
 type WalletType = 'whaile' | 'external' | null;
 
@@ -27,6 +27,7 @@ interface UnifiedWalletContextType {
   walletType: WalletType;
   address: string | null;
   signer: any | null;
+  signTransaction: (tx: Transaction) => Promise<Transaction>;
   isConnected: boolean;
   isLoading: boolean;
   chainId: number | null;
@@ -148,6 +149,33 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     return () => clearInterval(interval);
   }, [fetchBalances]);
 
+  const signTransaction = useCallback(async (tx: Transaction): Promise<Transaction> => {
+    // Case 1: Privy embedded wallet (Whaile Wallet)
+    const privyWallet = wallets.find(
+      (w: any) => w.walletClientType === 'privy' && w.address && !w.address.startsWith('0x')
+    );
+    if (privyWallet) {
+      console.log('[UnifiedWallet] Signing via Privy embedded wallet');
+      const provider = await (privyWallet as any).getProvider();
+      if (provider?.signTransaction) {
+        return await provider.signTransaction(tx);
+      }
+      // Some Privy versions expose signTransaction on the wallet directly
+      if ((privyWallet as any).signTransaction) {
+        return await (privyWallet as any).signTransaction(tx);
+      }
+    }
+
+    // Case 2: External wallet (Phantom, Solflare, Backpack)
+    const externalProvider = (window as any).solana;
+    if (externalProvider?.signTransaction) {
+      console.log('[UnifiedWallet] Signing via external wallet (window.solana)');
+      return await externalProvider.signTransaction(tx);
+    }
+
+    throw new Error('Nenhuma carteira disponível para assinatura');
+  }, [wallets]);
+
   const login = useCallback(() => { privyLogin(); }, [privyLogin]);
   const connectExternalWallet = useCallback(() => {
     privyConnectWallet({ walletChainType: 'solana-only' });
@@ -165,7 +193,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     solBalance, tokens, isLocked, login, connectExternalWallet, logout, lock, unlock,
     isLoadingBalance, refreshBalance: fetchBalances,
     walletType: authenticated ? 'whaile' : null,
-    address: resolvedAddress, signer: null,
+    address: resolvedAddress, signer: null, signTransaction,
     isConnected: authenticated && !!resolvedAddress,
     isLoading: !ready, chainId: null,
     switchWalletType: async () => {},
@@ -188,7 +216,7 @@ const fallbackValue: UnifiedWalletContextType = {
   isAuthenticated: false, walletAddress: null, solBalance: 0, tokens: [],
   isLocked: false, login: () => {}, connectExternalWallet: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
   isLoadingBalance: false, refreshBalance: () => {},
-  walletType: null, address: null, signer: null, isConnected: false,
+  walletType: null, address: null, signer: null, signTransaction: async () => { throw new Error('Wallet not connected'); }, isConnected: false,
   isLoading: false, chainId: null, switchWalletType: async () => {},
   disconnectWallet: () => {}, lockAllWallets: () => {}, unlockWallet: () => {},
   isWalletLocked: false, externalAccount: null, isExternalConnected: false,

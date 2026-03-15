@@ -19,7 +19,7 @@ interface MyWalletPanelProps {
 type PanelView = 'main' | 'send';
 
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
-  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
+  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, connectExternalWallet, logout, signTransaction } = useUnifiedWallet();
 
   const [view, setView] = useState<PanelView>('main');
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -85,7 +85,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
 
     setIsSending(true);
     try {
-      const result = await sendSolTransfer(walletAddress, sendTo, amount);
+      const result = await sendSolTransfer(walletAddress, sendTo, amount, signTransaction);
 
       if (result.success) {
         toast.success(`Enviado ${amount} SOL com sucesso!`, {
