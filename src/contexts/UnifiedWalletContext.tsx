@@ -149,6 +149,33 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     return () => clearInterval(interval);
   }, [fetchBalances]);
 
+  const signTransaction = useCallback(async (tx: Transaction): Promise<Transaction> => {
+    // Case 1: Privy embedded wallet (Whaile Wallet)
+    const privyWallet = wallets.find(
+      (w: any) => w.walletClientType === 'privy' && w.address && !w.address.startsWith('0x')
+    );
+    if (privyWallet) {
+      console.log('[UnifiedWallet] Signing via Privy embedded wallet');
+      const provider = await (privyWallet as any).getProvider();
+      if (provider?.signTransaction) {
+        return await provider.signTransaction(tx);
+      }
+      // Some Privy versions expose signTransaction on the wallet directly
+      if ((privyWallet as any).signTransaction) {
+        return await (privyWallet as any).signTransaction(tx);
+      }
+    }
+
+    // Case 2: External wallet (Phantom, Solflare, Backpack)
+    const externalProvider = (window as any).solana;
+    if (externalProvider?.signTransaction) {
+      console.log('[UnifiedWallet] Signing via external wallet (window.solana)');
+      return await externalProvider.signTransaction(tx);
+    }
+
+    throw new Error('Nenhuma carteira disponível para assinatura');
+  }, [wallets]);
+
   const login = useCallback(() => { privyLogin(); }, [privyLogin]);
   const connectExternalWallet = useCallback(() => {
     privyConnectWallet({ walletChainType: 'solana-only' });
