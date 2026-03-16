@@ -190,6 +190,20 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                 )}
               </div>
 
+              {/* Add Funds CTA */}
+              <div className="space-y-1.5">
+                <Button
+                  className="w-full gap-2 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold shadow-lg hover:opacity-90 transition-opacity"
+                  onClick={() => toast.info('Em breve disponível')}
+                >
+                  <Coins className="h-4 w-4" />
+                  Adicionar fundos
+                </Button>
+                <p className="text-[11px] text-muted-foreground text-center">
+                  Adicione fundos via PIX ou cartão para realizar suas operações
+                </p>
+              </div>
+
               {/* Quick Actions */}
               <div className="grid grid-cols-3 gap-2">
                 <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setView('send')}>
