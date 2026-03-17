@@ -202,18 +202,20 @@ export async function removeLiquidity(
     let lastTxHash = '';
 
     for (const position of userPositions) {
-      const binIds = position.positionData.positionBinData.map((bin: any) => bin.binId);
-      
-      // Get the bin liquidity amounts for the user's position
-      const bps = new BN(10000); // 100% of position
-      const shouldClaimAndClose = true;
+      const binData = position.positionData.positionBinData;
+      if (!binData || binData.length === 0) continue;
+
+      const sortedBinIds = binData.map((bin: any) => bin.binId).sort((a: number, b: number) => a - b);
+      const fromBinId = sortedBinIds[0];
+      const toBinId = sortedBinIds[sortedBinIds.length - 1];
 
       const removeTxs = await dlmmPool.removeLiquidity({
         position: position.publicKey,
         user: userPubkey,
-        binIds,
-        bps,
-        shouldClaimAndClose,
+        fromBinId,
+        toBinId,
+        bps: new BN(10000), // 100%
+        shouldClaimAndClose: true,
       });
 
       const txArray = Array.isArray(removeTxs) ? removeTxs : [removeTxs];

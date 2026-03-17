@@ -111,7 +111,11 @@ export const FarmingPools = () => {
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Rendimento acumulado</p>
-                    <p className="text-sm font-semibold text-accent">Calculando...</p>
+                    <p className="text-sm font-semibold text-accent">
+                      {poolEarnings[pool.key]
+                        ? `+${poolEarnings[pool.key]!.tokenA.toFixed(4)} ${pool.tokenA.symbol} / +${poolEarnings[pool.key]!.tokenB.toFixed(2)} ${pool.tokenB.symbol}`
+                        : 'Carregando...'}
+                    </p>
                   </div>
                 </div>
               )}
