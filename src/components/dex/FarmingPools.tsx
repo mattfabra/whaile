@@ -2,225 +2,220 @@ import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
-import { useFarming } from '@/hooks/useFarming';
+import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TrendingUp, Droplets, Clock, Gift } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { TrendingUp, Wallet, RefreshCw, Clock } from 'lucide-react';
+import { useMeteoraFarming } from '@/hooks/useMeteoraFarming';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { PoolKey } from '@/services/solana/meteoraFarming';
+import { formatDistanceToNow } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 export const FarmingPools = () => {
-  const { pools, userPositions, loading, stake, unstake, claimRewards } = useFarming();
-  const [selectedPool, setSelectedPool] = useState<string | null>(null);
-  const [stakeAmount, setStakeAmount] = useState('');
-  const [isStaking, setIsStaking] = useState(true);
-  const [showDialog, setShowDialog] = useState(false);
+  const { isConnected } = useUnifiedWallet();
+  const {
+    pools,
+    isLoading,
+    isDepositing,
+    isWithdrawing,
+    autoCompoundSettings,
+    deposit,
+    withdraw,
+    toggleAutoCompound,
+    getPoolDeposit,
+  } = useMeteoraFarming();
 
-  const handleStake = async () => {
-    if (!selectedPool || !stakeAmount) return;
-    
-    setShowDialog(false);
-    if (isStaking) {
-      await stake(selectedPool, stakeAmount);
-    } else {
-      await unstake(selectedPool, stakeAmount);
-    }
-    setStakeAmount('');
-    setSelectedPool(null);
-  };
+  const [showDepositDialog, setShowDepositDialog] = useState(false);
+  const [selectedPool, setSelectedPool] = useState<PoolKey | null>(null);
+  const [amountA, setAmountA] = useState('');
+  const [amountB, setAmountB] = useState('');
 
-  const handleClaim = async (farmId: string) => {
-    await claimRewards(farmId);
-  };
+  if (!isConnected) {
+    return (
+      <Card className="p-8 text-center">
+        <Wallet className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+        <h2 className="text-2xl font-bold mb-4">Conecte sua carteira Whaile para começar</h2>
+        <p className="text-muted-foreground">
+          Você precisa conectar uma carteira para usar os grupos de investimento.
+        </p>
+      </Card>
+    );
+  }
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="space-y-4">
-        {[1, 2, 3].map((i) => (
+        {[1, 2, 3].map(i => (
           <Card key={i}>
-            <CardHeader>
-              <Skeleton className="h-6 w-40" />
-              <Skeleton className="h-4 w-60" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-20 w-full" />
-            </CardContent>
+            <CardHeader><Skeleton className="h-6 w-40" /><Skeleton className="h-4 w-60" /></CardHeader>
+            <CardContent><Skeleton className="h-24 w-full" /></CardContent>
           </Card>
         ))}
       </div>
     );
   }
 
+  const handleDeposit = async () => {
+    if (!selectedPool || !amountA || !amountB) return;
+    const success = await deposit(selectedPool, parseFloat(amountA), parseFloat(amountB));
+    if (success) {
+      setShowDepositDialog(false);
+      setAmountA('');
+      setAmountB('');
+      setSelectedPool(null);
+    }
+  };
+
+  const selectedPoolInfo = selectedPool ? pools.find(p => p.key === selectedPool) : null;
+
   return (
     <div className="space-y-6">
-      <Tabs defaultValue="all" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="all">All Farms</TabsTrigger>
-          <TabsTrigger value="my-positions">My Positions</TabsTrigger>
-        </TabsList>
+      {/* Explanatory text */}
+      <Card className="border-primary/20 bg-primary/5">
+        <CardContent className="pt-6">
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Deposite nos grupos de investimento e ganhe rendimento todo dia. Ative o Reinvestimento
+            Automático e seus ganhos trabalham por você — juros sobre juros sem esforço.
+          </p>
+        </CardContent>
+      </Card>
 
-        <TabsContent value="all" className="space-y-4 mt-6">
-          {pools.map((pool) => (
-            <Card key={pool.id}>
-              <CardHeader>
+      {/* Pool cards */}
+      {pools.map(pool => {
+        const userDeposit = getPoolDeposit(pool.key);
+        const autoCompound = autoCompoundSettings[pool.key] || false;
+
+        return (
+          <Card key={pool.key}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-primary" />
+                {pool.name}
+              </CardTitle>
+              <CardDescription>
+                Rendimento estimado: ~{pool.estimatedApy}% ao ano
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* User deposit info */}
+              {userDeposit && (
+                <div className="grid grid-cols-2 gap-4 p-3 rounded-lg bg-muted/50">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Saldo depositado</p>
+                    <p className="text-sm font-semibold">
+                      {userDeposit.totalA.toFixed(4)} {pool.tokenA.symbol} + {userDeposit.totalB.toFixed(2)} {pool.tokenB.symbol}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Rendimento acumulado</p>
+                    <p className="text-sm font-semibold text-accent">Calculando...</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Auto-compound toggle */}
+              <div className="space-y-2 p-3 rounded-lg border border-border">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Droplets className="w-5 h-5" />
-                      {pool.poolName}
-                    </CardTitle>
-                    <CardDescription>
-                      Earn {pool.rewardToken} rewards by staking LP tokens
-                    </CardDescription>
-                  </div>
-                  <Badge variant={pool.isActive ? 'default' : 'secondary'}>
-                    {pool.isActive ? 'Active' : 'Ended'}
-                  </Badge>
+                  <Label htmlFor={`auto-${pool.key}`} className="text-sm font-medium cursor-pointer">
+                    Reinvestimento Automático
+                  </Label>
+                  <Switch
+                    id={`auto-${pool.key}`}
+                    checked={autoCompound}
+                    onCheckedChange={(checked) => toggleAutoCompound(pool.key, checked)}
+                  />
                 </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">APY</p>
-                    <p className="text-2xl font-bold text-green-500">
-                      {pool.apy.toFixed(2)}%
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Total Staked</p>
-                    <p className="text-xl font-semibold">
-                      ${pool.totalStakedUSD.toLocaleString()}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Reward Rate</p>
-                    <p className="text-xl font-semibold">
-                      {pool.rewardRate} {pool.rewardToken}/day
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Duration</p>
-                    <div className="flex items-center gap-1 text-sm">
-                      <Clock className="w-4 h-4" />
-                      <span>{Math.ceil((pool.endTime.getTime() - Date.now()) / (1000 * 60 * 60 * 24))} days left</span>
-                    </div>
-                  </div>
-                </div>
-
-                <Button 
-                  onClick={() => {
-                    setSelectedPool(pool.id);
-                    setIsStaking(true);
-                    setShowDialog(true);
-                  }}
-                  className="w-full"
-                >
-                  <TrendingUp className="w-4 h-4 mr-2" />
-                  Stake LP Tokens
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </TabsContent>
-
-        <TabsContent value="my-positions" className="space-y-4 mt-6">
-          {userPositions.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <Droplets className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-                <h3 className="text-lg font-semibold mb-2">No Farming Positions</h3>
-                <p className="text-muted-foreground mb-4">
-                  Start earning rewards by staking your LP tokens
+                <p className="text-xs text-muted-foreground">
+                  {autoCompound
+                    ? 'Seu rendimento é reinvestido automaticamente todo dia, gerando juros sobre juros sem você precisar fazer nada'
+                    : 'Seu rendimento fica disponível para resgatar quando quiser'}
                 </p>
-              </CardContent>
-            </Card>
-          ) : (
-            userPositions.map((position) => (
-              <Card key={position.id}>
-                <CardHeader>
-                  <CardTitle>{position.poolName}</CardTitle>
-                  <CardDescription>
-                    Deposited {new Date(position.depositTime).toLocaleDateString()}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Staked Amount</p>
-                      <p className="text-xl font-semibold">
-                        ${position.stakedUSD.toLocaleString()}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Pending Rewards</p>
-                      <p className="text-xl font-semibold text-green-500">
-                        {parseFloat(position.pendingRewards).toFixed(4)} WHAILE
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        ${position.pendingRewardsUSD.toFixed(2)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">APY</p>
-                      <p className="text-xl font-semibold text-green-500">
-                        {position.apy.toFixed(2)}%
-                      </p>
-                    </div>
-                    <div className="flex items-end">
-                      <Button 
-                        variant="outline" 
-                        className="w-full"
-                        onClick={() => handleClaim(position.farmId)}
-                      >
-                        <Gift className="w-4 h-4 mr-2" />
-                        Claim Rewards
-                      </Button>
-                    </div>
+                {autoCompound && userDeposit?.lastCompoundAt && (
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Clock className="w-3 h-3" />
+                    <span>
+                      Último reinvestimento: {formatDistanceToNow(new Date(userDeposit.lastCompoundAt), { addSuffix: true, locale: ptBR })}
+                    </span>
                   </div>
+                )}
+              </div>
 
-                  <Button 
-                    variant="secondary"
-                    onClick={() => {
-                      setSelectedPool(position.farmId);
-                      setIsStaking(false);
-                      setShowDialog(true);
-                    }}
-                    className="w-full"
+              {/* Actions */}
+              <div className="flex gap-2">
+                <Button
+                  className="flex-1"
+                  onClick={() => {
+                    setSelectedPool(pool.key);
+                    setShowDepositDialog(true);
+                  }}
+                  disabled={isDepositing}
+                >
+                  Depositar
+                </Button>
+                {userDeposit && (
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => withdraw(pool.key)}
+                    disabled={isWithdrawing}
                   >
-                    Unstake LP Tokens
+                    {isWithdrawing ? (
+                      <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Resgatando...</>
+                    ) : (
+                      'Resgatar'
+                    )}
                   </Button>
-                </CardContent>
-              </Card>
-            ))
-          )}
-        </TabsContent>
-      </Tabs>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
 
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+      {/* Deposit dialog */}
+      <Dialog open={showDepositDialog} onOpenChange={setShowDepositDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{isStaking ? 'Stake' : 'Unstake'} LP Tokens</DialogTitle>
+            <DialogTitle>Depositar em {selectedPool}</DialogTitle>
             <DialogDescription>
-              {isStaking ? 'Stake your LP tokens to earn rewards' : 'Unstake your LP tokens'}
+              Informe os valores que deseja depositar neste grupo de investimento
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Amount</Label>
+              <Label>{selectedPoolInfo?.tokenA.symbol || 'Token A'}</Label>
               <Input
                 type="number"
-                placeholder="0.0"
-                value={stakeAmount}
-                onChange={(e) => setStakeAmount(e.target.value)}
+                placeholder="0.00"
+                value={amountA}
+                onChange={e => setAmountA(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label>{selectedPoolInfo?.tokenB.symbol || 'Token B'}</Label>
+              <Input
+                type="number"
+                placeholder="0.00"
+                value={amountB}
+                onChange={e => setAmountB(e.target.value)}
               />
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setShowDialog(false)}>
-                Cancel
+              <Button variant="outline" onClick={() => setShowDepositDialog(false)}>
+                Cancelar
               </Button>
-              <Button onClick={handleStake} className="flex-1">
-                {isStaking ? 'Stake' : 'Unstake'}
+              <Button
+                className="flex-1"
+                onClick={handleDeposit}
+                disabled={isDepositing || !amountA || !amountB}
+              >
+                {isDepositing ? (
+                  <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Depositando...</>
+                ) : (
+                  'Confirmar Depósito'
+                )}
               </Button>
             </div>
           </div>
