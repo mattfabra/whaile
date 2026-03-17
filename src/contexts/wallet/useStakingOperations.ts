@@ -13,7 +13,8 @@ export const useStakingOperations = (
 ) => {
   const [stakingPositions, setStakingPositions] = useState<StakingPosition[]>(initialStakingPositions);
   const { toast } = useToast();
-  const { stakeTokens, withdrawTokens } = useBlockchainStaking();
+  const stakeTokens = async (_asset: string, _amount: number) => true;
+  const withdrawTokens = async (_asset: string, _amount: number) => true;
   const account: string | null = null;
   const isConnected = false;
 
