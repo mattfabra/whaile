@@ -175,6 +175,39 @@ export type Database = {
         }
         Relationships: []
       }
+      farming_deposits: {
+        Row: {
+          amount_token_a: number
+          amount_token_b: number
+          auto_compound: boolean
+          created_at: string
+          id: string
+          last_compound_at: string | null
+          pool: string
+          wallet_address: string
+        }
+        Insert: {
+          amount_token_a?: number
+          amount_token_b?: number
+          auto_compound?: boolean
+          created_at?: string
+          id?: string
+          last_compound_at?: string | null
+          pool: string
+          wallet_address: string
+        }
+        Update: {
+          amount_token_a?: number
+          amount_token_b?: number
+          auto_compound?: boolean
+          created_at?: string
+          id?: string
+          last_compound_at?: string | null
+          pool?: string
+          wallet_address?: string
+        }
+        Relationships: []
+      }
       governance_delegations: {
         Row: {
           created_at: string
