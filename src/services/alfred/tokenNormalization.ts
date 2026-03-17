@@ -203,11 +203,9 @@ const getTokenDictionary = (): Map<string, string> => {
 // Get list of supported tokens
 export const getSupportedTokens = (): string[] => {
   const availableTokens = priceStore.prices || [];
-  const stakingTokens = stakingConfig.stakingPools.map(pool => pool.symbol);
   
   return Array.from(new Set([
-    ...availableTokens.map(token => token.symbol),
-    ...stakingTokens
+    ...availableTokens.map(token => token.symbol)
   ])).sort();
 };
 
