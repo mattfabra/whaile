@@ -11,6 +11,8 @@ export const EarnStaking = () => {
   const {
     classicSolEquivalent,
     premiumSolEquivalent,
+    classicEarnings,
+    premiumEarnings,
     isLoading,
     isDepositing,
     isWithdrawing,
@@ -65,6 +67,7 @@ export const EarnStaking = () => {
       title: 'Rendimento Clássico',
       rate: '~7% ao ano',
       balance: classicSolEquivalent,
+      earnings: classicEarnings,
       description: 'Opção estável com rendimento consistente'
     },
     {
@@ -72,11 +75,23 @@ export const EarnStaking = () => {
       title: 'Rendimento Premium',
       rate: '~8% ao ano',
       balance: premiumSolEquivalent,
+      earnings: premiumEarnings,
       description: 'Rendimento otimizado com retorno superior'
     }
   ];
 
   const totalDeposited = classicSolEquivalent + premiumSolEquivalent;
+
+  const renderEarnings = (earnings: number | null, balance: number) => {
+    if (balance <= 0) return null;
+    if (earnings === null) {
+      return <span className="text-xs text-muted-foreground italic">Calculando...</span>;
+    }
+    if (earnings > 0) {
+      return <span className="text-sm font-semibold text-accent">+{earnings.toFixed(4)} SOL</span>;
+    }
+    return <span className="text-sm font-semibold text-muted-foreground">0.0000 SOL</span>;
+  };
 
   return (
     <div className="space-y-6">
@@ -123,10 +138,8 @@ export const EarnStaking = () => {
               </div>
               {opt.balance > 0 && (
                 <div className="mt-2">
-                  <div className="text-xs text-muted-foreground">Rendimento estimado</div>
-                  <div className="text-sm font-semibold text-accent">
-                    {opt.rate}
-                  </div>
+                  <div className="text-xs text-muted-foreground">Rendimento acumulado</div>
+                  {renderEarnings(opt.earnings, opt.balance)}
                 </div>
               )}
             </Card>

@@ -2,19 +2,20 @@ import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL } from '@solana/we
 import { getAssociatedTokenAddress, getAccount } from '@solana/spl-token';
 import * as StakePoolProgram from '@solana/spl-stake-pool';
 
-const MARINADE_STAKE_POOL = new PublicKey('8szGkuLTAux9XMgZ2vtY39jVSowEcpBfFfD8hXSEqdGC');
-const MSOL_MINT = new PublicKey('mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So');
+// SolBlaze — SPL Stake Pool padrão, totalmente compatível com @solana/spl-stake-pool
+const SOLBLAZE_STAKE_POOL = new PublicKey('stk9ApL5HeVAwPLr3TLhDXdZS8ptVu7zp6ov84HpwHA');
+const BSOL_MINT = new PublicKey('bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1');
 
-export const marinadeStaking = {
+export const classicStaking = {
   async getExchangeRate(connection: Connection): Promise<number> {
     try {
-      const stakePool = await StakePoolProgram.getStakePoolAccount(connection, MARINADE_STAKE_POOL);
+      const stakePool = await StakePoolProgram.getStakePoolAccount(connection, SOLBLAZE_STAKE_POOL);
       const totalLamports = Number(stakePool.account.data.totalLamports);
       const poolTokenSupply = Number(stakePool.account.data.poolTokenSupply);
       if (poolTokenSupply === 0) return 1;
       return totalLamports / poolTokenSupply;
     } catch (error) {
-      console.error('Error fetching Marinade exchange rate:', error);
+      console.error('Error fetching SolBlaze exchange rate:', error);
       return 1;
     }
   },
@@ -22,7 +23,7 @@ export const marinadeStaking = {
   async getBalance(connection: Connection, walletAddress: string): Promise<{ tokenBalance: number; solEquivalent: number }> {
     try {
       const owner = new PublicKey(walletAddress);
-      const ata = await getAssociatedTokenAddress(MSOL_MINT, owner);
+      const ata = await getAssociatedTokenAddress(BSOL_MINT, owner);
       const account = await getAccount(connection, ata);
       const tokenBalance = Number(account.amount) / LAMPORTS_PER_SOL;
       const rate = await this.getExchangeRate(connection);
@@ -43,7 +44,7 @@ export const marinadeStaking = {
 
     const { instructions, signers } = await StakePoolProgram.depositSol(
       connection,
-      MARINADE_STAKE_POOL,
+      SOLBLAZE_STAKE_POOL,
       wallet,
       lamports,
       undefined,
@@ -78,7 +79,7 @@ export const marinadeStaking = {
 
     const { instructions, signers } = await StakePoolProgram.withdrawSol(
       connection,
-      MARINADE_STAKE_POOL,
+      SOLBLAZE_STAKE_POOL,
       wallet,
       wallet,
       tokenAmount,
