@@ -1017,6 +1017,33 @@ export type Database = {
         }
         Relationships: []
       }
+      staking_deposits: {
+        Row: {
+          amount_sol: number
+          created_at: string
+          exchange_rate: number
+          id: string
+          type: string
+          wallet_address: string
+        }
+        Insert: {
+          amount_sol: number
+          created_at?: string
+          exchange_rate: number
+          id?: string
+          type: string
+          wallet_address: string
+        }
+        Update: {
+          amount_sol?: number
+          created_at?: string
+          exchange_rate?: number
+          id?: string
+          type?: string
+          wallet_address?: string
+        }
+        Relationships: []
+      }
       suspicious_activities: {
         Row: {
           activity_type: string
