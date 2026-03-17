@@ -1,5 +1,5 @@
 import { priceStore } from '@/services/crypto/price/priceStore';
-import { stakingConfig } from '@/components/staking/config';
+
 
 // Remove accents and normalize text
 const stripAccents = (str: string): string => {
@@ -69,11 +69,6 @@ const getTokenDictionary = (): Map<string, string> => {
     tokenMap.set(normalizeText(token.name), token.symbol);
   });
   
-  // Add tokens from staking config
-  stakingConfig.stakingPools.forEach(pool => {
-    tokenMap.set(normalizeText(pool.symbol), pool.symbol);
-    tokenMap.set(normalizeText(pool.name), pool.symbol);
-  });
   
   // Comprehensive aliases dictionary
   const aliases = {
@@ -208,11 +203,9 @@ const getTokenDictionary = (): Map<string, string> => {
 // Get list of supported tokens
 export const getSupportedTokens = (): string[] => {
   const availableTokens = priceStore.prices || [];
-  const stakingTokens = stakingConfig.stakingPools.map(pool => pool.symbol);
   
   return Array.from(new Set([
-    ...availableTokens.map(token => token.symbol),
-    ...stakingTokens
+    ...availableTokens.map(token => token.symbol)
   ])).sort();
 };
 
@@ -352,9 +345,6 @@ export const getTokenName = (symbol: string): string => {
   const availableTokens = priceStore.prices || [];
   const token = availableTokens.find(t => t.symbol === symbol);
   if (token) return token.name;
-  
-  const stakingPool = stakingConfig.stakingPools.find(p => p.symbol === symbol);
-  if (stakingPool) return stakingPool.name;
   
   return symbol;
 };
