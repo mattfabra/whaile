@@ -9,7 +9,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
 import { borrowingCalculations } from "@/contexts/wallet/hooks/borrowing/borrowingCalculations";
-import { StakingCard } from "@/components/staking/StakingCard";
+
 import { LendingDialog } from "@/components/lending/LendingDialog";
 import { useNavigate } from "react-router-dom";
 
