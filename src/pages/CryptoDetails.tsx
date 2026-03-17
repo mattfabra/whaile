@@ -285,12 +285,6 @@ const CryptoDetails = () => {
       </Card>
 
       {/* Modals */}
-      <StakeTokensDialog
-        open={stakingModalOpen}
-        onOpenChange={setStakingModalOpen}
-        selectedAsset={cryptoData.symbol}
-        setSelectedAsset={() => {}} // Not used in this context
-      />
 
       <LendingActionDialog
         open={lendingModalOpen}

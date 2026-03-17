@@ -26,7 +26,6 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
               <TransactionProvider>
                 <AuthProvider>
                   <WalletProvider>
-                    <StakingProvider>
                       <InsuranceProvider>
                         <PrivyWrapper>
                           <UnifiedWalletProviderInner>
@@ -34,7 +33,6 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
                           </UnifiedWalletProviderInner>
                         </PrivyWrapper>
                       </InsuranceProvider>
-                    </StakingProvider>
                   </WalletProvider>
                 </AuthProvider>
               </TransactionProvider>

@@ -279,16 +279,6 @@ export const BalanceBreakdown: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Staking Dialog */}
-      <Dialog open={stakingDialogOpen} onOpenChange={setStakingDialogOpen}>
-        <DialogContent className="sm:max-w-[425px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Staking 🎯</DialogTitle>
-          </DialogHeader>
-          <StakingCard isInDialog={true} showAlert={false} />
-        </DialogContent>
-      </Dialog>
-
       {/* Lending Dialog */}
       <Dialog open={lendingDialogOpen} onOpenChange={setLendingDialogOpen}>
         <LendingDialog />

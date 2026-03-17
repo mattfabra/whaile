@@ -4,7 +4,7 @@ import { processIntentResponse, sanitizeInput, fillIntentSlot } from '@/services
 import { detectIntentViaRegex } from '@/services/alfred/regexFallback';
 import { validateIntent } from '@/services/alfred/validationEngine';
 import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
-import { useStaking } from '@/contexts/StakingContext';
+
 import { useLending } from '@/hooks/useLending';
 import { useWallet } from '@/contexts/WalletContext';
 import { useAuth } from '@/contexts/AuthContext';

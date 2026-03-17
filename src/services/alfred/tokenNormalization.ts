@@ -346,8 +346,5 @@ export const getTokenName = (symbol: string): string => {
   const token = availableTokens.find(t => t.symbol === symbol);
   if (token) return token.name;
   
-  const stakingPool = stakingConfig.stakingPools.find(p => p.symbol === symbol);
-  if (stakingPool) return stakingPool.name;
-  
   return symbol;
 };
