@@ -2,183 +2,244 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
-import { useOnchainStaking } from "@/hooks/useOnchainStaking";
+import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { useNetwork } from "@/contexts/NetworkContext";
-import { LockPeriodSelector } from "@/components/staking/LockPeriodSelector";
-import { StakingPositionCard } from "@/components/staking/StakingPositionCard";
-import { StakingNetworkAlert } from "@/components/staking/StakingNetworkAlert";
-import { useToast } from "@/hooks/use-toast";
+import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 
 export const EarnStaking = () => {
-  const { toast } = useToast();
-  const { signer, address } = useUnifiedWallet();
-  const { currentNetwork, provider } = useNetwork();
-  const chainId = currentNetwork.chainId;
-
+  const { walletAddress, isAuthenticated, signTransaction, login } = useUnifiedWallet();
   const {
-    positions,
-    totalStaked,
+    classicSolEquivalent,
+    premiumSolEquivalent,
     isLoading,
-    isInitialized,
-    lockPeriods,
-    stake,
-    unstake,
-    claimRewards,
-    emergencyWithdraw,
-    estimateRewards
-  } = useOnchainStaking(provider, signer, address, chainId);
+    isDepositing,
+    isWithdrawing,
+    deposit,
+    withdraw,
+    refreshBalances
+  } = useSolanaStaking(walletAddress, signTransaction);
 
-  const [selectedLockPeriod, setSelectedLockPeriod] = useState(2);
-  const [stakeAmount, setStakeAmount] = useState('');
-  const [estimatedReward, setEstimatedReward] = useState('0');
+  const [selectedType, setSelectedType] = useState<StakingType>('classic');
+  const [depositAmount, setDepositAmount] = useState('');
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [activeAction, setActiveAction] = useState<'deposit' | 'withdraw' | null>(null);
 
-  const handleAmountChange = async (value: string) => {
-    setStakeAmount(value);
-    if (value && parseFloat(value) > 0) {
-      const estimate = await estimateRewards(value, selectedLockPeriod, lockPeriods[selectedLockPeriod].days);
-      setEstimatedReward(estimate);
-    } else {
-      setEstimatedReward('0');
-    }
-  };
+  const isBusy = isDepositing || isWithdrawing;
 
-  const handleStake = async () => {
-    if (!stakeAmount || parseFloat(stakeAmount) <= 0) {
-      toast({ variant: 'destructive', title: 'Valor inválido', description: 'Digite um valor válido para fazer staking.' });
-      return;
-    }
+  const handleDeposit = async () => {
+    const amount = parseFloat(depositAmount);
+    if (!amount || amount <= 0) return;
     try {
-      await stake(stakeAmount, selectedLockPeriod);
-      setStakeAmount('');
-      setEstimatedReward('0');
-    } catch (error) {
-      // Error handled in hook
-    }
+      await deposit(selectedType, amount);
+      setDepositAmount('');
+      setActiveAction(null);
+    } catch {}
   };
 
-  if (!isInitialized) {
+  const handleWithdraw = async () => {
+    const amount = parseFloat(withdrawAmount);
+    if (!amount || amount <= 0) return;
+    try {
+      await withdraw(selectedType, amount);
+      setWithdrawAmount('');
+      setActiveAction(null);
+    } catch {}
+  };
+
+  if (!isAuthenticated) {
     return (
-      <Card className="p-8 text-center">
-        <h2 className="text-2xl font-bold mb-4">Network não suportada</h2>
-        <p className="text-muted-foreground">
-          O contrato de staking não está disponível nesta network. 
-          Por favor, mude para Sepolia Testnet ou Ethereum Mainnet.
+      <Card className="p-8 text-center space-y-4">
+        <Wallet className="h-12 w-12 mx-auto text-muted-foreground" />
+        <h2 className="text-xl font-bold">Conecte sua carteira Whaile para começar</h2>
+        <p className="text-sm text-muted-foreground">
+          Você precisa estar conectado para depositar Solana e começar a ganhar rendimentos.
         </p>
+        <Button onClick={login} size="lg">Conectar carteira</Button>
       </Card>
     );
   }
 
-  const selectedPeriod = lockPeriods[selectedLockPeriod];
+  const options = [
+    {
+      type: 'classic' as StakingType,
+      title: 'Rendimento Clássico',
+      rate: '~7% ao ano',
+      balance: classicSolEquivalent,
+      description: 'Opção estável com rendimento consistente'
+    },
+    {
+      type: 'premium' as StakingType,
+      title: 'Rendimento Premium',
+      rate: '~8% ao ano',
+      balance: premiumSolEquivalent,
+      description: 'Rendimento otimizado com retorno superior'
+    }
+  ];
+
+  const totalDeposited = classicSolEquivalent + premiumSolEquivalent;
 
   return (
-    <div className="space-y-8">
-      <StakingNetworkAlert />
-
-      {/* Resumo do Produto */}
-      <Card className="p-6">
-        <h3 className="text-lg font-semibold mb-1">WHAI Staking</h3>
-        <p className="text-sm text-muted-foreground mb-4">Trave seu token e receba recompensas.</p>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <div className="text-sm text-muted-foreground">Total em Staking</div>
-            <div className="text-2xl font-bold">{parseFloat(totalStaked).toFixed(4)} WHAI</div>
-          </div>
-          <div>
-            <div className="text-sm text-muted-foreground">Posições Ativas</div>
-            <div className="text-2xl font-bold text-primary">{positions.length}</div>
-          </div>
-          <div>
-            <div className="text-sm text-muted-foreground">Rewards Totais</div>
-            <div className="text-2xl font-bold text-accent">
-              {positions.reduce((sum, p) => sum + parseFloat(p.pendingRewards), 0).toFixed(6)} WHAI
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6">
+      {/* Explicação */}
+      <Card className="p-5 bg-primary/5 border-primary/20">
+        <p className="text-sm text-foreground leading-relaxed">
+          Deposite Solana e ela trabalha por você. Seu saldo cresce automaticamente todo dia. 
+          Quando quiser resgatar, é só solicitar e receber tudo de volta com os ganhos incluídos.
+        </p>
       </Card>
 
-      {/* Área de Depósito */}
-      <Card className="p-6 space-y-6">
-        <div>
-          <h2 className="text-2xl font-bold mb-2">Travar e Começar</h2>
-          <p className="text-muted-foreground">Escolha o período de lock e a quantidade de tokens WHAI</p>
+      {/* Resumo */}
+      <Card className="p-5">
+        <div className="flex items-center gap-2 mb-3">
+          <TrendingUp className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Seus Depósitos</h3>
         </div>
-
-        <div className="space-y-4">
-          <div>
-            <label className="text-sm font-medium mb-2 block">Período de Lock</label>
-            <LockPeriodSelector periods={lockPeriods} selected={selectedLockPeriod} onSelect={setSelectedLockPeriod} />
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium mb-2 block">Quantidade (WHAI)</label>
-              <div className="flex gap-2">
-                <Input
-                  type="number"
-                  placeholder="0.00"
-                  value={stakeAmount}
-                  onChange={(e) => handleAmountChange(e.target.value)}
-                  disabled={isLoading}
-                  className="flex-1"
-                />
-                <Button variant="outline" size="sm" className="shrink-0" onClick={() => handleAmountChange('999999')}>
-                  Max
-                </Button>
-              </div>
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-2 block">Rewards Estimados ({selectedPeriod.days} dias)</label>
-              <div className="h-10 flex items-center px-3 bg-muted rounded-md text-accent font-semibold">
-                {parseFloat(estimatedReward).toFixed(6)} WHAI
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-muted/50 rounded-lg p-4 space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">APY</span>
-              <span className="font-semibold text-primary">{selectedPeriod.apy}%</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Multiplicador</span>
-              <span className="font-semibold">{selectedPeriod.multiplier}x</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Período</span>
-              <span className="font-semibold">{selectedPeriod.label}</span>
-            </div>
-          </div>
-
-          <Button onClick={handleStake} disabled={isLoading || !stakeAmount || parseFloat(stakeAmount) <= 0} className="w-full" size="lg">
-            {isLoading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processando...</>) : 'Travar e Começar'}
-          </Button>
-        </div>
+        <div className="text-3xl font-bold">{totalDeposited.toFixed(4)} SOL</div>
+        <p className="text-sm text-muted-foreground mt-1">Total depositado em rendimento</p>
       </Card>
 
-      {/* Posições do Usuário */}
-      <div>
-        <h2 className="text-2xl font-bold mb-4">Suas Posições</h2>
-        {positions.length === 0 ? (
-          <Card className="p-8 text-center">
-            <p className="text-muted-foreground">Você ainda não tem posições de staking. Faça seu primeiro stake acima!</p>
-          </Card>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {positions.map((position) => (
-              <StakingPositionCard
-                key={position.id}
-                position={position}
-                onUnstake={unstake}
-                onClaim={claimRewards}
-                onEmergencyWithdraw={emergencyWithdraw}
-                isLoading={isLoading}
-              />
-            ))}
-          </div>
-        )}
+      {/* Opções de rendimento */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {options.map((opt) => {
+          const isSelected = selectedType === opt.type;
+          return (
+            <Card
+              key={opt.type}
+              className={`p-5 cursor-pointer transition-all border-2 ${
+                isSelected ? 'border-primary bg-primary/5' : 'border-transparent hover:border-muted-foreground/20'
+              }`}
+              onClick={() => { setSelectedType(opt.type); setActiveAction(null); }}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-semibold text-sm">{opt.title}</h4>
+                <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-1 rounded-full">
+                  {opt.rate}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mb-3">{opt.description}</p>
+              <div>
+                <div className="text-xs text-muted-foreground">Saldo depositado</div>
+                <div className="text-xl font-bold">{opt.balance.toFixed(4)} SOL</div>
+              </div>
+              {opt.balance > 0 && (
+                <div className="mt-2">
+                  <div className="text-xs text-muted-foreground">Rendimento estimado</div>
+                  <div className="text-sm font-semibold text-accent">
+                    {opt.rate}
+                  </div>
+                </div>
+              )}
+            </Card>
+          );
+        })}
       </div>
+
+      {/* Ações */}
+      <div className="flex gap-3">
+        <Button
+          variant={activeAction === 'deposit' ? 'default' : 'outline'}
+          className="flex-1"
+          onClick={() => setActiveAction(activeAction === 'deposit' ? null : 'deposit')}
+          disabled={isBusy}
+        >
+          <ArrowDownToLine className="h-4 w-4 mr-2" />
+          Depositar Solana
+        </Button>
+        <Button
+          variant={activeAction === 'withdraw' ? 'default' : 'outline'}
+          className="flex-1"
+          onClick={() => setActiveAction(activeAction === 'withdraw' ? null : 'withdraw')}
+          disabled={isBusy || (selectedType === 'classic' ? classicSolEquivalent : premiumSolEquivalent) <= 0}
+        >
+          <ArrowUpFromLine className="h-4 w-4 mr-2" />
+          Resgatar
+        </Button>
+      </div>
+
+      {/* Formulário de depósito */}
+      {activeAction === 'deposit' && (
+        <Card className="p-5 space-y-4">
+          <div>
+            <h4 className="font-semibold mb-1">Depositar em {options.find(o => o.type === selectedType)?.title}</h4>
+            <p className="text-xs text-muted-foreground">
+              Rendimento estimado: {options.find(o => o.type === selectedType)?.rate}
+            </p>
+          </div>
+          <div>
+            <label className="text-sm font-medium mb-2 block">Quantidade (SOL)</label>
+            <Input
+              type="number"
+              placeholder="0.00"
+              value={depositAmount}
+              onChange={(e) => setDepositAmount(e.target.value)}
+              disabled={isBusy}
+              min="0"
+              step="0.01"
+            />
+          </div>
+          <Button
+            onClick={handleDeposit}
+            disabled={isBusy || !depositAmount || parseFloat(depositAmount) <= 0}
+            className="w-full"
+            size="lg"
+          >
+            {isDepositing ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processando...</>
+            ) : (
+              'Confirmar Depósito'
+            )}
+          </Button>
+        </Card>
+      )}
+
+      {/* Formulário de resgate */}
+      {activeAction === 'withdraw' && (
+        <Card className="p-5 space-y-4">
+          <div>
+            <h4 className="font-semibold mb-1">Resgatar de {options.find(o => o.type === selectedType)?.title}</h4>
+            <p className="text-xs text-muted-foreground">
+              Disponível: {(selectedType === 'classic' ? classicSolEquivalent : premiumSolEquivalent).toFixed(4)} SOL
+            </p>
+          </div>
+          <div>
+            <label className="text-sm font-medium mb-2 block">Quantidade (SOL)</label>
+            <div className="flex gap-2">
+              <Input
+                type="number"
+                placeholder="0.00"
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(e.target.value)}
+                disabled={isBusy}
+                min="0"
+                step="0.01"
+                className="flex-1"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => setWithdrawAmount(
+                  (selectedType === 'classic' ? classicSolEquivalent : premiumSolEquivalent).toFixed(4)
+                )}
+              >
+                Max
+              </Button>
+            </div>
+          </div>
+          <Button
+            onClick={handleWithdraw}
+            disabled={isBusy || !withdrawAmount || parseFloat(withdrawAmount) <= 0}
+            className="w-full"
+            size="lg"
+          >
+            {isWithdrawing ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Processando...</>
+            ) : (
+              'Confirmar Resgate'
+            )}
+          </Button>
+        </Card>
+      )}
     </div>
   );
 };
