@@ -1,5 +1,5 @@
 import { priceStore } from '@/services/crypto/price/priceStore';
-import { stakingConfig } from '@/components/staking/config';
+
 
 // Remove accents and normalize text
 const stripAccents = (str: string): string => {
