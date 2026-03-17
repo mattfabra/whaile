@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Connection, Transaction } from '@solana/web3.js';
-import { marinadeStaking } from '@/services/solana/marinadeStaking';
+import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
 import { useToast } from '@/hooks/use-toast';
 
@@ -13,7 +13,45 @@ interface StakingBalances {
   premiumBalance: number;
   classicSolEquivalent: number;
   premiumSolEquivalent: number;
+  classicEarnings: number | null;
+  premiumEarnings: number | null;
 }
+
+// localStorage helpers for deposit tracking
+const getDepositKey = (walletAddress: string, type: StakingType) =>
+  `staking_deposits_${walletAddress}_${type}`;
+
+const getStoredDeposit = (walletAddress: string, type: StakingType): number | null => {
+  try {
+    const raw = localStorage.getItem(getDepositKey(walletAddress, type));
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return typeof data.totalDeposited === 'number' ? data.totalDeposited : null;
+  } catch {
+    return null;
+  }
+};
+
+const addStoredDeposit = (walletAddress: string, type: StakingType, amount: number) => {
+  const current = getStoredDeposit(walletAddress, type) ?? 0;
+  localStorage.setItem(
+    getDepositKey(walletAddress, type),
+    JSON.stringify({ totalDeposited: current + amount })
+  );
+};
+
+const subtractStoredDeposit = (walletAddress: string, type: StakingType, amount: number) => {
+  const current = getStoredDeposit(walletAddress, type) ?? 0;
+  const newTotal = Math.max(0, current - amount);
+  if (newTotal <= 0) {
+    localStorage.removeItem(getDepositKey(walletAddress, type));
+  } else {
+    localStorage.setItem(
+      getDepositKey(walletAddress, type),
+      JSON.stringify({ totalDeposited: newTotal })
+    );
+  }
+};
 
 export const useSolanaStaking = (
   walletAddress: string | null,
@@ -21,7 +59,8 @@ export const useSolanaStaking = (
 ) => {
   const [balances, setBalances] = useState<StakingBalances>({
     classicBalance: 0, premiumBalance: 0,
-    classicSolEquivalent: 0, premiumSolEquivalent: 0
+    classicSolEquivalent: 0, premiumSolEquivalent: 0,
+    classicEarnings: null, premiumEarnings: null
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
@@ -30,26 +69,35 @@ export const useSolanaStaking = (
 
   const connection = new Connection(RPC_URL, 'confirmed');
 
+  const calculateEarnings = useCallback((solEquivalent: number, type: StakingType): number | null => {
+    if (!walletAddress || solEquivalent <= 0) return null;
+    const deposited = getStoredDeposit(walletAddress, type);
+    if (deposited === null) return null; // no tracking data
+    return solEquivalent - deposited;
+  }, [walletAddress]);
+
   const refreshBalances = useCallback(async () => {
     if (!walletAddress) return;
     setIsLoading(true);
     try {
       const [classic, premium] = await Promise.all([
-        marinadeStaking.getBalance(connection, walletAddress),
+        classicStaking.getBalance(connection, walletAddress),
         jitoStaking.getBalance(connection, walletAddress)
       ]);
       setBalances({
         classicBalance: classic.tokenBalance,
         premiumBalance: premium.tokenBalance,
         classicSolEquivalent: classic.solEquivalent,
-        premiumSolEquivalent: premium.solEquivalent
+        premiumSolEquivalent: premium.solEquivalent,
+        classicEarnings: calculateEarnings(classic.solEquivalent, 'classic'),
+        premiumEarnings: calculateEarnings(premium.solEquivalent, 'premium')
       });
     } catch (error) {
       console.error('Error loading staking balances:', error);
     } finally {
       setIsLoading(false);
     }
-  }, [walletAddress]);
+  }, [walletAddress, calculateEarnings]);
 
   useEffect(() => {
     refreshBalances();
@@ -67,8 +115,10 @@ export const useSolanaStaking = (
 
     setIsDepositing(true);
     try {
-      const service = type === 'classic' ? marinadeStaking : jitoStaking;
+      const service = type === 'classic' ? classicStaking : jitoStaking;
       const txId = await service.deposit(connection, signTransaction, walletAddress, amount);
+      // Track deposit locally
+      addStoredDeposit(walletAddress, type, amount);
       toast({
         title: 'Depósito realizado!',
         description: `${amount} SOL depositados com sucesso.`
@@ -100,8 +150,10 @@ export const useSolanaStaking = (
 
     setIsWithdrawing(true);
     try {
-      const service = type === 'classic' ? marinadeStaking : jitoStaking;
+      const service = type === 'classic' ? classicStaking : jitoStaking;
       const txId = await service.withdraw(connection, signTransaction, walletAddress, amount);
+      // Subtract from tracked deposits
+      subtractStoredDeposit(walletAddress, type, amount);
       toast({
         title: 'Resgate realizado!',
         description: `${amount} SOL resgatados com sucesso.`
