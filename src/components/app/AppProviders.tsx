@@ -7,7 +7,7 @@ import { UnifiedWalletProvider } from '@/contexts/UnifiedWalletContext';
 import { TransactionProvider } from '@/contexts/TransactionContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { WalletProvider } from '@/contexts/WalletContext';
-import { StakingProvider } from '@/contexts/StakingContext';
+
 import { InsuranceProvider } from '@/contexts/insurance/InsuranceProvider';
 import { MobileProvider } from '@/contexts/MobileContext';
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
