@@ -139,7 +139,7 @@ export async function addLiquidity(
       strategy: {
         maxBinId,
         minBinId,
-        strategyType: StrategyType.SpotBalanced,
+        strategyType: StrategyType.Spot,
       },
     });
 
