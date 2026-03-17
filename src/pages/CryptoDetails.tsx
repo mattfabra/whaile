@@ -8,7 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { formatDecimal } from "@/lib/utils";
-import { StakeTokensDialog } from "@/components/staking/dialogs/StakeTokensDialog";
+
 import { LendingActionDialog } from "@/components/lending/LendingActionDialog";
 import { BorrowingActionDialog } from "@/components/lending/BorrowingActionDialog";
 import { NewsCarousel } from "@/components/trading/crypto-market/NewsCarousel";
