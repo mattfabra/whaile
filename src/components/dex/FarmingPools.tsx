@@ -21,6 +21,7 @@ export const FarmingPools = () => {
     isDepositing,
     isWithdrawing,
     autoCompoundSettings,
+    poolEarnings,
     deposit,
     withdraw,
     toggleAutoCompound,
