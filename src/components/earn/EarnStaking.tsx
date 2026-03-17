@@ -88,7 +88,7 @@ export const EarnStaking = () => {
       return <span className="text-xs text-muted-foreground italic">Calculando...</span>;
     }
     if (earnings > 0) {
-      return <span className="text-sm font-semibold text-green-500">+{earnings.toFixed(4)} SOL</span>;
+      return <span className="text-sm font-semibold text-accent">+{earnings.toFixed(4)} SOL</span>;
     }
     return <span className="text-sm font-semibold text-muted-foreground">0.0000 SOL</span>;
   };
