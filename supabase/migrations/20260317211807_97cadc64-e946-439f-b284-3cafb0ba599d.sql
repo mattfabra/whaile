@@ -1,0 +1,1 @@
+ALTER TABLE public.farming_deposits ADD COLUMN IF NOT EXISTS pending_compound boolean NOT NULL DEFAULT false;
