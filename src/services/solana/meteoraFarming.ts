@@ -1,4 +1,6 @@
-import { Connection, PublicKey, Transaction } from '@solana/web3.js';
+import { Connection, PublicKey, Transaction, sendAndConfirmTransaction } from '@solana/web3.js';
+import { BN } from 'bn.js';
+import DLMM, { StrategyType } from '@meteora-ag/dlmm';
 
 // Meteora DLMM pool addresses (mainnet) — most liquid pairs
 const DLMM_POOLS = {
@@ -6,19 +8,16 @@ const DLMM_POOLS = {
     address: 'BVRbyLy6MCEq24cJFGE1mNbEpbh2KhJnaZLraKYqw4dC',
     tokenA: { symbol: 'SOL', mint: 'So11111111111111111111111111111111111111112', decimals: 9 },
     tokenB: { symbol: 'USDC', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6 },
-    estimatedApy: 18.5,
   },
   'SOL/USDT': {
     address: 'HWg7yB3C1BnmTKFMtiLMnsMEhbzSJbBsyEF3rDHpVbEV',
     tokenA: { symbol: 'SOL', mint: 'So11111111111111111111111111111111111111112', decimals: 9 },
     tokenB: { symbol: 'USDT', mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6 },
-    estimatedApy: 15.2,
   },
   'USDT/USDC': {
     address: 'ARwi1S4DaiTG5DX7S4M4ZsrXqpMD1MrTmbu9ue2tpmEq',
     tokenA: { symbol: 'USDT', mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6 },
     tokenB: { symbol: 'USDC', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6 },
-    estimatedApy: 8.7,
   },
 } as const;
 
@@ -32,6 +31,13 @@ export interface FarmingPoolInfo {
   tokenB: { symbol: string; mint: string; decimals: number };
   estimatedApy: number;
   tvl: number | null;
+  feeRate: number | null;
+  activeBinId: number | null;
+}
+
+export interface UserPositionValue {
+  totalTokenA: number;
+  totalTokenB: number;
 }
 
 function getConnection(): Connection {
@@ -39,18 +45,60 @@ function getConnection(): Connection {
   return new Connection(rpcUrl, 'confirmed');
 }
 
+// Cache DLMM instances to avoid re-creating
+const dlmmCache: Record<string, DLMM> = {};
+
+async function getDlmmPool(poolKey: PoolKey): Promise<DLMM> {
+  if (dlmmCache[poolKey]) return dlmmCache[poolKey];
+
+  const pool = DLMM_POOLS[poolKey];
+  const connection = getConnection();
+  const dlmmPool = await DLMM.create(connection, new PublicKey(pool.address));
+  dlmmCache[poolKey] = dlmmPool;
+  return dlmmPool;
+}
+
 export async function getPoolsInfo(): Promise<FarmingPoolInfo[]> {
   const pools: FarmingPoolInfo[] = [];
 
   for (const [key, pool] of Object.entries(DLMM_POOLS)) {
+    const poolKey = key as PoolKey;
+    let estimatedApy = 0;
+    let tvl: number | null = null;
+    let feeRate: number | null = null;
+    let activeBinId: number | null = null;
+
+    try {
+      const dlmmPool = await getDlmmPool(poolKey);
+      const activeBin = await dlmmPool.getActiveBin();
+      activeBinId = activeBin.binId;
+
+      // Extract fee rate from the pool's lbPair
+      const lbPair = dlmmPool.lbPair;
+      // Fee rate in basis points → percentage
+      feeRate = lbPair.parameters.baseFactor / 10000;
+
+      // Estimate APY from recent fees (simplified: feeRate * estimated daily volume / TVL * 365)
+      // For now use fee rate as a rough proxy
+      estimatedApy = feeRate * 365 * 100;
+
+      console.log(`[MeteoraFarming] ${key}: activeBin=${activeBinId}, feeRate=${feeRate}`);
+    } catch (err) {
+      console.warn(`[MeteoraFarming] Failed to fetch on-chain data for ${key}:`, err);
+      // Fallback estimates
+      estimatedApy = key === 'SOL/USDC' ? 18.5 : key === 'SOL/USDT' ? 15.2 : 8.7;
+    }
+
     pools.push({
-      key: key as PoolKey,
+      key: poolKey,
       name: key,
       address: pool.address,
       tokenA: pool.tokenA,
       tokenB: pool.tokenB,
-      estimatedApy: pool.estimatedApy,
-      tvl: null, // Fetched on-chain if needed
+      estimatedApy,
+      tvl,
+      feeRate,
+      activeBinId,
     });
   }
 
@@ -69,27 +117,61 @@ export async function addLiquidity(
     const connection = getConnection();
     const userPubkey = new PublicKey(walletAddress);
 
-    // Build a Meteora DLMM add liquidity transaction
-    // Using the Meteora API endpoint for simplicity
-    const response = await fetch('https://dlmm-api.meteora.ag/swagger/openapi.json');
-    
-    // For MVP: create a transfer-based placeholder transaction
-    // In production, this would use the @meteora-ag/dlmm SDK
-    const { blockhash } = await connection.getLatestBlockhash('confirmed');
-    
-    const tx = new Transaction();
-    tx.recentBlockhash = blockhash;
-    tx.feePayer = userPubkey;
-
-    // Note: Full Meteora DLMM integration requires the SDK
-    // For now we simulate the deposit flow
     console.log(`[MeteoraFarming] Adding liquidity to ${poolKey}: ${amountA} ${pool.tokenA.symbol} + ${amountB} ${pool.tokenB.symbol}`);
 
-    // In production, this would be:
-    // const dlmmPool = await DLMM.create(connection, new PublicKey(pool.address));
-    // const addLiqTx = await dlmmPool.addLiquidity({ ... });
-    
-    return { success: true, txHash: 'simulated-' + Date.now() };
+    const dlmmPool = await getDlmmPool(poolKey);
+    const activeBin = await dlmmPool.getActiveBin();
+
+    // Convert amounts to lamports/smallest unit
+    const amountALamports = new BN(Math.floor(amountA * 10 ** pool.tokenA.decimals));
+    const amountBLamports = new BN(Math.floor(amountB * 10 ** pool.tokenB.decimals));
+
+    // Create position with ±10 bins around active bin using Spot strategy
+    const TOTAL_RANGE_INTERVAL = 10;
+    const minBinId = activeBin.binId - TOTAL_RANGE_INTERVAL;
+    const maxBinId = activeBin.binId + TOTAL_RANGE_INTERVAL;
+
+    const createPositionTx = await dlmmPool.initializePositionAndAddLiquidityByStrategy({
+      positionPubKey: PublicKey.unique(),
+      user: userPubkey,
+      totalXAmount: amountALamports,
+      totalYAmount: amountBLamports,
+      strategy: {
+        maxBinId,
+        minBinId,
+        strategyType: StrategyType.Spot,
+      },
+    });
+
+    // Sign the transaction via Privy
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+
+    // Handle single or multiple transactions
+    const transactions = Array.isArray(createPositionTx) ? createPositionTx : [createPositionTx];
+    let lastTxHash = '';
+
+    for (const tx of transactions) {
+      tx.recentBlockhash = blockhash;
+      tx.feePayer = userPubkey;
+
+      const signedTx = await signTransaction(tx);
+      const rawTx = signedTx.serialize();
+      const txHash = await connection.sendRawTransaction(rawTx, {
+        skipPreflight: false,
+        preflightCommitment: 'confirmed',
+      });
+
+      await connection.confirmTransaction({
+        signature: txHash,
+        blockhash,
+        lastValidBlockHeight,
+      }, 'confirmed');
+
+      lastTxHash = txHash;
+      console.log(`[MeteoraFarming] Transaction confirmed: ${txHash}`);
+    }
+
+    return { success: true, txHash: lastTxHash };
   } catch (error: any) {
     console.error('[MeteoraFarming] Add liquidity error:', error);
     return { success: false, error: error.message || 'Falha ao depositar' };
@@ -102,17 +184,172 @@ export async function removeLiquidity(
   poolKey: PoolKey
 ): Promise<{ success: boolean; txHash?: string; error?: string }> {
   try {
-    const pool = DLMM_POOLS[poolKey];
     const connection = getConnection();
     const userPubkey = new PublicKey(walletAddress);
 
     console.log(`[MeteoraFarming] Removing liquidity from ${poolKey}`);
 
-    // In production: use DLMM SDK to remove liquidity
-    return { success: true, txHash: 'simulated-withdraw-' + Date.now() };
+    const dlmmPool = await getDlmmPool(poolKey);
+
+    // Get user positions for this pool
+    const { userPositions } = await dlmmPool.getPositionsByUserAndLbPair(userPubkey);
+
+    if (!userPositions || userPositions.length === 0) {
+      return { success: false, error: 'Nenhuma posição encontrada neste grupo' };
+    }
+
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+    let lastTxHash = '';
+
+    for (const position of userPositions) {
+      const binData = position.positionData.positionBinData;
+      if (!binData || binData.length === 0) continue;
+
+      const sortedBinIds = binData.map((bin: any) => bin.binId).sort((a: number, b: number) => a - b);
+      const fromBinId = sortedBinIds[0];
+      const toBinId = sortedBinIds[sortedBinIds.length - 1];
+
+      const removeTxs = await dlmmPool.removeLiquidity({
+        position: position.publicKey,
+        user: userPubkey,
+        fromBinId,
+        toBinId,
+        bps: new BN(10000), // 100%
+        shouldClaimAndClose: true,
+      });
+
+      const txArray = Array.isArray(removeTxs) ? removeTxs : [removeTxs];
+
+      for (const tx of txArray) {
+        tx.recentBlockhash = blockhash;
+        tx.feePayer = userPubkey;
+
+        const signedTx = await signTransaction(tx);
+        const rawTx = signedTx.serialize();
+        const txHash = await connection.sendRawTransaction(rawTx, {
+          skipPreflight: false,
+          preflightCommitment: 'confirmed',
+        });
+
+        await connection.confirmTransaction({
+          signature: txHash,
+          blockhash,
+          lastValidBlockHeight,
+        }, 'confirmed');
+
+        lastTxHash = txHash;
+        console.log(`[MeteoraFarming] Remove tx confirmed: ${txHash}`);
+      }
+    }
+
+    return { success: true, txHash: lastTxHash };
   } catch (error: any) {
     console.error('[MeteoraFarming] Remove liquidity error:', error);
     return { success: false, error: error.message || 'Falha ao resgatar' };
+  }
+}
+
+/**
+ * Fetch the current on-chain value of a user's positions in a specific pool.
+ * Returns token amounts in human-readable units.
+ */
+export async function getUserPositionValue(
+  walletAddress: string,
+  poolKey: PoolKey
+): Promise<UserPositionValue | null> {
+  try {
+    const pool = DLMM_POOLS[poolKey];
+    const userPubkey = new PublicKey(walletAddress);
+    const dlmmPool = await getDlmmPool(poolKey);
+
+    const { userPositions } = await dlmmPool.getPositionsByUserAndLbPair(userPubkey);
+
+    if (!userPositions || userPositions.length === 0) return null;
+
+    let totalTokenA = 0;
+    let totalTokenB = 0;
+
+    for (const position of userPositions) {
+      for (const binData of position.positionData.positionBinData) {
+        totalTokenA += Number(binData.positionXAmount) / 10 ** pool.tokenA.decimals;
+        totalTokenB += Number(binData.positionYAmount) / 10 ** pool.tokenB.decimals;
+      }
+    }
+
+    return { totalTokenA, totalTokenB };
+  } catch (err) {
+    console.warn(`[MeteoraFarming] Failed to get position value for ${poolKey}:`, err);
+    return null;
+  }
+}
+
+/**
+ * Claim fees from user positions (used during auto-compound).
+ */
+export async function claimFees(
+  signTransaction: (tx: Transaction) => Promise<Transaction>,
+  walletAddress: string,
+  poolKey: PoolKey
+): Promise<{ success: boolean; txHash?: string; claimedA: number; claimedB: number; error?: string }> {
+  try {
+    const pool = DLMM_POOLS[poolKey];
+    const connection = getConnection();
+    const userPubkey = new PublicKey(walletAddress);
+    const dlmmPool = await getDlmmPool(poolKey);
+
+    const { userPositions } = await dlmmPool.getPositionsByUserAndLbPair(userPubkey);
+
+    if (!userPositions || userPositions.length === 0) {
+      return { success: false, claimedA: 0, claimedB: 0, error: 'Nenhuma posição encontrada' };
+    }
+
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+    let lastTxHash = '';
+    let totalClaimedA = 0;
+    let totalClaimedB = 0;
+
+    for (const position of userPositions) {
+      // Sum up fee amounts from position data
+      const feeX = position.positionData.feeX ? Number(position.positionData.feeX) / 10 ** pool.tokenA.decimals : 0;
+      const feeY = position.positionData.feeY ? Number(position.positionData.feeY) / 10 ** pool.tokenB.decimals : 0;
+
+      if (feeX <= 0 && feeY <= 0) continue;
+
+      const claimTx = await dlmmPool.claimAllRewards({
+        owner: userPubkey,
+        positions: [position],
+      });
+
+      const txArray = Array.isArray(claimTx) ? claimTx : [claimTx];
+
+      for (const tx of txArray) {
+        tx.recentBlockhash = blockhash;
+        tx.feePayer = userPubkey;
+
+        const signedTx = await signTransaction(tx);
+        const rawTx = signedTx.serialize();
+        const txHash = await connection.sendRawTransaction(rawTx, {
+          skipPreflight: false,
+          preflightCommitment: 'confirmed',
+        });
+
+        await connection.confirmTransaction({
+          signature: txHash,
+          blockhash,
+          lastValidBlockHeight,
+        }, 'confirmed');
+
+        lastTxHash = txHash;
+      }
+
+      totalClaimedA += feeX;
+      totalClaimedB += feeY;
+    }
+
+    return { success: true, txHash: lastTxHash, claimedA: totalClaimedA, claimedB: totalClaimedB };
+  } catch (error: any) {
+    console.error('[MeteoraFarming] Claim fees error:', error);
+    return { success: false, claimedA: 0, claimedB: 0, error: error.message || 'Falha ao coletar rendimentos' };
   }
 }
 

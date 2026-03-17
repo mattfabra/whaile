@@ -183,6 +183,7 @@ export type Database = {
           created_at: string
           id: string
           last_compound_at: string | null
+          pending_compound: boolean
           pool: string
           wallet_address: string
         }
@@ -193,6 +194,7 @@ export type Database = {
           created_at?: string
           id?: string
           last_compound_at?: string | null
+          pending_compound?: boolean
           pool: string
           wallet_address: string
         }
@@ -203,6 +205,7 @@ export type Database = {
           created_at?: string
           id?: string
           last_compound_at?: string | null
+          pending_compound?: boolean
           pool?: string
           wallet_address?: string
         }

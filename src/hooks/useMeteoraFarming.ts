@@ -6,6 +6,8 @@ import {
   getPoolsInfo,
   addLiquidity,
   removeLiquidity,
+  getUserPositionValue,
+  claimFees,
   FarmingPoolInfo,
   PoolKey,
   POOL_KEYS,
@@ -18,7 +20,13 @@ export interface UserFarmingDeposit {
   amountTokenB: number;
   autoCompound: boolean;
   lastCompoundAt: string | null;
+  pendingCompound: boolean;
   createdAt: string;
+}
+
+export interface PoolEarnings {
+  tokenA: number;
+  tokenB: number;
 }
 
 export const useMeteoraFarming = () => {
@@ -27,9 +35,11 @@ export const useMeteoraFarming = () => {
   const [pools, setPools] = useState<FarmingPoolInfo[]>([]);
   const [userDeposits, setUserDeposits] = useState<UserFarmingDeposit[]>([]);
   const [autoCompoundSettings, setAutoCompoundSettings] = useState<Record<string, boolean>>({});
+  const [poolEarnings, setPoolEarnings] = useState<Record<string, PoolEarnings | null>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [isCompounding, setIsCompounding] = useState(false);
 
   // Load pools info
   const loadPools = useCallback(async () => {
@@ -65,12 +75,12 @@ export const useMeteoraFarming = () => {
         amountTokenB: Number(d.amount_token_b),
         autoCompound: d.auto_compound,
         lastCompoundAt: d.last_compound_at,
+        pendingCompound: d.pending_compound || false,
         createdAt: d.created_at,
       }));
 
       setUserDeposits(deposits);
 
-      // Build auto-compound settings map (latest per pool)
       const settings: Record<string, boolean> = {};
       for (const pool of POOL_KEYS) {
         const poolDeposits = deposits.filter(d => d.pool === pool);
@@ -84,12 +94,122 @@ export const useMeteoraFarming = () => {
     }
   }, [address]);
 
+  // Load on-chain earnings for each pool the user has deposits in
+  const loadEarnings = useCallback(async () => {
+    if (!address) {
+      setPoolEarnings({});
+      return;
+    }
+
+    const earnings: Record<string, PoolEarnings | null> = {};
+
+    for (const poolKey of POOL_KEYS) {
+      const deposited = userDeposits.filter(d => d.pool === poolKey);
+      if (deposited.length === 0) {
+        earnings[poolKey] = null;
+        continue;
+      }
+
+      try {
+        const positionValue = await getUserPositionValue(address, poolKey);
+        if (!positionValue) {
+          earnings[poolKey] = null;
+          continue;
+        }
+
+        const totalDepositedA = deposited.reduce((s, d) => s + d.amountTokenA, 0);
+        const totalDepositedB = deposited.reduce((s, d) => s + d.amountTokenB, 0);
+
+        earnings[poolKey] = {
+          tokenA: Math.max(0, positionValue.totalTokenA - totalDepositedA),
+          tokenB: Math.max(0, positionValue.totalTokenB - totalDepositedB),
+        };
+      } catch (err) {
+        console.warn(`[useMeteoraFarming] Failed to load earnings for ${poolKey}:`, err);
+        earnings[poolKey] = null;
+      }
+    }
+
+    setPoolEarnings(earnings);
+  }, [address, userDeposits]);
+
+  // Process pending auto-compounds client-side
+  const processPendingCompounds = useCallback(async () => {
+    if (!address || !signTransaction) return;
+
+    const pendingDeposits = userDeposits.filter(d => d.pendingCompound);
+    if (pendingDeposits.length === 0) return;
+
+    setIsCompounding(true);
+    const processedPools = new Set<string>();
+
+    try {
+      for (const deposit of pendingDeposits) {
+        if (processedPools.has(deposit.pool)) continue;
+        processedPools.add(deposit.pool);
+
+        const poolKey = deposit.pool as PoolKey;
+
+        // Step 1: Claim fees from the pool
+        const claimResult = await claimFees(signTransaction, address, poolKey);
+        if (!claimResult.success) {
+          console.warn(`[useMeteoraFarming] Failed to claim fees for ${poolKey}:`, claimResult.error);
+          continue;
+        }
+
+        if (claimResult.claimedA <= 0 && claimResult.claimedB <= 0) {
+          console.log(`[useMeteoraFarming] No fees to compound for ${poolKey}`);
+        } else {
+          // Step 2: Re-deposit claimed fees back into the pool
+          const reDepositResult = await addLiquidity(
+            signTransaction,
+            address,
+            poolKey,
+            claimResult.claimedA,
+            claimResult.claimedB
+          );
+
+          if (reDepositResult.success) {
+            console.log(`[useMeteoraFarming] Auto-compound successful for ${poolKey}`);
+            toast.success(`Reinvestimento automático realizado em ${poolKey}`);
+          }
+        }
+
+        // Step 3: Mark as processed in Supabase
+        await supabase
+          .from('farming_deposits')
+          .update({ pending_compound: false, last_compound_at: new Date().toISOString() })
+          .eq('wallet_address', address)
+          .eq('pool', poolKey);
+      }
+    } catch (err) {
+      console.error('[useMeteoraFarming] Auto-compound error:', err);
+    } finally {
+      setIsCompounding(false);
+      await loadUserDeposits();
+    }
+  }, [address, signTransaction, userDeposits, loadUserDeposits]);
+
   // Load all data
   const loadData = useCallback(async () => {
     setIsLoading(true);
     await Promise.all([loadPools(), loadUserDeposits()]);
     setIsLoading(false);
   }, [loadPools, loadUserDeposits]);
+
+  // Load earnings after deposits are loaded
+  useEffect(() => {
+    if (userDeposits.length > 0 && address) {
+      loadEarnings();
+    }
+  }, [userDeposits, address, loadEarnings]);
+
+  // Process pending compounds when user opens the app
+  useEffect(() => {
+    if (userDeposits.some(d => d.pendingCompound) && signTransaction) {
+      processPendingCompounds();
+    }
+  }, [userDeposits, signTransaction, processPendingCompounds]);
 
   // Deposit
   const deposit = useCallback(async (poolKey: PoolKey, amountA: number, amountB: number) => {
@@ -163,7 +283,6 @@ export const useMeteoraFarming = () => {
     if (!address) return;
 
     try {
-      // Update all deposits for this pool
       const { error } = await supabase
         .from('farming_deposits')
         .update({ auto_compound: enabled })
@@ -200,9 +319,11 @@ export const useMeteoraFarming = () => {
     pools,
     userDeposits,
     autoCompoundSettings,
+    poolEarnings,
     isLoading,
     isDepositing,
     isWithdrawing,
+    isCompounding,
     deposit,
     withdraw,
     toggleAutoCompound,
