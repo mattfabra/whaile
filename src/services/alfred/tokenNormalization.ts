@@ -69,11 +69,6 @@ const getTokenDictionary = (): Map<string, string> => {
     tokenMap.set(normalizeText(token.name), token.symbol);
   });
   
-  // Add tokens from staking config
-  stakingConfig.stakingPools.forEach(pool => {
-    tokenMap.set(normalizeText(pool.symbol), pool.symbol);
-    tokenMap.set(normalizeText(pool.name), pool.symbol);
-  });
   
   // Comprehensive aliases dictionary
   const aliases = {
