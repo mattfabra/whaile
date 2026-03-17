@@ -1,89 +1,83 @@
 
 
-## PR — Nova Estrutura Completa do Earn (4 Categorias)
+## Plano: Correções do Farming — Meteora DLMM Real + Auto-Compound
 
-### Resumo
+### Análise Crítica Antes da Implementação
 
-Substituir a página `/staking` (3 tabs: Staking/Farming/Liquidez) por uma nova arquitetura com **4 categorias**: Staking, Liquidez (Padrão + Proteção), Farming, e Renda Real. Toda operação integrada com `useUnifiedWallet` (Privy + MetaMask).
+Há **duas questões importantes** que precisam ser tratadas:
 
----
+**1. Endereço SOL/USDT inválido:** O endereço fornecido `HWg7yB3C1BnmTKFGE1mNbEpbh2KhJnaZLraKYqw4dC` está truncado (39 chars, deveria ter 43-44). O código atual usa `HWg7yB3C1BnmTKFMtiLMnsMEhbzSJbBsyEF3rDHpVbEV` que tem o comprimento correto. Vou manter o endereço atual, a menos que me forneça o endereço correto.
 
-### Arquitetura de Arquivos
+**2. Auto-compound server-side é impossível sem chave privada do usuário:** O Meteora DLMM exige assinatura do dono da posição para reinvestir. Uma edge function não pode assinar transações do usuário — ela não tem a private key. As opções reais são:
+   - **Opção A**: A edge function prepara a transação e envia via push notification para o usuário assinar no app (requer infraestrutura adicional)
+   - **Opção B**: A edge function marca os registros pendentes e o reinvestimento é feito client-side quando o usuário abre o app (mais prático para MVP)
+   - **Opção C**: Criar uma edge function que tenta usar o `@meteora-ag/dlmm` SDK para claim fees e reinvestir, mas que necessitaria de um keypair delegado (complexidade alta)
 
-```text
-src/pages/Earn.tsx                    ← Nova página principal (substitui Staking.tsx)
-src/components/earn/
-  ├── EarnStaking.tsx                 ← Tab Staking (migra lógica atual do Staking.tsx)
-  ├── EarnLiquidity.tsx               ← Tab Liquidez (sub-tabs: Padrão + Proteção)
-  │   ├── StandardLiquidity.tsx       ← Liquidez Padrão (migra LiquidityPools)
-  │   └── ProtectedLiquidity.tsx      ← Liquidez com Proteção (novo, "Coming Soon")
-  ├── EarnFarming.tsx                 ← Tab Farming (migra FarmingPools)
-  └── EarnRealYield.tsx               ← Tab Renda Real (novo, "Coming Soon")
-      ├── BrazilAssets.tsx            ← Títulos BR
-      └── USAAssets.tsx               ← Títulos EUA
-```
+**Recomendo Opção B** para o MVP — é segura e funcional.
 
----
+### CORREÇÃO 1 — Instalar e integrar SDK Meteora real
 
-### Tarefas
+**Instalar**: `@meteora-ag/dlmm`
 
-**1. Criar `src/pages/Earn.tsx`**
-- 4 tabs: Staking, Liquidez, Farming, Renda Real
-- Ícones: Coins, Droplets, Sprout, Landmark
-- Wallet connection gate (igual ao atual) usando `useUnifiedWallet`
-- URL params `?tab=` para deep linking
-- Substituir `/staking` por `/earn` como rota principal
+**Arquivo: `src/services/solana/meteoraFarming.ts`** — reescrito com SDK real:
+- Importar `DLMM` do `@meteora-ag/dlmm`
+- `getPoolsInfo()`: usar `DLMM.create(connection, poolAddress)` para buscar dados reais (TVL, bins ativos, fee rate)
+- Pool addresses mantidos: SOL/USDC (`BVRby...`), SOL/USDT (`HWg7y...`), USDT/USDC (`ARwi1...`)
 
-**2. Criar `EarnStaking.tsx`**
-- Migrar toda a lógica de staking da atual `Staking.tsx` (useOnchainStaking, LockPeriodSelector, etc.)
-- Layout conforme spec: resumo do produto, área de depósito (campo + Max + saldo), posições do usuário
-- Botão "Travar e Começar" (renomear de "Fazer Staking")
-- Manter integração com `useOnchainStaking` hook existente
+### CORREÇÃO 2 — Depósito real via Meteora
 
-**3. Criar `EarnLiquidity.tsx`**
-- Sub-tabs: "Padrão" e "Com Proteção"
-- **Padrão**: Migrar `LiquidityPools` existente, adaptar layout (seleção de par, depósito, participação %, taxas acumuladas, remover)
-- **Com Proteção**: Componente "Coming Soon" com explicação do conceito (parte AMM + parte ativos estáveis/RWA). Marcado como "Em Preparação"
+**Arquivo: `src/services/solana/meteoraFarming.ts`** — `addLiquidity`:
+- Criar instância DLMM via `DLMM.create(connection, poolPubkey)`
+- Buscar active bin via `dlmmPool.getActiveBin()`
+- Calcular bin range (ex: ±10 bins do active bin)
+- Criar posição via `dlmmPool.initializePositionAndAddLiquidityByStrategy()`
+- Assinar transação via `signTransaction` do Privy
+- Enviar e confirmar via `connection.sendRawTransaction()`
 
-**4. Criar `EarnFarming.tsx`**
-- Migrar `FarmingPools` existente
-- Layout: lista pools elegíveis, depositar LP Token, recompensas acumuladas, resgatar, retirar LP
-- Manter `useFarming` hook existente
+### CORREÇÃO 3 — Resgate real via Meteora
 
-**5. Criar `EarnRealYield.tsx`**
-- Novo módulo "Renda Real" com sub-categorias Brasil e EUA
-- Estado: "Coming Soon" para todas as sub-categorias
-- UI: cards informativos para cada tipo de ativo (Títulos Públicos BR, Crédito Privado BR, Títulos Gov EUA, Crédito Privado EUA)
-- Cada card mostra: nome, país, perfil (Estável/Moderado), rendimento estimado, frequência
+**Arquivo: `src/services/solana/meteoraFarming.ts`** — `removeLiquidity`:
+- Buscar posições do usuário via `dlmmPool.getPositionsByUserAndLbPair(userPubkey)`
+- Para cada posição, chamar `dlmmPool.removeLiquidity()` com `shouldClaimAndClose: true`
+- Assinar e enviar transação
 
-**6. Atualizar rotas**
-- `/earn` → nova página Earn
-- `/staking` → redirect para `/earn?tab=staking`
-- `/farming` → redirect para `/earn?tab=farming`
-- `/dex` → redirect para `/earn?tab=liquidity`
-- `/earn` sem param → tab Staking por default
+### CORREÇÃO 4 — Cálculo de rendimento acumulado
 
-**7. Componente de Wallet Gate reutilizável**
-- Extrair lógica de "Conectar Carteira" como `WalletGate` component
-- Detecta tipo de wallet (Privy embedded vs MetaMask)
-- Botão único "Conectar Wallet" que abre seleção
-- Reutilizado em todas as 4 tabs
+**Arquivo: `src/services/solana/meteoraFarming.ts`** — nova função `getUserPositionValue`:
+- Buscar posições on-chain do usuário na pool
+- Calcular valor total atual das posições (token X + token Y)
+- Comparar com o total depositado salvo no Supabase
+- Retornar earnings = valor atual - valor depositado
 
----
+**Arquivo: `src/hooks/useMeteoraFarming.ts`**:
+- Adicionar `poolEarnings: Record<string, { tokenA: number; tokenB: number } | null>`
+- Calcular earnings ao carregar dados, substituindo "Calculando..." pelo valor real
 
-### Detalhes Técnicos
+**Arquivo: `src/components/dex/FarmingPools.tsx`**:
+- Exibir rendimento real em vez de "Calculando..."
 
-**Integrações mantidas (sem mudança):**
-- `useOnchainStaking` — staking on-chain existente
-- `useFarming` — farming hook existente  
-- `LiquidityPools` / `dexService` — liquidez existente
-- `useUnifiedWallet` — wallet unificada (Privy + MetaMask)
+### CORREÇÃO 5 — Edge Function auto-compound (Opção B)
 
-**Módulos "Coming Soon":**
-- Liquidez com Proteção e Renda Real exibem cards informativos sem funcionalidade ativa
-- Seguem policy de "Under Preparation" (sem dados mockados)
+**Arquivo: `supabase/functions/auto-compound/index.ts`**:
+- Buscar registros de `farming_deposits` onde `auto_compound = true`
+- Para cada registro, verificar se `last_compound_at` é null ou > 24h atrás
+- Marcar como `pending_compound = true` (novo campo na tabela)
+- Atualizar `last_compound_at`
 
-**Arquivos deprecados/removidos:**
-- `src/pages/Staking.tsx` → substituído por `Earn.tsx`
-- `src/components/staking/StakingCard.tsx` → lógica migrada para `EarnStaking.tsx`
+**Migration**: adicionar campo `pending_compound boolean default false` na tabela `farming_deposits`
+
+**Arquivo: `src/hooks/useMeteoraFarming.ts`**:
+- Ao carregar dados, verificar se há `pending_compound = true`
+- Se houver, executar o reinvestimento client-side (claim fees via Meteora → swap via Jupiter → re-deposit)
+- Após sucesso, marcar `pending_compound = false`
+
+**Config**: adicionar `[functions.auto-compound]` no `config.toml` + cron schedule via SQL
+
+### Arquivos alterados (somente)
+1. `src/services/solana/meteoraFarming.ts` — SDK real
+2. `src/hooks/useMeteoraFarming.ts` — earnings + auto-compound client-side
+3. `src/components/dex/FarmingPools.tsx` — exibir rendimento real
+4. `supabase/functions/auto-compound/index.ts` — nova edge function
+5. `supabase/config.toml` — registrar edge function
+6. Migration — campo `pending_compound`
 
