@@ -134,7 +134,7 @@ export const FarmingPools = () => {
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {autoCompound
-                    ? 'Seu rendimento é reinvestido automaticamente todo dia, gerando juros sobre juros sem você precisar fazer nada'
+                    ? 'Seu rendimento é reinvestido automaticamente toda vez que você acessa a Whaile — gerando juros sobre juros sem esforço.'
                     : 'Seu rendimento fica disponível para resgatar quando quiser'}
                 </p>
                 {autoCompound && userDeposit?.lastCompoundAt && (

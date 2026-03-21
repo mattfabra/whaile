@@ -141,6 +141,7 @@ export const useMeteoraFarming = () => {
     if (pendingDeposits.length === 0) return;
 
     setIsCompounding(true);
+    toast.loading('Reinvestindo seu rendimento automaticamente...', { id: 'auto-compound' });
     const processedPools = new Set<string>();
 
     try {
@@ -184,8 +185,10 @@ export const useMeteoraFarming = () => {
       }
     } catch (err) {
       console.error('[useMeteoraFarming] Auto-compound error:', err);
+      toast.dismiss('auto-compound');
     } finally {
       setIsCompounding(false);
+      toast.success('Rendimento reinvestido com sucesso ✓', { id: 'auto-compound' });
       await loadUserDeposits();
     }
   }, [address, signTransaction, userDeposits, loadUserDeposits]);
