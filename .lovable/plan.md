@@ -1,29 +1,62 @@
 
 
-## Plan: Remove Duplicate Cron Job
+## Plan: Ondo Finance USDY Integration on Renda Real
 
-### Current State
-- **Job 1 (jobid=1)**: Correct. Full anon key, proper body with timestamp, schedule `0 2 * * *`
-- **Job 2 (jobid=2)**: Duplicate. Truncated auth key, empty body. Must be removed.
+### Overview
+Activate the "Títulos do Governo EUA" card with real USDC→USDY swap via Jupiter, while keeping all other cards as "Em breve".
 
-### Action
-Run this SQL directly via Supabase SQL Editor (not migration, as it contains project-specific data):
+### Database
 
+**New table: `rwa_investments`**
 ```sql
-SELECT cron.unschedule(2);
+CREATE TABLE public.rwa_investments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  wallet_address text NOT NULL,
+  asset text NOT NULL DEFAULT 'USDY',
+  amount_usdc numeric NOT NULL,
+  amount_usdy numeric NOT NULL,
+  tx_hash text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.rwa_investments ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Anyone can insert rwa investments"
+  ON public.rwa_investments FOR INSERT TO public
+  WITH CHECK (wallet_address IS NOT NULL AND length(wallet_address) > 30);
+
+CREATE POLICY "Anyone can read rwa investments"
+  ON public.rwa_investments FOR SELECT TO public
+  USING (true);
 ```
 
-This removes only the duplicate job (jobid=2), keeping the correct job (jobid=1) running daily at 02:00 UTC.
+### File Changes
 
-### Verification
-After removal, confirm with:
-```sql
-SELECT jobid, jobname, schedule FROM cron.job;
-```
-Should return only 1 row (jobid=1).
+#### 1. `src/hooks/useUSDYBalance.ts` (new)
+Custom hook to fetch USDY SPL token balance for the connected wallet using `@solana/web3.js` and the RPC endpoint. Token mint: `A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6`.
 
-### Summary
-- The cron job IS already configured and working (job 1)
-- Only the duplicate needs removal
-- No code changes required
+#### 2. `src/components/earn/InvestUSDYModal.tsx` (new)
+Modal component with:
+- Title: "Investir em Títulos do Governo Americano"
+- Description about US Treasury yield (~5% a.a.)
+- USDC amount input field
+- Info text: "Você receberá USDY — seu comprovante digital de investimento"
+- "Confirmar investimento" button
+- Uses `useJupiterSwap` hook to swap USDC→USDY
+- Saves transaction to `rwa_investments` table
+- Shows success toast on completion
+- If wallet not connected: "Conecte sua carteira Whaile para investir"
+
+#### 3. `src/components/earn/USAAssets.tsx` (modify)
+- **"Títulos do Governo EUA" card**: Remove "Em Preparação" badge, add green "Ativo" badge. Show "Investir agora" button. Display USDY balance if > 0 ("Seu investimento: X USDY"). Update description to friendly Portuguese (no technical terms).
+- **"Crédito Privado EUA" card**: Change badge to "Em breve".
+
+#### 4. `src/components/earn/BrazilAssets.tsx` (modify)
+- Add message below each card description: "Em breve — Tesouro Selic tokenizado chegando para você"
+- Change badge text from "Em Preparação" to "Em breve"
+
+### Technical Details
+- Jupiter swap: reuse existing `useJupiterSwap` hook — `fetchQuote('USDC', 'USDY', amount)` then `executeSwap()`
+- USDY balance: use `Connection.getParsedTokenAccountsByOwner` with USDY mint to get SPL balance
+- No changes to Quick Trade, Staking, Farming, header, or any other screens
 
