@@ -13,9 +13,12 @@ export const BrazilAssets = () => (
       <Card key={asset.name} className="p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="font-semibold">{asset.name}</h4>
-          <Badge variant="secondary"><Lock className="h-3 w-3 mr-1" />Em Preparação</Badge>
+          <Badge variant="secondary"><Lock className="h-3 w-3 mr-1" />Em breve</Badge>
         </div>
         <p className="text-sm text-muted-foreground">{asset.description}</p>
+        <p className="text-xs text-muted-foreground italic">
+          Em breve — Tesouro Selic tokenizado chegando para você
+        </p>
         <div className="grid grid-cols-2 gap-2 text-sm">
           <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">{asset.profile}</span></div>
           <div><span className="text-muted-foreground">Rendimento:</span> <span className="font-medium text-primary">{asset.yield}</span></div>
