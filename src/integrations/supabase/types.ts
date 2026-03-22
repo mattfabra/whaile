@@ -960,6 +960,36 @@ export type Database = {
           },
         ]
       }
+      rwa_investments: {
+        Row: {
+          amount_usdc: number
+          amount_usdy: number
+          asset: string
+          created_at: string
+          id: string
+          tx_hash: string | null
+          wallet_address: string
+        }
+        Insert: {
+          amount_usdc: number
+          amount_usdy: number
+          asset?: string
+          created_at?: string
+          id?: string
+          tx_hash?: string | null
+          wallet_address: string
+        }
+        Update: {
+          amount_usdc?: number
+          amount_usdy?: number
+          asset?: string
+          created_at?: string
+          id?: string
+          tx_hash?: string | null
+          wallet_address?: string
+        }
+        Relationships: []
+      }
       security_scans: {
         Row: {
           completed_at: string

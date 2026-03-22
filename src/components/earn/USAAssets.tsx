@@ -1,28 +1,67 @@
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Lock, TrendingUp } from "lucide-react";
+import { useUSDYBalance } from "@/hooks/useUSDYBalance";
+import { InvestUSDYModal } from "./InvestUSDYModal";
 
-const assets = [
-  { name: "Títulos do Governo EUA", profile: "Estável", yield: "~5% a.a.", frequency: "Trimestral", description: "U.S. Treasury bonds tokenizados (T-Bills)." },
-  { name: "Crédito Privado EUA", profile: "Moderado", yield: "~8% a.a.", frequency: "Mensal", description: "Corporate bonds e structured credit tokenizados." },
-];
+export const USAAssets = () => {
+  const [modalOpen, setModalOpen] = useState(false);
+  const { balance, refetch } = useUSDYBalance();
 
-export const USAAssets = () => (
-  <div className="grid gap-4 sm:grid-cols-2">
-    {assets.map((asset) => (
-      <Card key={asset.name} className="p-5 space-y-3">
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {/* Títulos do Governo EUA — ATIVO via Ondo/USDY */}
+      <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="font-semibold">{asset.name}</h4>
-          <Badge variant="secondary"><Lock className="h-3 w-3 mr-1" />Em Preparação</Badge>
+          <h4 className="font-semibold">Títulos do Governo Americano</h4>
+          <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
+            <TrendingUp className="h-3 w-3 mr-1" />Ativo
+          </Badge>
         </div>
-        <p className="text-sm text-muted-foreground">{asset.description}</p>
+        <p className="text-sm text-muted-foreground">
+          Invista em títulos do governo dos Estados Unidos e receba rendimento em dólar. Rendimento estimado de ~5% ao ano.
+        </p>
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">{asset.profile}</span></div>
-          <div><span className="text-muted-foreground">Rendimento:</span> <span className="font-medium text-primary">{asset.yield}</span></div>
-          <div><span className="text-muted-foreground">Frequência:</span> <span className="font-medium">{asset.frequency}</span></div>
+          <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">Estável</span></div>
+          <div><span className="text-muted-foreground">Rendimento:</span> <span className="font-medium text-primary">~5% a.a.</span></div>
+          <div><span className="text-muted-foreground">Frequência:</span> <span className="font-medium">Trimestral</span></div>
+          <div><span className="text-muted-foreground">País:</span> <span className="font-medium">🇺🇸 EUA</span></div>
+        </div>
+
+        {balance > 0 && (
+          <div className="rounded-lg border bg-muted/50 p-3 text-sm">
+            <span className="text-muted-foreground">Seu investimento:</span>{" "}
+            <span className="font-semibold">{balance.toFixed(4)} USDY</span>
+          </div>
+        )}
+
+        <Button onClick={() => setModalOpen(true)} className="w-full">
+          Investir agora
+        </Button>
+      </Card>
+
+      {/* Crédito Privado EUA — Em breve */}
+      <Card className="p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <h4 className="font-semibold">Crédito Privado EUA</h4>
+          <Badge variant="secondary"><Lock className="h-3 w-3 mr-1" />Em breve</Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">Corporate bonds e structured credit tokenizados.</p>
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">Moderado</span></div>
+          <div><span className="text-muted-foreground">Rendimento:</span> <span className="font-medium text-primary">~8% a.a.</span></div>
+          <div><span className="text-muted-foreground">Frequência:</span> <span className="font-medium">Mensal</span></div>
           <div><span className="text-muted-foreground">País:</span> <span className="font-medium">🇺🇸 EUA</span></div>
         </div>
       </Card>
-    ))}
-  </div>
-);
+
+      <InvestUSDYModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        onSuccess={refetch}
+      />
+    </div>
+  );
+};
