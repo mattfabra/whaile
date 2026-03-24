@@ -142,10 +142,38 @@ export const InvestUSDYModal = ({ open, onOpenChange, onSuccess }: InvestUSDYMod
             />
             {numAmount > 0 && rate && (
               <p className="text-xs text-muted-foreground">
-                ≈ R$ {(numAmount * rate).toFixed(2)}
+                ≈ R$ {formatBrl(numAmount * rate)}
               </p>
             )}
           </div>
+
+          {numAmount > 0 && (
+            <div className="rounded-lg border bg-muted/50 p-3 space-y-2 text-sm">
+              <p className="font-medium text-foreground">Simulação de rendimento</p>
+              <div className="space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Em 6 meses:</span>
+                  <span className="font-medium text-green-600">+{formatBrl(yield6m)} USDC</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Em 1 ano:</span>
+                  <span className="font-medium text-green-600">+{formatBrl(yield1y)} USDC</span>
+                </div>
+                <div className="flex justify-between border-t pt-1">
+                  <span className="text-muted-foreground">Em 1 ano (total):</span>
+                  <span className="font-semibold">{formatBrl(total1y)} USDC</span>
+                </div>
+                {rate && (
+                  <p className="text-xs text-muted-foreground pt-1">
+                    Equivalente a aproximadamente R$ {formatBrl(total1y * rate)} em 1 ano
+                  </p>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground/70 italic">
+                Simulação baseada no rendimento estimado de 5% ao ano. Rendimentos passados não garantem resultados futuros.
+              </p>
+            </div>
+          )}
 
           {isLoadingQuote && numAmount > 0 && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
