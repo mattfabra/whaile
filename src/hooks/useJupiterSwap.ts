@@ -22,7 +22,7 @@ interface UseJupiterSwapReturn {
   isExecuting: boolean;
   quoteError: string | null;
   fetchQuote: (inputSymbol: string, outputSymbol: string, amount: number) => void;
-  executeSwap: () => Promise<{ success: boolean; error?: string }>;
+  executeSwap: () => Promise<{ success: boolean; txSignature?: string; error?: string }>;
   clearQuote: () => void;
   isJupiterAvailable: boolean;
 }
