@@ -191,7 +191,7 @@ export const InvestUSDYModal = ({ open, onOpenChange, onSuccess }: InvestUSDYMod
               {rate && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Equivalente em reais</span>
-                  <span className="font-medium">≈ R$ {(quote.outputAmount * rate).toFixed(2)}</span>
+                  <span className="font-medium">≈ R$ {formatBrl(quote.outputAmount * rate)}</span>
                 </div>
               )}
               {quote.priceImpact > 0.01 && (
