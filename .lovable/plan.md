@@ -1,65 +1,87 @@
 
 
-## Plano: 5 Correções na Renda Real (USDY)
+## Plan: Reorganize Renda Real by Risk Profile + Add Kamino Finance
 
-### Correção 1 — Salvar tx_hash corretamente
+### Overview
+Replace the Brasil/EUA tab structure with 3 risk-profile sections (Conservador, Moderado, Arrojado) on a single scrollable page. Keep all existing Ondo/USDY integration. Add Kamino Finance USDC lending for the Moderado section.
 
-**Problema**: O hook `useJupiterSwap` retorna `{ success: true }` sem o `txSignature`. O modal salva `tx_hash: null`.
+### File Changes
 
-**Solução**: Modificar `useJupiterSwap.ts` para retornar `txSignature` no resultado do `executeSwap`:
-- Alterar o return de `{ success: true }` para `{ success: true, txSignature: result.txSignature }`
-- Atualizar a interface `UseJupiterSwapReturn` para incluir `txSignature` no retorno
+#### 1. `src/components/earn/EarnRealYield.tsx` — Rewrite
+Remove Tabs (Brasil/EUA). Render 3 sections sequentially:
+- Section header with colored emoji indicator (green/yellow/red)
+- `<ConservadorSection />` — existing Ondo card
+- `<ModeradoSection />` — new Kamino card
+- `<ArrojadoSection />` — "Em breve" card
+- Footer note: "Tesouro Selic tokenizado — Em breve"
 
-Modificar `InvestUSDYModal.tsx` para usar o `txSignature` retornado ao salvar no Supabase.
+Remove imports of `BrazilAssets`, `USAAssets`, Tabs.
 
-### Correção 2 — Cotação USD-BRL via AwesomeAPI
+#### 2. `src/components/earn/USAAssets.tsx` — Rename/Refactor to `ConservadorSection.tsx`
+Keep 100% of existing Ondo integration (balance, modals, yield simulation). Changes:
+- Remove Crédito Privado card
+- Update grid to single card (full width)
+- Update description text: "Seu dinheiro aplicado em títulos do governo dos Estados Unidos. Seguro, estável e em dólar."
+- Replace "USDY" display with "comprovante digital" where user-facing
 
-**Arquivo**: `src/hooks/useUsdBrlRate.ts` (novo)
-- Hook que busca `https://economia.awesomeapi.com.br/json/last/USD-BRL`
-- Retorna `{ rate, isLoading }` com cache de 5 minutos
+#### 3. `src/components/earn/ModeradoSection.tsx` — New
+Card "Renda em Dólar" with:
+- Badge green "Ativo"
+- Description: "Seu dinheiro emprestado para traders profissionais e gera rendimento em dólar todo dia."
+- ~10% a.a. yield info
+- Balance display (kUSDC from Kamino)
+- "Investir agora" button → opens `InvestKaminoModal`
+- "Resgatar" button when balance > 0
 
-**Arquivo**: `src/components/earn/USAAssets.tsx`
-- Importar o hook e exibir o equivalente em reais do saldo USDY
-- Ex: "Seu investimento: 100.00 USDY (~R$ 560,00)"
+#### 4. `src/components/earn/ArrojadoSection.tsx` — New
+Simple card with red indicator, "Em breve" badge, description about high-yield opportunities. No functionality.
 
-**Arquivo**: `src/components/earn/InvestUSDYModal.tsx`
-- Mostrar equivalente em reais do valor sendo investido
+#### 5. `src/components/earn/InvestKaminoModal.tsx` — New
+Modal similar to InvestUSDYModal:
+- Title: "Investir em Renda em Dólar"
+- Description: "Seu dinheiro é emprestado para traders profissionais. Rendimento estimado de 10% ao ano em dólar."
+- USDC amount input
+- Yield simulation (5% for 6mo, 10% for 1yr) with BRL conversion
+- On confirm: deposit USDC into Kamino lending via klend-sdk
+- Save to `rwa_investments` with `asset: 'KAMINO-USDC'`
 
-### Correção 3 — Simulação de rendimento dinâmica
+#### 6. `src/components/earn/RedeemKaminoModal.tsx` — New
+Withdraw from Kamino lending reserve. Similar structure to RedeemUSDYModal.
 
-**Arquivo**: `src/components/earn/USAAssets.tsx`
-- Quando `balance > 0`, calcular e exibir:
-  - "Rendimento estimado em 6 meses: X USDY (~R$ Y)"  (balance × 2.5%)
-  - "Rendimento estimado em 1 ano: X USDY (~R$ Y)" (balance × 5%)
+#### 7. `src/services/solana/kaminoLending.ts` — New
+Service using `@kamino-finance/klend-sdk`:
+- `getMarket()`: load Kamino main market, get USDC reserve stats (APY, total deposits)
+- `buildDepositTx()`: use `KaminoAction.buildDepositReserveLiquidityTxns` to build deposit transaction
+- `buildWithdrawTx()`: use `KaminoAction.buildWithdrawTxns` to build withdraw transaction
+- Market address: `7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF` (Kamino main market)
 
-### Correção 4 — Botão "Resgatar" (USDY → USDC via Jupiter)
+#### 8. `src/hooks/useKaminoLending.ts` — New
+Hook that wraps the service:
+- `deposit(amount)`: build tx → sign via Privy → send → save to Supabase
+- `withdraw(amount)`: build tx → sign via Privy → send
+- `balance`: user's deposited USDC in Kamino (from obligation)
+- `apy`: current USDC lending APY from reserve stats
 
-**Arquivo**: `src/components/earn/RedeemUSDYModal.tsx` (novo)
-- Modal semelhante ao InvestUSDYModal mas invertido
-- Título: "Resgatar investimento"
-- Campo: "Quantidade de USDY a resgatar" (com botão "Máximo" que preenche o saldo)
-- Usa `fetchQuote('USDY', 'USDC', amount)` via `useJupiterSwap`
-- Ao confirmar, executa swap e salva no Supabase
+#### 9. Install `@kamino-finance/klend-sdk`
 
-**Arquivo**: `src/components/earn/USAAssets.tsx`
-- Adicionar botão "Resgatar" ao lado de "Investir agora" quando `balance > 0`
+#### 10. Delete `src/components/earn/BrazilAssets.tsx` — No longer needed
 
-### Correção 5 — Corrigir termos em inglês no card Crédito Privado
+### Technical Details
+- Kamino deposit flow: `KaminoAction.buildDepositReserveLiquidityTxns(market, amount, usdcMint, signer, obligation)` returns transaction instructions → build VersionedTransaction → sign via Privy → send via RPC
+- Kamino withdraw flow: `KaminoAction.buildWithdrawTxns(market, amount, usdcMint, signer, obligation)`
+- User balance: `market.getObligationByWallet(walletPubkey)` to get deposited amounts
+- APY: `market.getReserve("USDC").stats.supplyAPY`
+- All user-facing text in Portuguese, no technical terms (Kamino, kUSDC, etc.)
 
-**Arquivo**: `src/components/earn/USAAssets.tsx`
-- Alterar "Corporate bonds e structured credit tokenizados" para "Títulos de dívida privada e crédito estruturado de empresas americanas"
-
-### Detalhes técnicos
-
-- O `executeSwap` do hook retornará `{ success: boolean; error?: string; txSignature?: string }`
-- AwesomeAPI é gratuita e sem autenticação: `GET https://economia.awesomeapi.com.br/json/last/USD-BRL` → `response.USDBRL.bid`
-- Cálculo de rendimento é puramente visual (estimativa baseada em 5% a.a.)
-- Nenhuma outra tela ou componente será alterado
-
-### Arquivos modificados
-1. `src/hooks/useJupiterSwap.ts` — retornar txSignature
-2. `src/hooks/useUsdBrlRate.ts` — novo hook para cotação USD-BRL
-3. `src/components/earn/InvestUSDYModal.tsx` — salvar tx_hash + mostrar R$
-4. `src/components/earn/RedeemUSDYModal.tsx` — novo modal de resgate
-5. `src/components/earn/USAAssets.tsx` — simulação de rendimento, botão resgatar, texto corrigido
+### Files Summary
+1. `src/components/earn/EarnRealYield.tsx` — rewrite (remove tabs, 3 sections)
+2. `src/components/earn/ConservadorSection.tsx` — renamed from USAAssets (keep Ondo)
+3. `src/components/earn/ModeradoSection.tsx` — new (Kamino card)
+4. `src/components/earn/ArrojadoSection.tsx` — new (Em breve)
+5. `src/components/earn/InvestKaminoModal.tsx` — new modal
+6. `src/components/earn/RedeemKaminoModal.tsx` — new modal
+7. `src/services/solana/kaminoLending.ts` — new service
+8. `src/hooks/useKaminoLending.ts` — new hook
+9. Delete `src/components/earn/BrazilAssets.tsx`
+10. Delete `src/components/earn/USAAssets.tsx` (replaced by ConservadorSection)
 
