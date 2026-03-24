@@ -1,28 +1,46 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Landmark } from "lucide-react";
-import { BrazilAssets } from "./BrazilAssets";
-import { USAAssets } from "./USAAssets";
+import { ConservadorSection } from "./ConservadorSection";
+import { ModeradoSection } from "./ModeradoSection";
+import { ArrojadoSection } from "./ArrojadoSection";
 
 export const EarnRealYield = () => {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
         <h2 className="text-2xl font-bold mb-1">Renda Real</h2>
         <p className="text-muted-foreground">Invista em ativos reais e receba rendimento estável.</p>
       </div>
 
-      <Tabs defaultValue="brazil" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-4">
-          <TabsTrigger value="brazil">🇧🇷 Brasil</TabsTrigger>
-          <TabsTrigger value="usa">🇺🇸 EUA</TabsTrigger>
-        </TabsList>
-        <TabsContent value="brazil">
-          <BrazilAssets />
-        </TabsContent>
-        <TabsContent value="usa">
-          <USAAssets />
-        </TabsContent>
-      </Tabs>
+      {/* Conservador */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="text-lg">🟢</span>
+          <h3 className="text-lg font-semibold">Conservador</h3>
+        </div>
+        <ConservadorSection />
+      </div>
+
+      {/* Moderado */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="text-lg">🟡</span>
+          <h3 className="text-lg font-semibold">Moderado</h3>
+        </div>
+        <ModeradoSection />
+      </div>
+
+      {/* Arrojado */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="text-lg">🔴</span>
+          <h3 className="text-lg font-semibold">Arrojado</h3>
+        </div>
+        <ArrojadoSection />
+      </div>
+
+      {/* Footer */}
+      <p className="text-xs text-muted-foreground text-center pt-4 border-t">
+        🇧🇷 Tesouro Selic tokenizado — Em breve
+      </p>
     </div>
   );
 };
