@@ -30,6 +30,13 @@ export const InvestUSDYModal = ({ open, onOpenChange, onSuccess }: InvestUSDYMod
 
   const numAmount = parseFloat(amount) || 0;
 
+  const formatBrl = (value: number) =>
+    value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const yield6m = numAmount * 0.025;
+  const yield1y = numAmount * 0.05;
+  const total1y = numAmount + yield1y;
+
   useEffect(() => {
     if (numAmount > 0 && open) {
       fetchQuote('USDC', 'USDY', numAmount);
