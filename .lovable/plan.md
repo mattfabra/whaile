@@ -1,62 +1,65 @@
 
 
-## Plan: Ondo Finance USDY Integration on Renda Real
+## Plano: 5 Correções na Renda Real (USDY)
 
-### Overview
-Activate the "Títulos do Governo EUA" card with real USDC→USDY swap via Jupiter, while keeping all other cards as "Em breve".
+### Correção 1 — Salvar tx_hash corretamente
 
-### Database
+**Problema**: O hook `useJupiterSwap` retorna `{ success: true }` sem o `txSignature`. O modal salva `tx_hash: null`.
 
-**New table: `rwa_investments`**
-```sql
-CREATE TABLE public.rwa_investments (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  wallet_address text NOT NULL,
-  asset text NOT NULL DEFAULT 'USDY',
-  amount_usdc numeric NOT NULL,
-  amount_usdy numeric NOT NULL,
-  tx_hash text,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
+**Solução**: Modificar `useJupiterSwap.ts` para retornar `txSignature` no resultado do `executeSwap`:
+- Alterar o return de `{ success: true }` para `{ success: true, txSignature: result.txSignature }`
+- Atualizar a interface `UseJupiterSwapReturn` para incluir `txSignature` no retorno
 
-ALTER TABLE public.rwa_investments ENABLE ROW LEVEL SECURITY;
+Modificar `InvestUSDYModal.tsx` para usar o `txSignature` retornado ao salvar no Supabase.
 
-CREATE POLICY "Anyone can insert rwa investments"
-  ON public.rwa_investments FOR INSERT TO public
-  WITH CHECK (wallet_address IS NOT NULL AND length(wallet_address) > 30);
+### Correção 2 — Cotação USD-BRL via AwesomeAPI
 
-CREATE POLICY "Anyone can read rwa investments"
-  ON public.rwa_investments FOR SELECT TO public
-  USING (true);
-```
+**Arquivo**: `src/hooks/useUsdBrlRate.ts` (novo)
+- Hook que busca `https://economia.awesomeapi.com.br/json/last/USD-BRL`
+- Retorna `{ rate, isLoading }` com cache de 5 minutos
 
-### File Changes
+**Arquivo**: `src/components/earn/USAAssets.tsx`
+- Importar o hook e exibir o equivalente em reais do saldo USDY
+- Ex: "Seu investimento: 100.00 USDY (~R$ 560,00)"
 
-#### 1. `src/hooks/useUSDYBalance.ts` (new)
-Custom hook to fetch USDY SPL token balance for the connected wallet using `@solana/web3.js` and the RPC endpoint. Token mint: `A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6`.
+**Arquivo**: `src/components/earn/InvestUSDYModal.tsx`
+- Mostrar equivalente em reais do valor sendo investido
 
-#### 2. `src/components/earn/InvestUSDYModal.tsx` (new)
-Modal component with:
-- Title: "Investir em Títulos do Governo Americano"
-- Description about US Treasury yield (~5% a.a.)
-- USDC amount input field
-- Info text: "Você receberá USDY — seu comprovante digital de investimento"
-- "Confirmar investimento" button
-- Uses `useJupiterSwap` hook to swap USDC→USDY
-- Saves transaction to `rwa_investments` table
-- Shows success toast on completion
-- If wallet not connected: "Conecte sua carteira Whaile para investir"
+### Correção 3 — Simulação de rendimento dinâmica
 
-#### 3. `src/components/earn/USAAssets.tsx` (modify)
-- **"Títulos do Governo EUA" card**: Remove "Em Preparação" badge, add green "Ativo" badge. Show "Investir agora" button. Display USDY balance if > 0 ("Seu investimento: X USDY"). Update description to friendly Portuguese (no technical terms).
-- **"Crédito Privado EUA" card**: Change badge to "Em breve".
+**Arquivo**: `src/components/earn/USAAssets.tsx`
+- Quando `balance > 0`, calcular e exibir:
+  - "Rendimento estimado em 6 meses: X USDY (~R$ Y)"  (balance × 2.5%)
+  - "Rendimento estimado em 1 ano: X USDY (~R$ Y)" (balance × 5%)
 
-#### 4. `src/components/earn/BrazilAssets.tsx` (modify)
-- Add message below each card description: "Em breve — Tesouro Selic tokenizado chegando para você"
-- Change badge text from "Em Preparação" to "Em breve"
+### Correção 4 — Botão "Resgatar" (USDY → USDC via Jupiter)
 
-### Technical Details
-- Jupiter swap: reuse existing `useJupiterSwap` hook — `fetchQuote('USDC', 'USDY', amount)` then `executeSwap()`
-- USDY balance: use `Connection.getParsedTokenAccountsByOwner` with USDY mint to get SPL balance
-- No changes to Quick Trade, Staking, Farming, header, or any other screens
+**Arquivo**: `src/components/earn/RedeemUSDYModal.tsx` (novo)
+- Modal semelhante ao InvestUSDYModal mas invertido
+- Título: "Resgatar investimento"
+- Campo: "Quantidade de USDY a resgatar" (com botão "Máximo" que preenche o saldo)
+- Usa `fetchQuote('USDY', 'USDC', amount)` via `useJupiterSwap`
+- Ao confirmar, executa swap e salva no Supabase
+
+**Arquivo**: `src/components/earn/USAAssets.tsx`
+- Adicionar botão "Resgatar" ao lado de "Investir agora" quando `balance > 0`
+
+### Correção 5 — Corrigir termos em inglês no card Crédito Privado
+
+**Arquivo**: `src/components/earn/USAAssets.tsx`
+- Alterar "Corporate bonds e structured credit tokenizados" para "Títulos de dívida privada e crédito estruturado de empresas americanas"
+
+### Detalhes técnicos
+
+- O `executeSwap` do hook retornará `{ success: boolean; error?: string; txSignature?: string }`
+- AwesomeAPI é gratuita e sem autenticação: `GET https://economia.awesomeapi.com.br/json/last/USD-BRL` → `response.USDBRL.bid`
+- Cálculo de rendimento é puramente visual (estimativa baseada em 5% a.a.)
+- Nenhuma outra tela ou componente será alterado
+
+### Arquivos modificados
+1. `src/hooks/useJupiterSwap.ts` — retornar txSignature
+2. `src/hooks/useUsdBrlRate.ts` — novo hook para cotação USD-BRL
+3. `src/components/earn/InvestUSDYModal.tsx` — salvar tx_hash + mostrar R$
+4. `src/components/earn/RedeemUSDYModal.tsx` — novo modal de resgate
+5. `src/components/earn/USAAssets.tsx` — simulação de rendimento, botão resgatar, texto corrigido
 
