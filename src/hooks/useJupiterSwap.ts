@@ -139,7 +139,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
    * Execute swap using the current quote.
    * Signs via Privy's Solana wallet.
    */
-  const executeSwap = useCallback(async (): Promise<{ success: boolean; error?: string }> => {
+  const executeSwap = useCallback(async (): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
     if (!quote?.rawQuote) {
       return { success: false, error: 'Nenhuma cotação disponível' };
     }
@@ -205,7 +205,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
 
         setQuote(null);
         lastParamsRef.current = null;
-        return { success: true };
+        return { success: true, txSignature: result.txSignature };
       }
 
       return { success: false, error: result.error || 'Algo deu errado, tente novamente' };

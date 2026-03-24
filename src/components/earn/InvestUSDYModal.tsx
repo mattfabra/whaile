@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useJupiterSwap } from '@/hooks/useJupiterSwap';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Info } from 'lucide-react';
@@ -25,10 +26,10 @@ export const InvestUSDYModal = ({ open, onOpenChange, onSuccess }: InvestUSDYMod
   const [success, setSuccess] = useState(false);
   const { address } = useUnifiedWallet();
   const { quote, isLoadingQuote, isExecuting, quoteError, fetchQuote, executeSwap, clearQuote } = useJupiterSwap();
+  const { rate } = useUsdBrlRate();
 
   const numAmount = parseFloat(amount) || 0;
 
-  // Fetch quote when amount changes
   useEffect(() => {
     if (numAmount > 0 && open) {
       fetchQuote('USDC', 'USDY', numAmount);
@@ -37,7 +38,6 @@ export const InvestUSDYModal = ({ open, onOpenChange, onSuccess }: InvestUSDYMod
     }
   }, [numAmount, open]);
 
-  // Reset on close
   useEffect(() => {
     if (!open) {
       setAmount('');
@@ -52,14 +52,13 @@ export const InvestUSDYModal = ({ open, onOpenChange, onSuccess }: InvestUSDYMod
     const result = await executeSwap();
 
     if (result.success) {
-      // Save to rwa_investments
       try {
         await supabase.from('rwa_investments' as any).insert({
           wallet_address: address,
           asset: 'USDY',
           amount_usdc: quote.inputAmount,
           amount_usdy: quote.outputAmount,
-          tx_hash: null,
+          tx_hash: result.txSignature || null,
         });
       } catch (e) {
         console.warn('[RWA] Failed to save investment:', e);
@@ -134,6 +133,11 @@ export const InvestUSDYModal = ({ open, onOpenChange, onSuccess }: InvestUSDYMod
               onChange={(e) => setAmount(e.target.value)}
               disabled={isExecuting}
             />
+            {numAmount > 0 && rate && (
+              <p className="text-xs text-muted-foreground">
+                ≈ R$ {(numAmount * rate).toFixed(2)}
+              </p>
+            )}
           </div>
 
           {isLoadingQuote && numAmount > 0 && (
@@ -149,6 +153,12 @@ export const InvestUSDYModal = ({ open, onOpenChange, onSuccess }: InvestUSDYMod
                 <span className="text-muted-foreground">Você receberá (estimado)</span>
                 <span className="font-medium">{quote.outputAmount.toFixed(4)} USDY</span>
               </div>
+              {rate && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Equivalente em reais</span>
+                  <span className="font-medium">≈ R$ {(quote.outputAmount * rate).toFixed(2)}</span>
+                </div>
+              )}
               {quote.priceImpact > 0.01 && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Impacto no preço</span>
