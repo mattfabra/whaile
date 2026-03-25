@@ -7,6 +7,8 @@ import { useKaminoLending } from "@/hooks/useKaminoLending";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { InvestKaminoModal } from "./InvestKaminoModal";
 import { RedeemKaminoModal } from "./RedeemKaminoModal";
+import { MarginfiCard } from "./MarginfiCard";
+import { MeteoraVaultCard } from "./MeteoraVaultCard";
 
 export const ModeradoSection = () => {
   const [investOpen, setInvestOpen] = useState(false);
@@ -18,7 +20,8 @@ export const ModeradoSection = () => {
   const yield1y = balance * 0.10;
 
   return (
-    <>
+    <div className="space-y-3">
+      {/* Kamino Card (existing) */}
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="font-semibold">Renda em Dólar</h4>
@@ -76,8 +79,14 @@ export const ModeradoSection = () => {
         </div>
       </Card>
 
+      {/* Marginfi Card */}
+      <MarginfiCard />
+
+      {/* Meteora Vault Card */}
+      <MeteoraVaultCard />
+
       <InvestKaminoModal open={investOpen} onOpenChange={setInvestOpen} onSuccess={refetch} />
       <RedeemKaminoModal open={redeemOpen} onOpenChange={setRedeemOpen} balance={balance} onSuccess={refetch} />
-    </>
+    </div>
   );
 };
