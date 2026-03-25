@@ -19,7 +19,7 @@ export async function buildMarginfiDepositTx(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      mint: USDC_MINT.toBase58(),
+      mint: USDC_MINT_ADDRESS,
       amount: amountLamports,
       owner: userPubkey.toBase58(),
     }),
@@ -44,7 +44,7 @@ export async function buildMarginfiWithdrawTx(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      mint: USDC_MINT.toBase58(),
+      mint: USDC_MINT_ADDRESS,
       amount: amountLamports,
       owner: userPubkey.toBase58(),
     }),
@@ -73,7 +73,7 @@ export async function getMarginfiBalance(walletAddress: string): Promise<number>
     for (const account of data) {
       if (account.deposits) {
         for (const deposit of account.deposits) {
-          if (deposit.mint === USDC_MINT.toBase58()) {
+          if (deposit.mint === USDC_MINT_ADDRESS) {
             return deposit.amount || 0;
           }
         }

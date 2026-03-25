@@ -19,8 +19,8 @@ export async function buildMeteoraVaultDepositTx(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      vault: METEORA_VAULT_PROGRAM.toBase58(),
-      mint: USDC_MINT.toBase58(),
+      vault: METEORA_VAULT_PROGRAM_ADDRESS,
+      mint: USDC_MINT_ADDRESS,
       amount: amountLamports,
       owner: userPubkey.toBase58(),
     }),
@@ -45,8 +45,8 @@ export async function buildMeteoraVaultWithdrawTx(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      vault: METEORA_VAULT_PROGRAM.toBase58(),
-      mint: USDC_MINT.toBase58(),
+      vault: METEORA_VAULT_PROGRAM_ADDRESS,
+      mint: USDC_MINT_ADDRESS,
       amount: amountLamports,
       owner: userPubkey.toBase58(),
     }),
@@ -64,7 +64,7 @@ export async function buildMeteoraVaultWithdrawTx(
 export async function getMeteoraVaultBalance(walletAddress: string): Promise<number> {
   try {
     const response = await fetch(
-      `https://app.meteora.ag/api/vault/positions?owner=${walletAddress}&mint=${USDC_MINT.toBase58()}`
+      `https://app.meteora.ag/api/vault/positions?owner=${walletAddress}&mint=${USDC_MINT_ADDRESS}`
     );
 
     if (!response.ok) return 0;
