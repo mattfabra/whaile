@@ -1,5 +1,6 @@
 import { ConservadorSection } from "./ConservadorSection";
 import { ModeradoSection } from "./ModeradoSection";
+import { ProtectedInvestmentSection } from "./ProtectedInvestmentSection";
 import { ArrojadoSection } from "./ArrojadoSection";
 
 export const EarnRealYield = () => {
@@ -26,6 +27,15 @@ export const EarnRealYield = () => {
           <h3 className="text-lg font-semibold">Moderado</h3>
         </div>
         <ModeradoSection />
+      </div>
+
+      {/* Investimento Protegido */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="text-lg">🛡️</span>
+          <h3 className="text-lg font-semibold">Investimento Protegido</h3>
+        </div>
+        <ProtectedInvestmentSection />
       </div>
 
       {/* Arrojado */}
