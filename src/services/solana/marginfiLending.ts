@@ -14,7 +14,6 @@ export async function buildMarginfiDepositTx(
 ): Promise<VersionedTransaction> {
   const amountLamports = Math.floor(amountUsdc * 1_000_000);
 
-  // Use Marginfi API to build deposit tx
   const response = await fetch('https://api.marginfi.com/v1/lending/deposit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
