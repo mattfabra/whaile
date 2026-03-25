@@ -5,8 +5,7 @@
 
 import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 
-const MARGINFI_PROGRAM_ID = new PublicKey('MFv2hWf31Z9kbCa1snEPdcgp168vLVOMjCQ9FjBTNs6Z');
-const USDC_MINT = new PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+const USDC_MINT_ADDRESS = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 export async function buildMarginfiDepositTx(
@@ -20,7 +19,7 @@ export async function buildMarginfiDepositTx(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      mint: USDC_MINT.toBase58(),
+      mint: USDC_MINT_ADDRESS,
       amount: amountLamports,
       owner: userPubkey.toBase58(),
     }),
@@ -45,7 +44,7 @@ export async function buildMarginfiWithdrawTx(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      mint: USDC_MINT.toBase58(),
+      mint: USDC_MINT_ADDRESS,
       amount: amountLamports,
       owner: userPubkey.toBase58(),
     }),
@@ -74,7 +73,7 @@ export async function getMarginfiBalance(walletAddress: string): Promise<number>
     for (const account of data) {
       if (account.deposits) {
         for (const deposit of account.deposits) {
-          if (deposit.mint === USDC_MINT.toBase58()) {
+          if (deposit.mint === USDC_MINT_ADDRESS) {
             return deposit.amount || 0;
           }
         }
