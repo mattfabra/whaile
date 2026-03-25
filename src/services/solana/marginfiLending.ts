@@ -5,8 +5,7 @@
 
 import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 
-const MARGINFI_PROGRAM_ID = new PublicKey('MFv2hWf31Z9kbCa1snEPdcgp168vLVOMjCQ9FjBTNs6Z');
-const USDC_MINT = new PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+const USDC_MINT_ADDRESS = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 export async function buildMarginfiDepositTx(
