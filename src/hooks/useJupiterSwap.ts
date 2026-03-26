@@ -40,6 +40,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
 
   const { address } = useUnifiedWallet();
+  const { wallets } = useWallets();
 
   const solanaAddress = address;
 
