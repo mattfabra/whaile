@@ -114,7 +114,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     premiumSolEquivalent > 0 && { name: 'Rendimento Premium', balance: premiumSolEquivalent, unit: 'SOL', apy: 8, usdMul: solPrice },
   ].filter(Boolean) as { name: string; balance: number; unit: string; apy: number; usdMul: number }[];
 
-  const farmingPositions = deposits
+  const farmingPositions = userDeposits
     .filter(d => d.amount_token_a > 0 || d.amount_token_b > 0)
     .map(d => ({
       name: d.pool,
