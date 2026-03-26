@@ -172,7 +172,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
           </div>
           <div>
             <span className="text-xs text-muted-foreground">Rendimento acumulado total</span>
-            <div className="text-xl font-bold text-green-600">
+            <div className="text-xl font-bold text-accent">
               {rate
                 ? `+R$ ${(totalAccumulatedUsd * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                 : `+$ ${totalAccumulatedUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
@@ -181,7 +181,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
           </div>
           <div>
             <span className="text-xs text-muted-foreground">Rendimento hoje</span>
-            <div className="text-xl font-bold text-green-600">
+            <div className="text-xl font-bold text-accent">
               {rate
                 ? `+R$ ${(totalDailyYieldUsd * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                 : `+$ ${totalDailyYieldUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
