@@ -11,6 +11,8 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { jupiterService, QuoteResult, JupiterQuoteResponse } from '@/services/solana/jupiterService';
 import { VersionedTransaction } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useWallets } from '@privy-io/react-auth';
+import { signVersionedTransaction } from '@/services/solana/signTransaction';
 import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
 
