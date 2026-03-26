@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Coins, Droplets, Sprout, Landmark } from "lucide-react";
+import { ArrowLeft, Coins, Droplets, Sprout, Landmark, LayoutDashboard } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,13 +9,15 @@ import { EarnStaking } from "@/components/earn/EarnStaking";
 import { EarnLiquidity } from "@/components/earn/EarnLiquidity";
 import { EarnFarming } from "@/components/earn/EarnFarming";
 import { EarnRealYield } from "@/components/earn/EarnRealYield";
+import { EarnPositions } from "@/components/earn/EarnPositions";
 
 const Earn = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { isConnected } = useUnifiedWallet();
 
-  const initialTab = searchParams.get('tab') || 'staking';
+  const initialTab = searchParams.get('tab') || 'positions';
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   if (!isConnected) {
     return (
@@ -40,8 +43,12 @@ const Earn = () => {
         <p className="text-muted-foreground">Staking, Liquidez, Farming e Renda Real — ganhe rendimentos com seus ativos</p>
       </div>
 
-      <Tabs defaultValue={initialTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 mb-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-5 mb-6">
+          <TabsTrigger value="positions" className="flex items-center gap-1.5">
+            <LayoutDashboard className="h-4 w-4" />
+            <span className="hidden sm:inline">Posições</span>
+          </TabsTrigger>
           <TabsTrigger value="staking" className="flex items-center gap-1.5">
             <Coins className="h-4 w-4" />
             <span className="hidden sm:inline">Staking</span>
@@ -60,6 +67,9 @@ const Earn = () => {
           </TabsTrigger>
         </TabsList>
 
+        <TabsContent value="positions">
+          <EarnPositions onNavigateTab={setActiveTab} />
+        </TabsContent>
         <TabsContent value="staking">
           <EarnStaking />
         </TabsContent>
