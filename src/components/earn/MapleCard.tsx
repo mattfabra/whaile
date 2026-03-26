@@ -14,8 +14,8 @@ export const MapleCard = () => {
   const { balance, deposit, withdraw, refetch } = useMapleLending();
   const { rate } = useUsdBrlRate();
 
-  const yield6m = balance * 0.05;
-  const yield1y = balance * 0.10;
+  const yield6m = balance * 0.0325;
+  const yield1y = balance * 0.065;
 
   return (
     <>
@@ -31,8 +31,8 @@ export const MapleCard = () => {
         </p>
         <div className="grid grid-cols-2 gap-2 text-sm">
           <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">Moderado</span></div>
-          <div><span className="text-muted-foreground">Rendimento:</span> <span className="font-medium text-primary">~10% a.a.</span></div>
-          <div><span className="text-muted-foreground">Frequência:</span> <span className="font-medium">Mensal</span></div>
+          <div><span className="text-muted-foreground">Rendimento:</span> <span className="font-medium text-primary">~6,5% a.a.</span></div>
+          <div><span className="text-muted-foreground">Frequência:</span> <span className="font-medium">Contínua</span></div>
           <div><span className="text-muted-foreground">Moeda:</span> <span className="font-medium">Dólar (USDC)</span></div>
         </div>
 
@@ -69,9 +69,9 @@ export const MapleCard = () => {
       <GenericInvestModal
         open={investOpen} onOpenChange={setInvestOpen} onSuccess={refetch}
         title="Investir em Financiamento Global"
-        description="Seu dinheiro financia empresas reais ao redor do mundo. Rendimento estimado de 10% ao ano."
-        apyPercent={10}
-        infoText="Seu investimento financia empresas globais e o rendimento é distribuído mensalmente em dólar."
+        description="Seu dinheiro financia empresas reais ao redor do mundo. Rendimento estimado de 6,5% ao ano."
+        apyPercent={6.5}
+        infoText="Seu investimento financia empresas globais e o rendimento é embutido no ativo — ele se valoriza automaticamente."
         successText="Investimento realizado com sucesso! Seu dinheiro já está financiando empresas ao redor do mundo."
         deposit={deposit}
       />
