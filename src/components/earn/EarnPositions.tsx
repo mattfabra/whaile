@@ -48,7 +48,7 @@ const PositionCard = ({ name, balance, unit, apyPercent, brlRate, usdMultiplier 
         </div>
         <div>
           <span className="text-muted-foreground text-xs">Rendimento/dia</span>
-          <div className="font-semibold text-green-600">
+          <div className="font-semibold text-accent">,
             +{dailyYield.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} USD
           </div>
           {brlRate && (
