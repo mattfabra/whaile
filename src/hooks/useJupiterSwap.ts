@@ -155,11 +155,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
 
     try {
       const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
-        const provider = await (window as any).solana;
-        if (provider?.signTransaction) {
-          return await provider.signTransaction(tx);
-        }
-        throw new Error('Carteira Solana não disponível');
+        return await signVersionedTransaction(tx, wallets as any[]);
       };
 
       const result = await jupiterService.executeSwap(
