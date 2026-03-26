@@ -115,10 +115,10 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   ].filter(Boolean) as { name: string; balance: number; unit: string; apy: number; usdMul: number }[];
 
   const farmingPositions = userDeposits
-    .filter(d => d.amount_token_a > 0 || d.amount_token_b > 0)
+    .filter(d => d.amountTokenA > 0 || d.amountTokenB > 0)
     .map(d => ({
       name: d.pool,
-      balance: d.amount_token_a + d.amount_token_b,
+      balance: d.amountTokenA + d.amountTokenB,
       unit: 'LP',
       apy: 25,
       usdMul: 1,
