@@ -11,6 +11,8 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { jupiterService, QuoteResult, JupiterQuoteResponse } from '@/services/solana/jupiterService';
 import { VersionedTransaction } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useWallets } from '@privy-io/react-auth';
+import { signVersionedTransaction } from '@/services/solana/signTransaction';
 import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
 
@@ -38,6 +40,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
 
   const { address } = useUnifiedWallet();
+  const { wallets } = useWallets();
 
   const solanaAddress = address;
 
@@ -152,11 +155,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
 
     try {
       const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
-        const provider = await (window as any).solana;
-        if (provider?.signTransaction) {
-          return await provider.signTransaction(tx);
-        }
-        throw new Error('Carteira Solana não disponível');
+        return await signVersionedTransaction(tx, wallets as any[]);
       };
 
       const result = await jupiterService.executeSwap(

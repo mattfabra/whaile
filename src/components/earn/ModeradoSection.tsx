@@ -10,8 +10,6 @@ import { RedeemKaminoModal } from "./RedeemKaminoModal";
 import { MarginfiCard } from "./MarginfiCard";
 import { MeteoraVaultCard } from "./MeteoraVaultCard";
 import { MapleCard } from "./MapleCard";
-import { CentrifugeCard } from "./CentrifugeCard";
-import { CredixCard } from "./CredixCard";
 
 export const ModeradoSection = () => {
   const [investOpen, setInvestOpen] = useState(false);
@@ -90,12 +88,6 @@ export const ModeradoSection = () => {
 
       {/* Maple Card */}
       <MapleCard />
-
-      {/* Centrifuge Card */}
-      <CentrifugeCard />
-
-      {/* Credix Card */}
-      <CredixCard />
 
       <InvestKaminoModal open={investOpen} onOpenChange={setInvestOpen} onSuccess={refetch} />
       <RedeemKaminoModal open={redeemOpen} onOpenChange={setRedeemOpen} balance={balance} onSuccess={refetch} />
