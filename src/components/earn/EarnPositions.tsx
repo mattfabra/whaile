@@ -86,7 +86,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const solPrice = useSolPrice();
 
   // Staking
-  const { classicSolEquivalent, premiumSolEquivalent, signTransaction } = useSolanaStaking(walletAddress, undefined as any);
+  const { classicSolEquivalent, premiumSolEquivalent } = useSolanaStaking(walletAddress, undefined as any);
 
   // RWA
   const { balance: usdyBalance } = useUSDYBalance();
@@ -96,7 +96,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const { balance: mapleBalance } = useMapleLending();
 
   // Farming
-  const { deposits } = useMeteoraFarming();
+  const { userDeposits } = useMeteoraFarming();
 
   if (!isAuthenticated) {
     return (
