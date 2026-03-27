@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Wallet, TrendingUp, Coins, Sprout, Landmark } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
 import { useUSDYBalance } from "@/hooks/useUSDYBalance";
@@ -10,6 +11,8 @@ import { useMeteoraVault } from "@/hooks/useMeteoraVault";
 import { useMapleLending } from "@/hooks/useMapleLending";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
+import { supabase } from "@/integrations/supabase/client";
+import { StakingPositionCard } from "./StakingPositionCard";
 
 interface PositionCardProps {
   name: string;
@@ -17,14 +20,12 @@ interface PositionCardProps {
   unit: string;
   apyPercent: number;
   brlRate: number | null;
-  /** multiplier to convert balance unit to USD (e.g. SOL price) */
   usdMultiplier?: number;
 }
 
 const PositionCard = ({ name, balance, unit, apyPercent, brlRate, usdMultiplier = 1 }: PositionCardProps) => {
   const balanceUsd = balance * usdMultiplier;
   const dailyYield = balanceUsd * (apyPercent / 100) / 365;
-  const accumulatedYield = balanceUsd * (apyPercent / 100) * (1 / 12); // ~1 month estimate
 
   return (
     <Card className="p-4 space-y-2">
@@ -62,9 +63,6 @@ const PositionCard = ({ name, balance, unit, apyPercent, brlRate, usdMultiplier 
   );
 };
 
-// Approximate SOL price – we use a simple fetch
-import { useState, useEffect } from "react";
-
 const useSolPrice = () => {
   const [price, setPrice] = useState<number>(0);
   useEffect(() => {
@@ -76,6 +74,51 @@ const useSolPrice = () => {
   return price;
 };
 
+interface StakingDepositData {
+  totalDeposited: number;
+  firstDepositDate: string | null;
+}
+
+const useStakingDeposits = (walletAddress: string | null) => {
+  const [classicData, setClassicData] = useState<StakingDepositData>({ totalDeposited: 0, firstDepositDate: null });
+  const [premiumData, setPremiumData] = useState<StakingDepositData>({ totalDeposited: 0, firstDepositDate: null });
+
+  const fetchDeposits = useCallback(async () => {
+    if (!walletAddress) return;
+    try {
+      const { data } = await supabase
+        .from('staking_deposits')
+        .select('amount_sol, type, created_at')
+        .eq('wallet_address', walletAddress)
+        .order('created_at', { ascending: true });
+
+      if (!data) return;
+
+      let classicTotal = 0, classicFirst: string | null = null;
+      let premiumTotal = 0, premiumFirst: string | null = null;
+
+      for (const row of data) {
+        if (row.type === 'classic') {
+          classicTotal += Number(row.amount_sol);
+          if (!classicFirst) classicFirst = row.created_at;
+        } else if (row.type === 'premium') {
+          premiumTotal += Number(row.amount_sol);
+          if (!premiumFirst) premiumFirst = row.created_at;
+        }
+      }
+
+      setClassicData({ totalDeposited: Math.max(0, classicTotal), firstDepositDate: classicFirst });
+      setPremiumData({ totalDeposited: Math.max(0, premiumTotal), firstDepositDate: premiumFirst });
+    } catch {
+      // silent
+    }
+  }, [walletAddress]);
+
+  useEffect(() => { fetchDeposits(); }, [fetchDeposits]);
+
+  return { classicData, premiumData, refetch: fetchDeposits };
+};
+
 interface EarnPositionsProps {
   onNavigateTab: (tab: string) => void;
 }
@@ -85,8 +128,14 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const { rate } = useUsdBrlRate();
   const solPrice = useSolPrice();
 
-  // Staking
-  const { classicSolEquivalent, premiumSolEquivalent } = useSolanaStaking(walletAddress, undefined as any);
+  // Staking - on-chain balances + withdraw
+  const {
+    classicSolEquivalent, premiumSolEquivalent,
+    isWithdrawing, withdraw, refreshBalances
+  } = useSolanaStaking(walletAddress, undefined as any);
+
+  // Staking - Supabase deposit history
+  const { classicData, premiumData, refetch: refetchDeposits } = useStakingDeposits(walletAddress);
 
   // RWA
   const { balance: usdyBalance } = useUSDYBalance();
@@ -108,12 +157,22 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     );
   }
 
-  // Build position lists
-  const stakingPositions = [
-    classicSolEquivalent > 0 && { name: 'Rendimento Clássico', balance: classicSolEquivalent, unit: 'SOL', apy: 7, usdMul: solPrice },
-    premiumSolEquivalent > 0 && { name: 'Rendimento Premium', balance: premiumSolEquivalent, unit: 'SOL', apy: 8, usdMul: solPrice },
-  ].filter(Boolean) as { name: string; balance: number; unit: string; apy: number; usdMul: number }[];
+  // Staking positions
+  const hasClassic = classicSolEquivalent > 0 || classicData.totalDeposited > 0;
+  const hasPremium = premiumSolEquivalent > 0 || premiumData.totalDeposited > 0;
+  const hasStaking = hasClassic || hasPremium;
 
+  const totalStakingSol = classicSolEquivalent + premiumSolEquivalent;
+  const totalStakingUsd = totalStakingSol * solPrice;
+
+  // Withdraw handler
+  const handleWithdraw = async (type: 'classic' | 'premium', amount: number) => {
+    await withdraw(type, amount);
+    await refetchDeposits();
+    await refreshBalances();
+  };
+
+  // Farming positions
   const farmingPositions = userDeposits
     .filter(d => d.amountTokenA > 0 || d.amountTokenB > 0)
     .map(d => ({
@@ -124,21 +183,28 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
       usdMul: 1,
     }));
 
+  // RWA positions
   const rwaPositions = [
     usdyBalance > 0 && { name: 'Títulos do Governo Americano', balance: usdyBalance, unit: 'USD', apy: 5, usdMul: 1 },
     kaminoBalance > 0 && { name: 'Renda em Dólar', balance: kaminoBalance, unit: 'USDC', apy: 10, usdMul: 1 },
     marginfiBalance > 0 && { name: 'Renda Inteligente em Dólar', balance: marginfiBalance, unit: 'USDC', apy: 10, usdMul: 1 },
     meteoraBalance > 0 && { name: 'Cofre Digital em Dólar', balance: meteoraBalance, unit: 'USDC', apy: 8, usdMul: 1 },
-    mapleBalance > 0 && { name: 'Financie o Mundo', balance: mapleBalance, unit: 'syrupUSDC', apy: 6.5, usdMul: 1 },
+    mapleBalance > 0 && { name: 'Financie o Mundo', balance: mapleBalance, unit: 'USDC', apy: 6.5, usdMul: 1 },
   ].filter(Boolean) as { name: string; balance: number; unit: string; apy: number; usdMul: number }[];
 
-  const hasPositions = stakingPositions.length > 0 || farmingPositions.length > 0 || rwaPositions.length > 0;
+  const hasPositions = hasStaking || farmingPositions.length > 0 || rwaPositions.length > 0;
 
-  // Totals
-  const allPositions = [...stakingPositions, ...farmingPositions, ...rwaPositions];
-  const totalUsd = allPositions.reduce((sum, p) => sum + p.balance * p.usdMul, 0);
-  const totalDailyYieldUsd = allPositions.reduce((sum, p) => sum + (p.balance * p.usdMul * (p.apy / 100) / 365), 0);
-  const totalAccumulatedUsd = allPositions.reduce((sum, p) => sum + (p.balance * p.usdMul * (p.apy / 100) / 12), 0);
+  // Totals for summary
+  const allGenericPositions = [...farmingPositions, ...rwaPositions];
+  const totalUsd = totalStakingUsd + allGenericPositions.reduce((s, p) => s + p.balance * p.usdMul, 0);
+  const totalDailyYieldUsd =
+    (classicSolEquivalent * solPrice * 7 / 100 / 365) +
+    (premiumSolEquivalent * solPrice * 8 / 100 / 365) +
+    allGenericPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 365), 0);
+  const totalAccumulatedUsd =
+    (classicSolEquivalent * solPrice * 7 / 100 / 12) +
+    (premiumSolEquivalent * solPrice * 8 / 100 / 12) +
+    allGenericPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 12), 0);
 
   if (!hasPositions) {
     return (
@@ -153,6 +219,9 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     );
   }
 
+  const fmtBrl = (n: number) =>
+    `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
   return (
     <div className="space-y-6">
       {/* Summary */}
@@ -165,42 +234,69 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
           <div>
             <span className="text-xs text-muted-foreground">Total investido</span>
             <div className="text-xl font-bold">
-              {rate
-                ? `R$ ${(totalUsd * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                : `$ ${totalUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              {rate ? fmtBrl(totalUsd * rate) : `$ ${totalUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             </div>
           </div>
           <div>
             <span className="text-xs text-muted-foreground">Rendimento acumulado total</span>
             <div className="text-xl font-bold text-accent">
-              {rate
-                ? `+R$ ${(totalAccumulatedUsd * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                : `+$ ${totalAccumulatedUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              {rate ? `+${fmtBrl(totalAccumulatedUsd * rate)}` : `+$ ${totalAccumulatedUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             </div>
             <span className="text-xs text-muted-foreground italic">Estimativa mensal</span>
           </div>
           <div>
             <span className="text-xs text-muted-foreground">Rendimento hoje</span>
             <div className="text-xl font-bold text-accent">
-              {rate
-                ? `+R$ ${(totalDailyYieldUsd * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                : `+$ ${totalDailyYieldUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              {rate ? `+${fmtBrl(totalDailyYieldUsd * rate)}` : `+$ ${totalDailyYieldUsd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             </div>
             <span className="text-xs text-muted-foreground italic">Estimativa diária</span>
           </div>
         </div>
       </Card>
 
-      {/* Staking */}
-      {stakingPositions.length > 0 && (
+      {/* Meu Rendimento - Staking */}
+      {hasStaking && (
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Coins className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Meu Rendimento</h3>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Coins className="h-4 w-4 text-primary" />
+              <h3 className="font-semibold">Meu Rendimento</h3>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              Total: {totalStakingSol.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} SOL
+              {rate && solPrice ? ` — ${fmtBrl(totalStakingUsd * rate)}` : ''}
+            </span>
           </div>
-          {stakingPositions.map((p, i) => (
-            <PositionCard key={i} name={p.name} balance={p.balance} unit={p.unit} apyPercent={p.apy} brlRate={rate} usdMultiplier={p.usdMul} />
-          ))}
+
+          {hasClassic && (
+            <StakingPositionCard
+              type="classic"
+              depositedSol={classicData.totalDeposited}
+              currentSolEquivalent={classicSolEquivalent}
+              depositDate={classicData.firstDepositDate}
+              solPrice={solPrice}
+              brlRate={rate}
+              apyPercent={7}
+              isWithdrawing={isWithdrawing}
+              onWithdraw={(amount) => handleWithdraw('classic', amount)}
+              onNavigateStaking={() => onNavigateTab('staking')}
+            />
+          )}
+
+          {hasPremium && (
+            <StakingPositionCard
+              type="premium"
+              depositedSol={premiumData.totalDeposited}
+              currentSolEquivalent={premiumSolEquivalent}
+              depositDate={premiumData.firstDepositDate}
+              solPrice={solPrice}
+              brlRate={rate}
+              apyPercent={8}
+              isWithdrawing={isWithdrawing}
+              onWithdraw={(amount) => handleWithdraw('premium', amount)}
+              onNavigateStaking={() => onNavigateTab('staking')}
+            />
+          )}
         </div>
       )}
 
