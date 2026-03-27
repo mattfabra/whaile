@@ -513,11 +513,11 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
 
           {hasProtected && (
             <ProtectedPositionCard
-              protectedInvested={protectedOndo?.totalUsdc ?? 0}
-              protectedBalance={protectedOndo?.totalUsdc ?? 0}
-              yieldInvested={protectedMeteora?.totalUsdc ?? 0}
-              yieldBalance={protectedMeteora?.totalUsdc ?? 0}
-              depositDate={protectedOndo?.firstDate ?? protectedMeteora?.firstDate ?? null}
+              protectedInvested={mockProtected?.protectedInvested ?? protectedOndo?.totalUsdc ?? 0}
+              protectedBalance={mockProtected?.protectedBalance ?? protectedOndo?.totalUsdc ?? 0}
+              yieldInvested={mockProtected?.yieldInvested ?? protectedMeteora?.totalUsdc ?? 0}
+              yieldBalance={mockProtected?.yieldBalance ?? protectedMeteora?.totalUsdc ?? 0}
+              depositDate={mockProtected?.date ?? protectedOndo?.firstDate ?? protectedMeteora?.firstDate ?? null}
               brlRate={rate}
               onInvestMore={() => onNavigateTab('real-yield')}
               onWithdraw={() => onNavigateTab('real-yield')}
