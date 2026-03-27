@@ -13,6 +13,7 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { supabase } from "@/integrations/supabase/client";
 import { StakingPositionCard } from "./StakingPositionCard";
+import { FarmingPositionCard } from "./FarmingPositionCard";
 
 interface PositionCardProps {
   name: string;
