@@ -14,6 +14,7 @@ import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { supabase } from "@/integrations/supabase/client";
 import { StakingPositionCard } from "./StakingPositionCard";
 import { FarmingPositionCard } from "./FarmingPositionCard";
+import { RwaPositionCard, ProtectedPositionCard } from "./RwaPositionCard";
 
 interface PositionCardProps {
   name: string;
@@ -118,6 +119,42 @@ const useStakingDeposits = (walletAddress: string | null) => {
   useEffect(() => { fetchDeposits(); }, [fetchDeposits]);
 
   return { classicData, premiumData, refetch: fetchDeposits };
+};
+
+interface RwaInvestmentAgg {
+  asset: string;
+  totalUsdc: number;
+  firstDate: string | null;
+}
+
+const useRwaInvestments = (walletAddress: string | null) => {
+  const [investments, setInvestments] = useState<RwaInvestmentAgg[]>([]);
+
+  const fetchInvestments = useCallback(async () => {
+    if (!walletAddress) { setInvestments([]); return; }
+    try {
+      const { data } = await supabase
+        .from('rwa_investments')
+        .select('asset, amount_usdc, created_at')
+        .eq('wallet_address', walletAddress)
+        .order('created_at', { ascending: true });
+
+      if (!data) return;
+
+      const map: Record<string, RwaInvestmentAgg> = {};
+      for (const row of data) {
+        const a = row.asset;
+        if (!map[a]) map[a] = { asset: a, totalUsdc: 0, firstDate: row.created_at };
+        map[a].totalUsdc += Number(row.amount_usdc);
+      }
+      setInvestments(Object.values(map));
+    } catch { /* silent */ }
+  }, [walletAddress]);
+
+  useEffect(() => { fetchInvestments(); }, [fetchInvestments]);
+
+  const getByAsset = (asset: string) => investments.find(i => i.asset === asset) || null;
+  return { investments, getByAsset, refetch: fetchInvestments };
 };
 
 interface EarnPositionsProps {
