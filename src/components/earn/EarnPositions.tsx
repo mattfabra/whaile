@@ -175,12 +175,15 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   // Staking - Supabase deposit history
   const { classicData, premiumData, refetch: refetchDeposits } = useStakingDeposits(walletAddress);
 
-  // RWA
+  // RWA - on-chain balances
   const { balance: usdyBalance } = useUSDYBalance();
   const { balance: kaminoBalance } = useKaminoLending();
   const { balance: marginfiBalance } = useMarginfiLending();
   const { balance: meteoraBalance } = useMeteoraVault();
   const { balance: mapleBalance } = useMapleLending();
+
+  // RWA - Supabase investment history
+  const { getByAsset, refetch: refetchRwa } = useRwaInvestments(walletAddress);
 
   // Farming
   const {
