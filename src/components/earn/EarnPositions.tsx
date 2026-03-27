@@ -14,6 +14,7 @@ import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { supabase } from "@/integrations/supabase/client";
 import { StakingPositionCard } from "./StakingPositionCard";
 import { FarmingPositionCard } from "./FarmingPositionCard";
+import { RwaPositionCard, ProtectedPositionCard } from "./RwaPositionCard";
 
 interface PositionCardProps {
   name: string;
@@ -120,6 +121,42 @@ const useStakingDeposits = (walletAddress: string | null) => {
   return { classicData, premiumData, refetch: fetchDeposits };
 };
 
+interface RwaInvestmentAgg {
+  asset: string;
+  totalUsdc: number;
+  firstDate: string | null;
+}
+
+const useRwaInvestments = (walletAddress: string | null) => {
+  const [investments, setInvestments] = useState<RwaInvestmentAgg[]>([]);
+
+  const fetchInvestments = useCallback(async () => {
+    if (!walletAddress) { setInvestments([]); return; }
+    try {
+      const { data } = await supabase
+        .from('rwa_investments')
+        .select('asset, amount_usdc, created_at')
+        .eq('wallet_address', walletAddress)
+        .order('created_at', { ascending: true });
+
+      if (!data) return;
+
+      const map: Record<string, RwaInvestmentAgg> = {};
+      for (const row of data) {
+        const a = row.asset;
+        if (!map[a]) map[a] = { asset: a, totalUsdc: 0, firstDate: row.created_at };
+        map[a].totalUsdc += Number(row.amount_usdc);
+      }
+      setInvestments(Object.values(map));
+    } catch { /* silent */ }
+  }, [walletAddress]);
+
+  useEffect(() => { fetchInvestments(); }, [fetchInvestments]);
+
+  const getByAsset = (asset: string) => investments.find(i => i.asset === asset) || null;
+  return { investments, getByAsset, refetch: fetchInvestments };
+};
+
 interface EarnPositionsProps {
   onNavigateTab: (tab: string) => void;
 }
@@ -138,12 +175,15 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   // Staking - Supabase deposit history
   const { classicData, premiumData, refetch: refetchDeposits } = useStakingDeposits(walletAddress);
 
-  // RWA
+  // RWA - on-chain balances
   const { balance: usdyBalance } = useUSDYBalance();
   const { balance: kaminoBalance } = useKaminoLending();
   const { balance: marginfiBalance } = useMarginfiLending();
   const { balance: meteoraBalance } = useMeteoraVault();
   const { balance: mapleBalance } = useMapleLending();
+
+  // RWA - Supabase investment history
+  const { getByAsset, refetch: refetchRwa } = useRwaInvestments(walletAddress);
 
   // Farming
   const {
@@ -218,30 +258,46 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     return s + aUsd + bUsd;
   }, 0);
 
-  // RWA positions
-  const rwaPositions = [
-    usdyBalance > 0 && { name: 'Títulos do Governo Americano', balance: usdyBalance, unit: 'USD', apy: 5, usdMul: 1 },
-    kaminoBalance > 0 && { name: 'Renda em Dólar', balance: kaminoBalance, unit: 'USDC', apy: 10, usdMul: 1 },
-    marginfiBalance > 0 && { name: 'Renda Inteligente em Dólar', balance: marginfiBalance, unit: 'USDC', apy: 10, usdMul: 1 },
-    meteoraBalance > 0 && { name: 'Cofre Digital em Dólar', balance: meteoraBalance, unit: 'USDC', apy: 8, usdMul: 1 },
-    mapleBalance > 0 && { name: 'Financie o Mundo', balance: mapleBalance, unit: 'USDC', apy: 6.5, usdMul: 1 },
-  ].filter(Boolean) as { name: string; balance: number; unit: string; apy: number; usdMul: number }[];
+  // RWA positions — build from on-chain balances + Supabase history
+  const rwaCards = [
+    { asset: 'USDY', title: 'Títulos do Governo Americano', balance: usdyBalance, apy: 5, balanceLabel: 'USDC equivalente' },
+    { asset: 'MAPLE-SYRUPUSDC', title: 'Financie o Mundo', balance: mapleBalance, apy: 6.5, balanceLabel: 'USDC equivalente' },
+    { asset: 'KAMINO-USDC', title: 'Dólar Todo Dia', balance: kaminoBalance, apy: 10, balanceLabel: 'USDC' },
+    { asset: 'MARGINFI-USDC', title: 'Dólar com Proteção', balance: marginfiBalance, apy: 10, balanceLabel: 'USDC' },
+    { asset: 'METEORA-VAULT-USDC', title: 'Dólar no Piloto Automático', balance: meteoraBalance, apy: 8, balanceLabel: 'USDC' },
+  ].map(c => {
+    const inv = getByAsset(c.asset);
+    const invested = inv?.totalUsdc ?? 0;
+    const hasPosition = c.balance > 0 || invested > 0;
+    return hasPosition ? { ...c, invested, firstDate: inv?.firstDate ?? null } : null;
+  }).filter(Boolean) as { asset: string; title: string; balance: number; apy: number; balanceLabel: string; invested: number; firstDate: string | null }[];
 
-  const hasPositions = hasStaking || hasFarming || rwaPositions.length > 0;
+  // Protected investment (combined card)
+  const protectedOndo = getByAsset('PROTECTED-ONDO');
+  const protectedMeteora = getByAsset('PROTECTED-METEORA');
+  const hasProtected = !!(protectedOndo || protectedMeteora);
+
+  const hasRwa = rwaCards.length > 0 || hasProtected;
+
+  // RWA totals
+  const rwaTotalUsd = rwaCards.reduce((s, c) => s + Math.max(c.balance, c.invested), 0)
+    + (protectedOndo?.totalUsdc ?? 0) + (protectedMeteora?.totalUsdc ?? 0);
+  const rwaEarningsUsd = rwaCards.reduce((s, c) => s + Math.max(0, c.balance - c.invested), 0);
+
+  const hasPositions = hasStaking || hasFarming || hasRwa;
 
   // Totals for summary
-  const rwaTotal = rwaPositions.reduce((s, p) => s + p.balance * p.usdMul, 0);
-  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotal;
+  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotalUsd;
   const totalDailyYieldUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 365) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 365) +
     farmingAggregated.reduce((s, f: any) => s + ((f.depositedA * (f.tokenASymbol === 'SOL' ? solPrice : 1) + f.depositedB * (f.tokenBSymbol === 'SOL' ? solPrice : 1)) * (f.estimatedApy / 100) / 365), 0) +
-    rwaPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 365), 0);
+    rwaCards.reduce((s, c) => s + (Math.max(c.balance, c.invested) * (c.apy / 100) / 365), 0);
   const totalAccumulatedUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 12) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 12) +
     farmingEarningsUsd +
-    rwaPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 12), 0);
+    rwaEarningsUsd;
 
   if (!hasPositions) {
     return (
@@ -380,16 +436,53 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
         </div>
       )}
 
-      {/* RWA */}
-      {rwaPositions.length > 0 && (
+      {/* RWA — Minha Renda Real */}
+      {hasRwa && (
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Landmark className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Minha Renda Real</h3>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Landmark className="h-4 w-4 text-primary" />
+              <h3 className="font-semibold">Minha Renda Real</h3>
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-muted-foreground block">
+                Total: {rate ? fmtBrl(rwaTotalUsd * rate) : `$ ${rwaTotalUsd.toFixed(2)}`}
+              </span>
+              {rwaEarningsUsd > 0 && (
+                <span className="text-xs text-accent block">
+                  Rendimento: +{rate ? fmtBrl(rwaEarningsUsd * rate) : `$ ${rwaEarningsUsd.toFixed(2)}`}
+                </span>
+              )}
+            </div>
           </div>
-          {rwaPositions.map((p, i) => (
-            <PositionCard key={i} name={p.name} balance={p.balance} unit={p.unit} apyPercent={p.apy} brlRate={rate} usdMultiplier={p.usdMul} />
+
+          {rwaCards.map((c) => (
+            <RwaPositionCard
+              key={c.asset}
+              title={c.title}
+              investedUsdc={c.invested}
+              currentBalance={c.balance}
+              balanceLabel={c.balanceLabel}
+              apyPercent={c.apy}
+              depositDate={c.firstDate}
+              brlRate={rate}
+              onInvestMore={() => onNavigateTab('real-yield')}
+              onWithdraw={() => onNavigateTab('real-yield')}
+            />
           ))}
+
+          {hasProtected && (
+            <ProtectedPositionCard
+              protectedInvested={protectedOndo?.totalUsdc ?? 0}
+              protectedBalance={protectedOndo?.totalUsdc ?? 0}
+              yieldInvested={protectedMeteora?.totalUsdc ?? 0}
+              yieldBalance={protectedMeteora?.totalUsdc ?? 0}
+              depositDate={protectedOndo?.firstDate ?? protectedMeteora?.firstDate ?? null}
+              brlRate={rate}
+              onInvestMore={() => onNavigateTab('real-yield')}
+              onWithdraw={() => onNavigateTab('real-yield')}
+            />
+          )}
         </div>
       )}
     </div>
