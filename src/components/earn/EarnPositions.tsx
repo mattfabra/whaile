@@ -177,16 +177,46 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     await refreshBalances();
   };
 
-  // Farming positions
-  const farmingPositions = userDeposits
-    .filter(d => d.amountTokenA > 0 || d.amountTokenB > 0)
-    .map(d => ({
-      name: d.pool,
-      balance: d.amountTokenA + d.amountTokenB,
-      unit: 'LP',
-      apy: 25,
-      usdMul: 1,
-    }));
+  // Farming — aggregate by pool key
+  const farmingPoolKeys = [...new Set(userDeposits.map(d => d.pool))];
+  const farmingAggregated = farmingPoolKeys.map(poolKey => {
+    const deposit = getPoolDeposit(poolKey);
+    if (!deposit || (deposit.totalA <= 0 && deposit.totalB <= 0)) return null;
+    const poolInfo = pools.find(p => p.key === poolKey);
+    const [tokenASymbol, tokenBSymbol] = poolKey.split('/');
+    const firstDeposit = userDeposits
+      .filter(d => d.pool === poolKey)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())[0];
+
+    return {
+      poolKey,
+      tokenASymbol,
+      tokenBSymbol,
+      depositedA: deposit.totalA,
+      depositedB: deposit.totalB,
+      earnings: poolEarnings[poolKey] ?? null,
+      depositDate: firstDeposit?.createdAt ?? null,
+      lastCompoundAt: deposit.lastCompoundAt,
+      autoCompound: autoCompoundSettings[poolKey] ?? false,
+      estimatedApy: poolInfo?.estimatedApy ?? 15,
+    };
+  }).filter(Boolean) as NonNullable<ReturnType<typeof Array.prototype.map>[number]>[];
+
+  const hasFarming = farmingAggregated.length > 0;
+
+  // Farming totals in USD
+  const farmingTotalUsd = farmingAggregated.reduce((s, f: any) => {
+    const aUsd = f.tokenASymbol === 'SOL' ? f.depositedA * solPrice : f.depositedA;
+    const bUsd = f.tokenBSymbol === 'SOL' ? f.depositedB * solPrice : f.depositedB;
+    return s + aUsd + bUsd;
+  }, 0);
+  const farmingEarningsUsd = farmingAggregated.reduce((s, f: any) => {
+    const eA = f.earnings?.tokenA ?? 0;
+    const eB = f.earnings?.tokenB ?? 0;
+    const aUsd = f.tokenASymbol === 'SOL' ? eA * solPrice : eA;
+    const bUsd = f.tokenBSymbol === 'SOL' ? eB * solPrice : eB;
+    return s + aUsd + bUsd;
+  }, 0);
 
   // RWA positions
   const rwaPositions = [
