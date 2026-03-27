@@ -436,16 +436,53 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
         </div>
       )}
 
-      {/* RWA */}
-      {rwaPositions.length > 0 && (
+      {/* RWA — Minha Renda Real */}
+      {hasRwa && (
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Landmark className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Minha Renda Real</h3>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Landmark className="h-4 w-4 text-primary" />
+              <h3 className="font-semibold">Minha Renda Real</h3>
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-muted-foreground block">
+                Total: {rate ? fmtBrl(rwaTotalUsd * rate) : `$ ${rwaTotalUsd.toFixed(2)}`}
+              </span>
+              {rwaEarningsUsd > 0 && (
+                <span className="text-xs text-accent block">
+                  Rendimento: +{rate ? fmtBrl(rwaEarningsUsd * rate) : `$ ${rwaEarningsUsd.toFixed(2)}`}
+                </span>
+              )}
+            </div>
           </div>
-          {rwaPositions.map((p, i) => (
-            <PositionCard key={i} name={p.name} balance={p.balance} unit={p.unit} apyPercent={p.apy} brlRate={rate} usdMultiplier={p.usdMul} />
+
+          {rwaCards.map((c) => (
+            <RwaPositionCard
+              key={c.asset}
+              title={c.title}
+              investedUsdc={c.invested}
+              currentBalance={c.balance}
+              balanceLabel={c.balanceLabel}
+              apyPercent={c.apy}
+              depositDate={c.firstDate}
+              brlRate={rate}
+              onInvestMore={() => onNavigateTab('real-yield')}
+              onWithdraw={() => onNavigateTab('real-yield')}
+            />
           ))}
+
+          {hasProtected && (
+            <ProtectedPositionCard
+              protectedInvested={protectedOndo?.totalUsdc ?? 0}
+              protectedBalance={protectedOndo?.totalUsdc ?? 0}
+              yieldInvested={protectedMeteora?.totalUsdc ?? 0}
+              yieldBalance={protectedMeteora?.totalUsdc ?? 0}
+              depositDate={protectedOndo?.firstDate ?? protectedMeteora?.firstDate ?? null}
+              brlRate={rate}
+              onInvestMore={() => onNavigateTab('real-yield')}
+              onWithdraw={() => onNavigateTab('real-yield')}
+            />
+          )}
         </div>
       )}
     </div>
