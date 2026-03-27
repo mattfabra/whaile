@@ -21,7 +21,7 @@ const fmtBrl = (n: number) =>
   `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const fmtNum = (n: number, dec = 2) =>
-  n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: dec });
+  n.toLocaleString('pt-BR', { minimumFractionDigits: Math.min(2, dec), maximumFractionDigits: dec });
 
 const fmtDate = (iso: string | null) => {
   if (!iso) return '—';
