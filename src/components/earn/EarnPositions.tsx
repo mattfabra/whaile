@@ -350,6 +350,13 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
 
   return (
     <div className="space-y-6">
+      {/* Preview banner */}
+      {PREVIEW_MODE && (
+        <div className="flex items-center gap-2 bg-yellow-500/20 border border-yellow-500/40 text-yellow-200 rounded-lg px-4 py-2 text-sm font-medium">
+          <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+          Modo de visualização — dados de exemplo
+        </div>
+      )}
       {/* Summary */}
       <Card className="p-5 space-y-3">
         <div className="flex items-center gap-2">
@@ -390,20 +397,20 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
             </div>
             <span className="text-xs text-muted-foreground">
               Total: {totalStakingSol.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} SOL
-              {rate && solPrice ? ` — ${fmtBrl(totalStakingUsd * rate)}` : ''}
+              {rate && m_solPrice ? ` — ${fmtBrl(totalStakingUsd * rate)}` : ''}
             </span>
           </div>
 
           {hasClassic && (
             <StakingPositionCard
               type="classic"
-              depositedSol={classicData.totalDeposited}
-              currentSolEquivalent={classicSolEquivalent}
-              depositDate={classicData.firstDepositDate}
-              solPrice={solPrice}
+              depositedSol={m_classicDeposited}
+              currentSolEquivalent={m_classicCurrent}
+              depositDate={m_classicDate}
+              solPrice={m_solPrice}
               brlRate={rate}
               apyPercent={7}
-              isWithdrawing={isWithdrawing}
+              isWithdrawing={PREVIEW_MODE ? false : isWithdrawing}
               onWithdraw={(amount) => handleWithdraw('classic', amount)}
               onNavigateStaking={() => onNavigateTab('staking')}
             />
@@ -412,13 +419,13 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
           {hasPremium && (
             <StakingPositionCard
               type="premium"
-              depositedSol={premiumData.totalDeposited}
-              currentSolEquivalent={premiumSolEquivalent}
-              depositDate={premiumData.firstDepositDate}
-              solPrice={solPrice}
+              depositedSol={m_premiumDeposited}
+              currentSolEquivalent={m_premiumCurrent}
+              depositDate={m_premiumDate}
+              solPrice={m_solPrice}
               brlRate={rate}
               apyPercent={8}
-              isWithdrawing={isWithdrawing}
+              isWithdrawing={PREVIEW_MODE ? false : isWithdrawing}
               onWithdraw={(amount) => handleWithdraw('premium', amount)}
               onNavigateStaking={() => onNavigateTab('staking')}
             />
