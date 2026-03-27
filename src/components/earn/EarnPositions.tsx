@@ -200,7 +200,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
       autoCompound: autoCompoundSettings[poolKey] ?? false,
       estimatedApy: poolInfo?.estimatedApy ?? 15,
     };
-  }).filter(Boolean) as NonNullable<ReturnType<typeof Array.prototype.map>[number]>[];
+  }).filter(Boolean) as { poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number; earnings: any; depositDate: string | null; lastCompoundAt: string | null; autoCompound: boolean; estimatedApy: number }[];
 
   const hasFarming = farmingAggregated.length > 0;
 
@@ -337,15 +337,45 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
         </div>
       )}
 
-      {/* Farming */}
-      {farmingPositions.length > 0 && (
+      {/* Farming — Meus Grupos de Investimento */}
+      {hasFarming && (
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Sprout className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Meus Grupos de Investimento</h3>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sprout className="h-4 w-4 text-primary" />
+              <h3 className="font-semibold">Meus Grupos de Investimento</h3>
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-muted-foreground block">
+                Total: {rate ? fmtBrl(farmingTotalUsd * rate) : `$ ${farmingTotalUsd.toFixed(2)}`}
+              </span>
+              {farmingEarningsUsd > 0 && (
+                <span className="text-xs text-accent block">
+                  Rendimento: +{rate ? fmtBrl(farmingEarningsUsd * rate) : `$ ${farmingEarningsUsd.toFixed(2)}`}
+                </span>
+              )}
+            </div>
           </div>
-          {farmingPositions.map((p, i) => (
-            <PositionCard key={i} name={p.name} balance={p.balance} unit={p.unit} apyPercent={p.apy} brlRate={rate} usdMultiplier={p.usdMul} />
+          {farmingAggregated.map((f) => (
+            <FarmingPositionCard
+              key={f.poolKey}
+              poolKey={f.poolKey as any}
+              tokenASymbol={f.tokenASymbol}
+              tokenBSymbol={f.tokenBSymbol}
+              depositedA={f.depositedA}
+              depositedB={f.depositedB}
+              earnings={f.earnings}
+              depositDate={f.depositDate}
+              lastCompoundAt={f.lastCompoundAt}
+              autoCompound={f.autoCompound}
+              solPrice={solPrice}
+              brlRate={rate}
+              estimatedApy={f.estimatedApy}
+              isWithdrawing={isFarmingWithdrawing}
+              onWithdraw={() => farmingWithdraw(f.poolKey as any)}
+              onToggleAutoCompound={(enabled) => toggleAutoCompound(f.poolKey as any, enabled)}
+              onNavigateFarming={() => onNavigateTab('farming')}
+            />
           ))}
         </div>
       )}
