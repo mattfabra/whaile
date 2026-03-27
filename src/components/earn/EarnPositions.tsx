@@ -352,7 +352,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     <div className="space-y-6">
       {/* Preview banner */}
       {PREVIEW_MODE && (
-        <div className="flex items-center gap-2 bg-yellow-500/20 border border-yellow-500/40 text-yellow-200 rounded-lg px-4 py-2 text-sm font-medium">
+        <div className="flex items-center gap-2 bg-warning/20 border border-warning/40 text-warning rounded-lg px-4 py-2 text-sm font-medium">
           <AlertTriangle className="h-4 w-4 flex-shrink-0" />
           Modo de visualização — dados de exemplo
         </div>
