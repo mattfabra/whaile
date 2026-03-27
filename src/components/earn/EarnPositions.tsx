@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet, TrendingUp, Coins, Sprout, Landmark, AlertTriangle } from "lucide-react";
+import { Wallet, TrendingUp, Coins, Sprout, Landmark } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
@@ -202,51 +202,24 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     );
   }
 
-  // ── PREVIEW MODE — mock data for visualization ──
-  const PREVIEW_MODE = true;
-
-  // Mock staking
-  const m_classicDeposited = PREVIEW_MODE ? 2 : classicData.totalDeposited;
-  const m_classicCurrent = PREVIEW_MODE ? 2.07 : classicSolEquivalent;
-  const m_classicDate = PREVIEW_MODE ? '2025-01-01T00:00:00Z' : classicData.firstDepositDate;
-  const m_premiumDeposited = PREVIEW_MODE ? 1 : premiumData.totalDeposited;
-  const m_premiumCurrent = PREVIEW_MODE ? 1.04 : premiumSolEquivalent;
-  const m_premiumDate = PREVIEW_MODE ? '2025-01-15T00:00:00Z' : premiumData.firstDepositDate;
-
-  const hasClassic = PREVIEW_MODE ? true : (classicSolEquivalent > 0 || classicData.totalDeposited > 0);
-  const hasPremium = PREVIEW_MODE ? true : (premiumSolEquivalent > 0 || premiumData.totalDeposited > 0);
+  // Staking positions
+  const hasClassic = classicSolEquivalent > 0 || classicData.totalDeposited > 0;
+  const hasPremium = premiumSolEquivalent > 0 || premiumData.totalDeposited > 0;
   const hasStaking = hasClassic || hasPremium;
 
-  const m_solPrice = PREVIEW_MODE ? 150 : solPrice;
-  const totalStakingSol = m_classicCurrent + m_premiumCurrent;
-  const totalStakingUsd = totalStakingSol * m_solPrice;
+  const totalStakingSol = classicSolEquivalent + premiumSolEquivalent;
+  const totalStakingUsd = totalStakingSol * solPrice;
 
   // Withdraw handler
   const handleWithdraw = async (type: 'classic' | 'premium', amount: number) => {
-    if (PREVIEW_MODE) return;
     await withdraw(type, amount);
     await refetchDeposits();
     await refreshBalances();
   };
 
-  // Mock farming
-  const mockFarming = PREVIEW_MODE ? [
-    {
-      poolKey: 'SOL/USDT', tokenASymbol: 'SOL', tokenBSymbol: 'USDT',
-      depositedA: 1, depositedB: 50, earnings: { tokenA: 0, tokenB: 3.20 },
-      depositDate: '2025-02-01T00:00:00Z', lastCompoundAt: '2025-03-25T14:30:00Z',
-      autoCompound: true, estimatedApy: 18.5,
-    },
-    {
-      poolKey: 'SOL/USDC', tokenASymbol: 'SOL', tokenBSymbol: 'USDC',
-      depositedA: 0.5, depositedB: 25, earnings: { tokenA: 0, tokenB: 1.10 },
-      depositDate: '2025-02-15T00:00:00Z', lastCompoundAt: null,
-      autoCompound: false, estimatedApy: 15.2,
-    },
-  ] : null;
-
-  const farmingPoolKeys_real = [...new Set(userDeposits.map(d => d.pool))];
-  const farmingAggregated_real = farmingPoolKeys_real.map(poolKey => {
+  // Farming — aggregate by pool key
+  const farmingPoolKeys = [...new Set(userDeposits.map(d => d.pool))];
+  const farmingAggregated = farmingPoolKeys.map(poolKey => {
     const deposit = getPoolDeposit(poolKey);
     if (!deposit || (deposit.totalA <= 0 && deposit.totalB <= 0)) return null;
     const poolInfo = pools.find(p => p.key === poolKey);
@@ -254,41 +227,39 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     const firstDeposit = userDeposits
       .filter(d => d.pool === poolKey)
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())[0];
+
     return {
-      poolKey, tokenASymbol, tokenBSymbol,
-      depositedA: deposit.totalA, depositedB: deposit.totalB,
+      poolKey,
+      tokenASymbol,
+      tokenBSymbol,
+      depositedA: deposit.totalA,
+      depositedB: deposit.totalB,
       earnings: poolEarnings[poolKey] ?? null,
       depositDate: firstDeposit?.createdAt ?? null,
       lastCompoundAt: deposit.lastCompoundAt,
       autoCompound: autoCompoundSettings[poolKey] ?? false,
       estimatedApy: poolInfo?.estimatedApy ?? 15,
     };
-  }).filter(Boolean) as any[];
+  }).filter(Boolean) as { poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number; earnings: any; depositDate: string | null; lastCompoundAt: string | null; autoCompound: boolean; estimatedApy: number }[];
 
-  const farmingAggregated = mockFarming ?? farmingAggregated_real;
   const hasFarming = farmingAggregated.length > 0;
 
-  const farmingTotalUsd = farmingAggregated.reduce((s: number, f: any) => {
-    const aUsd = f.tokenASymbol === 'SOL' ? f.depositedA * m_solPrice : f.depositedA;
-    const bUsd = f.tokenBSymbol === 'SOL' ? f.depositedB * m_solPrice : f.depositedB;
+  // Farming totals in USD
+  const farmingTotalUsd = farmingAggregated.reduce((s, f: any) => {
+    const aUsd = f.tokenASymbol === 'SOL' ? f.depositedA * solPrice : f.depositedA;
+    const bUsd = f.tokenBSymbol === 'SOL' ? f.depositedB * solPrice : f.depositedB;
     return s + aUsd + bUsd;
   }, 0);
-  const farmingEarningsUsd = farmingAggregated.reduce((s: number, f: any) => {
+  const farmingEarningsUsd = farmingAggregated.reduce((s, f: any) => {
     const eA = f.earnings?.tokenA ?? 0;
     const eB = f.earnings?.tokenB ?? 0;
-    const aUsd = f.tokenASymbol === 'SOL' ? eA * m_solPrice : eA;
-    const bUsd = f.tokenBSymbol === 'SOL' ? eB * m_solPrice : eB;
+    const aUsd = f.tokenASymbol === 'SOL' ? eA * solPrice : eA;
+    const bUsd = f.tokenBSymbol === 'SOL' ? eB * solPrice : eB;
     return s + aUsd + bUsd;
   }, 0);
 
-  // Mock RWA
-  const mockRwaCards = PREVIEW_MODE ? [
-    { asset: 'USDY', title: 'Títulos do Governo Americano', balance: 205.20, apy: 5, balanceLabel: 'USDC equivalente', invested: 200, firstDate: '2025-01-01T00:00:00Z' },
-    { asset: 'MAPLE-SYRUPUSDC', title: 'Financie o Mundo', balance: 103.50, apy: 6.5, balanceLabel: 'USDC equivalente', invested: 100, firstDate: '2025-01-15T00:00:00Z' },
-    { asset: 'KAMINO-USDC', title: 'Dólar Todo Dia', balance: 154.10, apy: 10, balanceLabel: 'USDC', invested: 150, firstDate: '2025-02-01T00:00:00Z' },
-  ] : null;
-
-  const rwaCards_real = [
+  // RWA positions — build from on-chain balances + Supabase history
+  const rwaCards = [
     { asset: 'USDY', title: 'Títulos do Governo Americano', balance: usdyBalance, apy: 5, balanceLabel: 'USDC equivalente' },
     { asset: 'MAPLE-SYRUPUSDC', title: 'Financie o Mundo', balance: mapleBalance, apy: 6.5, balanceLabel: 'USDC equivalente' },
     { asset: 'KAMINO-USDC', title: 'Dólar Todo Dia', balance: kaminoBalance, apy: 10, balanceLabel: 'USDC' },
@@ -299,36 +270,32 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     const invested = inv?.totalUsdc ?? 0;
     const hasPosition = c.balance > 0 || invested > 0;
     return hasPosition ? { ...c, invested, firstDate: inv?.firstDate ?? null } : null;
-  }).filter(Boolean) as any[];
+  }).filter(Boolean) as { asset: string; title: string; balance: number; apy: number; balanceLabel: string; invested: number; firstDate: string | null }[];
 
-  const rwaCards = mockRwaCards ?? rwaCards_real;
-
-  // Protected investment
-  const mockProtected = PREVIEW_MODE ? { protectedInvested: 210, protectedBalance: 216, yieldInvested: 90, yieldBalance: 96.50, date: '2025-02-15T00:00:00Z' } : null;
-  const protectedOndo = PREVIEW_MODE ? null : getByAsset('PROTECTED-ONDO');
-  const protectedMeteora = PREVIEW_MODE ? null : getByAsset('PROTECTED-METEORA');
-  const hasProtected = PREVIEW_MODE ? true : !!(protectedOndo || protectedMeteora);
+  // Protected investment (combined card)
+  const protectedOndo = getByAsset('PROTECTED-ONDO');
+  const protectedMeteora = getByAsset('PROTECTED-METEORA');
+  const hasProtected = !!(protectedOndo || protectedMeteora);
 
   const hasRwa = rwaCards.length > 0 || hasProtected;
 
   // RWA totals
-  const rwaTotalUsd = rwaCards.reduce((s: number, c: any) => s + Math.max(c.balance, c.invested), 0)
-    + (mockProtected ? mockProtected.protectedInvested + mockProtected.yieldInvested : (protectedOndo?.totalUsdc ?? 0) + (protectedMeteora?.totalUsdc ?? 0));
-  const rwaEarningsUsd = rwaCards.reduce((s: number, c: any) => s + Math.max(0, c.balance - c.invested), 0)
-    + (mockProtected ? Math.max(0, mockProtected.protectedBalance - mockProtected.protectedInvested) + Math.max(0, mockProtected.yieldBalance - mockProtected.yieldInvested) : 0);
+  const rwaTotalUsd = rwaCards.reduce((s, c) => s + Math.max(c.balance, c.invested), 0)
+    + (protectedOndo?.totalUsdc ?? 0) + (protectedMeteora?.totalUsdc ?? 0);
+  const rwaEarningsUsd = rwaCards.reduce((s, c) => s + Math.max(0, c.balance - c.invested), 0);
 
   const hasPositions = hasStaking || hasFarming || hasRwa;
 
   // Totals for summary
   const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotalUsd;
   const totalDailyYieldUsd =
-    (m_classicCurrent * m_solPrice * 7 / 100 / 365) +
-    (m_premiumCurrent * m_solPrice * 8 / 100 / 365) +
-    farmingAggregated.reduce((s: number, f: any) => s + ((f.depositedA * (f.tokenASymbol === 'SOL' ? m_solPrice : 1) + f.depositedB * (f.tokenBSymbol === 'SOL' ? m_solPrice : 1)) * (f.estimatedApy / 100) / 365), 0) +
-    rwaCards.reduce((s: number, c: any) => s + (Math.max(c.balance, c.invested) * (c.apy / 100) / 365), 0);
+    (classicSolEquivalent * solPrice * 7 / 100 / 365) +
+    (premiumSolEquivalent * solPrice * 8 / 100 / 365) +
+    farmingAggregated.reduce((s, f: any) => s + ((f.depositedA * (f.tokenASymbol === 'SOL' ? solPrice : 1) + f.depositedB * (f.tokenBSymbol === 'SOL' ? solPrice : 1)) * (f.estimatedApy / 100) / 365), 0) +
+    rwaCards.reduce((s, c) => s + (Math.max(c.balance, c.invested) * (c.apy / 100) / 365), 0);
   const totalAccumulatedUsd =
-    (m_classicCurrent * m_solPrice * 7 / 100 / 12) +
-    (m_premiumCurrent * m_solPrice * 8 / 100 / 12) +
+    (classicSolEquivalent * solPrice * 7 / 100 / 12) +
+    (premiumSolEquivalent * solPrice * 8 / 100 / 12) +
     farmingEarningsUsd +
     rwaEarningsUsd;
 
@@ -350,13 +317,6 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
 
   return (
     <div className="space-y-6">
-      {/* Preview banner */}
-      {PREVIEW_MODE && (
-        <div className="flex items-center gap-2 bg-warning/20 border border-warning/40 text-warning rounded-lg px-4 py-2 text-sm font-medium">
-          <AlertTriangle className="h-4 w-4 flex-shrink-0" />
-          Modo de visualização — dados de exemplo
-        </div>
-      )}
       {/* Summary */}
       <Card className="p-5 space-y-3">
         <div className="flex items-center gap-2">
@@ -397,20 +357,20 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
             </div>
             <span className="text-xs text-muted-foreground">
               Total: {totalStakingSol.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} SOL
-              {rate && m_solPrice ? ` — ${fmtBrl(totalStakingUsd * rate)}` : ''}
+              {rate && solPrice ? ` — ${fmtBrl(totalStakingUsd * rate)}` : ''}
             </span>
           </div>
 
           {hasClassic && (
             <StakingPositionCard
               type="classic"
-              depositedSol={m_classicDeposited}
-              currentSolEquivalent={m_classicCurrent}
-              depositDate={m_classicDate}
-              solPrice={m_solPrice}
+              depositedSol={classicData.totalDeposited}
+              currentSolEquivalent={classicSolEquivalent}
+              depositDate={classicData.firstDepositDate}
+              solPrice={solPrice}
               brlRate={rate}
               apyPercent={7}
-              isWithdrawing={PREVIEW_MODE ? false : isWithdrawing}
+              isWithdrawing={isWithdrawing}
               onWithdraw={(amount) => handleWithdraw('classic', amount)}
               onNavigateStaking={() => onNavigateTab('staking')}
             />
@@ -419,13 +379,13 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
           {hasPremium && (
             <StakingPositionCard
               type="premium"
-              depositedSol={m_premiumDeposited}
-              currentSolEquivalent={m_premiumCurrent}
-              depositDate={m_premiumDate}
-              solPrice={m_solPrice}
+              depositedSol={premiumData.totalDeposited}
+              currentSolEquivalent={premiumSolEquivalent}
+              depositDate={premiumData.firstDepositDate}
+              solPrice={solPrice}
               brlRate={rate}
               apyPercent={8}
-              isWithdrawing={PREVIEW_MODE ? false : isWithdrawing}
+              isWithdrawing={isWithdrawing}
               onWithdraw={(amount) => handleWithdraw('premium', amount)}
               onNavigateStaking={() => onNavigateTab('staking')}
             />
@@ -513,11 +473,11 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
 
           {hasProtected && (
             <ProtectedPositionCard
-              protectedInvested={mockProtected?.protectedInvested ?? protectedOndo?.totalUsdc ?? 0}
-              protectedBalance={mockProtected?.protectedBalance ?? protectedOndo?.totalUsdc ?? 0}
-              yieldInvested={mockProtected?.yieldInvested ?? protectedMeteora?.totalUsdc ?? 0}
-              yieldBalance={mockProtected?.yieldBalance ?? protectedMeteora?.totalUsdc ?? 0}
-              depositDate={mockProtected?.date ?? protectedOndo?.firstDate ?? protectedMeteora?.firstDate ?? null}
+              protectedInvested={protectedOndo?.totalUsdc ?? 0}
+              protectedBalance={protectedOndo?.totalUsdc ?? 0}
+              yieldInvested={protectedMeteora?.totalUsdc ?? 0}
+              yieldBalance={protectedMeteora?.totalUsdc ?? 0}
+              depositDate={protectedOndo?.firstDate ?? protectedMeteora?.firstDate ?? null}
               brlRate={rate}
               onInvestMore={() => onNavigateTab('real-yield')}
               onWithdraw={() => onNavigateTab('real-yield')}
