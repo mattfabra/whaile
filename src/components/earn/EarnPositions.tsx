@@ -258,30 +258,46 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     return s + aUsd + bUsd;
   }, 0);
 
-  // RWA positions
-  const rwaPositions = [
-    usdyBalance > 0 && { name: 'Títulos do Governo Americano', balance: usdyBalance, unit: 'USD', apy: 5, usdMul: 1 },
-    kaminoBalance > 0 && { name: 'Renda em Dólar', balance: kaminoBalance, unit: 'USDC', apy: 10, usdMul: 1 },
-    marginfiBalance > 0 && { name: 'Renda Inteligente em Dólar', balance: marginfiBalance, unit: 'USDC', apy: 10, usdMul: 1 },
-    meteoraBalance > 0 && { name: 'Cofre Digital em Dólar', balance: meteoraBalance, unit: 'USDC', apy: 8, usdMul: 1 },
-    mapleBalance > 0 && { name: 'Financie o Mundo', balance: mapleBalance, unit: 'USDC', apy: 6.5, usdMul: 1 },
-  ].filter(Boolean) as { name: string; balance: number; unit: string; apy: number; usdMul: number }[];
+  // RWA positions — build from on-chain balances + Supabase history
+  const rwaCards = [
+    { asset: 'USDY', title: 'Títulos do Governo Americano', balance: usdyBalance, apy: 5, balanceLabel: 'USDC equivalente' },
+    { asset: 'MAPLE-SYRUPUSDC', title: 'Financie o Mundo', balance: mapleBalance, apy: 6.5, balanceLabel: 'USDC equivalente' },
+    { asset: 'KAMINO-USDC', title: 'Dólar Todo Dia', balance: kaminoBalance, apy: 10, balanceLabel: 'USDC' },
+    { asset: 'MARGINFI-USDC', title: 'Dólar com Proteção', balance: marginfiBalance, apy: 10, balanceLabel: 'USDC' },
+    { asset: 'METEORA-VAULT-USDC', title: 'Dólar no Piloto Automático', balance: meteoraBalance, apy: 8, balanceLabel: 'USDC' },
+  ].map(c => {
+    const inv = getByAsset(c.asset);
+    const invested = inv?.totalUsdc ?? 0;
+    const hasPosition = c.balance > 0 || invested > 0;
+    return hasPosition ? { ...c, invested, firstDate: inv?.firstDate ?? null } : null;
+  }).filter(Boolean) as { asset: string; title: string; balance: number; apy: number; balanceLabel: string; invested: number; firstDate: string | null }[];
 
-  const hasPositions = hasStaking || hasFarming || rwaPositions.length > 0;
+  // Protected investment (combined card)
+  const protectedOndo = getByAsset('PROTECTED-ONDO');
+  const protectedMeteora = getByAsset('PROTECTED-METEORA');
+  const hasProtected = !!(protectedOndo || protectedMeteora);
+
+  const hasRwa = rwaCards.length > 0 || hasProtected;
+
+  // RWA totals
+  const rwaTotalUsd = rwaCards.reduce((s, c) => s + Math.max(c.balance, c.invested), 0)
+    + (protectedOndo?.totalUsdc ?? 0) + (protectedMeteora?.totalUsdc ?? 0);
+  const rwaEarningsUsd = rwaCards.reduce((s, c) => s + Math.max(0, c.balance - c.invested), 0);
+
+  const hasPositions = hasStaking || hasFarming || hasRwa;
 
   // Totals for summary
-  const rwaTotal = rwaPositions.reduce((s, p) => s + p.balance * p.usdMul, 0);
-  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotal;
+  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotalUsd;
   const totalDailyYieldUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 365) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 365) +
     farmingAggregated.reduce((s, f: any) => s + ((f.depositedA * (f.tokenASymbol === 'SOL' ? solPrice : 1) + f.depositedB * (f.tokenBSymbol === 'SOL' ? solPrice : 1)) * (f.estimatedApy / 100) / 365), 0) +
-    rwaPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 365), 0);
+    rwaCards.reduce((s, c) => s + (Math.max(c.balance, c.invested) * (c.apy / 100) / 365), 0);
   const totalAccumulatedUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 12) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 12) +
     farmingEarningsUsd +
-    rwaPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 12), 0);
+    rwaEarningsUsd;
 
   if (!hasPositions) {
     return (
