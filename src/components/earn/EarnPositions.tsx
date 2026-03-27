@@ -146,7 +146,11 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const { balance: mapleBalance } = useMapleLending();
 
   // Farming
-  const { userDeposits } = useMeteoraFarming();
+  const {
+    userDeposits, pools, poolEarnings, autoCompoundSettings,
+    isWithdrawing: isFarmingWithdrawing, withdraw: farmingWithdraw,
+    toggleAutoCompound, getPoolDeposit, refreshData: refreshFarming,
+  } = useMeteoraFarming();
 
   if (!isAuthenticated) {
     return (
