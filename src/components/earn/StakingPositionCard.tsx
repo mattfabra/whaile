@@ -17,8 +17,13 @@ interface StakingPositionCardProps {
   onNavigateStaking: () => void;
 }
 
-const fmt = (n: number, decimals = 4) =>
-  n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: decimals });
+const fmt = (n: number, decimals = 4) => {
+  const safeDecimals = Math.max(0, decimals);
+  return n.toLocaleString('pt-BR', {
+    minimumFractionDigits: Math.min(2, safeDecimals),
+    maximumFractionDigits: safeDecimals,
+  });
+};
 
 const fmtBrl = (n: number) =>
   `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
