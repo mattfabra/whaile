@@ -227,19 +227,21 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     mapleBalance > 0 && { name: 'Financie o Mundo', balance: mapleBalance, unit: 'USDC', apy: 6.5, usdMul: 1 },
   ].filter(Boolean) as { name: string; balance: number; unit: string; apy: number; usdMul: number }[];
 
-  const hasPositions = hasStaking || farmingPositions.length > 0 || rwaPositions.length > 0;
+  const hasPositions = hasStaking || hasFarming || rwaPositions.length > 0;
 
   // Totals for summary
-  const allGenericPositions = [...farmingPositions, ...rwaPositions];
-  const totalUsd = totalStakingUsd + allGenericPositions.reduce((s, p) => s + p.balance * p.usdMul, 0);
+  const rwaTotal = rwaPositions.reduce((s, p) => s + p.balance * p.usdMul, 0);
+  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotal;
   const totalDailyYieldUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 365) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 365) +
-    allGenericPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 365), 0);
+    farmingAggregated.reduce((s, f: any) => s + ((f.depositedA * (f.tokenASymbol === 'SOL' ? solPrice : 1) + f.depositedB * (f.tokenBSymbol === 'SOL' ? solPrice : 1)) * (f.estimatedApy / 100) / 365), 0) +
+    rwaPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 365), 0);
   const totalAccumulatedUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 12) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 12) +
-    allGenericPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 12), 0);
+    farmingEarningsUsd +
+    rwaPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 12), 0);
 
   if (!hasPositions) {
     return (
