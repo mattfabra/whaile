@@ -13,6 +13,7 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { supabase } from "@/integrations/supabase/client";
 import { StakingPositionCard } from "./StakingPositionCard";
+import { FarmingPositionCard } from "./FarmingPositionCard";
 
 interface PositionCardProps {
   name: string;
@@ -145,7 +146,11 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const { balance: mapleBalance } = useMapleLending();
 
   // Farming
-  const { userDeposits } = useMeteoraFarming();
+  const {
+    userDeposits, pools, poolEarnings, autoCompoundSettings,
+    isWithdrawing: isFarmingWithdrawing, withdraw: farmingWithdraw,
+    toggleAutoCompound, getPoolDeposit, refreshData: refreshFarming,
+  } = useMeteoraFarming();
 
   if (!isAuthenticated) {
     return (
@@ -172,16 +177,46 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     await refreshBalances();
   };
 
-  // Farming positions
-  const farmingPositions = userDeposits
-    .filter(d => d.amountTokenA > 0 || d.amountTokenB > 0)
-    .map(d => ({
-      name: d.pool,
-      balance: d.amountTokenA + d.amountTokenB,
-      unit: 'LP',
-      apy: 25,
-      usdMul: 1,
-    }));
+  // Farming — aggregate by pool key
+  const farmingPoolKeys = [...new Set(userDeposits.map(d => d.pool))];
+  const farmingAggregated = farmingPoolKeys.map(poolKey => {
+    const deposit = getPoolDeposit(poolKey);
+    if (!deposit || (deposit.totalA <= 0 && deposit.totalB <= 0)) return null;
+    const poolInfo = pools.find(p => p.key === poolKey);
+    const [tokenASymbol, tokenBSymbol] = poolKey.split('/');
+    const firstDeposit = userDeposits
+      .filter(d => d.pool === poolKey)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())[0];
+
+    return {
+      poolKey,
+      tokenASymbol,
+      tokenBSymbol,
+      depositedA: deposit.totalA,
+      depositedB: deposit.totalB,
+      earnings: poolEarnings[poolKey] ?? null,
+      depositDate: firstDeposit?.createdAt ?? null,
+      lastCompoundAt: deposit.lastCompoundAt,
+      autoCompound: autoCompoundSettings[poolKey] ?? false,
+      estimatedApy: poolInfo?.estimatedApy ?? 15,
+    };
+  }).filter(Boolean) as { poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number; earnings: any; depositDate: string | null; lastCompoundAt: string | null; autoCompound: boolean; estimatedApy: number }[];
+
+  const hasFarming = farmingAggregated.length > 0;
+
+  // Farming totals in USD
+  const farmingTotalUsd = farmingAggregated.reduce((s, f: any) => {
+    const aUsd = f.tokenASymbol === 'SOL' ? f.depositedA * solPrice : f.depositedA;
+    const bUsd = f.tokenBSymbol === 'SOL' ? f.depositedB * solPrice : f.depositedB;
+    return s + aUsd + bUsd;
+  }, 0);
+  const farmingEarningsUsd = farmingAggregated.reduce((s, f: any) => {
+    const eA = f.earnings?.tokenA ?? 0;
+    const eB = f.earnings?.tokenB ?? 0;
+    const aUsd = f.tokenASymbol === 'SOL' ? eA * solPrice : eA;
+    const bUsd = f.tokenBSymbol === 'SOL' ? eB * solPrice : eB;
+    return s + aUsd + bUsd;
+  }, 0);
 
   // RWA positions
   const rwaPositions = [
@@ -192,19 +227,21 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     mapleBalance > 0 && { name: 'Financie o Mundo', balance: mapleBalance, unit: 'USDC', apy: 6.5, usdMul: 1 },
   ].filter(Boolean) as { name: string; balance: number; unit: string; apy: number; usdMul: number }[];
 
-  const hasPositions = hasStaking || farmingPositions.length > 0 || rwaPositions.length > 0;
+  const hasPositions = hasStaking || hasFarming || rwaPositions.length > 0;
 
   // Totals for summary
-  const allGenericPositions = [...farmingPositions, ...rwaPositions];
-  const totalUsd = totalStakingUsd + allGenericPositions.reduce((s, p) => s + p.balance * p.usdMul, 0);
+  const rwaTotal = rwaPositions.reduce((s, p) => s + p.balance * p.usdMul, 0);
+  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotal;
   const totalDailyYieldUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 365) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 365) +
-    allGenericPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 365), 0);
+    farmingAggregated.reduce((s, f: any) => s + ((f.depositedA * (f.tokenASymbol === 'SOL' ? solPrice : 1) + f.depositedB * (f.tokenBSymbol === 'SOL' ? solPrice : 1)) * (f.estimatedApy / 100) / 365), 0) +
+    rwaPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 365), 0);
   const totalAccumulatedUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 12) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 12) +
-    allGenericPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 12), 0);
+    farmingEarningsUsd +
+    rwaPositions.reduce((s, p) => s + (p.balance * p.usdMul * (p.apy / 100) / 12), 0);
 
   if (!hasPositions) {
     return (
@@ -300,15 +337,45 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
         </div>
       )}
 
-      {/* Farming */}
-      {farmingPositions.length > 0 && (
+      {/* Farming — Meus Grupos de Investimento */}
+      {hasFarming && (
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Sprout className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Meus Grupos de Investimento</h3>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sprout className="h-4 w-4 text-primary" />
+              <h3 className="font-semibold">Meus Grupos de Investimento</h3>
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-muted-foreground block">
+                Total: {rate ? fmtBrl(farmingTotalUsd * rate) : `$ ${farmingTotalUsd.toFixed(2)}`}
+              </span>
+              {farmingEarningsUsd > 0 && (
+                <span className="text-xs text-accent block">
+                  Rendimento: +{rate ? fmtBrl(farmingEarningsUsd * rate) : `$ ${farmingEarningsUsd.toFixed(2)}`}
+                </span>
+              )}
+            </div>
           </div>
-          {farmingPositions.map((p, i) => (
-            <PositionCard key={i} name={p.name} balance={p.balance} unit={p.unit} apyPercent={p.apy} brlRate={rate} usdMultiplier={p.usdMul} />
+          {farmingAggregated.map((f) => (
+            <FarmingPositionCard
+              key={f.poolKey}
+              poolKey={f.poolKey as any}
+              tokenASymbol={f.tokenASymbol}
+              tokenBSymbol={f.tokenBSymbol}
+              depositedA={f.depositedA}
+              depositedB={f.depositedB}
+              earnings={f.earnings}
+              depositDate={f.depositDate}
+              lastCompoundAt={f.lastCompoundAt}
+              autoCompound={f.autoCompound}
+              solPrice={solPrice}
+              brlRate={rate}
+              estimatedApy={f.estimatedApy}
+              isWithdrawing={isFarmingWithdrawing}
+              onWithdraw={() => farmingWithdraw(f.poolKey as any)}
+              onToggleAutoCompound={(enabled) => toggleAutoCompound(f.poolKey as any, enabled)}
+              onNavigateFarming={() => onNavigateTab('farming')}
+            />
           ))}
         </div>
       )}
