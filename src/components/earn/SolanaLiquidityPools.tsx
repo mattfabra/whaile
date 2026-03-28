@@ -6,8 +6,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { TrendingUp, Wallet, RefreshCw, Droplets, ArrowDownUp } from 'lucide-react';
+import { TrendingUp, Wallet, RefreshCw, Droplets, ArrowDownUp, Info } from 'lucide-react';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
 import { formatDistanceToNow } from 'date-fns';
@@ -104,9 +105,21 @@ export const SolanaLiquidityPools = () => {
                   <Droplets className="w-5 h-5 text-primary" />
                   {pool.tokenA.displayName}/{pool.tokenB.displayName}
                 </CardTitle>
-                <Badge variant="secondary" className="text-xs">
-                  ~{pool.estimatedApy.toFixed(1)}% ao ano
-                </Badge>
+                <div className="flex items-center gap-1">
+                  <Badge variant="secondary" className="text-xs">
+                    {pool.estimatedApy > 0 ? `~${pool.estimatedApy.toFixed(1)}% estimado ao ano` : 'Rendimento variável'}
+                  </Badge>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-[220px] text-xs">
+                        O rendimento varia conforme o volume de trocas realizadas neste par. Quanto mais trocas, maior o seu ganho.
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
               </div>
               {pool.feeRate && (
                 <p className="text-xs text-muted-foreground">
@@ -180,6 +193,11 @@ export const SolanaLiquidityPools = () => {
         );
       })}
 
+      {/* Disclaimer */}
+      <p className="text-xs text-muted-foreground text-center">
+        Rendimentos baseados no volume das últimas 24 horas. Valores podem variar.
+      </p>
+
       {/* Deposit dialog */}
       <Dialog open={showDepositDialog} onOpenChange={setShowDepositDialog}>
         <DialogContent>
@@ -215,7 +233,7 @@ export const SolanaLiquidityPools = () => {
               <div className="rounded-lg bg-muted/50 p-3 space-y-1 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Rendimento estimado</span>
-                  <span>~{selectedPoolInfo?.estimatedApy.toFixed(1)}% ao ano</span>
+                  <span>{selectedPoolInfo && selectedPoolInfo.estimatedApy > 0 ? `~${selectedPoolInfo.estimatedApy.toFixed(1)}% estimado ao ano` : 'Rendimento variável'}</span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-2">
                   Rendimentos passados não garantem resultados futuros.
