@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 
 export const EarnStaking = () => {
   const { walletAddress, isAuthenticated, signTransaction, login } = useUnifiedWallet();
@@ -27,6 +28,32 @@ export const EarnStaking = () => {
   const [activeAction, setActiveAction] = useState<'deposit' | 'withdraw' | null>(null);
 
   const isBusy = isDepositing || isWithdrawing;
+  const { rate: usdBrlRate } = useUsdBrlRate();
+  const [solUsdPrice, setSolUsdPrice] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchSolPrice = async () => {
+      try {
+        const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
+        const data = await res.json();
+        if (!cancelled && data?.solana?.usd) setSolUsdPrice(data.solana.usd);
+      } catch {}
+    };
+    fetchSolPrice();
+    return () => { cancelled = true; };
+  }, []);
+
+  const stakingSimulation = useMemo(() => {
+    const amount = parseFloat(depositAmount);
+    if (!amount || amount <= 0) return null;
+    const apy = selectedType === 'classic' ? 0.07 : 0.08;
+    const gain1m = amount * (apy / 12);
+    const gain6m = amount * (apy / 2);
+    const gain1y = amount * apy;
+    const brlEquivalent = solUsdPrice && usdBrlRate ? gain1y * solUsdPrice * usdBrlRate : null;
+    return { gain1m, gain6m, gain1y, brlEquivalent };
+  }, [depositAmount, selectedType, solUsdPrice, usdBrlRate]);
 
   const handleDeposit = async () => {
     const amount = parseFloat(depositAmount);
