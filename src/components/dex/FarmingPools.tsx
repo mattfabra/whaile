@@ -33,6 +33,23 @@ export const FarmingPools = () => {
   const [selectedPool, setSelectedPool] = useState<PoolKey | null>(null);
   const [amountA, setAmountA] = useState('');
   const [amountB, setAmountB] = useState('');
+  const { rate: usdBrlRate } = useUsdBrlRate();
+
+  const farmingSimulation = useMemo(() => {
+    const a = parseFloat(amountA);
+    const b = parseFloat(amountB);
+    if ((!a || a <= 0) && (!b || b <= 0)) return null;
+    const totalUsdc = (a || 0) + (b || 0);
+    const poolInfo = selectedPool ? pools.find(p => p.key === selectedPool) : null;
+    const apy = (poolInfo?.estimatedApy && poolInfo.estimatedApy > 0) ? poolInfo.estimatedApy / 100 : 0.15;
+    const gain1m = totalUsdc * (apy / 12);
+    const gain6m = totalUsdc * (apy / 2);
+    const gain1y = totalUsdc * apy;
+    const brl1m = usdBrlRate ? gain1m * usdBrlRate : null;
+    const brl6m = usdBrlRate ? gain6m * usdBrlRate : null;
+    const brl1y = usdBrlRate ? gain1y * usdBrlRate : null;
+    return { brl1m, brl6m, brl1y };
+  }, [amountA, amountB, selectedPool, pools, usdBrlRate]);
 
   if (!isConnected) {
     return (
