@@ -15,7 +15,8 @@ import { signVersionedTransaction } from '@/services/solana/signTransaction';
 import {
   KAMINO_TOKENS, COLLATERAL_TOKENS, BORROWABLE_TOKENS,
   fetchKaminoReserves, fetchTokenPrices,
-  buildKaminoBorrowTx, buildKaminoRepayTx, sendKaminoLendingTransaction,
+  buildKaminoBorrowTx, buildKaminoRepayTx, buildKaminoCollateralDepositTx,
+  sendKaminoLendingTransaction,
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
 
@@ -107,11 +108,24 @@ export function KaminoBorrowTab() {
 
     setIsBorrowing(true);
     try {
-      const tx = await buildKaminoBorrowTx(new PublicKey(address), borrowToken, bAmount);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[]);
-      const result = await sendKaminoLendingTransaction(signedTx);
+      // Step 1: Deposit collateral
+      toast.info('Etapa 1/2: Depositando garantia...');
+      const collateralTx = await buildKaminoCollateralDepositTx(new PublicKey(address), collateralToken, cAmount);
+      const signedCollateralTx = await signVersionedTransaction(collateralTx, wallets as any[]);
+      const collateralResult = await sendKaminoLendingTransaction(signedCollateralTx);
 
-      if (result.success) {
+      if (!collateralResult.success) {
+        toast.error(collateralResult.error || 'Erro ao depositar garantia');
+        return;
+      }
+
+      // Step 2: Execute borrow
+      toast.info('Etapa 2/2: Executando empréstimo...');
+      const borrowTx = await buildKaminoBorrowTx(new PublicKey(address), borrowToken, bAmount);
+      const signedBorrowTx = await signVersionedTransaction(borrowTx, wallets as any[]);
+      const borrowResult = await sendKaminoLendingTransaction(signedBorrowTx);
+
+      if (borrowResult.success) {
         await supabase.from('borrow_positions' as any).insert({
           wallet_address: address,
           collateral_token: collateralToken,
@@ -127,7 +141,7 @@ export function KaminoBorrowTab() {
         loadPositions();
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
       } else {
-        toast.error(result.error || 'Erro ao pegar emprestado');
+        toast.error(borrowResult.error || 'Erro ao pegar emprestado. A garantia foi depositada.');
       }
     } catch (error: any) {
       toast.error(error.message || 'Erro ao pegar emprestado');
