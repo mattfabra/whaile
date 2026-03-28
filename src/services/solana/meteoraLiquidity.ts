@@ -19,12 +19,12 @@ const TOKEN_MINTS = {
 // DLMM pool addresses (most liquid mainnet pools)
 const LIQUIDITY_POOLS = {
   'SOL/USDT': {
-    address: 'HWg7yB3C1BnmTKFMtiLMnsMEhbzSJbBsyEF3rDHpVbEV',
+    address: '5DxCxFnf3mDREm9AVtpqHeaNrQv9kyzWKjYZ71gGf2yj',
     tokenA: { symbol: 'SOL', displayName: 'SOL', mint: TOKEN_MINTS.SOL, decimals: 9 },
     tokenB: { symbol: 'USDT', displayName: 'USDT', mint: TOKEN_MINTS.USDT, decimals: 6 },
   },
   'SOL/USDC': {
-    address: 'BVRbyLy6MCEq24cJFGE1mNbEpbh2KhJnaZLraKYqw4dC',
+    address: 'BGm1tav58oGcsQJehL9WXBFXF7D27vZsKefj4xJKD5Y',
     tokenA: { symbol: 'SOL', displayName: 'SOL', mint: TOKEN_MINTS.SOL, decimals: 9 },
     tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
   },
@@ -39,7 +39,7 @@ const LIQUIDITY_POOLS = {
     tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
   },
   'Bitcoin/SOL': {
-    address: 'JCKWzC4LTd2eVbjGo4zKSJuGnxtzgkPMiQSYzP63z5Lp',
+    address: '4kdxjt8pKEW4qV4ji4HANixwswDJw3Egn8L4x2BEWQqT',
     tokenA: { symbol: 'WBTC', displayName: 'Bitcoin', mint: TOKEN_MINTS.WBTC, decimals: 8 },
     tokenB: { symbol: 'SOL', displayName: 'SOL', mint: TOKEN_MINTS.SOL, decimals: 9 },
   },
@@ -49,7 +49,7 @@ const LIQUIDITY_POOLS = {
     tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
   },
   'Ethereum/SOL': {
-    address: '3TsQferYmknRUt635rcckgoBkZiHy6ArcrqSStWGx8fD',
+    address: '3potGhhaNyzvCNq1CGh2wLbZLLMjpdPtG1Hpj8q2DDVR',
     tokenA: { symbol: 'WETH', displayName: 'Ethereum', mint: TOKEN_MINTS.WETH, decimals: 8 },
     tokenB: { symbol: 'SOL', displayName: 'SOL', mint: TOKEN_MINTS.SOL, decimals: 9 },
   },
