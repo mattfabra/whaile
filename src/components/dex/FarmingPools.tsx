@@ -225,6 +225,34 @@ export const FarmingPools = () => {
                 onChange={e => setAmountB(e.target.value)}
               />
             </div>
+            {farmingSimulation && (
+              <div className="p-4 rounded-lg bg-accent/10 border border-accent/20 space-y-2">
+                <h5 className="text-sm font-semibold text-foreground">Ganho estimado</h5>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="text-center">
+                    <p className="text-xs text-muted-foreground">Em 1 mês</p>
+                    <p className="text-sm font-bold text-accent">
+                      {farmingSimulation.brl1m !== null ? `+R$ ${farmingSimulation.brl1m.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '...'}
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs text-muted-foreground">Em 6 meses</p>
+                    <p className="text-sm font-bold text-accent">
+                      {farmingSimulation.brl6m !== null ? `+R$ ${farmingSimulation.brl6m.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '...'}
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs text-muted-foreground">Em 1 ano</p>
+                    <p className="text-sm font-bold text-accent">
+                      {farmingSimulation.brl1y !== null ? `+R$ ${farmingSimulation.brl1y.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '...'}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground text-center italic">
+                  Simulação baseada no rendimento atual do grupo. O rendimento varia conforme o volume de trocas e pode ser maior ou menor.
+                </p>
+              </div>
+            )}
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setShowDepositDialog(false)}>
                 Cancelar
