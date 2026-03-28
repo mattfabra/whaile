@@ -77,6 +77,39 @@ export type Database = {
         }
         Relationships: []
       }
+      borrow_positions: {
+        Row: {
+          borrowed_amount: number
+          borrowed_token: string
+          collateral_amount: number
+          collateral_token: string
+          created_at: string
+          id: string
+          interest_rate: number
+          wallet_address: string
+        }
+        Insert: {
+          borrowed_amount?: number
+          borrowed_token: string
+          collateral_amount?: number
+          collateral_token: string
+          created_at?: string
+          id?: string
+          interest_rate?: number
+          wallet_address: string
+        }
+        Update: {
+          borrowed_amount?: number
+          borrowed_token?: string
+          collateral_amount?: number
+          collateral_token?: string
+          created_at?: string
+          id?: string
+          interest_rate?: number
+          wallet_address?: string
+        }
+        Relationships: []
+      }
       compliance_reports: {
         Row: {
           checks: Json
