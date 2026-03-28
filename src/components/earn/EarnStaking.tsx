@@ -217,6 +217,33 @@ export const EarnStaking = () => {
               step="0.01"
             />
           </div>
+          {stakingSimulation && (
+            <div className="p-4 rounded-lg bg-accent/10 border border-accent/20 space-y-2">
+              <h5 className="text-sm font-semibold text-foreground">Ganho estimado</h5>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="text-center">
+                  <p className="text-xs text-muted-foreground">Em 1 mês</p>
+                  <p className="text-sm font-bold text-accent">+{stakingSimulation.gain1m.toFixed(4)} SOL</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-xs text-muted-foreground">Em 6 meses</p>
+                  <p className="text-sm font-bold text-accent">+{stakingSimulation.gain6m.toFixed(4)} SOL</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-xs text-muted-foreground">Em 1 ano</p>
+                  <p className="text-sm font-bold text-accent">+{stakingSimulation.gain1y.toFixed(4)} SOL</p>
+                </div>
+              </div>
+              {stakingSimulation.brlEquivalent !== null && (
+                <p className="text-xs text-center text-muted-foreground">
+                  Equivalente a aproximadamente <span className="font-semibold">R$ {stakingSimulation.brlEquivalent.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> em 1 ano
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground text-center italic">
+                Simulação baseada no rendimento estimado. Valores podem variar conforme condições da rede.
+              </p>
+            </div>
+          )}
           <Button
             onClick={handleDeposit}
             disabled={isBusy || !depositAmount || parseFloat(depositAmount) <= 0}

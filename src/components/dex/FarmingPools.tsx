@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,6 +12,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { PoolKey } from '@/services/solana/meteoraFarming';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 
 export const FarmingPools = () => {
   const { isConnected } = useUnifiedWallet();
