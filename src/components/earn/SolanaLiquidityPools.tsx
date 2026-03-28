@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +31,18 @@ export const SolanaLiquidityPools = () => {
   const [selectedPool, setSelectedPool] = useState<LiquidityPoolKey | null>(null);
   const [amountA, setAmountA] = useState('');
   const [amountB, setAmountB] = useState('');
+  const [usdBrl, setUsdBrl] = useState<number>(5.0);
+
+  // Fetch USD/BRL rate
+  useEffect(() => {
+    fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL')
+      .then(r => r.json())
+      .then(data => {
+        const rate = parseFloat(data?.USDBRL?.bid);
+        if (rate > 0) setUsdBrl(rate);
+      })
+      .catch(() => {});
+  }, []);
 
   if (!isConnected) {
     return (
@@ -229,17 +241,42 @@ export const SolanaLiquidityPools = () => {
               />
             </div>
 
-            {amountA && amountB && parseFloat(amountA) > 0 && parseFloat(amountB) > 0 && (
-              <div className="rounded-lg bg-muted/50 p-3 space-y-1 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Rendimento estimado</span>
-                  <span>{selectedPoolInfo && selectedPoolInfo.estimatedApy > 0 ? `~${selectedPoolInfo.estimatedApy.toFixed(1)}% estimado ao ano` : 'Rendimento variável'}</span>
+            {amountA && amountB && parseFloat(amountA) > 0 && parseFloat(amountB) > 0 && (() => {
+              const apy = selectedPoolInfo && selectedPoolInfo.estimatedApy > 0 ? selectedPoolInfo.estimatedApy / 100 : 0.10;
+              // Simplified: treat both token amounts as USD-equivalent for estimation
+              const totalUsd = parseFloat(amountA) + parseFloat(amountB);
+              const gain1m = totalUsd * (apy / 12);
+              const gain6m = totalUsd * (apy / 2);
+              const gain1y = totalUsd * apy;
+              const fmt = (v: number) => (v * usdBrl).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+              return (
+                <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Rendimento estimado</span>
+                    <span>{selectedPoolInfo && selectedPoolInfo.estimatedApy > 0 ? `~${selectedPoolInfo.estimatedApy.toFixed(1)}% estimado ao ano` : 'Rendimento variável (~10%)'}</span>
+                  </div>
+                  <div className="border-t border-border pt-2 space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado:</p>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Em 1 mês</span>
+                      <span className="text-accent font-medium">+{fmt(gain1m)} estimado</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Em 6 meses</span>
+                      <span className="text-accent font-medium">+{fmt(gain6m)} estimado</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Em 1 ano</span>
+                      <span className="text-accent font-medium">+{fmt(gain1y)} estimado</span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Simulação baseada no rendimento atual do par. O rendimento varia conforme o volume de trocas e pode ser maior ou menor.
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Rendimentos passados não garantem resultados futuros.
-                </p>
-              </div>
-            )}
+              );
+            })()}
 
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setShowDepositDialog(false)}>
