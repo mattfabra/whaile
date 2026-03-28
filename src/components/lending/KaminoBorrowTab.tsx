@@ -3,8 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Loader2, AlertTriangle, TrendingUp, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -52,6 +51,10 @@ export function KaminoBorrowTab() {
   const [repayModal, setRepayModal] = useState<BorrowPosition | null>(null);
   const [repayAmount, setRepayAmount] = useState('');
   const [isRepaying, setIsRepaying] = useState(false);
+
+  // Custom dropdown state
+  const [collateralDropdownOpen, setCollateralDropdownOpen] = useState(false);
+  const [borrowDropdownOpen, setBorrowDropdownOpen] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -298,18 +301,35 @@ export function KaminoBorrowTab() {
           </DialogHeader>
           <div className="space-y-4">
             {/* Collateral Selection */}
-            <div>
+            <div className="relative">
               <label className="text-sm font-medium mb-1 block">Moeda de garantia</label>
-              <Select value={collateralToken} onValueChange={setCollateralToken}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper" className="z-[9999]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                  {COLLATERAL_TOKENS.map(t => (
-                    <SelectItem key={t} value={t}>{KAMINO_TOKENS[t].label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <button
+                type="button"
+                className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                onClick={() => { setCollateralDropdownOpen(!collateralDropdownOpen); setBorrowDropdownOpen(false); }}
+              >
+                <span className="flex items-center gap-2">
+                  {KAMINO_TOKENS[collateralToken]?.icon} {KAMINO_TOKENS[collateralToken]?.label}
+                </span>
+                <ChevronDown className="h-4 w-4 opacity-50" />
+              </button>
+              {collateralDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-[9998]" onClick={() => setCollateralDropdownOpen(false)} />
+                  <div className="absolute top-full left-0 right-0 z-[9999] mt-1 rounded-md border bg-popover p-1 shadow-md">
+                    {COLLATERAL_TOKENS.map(t => (
+                      <button
+                        key={t}
+                        type="button"
+                        className={`flex w-full items-center gap-2 rounded-sm px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground cursor-pointer ${t === collateralToken ? 'bg-accent' : ''}`}
+                        onClick={() => { setCollateralToken(t); setCollateralDropdownOpen(false); }}
+                      >
+                        {KAMINO_TOKENS[t].icon} {KAMINO_TOKENS[t].label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             <div>
@@ -332,18 +352,35 @@ export function KaminoBorrowTab() {
             </div>
 
             {/* Borrow Token Selection */}
-            <div>
+            <div className="relative">
               <label className="text-sm font-medium mb-1 block">Moeda para receber</label>
-              <Select value={borrowToken} onValueChange={setBorrowToken}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper" className="z-[9999]" onCloseAutoFocus={(e) => e.preventDefault()}>
-                  {BORROWABLE_TOKENS.map(t => (
-                    <SelectItem key={t} value={t}>{KAMINO_TOKENS[t].label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <button
+                type="button"
+                className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                onClick={() => { setBorrowDropdownOpen(!borrowDropdownOpen); setCollateralDropdownOpen(false); }}
+              >
+                <span className="flex items-center gap-2">
+                  {KAMINO_TOKENS[borrowToken]?.icon} {KAMINO_TOKENS[borrowToken]?.label}
+                </span>
+                <ChevronDown className="h-4 w-4 opacity-50" />
+              </button>
+              {borrowDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-[9998]" onClick={() => setBorrowDropdownOpen(false)} />
+                  <div className="absolute top-full left-0 right-0 z-[9999] mt-1 rounded-md border bg-popover p-1 shadow-md">
+                    {BORROWABLE_TOKENS.map(t => (
+                      <button
+                        key={t}
+                        type="button"
+                        className={`flex w-full items-center gap-2 rounded-sm px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground cursor-pointer ${t === borrowToken ? 'bg-accent' : ''}`}
+                        onClick={() => { setBorrowToken(t); setBorrowDropdownOpen(false); }}
+                      >
+                        {KAMINO_TOKENS[t].icon} {KAMINO_TOKENS[t].label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             <div>

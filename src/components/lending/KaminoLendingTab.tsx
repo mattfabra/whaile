@@ -197,9 +197,12 @@ export function KaminoLendingTab() {
 
   return (
     <div className="space-y-6">
-      <div className="text-center mb-6">
+      <div className="text-center mb-6 space-y-2">
         <p className="text-muted-foreground">
           Deposite suas moedas e receba juros todo dia. Seu dinheiro continua sendo seu — resgate quando quiser.
+        </p>
+        <p className="text-xs text-muted-foreground/70">
+          Os rendimentos variam conforme a demanda do mercado. Em períodos de alta, os juros tendem a subir significativamente.
         </p>
       </div>
 
@@ -293,6 +296,17 @@ export function KaminoLendingTab() {
                       Emprestar
                     </Button>
                   </div>
+                  {/* Conditional notes per token */}
+                  {(token === 'USDC' || token === 'USDT') && apy < 3 && (
+                    <p className="text-xs text-yellow-500 mt-2">
+                      Rendimento atual baixo — mercado com pouca demanda. Considere outras opções na área Renda Real.
+                    </p>
+                  )}
+                  {(token === 'BTC' || token === 'ETH') && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Rendimento baixo mas seu ativo continua com potencial de valorização.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             );
