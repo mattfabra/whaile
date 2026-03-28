@@ -1,83 +1,49 @@
 
 
-## Plano: Corrigir integração Kamino Finance (Lending & Borrow)
+## Plano: 3 Correções (Dropdown, Onboarding, Rendimentos Lending)
 
-### Problema identificado
+### CORREÇÃO 1 — Dropdown fecha rápido no modal "Pegar Emprestado"
 
-O serviço `kaminoLendingService.ts` usa endpoints REST inexistentes (`/v2/lending/deposit`, `/v2/lending/withdraw`, etc.). A API real do Kamino usa endpoints no path `/ktx/klend/...` com parâmetros diferentes. Além disso, o fluxo de borrow não deposita o colateral on-chain antes de pegar emprestado.
+**Problema**: O `Select` do Radix UI dentro de `Dialog` causa conflito de foco. A correção anterior (`position="popper"` + `z-[9999]`) não foi suficiente.
 
-### O que será corrigido
+**Solução**: Substituir os componentes `Select` por um seletor customizado simples usando estado local e botões, eliminando o conflito Radix Dialog + Radix Select.
 
-**1. Corrigir endpoints da API Kamino** (`src/services/solana/kaminoLendingService.ts`)
+**Arquivo**: `src/components/lending/KaminoBorrowTab.tsx`
+- Substituir os dois `<Select>` (collateral e borrow token) por um dropdown customizado com estado `open/closed` controlado manualmente
+- Usar um `div` com `position: absolute` e `z-index` alto em vez do Radix Select
+- Cada opção é um botão que ao clicar seleciona o valor e fecha o dropdown
 
-Substituir TODOS os endpoints falsos pelos endpoints reais da API KTX do Kamino:
+### CORREÇÃO 2 — Onboarding "wallet em manutenção"
 
-| Operação | Endpoint atual (errado) | Endpoint correto |
-|----------|------------------------|-------------------|
-| Depósito | `POST /v2/lending/deposit` | `POST /ktx/klend/deposit` |
-| Resgate | `POST /v2/lending/withdraw` | `POST /ktx/klend/withdraw` |
-| Empréstimo | `POST /v2/lending/borrow` | `POST /ktx/klend/borrow` |
-| Pagamento | `POST /v2/lending/repay` | `POST /ktx/klend/repay` |
-| APY/Métricas | `GET /v2/lending/markets/.../reserves` | `GET /kamino-market/{pubkey}/reserves/metrics` |
+**Problema**: O `AccountCreationStep` foi completamente esvaziado. O código atual:
+- Mostra "Sistema de wallet em manutenção"
+- O botão "Criar com Email" está `disabled`
+- Não importa nem usa `usePrivy()` ou `login()`
+- É apenas um placeholder morto
 
-**2. Corrigir parâmetros das chamadas**
+**Solução**: Reescrever `AccountCreationStep` para usar Privy corretamente.
 
-Os parâmetros atuais estão errados. Correções necessárias:
-- `owner` → `wallet` (nome do campo)
-- `reserve`: enviar o **endereço da reserva** (não o mint do token). Buscar dinamicamente do endpoint de métricas
-- `amount`: enviar como **string decimal** (ex: `"1.5"`) em vez de lamports inteiros
-- Remover campo `market` do body (já está no path para métricas, e no body para KTX usa `market` corretamente)
+**Arquivo**: `src/components/onboarding/AccountCreationStep.tsx`
+- Importar `usePrivy` de `@privy-io/react-auth`
+- Usar `ready` do Privy para saber quando o SDK inicializou
+- Enquanto `!ready`: mostrar loading "Carregando..."
+- Quando `ready`: mostrar botão "Criar com Email" habilitado que chama `login()`
+- Remover toda menção a "manutenção"
+- Usar `useEffect` para detectar quando `authenticated` muda para `true` e extrair o endereço Solana do `user.linkedAccounts`, chamando `onComplete(address)`
+- Adicionar subtítulo: "Crie sua carteira Whaile usando email ou Google. É rápido e gratuito."
 
-**3. Buscar endereços das reservas dinamicamente**
+### CORREÇÃO 3 — Melhorar exibição de rendimentos no Emprestar
 
-Adicionar mapeamento de reserve addresses por token. Buscar do endpoint `GET /kamino-market/{market}/reserves/metrics` que retorna:
-- `reserve`: endereço da reserva (base58)
-- `liquidityToken`: símbolo (SOL, USDC, etc.)
-- `liquidityTokenMint`: mint address
-- `supplyApy`, `borrowApy`: taxas reais
-
-Cachear esses dados para uso nas transações.
-
-**4. Corrigir fluxo de borrow (colateral)**
-
-O fluxo atual pula o depósito de colateral. Corrigir para:
-1. Primeiro: depositar o token de colateral via `/ktx/klend/deposit`
-2. Depois: executar o borrow via `/ktx/klend/borrow`
-3. São **duas transações separadas** que o usuário precisa assinar
-
-**5. Corrigir endpoint de métricas/APY**
-
-Substituir `fetchKaminoReserves()` para usar o endpoint correto:
-```
-GET https://api.kamino.finance/kamino-market/7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF/reserves/metrics
-```
-
-A resposta retorna array com objetos contendo `reserve`, `liquidityToken`, `supplyApy`, `borrowApy`, etc.
+**Arquivo**: `src/components/lending/KaminoLendingTab.tsx`
+- Adicionar nota no topo (abaixo da descrição existente): "Os rendimentos variam conforme a demanda do mercado. Em períodos de alta, os juros tendem a subir significativamente."
+- Para cada token na lista, adicionar lógica condicional:
+  - Se token é USDC ou USDT e APY < 3%: exibir badge "Rendimento atual baixo — mercado com pouca demanda. Considere outras opções na área Renda Real."
+  - Se token é BTC (Bitcoin) ou ETH (Ethereum): adicionar nota "Rendimento baixo mas seu ativo continua com potencial de valorização."
+- Usar `KAMINO_TOKENS[token]` para determinar o tipo de token
 
 ### Arquivos modificados
 
-1. **`src/services/solana/kaminoLendingService.ts`** — Reescrever: corrigir todos os endpoints, parâmetros, e adicionar cache de reserve addresses
-2. **`src/components/lending/KaminoBorrowTab.tsx`** — Atualizar fluxo de borrow para executar 2 transações (depósito de colateral + borrow)
-3. **`src/services/solana/kaminoLending.ts`** — Corrigir endpoints (mesmo problema do outro arquivo de serviço)
-
-### Detalhes técnicos
-
-**Formato correto das chamadas KTX:**
-```
-POST https://api.kamino.finance/ktx/klend/deposit
-Body: {
-  "wallet": "UserWalletBase58",
-  "market": "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF",
-  "reserve": "ReserveAddressBase58",  // NOT mint address
-  "amount": "1.5"                     // decimal string, NOT lamports
-}
-Response: base64-encoded VersionedTransaction
-```
-
-**Fluxo de borrow corrigido:**
-1. Usuário seleciona colateral (ex: 1 SOL) e valor a pegar (ex: 50 USDC)
-2. Sistema busca reserve address do SOL
-3. Transação 1: `POST /ktx/klend/deposit` com SOL como colateral → assinar → enviar
-4. Transação 2: `POST /ktx/klend/borrow` com USDC como token a receber → assinar → enviar
-5. Se qualquer transação falhar, informar o usuário com mensagem clara
+1. `src/components/lending/KaminoBorrowTab.tsx` — Dropdown customizado
+2. `src/components/onboarding/AccountCreationStep.tsx` — Reescrever com Privy
+3. `src/components/lending/KaminoLendingTab.tsx` — Notas de rendimento
 
