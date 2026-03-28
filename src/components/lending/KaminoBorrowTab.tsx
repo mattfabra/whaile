@@ -290,7 +290,7 @@ export function KaminoBorrowTab() {
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent position="popper" className="z-[9999]" onCloseAutoFocus={(e) => e.preventDefault()}>
                   {COLLATERAL_TOKENS.map(t => (
                     <SelectItem key={t} value={t}>{KAMINO_TOKENS[t].label}</SelectItem>
                   ))}
@@ -324,7 +324,7 @@ export function KaminoBorrowTab() {
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent position="popper" className="z-[9999]" onCloseAutoFocus={(e) => e.preventDefault()}>
                   {BORROWABLE_TOKENS.map(t => (
                     <SelectItem key={t} value={t}>{KAMINO_TOKENS[t].label}</SelectItem>
                   ))}
