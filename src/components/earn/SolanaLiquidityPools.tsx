@@ -97,7 +97,7 @@ export const SolanaLiquidityPools = () => {
           : 0;
 
         return (
-          <Card key={pool.key} className={!pool.available ? 'opacity-60' : ''}>
+          <Card key={pool.key}>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-lg">
@@ -148,12 +148,6 @@ export const SolanaLiquidityPools = () => {
                 </div>
               )}
 
-              {!pool.available && (
-                <div className="text-center py-2">
-                  <Badge variant="outline">Em preparação</Badge>
-                </div>
-              )}
-
               {/* Actions */}
               <div className="flex gap-2">
                 <Button
@@ -162,7 +156,7 @@ export const SolanaLiquidityPools = () => {
                     setSelectedPool(pool.key);
                     setShowDepositDialog(true);
                   }}
-                  disabled={isDepositing || !pool.available}
+                  disabled={isDepositing}
                 >
                   Depositar
                 </Button>
