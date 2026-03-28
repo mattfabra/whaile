@@ -93,24 +93,45 @@ async function getDlmmPool(poolKey: LiquidityPoolKey): Promise<DLMM> {
   return dlmmPool;
 }
 
-// Default APY estimates for fallback
-const DEFAULT_APY: Record<string, number> = {
-  'SOL/USDT': 15.2,
-  'SOL/USDC': 18.5,
-  'USDT/USDC': 8.7,
-  'Bitcoin/USDC': 12.3,
-  'Bitcoin/SOL': 14.8,
-  'Ethereum/USDC': 11.5,
-  'Ethereum/SOL': 13.2,
-};
+// Fetch real APY/TVL data from DexScreener API
+async function fetchDexScreenerData(): Promise<Record<string, { apy: number; tvl: number; volume24h: number }>> {
+  const result: Record<string, { apy: number; tvl: number; volume24h: number }> = {};
+  try {
+    const addresses = Object.entries(LIQUIDITY_POOLS).map(([, p]) => p.address).join(',');
+    const resp = await fetch(`https://api.dexscreener.com/latest/dex/pairs/solana/${addresses}`);
+    if (!resp.ok) return result;
+    const data = await resp.json();
+
+    for (const pair of data.pairs || []) {
+      const poolEntry = Object.entries(LIQUIDITY_POOLS).find(([, p]) => p.address === pair.pairAddress);
+      if (!poolEntry) continue;
+
+      const volume24h = pair.volume?.h24 || 0;
+      const liquidity = pair.liquidity?.usd || 0;
+      // Estimate APY: (daily fees / TVL) * 365 * 100
+      // Assume ~0.3% average fee on volume
+      const dailyFees = volume24h * 0.003;
+      const apy = liquidity > 0 ? (dailyFees / liquidity) * 365 * 100 : 0;
+
+      result[poolEntry[0]] = { apy: Math.round(apy * 10) / 10, tvl: liquidity, volume24h };
+    }
+  } catch (err) {
+    console.warn('[MeteoraLiquidity] DexScreener fetch failed:', err);
+  }
+  return result;
+}
 
 export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
   const pools: LiquidityPoolInfo[] = [];
 
+  // Fetch real market data in parallel with SDK data
+  const marketData = await fetchDexScreenerData();
+
   for (const [key, pool] of Object.entries(LIQUIDITY_POOLS)) {
     const poolKey = key as LiquidityPoolKey;
-    let estimatedApy = DEFAULT_APY[key] || 10;
-    let tvl: number | null = null;
+    const dexData = marketData[key];
+    let estimatedApy = dexData?.apy || 0;
+    let tvl: number | null = dexData?.tvl || null;
     let feeRate: number | null = null;
     let activeBinId: number | null = null;
     let available = true;
@@ -122,12 +143,16 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
 
       const lbPair = dlmmPool.lbPair;
       feeRate = lbPair.parameters.baseFactor / 10000;
-      estimatedApy = feeRate * 365 * 100;
 
-      console.log(`[MeteoraLiquidity] ${key}: activeBin=${activeBinId}, feeRate=${feeRate}`);
+      // If no DexScreener data, estimate from on-chain fee rate
+      if (!dexData) {
+        estimatedApy = feeRate * 365 * 100;
+      }
+
+      console.log(`[MeteoraLiquidity] ${key}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}%`);
     } catch (err) {
-      console.warn(`[MeteoraLiquidity] Pool ${key} unavailable:`, err);
-      available = false;
+      console.warn(`[MeteoraLiquidity] Pool ${key} SDK unavailable, using market data only:`, err);
+      // Pool is still available for display even if SDK fails momentarily
     }
 
     pools.push({
