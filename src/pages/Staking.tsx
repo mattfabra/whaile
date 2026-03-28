@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EarnStaking } from "@/components/earn/EarnStaking";
 
 const FarmingPools = lazy(() => import("@/components/dex/FarmingPools").then(m => ({ default: m.FarmingPools })));
-const LiquidityPools = lazy(() => import("@/components/dex/LiquidityPools").then(m => ({ default: m.LiquidityPools })));
+const SolanaLiquidityPools = lazy(() => import("@/components/earn/SolanaLiquidityPools").then(m => ({ default: m.SolanaLiquidityPools })));
 
 const LoadingFallback = () => (
   <div className="space-y-4">
@@ -89,7 +89,7 @@ const Staking = () => {
 
         <TabsContent value="liquidity">
           <Suspense fallback={<LoadingFallback />}>
-            <LiquidityPools />
+            <SolanaLiquidityPools />
           </Suspense>
         </TabsContent>
       </Tabs>

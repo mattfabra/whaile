@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { DEXSwap } from "@/components/dex/DEXSwap";
-import { LiquidityPools } from "@/components/dex/LiquidityPools";
+import { SolanaLiquidityPools } from "@/components/earn/SolanaLiquidityPools";
 import { GovernancePanel } from "@/components/dex/GovernancePanel";
 import { DEXAnalytics } from "@/components/dex/DEXAnalytics";
 
@@ -258,7 +258,7 @@ export function DEXIntegration() {
         </TabsContent>
 
         <TabsContent value="liquidity" className="mt-6">
-          <LiquidityPools />
+          <SolanaLiquidityPools />
         </TabsContent>
 
         <TabsContent value="governance" className="mt-6">

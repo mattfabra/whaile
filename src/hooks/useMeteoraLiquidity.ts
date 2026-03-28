@@ -1,0 +1,209 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import {
+  getLiquidityPoolsInfo,
+  addLiquidityToPool,
+  removeLiquidityFromPool,
+  getUserLiquidityPosition,
+  LiquidityPoolInfo,
+  LiquidityPoolKey,
+  LIQUIDITY_POOL_KEYS,
+  LiquidityPositionValue,
+} from '@/services/solana/meteoraLiquidity';
+
+export interface UserLiquidityDeposit {
+  pool: string;
+  totalA: number;
+  totalB: number;
+  createdAt: string;
+}
+
+export const useMeteoraLiquidity = () => {
+  const { address, signTransaction, isConnected } = useUnifiedWallet();
+
+  const [pools, setPools] = useState<LiquidityPoolInfo[]>([]);
+  const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>([]);
+  const [onChainPositions, setOnChainPositions] = useState<Record<string, LiquidityPositionValue | null>>({});
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDepositing, setIsDepositing] = useState(false);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+
+  // Load pools info
+  const loadPools = useCallback(async () => {
+    try {
+      const poolsData = await getLiquidityPoolsInfo();
+      setPools(poolsData);
+    } catch (err) {
+      console.error('[useMeteoraLiquidity] Error loading pools:', err);
+    }
+  }, []);
+
+  // Load user deposits from Supabase (farming_deposits table with liquidity-* pool keys)
+  const loadUserDeposits = useCallback(async () => {
+    if (!address) {
+      setUserDeposits([]);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('farming_deposits')
+        .select('*')
+        .eq('wallet_address', address)
+        .like('pool', 'liq-%')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      // Aggregate by pool
+      const aggregated: Record<string, UserLiquidityDeposit> = {};
+      for (const d of data || []) {
+        const poolKey = d.pool.replace('liq-', '');
+        if (!aggregated[poolKey]) {
+          aggregated[poolKey] = {
+            pool: poolKey,
+            totalA: 0,
+            totalB: 0,
+            createdAt: d.created_at,
+          };
+        }
+        aggregated[poolKey].totalA += Number(d.amount_token_a);
+        aggregated[poolKey].totalB += Number(d.amount_token_b);
+      }
+
+      setUserDeposits(Object.values(aggregated));
+    } catch (err) {
+      console.error('[useMeteoraLiquidity] Error loading deposits:', err);
+    }
+  }, [address]);
+
+  // Load on-chain position values
+  const loadOnChainPositions = useCallback(async () => {
+    if (!address) {
+      setOnChainPositions({});
+      return;
+    }
+
+    const positions: Record<string, LiquidityPositionValue | null> = {};
+
+    for (const poolKey of LIQUIDITY_POOL_KEYS) {
+      const hasDeposit = userDeposits.some(d => d.pool === poolKey);
+      if (!hasDeposit) {
+        positions[poolKey] = null;
+        continue;
+      }
+
+      try {
+        positions[poolKey] = await getUserLiquidityPosition(address, poolKey);
+      } catch {
+        positions[poolKey] = null;
+      }
+    }
+
+    setOnChainPositions(positions);
+  }, [address, userDeposits]);
+
+  // Load all data
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    await Promise.all([loadPools(), loadUserDeposits()]);
+    setIsLoading(false);
+  }, [loadPools, loadUserDeposits]);
+
+  useEffect(() => {
+    if (userDeposits.length > 0 && address) {
+      loadOnChainPositions();
+    }
+  }, [userDeposits, address, loadOnChainPositions]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Deposit liquidity
+  const deposit = useCallback(async (poolKey: LiquidityPoolKey, amountA: number, amountB: number) => {
+    if (!address || !signTransaction) {
+      toast.error('Conecte sua carteira primeiro');
+      return false;
+    }
+
+    setIsDepositing(true);
+    try {
+      const result = await addLiquidityToPool(signTransaction, address, poolKey, amountA, amountB);
+      if (!result.success) {
+        toast.error(result.error || 'Falha ao depositar');
+        return false;
+      }
+
+      // Save to Supabase with liq- prefix to distinguish from farming
+      const { error } = await supabase
+        .from('farming_deposits')
+        .insert({
+          wallet_address: address,
+          pool: `liq-${poolKey}`,
+          amount_token_a: amountA,
+          amount_token_b: amountB,
+          auto_compound: false,
+        });
+
+      if (error) throw error;
+
+      toast.success('Depósito realizado com sucesso!');
+      await loadUserDeposits();
+      return true;
+    } catch (err: any) {
+      console.error('[useMeteoraLiquidity] Deposit error:', err);
+      toast.error('Falha ao depositar');
+      return false;
+    } finally {
+      setIsDepositing(false);
+    }
+  }, [address, signTransaction, loadUserDeposits]);
+
+  // Withdraw liquidity
+  const withdraw = useCallback(async (poolKey: LiquidityPoolKey) => {
+    if (!address || !signTransaction) {
+      toast.error('Conecte sua carteira primeiro');
+      return false;
+    }
+
+    setIsWithdrawing(true);
+    try {
+      const result = await removeLiquidityFromPool(signTransaction, address, poolKey);
+      if (!result.success) {
+        toast.error(result.error || 'Falha ao resgatar');
+        return false;
+      }
+
+      toast.success('Resgate realizado com sucesso!');
+      await loadUserDeposits();
+      return true;
+    } catch (err) {
+      console.error('[useMeteoraLiquidity] Withdraw error:', err);
+      toast.error('Falha ao resgatar');
+      return false;
+    } finally {
+      setIsWithdrawing(false);
+    }
+  }, [address, signTransaction, loadUserDeposits]);
+
+  // Get deposit info for a specific pool
+  const getPoolDeposit = useCallback((poolKey: string) => {
+    return userDeposits.find(d => d.pool === poolKey) || null;
+  }, [userDeposits]);
+
+  return {
+    pools,
+    userDeposits,
+    onChainPositions,
+    isLoading,
+    isDepositing,
+    isWithdrawing,
+    deposit,
+    withdraw,
+    getPoolDeposit,
+    refreshData: loadData,
+  };
+};
