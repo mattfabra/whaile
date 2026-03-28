@@ -1,87 +1,83 @@
 
 
-## Plan: Reorganize Renda Real by Risk Profile + Add Kamino Finance
+## Plano: Corrigir integração Kamino Finance (Lending & Borrow)
 
-### Overview
-Replace the Brasil/EUA tab structure with 3 risk-profile sections (Conservador, Moderado, Arrojado) on a single scrollable page. Keep all existing Ondo/USDY integration. Add Kamino Finance USDC lending for the Moderado section.
+### Problema identificado
 
-### File Changes
+O serviço `kaminoLendingService.ts` usa endpoints REST inexistentes (`/v2/lending/deposit`, `/v2/lending/withdraw`, etc.). A API real do Kamino usa endpoints no path `/ktx/klend/...` com parâmetros diferentes. Além disso, o fluxo de borrow não deposita o colateral on-chain antes de pegar emprestado.
 
-#### 1. `src/components/earn/EarnRealYield.tsx` — Rewrite
-Remove Tabs (Brasil/EUA). Render 3 sections sequentially:
-- Section header with colored emoji indicator (green/yellow/red)
-- `<ConservadorSection />` — existing Ondo card
-- `<ModeradoSection />` — new Kamino card
-- `<ArrojadoSection />` — "Em breve" card
-- Footer note: "Tesouro Selic tokenizado — Em breve"
+### O que será corrigido
 
-Remove imports of `BrazilAssets`, `USAAssets`, Tabs.
+**1. Corrigir endpoints da API Kamino** (`src/services/solana/kaminoLendingService.ts`)
 
-#### 2. `src/components/earn/USAAssets.tsx` — Rename/Refactor to `ConservadorSection.tsx`
-Keep 100% of existing Ondo integration (balance, modals, yield simulation). Changes:
-- Remove Crédito Privado card
-- Update grid to single card (full width)
-- Update description text: "Seu dinheiro aplicado em títulos do governo dos Estados Unidos. Seguro, estável e em dólar."
-- Replace "USDY" display with "comprovante digital" where user-facing
+Substituir TODOS os endpoints falsos pelos endpoints reais da API KTX do Kamino:
 
-#### 3. `src/components/earn/ModeradoSection.tsx` — New
-Card "Renda em Dólar" with:
-- Badge green "Ativo"
-- Description: "Seu dinheiro emprestado para traders profissionais e gera rendimento em dólar todo dia."
-- ~10% a.a. yield info
-- Balance display (kUSDC from Kamino)
-- "Investir agora" button → opens `InvestKaminoModal`
-- "Resgatar" button when balance > 0
+| Operação | Endpoint atual (errado) | Endpoint correto |
+|----------|------------------------|-------------------|
+| Depósito | `POST /v2/lending/deposit` | `POST /ktx/klend/deposit` |
+| Resgate | `POST /v2/lending/withdraw` | `POST /ktx/klend/withdraw` |
+| Empréstimo | `POST /v2/lending/borrow` | `POST /ktx/klend/borrow` |
+| Pagamento | `POST /v2/lending/repay` | `POST /ktx/klend/repay` |
+| APY/Métricas | `GET /v2/lending/markets/.../reserves` | `GET /kamino-market/{pubkey}/reserves/metrics` |
 
-#### 4. `src/components/earn/ArrojadoSection.tsx` — New
-Simple card with red indicator, "Em breve" badge, description about high-yield opportunities. No functionality.
+**2. Corrigir parâmetros das chamadas**
 
-#### 5. `src/components/earn/InvestKaminoModal.tsx` — New
-Modal similar to InvestUSDYModal:
-- Title: "Investir em Renda em Dólar"
-- Description: "Seu dinheiro é emprestado para traders profissionais. Rendimento estimado de 10% ao ano em dólar."
-- USDC amount input
-- Yield simulation (5% for 6mo, 10% for 1yr) with BRL conversion
-- On confirm: deposit USDC into Kamino lending via klend-sdk
-- Save to `rwa_investments` with `asset: 'KAMINO-USDC'`
+Os parâmetros atuais estão errados. Correções necessárias:
+- `owner` → `wallet` (nome do campo)
+- `reserve`: enviar o **endereço da reserva** (não o mint do token). Buscar dinamicamente do endpoint de métricas
+- `amount`: enviar como **string decimal** (ex: `"1.5"`) em vez de lamports inteiros
+- Remover campo `market` do body (já está no path para métricas, e no body para KTX usa `market` corretamente)
 
-#### 6. `src/components/earn/RedeemKaminoModal.tsx` — New
-Withdraw from Kamino lending reserve. Similar structure to RedeemUSDYModal.
+**3. Buscar endereços das reservas dinamicamente**
 
-#### 7. `src/services/solana/kaminoLending.ts` — New
-Service using `@kamino-finance/klend-sdk`:
-- `getMarket()`: load Kamino main market, get USDC reserve stats (APY, total deposits)
-- `buildDepositTx()`: use `KaminoAction.buildDepositReserveLiquidityTxns` to build deposit transaction
-- `buildWithdrawTx()`: use `KaminoAction.buildWithdrawTxns` to build withdraw transaction
-- Market address: `7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF` (Kamino main market)
+Adicionar mapeamento de reserve addresses por token. Buscar do endpoint `GET /kamino-market/{market}/reserves/metrics` que retorna:
+- `reserve`: endereço da reserva (base58)
+- `liquidityToken`: símbolo (SOL, USDC, etc.)
+- `liquidityTokenMint`: mint address
+- `supplyApy`, `borrowApy`: taxas reais
 
-#### 8. `src/hooks/useKaminoLending.ts` — New
-Hook that wraps the service:
-- `deposit(amount)`: build tx → sign via Privy → send → save to Supabase
-- `withdraw(amount)`: build tx → sign via Privy → send
-- `balance`: user's deposited USDC in Kamino (from obligation)
-- `apy`: current USDC lending APY from reserve stats
+Cachear esses dados para uso nas transações.
 
-#### 9. Install `@kamino-finance/klend-sdk`
+**4. Corrigir fluxo de borrow (colateral)**
 
-#### 10. Delete `src/components/earn/BrazilAssets.tsx` — No longer needed
+O fluxo atual pula o depósito de colateral. Corrigir para:
+1. Primeiro: depositar o token de colateral via `/ktx/klend/deposit`
+2. Depois: executar o borrow via `/ktx/klend/borrow`
+3. São **duas transações separadas** que o usuário precisa assinar
 
-### Technical Details
-- Kamino deposit flow: `KaminoAction.buildDepositReserveLiquidityTxns(market, amount, usdcMint, signer, obligation)` returns transaction instructions → build VersionedTransaction → sign via Privy → send via RPC
-- Kamino withdraw flow: `KaminoAction.buildWithdrawTxns(market, amount, usdcMint, signer, obligation)`
-- User balance: `market.getObligationByWallet(walletPubkey)` to get deposited amounts
-- APY: `market.getReserve("USDC").stats.supplyAPY`
-- All user-facing text in Portuguese, no technical terms (Kamino, kUSDC, etc.)
+**5. Corrigir endpoint de métricas/APY**
 
-### Files Summary
-1. `src/components/earn/EarnRealYield.tsx` — rewrite (remove tabs, 3 sections)
-2. `src/components/earn/ConservadorSection.tsx` — renamed from USAAssets (keep Ondo)
-3. `src/components/earn/ModeradoSection.tsx` — new (Kamino card)
-4. `src/components/earn/ArrojadoSection.tsx` — new (Em breve)
-5. `src/components/earn/InvestKaminoModal.tsx` — new modal
-6. `src/components/earn/RedeemKaminoModal.tsx` — new modal
-7. `src/services/solana/kaminoLending.ts` — new service
-8. `src/hooks/useKaminoLending.ts` — new hook
-9. Delete `src/components/earn/BrazilAssets.tsx`
-10. Delete `src/components/earn/USAAssets.tsx` (replaced by ConservadorSection)
+Substituir `fetchKaminoReserves()` para usar o endpoint correto:
+```
+GET https://api.kamino.finance/kamino-market/7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF/reserves/metrics
+```
+
+A resposta retorna array com objetos contendo `reserve`, `liquidityToken`, `supplyApy`, `borrowApy`, etc.
+
+### Arquivos modificados
+
+1. **`src/services/solana/kaminoLendingService.ts`** — Reescrever: corrigir todos os endpoints, parâmetros, e adicionar cache de reserve addresses
+2. **`src/components/lending/KaminoBorrowTab.tsx`** — Atualizar fluxo de borrow para executar 2 transações (depósito de colateral + borrow)
+3. **`src/services/solana/kaminoLending.ts`** — Corrigir endpoints (mesmo problema do outro arquivo de serviço)
+
+### Detalhes técnicos
+
+**Formato correto das chamadas KTX:**
+```
+POST https://api.kamino.finance/ktx/klend/deposit
+Body: {
+  "wallet": "UserWalletBase58",
+  "market": "7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF",
+  "reserve": "ReserveAddressBase58",  // NOT mint address
+  "amount": "1.5"                     // decimal string, NOT lamports
+}
+Response: base64-encoded VersionedTransaction
+```
+
+**Fluxo de borrow corrigido:**
+1. Usuário seleciona colateral (ex: 1 SOL) e valor a pegar (ex: 50 USDC)
+2. Sistema busca reserve address do SOL
+3. Transação 1: `POST /ktx/klend/deposit` com SOL como colateral → assinar → enviar
+4. Transação 2: `POST /ktx/klend/borrow` com USDC como token a receber → assinar → enviar
+5. Se qualquer transação falhar, informar o usuário com mensagem clara
 
