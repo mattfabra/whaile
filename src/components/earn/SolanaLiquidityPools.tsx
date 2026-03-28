@@ -97,7 +97,7 @@ export const SolanaLiquidityPools = () => {
           : 0;
 
         return (
-          <Card key={pool.key} className={!pool.available ? 'opacity-60' : ''}>
+          <Card key={pool.key}>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-lg">
