@@ -1,89 +1,99 @@
 /**
- * Kamino Finance Lending Service
- * 
- * Integrates with Kamino's KLend program on Solana for USDC lending.
- * Program: KLend2g3cP87fffoy8q1mQqGKjrL9UFf7jBDqhLegRS
- * Main Market: 7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF
+ * Kamino Finance Lending Service (Simple USDC)
+ * Used by Renda Real / Moderado section.
+ * Uses Kamino's real KTX API endpoints.
  */
 
-import { Connection, PublicKey, VersionedTransaction, TransactionMessage, TransactionInstruction } from '@solana/web3.js';
-import { getAssociatedTokenAddress, createAssociatedTokenAccountInstruction, TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 
-const KAMINO_PROGRAM_ID = new PublicKey('KLend2g3cP87fffoy8q1mQqGKjrL9UFf7jBDqhLegRS');
-const KAMINO_MAIN_MARKET = new PublicKey('7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF');
-const USDC_MINT = new PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
-
+const KAMINO_MAIN_MARKET = '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF';
+const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const KAMINO_API_BASE = 'https://api.kamino.finance';
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 /**
- * Build a deposit transaction for Kamino lending.
- * Uses Jupiter swap USDC→kUSDC as a simplified approach since 
- * direct klend-sdk has heavy dependencies.
+ * Get USDC reserve address from Kamino metrics API.
+ */
+async function getUsdcReserveAddress(): Promise<string> {
+  try {
+    const res = await fetch(
+      `${KAMINO_API_BASE}/kamino-market/${KAMINO_MAIN_MARKET}/reserves/metrics`
+    );
+    if (!res.ok) throw new Error('API error');
+    const data = await res.json();
+    if (!Array.isArray(data)) throw new Error('Unexpected response');
+
+    const usdcReserve = data.find(
+      (r: any) => (r?.liquidityTokenMint || r?.liquidity?.mintPubkey) === USDC_MINT
+    );
+    if (!usdcReserve?.reserve) throw new Error('USDC reserve not found');
+    return usdcReserve.reserve;
+  } catch (e) {
+    console.warn('[Kamino] Could not fetch USDC reserve address:', e);
+    throw new Error('Não foi possível encontrar a reserva USDC no Kamino');
+  }
+}
+
+/**
+ * Build a deposit transaction for Kamino USDC lending via KTX API.
  */
 export async function buildKaminoDepositTx(
   userPubkey: PublicKey,
   amountUsdc: number,
 ): Promise<VersionedTransaction> {
-  const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
-  
-  // Use Jupiter to swap USDC into Kamino's lending position
-  // Kamino kUSDC (lending receipt token) can be obtained via Jupiter
-  const amountLamports = Math.floor(amountUsdc * 1_000_000); // USDC has 6 decimals
-  
-  // Fetch swap transaction from Jupiter
-  const quoteResponse = await fetch(
-    `https://quote-api.jup.ag/v6/quote?inputMint=${USDC_MINT.toBase58()}&outputMint=JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN&amount=${amountLamports}&slippageBps=100`
-  );
-  
-  // For Kamino, we use a direct deposit approach via their API
-  const response = await fetch('https://api.kamino.finance/v2/lending/deposit', {
+  const reserveAddress = await getUsdcReserveAddress();
+
+  const response = await fetch(`${KAMINO_API_BASE}/ktx/klend/deposit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      market: KAMINO_MAIN_MARKET.toBase58(),
-      reserve: USDC_MINT.toBase58(),
-      amount: amountLamports,
-      owner: userPubkey.toBase58(),
+      wallet: userPubkey.toBase58(),
+      market: KAMINO_MAIN_MARKET,
+      reserve: reserveAddress,
+      amount: amountUsdc.toString(),
     }),
   });
 
   if (!response.ok) {
-    throw new Error('Erro ao preparar depósito');
+    const errorText = await response.text().catch(() => '');
+    throw new Error(`Erro ao preparar depósito: ${response.status} ${errorText}`);
   }
 
-  const { transaction: txBase64 } = await response.json();
-  const txBuffer = Buffer.from(txBase64, 'base64');
-  return VersionedTransaction.deserialize(txBuffer);
+  const data = await response.json();
+  const txBase64 = data?.transaction || data;
+  if (typeof txBase64 !== 'string') throw new Error('Resposta inesperada da API Kamino');
+  return VersionedTransaction.deserialize(Buffer.from(txBase64, 'base64'));
 }
 
 /**
- * Build a withdraw transaction from Kamino lending.
+ * Build a withdraw transaction from Kamino USDC lending via KTX API.
  */
 export async function buildKaminoWithdrawTx(
   userPubkey: PublicKey,
   amountUsdc: number,
 ): Promise<VersionedTransaction> {
-  const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
-  const amountLamports = Math.floor(amountUsdc * 1_000_000);
+  const reserveAddress = await getUsdcReserveAddress();
 
-  const response = await fetch('https://api.kamino.finance/v2/lending/withdraw', {
+  const response = await fetch(`${KAMINO_API_BASE}/ktx/klend/withdraw`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      market: KAMINO_MAIN_MARKET.toBase58(),
-      reserve: USDC_MINT.toBase58(),
-      amount: amountLamports,
-      owner: userPubkey.toBase58(),
+      wallet: userPubkey.toBase58(),
+      market: KAMINO_MAIN_MARKET,
+      reserve: reserveAddress,
+      amount: amountUsdc.toString(),
     }),
   });
 
   if (!response.ok) {
-    throw new Error('Erro ao preparar resgate');
+    const errorText = await response.text().catch(() => '');
+    throw new Error(`Erro ao preparar resgate: ${response.status} ${errorText}`);
   }
 
-  const { transaction: txBase64 } = await response.json();
-  const txBuffer = Buffer.from(txBase64, 'base64');
-  return VersionedTransaction.deserialize(txBuffer);
+  const data = await response.json();
+  const txBase64 = data?.transaction || data;
+  if (typeof txBase64 !== 'string') throw new Error('Resposta inesperada da API Kamino');
+  return VersionedTransaction.deserialize(Buffer.from(txBase64, 'base64'));
 }
 
 /**
@@ -92,20 +102,18 @@ export async function buildKaminoWithdrawTx(
 export async function getKaminoBalance(walletAddress: string): Promise<number> {
   try {
     const response = await fetch(
-      `https://api.kamino.finance/v2/lending/obligations?market=${KAMINO_MAIN_MARKET.toBase58()}&owner=${walletAddress}`
+      `${KAMINO_API_BASE}/kamino-market/${KAMINO_MAIN_MARKET}/obligations?wallet=${walletAddress}`
     );
 
     if (!response.ok) return 0;
 
     const data = await response.json();
-    
     if (!data || !Array.isArray(data) || data.length === 0) return 0;
 
-    // Find USDC deposit in obligations
     for (const obligation of data) {
       if (obligation.deposits) {
         for (const deposit of obligation.deposits) {
-          if (deposit.mintAddress === USDC_MINT.toBase58()) {
+          if (deposit.mintAddress === USDC_MINT) {
             return deposit.amount || 0;
           }
         }
@@ -132,9 +140,7 @@ export async function sendKaminoTransaction(
       skipPreflight: false,
       maxRetries: 3,
     });
-
     await connection.confirmTransaction(txSignature, 'confirmed');
-
     return { success: true, txSignature };
   } catch (error: any) {
     console.error('[Kamino] Transaction error:', error);

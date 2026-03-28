@@ -15,7 +15,8 @@ import { signVersionedTransaction } from '@/services/solana/signTransaction';
 import {
   KAMINO_TOKENS, COLLATERAL_TOKENS, BORROWABLE_TOKENS,
   fetchKaminoReserves, fetchTokenPrices,
-  buildKaminoBorrowTx, buildKaminoRepayTx, sendKaminoLendingTransaction,
+  buildKaminoBorrowTx, buildKaminoRepayTx, buildKaminoCollateralDepositTx,
+  sendKaminoLendingTransaction,
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
 
