@@ -148,12 +148,6 @@ export const SolanaLiquidityPools = () => {
                 </div>
               )}
 
-              {!pool.available && (
-                <div className="text-center py-2">
-                  <Badge variant="outline">Em preparação</Badge>
-                </div>
-              )}
-
               {/* Actions */}
               <div className="flex gap-2">
                 <Button
@@ -162,7 +156,7 @@ export const SolanaLiquidityPools = () => {
                     setSelectedPool(pool.key);
                     setShowDepositDialog(true);
                   }}
-                  disabled={isDepositing || !pool.available}
+                  disabled={isDepositing}
                 >
                   Depositar
                 </Button>
