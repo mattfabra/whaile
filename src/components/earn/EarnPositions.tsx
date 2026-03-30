@@ -154,8 +154,7 @@ const useRwaInvestments = (walletAddress: string | null) => {
   useEffect(() => { fetchInvestments(); }, [fetchInvestments]);
 
   const getByAsset = (asset: string) => investments.find(i => i.asset === asset) || null;
-  const getLendingPositions = () => investments.filter(i => i.asset.startsWith('KAMINO-LENDING-'));
-  return { investments, getByAsset, getLendingPositions, refetch: fetchInvestments };
+  return { investments, getByAsset, refetch: fetchInvestments };
 };
 
 // ─── Borrow positions from Supabase ──────────────────────────────────
