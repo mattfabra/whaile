@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet, TrendingUp, Coins, Sprout, Landmark, Banknote } from "lucide-react";
+import { Wallet, TrendingUp, Coins, Sprout, Landmark } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
