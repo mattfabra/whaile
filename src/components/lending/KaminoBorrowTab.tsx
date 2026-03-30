@@ -113,7 +113,17 @@ export function KaminoBorrowTab() {
 
     setIsBorrowing(true);
     try {
-      // Step 1: Deposit collateral
+      // Best-effort fee: 0.1% on borrowed amount
+      const borrowFee = calculateBorrowFee(bAmount);
+      if (address && borrowFee > 0) {
+        try {
+          const feeResult = await sendWhaileFeeSOL(address, borrowFee * 0.001, signVersionedTransaction, wallets as any[]);
+          const brlAmount = usdBrlRate ? borrowFee * (prices[borrowToken] || 1) * brl : 0;
+          await saveFeeToDB(address, 'borrow', borrowFee, borrowToken, brlAmount, feeResult.txHash);
+        } catch (e) {
+          console.warn('[WhaileFee] Borrow fee failed, continuing:', e);
+        }
+      }
       toast.info('Etapa 1/2: Depositando garantia...');
       const collateralTx = await buildKaminoCollateralDepositTx(new PublicKey(address), collateralToken, cAmount);
       const signedCollateralTx = await signVersionedTransaction(collateralTx, wallets as any[]);
