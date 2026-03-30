@@ -6,6 +6,7 @@ import { validateIntent } from '@/services/alfred/validationEngine';
 import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
 import { useLending } from '@/hooks/useLending';
 import { useWallet } from '@/contexts/WalletContext';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from "@/hooks/use-toast";
 import { priceStore } from '@/services/crypto/price/priceStore';
