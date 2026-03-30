@@ -18,6 +18,8 @@ import {
   sendKaminoLendingTransaction,
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
+import { calculateBorrowFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface BorrowPosition {
   id: string;
