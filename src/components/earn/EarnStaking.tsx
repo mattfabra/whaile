@@ -74,6 +74,23 @@ export const EarnStaking = () => {
     const amount = parseFloat(withdrawAmount);
     if (!amount || amount <= 0) return;
     try {
+      // Calculate yield fee (5% on profit)
+      const currentBalance = selectedType === 'classic' ? classicSolEquivalent : premiumSolEquivalent;
+      const earnings = selectedType === 'classic' ? classicEarnings : premiumEarnings;
+      if (walletAddress && earnings && earnings > 0) {
+        const yieldPortion = (amount / currentBalance) * earnings;
+        const fee = calculateYieldFee(yieldPortion);
+        if (fee > 0) {
+          try {
+            const solFee = fee; // Already in SOL
+            const feeResult = await sendWhaileFeeSOL(walletAddress, solFee, signVersionedTransaction, wallets as any[]);
+            const brlAmount = solUsdPrice && usdBrlRate ? fee * solUsdPrice * usdBrlRate : 0;
+            await saveFeeToDB(walletAddress, 'staking', fee, 'SOL', brlAmount, feeResult.txHash);
+          } catch (e) {
+            console.warn('[WhaileFee] Staking fee failed, continuing:', e);
+          }
+        }
+      }
       await withdraw(selectedType, amount);
       setWithdrawAmount('');
       setActiveAction(null);
