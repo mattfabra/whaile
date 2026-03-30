@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Wallet, TrendingUp, Coins, Sprout, Landmark, Banknote } from "lucide-react";
+import { Wallet, TrendingUp, Coins, Sprout, Landmark } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
@@ -15,8 +15,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { StakingPositionCard } from "./StakingPositionCard";
 import { FarmingPositionCard } from "./FarmingPositionCard";
 import { RwaPositionCard, ProtectedPositionCard } from "./RwaPositionCard";
-import { LendingPositionCard, BorrowPositionCard } from "./LendingBorrowPositionCards";
-import { fetchTokenPrices } from "@/services/solana/kaminoLendingService";
 
 interface PositionCardProps {
   name: string;
@@ -156,57 +154,9 @@ const useRwaInvestments = (walletAddress: string | null) => {
   useEffect(() => { fetchInvestments(); }, [fetchInvestments]);
 
   const getByAsset = (asset: string) => investments.find(i => i.asset === asset) || null;
-  const getLendingPositions = () => investments.filter(i => i.asset.startsWith('KAMINO-LENDING-'));
-  return { investments, getByAsset, getLendingPositions, refetch: fetchInvestments };
+  return { investments, getByAsset, refetch: fetchInvestments };
 };
 
-// ─── Borrow positions from Supabase ──────────────────────────────────
-interface BorrowPositionData {
-  collateralToken: string;
-  collateralAmount: number;
-  borrowedToken: string;
-  borrowedAmount: number;
-  interestRate: number;
-  createdAt: string;
-}
-
-const useBorrowPositions = (walletAddress: string | null) => {
-  const [positions, setPositions] = useState<BorrowPositionData[]>([]);
-
-  const fetchPositions = useCallback(async () => {
-    if (!walletAddress) { setPositions([]); return; }
-    try {
-      const { data } = await supabase
-        .from('borrow_positions')
-        .select('*')
-        .eq('wallet_address', walletAddress)
-        .order('created_at', { ascending: true });
-
-      if (!data) return;
-      setPositions(data.map((r: any) => ({
-        collateralToken: r.collateral_token,
-        collateralAmount: Number(r.collateral_amount),
-        borrowedToken: r.borrowed_token,
-        borrowedAmount: Number(r.borrowed_amount),
-        interestRate: Number(r.interest_rate),
-        createdAt: r.created_at,
-      })));
-    } catch { /* silent */ }
-  }, [walletAddress]);
-
-  useEffect(() => { fetchPositions(); }, [fetchPositions]);
-
-  return { positions, refetch: fetchPositions };
-};
-
-// ─── Token prices hook ──────────────────────────────────────────────
-const useTokenPrices = () => {
-  const [prices, setPrices] = useState<Record<string, number>>({ SOL: 0, USDC: 1, USDT: 1, BTC: 0, ETH: 0 });
-  useEffect(() => {
-    fetchTokenPrices().then(setPrices).catch(() => {});
-  }, []);
-  return prices;
-};
 
 interface EarnPositionsProps {
   onNavigateTab: (tab: string) => void;
@@ -234,11 +184,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const { balance: mapleBalance } = useMapleLending();
 
   // RWA - Supabase investment history
-  const { getByAsset, getLendingPositions, refetch: refetchRwa } = useRwaInvestments(walletAddress);
-
-  // Lending & Borrow
-  const { positions: borrowPositions } = useBorrowPositions(walletAddress);
-  const tokenPrices = useTokenPrices();
+  const { getByAsset, refetch: refetchRwa } = useRwaInvestments(walletAddress);
 
   // Farming
   const {
@@ -339,45 +285,20 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     + (protectedOndo?.totalUsdc ?? 0) + (protectedMeteora?.totalUsdc ?? 0);
   const rwaEarningsUsd = rwaCards.reduce((s, c) => s + Math.max(0, c.balance - c.invested), 0);
 
-  // Lending positions (from rwa_investments with KAMINO-LENDING- prefix)
-  const lendingPositions = getLendingPositions().map(inv => {
-    const token = inv.asset.replace('KAMINO-LENDING-', '');
-    const priceUsd = tokenPrices[token] ?? 1;
-    const daysSince = inv.firstDate ? Math.max(0, (Date.now() - new Date(inv.firstDate).getTime()) / (1000 * 60 * 60 * 24)) : 0;
-    const apy = ({ SOL: 3, USDC: 8, USDT: 7, BTC: 2, ETH: 2.5 } as Record<string, number>)[token] ?? 5;
-    const yieldAmount = inv.totalUsdc * (apy / 100) * (daysSince / 365);
-    return { token, amount: inv.totalUsdc, firstDate: inv.firstDate, priceUsd, yieldUsd: yieldAmount * priceUsd, valueUsd: inv.totalUsdc * priceUsd };
-  });
-  const hasLending = lendingPositions.length > 0;
-
-  // Borrow totals
-  const hasBorrow = borrowPositions.length > 0;
-  const borrowTotalUsd = borrowPositions.reduce((s, b) => s + b.borrowedAmount * (tokenPrices[b.borrowedToken] ?? 1), 0);
-
-  const lendingTotalUsd = lendingPositions.reduce((s, l) => s + l.valueUsd, 0);
-  const lendingEarningsUsd = lendingPositions.reduce((s, l) => s + l.yieldUsd, 0);
-
-  const hasLendingBorrow = hasLending || hasBorrow;
-
-  const hasPositions = hasStaking || hasFarming || hasRwa || hasLendingBorrow;
+  const hasPositions = hasStaking || hasFarming || hasRwa;
 
   // Totals for summary
-  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotalUsd + lendingTotalUsd + borrowTotalUsd;
+  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotalUsd;
   const totalDailyYieldUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 365) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 365) +
     farmingAggregated.reduce((s, f: any) => s + ((f.depositedA * (f.tokenASymbol === 'SOL' ? solPrice : 1) + f.depositedB * (f.tokenBSymbol === 'SOL' ? solPrice : 1)) * (f.estimatedApy / 100) / 365), 0) +
-    rwaCards.reduce((s, c) => s + (Math.max(c.balance, c.invested) * (c.apy / 100) / 365), 0) +
-    lendingPositions.reduce((s, l) => {
-      const apy = ({ SOL: 3, USDC: 8, USDT: 7, BTC: 2, ETH: 2.5 } as Record<string, number>)[l.token] ?? 5;
-      return s + (l.valueUsd * (apy / 100) / 365);
-    }, 0);
+    rwaCards.reduce((s, c) => s + (Math.max(c.balance, c.invested) * (c.apy / 100) / 365), 0);
   const totalAccumulatedUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 12) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 12) +
     farmingEarningsUsd +
-    rwaEarningsUsd +
-    lendingEarningsUsd;
+    rwaEarningsUsd;
 
   if (!hasPositions) {
     return (
@@ -513,73 +434,6 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
               onNavigateFarming={() => onNavigateTab('farming')}
             />
           ))}
-        </div>
-      )}
-
-      {/* Meus Empréstimos — Lending & Borrow */}
-      {hasLendingBorrow && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Banknote className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold">Meus Empréstimos</h3>
-            </div>
-            <div className="text-right">
-              {hasLending && (
-                <span className="text-xs text-muted-foreground block">
-                  Emprestado: {rate ? fmtBrl(lendingTotalUsd * rate) : `$ ${lendingTotalUsd.toFixed(2)}`}
-                </span>
-              )}
-              {lendingEarningsUsd > 0 && (
-                <span className="text-xs text-accent block">
-                  Rendimento: +{rate ? fmtBrl(lendingEarningsUsd * rate) : `$ ${lendingEarningsUsd.toFixed(2)}`}
-                </span>
-              )}
-              {hasBorrow && (
-                <span className="text-xs text-muted-foreground block">
-                  Empréstimos ativos: {rate ? fmtBrl(borrowTotalUsd * rate) : `$ ${borrowTotalUsd.toFixed(2)}`}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Sub-seção: Dinheiro Emprestado */}
-          {hasLending && (
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Dinheiro Emprestado</h4>
-              {lendingPositions.map((pos) => (
-                <LendingPositionCard
-                  key={pos.token}
-                  token={pos.token}
-                  depositedAmount={pos.amount}
-                  depositDate={pos.firstDate}
-                  brlRate={rate}
-                  tokenPriceUsd={pos.priceUsd}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Sub-seção: Empréstimos Ativos */}
-          {hasBorrow && (
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Empréstimos Ativos</h4>
-              {borrowPositions.map((pos, idx) => (
-                <BorrowPositionCard
-                  key={`borrow-${idx}`}
-                  collateralToken={pos.collateralToken}
-                  collateralAmount={pos.collateralAmount}
-                  borrowedToken={pos.borrowedToken}
-                  borrowedAmount={pos.borrowedAmount}
-                  interestRate={pos.interestRate}
-                  borrowDate={pos.createdAt}
-                  brlRate={rate}
-                  collateralPriceUsd={tokenPrices[pos.collateralToken] ?? 1}
-                  borrowedPriceUsd={tokenPrices[pos.borrowedToken] ?? 1}
-                />
-              ))}
-            </div>
-          )}
         </div>
       )}
 
