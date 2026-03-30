@@ -184,11 +184,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const { balance: mapleBalance } = useMapleLending();
 
   // RWA - Supabase investment history
-  const { getByAsset, getLendingPositions, refetch: refetchRwa } = useRwaInvestments(walletAddress);
-
-  // Lending & Borrow
-  const { positions: borrowPositions } = useBorrowPositions(walletAddress);
-  const tokenPrices = useTokenPrices();
+  const { getByAsset, refetch: refetchRwa } = useRwaInvestments(walletAddress);
 
   // Farming
   const {
