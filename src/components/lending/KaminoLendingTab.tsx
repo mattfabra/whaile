@@ -423,6 +423,33 @@ export function KaminoLendingTab() {
                 min="0"
                 step="any"
               />
+              {/* Whaile Fee Info */}
+              {(() => {
+                const wAmount = parseFloat(withdrawAmount) || 0;
+                const pos = positions.find(p => p.token === withdrawModal);
+                if (pos && wAmount > 0) {
+                  const proportionalInvestment = pos.totalDeposited * (wAmount / pos.totalDeposited);
+                  const yieldEarned = Math.max(0, wAmount - proportionalInvestment);
+                  const fee = calculateYieldFee(yieldEarned);
+                  if (fee > 0) {
+                    return (
+                      <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2">
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          Taxa Whaile (5% sobre juros)
+                          <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
+                            <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
+                          </Tooltip></TooltipProvider>
+                        </span>
+                        <span className="font-medium">
+                          {fee.toLocaleString('pt-BR', { minimumFractionDigits: 4 })} {withdrawModal}
+                          {usdBrlRate && <span className="text-muted-foreground ml-1">(≈ R$ {(fee * (prices[withdrawModal!] || 1) * usdBrlRate).toFixed(2)})</span>}
+                        </span>
+                      </div>
+                    );
+                  }
+                }
+                return null;
+              })()}
             </div>
             <Button
               className="w-full"
