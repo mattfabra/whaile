@@ -2,10 +2,14 @@ import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet } from "lucide-react";
+import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { useWallets } from "@privy-io/react-auth";
+import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from "@/services/solana/whaileFeeService";
+import { signVersionedTransaction } from "@/services/solana/signTransaction";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export const EarnStaking = () => {
   const { walletAddress, isAuthenticated, signTransaction, login } = useUnifiedWallet();
