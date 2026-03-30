@@ -157,53 +157,6 @@ const useRwaInvestments = (walletAddress: string | null) => {
   return { investments, getByAsset, refetch: fetchInvestments };
 };
 
-// ─── Borrow positions from Supabase ──────────────────────────────────
-interface BorrowPositionData {
-  collateralToken: string;
-  collateralAmount: number;
-  borrowedToken: string;
-  borrowedAmount: number;
-  interestRate: number;
-  createdAt: string;
-}
-
-const useBorrowPositions = (walletAddress: string | null) => {
-  const [positions, setPositions] = useState<BorrowPositionData[]>([]);
-
-  const fetchPositions = useCallback(async () => {
-    if (!walletAddress) { setPositions([]); return; }
-    try {
-      const { data } = await supabase
-        .from('borrow_positions')
-        .select('*')
-        .eq('wallet_address', walletAddress)
-        .order('created_at', { ascending: true });
-
-      if (!data) return;
-      setPositions(data.map((r: any) => ({
-        collateralToken: r.collateral_token,
-        collateralAmount: Number(r.collateral_amount),
-        borrowedToken: r.borrowed_token,
-        borrowedAmount: Number(r.borrowed_amount),
-        interestRate: Number(r.interest_rate),
-        createdAt: r.created_at,
-      })));
-    } catch { /* silent */ }
-  }, [walletAddress]);
-
-  useEffect(() => { fetchPositions(); }, [fetchPositions]);
-
-  return { positions, refetch: fetchPositions };
-};
-
-// ─── Token prices hook ──────────────────────────────────────────────
-const useTokenPrices = () => {
-  const [prices, setPrices] = useState<Record<string, number>>({ SOL: 0, USDC: 1, USDT: 1, BTC: 0, ETH: 0 });
-  useEffect(() => {
-    fetchTokenPrices().then(setPrices).catch(() => {});
-  }, []);
-  return prices;
-};
 
 interface EarnPositionsProps {
   onNavigateTab: (tab: string) => void;
