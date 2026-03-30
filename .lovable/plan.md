@@ -1,49 +1,114 @@
 
 
-## Plano: 3 Correções (Dropdown, Onboarding, Rendimentos Lending)
+## Plano: Implementar taxas Whaile em todas as features
 
-### CORREÇÃO 1 — Dropdown fecha rápido no modal "Pegar Emprestado"
+### Visão geral
 
-**Problema**: O `Select` do Radix UI dentro de `Dialog` causa conflito de foco. A correção anterior (`position="popper"` + `z-[9999]`) não foi suficiente.
+Criar um sistema centralizado de cobrança de taxas (fee) que se integra em cada feature (Swap, Staking, Farming, Liquidez, Renda Real, Lending, Borrow). A taxa é enviada via transferência SOL/token para a wallet da Whaile antes ou após a operação principal. Cada cobrança é registrada no Supabase.
 
-**Solução**: Substituir os componentes `Select` por um seletor customizado simples usando estado local e botões, eliminando o conflito Radix Dialog + Radix Select.
+### Etapas
 
-**Arquivo**: `src/components/lending/KaminoBorrowTab.tsx`
-- Substituir os dois `<Select>` (collateral e borrow token) por um dropdown customizado com estado `open/closed` controlado manualmente
-- Usar um `div` com `position: absolute` e `z-index` alto em vez do Radix Select
-- Cada opção é um botão que ao clicar seleciona o valor e fecha o dropdown
+**1. Criar tabela `whaile_fees` no Supabase**
 
-### CORREÇÃO 2 — Onboarding "wallet em manutenção"
+Migration SQL:
+```sql
+CREATE TABLE public.whaile_fees (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  wallet_address text NOT NULL,
+  feature text NOT NULL,
+  fee_amount numeric NOT NULL DEFAULT 0,
+  fee_token text NOT NULL,
+  fee_amount_brl numeric DEFAULT 0,
+  tx_hash text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 
-**Problema**: O `AccountCreationStep` foi completamente esvaziado. O código atual:
-- Mostra "Sistema de wallet em manutenção"
-- O botão "Criar com Email" está `disabled`
-- Não importa nem usa `usePrivy()` ou `login()`
-- É apenas um placeholder morto
+ALTER TABLE public.whaile_fees ENABLE ROW LEVEL SECURITY;
 
-**Solução**: Reescrever `AccountCreationStep` para usar Privy corretamente.
+CREATE POLICY "Anyone can insert fees" ON public.whaile_fees FOR INSERT TO public
+  WITH CHECK (wallet_address IS NOT NULL AND length(wallet_address) > 30);
 
-**Arquivo**: `src/components/onboarding/AccountCreationStep.tsx`
-- Importar `usePrivy` de `@privy-io/react-auth`
-- Usar `ready` do Privy para saber quando o SDK inicializou
-- Enquanto `!ready`: mostrar loading "Carregando..."
-- Quando `ready`: mostrar botão "Criar com Email" habilitado que chama `login()`
-- Remover toda menção a "manutenção"
-- Usar `useEffect` para detectar quando `authenticated` muda para `true` e extrair o endereço Solana do `user.linkedAccounts`, chamando `onComplete(address)`
-- Adicionar subtítulo: "Crie sua carteira Whaile usando email ou Google. É rápido e gratuito."
+CREATE POLICY "Anyone can read own fees" ON public.whaile_fees FOR SELECT TO public
+  USING (true);
+```
 
-### CORREÇÃO 3 — Melhorar exibição de rendimentos no Emprestar
+**2. Criar serviço centralizado de taxas** (`src/services/solana/whaileFeeService.ts`)
 
-**Arquivo**: `src/components/lending/KaminoLendingTab.tsx`
-- Adicionar nota no topo (abaixo da descrição existente): "Os rendimentos variam conforme a demanda do mercado. Em períodos de alta, os juros tendem a subir significativamente."
-- Para cada token na lista, adicionar lógica condicional:
-  - Se token é USDC ou USDT e APY < 3%: exibir badge "Rendimento atual baixo — mercado com pouca demanda. Considere outras opções na área Renda Real."
-  - Se token é BTC (Bitcoin) ou ETH (Ethereum): adicionar nota "Rendimento baixo mas seu ativo continua com potencial de valorização."
-- Usar `KAMINO_TOKENS[token]` para determinar o tipo de token
+- Constante `WHAILE_FEE_WALLET = "remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M"`
+- Constantes de taxas: `SWAP_FEE_RATE = 0.001`, `YIELD_FEE_RATE = 0.05`, `BORROW_FEE_RATE = 0.001`
+- Função `sendWhaileFee(fromAddress, amountSol, signTransaction)` — envia SOL para fee wallet via `SystemProgram.transfer`
+- Função `calculateSwapFee(amount)` → 0.1%
+- Função `calculateYieldFee(yield)` → 5% do rendimento (retorna 0 se rendimento ≤ 0)
+- Função `calculateBorrowFee(amount)` → 0.1%
+- Função `saveFeeToDB(walletAddress, feature, feeAmount, feeToken, feeAmountBrl, txHash)`
+- A função de envio é best-effort: se falhar, loga o erro e retorna sem bloquear
 
-### Arquivos modificados
+**3. Integrar taxa no Swap** (`src/components/trading/quick-trade/TradingConfirmationDialog.tsx`)
 
-1. `src/components/lending/KaminoBorrowTab.tsx` — Dropdown customizado
-2. `src/components/onboarding/AccountCreationStep.tsx` — Reescrever com Privy
-3. `src/components/lending/KaminoLendingTab.tsx` — Notas de rendimento
+- Antes de `executeJupiterSwap()`, calcular 0.1% do `fromAmount`
+- Enviar taxa via `sendWhaileFee()` 
+- Exibir linha no modal: "Taxa Whaile: 0.1% = X [token]" + tooltip
+- Salvar no DB com feature = "swap"
+- Se envio da taxa falhar, prosseguir com o swap normalmente
+
+**4. Integrar taxa no Staking** (`src/components/earn/EarnStaking.tsx`)
+
+- No `handleWithdraw`, após o resgate, calcular rendimento = (valor resgatado - valor depositado original)
+- Se rendimento > 0, calcular 5% e enviar via `sendWhaileFee()`
+- Exibir no formulário de resgate: "Taxa Whaile: 5% sobre rendimento = X SOL"
+- Salvar no DB com feature = "staking"
+
+**5. Integrar taxa no Farming** (`src/components/earn/EarnFarming.tsx` + `GenericRedeemModal.tsx`)
+
+- Mesma lógica do Staking: calcular rendimento no resgate e cobrar 5%
+- Como o `GenericRedeemModal` é compartilhado, adicionar props opcionais: `feeFeature`, `originalInvestment`, `feeToken`
+- Quando essas props estiverem presentes, exibir e cobrar a taxa
+- Salvar no DB com feature = "farming"
+
+**6. Integrar taxa na Liquidez** (via `GenericRedeemModal` compartilhado)
+
+- Mesma lógica do Farming, usando feature = "liquidez"
+
+**7. Integrar taxa em Renda Real** (`RedeemUSDYModal`, `RedeemKaminoModal`, `GenericRedeemModal`)
+
+- Cada modal de resgate calcula rendimento (valor atual - investimento original do Supabase)
+- Cobrar 5% se rendimento > 0
+- feature = "renda_real"
+
+**8. Integrar taxa no Lending** (`src/components/lending/KaminoLendingTab.tsx`)
+
+- No `handleWithdraw`, calcular juros acumulados e cobrar 5%
+- Exibir: "Taxa Whaile: 5% sobre juros = X [token]"
+- feature = "lending"
+
+**9. Integrar taxa no Borrow** (`src/components/lending/KaminoBorrowTab.tsx`)
+
+- No `handleBorrow`, antes de executar, calcular 0.1% do valor emprestado
+- Enviar taxa e exibir: "Taxa Whaile: 0.1% = X [token]"
+- feature = "borrow"
+
+**10. Transparência — tooltip em todos os modais**
+
+- Adicionar ao lado de cada linha de taxa um ícone `Info` com tooltip: "Essa taxa mantém a plataforma funcionando e financia novas funcionalidades"
+- Converter valor da taxa para BRL via `useUsdBrlRate` e exibir: "≈ R$ X"
+
+### Arquivos modificados/criados
+
+| Ação | Arquivo |
+|------|---------|
+| Criar | `src/services/solana/whaileFeeService.ts` |
+| Criar | Migration `whaile_fees` table |
+| Editar | `src/components/trading/quick-trade/TradingConfirmationDialog.tsx` |
+| Editar | `src/components/earn/EarnStaking.tsx` |
+| Editar | `src/components/earn/GenericRedeemModal.tsx` |
+| Editar | `src/components/earn/RedeemUSDYModal.tsx` |
+| Editar | `src/components/earn/RedeemKaminoModal.tsx` |
+| Editar | `src/components/lending/KaminoLendingTab.tsx` |
+| Editar | `src/components/lending/KaminoBorrowTab.tsx` |
+
+### Regra de segurança
+
+- Se rendimento ≤ 0, taxa = 0 (nunca cobrar sobre perda)
+- Se transferência de taxa falhar, operação continua normalmente
+- Todas as taxas são best-effort, nunca bloqueiam o fluxo principal
 
