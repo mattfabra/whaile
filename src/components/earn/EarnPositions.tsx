@@ -516,6 +516,73 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
         </div>
       )}
 
+      {/* Meus Empréstimos — Lending & Borrow */}
+      {hasLendingBorrow && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Banknote className="h-4 w-4 text-primary" />
+              <h3 className="font-semibold">Meus Empréstimos</h3>
+            </div>
+            <div className="text-right">
+              {hasLending && (
+                <span className="text-xs text-muted-foreground block">
+                  Emprestado: {rate ? fmtBrl(lendingTotalUsd * rate) : `$ ${lendingTotalUsd.toFixed(2)}`}
+                </span>
+              )}
+              {lendingEarningsUsd > 0 && (
+                <span className="text-xs text-accent block">
+                  Rendimento: +{rate ? fmtBrl(lendingEarningsUsd * rate) : `$ ${lendingEarningsUsd.toFixed(2)}`}
+                </span>
+              )}
+              {hasBorrow && (
+                <span className="text-xs text-muted-foreground block">
+                  Empréstimos ativos: {rate ? fmtBrl(borrowTotalUsd * rate) : `$ ${borrowTotalUsd.toFixed(2)}`}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Sub-seção: Dinheiro Emprestado */}
+          {hasLending && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Dinheiro Emprestado</h4>
+              {lendingPositions.map((pos) => (
+                <LendingPositionCard
+                  key={pos.token}
+                  token={pos.token}
+                  depositedAmount={pos.amount}
+                  depositDate={pos.firstDate}
+                  brlRate={rate}
+                  tokenPriceUsd={pos.priceUsd}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Sub-seção: Empréstimos Ativos */}
+          {hasBorrow && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Empréstimos Ativos</h4>
+              {borrowPositions.map((pos, idx) => (
+                <BorrowPositionCard
+                  key={`borrow-${idx}`}
+                  collateralToken={pos.collateralToken}
+                  collateralAmount={pos.collateralAmount}
+                  borrowedToken={pos.borrowedToken}
+                  borrowedAmount={pos.borrowedAmount}
+                  interestRate={pos.interestRate}
+                  borrowDate={pos.createdAt}
+                  brlRate={rate}
+                  collateralPriceUsd={tokenPrices[pos.collateralToken] ?? 1}
+                  borrowedPriceUsd={tokenPrices[pos.borrowedToken] ?? 1}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* RWA — Minha Renda Real */}
       {hasRwa && (
         <div className="space-y-3">
