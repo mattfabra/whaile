@@ -66,7 +66,8 @@ export const useAlfredChat = () => {
   const { profile } = useAuth();
   const { executeTrade } = useTradeActions();
   const { createLendingPosition } = useLending();
-  const { createStakingPosition, assets, walletAddress } = useWallet();
+  const { createStakingPosition, assets } = useWallet();
+  const { walletAddress } = useUnifiedWallet();
 
   const getBalance = useCallback((symbol: string): number => {
     const asset = assets.find(a => a.symbol === symbol);
