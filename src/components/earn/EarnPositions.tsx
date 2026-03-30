@@ -15,6 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { StakingPositionCard } from "./StakingPositionCard";
 import { FarmingPositionCard } from "./FarmingPositionCard";
 import { RwaPositionCard, ProtectedPositionCard } from "./RwaPositionCard";
+import { LendingPositionCard, BorrowPositionCard } from "./LendingBorrowPositionCards";
+import { fetchTokenPrices } from "@/services/solana/kaminoLendingService";
 
 interface PositionCardProps {
   name: string;
