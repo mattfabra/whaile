@@ -33,6 +33,7 @@ export const EarnStaking = () => {
 
   const isBusy = isDepositing || isWithdrawing;
   const { rate: usdBrlRate } = useUsdBrlRate();
+  const { wallets } = useWallets();
   const [solUsdPrice, setSolUsdPrice] = useState<number | null>(null);
 
   useEffect(() => {
