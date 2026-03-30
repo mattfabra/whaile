@@ -20,7 +20,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.alfred-chat]
-verify_jwt = true
+verify_jwt = false
 
 [functions.wallet-verify]
 verify_jwt = false
