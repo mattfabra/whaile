@@ -2,10 +2,14 @@ import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet } from "lucide-react";
+import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { useWallets } from "@privy-io/react-auth";
+import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from "@/services/solana/whaileFeeService";
+import { signVersionedTransaction } from "@/services/solana/signTransaction";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export const EarnStaking = () => {
   const { walletAddress, isAuthenticated, signTransaction, login } = useUnifiedWallet();
@@ -29,6 +33,7 @@ export const EarnStaking = () => {
 
   const isBusy = isDepositing || isWithdrawing;
   const { rate: usdBrlRate } = useUsdBrlRate();
+  const { wallets } = useWallets();
   const [solUsdPrice, setSolUsdPrice] = useState<number | null>(null);
 
   useEffect(() => {
@@ -69,6 +74,23 @@ export const EarnStaking = () => {
     const amount = parseFloat(withdrawAmount);
     if (!amount || amount <= 0) return;
     try {
+      // Calculate yield fee (5% on profit)
+      const currentBalance = selectedType === 'classic' ? classicSolEquivalent : premiumSolEquivalent;
+      const earnings = selectedType === 'classic' ? classicEarnings : premiumEarnings;
+      if (walletAddress && earnings && earnings > 0) {
+        const yieldPortion = (amount / currentBalance) * earnings;
+        const fee = calculateYieldFee(yieldPortion);
+        if (fee > 0) {
+          try {
+            const solFee = fee; // Already in SOL
+            const feeResult = await sendWhaileFeeSOL(walletAddress, solFee, signVersionedTransaction, wallets as any[]);
+            const brlAmount = solUsdPrice && usdBrlRate ? fee * solUsdPrice * usdBrlRate : 0;
+            await saveFeeToDB(walletAddress, 'staking', fee, 'SOL', brlAmount, feeResult.txHash);
+          } catch (e) {
+            console.warn('[WhaileFee] Staking fee failed, continuing:', e);
+          }
+        }
+      }
       await withdraw(selectedType, amount);
       setWithdrawAmount('');
       setActiveAction(null);
@@ -293,6 +315,40 @@ export const EarnStaking = () => {
               </Button>
             </div>
           </div>
+          {/* Whaile Fee Info */}
+          {(() => {
+            const currentBal = selectedType === 'classic' ? classicSolEquivalent : premiumSolEquivalent;
+            const earnings = selectedType === 'classic' ? classicEarnings : premiumEarnings;
+            const wAmount = parseFloat(withdrawAmount) || 0;
+            if (earnings && earnings > 0 && wAmount > 0 && currentBal > 0) {
+              const yieldPortion = (wAmount / currentBal) * earnings;
+              const fee = calculateYieldFee(yieldPortion);
+              if (fee > 0) {
+                return (
+                  <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2">
+                    <span className="text-muted-foreground flex items-center gap-1">
+                      Taxa Whaile (5% sobre rendimento)
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
+                          <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </span>
+                    <span className="font-medium">
+                      {fee.toFixed(6)} SOL
+                      {solUsdPrice && usdBrlRate && (
+                        <span className="text-muted-foreground ml-1">
+                          (≈ R$ {(fee * solUsdPrice * usdBrlRate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                );
+              }
+            }
+            return null;
+          })()}
           <Button
             onClick={handleWithdraw}
             disabled={isBusy || !withdrawAmount || parseFloat(withdrawAmount) <= 0}

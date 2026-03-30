@@ -17,6 +17,7 @@ import {
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 
 interface LendingPosition {
   token: string;
@@ -155,6 +156,23 @@ export function KaminoLendingTab() {
 
     setIsWithdrawing(true);
     try {
+      // Calculate and collect yield fee (5% on interest earned)
+      const position = positions.find(p => p.token === withdrawModal);
+      if (position && address) {
+        const proportionalInvestment = position.totalDeposited * (amount / position.totalDeposited);
+        const yieldEarned = Math.max(0, amount - proportionalInvestment);
+        const fee = calculateYieldFee(yieldEarned);
+        if (fee > 0) {
+          try {
+            const feeResult = await sendWhaileFeeSOL(address, fee * 0.001, signVersionedTransaction, wallets as any[]);
+            const brlAmount = usdBrlRate ? fee * (prices[withdrawModal] || 1) * usdBrlRate : 0;
+            await saveFeeToDB(address, 'lending', fee, withdrawModal, brlAmount, feeResult.txHash);
+          } catch (e) {
+            console.warn('[WhaileFee] Lending fee failed, continuing:', e);
+          }
+        }
+      }
+
       const tx = await buildKaminoLendingWithdrawTx(new PublicKey(address), withdrawModal, amount);
       const signedTx = await signVersionedTransaction(tx, wallets as any[]);
       const result = await sendKaminoLendingTransaction(signedTx);
@@ -405,6 +423,33 @@ export function KaminoLendingTab() {
                 min="0"
                 step="any"
               />
+              {/* Whaile Fee Info */}
+              {(() => {
+                const wAmount = parseFloat(withdrawAmount) || 0;
+                const pos = positions.find(p => p.token === withdrawModal);
+                if (pos && wAmount > 0) {
+                  const proportionalInvestment = pos.totalDeposited * (wAmount / pos.totalDeposited);
+                  const yieldEarned = Math.max(0, wAmount - proportionalInvestment);
+                  const fee = calculateYieldFee(yieldEarned);
+                  if (fee > 0) {
+                    return (
+                      <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2">
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          Taxa Whaile (5% sobre juros)
+                          <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
+                            <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
+                          </Tooltip></TooltipProvider>
+                        </span>
+                        <span className="font-medium">
+                          {fee.toLocaleString('pt-BR', { minimumFractionDigits: 4 })} {withdrawModal}
+                          {usdBrlRate && <span className="text-muted-foreground ml-1">(≈ R$ {(fee * (prices[withdrawModal!] || 1) * usdBrlRate).toFixed(2)})</span>}
+                        </span>
+                      </div>
+                    );
+                  }
+                }
+                return null;
+              })()}
             </div>
             <Button
               className="w-full"

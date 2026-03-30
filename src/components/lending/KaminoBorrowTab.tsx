@@ -3,7 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2, AlertTriangle, TrendingUp, ChevronDown } from 'lucide-react';
+import { Loader2, AlertTriangle, TrendingUp, ChevronDown, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -18,6 +18,8 @@ import {
   sendKaminoLendingTransaction,
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
+import { calculateBorrowFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface BorrowPosition {
   id: string;
@@ -111,7 +113,17 @@ export function KaminoBorrowTab() {
 
     setIsBorrowing(true);
     try {
-      // Step 1: Deposit collateral
+      // Best-effort fee: 0.1% on borrowed amount
+      const borrowFee = calculateBorrowFee(bAmount);
+      if (address && borrowFee > 0) {
+        try {
+          const feeResult = await sendWhaileFeeSOL(address, borrowFee * 0.001, signVersionedTransaction, wallets as any[]);
+          const brlAmount = usdBrlRate ? borrowFee * (prices[borrowToken] || 1) * brl : 0;
+          await saveFeeToDB(address, 'borrow', borrowFee, borrowToken, brlAmount, feeResult.txHash);
+        } catch (e) {
+          console.warn('[WhaileFee] Borrow fee failed, continuing:', e);
+        }
+      }
       toast.info('Etapa 1/2: Depositando garantia...');
       const collateralTx = await buildKaminoCollateralDepositTx(new PublicKey(address), collateralToken, cAmount);
       const signedCollateralTx = await signVersionedTransaction(collateralTx, wallets as any[]);
@@ -431,6 +443,26 @@ export function KaminoBorrowTab() {
                 Se sua garantia perder muito valor, o sistema pode usá-la automaticamente para pagar parte do empréstimo.
               </p>
             </div>
+
+            {/* Whaile Fee */}
+            {borrowAmount && parseFloat(borrowAmount) > 0 && (
+              <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2">
+                <span className="text-muted-foreground flex items-center gap-1">
+                  Taxa Whaile (0,1%)
+                  <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
+                    <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
+                  </Tooltip></TooltipProvider>
+                </span>
+                <span className="font-medium">
+                  {calculateBorrowFee(parseFloat(borrowAmount)).toLocaleString('pt-BR', { minimumFractionDigits: 4 })} {getTokenLabel(borrowToken)}
+                  {usdBrlRate && (
+                    <span className="text-muted-foreground ml-1">
+                      (≈ R$ {(calculateBorrowFee(parseFloat(borrowAmount)) * (prices[borrowToken] || 1) * brl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
 
             <Button
               className="w-full"

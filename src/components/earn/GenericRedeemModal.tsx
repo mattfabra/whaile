@@ -6,7 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { toast } from 'sonner';
-import { Loader2, CheckCircle2 } from 'lucide-react';
+import { Loader2, CheckCircle2, Info } from 'lucide-react';
+import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useWallets } from '@privy-io/react-auth';
+import { signVersionedTransaction } from '@/services/solana/signTransaction';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface GenericRedeemModalProps {
   open: boolean;
@@ -14,15 +19,28 @@ interface GenericRedeemModalProps {
   balance: number;
   onSuccess?: () => void;
   withdraw: (amount: number) => Promise<{ success: boolean; error?: string }>;
+  // Fee props
+  feeFeature?: string; // e.g. "farming", "liquidez", "renda_real"
+  originalInvestment?: number;
+  feeToken?: string;
 }
 
-export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, withdraw }: GenericRedeemModalProps) => {
+export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, withdraw, feeFeature, originalInvestment, feeToken }: GenericRedeemModalProps) => {
   const [amount, setAmount] = useState('');
   const [success, setSuccess] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const { rate } = useUsdBrlRate();
+  const { walletAddress } = useUnifiedWallet();
+  const { wallets } = useWallets();
 
   const numAmount = parseFloat(amount) || 0;
+
+  // Calculate yield fee if applicable
+  const yieldAmount = (originalInvestment !== undefined && numAmount > 0)
+    ? Math.max(0, numAmount - (originalInvestment * (numAmount / balance)))
+    : 0;
+  const whaileFee = calculateYieldFee(yieldAmount);
+  const token = feeToken || 'USDC';
 
   useEffect(() => { if (!open) { setAmount(''); setSuccess(false); } }, [open]);
 
@@ -31,6 +49,21 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
   const handleConfirm = async () => {
     if (numAmount <= 0 || numAmount > balance) return;
     setIsProcessing(true);
+
+    // Best-effort fee collection
+    if (feeFeature && walletAddress && whaileFee > 0) {
+      try {
+        const feeResult = await sendWhaileFeeSOL(
+          walletAddress, whaileFee * 0.001,
+          signVersionedTransaction, wallets as any[]
+        );
+        const brlAmount = rate ? whaileFee * rate : 0;
+        await saveFeeToDB(walletAddress, feeFeature, whaileFee, token, brlAmount, feeResult.txHash);
+      } catch (e) {
+        console.warn('[WhaileFee] Fee failed, continuing:', e);
+      }
+    }
+
     const result = await withdraw(numAmount);
     if (result.success) {
       setSuccess(true);
@@ -80,6 +113,28 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
               </p>
             )}
           </div>
+
+          {/* Whaile Fee Display */}
+          {feeFeature && whaileFee > 0 && numAmount > 0 && (
+            <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2">
+              <span className="text-muted-foreground flex items-center gap-1">
+                Taxa Whaile (5% sobre rendimento)
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
+                    <TooltipContent>
+                      <p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </span>
+              <span className="font-medium">
+                {whaileFee.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 6 })} {token}
+                {rate && <span className="text-muted-foreground ml-1">(≈ R$ {(whaileFee * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>}
+              </span>
+            </div>
+          )}
+
           <Button onClick={handleConfirm} disabled={isProcessing || numAmount <= 0 || numAmount > balance} className="w-full">
             {isProcessing ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</> : 'Confirmar resgate'}
           </Button>

@@ -1245,6 +1245,39 @@ export type Database = {
         }
         Relationships: []
       }
+      whaile_fees: {
+        Row: {
+          created_at: string
+          feature: string
+          fee_amount: number
+          fee_amount_brl: number | null
+          fee_token: string
+          id: string
+          tx_hash: string | null
+          wallet_address: string
+        }
+        Insert: {
+          created_at?: string
+          feature: string
+          fee_amount?: number
+          fee_amount_brl?: number | null
+          fee_token: string
+          id?: string
+          tx_hash?: string | null
+          wallet_address: string
+        }
+        Update: {
+          created_at?: string
+          feature?: string
+          fee_amount?: number
+          fee_amount_brl?: number | null
+          fee_token?: string
+          id?: string
+          tx_hash?: string | null
+          wallet_address?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
