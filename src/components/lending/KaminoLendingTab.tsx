@@ -17,6 +17,7 @@ import {
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 
 interface LendingPosition {
   token: string;
