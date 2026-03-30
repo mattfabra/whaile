@@ -156,6 +156,23 @@ export function KaminoLendingTab() {
 
     setIsWithdrawing(true);
     try {
+      // Calculate and collect yield fee (5% on interest earned)
+      const position = positions.find(p => p.token === withdrawModal);
+      if (position && address) {
+        const proportionalInvestment = position.totalDeposited * (amount / position.totalDeposited);
+        const yieldEarned = Math.max(0, amount - proportionalInvestment);
+        const fee = calculateYieldFee(yieldEarned);
+        if (fee > 0) {
+          try {
+            const feeResult = await sendWhaileFeeSOL(address, fee * 0.001, signVersionedTransaction, wallets as any[]);
+            const brlAmount = usdBrlRate ? fee * (prices[withdrawModal] || 1) * usdBrlRate : 0;
+            await saveFeeToDB(address, 'lending', fee, withdrawModal, brlAmount, feeResult.txHash);
+          } catch (e) {
+            console.warn('[WhaileFee] Lending fee failed, continuing:', e);
+          }
+        }
+      }
+
       const tx = await buildKaminoLendingWithdrawTx(new PublicKey(address), withdrawModal, amount);
       const signedTx = await signVersionedTransaction(tx, wallets as any[]);
       const result = await sendKaminoLendingTransaction(signedTx);
