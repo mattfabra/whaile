@@ -444,6 +444,26 @@ export function KaminoBorrowTab() {
               </p>
             </div>
 
+            {/* Whaile Fee */}
+            {borrowAmount && parseFloat(borrowAmount) > 0 && (
+              <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2">
+                <span className="text-muted-foreground flex items-center gap-1">
+                  Taxa Whaile (0,1%)
+                  <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
+                    <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
+                  </Tooltip></TooltipProvider>
+                </span>
+                <span className="font-medium">
+                  {calculateBorrowFee(parseFloat(borrowAmount)).toLocaleString('pt-BR', { minimumFractionDigits: 4 })} {getTokenLabel(borrowToken)}
+                  {usdBrlRate && (
+                    <span className="text-muted-foreground ml-1">
+                      (≈ R$ {(calculateBorrowFee(parseFloat(borrowAmount)) * (prices[borrowToken] || 1) * brl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
+
             <Button
               className="w-full"
               onClick={handleBorrow}
