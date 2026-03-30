@@ -21,23 +21,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   ]);
 }
 
-const LLM_TIMEOUT = 30_000; // 30s
+const LLM_TIMEOUT = 30_000;
 
 // ── Intent Engine: call LLM in intent mode with tool calling ──
 export async function queryIntentEngine(
   messages: ChatMessage[],
-  userProfile?: string,
+  walletAddress?: string,
+  userProfile?: { userName?: string; userLevel?: string; memberSince?: string },
   sessionId?: string
 ): Promise<{ intent?: AlfredIntent; error?: string }> {
   try {
     const invokePromise = supabase.functions.invoke("alfred-chat", {
-      body: { messages, userProfile, sessionId, mode: "intent" },
+      body: { messages, walletAddress, userProfile, sessionId, mode: "intent" },
     });
     const { data, error } = await withTimeout(invokePromise, LLM_TIMEOUT, "Intent Engine");
     if (error) return { error: error.message };
-    // The edge function returns the intent JSON directly
     if (data?.intent) return { intent: data.intent as AlfredIntent };
-    // Or the data itself is the intent
     if (data && typeof data === "object" && "intent" in data && typeof data.intent === "string") {
       return { intent: data as AlfredIntent };
     }
@@ -50,11 +49,12 @@ export async function queryIntentEngine(
 // ── Legacy: single message query (backward compatible) ──
 export async function queryAlfred(
   userMessage: string,
-  userProfile?: string
+  walletAddress?: string,
+  userProfile?: { userName?: string; userLevel?: string; memberSince?: string }
 ): Promise<AlfredResponse> {
   try {
     const { data, error } = await supabase.functions.invoke("alfred-chat", {
-      body: { userMessage, userProfile },
+      body: { userMessage, walletAddress, userProfile },
     });
     if (error) return { error: error.message };
     if (data?.reply) return { reply: data.reply };
@@ -67,12 +67,13 @@ export async function queryAlfred(
 // ── Query with full conversation history ──
 export async function queryAlfredWithHistory(
   messages: ChatMessage[],
-  userProfile?: string,
+  walletAddress?: string,
+  userProfile?: { userName?: string; userLevel?: string; memberSince?: string },
   sessionId?: string
 ): Promise<AlfredResponse> {
   try {
     const { data, error } = await supabase.functions.invoke("alfred-chat", {
-      body: { messages, userProfile, sessionId },
+      body: { messages, walletAddress, userProfile, sessionId },
     });
     if (error) return { error: error.message };
     if (data?.reply) return { reply: data.reply };
@@ -87,7 +88,8 @@ export async function streamAlfred(
   params: {
     userMessage?: string;
     messages?: ChatMessage[];
-    userProfile?: string;
+    walletAddress?: string;
+    userProfile?: { userName?: string; userLevel?: string; memberSince?: string };
     sessionId?: string;
   },
   onToken: (token: string, fullText: string) => void,
@@ -174,7 +176,7 @@ export async function loadSessionMessages(sessionId: string): Promise<ChatMessag
       .select("role, content")
       .eq("session_id", sessionId)
       .order("created_at", { ascending: true })
-      .limit(40);
+      .limit(20);
     if (error || !data) return [];
     return data as ChatMessage[];
   } catch { return []; }

@@ -4,7 +4,6 @@ import { processIntentResponse, sanitizeInput, fillIntentSlot } from '@/services
 import { detectIntentViaRegex } from '@/services/alfred/regexFallback';
 import { validateIntent } from '@/services/alfred/validationEngine';
 import { useTradeActions } from '@/components/trading/hooks/useTradeActions';
-
 import { useLending } from '@/hooks/useLending';
 import { useWallet } from '@/contexts/WalletContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -38,7 +37,6 @@ interface TransactionConfirmation {
   onCancel: () => void;
 }
 
-// ── Price helper ──
 const getPrice = (symbol: string): number => {
   const p = priceStore.prices.find(p => p.symbol === symbol)?.price;
   if (p) return p;
@@ -60,20 +58,31 @@ export const useAlfredChat = () => {
   const [pendingSwap, setPendingSwap] = useState<any>(null);
   const [pendingIntent, setPendingIntent] = useState<AlfredIntent | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [welcomeSent, setWelcomeSent] = useState(false);
   const lastSendTime = useRef<number>(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const { profile } = useAuth();
   const { executeTrade } = useTradeActions();
   const { createLendingPosition } = useLending();
-  const { createStakingPosition, assets } = useWallet();
+  const { createStakingPosition, assets, walletAddress } = useWallet();
 
-  // Balance provider for validation engine
   const getBalance = useCallback((symbol: string): number => {
     const asset = assets.find(a => a.symbol === symbol);
     return asset?.amount || 0;
   }, [assets]);
   const balanceProvider = { getBalance };
+
+  // Get user profile data for Alfred context
+  const getUserProfileData = useCallback(() => {
+    const prefs = profile?.preferences as any;
+    const userLevel = prefs?.userProfile || 'iniciante';
+    const userName = profile?.display_name || profile?.username || 'Investidor';
+    const memberSince = profile?.created_at
+      ? new Date(profile.created_at).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+      : 'recentemente';
+    return { userName, userLevel, memberSince };
+  }, [profile]);
 
   // Initialize session
   useEffect(() => {
@@ -84,9 +93,46 @@ export const useAlfredChat = () => {
     init();
   }, []);
 
-  const getUserProfile = useCallback(() => {
-    return (profile?.preferences as any)?.userProfile || null;
-  }, [profile]);
+  // Welcome message with proactive suggestions
+  useEffect(() => {
+    if (welcomeSent || !profile) return;
+    const { userName } = getUserProfileData();
+    
+    const welcomeText = `Olá ${userName}! 👋 Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?`;
+    
+    setMessages([{
+      id: 'welcome',
+      text: welcomeText,
+      isUser: false,
+      timestamp: new Date(),
+    }]);
+
+    // Proactive suggestions based on portfolio
+    const solBalance = getBalance('SOL');
+    const hasStaking = assets.some(a => a.symbol === 'mSOL' || a.symbol === 'stSOL');
+    
+    if (assets.length === 0 || (assets.length === 1 && assets[0].symbol === 'SOL')) {
+      setTimeout(() => {
+        setMessages(prev => [...prev, {
+          id: 'proactive-1',
+          text: 'Que tal começar com um pouquinho em Staking? É simples e seu SOL rende todo dia. 😊',
+          isUser: false,
+          timestamp: new Date(),
+        }]);
+      }, 1500);
+    } else if (solBalance > 1 && !hasStaking) {
+      setTimeout(() => {
+        setMessages(prev => [...prev, {
+          id: 'proactive-1',
+          text: `Vi que você tem ${solBalance.toFixed(2)} SOL sem aplicação. Isso poderia estar rendendo ~7% ao ano. Quer saber como?`,
+          isUser: false,
+          timestamp: new Date(),
+        }]);
+      }, 1500);
+    }
+
+    setWelcomeSent(true);
+  }, [profile, welcomeSent, getUserProfileData, getBalance, assets]);
 
   const addMessage = useCallback((text: string, isUser: boolean) => {
     setMessages(prev => [...prev, {
@@ -116,27 +162,25 @@ export const useAlfredChat = () => {
   const toggleMinimized = useCallback(() => setIsMinimized(prev => !prev), []);
   const clearConfirmation = useCallback(() => setPendingConfirmation(null), []);
 
-  // ── Build conversation history ──
   const buildHistory = useCallback((userInput: string): ChatMessage[] => {
-    const history: ChatMessage[] = messages.map(m => ({
-      role: m.isUser ? 'user' as const : 'assistant' as const,
-      content: m.text,
-    }));
+    const history: ChatMessage[] = messages
+      .filter(m => m.id !== 'welcome' && !m.id.startsWith('proactive'))
+      .map(m => ({
+        role: m.isUser ? 'user' as const : 'assistant' as const,
+        content: m.text,
+      }));
     history.push({ role: 'user', content: userInput });
     return history;
   }, [messages]);
 
-  // ── Validate and execute a complete intent ──
+  // ── Execute complete intent ──
   const executeCompleteIntent = useCallback((intent: AlfredIntent) => {
-    // Run validation engine
     const validation = validateIntent(intent, balanceProvider);
 
-    // Show warnings
     if (validation.warnings.length > 0) {
       validation.warnings.forEach(w => addMessage(`⚠️ ${w}`, false));
     }
 
-    // Block if invalid
     if (!validation.valid) {
       validation.errors.forEach(e => addMessage(`❌ ${e}`, false));
       addMessage("Operação bloqueada pela validação. Corrija os problemas acima e tente novamente.", false);
@@ -198,7 +242,7 @@ export const useAlfredChat = () => {
           onConfirm: async () => {
             try {
               await createStakingPosition(params.token, params.amount, 8.5);
-              toast({ title: "Staking realizado!", description: `Staking de ${params.amount} ${params.token} por ${lockDays} dias.` });
+              toast({ title: "Staking realizado!", description: `Staking de ${params.amount} ${params.token}.` });
             } catch (e) {
               console.error('Staking error:', e);
               toast({ title: "Erro no staking", description: "Ocorreu um erro.", variant: "destructive" });
@@ -207,7 +251,7 @@ export const useAlfredChat = () => {
           },
           onCancel: () => { setPendingConfirmation(null); addMessage("Staking cancelado.", false); },
         });
-        addMessage(`Abrindo confirmação: staking ${params.amount} ${params.token} por ${lockDays} dias.`, false);
+        addMessage(`Abrindo confirmação: staking ${params.amount} ${params.token}.`, false);
         break;
       }
 
@@ -223,7 +267,7 @@ export const useAlfredChat = () => {
           onConfirm: async () => {
             try {
               await createLendingPosition(params.token, params.amount, 5.5);
-              toast({ title: "Empréstimo realizado!", description: `Empréstimo de ${params.amount} ${params.token} com sucesso.` });
+              toast({ title: "Empréstimo realizado!", description: `Empréstimo de ${params.amount} ${params.token}.` });
             } catch (e) {
               console.error('Lending error:', e);
               toast({ title: "Erro no empréstimo", description: "Ocorreu um erro.", variant: "destructive" });
@@ -242,7 +286,7 @@ export const useAlfredChat = () => {
           borrowAmount: params.amount,
           collateralAsset: params.collateral_token,
         });
-        addMessage(`Abrindo confirmação: tomar emprestado ${params.amount} ${params.token_out} usando ${params.collateral_token} como colateral.`, false);
+        addMessage(`Abrindo confirmação: tomar emprestado ${params.amount} ${params.token_out} usando ${params.collateral_token} como garantia.`, false);
         break;
       }
 
@@ -273,10 +317,15 @@ export const useAlfredChat = () => {
   // ── Fallback to streaming chat ──
   const fallbackToChat = useCallback(async (userInput: string, conversationHistory: ChatMessage[]) => {
     addMessage('', false);
-    const userProfile = getUserProfile();
+    const profileData = getUserProfileData();
 
     await streamAlfred(
-      { messages: conversationHistory, userProfile: userProfile || undefined, sessionId: sessionId || undefined },
+      {
+        messages: conversationHistory,
+        walletAddress: walletAddress || undefined,
+        userProfile: profileData,
+        sessionId: sessionId || undefined,
+      },
       (_token, fullText) => updateLastAssistantMessage(fullText),
       (fullText) => {
         if (!fullText) updateLastAssistantMessage("Desculpe, não consegui processar sua solicitação.");
@@ -285,7 +334,7 @@ export const useAlfredChat = () => {
       async (error) => {
         console.warn('Streaming failed:', error);
         try {
-          const result = await queryAlfred(userInput, userProfile || undefined);
+          const result = await queryAlfred(userInput, walletAddress || undefined, getUserProfileData());
           updateLastAssistantMessage(result.reply || result.error || "Erro ao processar.");
         } catch {
           updateLastAssistantMessage("Desculpe, ocorreu um erro. Tente novamente.");
@@ -293,16 +342,14 @@ export const useAlfredChat = () => {
         setIsLoading(false);
       }
     );
-  }, [addMessage, getUserProfile, sessionId, updateLastAssistantMessage]);
+  }, [addMessage, getUserProfileData, walletAddress, sessionId, updateLastAssistantMessage]);
 
-  // ── Debounce constant ──
   const DEBOUNCE_MS = 500;
 
-  // ── Main sendMessage: LLM Intent Engine first → Regex fallback ──
+  // ── Main sendMessage ──
   const sendMessage = useCallback(async (userInput: string) => {
     if (!userInput.trim()) return;
 
-    // Debounce: reject if sent within DEBOUNCE_MS of last send
     const now = Date.now();
     if (now - lastSendTime.current < DEBOUNCE_MS) return;
     lastSendTime.current = now;
@@ -312,14 +359,12 @@ export const useAlfredChat = () => {
     setIsLoading(true);
 
     const conversationHistory = buildHistory(cleanInput);
-    const userProfile = getUserProfile();
+    const profileData = getUserProfileData();
 
     try {
-      // ── STEP 1: If there's a pending intent with missing fields, try slot-filling ──
+      // STEP 1: Slot-filling for pending intent
       if (pendingIntent && pendingIntent.missing_fields.length > 0) {
         const nextField = pendingIntent.missing_fields[0] as string;
-
-        // Try to parse the value (number or string)
         const numVal = parseFloat(cleanInput.replace(',', '.'));
         const value = !isNaN(numVal) && /^\d/.test(cleanInput.trim()) ? numVal : cleanInput.trim().toUpperCase();
 
@@ -341,8 +386,13 @@ export const useAlfredChat = () => {
         }
       }
 
-      // ── STEP 2: Call LLM Intent Engine ──
-      const intentResult = await queryIntentEngine(conversationHistory, userProfile || undefined, sessionId || undefined);
+      // STEP 2: LLM Intent Engine
+      const intentResult = await queryIntentEngine(
+        conversationHistory,
+        walletAddress || undefined,
+        profileData,
+        sessionId || undefined
+      );
 
       if (intentResult.intent) {
         const processed = processIntentResponse(intentResult.intent);
@@ -366,14 +416,12 @@ export const useAlfredChat = () => {
               addMessage(processed.message, false);
               setIsLoading(false);
             } else {
-              // No message from intent, fall back to streaming chat
               await fallbackToChat(cleanInput, conversationHistory);
             }
             return;
 
           case 'low_confidence':
-            // Low confidence → try regex fallback
-            console.log('[Alfred] Low confidence from LLM, trying regex fallback');
+            console.log('[Alfred] Low confidence, trying regex fallback');
             break;
 
           case 'parse_error':
@@ -384,7 +432,7 @@ export const useAlfredChat = () => {
         console.warn('[Alfred] Intent engine error:', intentResult.error);
       }
 
-      // ── STEP 3: Regex fallback ──
+      // STEP 3: Regex fallback
       const regexIntent = detectIntentViaRegex(cleanInput);
       if (regexIntent) {
         const processed = processIntentResponse(regexIntent);
@@ -403,13 +451,12 @@ export const useAlfredChat = () => {
         }
 
         if (processed.type === 'explanation') {
-          // Explanation detected by regex → use streaming chat for actual answer
           await fallbackToChat(cleanInput, conversationHistory);
           return;
         }
       }
 
-      // ── STEP 4: No intent detected → streaming chat ──
+      // STEP 4: Streaming chat
       await fallbackToChat(cleanInput, conversationHistory);
 
     } catch (error) {
@@ -417,7 +464,7 @@ export const useAlfredChat = () => {
       addMessage("Desculpe, ocorreu um erro. Tente novamente.", false);
       setIsLoading(false);
     }
-  }, [addMessage, buildHistory, getUserProfile, sessionId, pendingIntent, executeCompleteIntent, fallbackToChat]);
+  }, [addMessage, buildHistory, getUserProfileData, walletAddress, sessionId, pendingIntent, executeCompleteIntent, fallbackToChat]);
 
   return {
     messages,
@@ -442,7 +489,6 @@ export const useAlfredChat = () => {
     setPendingIntent,
     messagesEndRef,
     addMessage,
-    // Legacy compatibility
     currentContext: pendingIntent,
     setCurrentContext: setPendingIntent as any,
     tokenDisambiguation: null,

@@ -11,6 +11,15 @@ import { useWallet } from '@/contexts/WalletContext';
 import { cn } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { isQuestion } from '@/services/alfred/questionDetector';
+import ReactMarkdown from 'react-markdown';
+
+const SUGGESTION_CHIPS = [
+  { emoji: '📊', label: 'Ver meu portfólio', message: 'Ver meu portfólio' },
+  { emoji: '💰', label: 'Meu rendimento', message: 'Como está meu rendimento?' },
+  { emoji: '🔄', label: 'Trocar moedas', message: 'Quero trocar moedas' },
+  { emoji: '📈', label: 'Quero investir', message: 'Quero investir' },
+  { emoji: '❓', label: 'Explicar produto', message: 'Me explica os produtos da Whaile' },
+];
 
 export const AlfredChat = () => {
   const {
@@ -44,7 +53,6 @@ export const AlfredChat = () => {
 
   const currentInsuranceIntent = useInsuranceIntentParser(inputValue, assets);
 
-  // Auto-open borrowing dialog
   useEffect(() => {
     if (pendingBorrowingIntent && !showBorrowingDialog) {
       setLastBorrowingIntent(pendingBorrowingIntent);
@@ -53,7 +61,6 @@ export const AlfredChat = () => {
     }
   }, [pendingBorrowingIntent, showBorrowingDialog, setPendingBorrowingIntent]);
 
-  // Auto-open blockchain insurance dialog
   useEffect(() => {
     if (pendingBlockchainInsurance && !showBlockchainInsuranceDialog) {
       setLastBlockchainInsurance(pendingBlockchainInsurance);
@@ -62,7 +69,6 @@ export const AlfredChat = () => {
     }
   }, [pendingBlockchainInsurance, showBlockchainInsuranceDialog, setPendingBlockchainInsurance]);
 
-  // Auto-open P2P insurance dialog
   useEffect(() => {
     if (pendingP2PInsurance && !showP2PInsuranceDialog) {
       setLastP2PInsurance(pendingP2PInsurance);
@@ -77,11 +83,11 @@ export const AlfredChat = () => {
 
   useEffect(() => { scrollToBottom(); }, [messages]);
 
-  const handleSendMessage = () => {
-    if (!inputValue.trim() || isLoading) return;
+  const handleSendMessage = (text?: string) => {
+    const messageText = text || inputValue;
+    if (!messageText.trim() || isLoading) return;
 
-    // Check for insurance intent
-    if (currentInsuranceIntent) {
+    if (!text && currentInsuranceIntent) {
       if (currentInsuranceIntent.isGenericCommand) {
         if (currentInsuranceIntent.insuranceType === 'blockchain') {
           setPendingBlockchainInsurance({});
@@ -111,12 +117,11 @@ export const AlfredChat = () => {
           navigate('/blockchain-insurance');
         }
       }
-
       if (isMinimized) toggleMinimized();
     }
     
-    sendMessage(inputValue);
-    setInputValue('');
+    sendMessage(messageText);
+    if (!text) setInputValue('');
     setDynamicPlaceholder('Digite seu comando: swap, staking, emprestar, tomar emprestado, seguro...');
     if (!isExpanded) setIsExpanded(true);
   };
@@ -166,9 +171,11 @@ export const AlfredChat = () => {
     }
   };
 
+  // Only show chips when there are no user messages yet (just welcome/proactive)
+  const hasUserMessages = messages.some(m => m.isUser);
+
   return (
     <>
-      {/* Alfred Footer Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border/50">
         
         {/* Expanded Chat Messages */}
@@ -192,8 +199,8 @@ export const AlfredChat = () => {
                 {messages.length === 0 && (
                   <div className="text-center text-muted-foreground text-sm py-8">
                     <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                    <p>Olá! Sou Alfred, seu assistente de trading.</p>
-                    <p className="text-xs mt-1">Digite comandos como "swap 100 USDT para BTC" ou "stake 50 ETH"</p>
+                    <p>Olá! Sou Alfred, seu assistente financeiro.</p>
+                    <p className="text-xs mt-1">Digite comandos como "swap 100 USDT para BTC" ou "stake 50 SOL"</p>
                   </div>
                 )}
                 
@@ -205,10 +212,32 @@ export const AlfredChat = () => {
                         ? "bg-primary text-primary-foreground"
                         : "bg-muted text-foreground border border-border/50"
                     )}>
-                      {message.text}
+                      {message.isUser ? (
+                        message.text
+                      ) : (
+                        <div className="prose prose-sm dark:prose-invert max-w-none [&_p]:m-0 [&_ul]:my-1 [&_li]:my-0">
+                          <ReactMarkdown>{message.text}</ReactMarkdown>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
+                
+                {/* Suggestion Chips */}
+                {!hasUserMessages && messages.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {SUGGESTION_CHIPS.map((chip) => (
+                      <button
+                        key={chip.label}
+                        onClick={() => handleSendMessage(chip.message)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
+                      >
+                        <span>{chip.emoji}</span>
+                        <span>{chip.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 
                 {isLoading && (
                   <div className="flex justify-start">
@@ -254,7 +283,7 @@ export const AlfredChat = () => {
                     <DynamicPlaceholder inputValue={inputValue} placeholder={dynamicPlaceholder} className="text-sm" />
                   </div>
                 </div>
-                <Button onClick={handleSendMessage} disabled={isLoading || !inputValue.trim()} size="icon" className="shrink-0">
+                <Button onClick={() => handleSendMessage()} disabled={isLoading || !inputValue.trim()} size="icon" className="shrink-0">
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
@@ -263,7 +292,6 @@ export const AlfredChat = () => {
         </div>
       </div>
 
-      {/* All confirmation dialogs via centralized router */}
       <IntentConfirmationRouter
         pendingConfirmation={pendingConfirmation}
         onClearConfirmation={clearConfirmation}
