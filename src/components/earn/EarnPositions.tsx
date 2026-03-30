@@ -285,45 +285,20 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     + (protectedOndo?.totalUsdc ?? 0) + (protectedMeteora?.totalUsdc ?? 0);
   const rwaEarningsUsd = rwaCards.reduce((s, c) => s + Math.max(0, c.balance - c.invested), 0);
 
-  // Lending positions (from rwa_investments with KAMINO-LENDING- prefix)
-  const lendingPositions = getLendingPositions().map(inv => {
-    const token = inv.asset.replace('KAMINO-LENDING-', '');
-    const priceUsd = tokenPrices[token] ?? 1;
-    const daysSince = inv.firstDate ? Math.max(0, (Date.now() - new Date(inv.firstDate).getTime()) / (1000 * 60 * 60 * 24)) : 0;
-    const apy = ({ SOL: 3, USDC: 8, USDT: 7, BTC: 2, ETH: 2.5 } as Record<string, number>)[token] ?? 5;
-    const yieldAmount = inv.totalUsdc * (apy / 100) * (daysSince / 365);
-    return { token, amount: inv.totalUsdc, firstDate: inv.firstDate, priceUsd, yieldUsd: yieldAmount * priceUsd, valueUsd: inv.totalUsdc * priceUsd };
-  });
-  const hasLending = lendingPositions.length > 0;
-
-  // Borrow totals
-  const hasBorrow = borrowPositions.length > 0;
-  const borrowTotalUsd = borrowPositions.reduce((s, b) => s + b.borrowedAmount * (tokenPrices[b.borrowedToken] ?? 1), 0);
-
-  const lendingTotalUsd = lendingPositions.reduce((s, l) => s + l.valueUsd, 0);
-  const lendingEarningsUsd = lendingPositions.reduce((s, l) => s + l.yieldUsd, 0);
-
-  const hasLendingBorrow = hasLending || hasBorrow;
-
-  const hasPositions = hasStaking || hasFarming || hasRwa || hasLendingBorrow;
+  const hasPositions = hasStaking || hasFarming || hasRwa;
 
   // Totals for summary
-  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotalUsd + lendingTotalUsd + borrowTotalUsd;
+  const totalUsd = totalStakingUsd + farmingTotalUsd + rwaTotalUsd;
   const totalDailyYieldUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 365) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 365) +
     farmingAggregated.reduce((s, f: any) => s + ((f.depositedA * (f.tokenASymbol === 'SOL' ? solPrice : 1) + f.depositedB * (f.tokenBSymbol === 'SOL' ? solPrice : 1)) * (f.estimatedApy / 100) / 365), 0) +
-    rwaCards.reduce((s, c) => s + (Math.max(c.balance, c.invested) * (c.apy / 100) / 365), 0) +
-    lendingPositions.reduce((s, l) => {
-      const apy = ({ SOL: 3, USDC: 8, USDT: 7, BTC: 2, ETH: 2.5 } as Record<string, number>)[l.token] ?? 5;
-      return s + (l.valueUsd * (apy / 100) / 365);
-    }, 0);
+    rwaCards.reduce((s, c) => s + (Math.max(c.balance, c.invested) * (c.apy / 100) / 365), 0);
   const totalAccumulatedUsd =
     (classicSolEquivalent * solPrice * 7 / 100 / 12) +
     (premiumSolEquivalent * solPrice * 8 / 100 / 12) +
     farmingEarningsUsd +
-    rwaEarningsUsd +
-    lendingEarningsUsd;
+    rwaEarningsUsd;
 
   if (!hasPositions) {
     return (
