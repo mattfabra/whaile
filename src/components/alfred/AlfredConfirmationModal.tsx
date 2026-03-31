@@ -1,0 +1,108 @@
+import React from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { ConfirmationData } from "@/hooks/useAlfredChat";
+import { Check, X, AlertTriangle } from "lucide-react";
+
+interface Props {
+  data: ConfirmationData;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+const operationLabels: Record<string, string> = {
+  swap: "Trocar moedas",
+  staking: "Staking",
+  farming: "Grupo de Investimento",
+  liquidez: "Liquidez",
+  renda_real: "Renda Real",
+  emprestar: "Emprestar",
+  pegar_emprestado: "Pegar Emprestado",
+};
+
+export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
+  const label = operationLabels[data.operation] || data.operation;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent className="max-w-sm mx-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-lg">
+            <span>🐋</span> Confirmar {label}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-3 py-2">
+          <p className="text-sm text-foreground">{data.summary}</p>
+
+          <div className="bg-muted rounded-lg p-3 space-y-2 text-sm">
+            {Object.entries(data.details).map(([key, value]) => {
+              if (key === "whaileFee" || key === "whaileFeeBRL" || key === "totalBRL") return null;
+              return (
+                <div key={key} className="flex justify-between">
+                  <span className="text-muted-foreground capitalize">
+                    {key.replace(/_/g, " ")}
+                  </span>
+                  <span className="font-medium">{value}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Whaile Fee */}
+          {(data.details.whaileFee || data.details.whaileFeeBRL) && (
+            <div className="bg-primary/10 rounded-lg p-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Taxa Whaile</span>
+                <span>
+                  {data.details.whaileFee}
+                  {data.details.whaileFeeBRL && (
+                    <span className="text-muted-foreground ml-1">
+                      ({data.details.whaileFeeBRL})
+                    </span>
+                  )}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Total BRL */}
+          {data.details.totalBRL && (
+            <div className="flex justify-between text-sm font-semibold border-t pt-2">
+              <span>Total em reais</span>
+              <span>{data.details.totalBRL}</span>
+            </div>
+          )}
+
+          {/* Risk warning for borrow */}
+          {data.operation === "pegar_emprestado" && (
+            <div className="flex items-start gap-2 bg-yellow-500/10 rounded-lg p-3 text-sm">
+              <AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
+              <span className="text-yellow-700 dark:text-yellow-400">
+                Se sua garantia perder muito valor, ela pode ser usada
+                automaticamente para cobrir o empréstimo.
+              </span>
+            </div>
+          )}
+
+          <p className="text-xs text-muted-foreground">{data.message}</p>
+        </div>
+
+        <DialogFooter className="flex gap-2">
+          <Button variant="outline" onClick={onCancel} className="flex-1">
+            <X className="h-4 w-4 mr-1" /> Cancelar
+          </Button>
+          <Button onClick={onConfirm} className="flex-1">
+            <Check className="h-4 w-4 mr-1" /> Confirmar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,212 @@
+import React, { useState, useRef, useEffect } from "react";
+import { Send, X, ChevronUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useAlfredChat } from "@/hooks/useAlfredChat";
+import { AlfredConfirmationModal } from "./AlfredConfirmationModal";
+import ReactMarkdown from "react-markdown";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+const SUGGESTION_CHIPS = [
+  { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
+  { label: "💰 Meu rendimento", message: "Como está meu rendimento?" },
+  { label: "🔄 Trocar moedas", message: "Quero trocar moedas" },
+  { label: "📈 Quero investir", message: "Quero investir" },
+  { label: "❓ Produtos", message: "Me explica os produtos da Whaile" },
+];
+
+export function AlfredChat() {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [inputValue, setInputValue] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const {
+    messages,
+    isLoading,
+    sendMessage,
+    confirmationData,
+    dismissConfirmation,
+    initializeWelcome,
+  } = useAlfredChat();
+
+  // Initialize welcome on expand
+  useEffect(() => {
+    if (isExpanded) {
+      initializeWelcome();
+      setTimeout(() => inputRef.current?.focus(), 100);
+    }
+  }, [isExpanded, initializeWelcome]);
+
+  // Auto-scroll on new messages
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  const handleSend = () => {
+    if (!inputValue.trim()) return;
+    sendMessage(inputValue);
+    setInputValue("");
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const handleChipClick = (msg: string) => {
+    sendMessage(msg);
+  };
+
+  const handleConfirm = () => {
+    toast.success("Operação confirmada! Processando...");
+    dismissConfirmation();
+    // TODO: integrate with actual feature execution hooks
+  };
+
+  const hasUserMessages = messages.some((m) => m.role === "user");
+
+  return (
+    <>
+      {/* Fixed bottom bar */}
+      <div
+        className={cn(
+          "fixed bottom-0 left-0 right-0 z-50 transition-all duration-300 ease-in-out",
+          "bg-background/80 backdrop-blur-xl border-t border-border",
+          isExpanded ? "h-[380px]" : "h-[60px]"
+        )}
+      >
+        {/* Expanded header */}
+        {isExpanded && (
+          <div className="flex items-center justify-between px-4 py-2 border-b border-border">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🐋</span>
+              <span className="text-sm font-semibold text-foreground">
+                Alfred — Seu Assistente Financeiro
+              </span>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              onClick={() => setIsExpanded(false)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
+
+        {/* Messages area */}
+        {isExpanded && (
+          <div
+            ref={scrollRef}
+            className="h-[250px] overflow-y-auto px-4 py-2 space-y-3"
+          >
+            {/* Suggestion chips when no user messages */}
+            {!hasUserMessages && (
+              <div className="flex flex-wrap gap-2 py-2">
+                {SUGGESTION_CHIPS.map((chip) => (
+                  <button
+                    key={chip.label}
+                    onClick={() => handleChipClick(chip.message)}
+                    className="text-xs px-3 py-1.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Messages */}
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                className={cn(
+                  "flex",
+                  msg.role === "user" ? "justify-end" : "justify-start"
+                )}
+              >
+                <div
+                  className={cn(
+                    "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
+                    msg.role === "user"
+                      ? "bg-primary text-primary-foreground rounded-br-md"
+                      : "bg-muted text-foreground rounded-bl-md border border-border"
+                  )}
+                >
+                  {msg.role === "assistant" ? (
+                    <div className="prose prose-sm dark:prose-invert max-w-none [&_p]:my-1 [&_ul]:my-1 [&_li]:my-0">
+                      <ReactMarkdown>{msg.content || ""}</ReactMarkdown>
+                      {msg.isStreaming && (
+                        <span className="inline-flex gap-1 ml-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <span>{msg.content}</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Input bar */}
+        <div
+          className={cn(
+            "flex items-center gap-2 px-4",
+            isExpanded ? "py-2 border-t border-border" : "py-2.5"
+          )}
+        >
+          {!isExpanded && (
+            <button
+              onClick={() => setIsExpanded(true)}
+              className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <span className="text-lg">🐋</span>
+              <ChevronUp className="h-3 w-3" />
+            </button>
+          )}
+
+          <Input
+            ref={inputRef}
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            onFocus={() => !isExpanded && setIsExpanded(true)}
+            placeholder="Pergunte ao Alfred ou diga o que quer fazer..."
+            className="flex-1 h-9 text-sm bg-muted/50 border-border"
+            disabled={isLoading}
+          />
+
+          <Button
+            size="icon"
+            className="h-9 w-9 shrink-0"
+            onClick={handleSend}
+            disabled={!inputValue.trim() || isLoading}
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Confirmation modal */}
+      {confirmationData && (
+        <AlfredConfirmationModal
+          data={confirmationData}
+          onConfirm={handleConfirm}
+          onCancel={dismissConfirmation}
+        />
+      )}
+    </>
+  );
+}
