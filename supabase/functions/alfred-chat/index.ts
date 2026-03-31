@@ -4,11 +4,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
-
-const GEMINI_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse";
 
 const SYSTEM_PROMPT = `IDENTIDADE
 Você é Alfred, assistente financeiro pessoal da Whaile — plataforma de investimentos em criptomoedas feita para brasileiros.
@@ -221,26 +218,23 @@ serve(async (req: Request) => {
     const { message, walletAddress, userId, conversationHistory, userProfile } =
       await req.json();
 
-    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-    if (!GEMINI_API_KEY) {
-      return new Response(JSON.stringify({ error: "GEMINI_API_KEY not configured" }), {
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      return new Response(JSON.stringify({ error: "LOVABLE_API_KEY not configured" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Build Supabase admin client for portfolio fetching
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Fetch portfolio context
     let portfolioData = { portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" };
     if (walletAddress) {
       portfolioData = await fetchPortfolio(supabaseAdmin, walletAddress);
     }
 
-    // Build system prompt
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
       userProfile?.userLevel || "iniciante",
@@ -249,45 +243,60 @@ serve(async (req: Request) => {
       userProfile?.memberSince || "hoje"
     );
 
-    // Build conversation for Gemini
-    const contents: any[] = [];
+    // Build OpenAI-compatible messages
+    const messages: any[] = [
+      { role: "system", content: systemPrompt },
+    ];
 
-    // Add conversation history
     if (conversationHistory?.length) {
       for (const msg of conversationHistory.slice(-10)) {
-        contents.push({
-          role: msg.role === "assistant" ? "model" : "user",
-          parts: [{ text: msg.content }],
+        messages.push({
+          role: msg.role === "assistant" ? "assistant" : "user",
+          content: msg.content,
         });
       }
     }
 
-    // Add current message
     if (message) {
-      contents.push({ role: "user", parts: [{ text: message }] });
+      messages.push({ role: "user", content: message });
     }
 
-    // Call Gemini with streaming
-    const geminiResponse = await fetch(
-      `${GEMINI_ENDPOINT}&key=${GEMINI_API_KEY}`,
+    // Call Lovable AI Gateway
+    const aiResponse = await fetch(
+      "https://ai.gateway.lovable.dev/v1/chat/completions",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 1024,
-            topP: 0.9,
-          },
+          model: "google/gemini-2.5-flash",
+          messages,
+          stream: true,
+          temperature: 0.7,
+          max_tokens: 1024,
         }),
       }
     );
 
-    if (!geminiResponse.ok) {
-      const errText = await geminiResponse.text();
-      console.error("Gemini error:", geminiResponse.status, errText);
+    if (!aiResponse.ok) {
+      const errText = await aiResponse.text();
+      console.error("AI Gateway error:", aiResponse.status, errText);
+
+      if (aiResponse.status === 429) {
+        return new Response(
+          JSON.stringify({ error: "Alfred está temporariamente ocupado. Tente novamente em alguns segundos." }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (aiResponse.status === 402) {
+        return new Response(
+          JSON.stringify({ error: "Créditos de IA esgotados. Entre em contato com o suporte." }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
       return new Response(
         JSON.stringify({ error: "Erro ao consultar IA" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -298,25 +307,33 @@ serve(async (req: Request) => {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
-        const reader = geminiResponse.body!.getReader();
+        const reader = aiResponse.body!.getReader();
         const decoder = new TextDecoder();
         let fullText = "";
+        let textBuffer = "";
 
         try {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
 
-            const chunk = decoder.decode(value, { stream: true });
-            for (const line of chunk.split("\n")) {
+            textBuffer += decoder.decode(value, { stream: true });
+
+            let newlineIndex: number;
+            while ((newlineIndex = textBuffer.indexOf("\n")) !== -1) {
+              let line = textBuffer.slice(0, newlineIndex);
+              textBuffer = textBuffer.slice(newlineIndex + 1);
+
+              if (line.endsWith("\r")) line = line.slice(0, -1);
+              if (line.startsWith(":") || line.trim() === "") continue;
               if (!line.startsWith("data: ")) continue;
+
               const jsonStr = line.slice(6).trim();
-              if (!jsonStr || jsonStr === "[DONE]") continue;
+              if (jsonStr === "[DONE]") continue;
 
               try {
                 const parsed = JSON.parse(jsonStr);
-                const text =
-                  parsed?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                const text = parsed?.choices?.[0]?.delta?.content || "";
                 if (text) {
                   fullText += text;
                   controller.enqueue(
@@ -329,13 +346,33 @@ serve(async (req: Request) => {
             }
           }
 
+          // Flush remaining buffer
+          if (textBuffer.trim()) {
+            for (let raw of textBuffer.split("\n")) {
+              if (!raw) continue;
+              if (raw.endsWith("\r")) raw = raw.slice(0, -1);
+              if (!raw.startsWith("data: ")) continue;
+              const jsonStr = raw.slice(6).trim();
+              if (jsonStr === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(jsonStr);
+                const text = parsed?.choices?.[0]?.delta?.content || "";
+                if (text) {
+                  fullText += text;
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ token: text, fullText })}\n\n`)
+                  );
+                }
+              } catch { /* ignore */ }
+            }
+          }
+
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
           controller.close();
 
           // Best-effort: persist messages
           try {
             if (userId && message) {
-              // Find or create session
               let sessionId: string | null = null;
               const { data: sessions } = await supabaseAdmin
                 .from("conversation_sessions")
