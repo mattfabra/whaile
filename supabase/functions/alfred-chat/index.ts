@@ -8,7 +8,7 @@ const corsHeaders = {
 };
 
 const GEMINI_ENDPOINT =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:streamGenerateContent?alt=sse";
+  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse";
 
 const SYSTEM_PROMPT = `IDENTIDADE
 Você é Alfred, assistente financeiro pessoal da Whaile — plataforma de investimentos em criptomoedas feita para brasileiros.
