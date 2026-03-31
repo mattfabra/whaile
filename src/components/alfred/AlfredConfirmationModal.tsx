@@ -82,9 +82,9 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
 
           {/* Risk warning for borrow */}
           {data.operation === "pegar_emprestado" && (
-            <div className="flex items-start gap-2 bg-yellow-500/10 rounded-lg p-3 text-sm">
-              <AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
-              <span className="text-yellow-700 dark:text-yellow-400">
+            <div className="flex items-start gap-2 bg-destructive/10 rounded-lg p-3 text-sm">
+              <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+              <span className="text-destructive">
                 Se sua garantia perder muito valor, ela pode ser usada
                 automaticamente para cobrir o empréstimo.
               </span>
