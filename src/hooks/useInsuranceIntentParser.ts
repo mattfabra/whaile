@@ -2,7 +2,12 @@
 import { useEffect, useState } from 'react';
 import { Asset } from '@/types/wallet';
 import { RiskType } from '@/services/insurance/types';
-import { isQuestion } from '@/services/alfred/questionDetector';
+function isQuestion(text: string): boolean {
+  const lower = text.toLowerCase().trim();
+  const questionWords = ['como', 'o que', 'quando', 'por que', 'qual', 'onde', 'what', 'how', 'when', 'why', 'where', 'which'];
+  const questionPatterns = ['como funciona', 'o que é', 'explica', 'me explica', 'queria saber'];
+  return questionWords.some(w => lower.includes(w)) || questionPatterns.some(p => lower.includes(p)) || text.includes('?');
+}
 
 interface InsuranceIntent {
   coverageAmount?: number;
