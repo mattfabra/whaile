@@ -445,13 +445,22 @@ async function fetchRealtimePrices(): Promise<string> {
 
 async function fetchCryptoNews(): Promise<string> {
   try {
-    const res = await fetch("https://api.coingecko.com/api/v3/news?per_page=5");
+    const res = await fetch("https://api.coingecko.com/api/v3/news?per_page=10");
     if (!res.ok) return "";
     const json = await res.json();
     const articles = json?.data || json;
     if (!Array.isArray(articles) || !articles.length) return "";
-    const lines = articles.slice(0, 5).map((a: any) => `• ${a.title}`);
-    return `\nNOTÍCIAS RECENTES:\n${lines.join("\n")}`;
+
+    // Filter to only articles from the last 2 days
+    const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    const recent = articles.filter((a: any) => {
+      const pubDate = a.updated_at ? new Date(a.updated_at * 1000).getTime() : 0;
+      return pubDate > twoDaysAgo;
+    });
+
+    const toUse = recent.length > 0 ? recent.slice(0, 5) : articles.slice(0, 3);
+    const lines = toUse.map((a: any) => `• ${a.title}`);
+    return `\nNOTÍCIAS RECENTES (últimas 48h):\n${lines.join("\n")}`;
   } catch (e) {
     console.error("News fetch error:", e);
     return "";
