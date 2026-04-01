@@ -413,20 +413,30 @@ async function fetchTavilySearch(query: string): Promise<string> {
 
 async function fetchRealtimePrices(): Promise<string> {
   try {
+    // CoinGecko works reliably from Supabase Edge Functions (Jupiter has DNS issues)
+    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,dogecoin,cardano,chainlink,ripple";
     const res = await fetch(
-      "https://price.jup.ag/v4/price?ids=SOL,BTC,ETH,USDT,USDC,BONK,JUP,RAY,PYTH,RNDR"
+      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`
     );
     if (!res.ok) return "";
     const json = await res.json();
-    const data = json?.data;
-    if (!data) return "";
+
+    const symbolMap: Record<string, string> = {
+      bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
+      "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
+      raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
+      dogecoin: "DOGE", cardano: "ADA", chainlink: "LINK", ripple: "XRP",
+    };
+
     const lines: string[] = [];
-    for (const [symbol, info] of Object.entries(data) as any) {
-      if (info?.price) {
-        lines.push(`${symbol}: $${Number(info.price).toLocaleString("en-US", { maximumFractionDigits: 4 })}`);
+    for (const [id, data] of Object.entries(json) as any) {
+      const symbol = symbolMap[id] || id.toUpperCase();
+      if (data?.usd) {
+        const change = data.usd_24h_change ? ` (${data.usd_24h_change > 0 ? "+" : ""}${data.usd_24h_change.toFixed(2)}%)` : "";
+        lines.push(`${symbol}: $${Number(data.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
       }
     }
-    return lines.length ? `PREÇOS ATUAIS (Jupiter):\n${lines.join("\n")}` : "";
+    return lines.length ? `PREÇOS ATUAIS (tempo real):\n${lines.join("\n")}` : "";
   } catch (e) {
     console.error("Price fetch error:", e);
     return "";
