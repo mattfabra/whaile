@@ -62,7 +62,8 @@ CONFIRMAÇÃO — APENAS PARA OPERAÇÕES FINANCEIRAS:
 
 PREÇOS, NOTÍCIAS E BUSCA NA INTERNET EM TEMPO REAL:
 {realtimeData}
-Quando o usuário perguntar sobre preços, use os dados acima com confiança — eles são atualizados em tempo real.
+O preço dos tokens vem SEMPRE da Jupiter Price API em tempo real (seção "PREÇOS ATUAIS (Jupiter)" acima). As notícias da Tavily são apenas para contexto e narrativa — NUNCA use o preço mencionado nas notícias para exibir ao usuário. Sempre use o preço da Jupiter.
+Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com confiança — eles são atualizados em tempo real.
 Quando o usuário perguntar sobre notícias, eventos recentes ou qualquer informação atual de cripto, você terá acesso a informações buscadas em tempo real na internet (via Tavily) injetadas no contexto acima. Use essas informações com confiança.
 Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
 FORMATO DE RESPOSTA PARA NOTÍCIAS E PREÇOS — ADAPTADO POR NÍVEL DO USUÁRIO:
