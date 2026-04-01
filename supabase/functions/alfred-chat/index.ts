@@ -222,6 +222,90 @@ RESPOSTA FORA DO TEMA:
 
 // --- Real-time data fetching ---
 
+// Detect if user message needs a web search
+function needsWebSearch(message: string): boolean {
+  const lower = message.toLowerCase();
+  const searchTriggers = [
+    'notícia', 'noticias', 'noticia', 'news',
+    'aconteceu', 'acontecendo', 'evento', 'eventos',
+    'novidade', 'novidades', 'atualização', 'update',
+    'preço', 'preco', 'cotação', 'cotacao', 'vale', 'quanto tá', 'quanto ta', 'quanto está',
+    'etf', 'regulação', 'regulacao', 'sec', 'aprovação', 'aprovado',
+    'morgan', 'blackrock', 'grayscale', 'fidelity',
+    'hack', 'exploit', 'crash', 'despencou', 'subiu', 'disparou', 'rally',
+    'halving', 'merge', 'upgrade', 'fork',
+    'hoje', 'agora', 'recente', 'última', 'ultima', 'semana', 'ontem',
+    'o que houve', 'o que aconteceu', 'por que', 'porque',
+    'mercado', 'tendência', 'tendencia', 'análise', 'analise',
+  ];
+  return searchTriggers.some(t => lower.includes(t));
+}
+
+async function fetchTavilySearch(query: string): Promise<string> {
+  try {
+    const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY");
+    if (!TAVILY_API_KEY) {
+      console.warn("TAVILY_API_KEY not set, skipping web search");
+      return "";
+    }
+
+    // Translate query context to English for better results
+    const searchQuery = `cryptocurrency crypto ${query}`;
+
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${TAVILY_API_KEY}`,
+      },
+      body: JSON.stringify({
+        query: searchQuery,
+        search_depth: "basic",
+        include_answer: true,
+        include_raw_content: false,
+        max_results: 5,
+        include_domains: [
+          "coindesk.com",
+          "cointelegraph.com",
+          "decrypt.co",
+          "reuters.com",
+          "bloomberg.com",
+          "theblock.co",
+          "coingecko.com",
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      console.error("Tavily API error:", res.status);
+      return "";
+    }
+
+    const json = await res.json();
+    const parts: string[] = [];
+
+    if (json.answer) {
+      parts.push(`Resposta resumida: ${json.answer}`);
+    }
+
+    if (json.results?.length) {
+      parts.push("Fontes:");
+      for (const r of json.results.slice(0, 5)) {
+        const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
+        const snippet = r.content?.substring(0, 150) || "";
+        parts.push(`- ${r.title || "Sem título"} — ${domain} — ${snippet}`);
+      }
+    }
+
+    return parts.length
+      ? `\nINFORMAÇÕES BUSCADAS AGORA NA INTERNET (Tavily):\n${parts.join("\n")}`
+      : "";
+  } catch (e) {
+    console.error("Tavily fetch error:", e);
+    return "";
+  }
+}
+
 async function fetchRealtimePrices(): Promise<string> {
   try {
     const res = await fetch(
