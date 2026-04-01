@@ -317,7 +317,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
         include_raw_content: false,
         max_results: 5,
         sort_by: "date",
-        days: 3,
+        days: 2,
         include_domains: [
           "coindesk.com",
           "cointelegraph.com",
@@ -330,11 +330,11 @@ async function fetchTavilySearch(query: string): Promise<string> {
       }),
     });
 
-    // If no results in 3 days, retry with 7 days
+    // If no results in 2 days, retry with 5 days
     if (res.ok) {
       const preview = await res.json();
       if (!preview.results?.length && !preview.answer) {
-        console.log("Tavily: no results in 3 days, retrying with 7 days");
+        console.log("Tavily: no results in 2 days, retrying with 5 days");
         res = await fetch("https://api.tavily.com/search", {
           method: "POST",
           headers: {
@@ -348,7 +348,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
             include_raw_content: false,
             max_results: 5,
             sort_by: "date",
-            days: 7,
+            days: 5,
             include_domains: [
               "coindesk.com",
               "cointelegraph.com",
@@ -413,20 +413,30 @@ async function fetchTavilySearch(query: string): Promise<string> {
 
 async function fetchRealtimePrices(): Promise<string> {
   try {
+    // CoinGecko works reliably from Supabase Edge Functions (Jupiter has DNS issues)
+    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,dogecoin,cardano,chainlink,ripple";
     const res = await fetch(
-      "https://price.jup.ag/v4/price?ids=SOL,BTC,ETH,USDT,USDC,BONK,JUP,RAY,PYTH,RNDR"
+      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`
     );
     if (!res.ok) return "";
     const json = await res.json();
-    const data = json?.data;
-    if (!data) return "";
+
+    const symbolMap: Record<string, string> = {
+      bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
+      "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
+      raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
+      dogecoin: "DOGE", cardano: "ADA", chainlink: "LINK", ripple: "XRP",
+    };
+
     const lines: string[] = [];
-    for (const [symbol, info] of Object.entries(data) as any) {
-      if (info?.price) {
-        lines.push(`${symbol}: $${Number(info.price).toLocaleString("en-US", { maximumFractionDigits: 4 })}`);
+    for (const [id, data] of Object.entries(json) as any) {
+      const symbol = symbolMap[id] || id.toUpperCase();
+      if (data?.usd) {
+        const change = data.usd_24h_change ? ` (${data.usd_24h_change > 0 ? "+" : ""}${data.usd_24h_change.toFixed(2)}%)` : "";
+        lines.push(`${symbol}: $${Number(data.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
       }
     }
-    return lines.length ? `PREÇOS ATUAIS (Jupiter):\n${lines.join("\n")}` : "";
+    return lines.length ? `PREÇOS ATUAIS (tempo real):\n${lines.join("\n")}` : "";
   } catch (e) {
     console.error("Price fetch error:", e);
     return "";
@@ -435,13 +445,22 @@ async function fetchRealtimePrices(): Promise<string> {
 
 async function fetchCryptoNews(): Promise<string> {
   try {
-    const res = await fetch("https://api.coingecko.com/api/v3/news?per_page=5");
+    const res = await fetch("https://api.coingecko.com/api/v3/news?per_page=10");
     if (!res.ok) return "";
     const json = await res.json();
     const articles = json?.data || json;
     if (!Array.isArray(articles) || !articles.length) return "";
-    const lines = articles.slice(0, 5).map((a: any) => `• ${a.title}`);
-    return `\nNOTÍCIAS RECENTES:\n${lines.join("\n")}`;
+
+    // Filter to only articles from the last 2 days
+    const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    const recent = articles.filter((a: any) => {
+      const pubDate = a.updated_at ? new Date(a.updated_at * 1000).getTime() : 0;
+      return pubDate > twoDaysAgo;
+    });
+
+    const toUse = recent.length > 0 ? recent.slice(0, 5) : articles.slice(0, 3);
+    const lines = toUse.map((a: any) => `• ${a.title}`);
+    return `\nNOTÍCIAS RECENTES (últimas 48h):\n${lines.join("\n")}`;
   } catch (e) {
     console.error("News fetch error:", e);
     return "";
