@@ -62,7 +62,8 @@ CONFIRMAÇÃO — APENAS PARA OPERAÇÕES FINANCEIRAS:
 
 PREÇOS, NOTÍCIAS E BUSCA NA INTERNET EM TEMPO REAL:
 {realtimeData}
-Quando o usuário perguntar sobre preços, use os dados acima com confiança — eles são atualizados em tempo real.
+O preço dos tokens vem SEMPRE da Jupiter Price API em tempo real (seção "PREÇOS ATUAIS (Jupiter)" acima). As notícias da Tavily são apenas para contexto e narrativa — NUNCA use o preço mencionado nas notícias para exibir ao usuário. Sempre use o preço da Jupiter.
+Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com confiança — eles são atualizados em tempo real.
 Quando o usuário perguntar sobre notícias, eventos recentes ou qualquer informação atual de cripto, você terá acesso a informações buscadas em tempo real na internet (via Tavily) injetadas no contexto acima. Use essas informações com confiança.
 Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
 FORMATO DE RESPOSTA PARA NOTÍCIAS E PREÇOS — ADAPTADO POR NÍVEL DO USUÁRIO:
@@ -302,7 +303,8 @@ async function fetchTavilySearch(query: string): Promise<string> {
     // Translate query context to English for better results
     const searchQuery = `cryptocurrency crypto ${query}`;
 
-    const res = await fetch("https://api.tavily.com/search", {
+    // Try last 3 days first, fallback to 7 days
+    let res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -314,6 +316,8 @@ async function fetchTavilySearch(query: string): Promise<string> {
         include_answer: true,
         include_raw_content: false,
         max_results: 5,
+        sort_by: "date",
+        days: 3,
         include_domains: [
           "coindesk.com",
           "cointelegraph.com",
@@ -325,6 +329,57 @@ async function fetchTavilySearch(query: string): Promise<string> {
         ],
       }),
     });
+
+    // If no results in 3 days, retry with 7 days
+    if (res.ok) {
+      const preview = await res.json();
+      if (!preview.results?.length && !preview.answer) {
+        console.log("Tavily: no results in 3 days, retrying with 7 days");
+        res = await fetch("https://api.tavily.com/search", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${TAVILY_API_KEY}`,
+          },
+          body: JSON.stringify({
+            query: searchQuery,
+            search_depth: "basic",
+            include_answer: true,
+            include_raw_content: false,
+            max_results: 5,
+            sort_by: "date",
+            days: 7,
+            include_domains: [
+              "coindesk.com",
+              "cointelegraph.com",
+              "decrypt.co",
+              "reuters.com",
+              "bloomberg.com",
+              "theblock.co",
+              "coingecko.com",
+            ],
+          }),
+        });
+      } else {
+        // We already have the JSON, process it directly
+        const json = preview;
+        const parts: string[] = [];
+        if (json.answer) {
+          parts.push(`Resposta resumida: ${json.answer}`);
+        }
+        if (json.results?.length) {
+          parts.push("Fontes:");
+          for (const r of json.results.slice(0, 5)) {
+            const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
+            const snippet = r.content?.substring(0, 150) || "";
+            parts.push(`- ${r.title || "Sem título"} — ${domain} — ${snippet}`);
+          }
+        }
+        return parts.length
+          ? `\nINFORMAÇÕES BUSCADAS AGORA NA INTERNET (Tavily):\n${parts.join("\n")}`
+          : "";
+      }
+    }
 
     if (!res.ok) {
       console.error("Tavily API error:", res.status);
