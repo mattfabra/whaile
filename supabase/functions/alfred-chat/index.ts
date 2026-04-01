@@ -317,7 +317,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
         include_raw_content: false,
         max_results: 5,
         sort_by: "date",
-        days: 3,
+        days: 2,
         include_domains: [
           "coindesk.com",
           "cointelegraph.com",
