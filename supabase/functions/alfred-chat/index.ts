@@ -456,17 +456,19 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Fetch portfolio + real-time data in parallel
-    const [portfolioData, prices, news, usdBrl] = await Promise.all([
+    // Fetch portfolio + real-time data + Tavily search in parallel
+    const doSearch = message ? needsWebSearch(message) : false;
+    const [portfolioData, prices, news, usdBrl, tavilyResults] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(),
       fetchCryptoNews(),
       fetchUsdBrl(),
+      doSearch ? fetchTavilySearch(message) : Promise.resolve(""),
     ]);
 
-    const realtimeData = [prices, usdBrl, news].filter(Boolean).join("\n");
+    const realtimeData = [prices, usdBrl, news, tavilyResults].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
