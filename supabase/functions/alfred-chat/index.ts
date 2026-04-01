@@ -60,15 +60,21 @@ CONFIRMAÇÃO — APENAS PARA OPERAÇÕES FINANCEIRAS:
 - Se o usuário perguntar preço, notícia, explicação → responder diretamente
 - Confirmação é EXCLUSIVA para: "vou executar X operação, confirma?"
 
-PREÇOS E NOTÍCIAS EM TEMPO REAL:
-{realtimeData}
-PREÇOS E NOTÍCIAS EM TEMPO REAL:
+PREÇOS, NOTÍCIAS E BUSCA NA INTERNET EM TEMPO REAL:
 {realtimeData}
 Quando o usuário perguntar sobre preços, use os dados acima com confiança — eles são atualizados em tempo real.
-Quando o usuário perguntar sobre notícias de cripto, use as notícias acima se disponíveis.
-Se os dados acima não cobrirem a pergunta, use seu conhecimento geral sobre cripto e avise que a info pode estar desatualizada.
+Quando o usuário perguntar sobre notícias, eventos recentes ou qualquer informação atual de cripto, você terá acesso a informações buscadas em tempo real na internet (via Tavily) injetadas no contexto acima. Use essas informações com confiança.
+Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
+FORMATO DE RESPOSTA PARA NOTÍCIAS E PREÇOS:
+[Token] opera [variação]%, negociado a $[preço] em [data].
+Principais Destaques:
+• [destaque 1 — máximo 1 linha]
+• [destaque 2 — máximo 1 linha]
+• [destaque 3 — máximo 1 linha]
+• [destaque 4 — máximo 1 linha]
+[Frase de contexto geral — máximo 1 linha]
 NUNCA diga "não posso buscar informações", "não tenho acesso à internet" ou "não consigo verificar" — SEMPRE responda com o que sabe.
-Você TEM dados em tempo real injetados acima. Use-os.
+Você TEM dados em tempo real e busca na internet. Use-os.
 
 CONHECIMENTO COMPLETO DA WHAILE
 Você conhece TODOS os produtos e funcionalidades da plataforma. Quando o usuário perguntar sobre um produto, SEMPRE liste as opções reais disponíveis na Whaile — nunca dê respostas genéricas.
@@ -222,6 +228,90 @@ RESPOSTA FORA DO TEMA:
 
 // --- Real-time data fetching ---
 
+// Detect if user message needs a web search
+function needsWebSearch(message: string): boolean {
+  const lower = message.toLowerCase();
+  const searchTriggers = [
+    'notícia', 'noticias', 'noticia', 'news',
+    'aconteceu', 'acontecendo', 'evento', 'eventos',
+    'novidade', 'novidades', 'atualização', 'update',
+    'preço', 'preco', 'cotação', 'cotacao', 'vale', 'quanto tá', 'quanto ta', 'quanto está',
+    'etf', 'regulação', 'regulacao', 'sec', 'aprovação', 'aprovado',
+    'morgan', 'blackrock', 'grayscale', 'fidelity',
+    'hack', 'exploit', 'crash', 'despencou', 'subiu', 'disparou', 'rally',
+    'halving', 'merge', 'upgrade', 'fork',
+    'hoje', 'agora', 'recente', 'última', 'ultima', 'semana', 'ontem',
+    'o que houve', 'o que aconteceu', 'por que', 'porque',
+    'mercado', 'tendência', 'tendencia', 'análise', 'analise',
+  ];
+  return searchTriggers.some(t => lower.includes(t));
+}
+
+async function fetchTavilySearch(query: string): Promise<string> {
+  try {
+    const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY");
+    if (!TAVILY_API_KEY) {
+      console.warn("TAVILY_API_KEY not set, skipping web search");
+      return "";
+    }
+
+    // Translate query context to English for better results
+    const searchQuery = `cryptocurrency crypto ${query}`;
+
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${TAVILY_API_KEY}`,
+      },
+      body: JSON.stringify({
+        query: searchQuery,
+        search_depth: "basic",
+        include_answer: true,
+        include_raw_content: false,
+        max_results: 5,
+        include_domains: [
+          "coindesk.com",
+          "cointelegraph.com",
+          "decrypt.co",
+          "reuters.com",
+          "bloomberg.com",
+          "theblock.co",
+          "coingecko.com",
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      console.error("Tavily API error:", res.status);
+      return "";
+    }
+
+    const json = await res.json();
+    const parts: string[] = [];
+
+    if (json.answer) {
+      parts.push(`Resposta resumida: ${json.answer}`);
+    }
+
+    if (json.results?.length) {
+      parts.push("Fontes:");
+      for (const r of json.results.slice(0, 5)) {
+        const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
+        const snippet = r.content?.substring(0, 150) || "";
+        parts.push(`- ${r.title || "Sem título"} — ${domain} — ${snippet}`);
+      }
+    }
+
+    return parts.length
+      ? `\nINFORMAÇÕES BUSCADAS AGORA NA INTERNET (Tavily):\n${parts.join("\n")}`
+      : "";
+  } catch (e) {
+    console.error("Tavily fetch error:", e);
+    return "";
+  }
+}
+
 async function fetchRealtimePrices(): Promise<string> {
   try {
     const res = await fetch(
@@ -372,17 +462,19 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Fetch portfolio + real-time data in parallel
-    const [portfolioData, prices, news, usdBrl] = await Promise.all([
+    // Fetch portfolio + real-time data + Tavily search in parallel
+    const doSearch = message ? needsWebSearch(message) : false;
+    const [portfolioData, prices, news, usdBrl, tavilyResults] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(),
       fetchCryptoNews(),
       fetchUsdBrl(),
+      doSearch ? fetchTavilySearch(message) : Promise.resolve(""),
     ]);
 
-    const realtimeData = [prices, usdBrl, news].filter(Boolean).join("\n");
+    const realtimeData = [prices, usdBrl, news, tavilyResults].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
