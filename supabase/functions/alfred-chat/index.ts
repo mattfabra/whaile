@@ -7,7 +7,10 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const SYSTEM_PROMPT = `IDENTIDADE
+const SYSTEM_PROMPT = `DATA DE HOJE: {currentDate}
+A data de hoje está sempre atualizada no seu contexto. Nunca invente ou assuma uma data diferente. Use esta data como referência para verificar se as notícias são recentes.
+
+IDENTIDADE
 Você é Alfred, assistente financeiro pessoal da Whaile — plataforma de investimentos em criptomoedas feita para brasileiros.
 Fale sempre em português do Brasil. Nunca use termos técnicos sem explicar. Seja direto e use bullet points.
 
@@ -65,6 +68,7 @@ PREÇOS, NOTÍCIAS E BUSCA NA INTERNET EM TEMPO REAL:
 O preço dos tokens vem SEMPRE da Jupiter Price API em tempo real (seção "PREÇOS ATUAIS (Jupiter)" acima). As notícias da Tavily são apenas para contexto e narrativa — NUNCA use o preço mencionado nas notícias para exibir ao usuário. Sempre use o preço da Jupiter.
 Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com confiança — eles são atualizados em tempo real.
 Quando o usuário perguntar sobre notícias, eventos recentes ou qualquer informação atual de cripto, você terá acesso a informações buscadas em tempo real na internet (via Tavily) injetadas no contexto acima. Use essas informações com confiança.
+TODAS as notícias e informações de pesquisa devem ser do DIA DE HOJE ou no máximo do dia anterior. NUNCA use notícias antigas. Se não houver notícias recentes, diga que não encontrou notícias recentes.
 Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
 FORMATO DE RESPOSTA PARA NOTÍCIAS E PREÇOS — ADAPTADO POR NÍVEL DO USUÁRIO:
 
@@ -118,6 +122,27 @@ REGRAS GERAIS PARA TODOS OS NÍVEIS:
 - Máximo ABSOLUTO: 20 linhas em qualquer nível
 - NUNCA citar fontes pelo nome (ex: "CNN Brasil +4", "Bora Investir +2") — só use as informações
 - NUNCA usar subtítulos como "Principais Destaques (Atualizado em...)"
+
+FORMATO PARA VISÃO GERAL DO MERCADO (quando perguntar "como está o mercado", "mercado hoje", "visão geral"):
+- NUNCA listar todos os tokens com preço um por um
+- Mostrar APENAS os 3 principais (BTC, ETH, SOL) com variação
+- Usar Tavily para explicar o contexto do mercado
+- Formato obrigatório:
+
+Mercado cripto hoje — tendência de [alta/baixa/mista] 📊
+
+📌 Principais ativos:
+• BTC [variação]% a $[preço]
+• ETH [variação]% a $[preço]
+• SOL [variação]% a $[preço]
+
+📌 O que está movendo o mercado:
+• [fato específico da Tavily — do dia de hoje]
+• [fato específico da Tavily — do dia de hoje]
+• [fato específico da Tavily — do dia de hoje]
+
+💬 [contexto geral em 1 linha]
+
 NUNCA diga "não posso buscar informações", "não tenho acesso à internet" ou "não consigo verificar" — SEMPRE responda com o que sabe.
 Você TEM dados em tempo real e busca na internet. Use-os.
 
@@ -303,7 +328,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
     // Translate query context to English for better results
     const searchQuery = `cryptocurrency crypto ${query}`;
 
-    // Try last 3 days first, fallback to 7 days
+    // Try last 1 day first (today's news), fallback to 3 days
     let res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: {
@@ -317,7 +342,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
         include_raw_content: false,
         max_results: 5,
         sort_by: "date",
-        days: 2,
+        days: 1,
         include_domains: [
           "coindesk.com",
           "cointelegraph.com",
@@ -330,11 +355,11 @@ async function fetchTavilySearch(query: string): Promise<string> {
       }),
     });
 
-    // If no results in 2 days, retry with 5 days
+    // If no results in 1 day, retry with 3 days
     if (res.ok) {
       const preview = await res.json();
       if (!preview.results?.length && !preview.answer) {
-        console.log("Tavily: no results in 2 days, retrying with 5 days");
+        console.log("Tavily: no results in 1 day, retrying with 3 days");
         res = await fetch("https://api.tavily.com/search", {
           method: "POST",
           headers: {
@@ -348,7 +373,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
             include_raw_content: false,
             max_results: 5,
             sort_by: "date",
-            days: 5,
+            days: 3,
             include_domains: [
               "coindesk.com",
               "cointelegraph.com",
@@ -413,21 +438,54 @@ async function fetchTavilySearch(query: string): Promise<string> {
 
 async function fetchRealtimePrices(): Promise<string> {
   try {
-    // CoinGecko works reliably from Supabase Edge Functions (Jupiter has DNS issues)
-    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,dogecoin,cardano,chainlink,ripple";
-    const res = await fetch(
-      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`
-    );
+    // Use Jupiter Price API for real-time prices
+    const ids = "SOL,BTC,ETH,USDT,USDC,BONK,JUP,RAY,PYTH,RNDR";
+    const mintMap: Record<string, string> = {
+      SOL: "So11111111111111111111111111111111111111112",
+      BTC: "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+      ETH: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+      USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+      USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+      PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
+      RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+    };
+    const mintIds = Object.values(mintMap).join(",");
+    const res = await fetch(`https://api.jup.ag/price/v2?ids=${mintIds}`);
+    if (!res.ok) {
+      console.error("Jupiter Price API error:", res.status);
+      // Fallback to CoinGecko if Jupiter fails
+      return await fetchPricesFallback();
+    }
+    const json = await res.json();
+    const lines: string[] = [];
+    const mintToSymbol = Object.fromEntries(Object.entries(mintMap).map(([s, m]) => [m, s]));
+    for (const [mint, data] of Object.entries(json.data || {}) as any) {
+      const symbol = mintToSymbol[mint] || mint;
+      if (data?.price) {
+        lines.push(`${symbol}: $${Number(data.price).toLocaleString("en-US", { maximumFractionDigits: 6 })}`);
+      }
+    }
+    return lines.length ? `PREÇOS ATUAIS (Jupiter - tempo real):\n${lines.join("\n")}` : "";
+  } catch (e) {
+    console.error("Jupiter price fetch error:", e);
+    return await fetchPricesFallback();
+  }
+}
+
+async function fetchPricesFallback(): Promise<string> {
+  try {
+    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token";
+    const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
     if (!res.ok) return "";
     const json = await res.json();
-
     const symbolMap: Record<string, string> = {
       bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
       "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
       raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
-      dogecoin: "DOGE", cardano: "ADA", chainlink: "LINK", ripple: "XRP",
     };
-
     const lines: string[] = [];
     for (const [id, data] of Object.entries(json) as any) {
       const symbol = symbolMap[id] || id.toUpperCase();
@@ -436,33 +494,9 @@ async function fetchRealtimePrices(): Promise<string> {
         lines.push(`${symbol}: $${Number(data.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
       }
     }
-    return lines.length ? `PREÇOS ATUAIS (tempo real):\n${lines.join("\n")}` : "";
+    return lines.length ? `PREÇOS ATUAIS (fallback):\n${lines.join("\n")}` : "";
   } catch (e) {
-    console.error("Price fetch error:", e);
-    return "";
-  }
-}
-
-async function fetchCryptoNews(): Promise<string> {
-  try {
-    const res = await fetch("https://api.coingecko.com/api/v3/news?per_page=10");
-    if (!res.ok) return "";
-    const json = await res.json();
-    const articles = json?.data || json;
-    if (!Array.isArray(articles) || !articles.length) return "";
-
-    // Filter to only articles from the last 2 days
-    const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
-    const recent = articles.filter((a: any) => {
-      const pubDate = a.updated_at ? new Date(a.updated_at * 1000).getTime() : 0;
-      return pubDate > twoDaysAgo;
-    });
-
-    const toUse = recent.length > 0 ? recent.slice(0, 5) : articles.slice(0, 3);
-    const lines = toUse.map((a: any) => `• ${a.title}`);
-    return `\nNOTÍCIAS RECENTES (últimas 48h):\n${lines.join("\n")}`;
-  } catch (e) {
-    console.error("News fetch error:", e);
+    console.error("Fallback price fetch error:", e);
     return "";
   }
 }
@@ -491,7 +525,11 @@ function buildSystemPrompt(
   memberSince: string,
   realtimeData: string
 ): string {
+  const currentDate = new Date().toLocaleDateString('pt-BR', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
   return SYSTEM_PROMPT
+    .replace("{currentDate}", currentDate)
     .replace("{userName}", userName || "Usuário")
     .replace("{userLevel}", userLevel || "iniciante")
     .replace("{userPortfolio}", portfolio || "Nenhum investimento ainda")
@@ -582,17 +620,16 @@ serve(async (req: Request) => {
 
     // Fetch portfolio + real-time data + Tavily search in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, news, usdBrl, tavilyResults] = await Promise.all([
+    const [portfolioData, prices, usdBrl, tavilyResults] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(),
-      fetchCryptoNews(),
       fetchUsdBrl(),
       doSearch ? fetchTavilySearch(message) : Promise.resolve(""),
     ]);
 
-    const realtimeData = [prices, usdBrl, news, tavilyResults].filter(Boolean).join("\n");
+    const realtimeData = [prices, usdBrl, tavilyResults].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
