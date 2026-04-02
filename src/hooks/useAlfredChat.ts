@@ -54,14 +54,13 @@ export function useAlfredChat() {
     ]);
   }, [messages.length, profile]);
 
-  // Try to detect confirmation JSON in response
+  // Try to detect confirmation/conditional order JSON in response
   const tryParseConfirmation = (text: string): ConfirmationData | null => {
     try {
-      // Look for JSON block in the response
-      const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"confirmation_required"[\s\S]*\}/);
+      const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"(confirmation_required|conditional_order|cancel_order)"[\s\S]*\}/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.type === "confirmation_required") {
+        if (["confirmation_required", "conditional_order", "cancel_order"].includes(parsed.type)) {
           return parsed as ConfirmationData;
         }
       }
@@ -70,6 +69,40 @@ export function useAlfredChat() {
     }
     return null;
   };
+
+  // Handle conditional order creation
+  const handleConditionalOrder = useCallback(async (data: ConfirmationData) => {
+    if (!user?.id || !address) return;
+    try {
+      if (data.type === "conditional_order") {
+        const { error } = await supabase.from("conditional_orders").insert({
+          user_id: user.id,
+          wallet_address: address,
+          type: data.orderType || "alert",
+          from_token: data.fromToken || null,
+          to_token: data.toToken || null,
+          amount: data.amount || null,
+          trigger_price: data.triggerPrice!,
+          trigger_token: data.triggerToken!,
+          status: "active",
+        } as any);
+        if (error) throw error;
+        toast.success("Ordem condicional registrada! 🎯");
+      } else if (data.type === "cancel_order") {
+        const { error } = await supabase
+          .from("conditional_orders")
+          .update({ status: "cancelled", updated_at: new Date().toISOString() } as any)
+          .eq("user_id", user.id)
+          .eq("trigger_token", data.triggerToken!)
+          .eq("status", "active");
+        if (error) throw error;
+        toast.success("Ordem cancelada! ✅");
+      }
+    } catch (e) {
+      console.error("Conditional order error:", e);
+      toast.error("Erro ao processar ordem");
+    }
+  }, [user, address]);
 
   const sendMessage = useCallback(
     async (text: string) => {
