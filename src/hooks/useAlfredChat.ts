@@ -2,6 +2,8 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { streamAlfred, ChatMessage } from "@/services/alfred/alfredService";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export interface AlfredMessage {
   id: string;
@@ -12,11 +14,17 @@ export interface AlfredMessage {
 }
 
 export interface ConfirmationData {
-  type: "confirmation_required";
-  operation: string;
+  type: "confirmation_required" | "conditional_order" | "cancel_order";
+  operation?: string;
+  orderType?: string;
   summary: string;
-  details: Record<string, string>;
+  details?: Record<string, string>;
   message: string;
+  fromToken?: string;
+  toToken?: string;
+  amount?: number;
+  triggerPrice?: number;
+  triggerToken?: string;
 }
 
 export function useAlfredChat() {
