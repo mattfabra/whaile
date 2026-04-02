@@ -355,11 +355,11 @@ async function fetchTavilySearch(query: string): Promise<string> {
       }),
     });
 
-    // If no results in 2 days, retry with 5 days
+    // If no results in 1 day, retry with 3 days
     if (res.ok) {
       const preview = await res.json();
       if (!preview.results?.length && !preview.answer) {
-        console.log("Tavily: no results in 2 days, retrying with 5 days");
+        console.log("Tavily: no results in 1 day, retrying with 3 days");
         res = await fetch("https://api.tavily.com/search", {
           method: "POST",
           headers: {
