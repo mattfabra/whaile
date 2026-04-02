@@ -620,17 +620,16 @@ serve(async (req: Request) => {
 
     // Fetch portfolio + real-time data + Tavily search in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, news, usdBrl, tavilyResults] = await Promise.all([
+    const [portfolioData, prices, usdBrl, tavilyResults] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(),
-      fetchCryptoNews(),
       fetchUsdBrl(),
       doSearch ? fetchTavilySearch(message) : Promise.resolve(""),
     ]);
 
-    const realtimeData = [prices, usdBrl, news, tavilyResults].filter(Boolean).join("\n");
+    const realtimeData = [prices, usdBrl, tavilyResults].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
