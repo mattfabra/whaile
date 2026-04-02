@@ -11,7 +11,7 @@ interface AuthContextType {
   isLoading: boolean;
   signInWithWallet: () => Promise<void>;
   signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
+  refreshProfile: (userId?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -180,16 +180,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   // Phase 6: Optimized refreshProfile with cache busting and logs
-  const refreshProfile = async () => {
-    if (!user) return;
+  const refreshProfile = async (userId?: string) => {
+    const targetUserId = userId ?? user?.id;
+    if (!targetUserId) return;
 
-    console.log('🔄 [AUTH] Refreshing profile for user:', user.id);
+    console.log('🔄 [AUTH] Refreshing profile for user:', targetUserId);
 
     try {
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', targetUserId)
         .single();
 
       if (error) throw error;
@@ -221,11 +222,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setSession(session);
         setUser(session?.user ?? null);
         
-        // Defer profile loading
         if (session?.user) {
-          setTimeout(async () => {
-            await refreshProfile();
-          }, 0);
+          await refreshProfile(session.user.id);
         } else {
           setProfile(null);
         }
@@ -238,6 +236,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
+
+      if (session?.user) {
+        void refreshProfile(session.user.id);
+      }
     });
 
     return () => subscription.unsubscribe();
