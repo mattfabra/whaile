@@ -133,6 +133,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     onComplete();
   };
 
+  // RENDER: WhatsApp Step
+  if (showWhatsApp) {
+    return <WhatsAppStep onComplete={handleWhatsAppComplete} onSkip={handleWhatsAppSkip} />;
+  }
+
   // RENDER: Account Creation Step
   if (showAccountCreation) {
     return <AccountCreationStep onComplete={handleAccountCreated} />;
