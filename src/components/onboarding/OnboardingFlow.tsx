@@ -22,9 +22,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [displayedText, setDisplayedText] = useState('');
   const [showCompletion, setShowCompletion] = useState(false);
   
-  // Flow states: welcome → questions → accountCreation → personalization → done
+  // Flow states: welcome → questions → accountCreation → personalization → whatsapp → done
   const [showAccountCreation, setShowAccountCreation] = useState(false);
   const [showPersonalization, setShowPersonalization] = useState(false);
+  const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   
