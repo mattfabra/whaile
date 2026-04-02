@@ -78,17 +78,15 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     setShowPersonalization(true);
   };
 
-  // After personalization → save profile & complete
+  // After personalization → save profile & show WhatsApp step
   const handlePersonalizationComplete = async (username: string, selectedEmoji: string) => {
     setIsCreatingProfile(true);
     try {
       console.log('📝 [ONBOARDING] Salvando perfil:', { username, selectedEmoji, walletAddress });
 
-      // Get current Supabase auth user (Privy should have linked or we use anon)
       const { data: { user } } = await supabase.auth.getUser();
       
       if (user) {
-        // Upsert profile with all onboarding data
         const { error: profileError } = await supabase
           .from('profiles')
           .upsert({
@@ -107,23 +105,32 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
         if (profileError) {
           console.error('❌ [ONBOARDING] Erro ao salvar perfil:', profileError);
-          // Don't block completion if profile save fails
         }
       }
 
-      // Mark onboarding as complete in localStorage
       localStorage.setItem('onboardingCompleted', 'true');
       localStorage.setItem('userProfile', state.userProfile || '');
       localStorage.setItem('whAileUsername', username);
 
-      toast.success('Bem-vindo à WhAiLe! 🎉');
-      onComplete();
+      // Show WhatsApp step instead of completing
+      setShowPersonalization(false);
+      setShowWhatsApp(true);
     } catch (error) {
       console.error('❌ [ONBOARDING] Erro:', error);
       toast.error('Erro ao criar perfil. Tente novamente.');
     } finally {
       setIsCreatingProfile(false);
     }
+  };
+
+  const handleWhatsAppComplete = () => {
+    toast.success('Bem-vindo à WhAiLe! 🎉');
+    onComplete();
+  };
+
+  const handleWhatsAppSkip = () => {
+    toast.success('Bem-vindo à WhAiLe! 🎉');
+    onComplete();
   };
 
   // RENDER: Account Creation Step
