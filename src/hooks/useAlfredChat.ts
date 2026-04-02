@@ -170,10 +170,14 @@ export function useAlfredChat() {
           );
           setIsLoading(false);
 
-          // Check for confirmation JSON
+          // Check for confirmation/conditional order JSON
           const confirmation = tryParseConfirmation(fullText);
           if (confirmation) {
-            setConfirmationData(confirmation);
+            if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
+              handleConditionalOrder(confirmation);
+            } else {
+              setConfirmationData(confirmation);
+            }
           }
         },
         // onError
