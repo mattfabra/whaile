@@ -7,6 +7,7 @@ import { useOnboarding } from '@/hooks/useOnboarding';
 import { cn } from '@/lib/utils';
 import { PersonalizationStep } from './PersonalizationStep';
 import { AccountCreationStep } from './AccountCreationStep';
+import { WhatsAppStep } from './WhatsAppStep';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
