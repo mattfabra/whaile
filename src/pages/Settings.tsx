@@ -37,6 +37,11 @@ const Settings: React.FC = () => {
   const [nameError, setNameError] = useState("");
   const [isEditingName, setIsEditingName] = useState(false);
 
+  // WhatsApp
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [isEditingWhatsApp, setIsEditingWhatsApp] = useState(false);
+  const [savingWhatsApp, setSavingWhatsApp] = useState(false);
+
   // Appearance
   const [selectedColor, setSelectedColor] = useState(0);
 
