@@ -328,7 +328,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
     // Translate query context to English for better results
     const searchQuery = `cryptocurrency crypto ${query}`;
 
-    // Try last 3 days first, fallback to 7 days
+    // Try last 1 day first (today's news), fallback to 3 days
     let res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: {
