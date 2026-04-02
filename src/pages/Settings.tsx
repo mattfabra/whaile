@@ -55,6 +55,7 @@ const Settings: React.FC = () => {
 
   useEffect(() => {
     if (profile) {
+      setWhatsappNumber((profile as any).whatsapp_number || "");
       setDisplayName(profile.display_name || "");
       setSelectedEmoji(profile.preferences?.emoji || "🐳");
       setNotifications(profile.preferences?.notifications !== false);
