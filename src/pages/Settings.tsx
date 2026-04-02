@@ -38,8 +38,8 @@ const Settings: React.FC = () => {
   const [isEditingName, setIsEditingName] = useState(false);
 
   // WhatsApp
-  const [whatsappNumber, setWhatsappNumber] = useState("");
-  const [isEditingWhatsApp, setIsEditingWhatsApp] = useState(false);
+  const [whatsappInput, setWhatsappInput] = useState("");
+  const [whatsappSaved, setWhatsappSaved] = useState<string | null>(null);
   const [savingWhatsApp, setSavingWhatsApp] = useState(false);
 
   // Appearance
