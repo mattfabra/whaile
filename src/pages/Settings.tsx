@@ -446,138 +446,103 @@ const Settings: React.FC = () => {
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <MessageCircle className="h-4 w-4" />
-              WhatsApp
+              Conecte seu WhatsApp
             </CardTitle>
-            <CardDescription>Receba alertas e notificações no WhatsApp</CardDescription>
+            <CardDescription>Receba alertas e notícias direto no seu WhatsApp.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {whatsappNumber && !isEditingWhatsApp ? (
+            {whatsappSaved ? (
+              /* ESTADO 2 — Conectado */
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
                 <div className="flex items-center gap-3">
                   <Phone className="h-4 w-4 text-green-500" />
                   <div>
-                    <p className="text-sm font-medium">+{whatsappNumber}</p>
-                    <p className="text-xs text-green-500">Conectado</p>
+                    <p className="text-sm font-medium">✅ WhatsApp conectado: +{whatsappSaved}</p>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsEditingWhatsApp(true)}
-                  >
-                    Alterar
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive border-destructive/30"
-                    onClick={async () => {
-                      if (!user?.id) return;
-                      setSavingWhatsApp(true);
-                      try {
-                        await supabase
-                          .from("profiles")
-                          .update({ whatsapp_number: null } as any)
-                          .eq("user_id", user.id);
-                        setWhatsappNumber("");
-                        await refreshProfile();
-                        toast.success("WhatsApp desconectado");
-                      } catch {
-                        toast.error("Erro ao desconectar");
-                      } finally {
-                        setSavingWhatsApp(false);
-                      }
-                    }}
-                    disabled={savingWhatsApp}
-                  >
-                    Desconectar
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive border-destructive/30"
+                  disabled={savingWhatsApp}
+                  onClick={async () => {
+                    if (!user?.id) return;
+                    setSavingWhatsApp(true);
+                    try {
+                      await supabase
+                        .from("profiles")
+                        .update({ whatsapp_number: null } as any)
+                        .eq("user_id", user.id);
+                      setWhatsappSaved(null);
+                      setWhatsappInput("");
+                      await refreshProfile();
+                      toast.success("WhatsApp desconectado.");
+                    } catch {
+                      toast.error("Erro ao desconectar");
+                    } finally {
+                      setSavingWhatsApp(false);
+                    }
+                  }}
+                >
+                  Desconectar
+                </Button>
               </div>
             ) : (
+              /* ESTADO 1 — Não conectado */
               <div className="space-y-3">
                 <div className="space-y-2">
                   <Label>Número do WhatsApp</Label>
                   <Input
-                    value={whatsappNumber}
-                    onChange={(e) => setWhatsappNumber(e.target.value.replace(/\D/g, ""))}
-                    placeholder="5511999999999"
+                    value={whatsappInput}
+                    onChange={(e) => setWhatsappInput(e.target.value)}
+                    placeholder="+55 11 99999-9999"
                     className="text-sm"
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {whatsappNumber.length > 0 && whatsappNumber.replace(/\D/g, "").length < 10
-                      ? "Digite um número de WhatsApp válido com DDD"
-                      : "Apenas dígitos com código do país (ex: 5511999999999)"}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    onClick={async () => {
-                      if (!user?.id) return;
-                      
-                      // Format: keep only digits
-                      let formatted = whatsappNumber.replace(/\D/g, "");
-                      
-                      // Validate minimum 10 digits
-                      if (formatted.length < 10) {
-                        toast.error("Digite um número de WhatsApp válido com DDD");
-                        return;
-                      }
-                      
-                      // Add country code if missing
-                      if (!formatted.startsWith("55")) {
-                        formatted = "55" + formatted;
-                      }
-                      
-                      setSavingWhatsApp(true);
-                      try {
-                        // Save to profile
-                        const { error: dbError } = await supabase
-                          .from("profiles")
-                          .update({ whatsapp_number: formatted } as any)
-                          .eq("user_id", user.id);
-                        
-                        if (dbError) throw dbError;
-                        
-                        // Send verification message
-                        await supabase.functions.invoke("send-whatsapp", {
-                          body: {
-                            phone: formatted,
-                            message: "Olá! 👋 Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso! 🐋",
-                            type: "verification",
-                            userId: user.id,
-                          },
-                        });
-
-                        setWhatsappNumber(formatted);
-                        setIsEditingWhatsApp(false);
-                        await refreshProfile();
-                        toast.success("WhatsApp conectado! Verifique sua mensagem de confirmação.");
-                      } catch {
-                        toast.error("Erro ao conectar WhatsApp");
-                      } finally {
-                        setSavingWhatsApp(false);
-                      }
-                    }}
-                    disabled={savingWhatsApp || whatsappNumber.replace(/\D/g, "").length < 10}
-                    size="sm"
-                  >
-                    {savingWhatsApp ? "Conectando..." : "Conectar WhatsApp"}
-                  </Button>
-                  {isEditingWhatsApp && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setIsEditingWhatsApp(false);
-                        setWhatsappNumber((profile as any)?.whatsapp_number || "");
-                      }}
-                    >
-                      Cancelar
-                    </Button>
+                  {whatsappInput.replace(/\D/g, "").length > 0 && whatsappInput.replace(/\D/g, "").length < 10 && (
+                    <p className="text-xs text-destructive">Digite um número de WhatsApp válido com DDD</p>
                   )}
                 </div>
+                <Button
+                  size="sm"
+                  disabled={savingWhatsApp || whatsappInput.replace(/\D/g, "").length < 10}
+                  onClick={async () => {
+                    if (!user?.id) return;
+                    let formatted = whatsappInput.replace(/\D/g, "");
+                    if (formatted.length < 10) {
+                      toast.error("Digite um número de WhatsApp válido com DDD");
+                      return;
+                    }
+                    if (!formatted.startsWith("55")) {
+                      formatted = "55" + formatted;
+                    }
+                    setSavingWhatsApp(true);
+                    try {
+                      const { error: dbError } = await supabase
+                        .from("profiles")
+                        .update({ whatsapp_number: formatted } as any)
+                        .eq("user_id", user.id);
+                      if (dbError) throw dbError;
+                      await supabase.functions.invoke("send-whatsapp", {
+                        body: {
+                          phone: formatted,
+                          message: "Olá! 👋 Sou Alfred, seu assistente da Whaile. WhatsApp conectado com sucesso! 🐋",
+                          type: "verification",
+                          userId: user.id,
+                        },
+                      });
+                      setWhatsappSaved(formatted);
+                      setWhatsappInput("");
+                      await refreshProfile();
+                      toast.success("WhatsApp conectado com sucesso!");
+                    } catch {
+                      toast.error("Erro ao conectar WhatsApp");
+                    } finally {
+                      setSavingWhatsApp(false);
+                    }
+                  }}
+                >
+                  {savingWhatsApp ? "Conectando..." : "Conectar"}
+                </Button>
               </div>
             )}
           </CardContent>
