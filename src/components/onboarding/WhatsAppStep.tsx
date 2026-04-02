@@ -1,0 +1,179 @@
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { MessageCircle, Phone, Loader2, CheckCircle } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface WhatsAppStepProps {
+  onComplete: () => void;
+  onSkip: () => void;
+}
+
+function formatPhoneDisplay(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length <= 2) return `+${digits}`;
+  if (digits.length <= 4) return `+${digits.slice(0, 2)} ${digits.slice(2)}`;
+  if (digits.length <= 9) return `+${digits.slice(0, 2)} ${digits.slice(2, 4)} ${digits.slice(4)}`;
+  return `+${digits.slice(0, 2)} ${digits.slice(2, 4)} ${digits.slice(4, 9)}-${digits.slice(9, 13)}`;
+}
+
+function getRawDigits(formatted: string): string {
+  return formatted.replace(/\D/g, "");
+}
+
+export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }) => {
+  const [phone, setPhone] = useState("+55 ");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = getRawDigits(e.target.value);
+    if (raw.length <= 13) {
+      setPhone(formatPhoneDisplay(raw));
+    }
+  };
+
+  const isValidPhone = () => {
+    const digits = getRawDigits(phone);
+    return digits.length >= 12 && digits.length <= 13;
+  };
+
+  const handleConnect = async () => {
+    if (!isValidPhone()) {
+      toast.error("Número de telefone inválido");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Usuário não autenticado");
+
+      const rawPhone = getRawDigits(phone);
+
+      // Save WhatsApp number to profile
+      const { error: profileError } = await supabase
+        .from("profiles")
+        .update({ whatsapp_number: rawPhone } as any)
+        .eq("user_id", user.id);
+
+      if (profileError) throw profileError;
+
+      // Send verification message
+      const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
+        body: {
+          phone: rawPhone,
+          message: "Olá! 👋 Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso! Agora você vai receber alertas, notícias e confirmações de operações por aqui. 🐋",
+          type: "verification",
+          userId: user.id,
+        },
+      });
+
+      if (sendError) {
+        console.error("WhatsApp send error:", sendError);
+        // Don't block — phone is saved even if message fails
+      }
+
+      setIsConnected(true);
+      toast.success("WhatsApp conectado!");
+      setTimeout(onComplete, 1500);
+    } catch (error) {
+      console.error("WhatsApp connection error:", error);
+      toast.error("Erro ao conectar WhatsApp. Tente novamente.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (isConnected) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-br from-background via-background to-primary/5">
+        <div className="w-full max-w-md space-y-8 animate-fade-in text-center">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-green-500/10 mx-auto">
+            <CheckCircle className="h-10 w-10 text-green-500" />
+          </div>
+          <h2 className="text-2xl font-bold">WhatsApp Conectado!</h2>
+          <p className="text-muted-foreground">
+            Você receberá uma mensagem de confirmação em breve.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6 bg-gradient-to-br from-background via-background to-primary/5">
+      <div className="w-full max-w-md space-y-8 animate-fade-in">
+        {/* Header */}
+        <div className="text-center space-y-3">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-500/10 mb-4">
+            <MessageCircle className="h-8 w-8 text-green-500" />
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight">
+            Conecte seu WhatsApp
+          </h1>
+          <p className="text-muted-foreground text-lg">
+            Receba alertas, notícias e confirmações de operações direto no seu WhatsApp.
+          </p>
+        </div>
+
+        {/* Form */}
+        <div className="space-y-6 bg-card p-8 rounded-2xl border shadow-lg">
+          <div className="space-y-3">
+            <Label htmlFor="phone" className="text-sm font-medium flex items-center gap-2">
+              <Phone className="h-4 w-4" />
+              Número de WhatsApp
+            </Label>
+            <Input
+              id="phone"
+              value={phone}
+              onChange={handlePhoneChange}
+              placeholder="+55 11 99999-9999"
+              className="text-lg"
+              autoFocus
+            />
+            <p className="text-xs text-muted-foreground">
+              Formato: +55 DDD + número (ex: +55 11 99999-9999)
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <Button
+              onClick={handleConnect}
+              disabled={!isValidPhone() || isLoading}
+              className="w-full h-12 text-lg bg-green-600 hover:bg-green-700"
+              size="lg"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="animate-spin h-5 w-5 mr-2" />
+                  Conectando...
+                </>
+              ) : (
+                <>
+                  <MessageCircle className="mr-2 h-5 w-5" />
+                  Conectar WhatsApp
+                </>
+              )}
+            </Button>
+
+            <Button
+              variant="ghost"
+              onClick={onSkip}
+              className="w-full text-muted-foreground"
+              disabled={isLoading}
+            >
+              Pular por agora
+            </Button>
+          </div>
+        </div>
+
+        <p className="text-center text-sm text-muted-foreground">
+          Você poderá conectar depois nas Configurações
+        </p>
+      </div>
+    </div>
+  );
+};

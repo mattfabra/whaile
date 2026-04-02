@@ -152,6 +152,57 @@ export type Database = {
         }
         Relationships: []
       }
+      conditional_orders: {
+        Row: {
+          amount: number | null
+          amount_type: string | null
+          created_at: string
+          from_token: string | null
+          id: string
+          status: string
+          to_token: string | null
+          trigger_price: number
+          trigger_token: string
+          type: string
+          updated_at: string
+          user_id: string | null
+          wallet_address: string
+          whatsapp_notified: boolean
+        }
+        Insert: {
+          amount?: number | null
+          amount_type?: string | null
+          created_at?: string
+          from_token?: string | null
+          id?: string
+          status?: string
+          to_token?: string | null
+          trigger_price: number
+          trigger_token: string
+          type?: string
+          updated_at?: string
+          user_id?: string | null
+          wallet_address: string
+          whatsapp_notified?: boolean
+        }
+        Update: {
+          amount?: number | null
+          amount_type?: string | null
+          created_at?: string
+          from_token?: string | null
+          id?: string
+          status?: string
+          to_token?: string | null
+          trigger_price?: number
+          trigger_token?: string
+          type?: string
+          updated_at?: string
+          user_id?: string | null
+          wallet_address?: string
+          whatsapp_notified?: boolean
+        }
+        Relationships: []
+      }
       conversation_messages: {
         Row: {
           content: string
@@ -900,6 +951,7 @@ export type Database = {
           username: string | null
           wallet_address: string | null
           wallet_verified: boolean | null
+          whatsapp_number: string | null
         }
         Insert: {
           auth_method?: string | null
@@ -926,6 +978,7 @@ export type Database = {
           username?: string | null
           wallet_address?: string | null
           wallet_verified?: boolean | null
+          whatsapp_number?: string | null
         }
         Update: {
           auth_method?: string | null
@@ -952,6 +1005,7 @@ export type Database = {
           username?: string | null
           wallet_address?: string | null
           wallet_verified?: boolean | null
+          whatsapp_number?: string | null
         }
         Relationships: []
       }
@@ -1278,6 +1332,42 @@ export type Database = {
           id?: string
           tx_hash?: string | null
           wallet_address?: string
+        }
+        Relationships: []
+      }
+      whatsapp_messages: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          phone: string
+          sent_at: string
+          status: string
+          type: string
+          user_id: string | null
+          wallet_address: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          phone: string
+          sent_at?: string
+          status?: string
+          type?: string
+          user_id?: string | null
+          wallet_address?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          phone?: string
+          sent_at?: string
+          status?: string
+          type?: string
+          user_id?: string | null
+          wallet_address?: string | null
         }
         Relationships: []
       }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Save, Check, Pencil } from "lucide-react";
+import { ArrowLeft, Save, Check, Pencil, MessageCircle, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +37,11 @@ const Settings: React.FC = () => {
   const [nameError, setNameError] = useState("");
   const [isEditingName, setIsEditingName] = useState(false);
 
+  // WhatsApp
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [isEditingWhatsApp, setIsEditingWhatsApp] = useState(false);
+  const [savingWhatsApp, setSavingWhatsApp] = useState(false);
+
   // Appearance
   const [selectedColor, setSelectedColor] = useState(0);
 
@@ -50,6 +55,7 @@ const Settings: React.FC = () => {
 
   useEffect(() => {
     if (profile) {
+      setWhatsappNumber((profile as any).whatsapp_number || "");
       setDisplayName(profile.display_name || "");
       setSelectedEmoji(profile.preferences?.emoji || "🐳");
       setNotifications(profile.preferences?.notifications !== false);
@@ -430,6 +436,127 @@ const Settings: React.FC = () => {
               <Save className="h-4 w-4" />
               Salvar preferências
             </Button>
+          </CardContent>
+        </Card>
+
+        {/* ── WHATSAPP ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <MessageCircle className="h-4 w-4" />
+              WhatsApp
+            </CardTitle>
+            <CardDescription>Receba alertas e notificações no WhatsApp</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {whatsappNumber && !isEditingWhatsApp ? (
+              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
+                <div className="flex items-center gap-3">
+                  <Phone className="h-4 w-4 text-green-500" />
+                  <div>
+                    <p className="text-sm font-medium">+{whatsappNumber}</p>
+                    <p className="text-xs text-green-500">Conectado</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditingWhatsApp(true)}
+                  >
+                    Alterar
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive border-destructive/30"
+                    onClick={async () => {
+                      if (!user?.id) return;
+                      setSavingWhatsApp(true);
+                      try {
+                        await supabase
+                          .from("profiles")
+                          .update({ whatsapp_number: null } as any)
+                          .eq("user_id", user.id);
+                        setWhatsappNumber("");
+                        await refreshProfile();
+                        toast.success("WhatsApp desconectado");
+                      } catch {
+                        toast.error("Erro ao desconectar");
+                      } finally {
+                        setSavingWhatsApp(false);
+                      }
+                    }}
+                    disabled={savingWhatsApp}
+                  >
+                    Desconectar
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <Label>Número do WhatsApp</Label>
+                  <Input
+                    value={isEditingWhatsApp ? whatsappNumber : ""}
+                    onChange={(e) => setWhatsappNumber(e.target.value.replace(/\D/g, ""))}
+                    placeholder="5511999999999"
+                    className="text-sm"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Apenas dígitos com código do país (ex: 5511999999999)
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={async () => {
+                      if (!user?.id || !whatsappNumber) return;
+                      setSavingWhatsApp(true);
+                      try {
+                        await supabase
+                          .from("profiles")
+                          .update({ whatsapp_number: whatsappNumber } as any)
+                          .eq("user_id", user.id);
+                        
+                        // Send verification message
+                        await supabase.functions.invoke("send-whatsapp", {
+                          body: {
+                            phone: whatsappNumber,
+                            message: "Olá! 👋 Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso! 🐋",
+                            type: "verification",
+                            userId: user.id,
+                          },
+                        });
+
+                        setIsEditingWhatsApp(false);
+                        await refreshProfile();
+                        toast.success("WhatsApp conectado!");
+                      } catch {
+                        toast.error("Erro ao salvar");
+                      } finally {
+                        setSavingWhatsApp(false);
+                      }
+                    }}
+                    disabled={savingWhatsApp || !whatsappNumber || whatsappNumber.length < 12}
+                    size="sm"
+                  >
+                    {savingWhatsApp ? "Salvando..." : "Conectar"}
+                  </Button>
+                  {isEditingWhatsApp && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setIsEditingWhatsApp(false);
+                        setWhatsappNumber((profile as any)?.whatsapp_number || "");
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 

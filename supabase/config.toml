@@ -43,6 +43,12 @@ verify_jwt = true
 [functions.auto-compound]
 verify_jwt = false
 
+[functions.send-whatsapp]
+verify_jwt = false
+
+[functions.price-monitor]
+verify_jwt = false
+
 [db]
 enabled = true
 port = 54322
