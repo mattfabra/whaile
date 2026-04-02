@@ -438,21 +438,54 @@ async function fetchTavilySearch(query: string): Promise<string> {
 
 async function fetchRealtimePrices(): Promise<string> {
   try {
-    // CoinGecko works reliably from Supabase Edge Functions (Jupiter has DNS issues)
-    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token,dogecoin,cardano,chainlink,ripple";
-    const res = await fetch(
-      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`
-    );
+    // Use Jupiter Price API for real-time prices
+    const ids = "SOL,BTC,ETH,USDT,USDC,BONK,JUP,RAY,PYTH,RNDR";
+    const mintMap: Record<string, string> = {
+      SOL: "So11111111111111111111111111111111111111112",
+      BTC: "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+      ETH: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+      USDT: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+      USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      BONK: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      RAY: "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+      PYTH: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3",
+      RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
+    };
+    const mintIds = Object.values(mintMap).join(",");
+    const res = await fetch(`https://api.jup.ag/price/v2?ids=${mintIds}`);
+    if (!res.ok) {
+      console.error("Jupiter Price API error:", res.status);
+      // Fallback to CoinGecko if Jupiter fails
+      return await fetchPricesFallback();
+    }
+    const json = await res.json();
+    const lines: string[] = [];
+    const mintToSymbol = Object.fromEntries(Object.entries(mintMap).map(([s, m]) => [m, s]));
+    for (const [mint, data] of Object.entries(json.data || {}) as any) {
+      const symbol = mintToSymbol[mint] || mint;
+      if (data?.price) {
+        lines.push(`${symbol}: $${Number(data.price).toLocaleString("en-US", { maximumFractionDigits: 6 })}`);
+      }
+    }
+    return lines.length ? `PREÇOS ATUAIS (Jupiter - tempo real):\n${lines.join("\n")}` : "";
+  } catch (e) {
+    console.error("Jupiter price fetch error:", e);
+    return await fetchPricesFallback();
+  }
+}
+
+async function fetchPricesFallback(): Promise<string> {
+  try {
+    const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token";
+    const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
     if (!res.ok) return "";
     const json = await res.json();
-
     const symbolMap: Record<string, string> = {
       bitcoin: "BTC", ethereum: "ETH", solana: "SOL", tether: "USDT",
       "usd-coin": "USDC", bonk: "BONK", "jupiter-exchange-solana": "JUP",
       raydium: "RAY", "pyth-network": "PYTH", "render-token": "RNDR",
-      dogecoin: "DOGE", cardano: "ADA", chainlink: "LINK", ripple: "XRP",
     };
-
     const lines: string[] = [];
     for (const [id, data] of Object.entries(json) as any) {
       const symbol = symbolMap[id] || id.toUpperCase();
@@ -461,33 +494,9 @@ async function fetchRealtimePrices(): Promise<string> {
         lines.push(`${symbol}: $${Number(data.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
       }
     }
-    return lines.length ? `PREÇOS ATUAIS (tempo real):\n${lines.join("\n")}` : "";
+    return lines.length ? `PREÇOS ATUAIS (fallback):\n${lines.join("\n")}` : "";
   } catch (e) {
-    console.error("Price fetch error:", e);
-    return "";
-  }
-}
-
-async function fetchCryptoNews(): Promise<string> {
-  try {
-    const res = await fetch("https://api.coingecko.com/api/v3/news?per_page=10");
-    if (!res.ok) return "";
-    const json = await res.json();
-    const articles = json?.data || json;
-    if (!Array.isArray(articles) || !articles.length) return "";
-
-    // Filter to only articles from the last 2 days
-    const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
-    const recent = articles.filter((a: any) => {
-      const pubDate = a.updated_at ? new Date(a.updated_at * 1000).getTime() : 0;
-      return pubDate > twoDaysAgo;
-    });
-
-    const toUse = recent.length > 0 ? recent.slice(0, 5) : articles.slice(0, 3);
-    const lines = toUse.map((a: any) => `• ${a.title}`);
-    return `\nNOTÍCIAS RECENTES (últimas 48h):\n${lines.join("\n")}`;
-  } catch (e) {
-    console.error("News fetch error:", e);
+    console.error("Fallback price fetch error:", e);
     return "";
   }
 }
