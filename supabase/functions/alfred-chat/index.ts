@@ -525,7 +525,11 @@ function buildSystemPrompt(
   memberSince: string,
   realtimeData: string
 ): string {
+  const currentDate = new Date().toLocaleDateString('pt-BR', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
   return SYSTEM_PROMPT
+    .replace("{currentDate}", currentDate)
     .replace("{userName}", userName || "Usuário")
     .replace("{userLevel}", userLevel || "iniciante")
     .replace("{userPortfolio}", portfolio || "Nenhum investimento ainda")
