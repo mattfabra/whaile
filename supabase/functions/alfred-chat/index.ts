@@ -645,8 +645,10 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { message, walletAddress, userId, conversationHistory, userProfile } =
+    const { message, walletAddress, userId, conversationHistory, userProfile, channel } =
       await req.json();
+    
+    const isWhatsApp = channel === "whatsapp";
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
