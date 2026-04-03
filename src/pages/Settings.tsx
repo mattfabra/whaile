@@ -95,8 +95,15 @@ const Settings: React.FC = () => {
 
   const handleConnectWhatsApp = async () => {
     console.log("🟢 [SETTINGS] Botão Conectar WhatsApp clicado");
-    if (!user?.id) {
-      toast.error("Usuário não autenticado");
+    
+    // Try AuthContext user first, fallback to direct Supabase session
+    let userId = user?.id;
+    if (!userId) {
+      const { data: { user: sbUser } } = await supabase.auth.getUser();
+      userId = sbUser?.id;
+    }
+    if (!userId) {
+      toast.error("Usuário não autenticado. Faça login novamente.");
       return;
     }
     let formatted = whatsappDigits;
