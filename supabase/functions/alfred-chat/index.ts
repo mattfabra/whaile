@@ -684,9 +684,21 @@ serve(async (req: Request) => {
       realtimeData
     );
 
+    // Add WhatsApp channel instructions if needed
+    let finalSystemPrompt = systemPrompt;
+    if (isWhatsApp) {
+      finalSystemPrompt += `\n\nCANAL: WHATSAPP
+Você está respondendo via WhatsApp. Regras especiais:
+- Respostas CURTAS — máximo 5 linhas
+- Sem markdown complexo (sem #, sem ```, sem [links](url))
+- Use apenas *negrito* e emojis
+- Para operações financeiras: NÃO retorne JSON de confirmação. Em vez disso, diga que o usuário precisa confirmar na plataforma Whaile e que um link será enviado.
+- Seja ainda mais direto e conciso que no chat web`;
+    }
+
     // Build OpenAI-compatible messages
     const messages: any[] = [
-      { role: "system", content: systemPrompt },
+      { role: "system", content: finalSystemPrompt },
     ];
 
     if (conversationHistory?.length) {
