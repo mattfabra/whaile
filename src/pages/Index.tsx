@@ -11,7 +11,7 @@ import { AlfredChat } from "@/components/alfred/AlfredChat";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnboarding } from "@/hooks/useOnboarding";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
-import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
+
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
