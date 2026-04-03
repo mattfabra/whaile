@@ -8,13 +8,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { supabase } from "@/integrations/supabase/client";
+import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { toast } from "sonner";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
 
 const Settings: React.FC = () => {
   const navigate = useNavigate();
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, isLoading: isAuthLoading } = useAuth();
   const { isExternalConnected, externalAccount, isPrivyConnected, privyAddress, disconnectWallet } = useUnifiedWallet();
 
   // Account
@@ -42,6 +43,23 @@ const Settings: React.FC = () => {
     }
   }, [profile]);
 
+  useEffect(() => {
+    const bootstrapSupabaseProfile = async () => {
+      if (!isPrivyConnected || isAuthLoading || profile) return;
+
+      try {
+        const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
+        if (ensuredProfile?.user_id) {
+          await refreshProfile(ensuredProfile.user_id);
+        }
+      } catch (error) {
+        console.error("❌ [SETTINGS] Falha ao preparar sessão/perfil do Supabase:", error);
+      }
+    };
+
+    void bootstrapSupabaseProfile();
+  }, [isPrivyConnected, isAuthLoading, profile, refreshProfile]);
+
   const validateName = (name: string) => {
     if (name.length < 3) return "Mínimo de 3 caracteres";
     if (name.length > 20) return "Máximo de 20 caracteres";
@@ -56,13 +74,23 @@ const Settings: React.FC = () => {
   };
 
   const handleSaveAccount = async () => {
-    if (!user?.id) return;
     const error = validateName(displayName);
     if (error) { setNameError(error); return; }
 
     setSaving(true);
     try {
-      const currentPrefs = profile?.preferences || {};
+      const ensuredProfile = await ensureSupabaseProfile({
+        displayName,
+        avatar: selectedEmoji,
+        authMethod: "privy",
+      });
+      const userId = ensuredProfile?.user_id ?? user?.id;
+      if (!userId) {
+        toast.error("Não foi possível preparar sua sessão.");
+        return;
+      }
+
+      const currentPrefs = profile?.preferences || ensuredProfile?.preferences || {};
       const { error: dbError } = await supabase
         .from("profiles")
         .update({
@@ -71,10 +99,10 @@ const Settings: React.FC = () => {
           avatar_url: selectedEmoji,
           preferences: { ...currentPrefs, emoji: selectedEmoji },
         })
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
 
       if (dbError) throw dbError;
-      await refreshProfile();
+      await refreshProfile(userId);
       setIsEditingName(false);
       toast.success("Perfil atualizado!");
     } catch {
@@ -95,13 +123,15 @@ const Settings: React.FC = () => {
 
   const handleConnectWhatsApp = async () => {
     console.log("🟢 [SETTINGS] Botão Conectar WhatsApp clicado");
-    
-    // Try AuthContext user first, fallback to direct Supabase session
+
     let userId = user?.id;
-    if (!userId) {
-      const { data: { user: sbUser } } = await supabase.auth.getUser();
-      userId = sbUser?.id;
+    try {
+      const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
+      userId = ensuredProfile?.user_id ?? userId;
+    } catch (error) {
+      console.error("❌ [SETTINGS] Erro ao preparar sessão do Supabase:", error);
     }
+
     if (!userId) {
       toast.error("Usuário não autenticado. Faça login novamente.");
       return;
@@ -131,7 +161,7 @@ const Settings: React.FC = () => {
       // Try to send verification — don't block if it fails
       try {
         console.log("📨 [SETTINGS] Enviando mensagem de verificação...");
-        await supabase.functions.invoke("send-whatsapp", {
+        const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
           body: {
             phone: formatted,
             message: "Olá! 👋 Sou Alfred, seu assistente da Whaile. WhatsApp conectado com sucesso! 🐋",
@@ -139,13 +169,17 @@ const Settings: React.FC = () => {
             userId: userId,
           },
         });
+
+        if (sendError) {
+          console.error("⚠️ [SETTINGS] Edge function retornou erro:", sendError);
+        }
       } catch (sendErr) {
         console.error("⚠️ [SETTINGS] Edge function error (não bloqueante):", sendErr);
       }
 
       setWhatsappSaved(formatted);
       setWhatsappInput("");
-      await refreshProfile();
+      await refreshProfile(userId);
       toast.success("WhatsApp conectado com sucesso!");
     } catch {
       toast.error("Erro ao conectar WhatsApp");
@@ -155,16 +189,25 @@ const Settings: React.FC = () => {
   };
 
   const handleDisconnectWhatsApp = async () => {
-    if (!user?.id) return;
     setSavingWhatsApp(true);
     try {
-      await supabase
+      const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
+      const userId = ensuredProfile?.user_id ?? user?.id;
+      if (!userId) {
+        toast.error("Não foi possível identificar seu usuário.");
+        return;
+      }
+
+      const { error: dbError } = await supabase
         .from("profiles")
         .update({ whatsapp_number: null } as any)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
+
+      if (dbError) throw dbError;
+
       setWhatsappSaved(null);
       setWhatsappInput("");
-      await refreshProfile();
+      await refreshProfile(userId);
       toast.success("WhatsApp desconectado.");
     } catch {
       toast.error("Erro ao desconectar");

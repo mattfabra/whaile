@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MessageCircle, Phone, Loader2, CheckCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { ensureSupabaseProfile } from "@/lib/auth/ensureSupabaseProfile";
 import { toast } from "sonner";
 
 interface WhatsAppStepProps {
@@ -37,10 +38,12 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
 
   const isValidPhone = () => {
     const digits = getRawDigits(phone);
-    return digits.length >= 12 && digits.length <= 13;
+    return digits.length >= 10 && digits.length <= 13;
   };
 
   const handleConnect = async () => {
+    console.log("🟢 [ONBOARDING] Botão Conectar WhatsApp clicado");
+
     if (!isValidPhone()) {
       toast.error("Número de telefone inválido");
       return;
@@ -48,39 +51,42 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
 
     setIsLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        console.warn("⚠️ [ONBOARDING] Usuário não autenticado, pulando salvamento no DB");
-        // Still complete onboarding — don't block
-        setIsConnected(true);
-        toast.success("WhatsApp registrado! Será salvo ao fazer login.");
-        setTimeout(onComplete, 1500);
-        return;
-      }
-
       const rawPhone = getRawDigits(phone);
+      const formattedPhone = rawPhone.startsWith("55") ? rawPhone : `55${rawPhone}`;
+      let userId: string | null = null;
 
-      // Save WhatsApp number to profile
-      const { error: profileError } = await supabase
-        .from("profiles")
-        .update({ whatsapp_number: rawPhone } as any)
-        .eq("user_id", user.id);
+      try {
+        const ensuredProfile = await ensureSupabaseProfile({ authMethod: "privy" });
+        userId = ensuredProfile?.user_id ?? null;
 
-      if (profileError) {
-        console.error("❌ [ONBOARDING] DB error:", profileError);
-        // Don't block onboarding
+        if (userId) {
+          const { error: profileError } = await supabase
+            .from("profiles")
+            .update({ whatsapp_number: formattedPhone } as any)
+            .eq("user_id", userId);
+
+          if (profileError) {
+            console.error("❌ [ONBOARDING] DB error:", profileError);
+          }
+        }
+      } catch (profileErr) {
+        console.error("⚠️ [ONBOARDING] Falha ao preparar sessão/perfil:", profileErr);
       }
 
       // Send verification message — don't block if it fails
       try {
-        await supabase.functions.invoke("send-whatsapp", {
+        const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
           body: {
-            phone: rawPhone,
+            phone: formattedPhone,
             message: "Olá! 👋 Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso! 🐋",
             type: "verification",
-            userId: user.id,
+            userId,
           },
         });
+
+        if (sendError) {
+          console.error("⚠️ [ONBOARDING] Edge function retornou erro:", sendError);
+        }
       } catch (sendErr) {
         console.error("⚠️ [ONBOARDING] Edge function error (não bloqueante):", sendErr);
       }
