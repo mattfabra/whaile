@@ -42,6 +42,7 @@ const SettingsPage = lazy(() => import('../../pages/Settings'));
 const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('../../pages/PrivacyPolicy'));
 const NotFound = lazy(() => import('../../pages/NotFound'));
+const ConfirmOperation = lazy(() => import('../../pages/ConfirmOperation'));
 
 export const LazyRoutes = () => {
   return (
@@ -104,6 +105,9 @@ export const LazyRoutes = () => {
         {/* Legal pages */}
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
+        
+        {/* WhatsApp operation confirmation */}
+        <Route path="/confirm" element={<ConfirmOperation />} />
         
         {/* Redirects - consolidate fragmented routes to Earn hub */}
         <Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />

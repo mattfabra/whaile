@@ -645,8 +645,10 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { message, walletAddress, userId, conversationHistory, userProfile } =
+    const { message, walletAddress, userId, conversationHistory, userProfile, channel } =
       await req.json();
+    
+    const isWhatsApp = channel === "whatsapp";
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -682,9 +684,21 @@ serve(async (req: Request) => {
       realtimeData
     );
 
+    // Add WhatsApp channel instructions if needed
+    let finalSystemPrompt = systemPrompt;
+    if (isWhatsApp) {
+      finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
+        "Voce esta respondendo via WhatsApp. Regras especiais:\n" +
+        "- Respostas CURTAS — maximo 5 linhas\n" +
+        "- Sem markdown complexo (sem headings, sem code blocks, sem links markdown)\n" +
+        "- Use apenas *negrito* e emojis\n" +
+        "- Para operacoes financeiras: NAO retorne JSON de confirmacao. Em vez disso, diga que o usuario precisa confirmar na plataforma Whaile e que um link sera enviado.\n" +
+        "- Seja ainda mais direto e conciso que no chat web";
+    }
+
     // Build OpenAI-compatible messages
     const messages: any[] = [
-      { role: "system", content: systemPrompt },
+      { role: "system", content: finalSystemPrompt },
     ];
 
     if (conversationHistory?.length) {
@@ -826,6 +840,55 @@ serve(async (req: Request) => {
 
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
           controller.close();
+
+          // Best-effort: if WhatsApp channel and response contains confirmation JSON, create pending operation
+          if (isWhatsApp && fullText.includes('"confirmation_required"')) {
+            try {
+              const jsonMatch = fullText.match(/\{[\s\S]*"type"\s*:\s*"confirmation_required"[\s\S]*\}/);
+              if (jsonMatch) {
+                const parsed = JSON.parse(jsonMatch[0]);
+                // Look up user's WhatsApp number
+                const { data: profile } = await supabaseAdmin
+                  .from("profiles")
+                  .select("whatsapp_number, wallet_address")
+                  .eq("user_id", userId)
+                  .single();
+
+                if (profile?.whatsapp_number) {
+                  const { data: pendingOp } = await supabaseAdmin
+                    .from("pending_operations")
+                    .insert({
+                      wallet_address: walletAddress || profile.wallet_address || "",
+                      whatsapp_number: profile.whatsapp_number,
+                      user_id: userId,
+                      operation_type: parsed.operation || "swap",
+                      operation_data: parsed.details || parsed,
+                      status: "pending",
+                    })
+                    .select("id")
+                    .single();
+
+                  if (pendingOp) {
+                    // Send confirmation link via WhatsApp
+                    const baseUrl = Deno.env.get("SITE_URL") || "https://id-preview--6a70e386-1ffc-4629-beaf-030a79a458b9.lovable.app";
+                    const confirmUrl = `${baseUrl}/confirm?id=${pendingOp.id}`;
+                    const ZAPI_INSTANCE_ID = Deno.env.get("ZAPI_INSTANCE_ID");
+                    const ZAPI_TOKEN = Deno.env.get("ZAPI_TOKEN");
+                    if (ZAPI_INSTANCE_ID && ZAPI_TOKEN) {
+                      const whatsappMsg = `🎯 Confirmar operação na Whaile\n\n${parsed.summary || "Operação pendente"}\n\n👉 Clique para confirmar:\n${confirmUrl}\n\n⏱️ Link válido por 15 minutos`;
+                      await fetch(`https://api.z-api.io/instances/${ZAPI_INSTANCE_ID}/token/${ZAPI_TOKEN}/send-text`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ phone: profile.whatsapp_number, message: whatsappMsg }),
+                      });
+                    }
+                  }
+                }
+              }
+            } catch (e) {
+              console.error("Pending operation creation error:", e);
+            }
+          }
 
           // Best-effort: persist messages
           try {

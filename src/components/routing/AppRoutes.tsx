@@ -23,6 +23,7 @@ import Auth from "../../pages/Auth";
 import CryptoDetails from "../../pages/CryptoDetails";
 import Governance from "../../pages/Governance";
 import SettingsPage from "../../pages/Settings";
+import ConfirmOperation from "../../pages/ConfirmOperation";
 import { ProtectedRoute } from "../auth/ProtectedRoute";
 
 export const AppRoutes = () => {
@@ -56,6 +57,9 @@ export const AppRoutes = () => {
       <Route path="/advanced-defi" element={<Navigate to="/" replace />} />
       <Route path="/pro" element={<Navigate to="/" replace />} />
       <Route path="/mobile" element={<Navigate to="/" replace />} />
+      
+      {/* WhatsApp operation confirmation */}
+      <Route path="/confirm" element={<ConfirmOperation />} />
       
       {/* Legacy redirects */}
       <Route path="/index" element={<Navigate to="/" replace />} />
