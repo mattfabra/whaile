@@ -35,6 +35,7 @@ export function useAlfredChat() {
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
   const { address } = useUnifiedWallet();
+  const { handleWhatsAppAction } = useAlfredWhatsApp();
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
