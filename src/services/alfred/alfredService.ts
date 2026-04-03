@@ -91,8 +91,14 @@ export async function streamAlfred(
     }
 
     if (fullText) onComplete(fullText);
+    clearTimeout(timeoutId);
   } catch (e) {
-    onError((e as Error).message);
+    clearTimeout(timeoutId);
+    if ((e as Error).name === "AbortError") {
+      onError("Algo deu errado. Tente novamente.");
+    } else {
+      onError((e as Error).message);
+    }
   }
 }
 
