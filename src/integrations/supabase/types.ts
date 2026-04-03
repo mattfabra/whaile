@@ -702,6 +702,45 @@ export type Database = {
         }
         Relationships: []
       }
+      pending_operations: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          operation_data: Json
+          operation_type: string
+          status: string
+          updated_at: string
+          user_id: string | null
+          wallet_address: string
+          whatsapp_number: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          operation_data?: Json
+          operation_type: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+          wallet_address: string
+          whatsapp_number: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          operation_data?: Json
+          operation_type?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+          wallet_address?: string
+          whatsapp_number?: string
+        }
+        Relationships: []
+      }
       pool_audit_log: {
         Row: {
           action: string
