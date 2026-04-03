@@ -188,6 +188,12 @@ export function useAlfredChat() {
           );
           setIsLoading(false);
 
+          // Check for WhatsApp action JSON
+          const whatsappAction = tryParseWhatsAppAction(fullText);
+          if (whatsappAction) {
+            handleWhatsAppAction(whatsappAction);
+          }
+
           // Check for confirmation/conditional order JSON
           const confirmation = tryParseConfirmation(fullText);
           if (confirmation) {
