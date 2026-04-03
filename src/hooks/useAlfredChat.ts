@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";
 
 export interface AlfredMessage {
   id: string;
