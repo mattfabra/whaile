@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ConfirmationData } from "@/hooks/useAlfredChat";
 import { Check, X, AlertTriangle } from "lucide-react";
+import { useAlfredWhatsApp } from "@/hooks/useAlfredWhatsApp";
 
 interface Props {
   data: ConfirmationData;
@@ -28,7 +29,16 @@ const operationLabels: Record<string, string> = {
 
 export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
   const label = operationLabels[data.operation] || data.operation;
+  const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
 
+  const handleConfirm = async () => {
+    onConfirm();
+    // Send WhatsApp notification after confirmation
+    if (hasWhatsApp) {
+      const msg = `✅ ${label} confirmado!\n${data.summary}`;
+      sendOperationNotification(msg);
+    }
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-w-sm mx-auto">
@@ -98,7 +108,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
           <Button variant="outline" onClick={onCancel} className="flex-1">
             <X className="h-4 w-4 mr-1" /> Cancelar
           </Button>
-          <Button onClick={onConfirm} className="flex-1">
+          <Button onClick={handleConfirm} className="flex-1">
             <Check className="h-4 w-4 mr-1" /> Confirmar
           </Button>
         </DialogFooter>

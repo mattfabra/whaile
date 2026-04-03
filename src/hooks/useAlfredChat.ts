@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";
 
 export interface AlfredMessage {
   id: string;
@@ -34,6 +35,7 @@ export function useAlfredChat() {
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
   const { address } = useUnifiedWallet();
+  const { handleWhatsAppAction } = useAlfredWhatsApp();
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
@@ -54,7 +56,7 @@ export function useAlfredChat() {
     ]);
   }, [messages.length, profile]);
 
-  // Try to detect confirmation/conditional order JSON in response
+  // Try to detect confirmation/conditional order/whatsapp JSON in response
   const tryParseConfirmation = (text: string): ConfirmationData | null => {
     try {
       const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"(confirmation_required|conditional_order|cancel_order)"[\s\S]*\}/);
@@ -66,6 +68,22 @@ export function useAlfredChat() {
       }
     } catch {
       // Not JSON, that's fine
+    }
+    return null;
+  };
+
+  // Try to detect whatsapp_action JSON in response
+  const tryParseWhatsAppAction = (text: string): WhatsAppAction | null => {
+    try {
+      const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"whatsapp_action"[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed.type === "whatsapp_action") {
+          return parsed as WhatsAppAction;
+        }
+      }
+    } catch {
+      // Not JSON
     }
     return null;
   };
@@ -169,6 +187,12 @@ export function useAlfredChat() {
             )
           );
           setIsLoading(false);
+
+          // Check for WhatsApp action JSON
+          const whatsappAction = tryParseWhatsAppAction(fullText);
+          if (whatsappAction) {
+            handleWhatsAppAction(whatsappAction);
+          }
 
           // Check for confirmation/conditional order JSON
           const confirmation = tryParseConfirmation(fullText);

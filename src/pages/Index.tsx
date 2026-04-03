@@ -11,7 +11,7 @@ import { AlfredChat } from "@/components/alfred/AlfredChat";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnboarding } from "@/hooks/useOnboarding";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
-import { EmailVerificationBanner } from "@/components/auth/EmailVerificationBanner";
+
 
 const Index = () => {
   const [isLoaded, setIsLoaded] = useState(false);
@@ -94,14 +94,6 @@ const Index = () => {
     <div className="min-h-screen bg-background pb-20">
       <Header />
       
-      {/* Email Verification Banner */}
-      {user && (
-        <div className="px-4 pt-4">
-          <div className="max-w-md mx-auto">
-            <EmailVerificationBanner />
-          </div>
-        </div>
-      )}
 
       <main className="px-4 py-4">
         {!isLoaded && (
