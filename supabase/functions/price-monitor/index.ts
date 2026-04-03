@@ -109,7 +109,10 @@ serve(async (req: Request) => {
 
       // Check if price reached trigger
       const triggerPrice = Number(order.trigger_price);
-      const priceReached = currentPrice >= triggerPrice;
+      const direction = order.type === "alert_below" ? "below" : "above";
+      const priceReached = direction === "below" 
+        ? currentPrice <= triggerPrice 
+        : currentPrice >= triggerPrice;
 
       if (!priceReached) continue;
 
