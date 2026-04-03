@@ -63,13 +63,14 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         .maybeSingle();
 
       if (data && !error) {
+        const d = data as any;
         setPrefs({
-          morning_call_enabled: data.morning_call_enabled ?? false,
-          morning_call_hour: data.morning_call_hour ?? 8,
-          morning_call_minute: data.morning_call_minute ?? 0,
-          weekly_report_enabled: data.weekly_report_enabled ?? false,
-          weekly_report_day: data.weekly_report_day ?? 0,
-          tokens_of_interest: data.tokens_of_interest ?? ["BTC", "ETH", "SOL"],
+          morning_call_enabled: d.morning_call_enabled ?? false,
+          morning_call_hour: d.morning_call_hour ?? 8,
+          morning_call_minute: d.morning_call_minute ?? 0,
+          weekly_report_enabled: d.weekly_report_enabled ?? false,
+          weekly_report_day: d.weekly_report_day ?? 0,
+          tokens_of_interest: d.tokens_of_interest ?? ["BTC", "ETH", "SOL"],
         });
       }
       setLoaded(true);
