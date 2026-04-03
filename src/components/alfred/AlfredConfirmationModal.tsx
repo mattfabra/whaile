@@ -108,7 +108,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
           <Button variant="outline" onClick={onCancel} className="flex-1">
             <X className="h-4 w-4 mr-1" /> Cancelar
           </Button>
-          <Button onClick={onConfirm} className="flex-1">
+          <Button onClick={handleConfirm} className="flex-1">
             <Check className="h-4 w-4 mr-1" /> Confirmar
           </Button>
         </DialogFooter>
