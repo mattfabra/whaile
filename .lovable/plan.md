@@ -1,74 +1,62 @@
 
 
-## Plan: Fix Email Verification + Alfred WhatsApp Integration
+## Recommendation: Implement in 4 Phases
 
-### PART 1 — Remove Email Verification Banner (Quick Fix)
+This is a large system with 9 interconnected parts. Implementing everything at once risks breaking existing features and makes debugging very difficult. Here's my recommendation:
 
-The email verification system uses Resend with `noreply@resend.dev` which only works for verified emails in Resend's free tier. The edge function logs show `AuthApiError: An email address is required` — the user authenticates via Privy (anonymous Supabase session), so there's no real email to verify.
+### Phase 1 — Foundation (Parts 1, 2, 3, 4)
+**WhatsApp Webhook + Operation Confirmation Flow**
 
-**Since authentication is done via Privy wallet (not email/password), email verification is irrelevant.** The banner is confusing users for no benefit.
+This is the core: receiving messages from WhatsApp, processing them through Alfred, and enabling operation confirmation via link.
 
-**Action:** Remove `EmailVerificationBanner` from `Index.tsx` and optionally remove the `useEmailVerification` hook usage. This eliminates the error entirely.
-
----
-
-### PART 2 — Alfred WhatsApp Messaging System
-
-Enable Alfred to send messages to the user's connected WhatsApp for: daily news, swap confirmations, price alerts — all triggered by user requests in the Alfred chat.
-
-#### 2A. Update `alfred-chat` Edge Function
-
-Add a new capability to the system prompt and handler:
-
-- Add to SYSTEM_PROMPT: instructions for Alfred to detect WhatsApp-related requests like "me manda notícias no WhatsApp", "confirma no meu WhatsApp", "avisa no zap"
-- When Alfred detects such a request, return a new JSON type: `{"type":"whatsapp_action","action":"send_news|confirm_swap|set_daily_news","message":"..."}`
-- In the edge function handler (after streaming completes), check if the response contains a `whatsapp_action` JSON. If so, look up the user's `whatsapp_number` from `profiles` and call the `send-whatsapp` edge function
-
-#### 2B. New JSON types for WhatsApp actions
-
-```
-// Send a message now
-{"type":"whatsapp_action","action":"send_message","whatsappMessage":"...","summary":"Enviando notícias no seu WhatsApp"}
-
-// Enable daily news
-{"type":"whatsapp_action","action":"enable_daily_news","summary":"Ativar notícias diárias no WhatsApp"}
-```
-
-#### 2C. Handle WhatsApp actions in `useAlfredChat.ts`
-
-- Extend `tryParseConfirmation` to detect `whatsapp_action` type
-- For `send_message`: call `send-whatsapp` edge function directly from the client with the user's saved `whatsapp_number` from profile
-- For `confirm_swap`: send a confirmation message to WhatsApp with operation details, requiring wallet signature
-
-#### 2D. Wallet-Signed Confirmations via WhatsApp
-
-For swap/operation confirmations sent to WhatsApp:
-
-1. Alfred sends a WhatsApp message: "🔄 Ordem de Swap: 1 SOL → USDT. Responda CONFIRMO para executar ou CANCELO para cancelar."
-2. The confirmation/cancellation happens inside the app (not via WhatsApp reply, since Z-API webhook would require additional infrastructure)
-3. Instead: Alfred sends the notification to WhatsApp AND shows the confirmation modal in-app. The user confirms in-app, which triggers the Privy wallet signature
-4. After signing, a confirmation message is sent to WhatsApp: "✅ Swap executado! 1 SOL → 170.5 USDT"
-
-This approach keeps wallet signing secure (in-app via Privy) while using WhatsApp as a notification channel.
-
-#### 2E. Update `send-whatsapp` edge function
-
-No changes needed — it already accepts `phone`, `message`, `userId`, and `walletAddress`.
-
----
-
-### Files to modify
-
-| File | Change |
+| Task | Detail |
 |---|---|
-| `src/pages/Index.tsx` | Remove `EmailVerificationBanner` import and usage |
-| `supabase/functions/alfred-chat/index.ts` | Add WhatsApp instructions to system prompt; after stream completes, detect `whatsapp_action` and call `send-whatsapp` |
-| `src/hooks/useAlfredChat.ts` | Detect `whatsapp_action` JSON, trigger WhatsApp send from client, add new type to `ConfirmationData` |
-| `src/components/alfred/AlfredConfirmationModal.tsx` | After successful operation confirmation + wallet signing, send WhatsApp notification of the result |
+| Create `whatsapp-webhook` edge function | Receives Z-API POST, looks up user by phone, forwards to `alfred-chat`, replies via `send-whatsapp` |
+| Add `channel` param to `alfred-chat` | When `channel: "whatsapp"`, simplify responses (no markdown, max 5 lines), generate confirmation links instead of modals |
+| Create `pending_operations` table | Migration with id, wallet_address, whatsapp_number, operation_type, operation_data, status, expires_at |
+| Create `/confirm` page | Fetches pending operation, shows summary, handles Privy signing, sends WhatsApp confirmation |
 
-### What stays unchanged
-- Settings WhatsApp connection UI
-- Onboarding flow
-- Header, Quick Trade, Staking, Farming, all other pages
-- `send-whatsapp` edge function
+### Phase 2 — Morning Call + Weekly Report (Parts 5, 7)
+**Scheduled Notifications**
+
+| Task | Detail |
+|---|---|
+| Create `alfred_preferences` table | Morning call settings, weekly report settings, tokens of interest |
+| Create `morning-call` edge function | Hourly cron, fetches prices/news/portfolio, sends personalized summary via Z-API |
+| Add weekly report logic | Sunday check in same cron, sends weekly portfolio summary |
+
+### Phase 3 — Price Alerts via WhatsApp (Part 6)
+**Enhance existing `price-monitor`**
+
+| Task | Detail |
+|---|---|
+| Update `price-monitor` | When order triggers and user has WhatsApp: send alert or confirmation link depending on order type |
+
+### Phase 4 — Settings UI + Chat Commands (Parts 8, 9)
+**User-facing configuration**
+
+| Task | Detail |
+|---|---|
+| Add "Alfred no WhatsApp" section in Settings | Toggles for morning call, weekly report, time picker, token checkboxes |
+| Update Alfred chat commands | Detect "ativar morning call", "desativar", etc. and update `alfred_preferences` |
+
+---
+
+### Why phases?
+
+1. **Each phase is independently testable** — you can verify WhatsApp webhook works before adding cron jobs
+2. **Phase 1 is the hardest** — webhook + confirmation page + Privy signing requires careful integration
+3. **Phases 2-4 build on Phase 1** — they reuse `send-whatsapp`, `alfred_preferences`, and the webhook infrastructure
+4. **Risk isolation** — if something breaks, we know exactly which phase caused it
+
+### What I can do right now
+
+I can implement **Phase 1 completely** in a single pass. It involves:
+- 1 new edge function (`whatsapp-webhook`)
+- 1 new table (`pending_operations`)
+- 1 new page (`/confirm`)
+- Updates to `alfred-chat` (add `channel` parameter)
+- No changes to existing features
+
+Shall I proceed with Phase 1, or do you want all 4 phases at once? I strongly recommend phase-by-phase for stability.
 
