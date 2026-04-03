@@ -94,14 +94,6 @@ const Index = () => {
     <div className="min-h-screen bg-background pb-20">
       <Header />
       
-      {/* Email Verification Banner */}
-      {user && (
-        <div className="px-4 pt-4">
-          <div className="max-w-md mx-auto">
-            <EmailVerificationBanner />
-          </div>
-        </div>
-      )}
 
       <main className="px-4 py-4">
         {!isLoaded && (
