@@ -58,6 +58,9 @@ export const AppRoutes = () => {
       <Route path="/pro" element={<Navigate to="/" replace />} />
       <Route path="/mobile" element={<Navigate to="/" replace />} />
       
+      {/* WhatsApp operation confirmation */}
+      <Route path="/confirm" element={<ConfirmOperation />} />
+      
       {/* Legacy redirects */}
       <Route path="/index" element={<Navigate to="/" replace />} />
       <Route path="/home" element={<Navigate to="/" replace />} />
