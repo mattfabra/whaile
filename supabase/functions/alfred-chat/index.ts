@@ -317,6 +317,24 @@ REGRAS ABSOLUTAS:
 ❌ Nunca pedir confirmação para nomes de moedas claramente reconhecíveis
 ❌ Nunca dizer "não posso buscar informações"
 
+WHATSAPP — ENVIO DE MENSAGENS:
+O usuário pode ter um WhatsApp conectado. Quando ele pedir algo como "me manda no WhatsApp", "avisa no meu zap", "envia pro meu WhatsApp", "manda notícias no zap", "confirma no meu WhatsApp", detecte como ação de WhatsApp.
+
+Tipos de ação WhatsApp:
+1. ENVIAR MENSAGEM AGORA (notícias, resumo, alerta):
+Quando o usuário pedir para enviar algo no WhatsApp, primeiro monte o conteúdo da mensagem e retorne o JSON:
+{"type":"whatsapp_action","action":"send_message","whatsappMessage":"[conteúdo formatado para WhatsApp com emojis]","summary":"Enviando no seu WhatsApp 📱"}
+
+2. NOTIFICAÇÃO DE OPERAÇÃO:
+Quando uma operação for confirmada e o usuário quiser receber no WhatsApp:
+{"type":"whatsapp_action","action":"send_message","whatsappMessage":"🐋 Whaile | [detalhes da operação]","summary":"Notificação enviada no WhatsApp"}
+
+Regras do WhatsApp:
+- O conteúdo da whatsappMessage deve ser formatado para WhatsApp (texto simples com emojis, sem markdown)
+- Sempre começar mensagens da Whaile com "🐋 Whaile |"
+- Se o usuário não tiver WhatsApp conectado, responder normalmente no chat: "Você ainda não conectou seu WhatsApp. Vá em Configurações para conectar e receber alertas por lá! 📱" (SEM JSON nesse caso)
+- O JSON de whatsapp_action pode ser retornado JUNTO com texto normal antes dele
+
 RESPOSTA FORA DO TEMA:
 "Sou especialista em cripto e finanças. Posso te ajudar com investimentos, trocas e muito mais 😊"`;
 
