@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      alfred_preferences: {
+        Row: {
+          created_at: string
+          id: string
+          morning_call_enabled: boolean
+          morning_call_hour: number
+          morning_call_minute: number
+          tokens_of_interest: string[]
+          updated_at: string
+          user_id: string
+          weekly_report_day: number
+          weekly_report_enabled: boolean
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          morning_call_enabled?: boolean
+          morning_call_hour?: number
+          morning_call_minute?: number
+          tokens_of_interest?: string[]
+          updated_at?: string
+          user_id: string
+          weekly_report_day?: number
+          weekly_report_enabled?: boolean
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          morning_call_enabled?: boolean
+          morning_call_hour?: number
+          morning_call_minute?: number
+          tokens_of_interest?: string[]
+          updated_at?: string
+          user_id?: string
+          weekly_report_day?: number
+          weekly_report_enabled?: boolean
+        }
+        Relationships: []
+      }
       analytics: {
         Row: {
           created_at: string | null

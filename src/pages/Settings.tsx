@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, Pencil, MessageCircle, Phone } from "lucide-react";
+import { AlfredWhatsAppSettings } from "@/components/settings/AlfredWhatsAppSettings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -341,7 +342,10 @@ const Settings: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* ── SEÇÃO 3: MINHAS CARTEIRAS ── */}
+        {/* ── SEÇÃO 3: ALFRED NO WHATSAPP ── */}
+        <AlfredWhatsAppSettings />
+
+        {/* ── SEÇÃO 4: MINHAS CARTEIRAS ── */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Minhas Carteiras</CardTitle>
