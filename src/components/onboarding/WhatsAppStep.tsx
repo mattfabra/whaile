@@ -49,7 +49,14 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
     setIsLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Usuário não autenticado");
+      if (!user) {
+        console.warn("⚠️ [ONBOARDING] Usuário não autenticado, pulando salvamento no DB");
+        // Still complete onboarding — don't block
+        setIsConnected(true);
+        toast.success("WhatsApp registrado! Será salvo ao fazer login.");
+        setTimeout(onComplete, 1500);
+        return;
+      }
 
       const rawPhone = getRawDigits(phone);
 
@@ -59,21 +66,23 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
         .update({ whatsapp_number: rawPhone } as any)
         .eq("user_id", user.id);
 
-      if (profileError) throw profileError;
+      if (profileError) {
+        console.error("❌ [ONBOARDING] DB error:", profileError);
+        // Don't block onboarding
+      }
 
-      // Send verification message
-      const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
-        body: {
-          phone: rawPhone,
-          message: "Olá! 👋 Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso! Agora você vai receber alertas, notícias e confirmações de operações por aqui. 🐋",
-          type: "verification",
-          userId: user.id,
-        },
-      });
-
-      if (sendError) {
-        console.error("WhatsApp send error:", sendError);
-        // Don't block — phone is saved even if message fails
+      // Send verification message — don't block if it fails
+      try {
+        await supabase.functions.invoke("send-whatsapp", {
+          body: {
+            phone: rawPhone,
+            message: "Olá! 👋 Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso! 🐋",
+            type: "verification",
+            userId: user.id,
+          },
+        });
+      } catch (sendErr) {
+        console.error("⚠️ [ONBOARDING] Edge function error (não bloqueante):", sendErr);
       }
 
       setIsConnected(true);

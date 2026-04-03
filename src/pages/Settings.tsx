@@ -95,8 +95,15 @@ const Settings: React.FC = () => {
 
   const handleConnectWhatsApp = async () => {
     console.log("🟢 [SETTINGS] Botão Conectar WhatsApp clicado");
-    if (!user?.id) {
-      toast.error("Usuário não autenticado");
+    
+    // Try AuthContext user first, fallback to direct Supabase session
+    let userId = user?.id;
+    if (!userId) {
+      const { data: { user: sbUser } } = await supabase.auth.getUser();
+      userId = sbUser?.id;
+    }
+    if (!userId) {
+      toast.error("Usuário não autenticado. Faça login novamente.");
       return;
     }
     let formatted = whatsappDigits;
@@ -114,7 +121,7 @@ const Settings: React.FC = () => {
       const { error: dbError } = await supabase
         .from("profiles")
         .update({ whatsapp_number: formatted } as any)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
 
       if (dbError) {
         console.error("❌ [SETTINGS] DB error:", dbError);
@@ -129,7 +136,7 @@ const Settings: React.FC = () => {
             phone: formatted,
             message: "Olá! 👋 Sou Alfred, seu assistente da Whaile. WhatsApp conectado com sucesso! 🐋",
             type: "verification",
-            userId: user.id,
+            userId: userId,
           },
         });
       } catch (sendErr) {
