@@ -342,7 +342,10 @@ const Settings: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* ── SEÇÃO 3: MINHAS CARTEIRAS ── */}
+        {/* ── SEÇÃO 3: ALFRED NO WHATSAPP ── */}
+        <AlfredWhatsAppSettings />
+
+        {/* ── SEÇÃO 4: MINHAS CARTEIRAS ── */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Minhas Carteiras</CardTitle>
