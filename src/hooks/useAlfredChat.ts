@@ -55,7 +55,7 @@ export function useAlfredChat() {
     ]);
   }, [messages.length, profile]);
 
-  // Try to detect confirmation/conditional order JSON in response
+  // Try to detect confirmation/conditional order/whatsapp JSON in response
   const tryParseConfirmation = (text: string): ConfirmationData | null => {
     try {
       const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"(confirmation_required|conditional_order|cancel_order)"[\s\S]*\}/);
@@ -67,6 +67,22 @@ export function useAlfredChat() {
       }
     } catch {
       // Not JSON, that's fine
+    }
+    return null;
+  };
+
+  // Try to detect whatsapp_action JSON in response
+  const tryParseWhatsAppAction = (text: string): WhatsAppAction | null => {
+    try {
+      const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"whatsapp_action"[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed.type === "whatsapp_action") {
+          return parsed as WhatsAppAction;
+        }
+      }
+    } catch {
+      // Not JSON
     }
     return null;
   };
