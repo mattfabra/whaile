@@ -1,50 +1,74 @@
 
 
-## Plano: Migrar Alfred AI para Lovable AI Gateway
+## Plan: Fix Email Verification + Alfred WhatsApp Integration
 
-### Visão geral
+### PART 1 — Remove Email Verification Banner (Quick Fix)
 
-Trocar a chamada direta à API do Google Gemini pela Lovable AI Gateway (`https://ai.gateway.lovable.dev/v1/chat/completions`) usando `LOVABLE_API_KEY` (já disponível). O formato muda de Gemini nativo para OpenAI-compatible. O frontend (`alfredService.ts`) não precisa mudar — ele já lê o formato `{ token, fullText }` que a edge function emite.
+The email verification system uses Resend with `noreply@resend.dev` which only works for verified emails in Resend's free tier. The edge function logs show `AuthApiError: An email address is required` — the user authenticates via Privy (anonymous Supabase session), so there's no real email to verify.
 
-### Mudança única: `supabase/functions/alfred-chat/index.ts`
+**Since authentication is done via Privy wallet (not email/password), email verification is irrelevant.** The banner is confusing users for no benefit.
 
-**O que muda:**
+**Action:** Remove `EmailVerificationBanner` from `Index.tsx` and optionally remove the `useEmailVerification` hook usage. This eliminates the error entirely.
 
-1. **Remover** `GEMINI_ENDPOINT` e `GEMINI_API_KEY` — usar `LOVABLE_API_KEY`
-2. **Converter** o formato de mensagens de Gemini (`contents` + `system_instruction`) para OpenAI-compatible (`messages` com role system/user/assistant)
-3. **Chamar** `https://ai.gateway.lovable.dev/v1/chat/completions` com `Authorization: Bearer ${LOVABLE_API_KEY}`, model `google/gemini-2.5-flash`, `stream: true`
-4. **Parsing do stream**: mudar de `parsed.candidates[0].content.parts[0].text` para `parsed.choices[0].delta.content` (formato OpenAI)
-5. **Tratar erros 429/402** com mensagens amigáveis específicas
-6. **Manter tudo o resto** intacto: system prompt, `fetchPortfolio`, persistência, CORS, formato de saída para o frontend
+---
 
-**O que NÃO muda:**
+### PART 2 — Alfred WhatsApp Messaging System
 
-- `src/services/alfred/alfredService.ts` — já lê `{ token, fullText }` da edge function
-- `src/hooks/useAlfredChat.ts` — sem alteração
-- `src/components/alfred/AlfredChat.tsx` — sem alteração
-- System prompt completo — preservado integralmente
-- Lógica de persistência de sessão — preservada
+Enable Alfred to send messages to the user's connected WhatsApp for: daily news, swap confirmations, price alerts — all triggered by user requests in the Alfred chat.
 
-### Detalhes técnicos
+#### 2A. Update `alfred-chat` Edge Function
 
-```text
-ANTES (Gemini direto):
-  POST https://generativelanguage.googleapis.com/.../gemini-2.0-flash:streamGenerateContent?alt=sse&key=GEMINI_API_KEY
-  Body: { system_instruction, contents, generationConfig }
-  Parse: candidates[0].content.parts[0].text
+Add a new capability to the system prompt and handler:
 
-DEPOIS (Lovable AI Gateway):
-  POST https://ai.gateway.lovable.dev/v1/chat/completions
-  Headers: Authorization: Bearer LOVABLE_API_KEY
-  Body: { model: "google/gemini-2.5-flash", messages: [{role:"system",...}, ...], stream: true, temperature: 0.7, max_tokens: 1024 }
-  Parse: choices[0].delta.content
+- Add to SYSTEM_PROMPT: instructions for Alfred to detect WhatsApp-related requests like "me manda notícias no WhatsApp", "confirma no meu WhatsApp", "avisa no zap"
+- When Alfred detects such a request, return a new JSON type: `{"type":"whatsapp_action","action":"send_news|confirm_swap|set_daily_news","message":"..."}`
+- In the edge function handler (after streaming completes), check if the response contains a `whatsapp_action` JSON. If so, look up the user's `whatsapp_number` from `profiles` and call the `send-whatsapp` edge function
+
+#### 2B. New JSON types for WhatsApp actions
+
+```
+// Send a message now
+{"type":"whatsapp_action","action":"send_message","whatsappMessage":"...","summary":"Enviando notícias no seu WhatsApp"}
+
+// Enable daily news
+{"type":"whatsapp_action","action":"enable_daily_news","summary":"Ativar notícias diárias no WhatsApp"}
 ```
 
-### Arquivos
+#### 2C. Handle WhatsApp actions in `useAlfredChat.ts`
 
-| Ação   | Arquivo                                   |
-|--------|-------------------------------------------|
-| Editar | `supabase/functions/alfred-chat/index.ts` |
+- Extend `tryParseConfirmation` to detect `whatsapp_action` type
+- For `send_message`: call `send-whatsapp` edge function directly from the client with the user's saved `whatsapp_number` from profile
+- For `confirm_swap`: send a confirmation message to WhatsApp with operation details, requiring wallet signature
 
-Nenhum outro arquivo é alterado.
+#### 2D. Wallet-Signed Confirmations via WhatsApp
+
+For swap/operation confirmations sent to WhatsApp:
+
+1. Alfred sends a WhatsApp message: "🔄 Ordem de Swap: 1 SOL → USDT. Responda CONFIRMO para executar ou CANCELO para cancelar."
+2. The confirmation/cancellation happens inside the app (not via WhatsApp reply, since Z-API webhook would require additional infrastructure)
+3. Instead: Alfred sends the notification to WhatsApp AND shows the confirmation modal in-app. The user confirms in-app, which triggers the Privy wallet signature
+4. After signing, a confirmation message is sent to WhatsApp: "✅ Swap executado! 1 SOL → 170.5 USDT"
+
+This approach keeps wallet signing secure (in-app via Privy) while using WhatsApp as a notification channel.
+
+#### 2E. Update `send-whatsapp` edge function
+
+No changes needed — it already accepts `phone`, `message`, `userId`, and `walletAddress`.
+
+---
+
+### Files to modify
+
+| File | Change |
+|---|---|
+| `src/pages/Index.tsx` | Remove `EmailVerificationBanner` import and usage |
+| `supabase/functions/alfred-chat/index.ts` | Add WhatsApp instructions to system prompt; after stream completes, detect `whatsapp_action` and call `send-whatsapp` |
+| `src/hooks/useAlfredChat.ts` | Detect `whatsapp_action` JSON, trigger WhatsApp send from client, add new type to `ConfirmationData` |
+| `src/components/alfred/AlfredConfirmationModal.tsx` | After successful operation confirmation + wallet signing, send WhatsApp notification of the result |
+
+### What stays unchanged
+- Settings WhatsApp connection UI
+- Onboarding flow
+- Header, Quick Trade, Staking, Farming, all other pages
+- `send-whatsapp` edge function
 
