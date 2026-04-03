@@ -700,24 +700,42 @@ serve(async (req: Request) => {
       messages.push({ role: "user", content: message });
     }
 
-    // Call Lovable AI Gateway
-    const aiResponse = await fetch(
-      "https://ai.gateway.lovable.dev/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${LOVABLE_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
-          messages,
-          stream: true,
-          temperature: 0.7,
-          max_tokens: 1024,
-        }),
+    // Call Lovable AI Gateway with timeout
+    const aiController = new AbortController();
+    const aiTimeout = setTimeout(() => aiController.abort(), 25000); // 25s timeout
+
+    let aiResponse: Response;
+    try {
+      aiResponse = await fetch(
+        "https://ai.gateway.lovable.dev/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            messages,
+            stream: true,
+            temperature: 0.7,
+            max_tokens: 1024,
+          }),
+          signal: aiController.signal,
+        }
+      );
+    } catch (e) {
+      clearTimeout(aiTimeout);
+      if ((e as Error).name === "AbortError") {
+        console.error("AI Gateway timeout after 25s");
+        return new Response(
+          JSON.stringify({ error: "Algo deu errado. Tente novamente." }),
+          { status: 504, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
-    );
+      throw e;
+    }
+    clearTimeout(aiTimeout);
 
     if (!aiResponse.ok) {
       const errText = await aiResponse.text();

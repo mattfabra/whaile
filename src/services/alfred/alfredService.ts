@@ -22,6 +22,9 @@ export async function streamAlfred(
   onComplete: (fullText: string) => void,
   onError: (error: string) => void
 ): Promise<void> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 35000); // 35s client timeout
+
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData?.session?.access_token;
@@ -40,6 +43,7 @@ export async function streamAlfred(
       method: "POST",
       headers,
       body: JSON.stringify(params),
+      signal: controller.signal,
     });
 
     if (!response.ok) {
