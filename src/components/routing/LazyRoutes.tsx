@@ -42,6 +42,7 @@ const SettingsPage = lazy(() => import('../../pages/Settings'));
 const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('../../pages/PrivacyPolicy'));
 const NotFound = lazy(() => import('../../pages/NotFound'));
+const ConfirmOperation = lazy(() => import('../../pages/ConfirmOperation'));
 
 export const LazyRoutes = () => {
   return (
