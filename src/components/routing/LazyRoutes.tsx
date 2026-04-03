@@ -106,6 +106,9 @@ export const LazyRoutes = () => {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         
+        {/* WhatsApp operation confirmation */}
+        <Route path="/confirm" element={<ConfirmOperation />} />
+        
         {/* Redirects - consolidate fragmented routes to Earn hub */}
         <Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />
         <Route path="/dex" element={<Navigate to="/earn?tab=liquidity" replace />} />
