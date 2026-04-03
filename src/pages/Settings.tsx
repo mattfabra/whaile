@@ -136,7 +136,7 @@ const Settings: React.FC = () => {
             phone: formatted,
             message: "Olá! 👋 Sou Alfred, seu assistente da Whaile. WhatsApp conectado com sucesso! 🐋",
             type: "verification",
-            userId: user.id,
+            userId: userId,
           },
         });
       } catch (sendErr) {
