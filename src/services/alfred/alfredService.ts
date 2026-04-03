@@ -60,45 +60,86 @@ export async function streamAlfred(
 
     const decoder = new TextDecoder();
     let fullText = "";
+    let textBuffer = "";
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
 
-      const chunk = decoder.decode(value, { stream: true });
-      for (const line of chunk.split("\n")) {
-        if (line.startsWith("data: ")) {
-          const data = line.slice(6).trim();
-          if (data === "[DONE]") {
-            onComplete(fullText);
+      textBuffer += decoder.decode(value, { stream: true });
+
+      let newlineIndex: number;
+      while ((newlineIndex = textBuffer.indexOf("\n")) !== -1) {
+        let line = textBuffer.slice(0, newlineIndex);
+        textBuffer = textBuffer.slice(newlineIndex + 1);
+
+        if (line.endsWith("\r")) line = line.slice(0, -1);
+        if (line.startsWith(":") || line.trim() === "") continue;
+        if (!line.startsWith("data: ")) continue;
+
+        const data = line.slice(6).trim();
+        if (data === "[DONE]") {
+          onComplete(fullText);
+          return;
+        }
+
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed.error) {
+            onError(parsed.error);
             return;
           }
-          try {
-            const parsed = JSON.parse(data);
-            if (parsed.error) {
-              onError(parsed.error);
-              return;
-            }
-            if (parsed.token) {
-              fullText = parsed.fullText || fullText + parsed.token;
-              onToken(parsed.token, fullText);
-            }
-          } catch {
-            /* skip */
+
+          if (parsed.token) {
+            fullText = parsed.fullText || `${fullText}${parsed.token}`;
+            onToken(parsed.token, fullText);
           }
+        } catch {
+          textBuffer = `${line}\n${textBuffer}`;
+          break;
         }
       }
     }
 
-    if (fullText) onComplete(fullText);
-    clearTimeout(timeoutId);
+    if (textBuffer.trim()) {
+      for (let raw of textBuffer.split("\n")) {
+        if (!raw) continue;
+        if (raw.endsWith("\r")) raw = raw.slice(0, -1);
+        if (raw.startsWith(":") || raw.trim() === "") continue;
+        if (!raw.startsWith("data: ")) continue;
+
+        const data = raw.slice(6).trim();
+        if (data === "[DONE]") {
+          onComplete(fullText);
+          return;
+        }
+
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed.error) {
+            onError(parsed.error);
+            return;
+          }
+
+          if (parsed.token) {
+            fullText = parsed.fullText || `${fullText}${parsed.token}`;
+            onToken(parsed.token, fullText);
+          }
+        } catch {
+          /* ignore trailing partial chunks */
+        }
+      }
+    }
+
+    onComplete(fullText);
   } catch (e) {
-    clearTimeout(timeoutId);
     if ((e as Error).name === "AbortError") {
       onError("Algo deu errado. Tente novamente.");
     } else {
       onError((e as Error).message);
     }
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
