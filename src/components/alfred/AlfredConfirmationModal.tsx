@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ConfirmationData } from "@/hooks/useAlfredChat";
 import { Check, X, AlertTriangle } from "lucide-react";
+import { useAlfredWhatsApp } from "@/hooks/useAlfredWhatsApp";
 
 interface Props {
   data: ConfirmationData;
