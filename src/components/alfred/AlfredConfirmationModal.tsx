@@ -29,7 +29,16 @@ const operationLabels: Record<string, string> = {
 
 export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
   const label = operationLabels[data.operation] || data.operation;
+  const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
 
+  const handleConfirm = async () => {
+    onConfirm();
+    // Send WhatsApp notification after confirmation
+    if (hasWhatsApp) {
+      const msg = `✅ ${label} confirmado!\n${data.summary}`;
+      sendOperationNotification(msg);
+    }
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-w-sm mx-auto">
