@@ -9,6 +9,7 @@ import { PersonalizationStep } from './PersonalizationStep';
 import { AccountCreationStep } from './AccountCreationStep';
 import { WhatsAppStep } from './WhatsAppStep';
 import { supabase } from '@/integrations/supabase/client';
+import { ensureSupabaseUser } from '@/lib/auth/ensureSupabaseProfile';
 import { toast } from 'sonner';
 
 interface OnboardingFlowProps {
@@ -84,28 +85,31 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     try {
       console.log('📝 [ONBOARDING] Salvando perfil:', { username, selectedEmoji, walletAddress });
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await ensureSupabaseUser();
       
-      if (user) {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .upsert({
-            user_id: user.id,
-            username: username,
-            display_name: username,
-            avatar_url: selectedEmoji,
-            wallet_address: walletAddress,
-            preferences: {
-              emoji: selectedEmoji,
-              userProfile: state.userProfile,
-              onboardingCompleted: true,
-              onboardingAnswers: state.answers,
-            }
-          }, { onConflict: 'user_id' });
+      if (!user) {
+        throw new Error('Não foi possível preparar sua sessão no Supabase');
+      }
 
-        if (profileError) {
-          console.error('❌ [ONBOARDING] Erro ao salvar perfil:', profileError);
-        }
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .upsert({
+          user_id: user.id,
+          username: username,
+          display_name: username,
+          avatar_url: selectedEmoji,
+          auth_method: 'privy',
+          wallet_address: walletAddress,
+          preferences: {
+            emoji: selectedEmoji,
+            userProfile: state.userProfile,
+            onboardingCompleted: true,
+            onboardingAnswers: state.answers,
+          }
+        }, { onConflict: 'user_id' });
+
+      if (profileError) {
+        console.error('❌ [ONBOARDING] Erro ao salvar perfil:', profileError);
       }
 
       localStorage.setItem('onboardingCompleted', 'true');
