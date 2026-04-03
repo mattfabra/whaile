@@ -121,7 +121,7 @@ const Settings: React.FC = () => {
       const { error: dbError } = await supabase
         .from("profiles")
         .update({ whatsapp_number: formatted } as any)
-        .eq("user_id", user.id);
+        .eq("user_id", userId);
 
       if (dbError) {
         console.error("❌ [SETTINGS] DB error:", dbError);
