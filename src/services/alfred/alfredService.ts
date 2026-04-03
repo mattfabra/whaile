@@ -39,12 +39,14 @@ export async function streamAlfred(
     };
     if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
+    console.log("[Alfred] Sending request to:", url);
     const response = await fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(params),
       signal: controller.signal,
     });
+    console.log("[Alfred] Response status:", response.status);
 
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
