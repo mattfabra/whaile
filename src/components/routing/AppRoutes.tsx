@@ -23,6 +23,7 @@ import Auth from "../../pages/Auth";
 import CryptoDetails from "../../pages/CryptoDetails";
 import Governance from "../../pages/Governance";
 import SettingsPage from "../../pages/Settings";
+import ConfirmOperation from "../../pages/ConfirmOperation";
 import { ProtectedRoute } from "../auth/ProtectedRoute";
 
 export const AppRoutes = () => {
