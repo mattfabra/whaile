@@ -687,13 +687,13 @@ serve(async (req: Request) => {
     // Add WhatsApp channel instructions if needed
     let finalSystemPrompt = systemPrompt;
     if (isWhatsApp) {
-      finalSystemPrompt += `\n\nCANAL: WHATSAPP
-Você está respondendo via WhatsApp. Regras especiais:
-- Respostas CURTAS — máximo 5 linhas
-- Sem markdown complexo (sem #, sem ```, sem [links](url))
-- Use apenas *negrito* e emojis
-- Para operações financeiras: NÃO retorne JSON de confirmação. Em vez disso, diga que o usuário precisa confirmar na plataforma Whaile e que um link será enviado.
-- Seja ainda mais direto e conciso que no chat web`;
+      finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
+        "Voce esta respondendo via WhatsApp. Regras especiais:\n" +
+        "- Respostas CURTAS — maximo 5 linhas\n" +
+        "- Sem markdown complexo (sem headings, sem code blocks, sem links markdown)\n" +
+        "- Use apenas *negrito* e emojis\n" +
+        "- Para operacoes financeiras: NAO retorne JSON de confirmacao. Em vez disso, diga que o usuario precisa confirmar na plataforma Whaile e que um link sera enviado.\n" +
+        "- Seja ainda mais direto e conciso que no chat web";
     }
 
     // Build OpenAI-compatible messages
