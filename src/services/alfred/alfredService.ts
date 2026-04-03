@@ -5,6 +5,23 @@ export interface ChatMessage {
   content: string;
 }
 
+async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | undefined> {
+  try {
+    const sessionResult = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+
+    if (!sessionResult || !("data" in sessionResult)) {
+      return undefined;
+    }
+
+    return sessionResult.data?.session?.access_token;
+  } catch {
+    return undefined;
+  }
+}
+
 // ── Stream Alfred via SSE ──
 export async function streamAlfred(
   params: {
@@ -26,8 +43,7 @@ export async function streamAlfred(
   const timeoutId = setTimeout(() => controller.abort(), 35000); // 35s client timeout
 
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
+    const accessToken = await getAccessTokenWithTimeout();
 
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     const anonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -39,14 +55,12 @@ export async function streamAlfred(
     };
     if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
-    console.log("[Alfred] Sending request to:", url);
     const response = await fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(params),
       signal: controller.signal,
     });
-    console.log("[Alfred] Response status:", response.status);
 
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
