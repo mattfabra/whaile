@@ -159,67 +159,81 @@ export function useAlfredChat() {
           : undefined,
       };
 
-      await streamAlfred(
-        {
-          message: text.trim(),
-          walletAddress: address || undefined,
-          userId: user?.id,
-          conversationHistory: history,
-          userProfile,
-        },
-        // onToken
-        (_token, fullText) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId
-                ? { ...m, content: fullText, isStreaming: true }
-                : m
-            )
-          );
-        },
-        // onComplete
-        (fullText) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId
-                ? { ...m, content: fullText, isStreaming: false }
-                : m
-            )
-          );
-          setIsLoading(false);
+      try {
+        await streamAlfred(
+          {
+            message: text.trim(),
+            walletAddress: address || undefined,
+            userId: user?.id,
+            conversationHistory: history,
+            userProfile,
+          },
+          // onToken
+          (_token, fullText) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, content: fullText, isStreaming: true }
+                  : m
+              )
+            );
+          },
+          // onComplete
+          (fullText) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, content: fullText, isStreaming: false }
+                  : m
+              )
+            );
+            setIsLoading(false);
 
-          // Check for WhatsApp action JSON
-          const whatsappAction = tryParseWhatsAppAction(fullText);
-          if (whatsappAction) {
-            handleWhatsAppAction(whatsappAction);
-          }
-
-          // Check for confirmation/conditional order JSON
-          const confirmation = tryParseConfirmation(fullText);
-          if (confirmation) {
-            if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
-              handleConditionalOrder(confirmation);
-            } else {
-              setConfirmationData(confirmation);
+            const whatsappAction = tryParseWhatsAppAction(fullText);
+            if (whatsappAction) {
+              handleWhatsAppAction(whatsappAction);
             }
+
+            const confirmation = tryParseConfirmation(fullText);
+            if (confirmation) {
+              if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
+                handleConditionalOrder(confirmation);
+              } else {
+                setConfirmationData(confirmation);
+              }
+            }
+          },
+          // onError
+          (error) => {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? {
+                      ...m,
+                      content: `Desculpe, ocorreu um erro: ${error}. Tente novamente.`,
+                      isStreaming: false,
+                    }
+                  : m
+              )
+            );
+            setIsLoading(false);
           }
-        },
-        // onError
-        (error) => {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId
-                ? {
-                    ...m,
-                    content: `Desculpe, ocorreu um erro: ${error}. Tente novamente.`,
-                    isStreaming: false,
-                  }
-                : m
-            )
-          );
-          setIsLoading(false);
-        }
-      );
+        );
+      } catch (error) {
+        console.error("Unexpected Alfred chat error:", error);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  content: "Desculpe, ocorreu um erro inesperado. Tente novamente.",
+                  isStreaming: false,
+                }
+              : m
+          )
+        );
+        setIsLoading(false);
+      }
     },
     [isLoading, messages, profile, address, user]
   );
