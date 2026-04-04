@@ -15,6 +15,7 @@ interface Props {
   data: ConfirmationData;
   onConfirm: () => void;
   onCancel: () => void;
+  isExecuting?: boolean;
 }
 
 const operationLabels: Record<string, string> = {

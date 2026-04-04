@@ -35,6 +35,8 @@ export function AlfredChat() {
     initializeWelcome,
   } = useAlfredChat();
 
+  const { execute, isExecuting } = useAlfredOperationExecutor();
+
   // Initialize welcome on expand
   useEffect(() => {
     if (isExpanded) {
@@ -67,9 +69,16 @@ export function AlfredChat() {
     sendMessage(msg);
   };
 
-  const handleConfirm = () => {
-    toast.success("Operação confirmada! Processando...");
-    confirmOperation();
+  const handleConfirm = async () => {
+    if (!confirmationData || isExecuting) return;
+    toast.info("Processando operação...");
+    const result = await execute(confirmationData);
+    confirmOperation(result);
+    if (result.success) {
+      toast.success("Operação realizada com sucesso! ✅");
+    } else {
+      toast.error(result.error || "Operação falhou");
+    }
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
