@@ -139,6 +139,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         const decimals = knownToken?.decimals ?? 9;
         const amount = rawAmount / Math.pow(10, decimals);
         if (amount > 0) tokenList.push({ mint, amount, decimals, symbol: knownToken?.symbol });
+      }
       setTokens(tokenList);
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
