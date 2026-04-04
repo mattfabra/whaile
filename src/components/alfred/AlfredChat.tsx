@@ -216,6 +216,7 @@ export function AlfredChat() {
           data={confirmationData}
           onConfirm={handleConfirm}
           onCancel={cancelOperation}
+          isExecuting={isExecuting}
         />
       )}
     </>
