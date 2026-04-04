@@ -36,9 +36,9 @@ function extractAmount(data: ConfirmationData): number {
   if (data.amount && data.amount > 0) return data.amount;
   if (data.details) {
     const fields = [
-      data.details.de, data.details.from, data.details.enviado,
-      data.details.valor, data.details.amount, data.details.quantidade,
-      data.details.depositado, data.details.investido,
+      data.details.fromAmount, data.details.de, data.details.from, 
+      data.details.enviado, data.details.valor, data.details.amount, 
+      data.details.quantidade, data.details.depositado, data.details.investido,
     ];
     for (const val of fields) {
       if (val) {
