@@ -28,6 +28,8 @@ export function AlfredChat() {
     isLoading,
     sendMessage,
     confirmationData,
+    confirmOperation,
+    cancelOperation,
     dismissConfirmation,
     initializeWelcome,
   } = useAlfredChat();
@@ -66,8 +68,7 @@ export function AlfredChat() {
 
   const handleConfirm = () => {
     toast.success("Operação confirmada! Processando...");
-    dismissConfirmation();
-    // TODO: integrate with actual feature execution hooks
+    confirmOperation();
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
@@ -204,7 +205,7 @@ export function AlfredChat() {
         <AlfredConfirmationModal
           data={confirmationData}
           onConfirm={handleConfirm}
-          onCancel={dismissConfirmation}
+          onCancel={cancelOperation}
         />
       )}
     </>
