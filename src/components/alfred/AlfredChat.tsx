@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAlfredChat } from "@/hooks/useAlfredChat";
+import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "./AlfredConfirmationModal";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,8 @@ export function AlfredChat() {
     dismissConfirmation,
     initializeWelcome,
   } = useAlfredChat();
+
+  const { execute, isExecuting } = useAlfredOperationExecutor();
 
   // Initialize welcome on expand
   useEffect(() => {
@@ -66,9 +69,16 @@ export function AlfredChat() {
     sendMessage(msg);
   };
 
-  const handleConfirm = () => {
-    toast.success("Operação confirmada! Processando...");
-    confirmOperation();
+  const handleConfirm = async () => {
+    if (!confirmationData || isExecuting) return;
+    toast.info("Processando operação...");
+    const result = await execute(confirmationData);
+    confirmOperation(result);
+    if (result.success) {
+      toast.success("Operação realizada com sucesso! ✅");
+    } else {
+      toast.error(result.error || "Operação falhou");
+    }
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
@@ -206,6 +216,7 @@ export function AlfredChat() {
           data={confirmationData}
           onConfirm={handleConfirm}
           onCancel={cancelOperation}
+          isExecuting={isExecuting}
         />
       )}
     </>

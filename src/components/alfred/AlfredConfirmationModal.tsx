@@ -15,6 +15,7 @@ interface Props {
   data: ConfirmationData;
   onConfirm: () => void;
   onCancel: () => void;
+  isExecuting?: boolean;
 }
 
 const operationLabels: Record<string, string> = {
@@ -27,7 +28,7 @@ const operationLabels: Record<string, string> = {
   pegar_emprestado: "Pegar Emprestado",
 };
 
-export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
+export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting = false }: Props) {
   const label = operationLabels[data.operation] || data.operation;
   const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
 
@@ -105,11 +106,24 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
         </div>
 
         <DialogFooter className="flex gap-2">
-          <Button variant="outline" onClick={onCancel} className="flex-1">
+          <Button variant="outline" onClick={onCancel} className="flex-1" disabled={isExecuting}>
             <X className="h-4 w-4 mr-1" /> Cancelar
           </Button>
-          <Button onClick={handleConfirm} className="flex-1">
-            <Check className="h-4 w-4 mr-1" /> Confirmar
+          <Button onClick={handleConfirm} className="flex-1" disabled={isExecuting}>
+            {isExecuting ? (
+              <>
+                <span className="inline-flex gap-1 mr-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-bounce" style={{ animationDelay: "0ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-bounce" style={{ animationDelay: "150ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-bounce" style={{ animationDelay: "300ms" }} />
+                </span>
+                Processando...
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4 mr-1" /> Confirmar
+              </>
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>
