@@ -314,6 +314,35 @@ export function useAlfredChat() {
     [isLoading, messages, profile, address, user]
   );
 
+  const confirmOperation = useCallback(() => {
+    if (confirmationData) {
+      const extrato = generateExtrato(confirmationData);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: genId(),
+          role: "assistant" as const,
+          content: extrato,
+          timestamp: new Date(),
+        },
+      ]);
+    }
+    setConfirmationData(null);
+  }, [confirmationData]);
+
+  const cancelOperation = useCallback(() => {
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: genId(),
+        role: "assistant" as const,
+        content: "Operação cancelada. Pode me pedir outra coisa! 😊",
+        timestamp: new Date(),
+      },
+    ]);
+    setConfirmationData(null);
+  }, []);
+
   const dismissConfirmation = useCallback(() => {
     setConfirmationData(null);
   }, []);
