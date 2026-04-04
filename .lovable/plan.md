@@ -1,92 +1,99 @@
 
 
-# Plano: Preparar plataforma para teste com dinheiro real
+# Plano: Ativar TODAS as operações on-chain no Alfred
 
-## Problema Crítico Identificado
+## Resumo
 
-**O Alfred confirma operações mas NÃO executa nada on-chain.** Quando o usuário confirma no modal, o sistema apenas mostra um "extrato" de sucesso sem executar nenhuma transação real na Solana. Isso é o problema mais grave.
+Atualmente o `useAlfredOperationExecutor` só executa **swap**. As operações de staking, farming, liquidez, renda real (USDY), emprestar (lending) e pegar emprestado (borrow) retornam erro "não disponível". Vamos conectar cada uma à sua respectiva função on-chain real.
 
-## O que funciona hoje (pronto para teste)
+## Operações a ativar
 
-1. **Swap via tela de Trading** — a `TradingConfirmationDialog` chama `executeJupiterSwap()` que realmente executa o swap via Jupiter V6, assina a transação com Privy e envia para a Solana. Inclui taxa Whaile.
-2. **Staking via tela de Staking** — `useSolanaStaking` chama `classicStaking.deposit()` / `jitoStaking.deposit()` que faz depósito real via SolBlaze/Jito.
-3. **Renda Real (USDY)** — modais `InvestUSDYModal` / `RedeemUSDYModal` usam `useJupiterSwap` para swap real USDC→USDY.
-4. **Transfer SOL** — funciona via `solanaTransferService`.
-5. **Assinatura de transações** — `signTransaction.ts` funciona com Privy embedded wallet e wallets externas.
+| Operação | Serviço existente | Função a chamar |
+|---|---|---|
+| **Staking** | `classicStaking` / `jitoStaking` | `.deposit(connection, signTx, wallet, amount)` |
+| **Farming** | `meteoraLiquidity` (addLiquidity) | `addLiquidity(signTx, wallet, poolKey, amountA, amountB)` |
+| **Liquidez** | `meteoraLiquidity` (addLiquidityToPool) | `addLiquidityToPool(signTx, wallet, poolKey, amountA, amountB)` |
+| **Renda Real** | `jupiterService` (swap USDC→USDY) | Jupiter swap igual ao swap normal |
+| **Emprestar** | `kaminoLending` | `buildKaminoDepositTx` + sign + send |
+| **Pegar Emprestado** | `kaminoLending` | `buildKaminoBorrowTx` (se existir) ou mensagem para usar tela dedicada |
 
-## O que NÃO funciona (precisa corrigir)
+## Desafio técnico principal
 
-### 1. Alfred: Confirmação não executa operação on-chain
-- `confirmOperation()` em `useAlfredChat.ts` só adiciona mensagem de extrato ao chat
-- Não chama `jupiterService.executeSwap()` para swaps
-- Não chama `classicStaking.deposit()` para staking
-- Não chama nenhuma função de farming/lending/borrowing
-- **Solução**: Integrar execução real no fluxo de confirmação do Alfred, conectando cada tipo de operação à sua respectiva função on-chain
+Staking e Farming usam **legacy `Transaction`** (não `VersionedTransaction`). O executor atual só tem `signVersionedTransaction`. Precisamos usar o `signTransaction` do `useUnifiedWallet` para operações legacy.
 
-### 2. Alfred: Dados do JSON insuficientes para execução
-- O JSON retornado pelo Gemini tem `fromToken`, `toToken`, `fromAmount` mas não tem mint addresses
-- Precisa mapear symbols para mints e chamar Jupiter quote + swap reais
-- **Solução**: Ao confirmar, usar os dados do JSON para chamar `jupiterService.getQuote()` → `jupiterService.executeSwap()`
+## Passos de implementação
 
-### 3. Whaile Fee no swap via Alfred
-- A taxa Whaile é cobrada no TradingConfirmationDialog mas não no fluxo Alfred
-- **Solução**: Adicionar cobrança de taxa Whaile antes da execução do swap no Alfred
+### Passo 1 — Expandir `useAlfredOperationExecutor`
 
-## Passos de Implementação
+Adicionar ao hook:
+- Import de `signTransaction` do `useUnifiedWallet` (legacy Transaction signer)
+- Import dos serviços: `classicStaking`, `jitoStaking`, `addLiquidity`, `addLiquidityToPool`, `buildKaminoDepositTx`, `sendKaminoTransaction`
+- Criar `Connection` com RPC_URL
 
-### Passo 1 — Criar hook `useAlfredOperationExecutor`
-Novo hook que recebe `ConfirmationData` e executa a operação real:
-- **swap**: buscar quote Jupiter → assinar → enviar → cobrar taxa Whaile
-- **staking**: chamar `classicStaking.deposit()` ou `jitoStaking.deposit()`
-- **farming/liquidez**: chamar deposito Meteora real
-- **emprestar/pegar_emprestado**: chamar Kamino/Marginfi real
-- Retornar `{ success, txHash, error }`
-
-### Passo 2 — Conectar executor ao fluxo de confirmação
-- No `AlfredChat.tsx`, ao confirmar:
-  1. Mostrar estado "Processando..." (loading)
-  2. Chamar executor com dados da confirmação
-  3. Se sucesso: mostrar extrato com txHash real + link Solscan
-  4. Se erro: mostrar mensagem de erro amigável
-  5. Nunca mostrar extrato de sucesso se a transação falhou
-
-### Passo 3 — Melhorar extrato com dados reais
-- Incluir txHash no extrato: "🔗 Ver no Solscan: [link]"
-- Usar valores reais retornados pela Jupiter (não estimativas do Gemini)
-- Mostrar fee real cobrada
-
-### Passo 4 — Validações de segurança
-- Verificar saldo antes de executar (SOL suficiente para gas + operação)
-- Timeout de 60s para transações
-- Não permitir duplo-clique no botão confirmar
-- Se transação falhar, permitir retry
-
-## Detalhes Técnicos
+### Passo 2 — Implementar `executeStaking`
 
 ```text
-Fluxo atual (BROKEN):
-  User → Alfred → JSON → Modal → Confirmar → Extrato fake ❌
-
-Fluxo corrigido:
-  User → Alfred → JSON → Modal → Confirmar
-    → Loading state
-    → Jupiter getQuote(from, to, amount)
-    → signTransaction(tx, wallets)
-    → sendRawTransaction
-    → confirmTransaction
-    → Whaile fee (best-effort)
-    → Save to Supabase
-    → Extrato REAL com txHash ✅
+1. Extrair tipo (classic/premium) dos dados — default: classic
+2. Extrair amount dos detalhes
+3. Chamar classicStaking.deposit() ou jitoStaking.deposit()
+4. Salvar depósito no Supabase (staking_deposits)
+5. Retornar txSignature
 ```
 
-### Arquivos a criar/editar:
-1. **Criar** `src/hooks/useAlfredOperationExecutor.ts` — executor central
-2. **Editar** `src/hooks/useAlfredChat.ts` — conectar executor ao confirmOperation
-3. **Editar** `src/components/alfred/AlfredChat.tsx` — adicionar loading state no confirm
-4. **Editar** `src/components/alfred/AlfredConfirmationModal.tsx` — desabilitar botão durante execução
+### Passo 3 — Implementar `executeFarming` e `executeLiquidez`
 
-## Escopo deste plano
-- Foco em **swap** como primeira operação funcional (mais usada e mais fácil de testar)
-- Staking e outras operações ficam como próximo passo após validar swap
-- Não altera nada no system prompt do Alfred nem na UI de trading existente
+```text
+1. Extrair poolKey dos detalhes (ex: "SOL/USDT")
+2. Extrair amountA e amountB — se só 1 valor, dividir 50/50
+3. Chamar addLiquidity() para farming ou addLiquidityToPool() para liquidez
+4. Salvar em farming_deposits (com prefixo 'liq-' para liquidez)
+5. Retornar txHash
+```
+
+### Passo 4 — Implementar `executeRendaReal`
+
+```text
+1. Se token alvo = USDY → swap USDC→USDY via Jupiter (mesmo fluxo de swap)
+2. Se token alvo = KAMINO → chamar buildKaminoDepositTx + sign + send
+3. Salvar em rwa_investments
+4. Retornar txSignature
+```
+
+### Passo 5 — Implementar `executeEmprestar` (Lending)
+
+```text
+1. Extrair asset e amount
+2. Chamar buildKaminoDepositTx (Kamino lending = deposit USDC)
+3. Sign + send
+4. Retornar txSignature
+```
+
+### Passo 6 — `executePegarEmprestado` (Borrow)
+
+Como borrow é um fluxo de 2 etapas (colateral + empréstimo) e mais complexo, vamos retornar uma mensagem direcionando para a tela dedicada por enquanto — mas com um texto amigável.
+
+### Passo 7 — Conectar switch/case no `execute()`
+
+Substituir os TODOs no switch por chamadas reais:
+- `staking` → `executeStaking(data)`
+- `farming` → `executeFarming(data)`
+- `liquidez` → `executeLiquidez(data)`
+- `renda_real` → `executeRendaReal(data)`
+- `emprestar` → `executeEmprestar(data)`
+- `pegar_emprestado` → mensagem amigável
+
+### Passo 8 — Registrar Whaile Fee por operação
+
+- Swap/Borrow: 0.1% do valor
+- Staking/Farming/Liquidez/Renda Real/Lending: 5% do rendimento (apenas no resgate, não no depósito) — por ora, registrar fee = 0 no depósito e aplicar no futuro no resgate
+
+## Arquivos alterados
+
+1. **`src/hooks/useAlfredOperationExecutor.ts`** — adicionar 5 novas funções de execução + imports dos serviços reais
+
+## Limitações conhecidas
+
+- **Pegar Emprestado**: fluxo de 2 etapas complexo, direciona para tela dedicada
+- **Farming/Liquidez**: precisa que o Alfred forneça o poolKey correto no JSON (ex: "SOL/USDT")
+- **Whaile Fee sobre rendimento**: só será aplicada no momento do resgate, não no depósito
 
