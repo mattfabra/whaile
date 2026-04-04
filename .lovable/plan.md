@@ -1,62 +1,92 @@
 
 
-## Recommendation: Implement in 4 Phases
+# Plano: Preparar plataforma para teste com dinheiro real
 
-This is a large system with 9 interconnected parts. Implementing everything at once risks breaking existing features and makes debugging very difficult. Here's my recommendation:
+## Problema Crítico Identificado
 
-### Phase 1 — Foundation (Parts 1, 2, 3, 4)
-**WhatsApp Webhook + Operation Confirmation Flow**
+**O Alfred confirma operações mas NÃO executa nada on-chain.** Quando o usuário confirma no modal, o sistema apenas mostra um "extrato" de sucesso sem executar nenhuma transação real na Solana. Isso é o problema mais grave.
 
-This is the core: receiving messages from WhatsApp, processing them through Alfred, and enabling operation confirmation via link.
+## O que funciona hoje (pronto para teste)
 
-| Task | Detail |
-|---|---|
-| Create `whatsapp-webhook` edge function | Receives Z-API POST, looks up user by phone, forwards to `alfred-chat`, replies via `send-whatsapp` |
-| Add `channel` param to `alfred-chat` | When `channel: "whatsapp"`, simplify responses (no markdown, max 5 lines), generate confirmation links instead of modals |
-| Create `pending_operations` table | Migration with id, wallet_address, whatsapp_number, operation_type, operation_data, status, expires_at |
-| Create `/confirm` page | Fetches pending operation, shows summary, handles Privy signing, sends WhatsApp confirmation |
+1. **Swap via tela de Trading** — a `TradingConfirmationDialog` chama `executeJupiterSwap()` que realmente executa o swap via Jupiter V6, assina a transação com Privy e envia para a Solana. Inclui taxa Whaile.
+2. **Staking via tela de Staking** — `useSolanaStaking` chama `classicStaking.deposit()` / `jitoStaking.deposit()` que faz depósito real via SolBlaze/Jito.
+3. **Renda Real (USDY)** — modais `InvestUSDYModal` / `RedeemUSDYModal` usam `useJupiterSwap` para swap real USDC→USDY.
+4. **Transfer SOL** — funciona via `solanaTransferService`.
+5. **Assinatura de transações** — `signTransaction.ts` funciona com Privy embedded wallet e wallets externas.
 
-### Phase 2 — Morning Call + Weekly Report (Parts 5, 7)
-**Scheduled Notifications**
+## O que NÃO funciona (precisa corrigir)
 
-| Task | Detail |
-|---|---|
-| Create `alfred_preferences` table | Morning call settings, weekly report settings, tokens of interest |
-| Create `morning-call` edge function | Hourly cron, fetches prices/news/portfolio, sends personalized summary via Z-API |
-| Add weekly report logic | Sunday check in same cron, sends weekly portfolio summary |
+### 1. Alfred: Confirmação não executa operação on-chain
+- `confirmOperation()` em `useAlfredChat.ts` só adiciona mensagem de extrato ao chat
+- Não chama `jupiterService.executeSwap()` para swaps
+- Não chama `classicStaking.deposit()` para staking
+- Não chama nenhuma função de farming/lending/borrowing
+- **Solução**: Integrar execução real no fluxo de confirmação do Alfred, conectando cada tipo de operação à sua respectiva função on-chain
 
-### Phase 3 — Price Alerts via WhatsApp (Part 6)
-**Enhance existing `price-monitor`**
+### 2. Alfred: Dados do JSON insuficientes para execução
+- O JSON retornado pelo Gemini tem `fromToken`, `toToken`, `fromAmount` mas não tem mint addresses
+- Precisa mapear symbols para mints e chamar Jupiter quote + swap reais
+- **Solução**: Ao confirmar, usar os dados do JSON para chamar `jupiterService.getQuote()` → `jupiterService.executeSwap()`
 
-| Task | Detail |
-|---|---|
-| Update `price-monitor` | When order triggers and user has WhatsApp: send alert or confirmation link depending on order type |
+### 3. Whaile Fee no swap via Alfred
+- A taxa Whaile é cobrada no TradingConfirmationDialog mas não no fluxo Alfred
+- **Solução**: Adicionar cobrança de taxa Whaile antes da execução do swap no Alfred
 
-### Phase 4 — Settings UI + Chat Commands (Parts 8, 9)
-**User-facing configuration**
+## Passos de Implementação
 
-| Task | Detail |
-|---|---|
-| Add "Alfred no WhatsApp" section in Settings | Toggles for morning call, weekly report, time picker, token checkboxes |
-| Update Alfred chat commands | Detect "ativar morning call", "desativar", etc. and update `alfred_preferences` |
+### Passo 1 — Criar hook `useAlfredOperationExecutor`
+Novo hook que recebe `ConfirmationData` e executa a operação real:
+- **swap**: buscar quote Jupiter → assinar → enviar → cobrar taxa Whaile
+- **staking**: chamar `classicStaking.deposit()` ou `jitoStaking.deposit()`
+- **farming/liquidez**: chamar deposito Meteora real
+- **emprestar/pegar_emprestado**: chamar Kamino/Marginfi real
+- Retornar `{ success, txHash, error }`
 
----
+### Passo 2 — Conectar executor ao fluxo de confirmação
+- No `AlfredChat.tsx`, ao confirmar:
+  1. Mostrar estado "Processando..." (loading)
+  2. Chamar executor com dados da confirmação
+  3. Se sucesso: mostrar extrato com txHash real + link Solscan
+  4. Se erro: mostrar mensagem de erro amigável
+  5. Nunca mostrar extrato de sucesso se a transação falhou
 
-### Why phases?
+### Passo 3 — Melhorar extrato com dados reais
+- Incluir txHash no extrato: "🔗 Ver no Solscan: [link]"
+- Usar valores reais retornados pela Jupiter (não estimativas do Gemini)
+- Mostrar fee real cobrada
 
-1. **Each phase is independently testable** — you can verify WhatsApp webhook works before adding cron jobs
-2. **Phase 1 is the hardest** — webhook + confirmation page + Privy signing requires careful integration
-3. **Phases 2-4 build on Phase 1** — they reuse `send-whatsapp`, `alfred_preferences`, and the webhook infrastructure
-4. **Risk isolation** — if something breaks, we know exactly which phase caused it
+### Passo 4 — Validações de segurança
+- Verificar saldo antes de executar (SOL suficiente para gas + operação)
+- Timeout de 60s para transações
+- Não permitir duplo-clique no botão confirmar
+- Se transação falhar, permitir retry
 
-### What I can do right now
+## Detalhes Técnicos
 
-I can implement **Phase 1 completely** in a single pass. It involves:
-- 1 new edge function (`whatsapp-webhook`)
-- 1 new table (`pending_operations`)
-- 1 new page (`/confirm`)
-- Updates to `alfred-chat` (add `channel` parameter)
-- No changes to existing features
+```text
+Fluxo atual (BROKEN):
+  User → Alfred → JSON → Modal → Confirmar → Extrato fake ❌
 
-Shall I proceed with Phase 1, or do you want all 4 phases at once? I strongly recommend phase-by-phase for stability.
+Fluxo corrigido:
+  User → Alfred → JSON → Modal → Confirmar
+    → Loading state
+    → Jupiter getQuote(from, to, amount)
+    → signTransaction(tx, wallets)
+    → sendRawTransaction
+    → confirmTransaction
+    → Whaile fee (best-effort)
+    → Save to Supabase
+    → Extrato REAL com txHash ✅
+```
+
+### Arquivos a criar/editar:
+1. **Criar** `src/hooks/useAlfredOperationExecutor.ts` — executor central
+2. **Editar** `src/hooks/useAlfredChat.ts` — conectar executor ao confirmOperation
+3. **Editar** `src/components/alfred/AlfredChat.tsx` — adicionar loading state no confirm
+4. **Editar** `src/components/alfred/AlfredConfirmationModal.tsx` — desabilitar botão durante execução
+
+## Escopo deste plano
+- Foco em **swap** como primeira operação funcional (mais usada e mais fácil de testar)
+- Staking e outras operações ficam como próximo passo após validar swap
+- Não altera nada no system prompt do Alfred nem na UI de trading existente
 
