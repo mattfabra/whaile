@@ -19,6 +19,7 @@ interface OnboardingFlowProps {
 
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) => {
   const navigate = useNavigate();
+  const { refreshProfile } = useAuth();
   const { state, isLoading, answerQuestion, goToPreviousQuestion, getCurrentQuestion } = useOnboarding();
   const [showWelcome, setShowWelcome] = useState(true);
   const [displayedText, setDisplayedText] = useState('');
