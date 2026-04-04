@@ -28,6 +28,8 @@ export function AlfredChat() {
     isLoading,
     sendMessage,
     confirmationData,
+    confirmOperation,
+    cancelOperation,
     dismissConfirmation,
     initializeWelcome,
   } = useAlfredChat();
