@@ -34,8 +34,13 @@ const DEFAULT_COLOR = "#38BDF8";
 
 
 export const AssetDistribution = () => {
-  const { assets } = useWallet();
+  const { assets: localAssets } = useWallet();
+  const { isConnected } = useUnifiedWallet();
+  const { assets: onchainAssets } = useOnchainAssets();
   const { prices } = useCryptoPrices();
+  
+  // Use on-chain assets when connected, fallback to local
+  const assets = isConnected ? onchainAssets : localAssets;
   const [distributionData, setDistributionData] = useState<any[]>([]);
   const [totalValue, setTotalValue] = useState(0);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
