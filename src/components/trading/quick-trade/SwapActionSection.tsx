@@ -58,7 +58,8 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         !isSufficientBalance ||
         fromCryptoPrice <= 0 ||
         toCryptoPrice <= 0 ||
-        isLoading
+        isLoading ||
+        (!jupiterQuote && canCalculate && !isLoading)
       }
       isSufficientBalance={isSufficientBalance}
       fromCrypto={fromCrypto}

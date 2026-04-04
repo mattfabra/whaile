@@ -82,9 +82,11 @@ export function useAlfredOperationExecutor() {
   const executeSwap = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
-    const fromToken = data.fromToken || data.details?.de?.split(' ').pop() || data.details?.from?.split(' ').pop();
-    const toToken = data.toToken || data.details?.para?.split(' ').pop() || data.details?.to?.split(' ').pop();
+    const fromToken = data.fromToken || data.details?.fromToken || data.details?.de?.split(' ').pop() || data.details?.from?.split(' ').pop();
+    const toToken = data.toToken || data.details?.toToken || data.details?.para?.split(' ').pop() || data.details?.to?.split(' ').pop();
     const amount = extractAmount(data);
+
+    console.log(`🔍 [AlfredExecutor] Parsed swap data:`, { fromToken, toToken, amount, rawDetails: data.details });
 
     if (!fromToken || !toToken || !amount || amount <= 0) {
       return { success: false, error: 'Dados insuficientes para executar o swap. Informe origem, destino e valor.' };
