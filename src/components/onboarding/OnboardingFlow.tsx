@@ -132,12 +132,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     }
   };
 
-  const handleWhatsAppComplete = () => {
+  const handleWhatsAppComplete = async () => {
+    await refreshProfile();
     toast.success('Bem-vindo à WhAiLe! 🎉');
     onComplete();
   };
 
-  const handleWhatsAppSkip = () => {
+  const handleWhatsAppSkip = async () => {
+    await refreshProfile();
     toast.success('Bem-vindo à WhAiLe! 🎉');
     onComplete();
   };
