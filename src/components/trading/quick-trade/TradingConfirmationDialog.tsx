@@ -1,17 +1,19 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { TradeDetails } from "../types";
 import { CircleDollarSign, Loader2, Info } from "lucide-react";
-import { useJupiterSwap } from "@/hooks/useJupiterSwap";
+import { jupiterService } from "@/services/solana/jupiterService";
+import { signVersionedTransaction } from "@/services/solana/signTransaction";
 import { formatCurrency } from "../utils/formatters";
 import { toast } from "sonner";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useWallets } from "@privy-io/react-auth";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { calculateSwapFee, sendWhaileFeeSOL, saveFeeToDB } from "@/services/solana/whaileFeeService";
-import { signVersionedTransaction } from "@/services/solana/signTransaction";
+import { supabase } from "@/integrations/supabase/client";
+import { VersionedTransaction } from "@solana/web3.js";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface TradingConfirmationDialogProps {
@@ -28,7 +30,6 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   onTradeComplete,
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
-  const { executeSwap: executeJupiterSwap } = useJupiterSwap();
   const { walletAddress } = useUnifiedWallet();
   const { wallets } = useWallets();
   const { rate: usdBrlRate } = useUsdBrlRate();
@@ -40,7 +41,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 
   // Whaile fee calculation
   const whaileFee = calculateSwapFee(tradeDetails.fromAmount);
-  const whaileFeeUsd = whaileFee; // fromAmount is typically in token units
+  const whaileFeeUsd = whaileFee;
   const whaileFeeDisplay = whaileFee.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 6 });
   
   const getTradeActionLabel = () => {
@@ -63,15 +64,20 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   const getReceiveLabel = () => "Recebendo";
 
   const handleConfirm = async () => {
+    if (!walletAddress) {
+      toast.error("Conecte sua carteira primeiro");
+      return;
+    }
+
     setIsExecuting(true);
     
     try {
       // Best-effort fee collection before swap
-      if (walletAddress && whaileFee > 0) {
+      if (whaileFee > 0) {
         try {
           const feeResult = await sendWhaileFeeSOL(
             walletAddress,
-            whaileFee * 0.001, // Convert a small fraction as SOL fee
+            whaileFee * 0.001,
             signVersionedTransaction,
             wallets as any[]
           );
@@ -82,18 +88,65 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         }
       }
 
-      const result = await executeJupiterSwap();
+      // Fetch a fresh Jupiter quote
+      console.log(`🔄 [TradingDialog] Fetching fresh quote: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} → ${tradeDetails.toCrypto}`);
+      const quote = await jupiterService.getQuote(
+        tradeDetails.fromCrypto,
+        tradeDetails.toCrypto,
+        tradeDetails.fromAmount
+      );
+
+      if (!quote || !quote.rawQuote) {
+        toast.error("Não foi possível obter cotação. Tente novamente.");
+        return;
+      }
+
+      // Execute via Jupiter
+      const signTx = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
+        return await signVersionedTransaction(tx, wallets as any[]);
+      };
+
+      const result = await jupiterService.executeSwap(quote.rawQuote, walletAddress, signTx);
       
       if (result.success) {
+        // Save transaction to DB
+        try {
+          const { data: { user: supaUser } } = await supabase.auth.getUser();
+          if (supaUser) {
+            await supabase.from('transactions').insert({
+              user_id: supaUser.id,
+              transaction_type: 'swap' as const,
+              from_asset: tradeDetails.fromCrypto,
+              to_asset: tradeDetails.toCrypto,
+              from_amount: tradeDetails.fromAmount,
+              to_amount: quote.outputAmount,
+              tx_hash: result.txSignature || null,
+              status: 'confirmed' as const,
+              metadata: { source: 'quick_trade', priceImpact: quote.priceImpact, fee: quote.fee, route: quote.route },
+            });
+          }
+        } catch (dbErr) {
+          console.warn('[TradingDialog] DB save failed:', dbErr);
+        }
+
+        // Dispatch portfolio update
+        window.dispatchEvent(new CustomEvent('portfolio-updated', {
+          detail: { timestamp: Date.now(), source: 'quick-trade-swap', fromCrypto: tradeDetails.fromCrypto, toCrypto: tradeDetails.toCrypto }
+        }));
+
         toast.success("Troca realizada com sucesso! ✓");
         onTradeComplete();
         onClose();
       } else {
         toast.error(result.error || "Algo deu errado, tente novamente");
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error executing trade:", error);
-      toast.error("Algo deu errado, tente novamente");
+      if (error.message?.includes('User rejected')) {
+        toast.error("Transação cancelada pelo usuário");
+      } else {
+        toast.error("Algo deu errado, tente novamente");
+      }
     } finally {
       setIsExecuting(false);
     }
