@@ -356,6 +356,8 @@ export function useAlfredChat() {
     isLoading,
     sendMessage,
     confirmationData,
+    confirmOperation,
+    cancelOperation,
     dismissConfirmation,
     initializeWelcome,
     clearMessages,

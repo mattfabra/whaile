@@ -205,7 +205,7 @@ export function AlfredChat() {
         <AlfredConfirmationModal
           data={confirmationData}
           onConfirm={handleConfirm}
-          onCancel={dismissConfirmation}
+          onCancel={cancelOperation}
         />
       )}
     </>
