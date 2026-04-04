@@ -68,8 +68,7 @@ export function AlfredChat() {
 
   const handleConfirm = () => {
     toast.success("Operação confirmada! Processando...");
-    dismissConfirmation();
-    // TODO: integrate with actual feature execution hooks
+    confirmOperation();
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
