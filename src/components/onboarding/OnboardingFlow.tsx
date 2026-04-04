@@ -112,6 +112,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
       if (profileError) {
         console.error('❌ [ONBOARDING] Erro ao salvar perfil:', profileError);
+      } else {
+        // Sync AuthContext with the saved profile
+        await refreshProfile(user.id);
       }
 
       localStorage.setItem('onboardingCompleted', 'true');
