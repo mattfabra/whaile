@@ -2,9 +2,10 @@
 import { Card } from "@/components/ui/card";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { useWallet } from "@/contexts/WalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useState, useEffect } from "react";
-import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 import { AssetDistributionTooltip } from "./AssetDistributionTooltip";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 
