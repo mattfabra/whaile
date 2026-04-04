@@ -24,22 +24,25 @@ const Index = () => {
   const { user, profile, isLoading: authLoading } = useAuth();
   const { needsOnboarding, resetOnboardingFromURL } = useOnboarding();
   
-  // Check if onboarding is needed - ONLY once on mount
+  // Check if onboarding is needed - wait for auth + profile to load
   useEffect(() => {
+    // Don't check until auth is ready
+    if (authLoading) return;
+
     // Guard: only evaluate once per session to prevent loops
     if (sessionStorage.getItem('onboardingChecked')) {
       setShowOnboarding(false);
       return;
     }
     
-    if (location.pathname === '/' && !authLoading) {
+    if (location.pathname === '/') {
       const shouldShow = needsOnboarding();
-      console.log('Verificando onboarding (once):', { shouldShow });
+      console.log('Verificando onboarding:', { shouldShow, hasProfile: !!profile });
       setShowOnboarding(shouldShow);
       sessionStorage.setItem('onboardingChecked', 'true');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
+  }, [authLoading, profile]);
 
   useEffect(() => {
     console.log("Index page mounted");

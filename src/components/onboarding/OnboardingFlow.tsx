@@ -10,6 +10,7 @@ import { AccountCreationStep } from './AccountCreationStep';
 import { WhatsAppStep } from './WhatsAppStep';
 import { supabase } from '@/integrations/supabase/client';
 import { ensureSupabaseUser } from '@/lib/auth/ensureSupabaseProfile';
+import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
 interface OnboardingFlowProps {
@@ -18,6 +19,7 @@ interface OnboardingFlowProps {
 
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) => {
   const navigate = useNavigate();
+  const { refreshProfile } = useAuth();
   const { state, isLoading, answerQuestion, goToPreviousQuestion, getCurrentQuestion } = useOnboarding();
   const [showWelcome, setShowWelcome] = useState(true);
   const [displayedText, setDisplayedText] = useState('');
@@ -110,6 +112,9 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
       if (profileError) {
         console.error('❌ [ONBOARDING] Erro ao salvar perfil:', profileError);
+      } else {
+        // Sync AuthContext with the saved profile
+        await refreshProfile(user.id);
       }
 
       localStorage.setItem('onboardingCompleted', 'true');
@@ -127,12 +132,14 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     }
   };
 
-  const handleWhatsAppComplete = () => {
+  const handleWhatsAppComplete = async () => {
+    await refreshProfile();
     toast.success('Bem-vindo à WhAiLe! 🎉');
     onComplete();
   };
 
-  const handleWhatsAppSkip = () => {
+  const handleWhatsAppSkip = async () => {
+    await refreshProfile();
     toast.success('Bem-vindo à WhAiLe! 🎉');
     onComplete();
   };

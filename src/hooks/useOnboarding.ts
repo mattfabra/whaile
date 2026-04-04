@@ -104,19 +104,25 @@ export const useOnboarding = () => {
   }, [user, profile, refreshProfile]);
 
   const needsOnboarding = useCallback((): boolean => {
-    // MODO TESTE: Sempre verificar localStorage apenas
-    // Se não houver dados no localStorage, mostrar onboarding
+    // 1. Check Supabase profile first (source of truth)
+    if (profile?.preferences?.onboardingCompleted === true) {
+      // Sync localStorage cache from Supabase
+      localStorage.setItem('onboardingCompleted', 'true');
+      if (profile.preferences.userProfile) {
+        localStorage.setItem('userProfile', profile.preferences.userProfile);
+      }
+      return false;
+    }
+
+    // 2. Fallback to localStorage cache
     const localCompleted = localStorage.getItem('onboardingCompleted');
     const localProfile = localStorage.getItem('userProfile');
-    
-    // Se localStorage não tem dados, precisa fazer onboarding
-    if (!localCompleted || !localProfile) {
-      return true;
+    if (localCompleted && localProfile) {
+      return false;
     }
-    
-    // Se localStorage tem dados, não precisa fazer onboarding
-    return false;
-  }, []);
+
+    return true;
+  }, [profile]);
 
   const calculateProfile = useCallback((answers: Record<number, string>): UserProfileType => {
     let totalPoints = 0;
