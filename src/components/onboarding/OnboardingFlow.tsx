@@ -10,6 +10,7 @@ import { AccountCreationStep } from './AccountCreationStep';
 import { WhatsAppStep } from './WhatsAppStep';
 import { supabase } from '@/integrations/supabase/client';
 import { ensureSupabaseUser } from '@/lib/auth/ensureSupabaseProfile';
+import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
 interface OnboardingFlowProps {
