@@ -251,21 +251,26 @@ export function useAlfredChat() {
           },
           // onComplete
           (fullText) => {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId
-                  ? { ...m, content: fullText, isStreaming: false }
-                  : m
-              )
-            );
-            setIsLoading(false);
-
             const whatsappAction = tryParseWhatsAppAction(fullText);
             if (whatsappAction) {
               handleWhatsAppAction(whatsappAction);
             }
 
             const confirmation = tryParseConfirmation(fullText);
+            
+            // Strip JSON from displayed text
+            const cleanText = stripJsonFromText(fullText);
+            const displayText = cleanText || (confirmation ? "Preparando sua operação..." : fullText);
+
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, content: displayText, isStreaming: false }
+                  : m
+              )
+            );
+            setIsLoading(false);
+
             if (confirmation) {
               if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
