@@ -28,7 +28,7 @@ const operationLabels: Record<string, string> = {
   pegar_emprestado: "Pegar Emprestado",
 };
 
-export function AlfredConfirmationModal({ data, onConfirm, onCancel }: Props) {
+export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting = false }: Props) {
   const label = operationLabels[data.operation] || data.operation;
   const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
 
