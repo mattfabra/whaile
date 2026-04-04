@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { usePrivy, useWallets, useConnectWallet } from '@privy-io/react-auth';
 import { Connection, PublicKey, LAMPORTS_PER_SOL, Transaction } from '@solana/web3.js';
+import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 
 type WalletType = 'whaile' | 'external' | null;
 
@@ -132,8 +133,12 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         const mint = new PublicKey(data.slice(0, 32)).toBase58();
         const amountBuf = data.slice(64, 72);
         const rawAmount = Number(amountBuf.readBigUInt64LE(0));
-        const amount = rawAmount / 1e9;
-        if (amount > 0) tokenList.push({ mint, amount, decimals: 9 });
+        
+        // Read actual decimals from known tokens, fallback to 9
+        const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
+        const decimals = knownToken?.decimals ?? 9;
+        const amount = rawAmount / Math.pow(10, decimals);
+        if (amount > 0) tokenList.push({ mint, amount, decimals, symbol: knownToken?.symbol });
       }
       setTokens(tokenList);
     } catch (err) {

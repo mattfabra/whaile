@@ -2,9 +2,10 @@
 import { Card } from "@/components/ui/card";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { useWallet } from "@/contexts/WalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useState, useEffect } from "react";
-import { calculatePortfolioValue } from "@/services/crypto/portfolioService";
 import { AssetDistributionTooltip } from "./AssetDistributionTooltip";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 
@@ -33,8 +34,13 @@ const DEFAULT_COLOR = "#38BDF8";
 
 
 export const AssetDistribution = () => {
-  const { assets } = useWallet();
+  const { assets: localAssets } = useWallet();
+  const { isConnected } = useUnifiedWallet();
+  const { assets: onchainAssets } = useOnchainAssets();
   const { prices } = useCryptoPrices();
+  
+  // Use on-chain assets when connected, fallback to local
+  const assets = isConnected ? onchainAssets : localAssets;
   const [distributionData, setDistributionData] = useState<any[]>([]);
   const [totalValue, setTotalValue] = useState(0);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
