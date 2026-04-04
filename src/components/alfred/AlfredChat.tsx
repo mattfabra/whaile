@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAlfredChat } from "@/hooks/useAlfredChat";
+import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "./AlfredConfirmationModal";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";

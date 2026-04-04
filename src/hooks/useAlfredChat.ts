@@ -314,8 +314,40 @@ export function useAlfredChat() {
     [isLoading, messages, profile, address, user]
   );
 
-  const confirmOperation = useCallback(() => {
-    if (confirmationData) {
+  const confirmOperation = useCallback(async (executionResult?: { success: boolean; txSignature?: string; error?: string; actualOutput?: number; outputSymbol?: string }) => {
+    if (!confirmationData) {
+      setConfirmationData(null);
+      return;
+    }
+
+    if (executionResult) {
+      if (executionResult.success) {
+        const extrato = generateExtrato(confirmationData);
+        const solscanLink = executionResult.txSignature 
+          ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
+          : '';
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: genId(),
+            role: "assistant" as const,
+            content: extrato + solscanLink,
+            timestamp: new Date(),
+          },
+        ]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: genId(),
+            role: "assistant" as const,
+            content: `❌ Operação falhou: ${executionResult.error || 'Erro desconhecido'}\n\nVocê pode tentar novamente.`,
+            timestamp: new Date(),
+          },
+        ]);
+      }
+    } else {
+      // Fallback: no execution result (shouldn't happen in normal flow)
       const extrato = generateExtrato(confirmationData);
       setMessages((prev) => [
         ...prev,
@@ -327,6 +359,7 @@ export function useAlfredChat() {
         },
       ]);
     }
+
     setConfirmationData(null);
   }, [confirmationData]);
 
