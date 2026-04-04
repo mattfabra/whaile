@@ -56,6 +56,14 @@ export function useAlfredChat() {
     ]);
   }, [messages.length, profile]);
 
+  // Strip JSON blocks from displayed text
+  const stripJsonFromText = (text: string): string => {
+    // Remove JSON blocks (confirmation_required, conditional_order, cancel_order, whatsapp_action)
+    let cleaned = text.replace(/```(?:json)?\s*\{[\s\S]*?\}\s*```/g, '');
+    cleaned = cleaned.replace(/\{[\s\S]*?"type"\s*:\s*"(?:confirmation_required|conditional_order|cancel_order|whatsapp_action)"[\s\S]*?\}/g, '');
+    return cleaned.trim();
+  };
+
   // Try to detect confirmation/conditional order/whatsapp JSON in response
   const tryParseConfirmation = (text: string): ConfirmationData | null => {
     try {
@@ -70,6 +78,69 @@ export function useAlfredChat() {
       // Not JSON, that's fine
     }
     return null;
+  };
+
+  // Generate formatted extrato message based on operation type
+  const generateExtrato = (data: ConfirmationData): string => {
+    const now = new Date();
+    const time = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const date = now.toLocaleDateString('pt-BR');
+    const d = data.details || {};
+
+    const operationLabels: Record<string, string> = {
+      swap: "Troca de moedas",
+      staking: "Staking",
+      farming: "Grupo de Investimento",
+      liquidez: "Liquidez",
+      renda_real: "Renda Real",
+      emprestar: "Emprestar",
+      pegar_emprestado: "Pegar Emprestado",
+    };
+
+    const label = operationLabels[data.operation || ''] || data.operation || 'Operação';
+    const fee = d.whaileFeeBRL || d.whaileFee || 'R$ 0,00';
+
+    let lines = `✅ ${label === 'Troca de moedas' ? 'Swap realizado' : label + ' realizado'} com sucesso!\n\n📋 Extrato:\n- Operação: ${label}\n`;
+
+    switch (data.operation) {
+      case 'swap':
+        lines += `- Enviado: ${d.de || d.from || d.enviado || '—'}\n`;
+        lines += `- Recebido: ~${d.para || d.to || d.recebido || '—'}\n`;
+        break;
+      case 'staking':
+        lines += `- Depositado: ${d.quantidade || d.amount || '—'}\n`;
+        lines += `- Rendimento estimado ao ano: ${d.apy || d.rendimento || '—'}\n`;
+        break;
+      case 'farming':
+        lines += `- Depositado: ${d.quantidade || d.amount || '—'}\n`;
+        lines += `- Par: ${d.par || d.pool || '—'}\n`;
+        lines += `- Rendimento estimado: ${d.apy || d.rendimento || '—'}\n`;
+        break;
+      case 'renda_real':
+        lines += `- Investido: ${d.quantidade || d.amount || '—'}\n`;
+        lines += `- Produto: ${d.produto || d.asset || '—'}\n`;
+        lines += `- Rendimento estimado: ${d.apy || d.rendimento || '—'}\n`;
+        break;
+      case 'emprestar':
+        lines += `- Depositado: ${d.quantidade || d.amount || '—'}\n`;
+        lines += `- Juros estimados ao ano: ${d.apy || d.juros || '—'}\n`;
+        break;
+      case 'pegar_emprestado':
+        lines += `- Garantia: ${d.garantia || d.collateral || '—'}\n`;
+        lines += `- Valor recebido: ${d.valor || d.amount || '—'}\n`;
+        lines += `- Taxa de juros: ${d.taxa || d.juros || d.interest || '—'}\n`;
+        break;
+      default:
+        if (d.de || d.from) lines += `- Enviado: ${d.de || d.from}\n`;
+        if (d.para || d.to) lines += `- Recebido: ~${d.para || d.to}\n`;
+        break;
+    }
+
+    lines += `- Taxa Whaile: ${fee}\n`;
+    lines += `- Horário: ${time} — ${date}\n\n`;
+    lines += `Seu saldo foi atualizado. 🐋`;
+
+    return lines;
   };
 
   // Try to detect whatsapp_action JSON in response
