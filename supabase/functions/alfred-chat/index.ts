@@ -565,7 +565,7 @@ async function fetchRealtimePrices(): Promise<string> {
       RNDR: "rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof",
     };
     const mintIds = Object.values(mintMap).join(",");
-    const res = await fetch(`https://api.jup.ag/price/v2?ids=${mintIds}`);
+    const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
     if (!res.ok) {
       console.error("Jupiter Price API error:", res.status);
       // Fallback to CoinGecko if Jupiter fails
