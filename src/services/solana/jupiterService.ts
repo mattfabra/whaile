@@ -1,11 +1,11 @@
 /**
  * Jupiter API V6 Integration Service
- * Handles token quotes and swap execution on Solana via Jupiter aggregator.
+ * All API calls are proxied through Supabase Edge Function to avoid CORS/DNS issues.
  */
 
 import { Connection, VersionedTransaction, PublicKey } from '@solana/web3.js';
+import { supabase } from '@/integrations/supabase/client';
 
-const JUPITER_API_BASE = 'https://quote-api.jup.ag/v6';
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 export interface JupiterTokenInfo {
@@ -54,7 +54,7 @@ export interface QuoteResult {
   inputSymbol: string;
   outputSymbol: string;
   priceImpact: number;
-  fee: number; // in input token units
+  fee: number;
   feeUsd: number;
   minimumReceived: number;
   route: string[];
@@ -78,6 +78,30 @@ const TOKEN_MINTS: Record<string, string> = {
   'USDY': 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6',
 };
 
+/**
+ * Helper: call jupiter-proxy edge function
+ */
+async function callJupiterProxy(endpoint: string, params: Record<string, any>): Promise<any> {
+  console.log(`🪐 [Jupiter][Proxy] Calling edge function: ${endpoint}`, params);
+
+  const { data, error } = await supabase.functions.invoke('jupiter-proxy', {
+    body: { endpoint, params },
+  });
+
+  if (error) {
+    console.error(`❌ [Jupiter][Proxy] Edge function error:`, error);
+    throw new Error(error.message || 'Jupiter proxy call failed');
+  }
+
+  // Edge function returns the JSON directly; if it wrapped an error, check for it
+  if (data?.error) {
+    console.error(`❌ [Jupiter][Proxy] Jupiter API error:`, data.error);
+    throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.error));
+  }
+
+  return data;
+}
+
 class JupiterService {
   private connection: Connection;
   private tokenList: JupiterTokenInfo[] = [];
@@ -87,42 +111,28 @@ class JupiterService {
     this.connection = new Connection(SOLANA_RPC_URL, 'confirmed');
   }
 
-  /**
-   * Get Solana Connection instance
-   */
   getConnection(): Connection {
     return this.connection;
   }
 
-  /**
-   * Get the mint address for a given token symbol
-   */
   getTokenMint(symbol: string): string | null {
     return TOKEN_MINTS[symbol.toUpperCase()] || null;
   }
 
   /**
-   * Load Jupiter verified token list
+   * Load Jupiter verified token list via proxy
    */
   async loadTokenList(): Promise<JupiterTokenInfo[]> {
     if (this.tokenListLoaded && this.tokenList.length > 0) {
       return this.tokenList;
     }
 
-    const url = 'https://tokens.jup.ag/tokens?tags=verified';
     const start = Date.now();
-    console.log(`🪐 [Jupiter][TokenList] Fetching: ${url}`);
+    console.log(`🪐 [Jupiter][TokenList] Fetching via proxy...`);
 
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
+      const data = await callJupiterProxy('tokens', {});
 
-      const response = await fetch(url, { signal: controller.signal, mode: 'cors' });
-      clearTimeout(timeout);
-
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      const data = await response.json();
       if (!Array.isArray(data) || data.length === 0 || !data[0].address) {
         throw new Error('Invalid response format');
       }
@@ -168,19 +178,14 @@ class JupiterService {
     ];
   }
 
-  /**
-   * Find token info by symbol from the loaded token list
-   */
   findTokenBySymbol(symbol: string): JupiterTokenInfo | null {
     const upperSymbol = symbol.toUpperCase();
     
-    // First check our known mints
     const knownMint = TOKEN_MINTS[upperSymbol];
     if (knownMint) {
       const fromList = this.tokenList.find(t => t.address === knownMint);
       if (fromList) return fromList;
       
-      // Return minimal info from known mints with correct decimals
       const KNOWN_DECIMALS: Record<string, number> = {
         SOL: 9, USDC: 6, USDT: 6, WBTC: 8, BTC: 8, WETH: 8, ETH: 8,
         BONK: 5, JUP: 6, RAY: 6, PYTH: 6, RNDR: 8,
@@ -193,20 +198,19 @@ class JupiterService {
       };
     }
 
-    // Search loaded token list
     return this.tokenList.find(
       t => t.symbol.toUpperCase() === upperSymbol
     ) || null;
   }
 
   /**
-   * Get swap quote from Jupiter V6 API
+   * Get swap quote from Jupiter V6 API via proxy
    */
   async getQuote(
     inputSymbol: string,
     outputSymbol: string,
     amountIn: number,
-    slippageBps: number = 50 // 0.5% default
+    slippageBps: number = 50
   ): Promise<QuoteResult | null> {
     try {
       const inputToken = this.findTokenBySymbol(inputSymbol);
@@ -217,14 +221,15 @@ class JupiterService {
         return null;
       }
 
-      // Convert amount to lamports/smallest unit
       const amountInSmallestUnit = Math.floor(amountIn * Math.pow(10, inputToken.decimals));
 
       if (amountInSmallestUnit <= 0) {
         return null;
       }
 
-      const params = new URLSearchParams({
+      console.log(`🪐 [Jupiter] Getting quote via proxy: ${amountIn} ${inputSymbol} → ${outputSymbol}`);
+
+      const quote: JupiterQuoteResponse = await callJupiterProxy('quote', {
         inputMint: inputToken.address,
         outputMint: outputToken.address,
         amount: amountInSmallestUnit.toString(),
@@ -232,33 +237,9 @@ class JupiterService {
         swapMode: 'ExactIn',
       });
 
-      const url = `${JUPITER_API_BASE}/quote?${params.toString()}`;
-      console.log(`🪐 [Jupiter] Getting quote: ${amountIn} ${inputSymbol} → ${outputSymbol}`);
-      console.log(`🪐 [Jupiter] URL: ${url}`);
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout
-
-      let response: Response;
-      try {
-        response = await fetch(url, { signal: controller.signal });
-      } finally {
-        clearTimeout(timeout);
-      }
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`[Jupiter] Quote API error (HTTP ${response.status}):`, errorText);
-        return null;
-      }
-
-      const quote: JupiterQuoteResponse = await response.json();
-
-      // Calculate output amount in human-readable units
       const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
       const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
       
-      // Calculate total fees per feeMint, then convert to SOL
       const SOL_MINT = 'So11111111111111111111111111111111111111112';
       const SOL_DECIMALS = 9;
       let totalFeeSolSmallestUnit = 0;
@@ -266,7 +247,6 @@ class JupiterService {
       
       for (const step of quote.routePlan) {
         const feeAmount = parseInt(step.swapInfo.feeAmount);
-        // Only sum fees denominated in SOL; skip others (LP fees already reflected in output)
         if (step.swapInfo.feeMint === SOL_MINT) {
           totalFeeSolSmallestUnit += feeAmount;
         }
@@ -287,27 +267,19 @@ class JupiterService {
         outputSymbol: outputSymbol.toUpperCase(),
         priceImpact,
         fee,
-        feeUsd: 0, // Will be calculated by the caller if needed
+        feeUsd: 0,
         minimumReceived,
         route: routeLabels,
         rawQuote: quote,
       };
     } catch (error: any) {
-      if (error.name === 'AbortError') {
-        console.error('[Jupiter] Quote timeout (10s exceeded)');
-      } else {
-        console.error('[Jupiter] Quote error:', error.message || error);
-      }
+      console.error('[Jupiter] Quote error:', error.message || error);
       return null;
     }
   }
 
   /**
-   * Build and execute a swap transaction via Jupiter V6 API
-   * 
-   * @param quote - The raw quote response from getQuote
-   * @param userPublicKey - The user's Solana wallet public key
-   * @param signTransaction - Function to sign the transaction (from Privy/wallet)
+   * Build and execute a swap transaction via Jupiter V6 API proxy
    */
   async executeSwap(
     quote: JupiterQuoteResponse,
@@ -315,43 +287,24 @@ class JupiterService {
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>
   ): Promise<JupiterSwapResult> {
     try {
-      console.log('🪐 [Jupiter] Building swap transaction...', { userPublicKey, inputMint: quote.inputMint, outputMint: quote.outputMint });
+      console.log('🪐 [Jupiter] Building swap transaction via proxy...', { userPublicKey });
 
-      const swapController = new AbortController();
-      const swapTimeout = setTimeout(() => swapController.abort(), 15000); // 15s timeout
+      // 1. Get serialized swap transaction via proxy
+      const swapData = await callJupiterProxy('swap', {
+        quoteResponse: quote,
+        userPublicKey,
+        wrapAndUnwrapSol: true,
+        dynamicComputeUnitLimit: true,
+        prioritizationFeeLamports: 'auto',
+      });
 
-      // 1. Get serialized swap transaction from Jupiter
-      let swapResponse: Response;
-      try {
-        swapResponse = await fetch(`${JUPITER_API_BASE}/swap`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: swapController.signal,
-          body: JSON.stringify({
-            quoteResponse: quote,
-            userPublicKey,
-            wrapAndUnwrapSol: true,
-            dynamicComputeUnitLimit: true,
-            prioritizationFeeLamports: 'auto',
-          }),
-        });
-      } finally {
-        clearTimeout(swapTimeout);
-      }
-
-      if (!swapResponse.ok) {
-        const errorText = await swapResponse.text();
-        console.error('[Jupiter] Swap API error:', errorText);
-        return { success: false, error: 'Não foi possível preparar a transação' };
-      }
-
-      const { swapTransaction } = await swapResponse.json();
+      const { swapTransaction } = swapData;
 
       // 2. Deserialize the transaction
       const transactionBuffer = Buffer.from(swapTransaction, 'base64');
       const transaction = VersionedTransaction.deserialize(transactionBuffer);
 
-      // 3. Sign the transaction using the user's wallet
+      // 3. Sign the transaction
       console.log('🪐 [Jupiter] Signing transaction...');
       const signedTransaction = await signTransaction(transaction);
 
@@ -365,7 +318,7 @@ class JupiterService {
 
       console.log(`🪐 [Jupiter] Transaction sent: ${txSignature}`);
 
-      // 5. Confirm the transaction
+      // 5. Confirm
       const confirmation = await this.connection.confirmTransaction(txSignature, 'confirmed');
 
       if (confirmation.value.err) {
@@ -379,7 +332,6 @@ class JupiterService {
     } catch (error: any) {
       console.error('[Jupiter] Swap execution error:', error);
       
-      // User-friendly error messages
       if (error.message?.includes('User rejected')) {
         return { success: false, error: 'Transação cancelada pelo usuário' };
       }
