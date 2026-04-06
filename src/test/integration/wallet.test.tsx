@@ -3,7 +3,6 @@ import { renderHook, act } from '@testing-library/react';
 import { WalletProvider, useWallet } from '@/contexts/WalletContext';
 import { ReactNode } from 'react';
 
-// Mock Supabase
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     auth: {
@@ -44,36 +43,29 @@ describe('Wallet Integration Tests', () => {
   it('should buy asset correctly', () => {
     const { result } = renderHook(() => useWallet(), { wrapper });
 
-    // Add funds first
     act(() => {
       result.current.addFunds(10000);
     });
 
     const initialBalance = result.current.balance;
 
-    // Buy asset
     act(() => {
       result.current.buyAsset('BTC', 'Bitcoin', 0.1, 50000);
     });
 
-    // Check if asset was added
     expect(result.current.assets.length).toBeGreaterThan(0);
     expect(result.current.assets[0].symbol).toBe('BTC');
-    
-    // Check if balance decreased
     expect(result.current.balance).toBeLessThan(initialBalance);
   });
 
   it('should create staking position', () => {
     const { result } = renderHook(() => useWallet(), { wrapper });
 
-    // Add funds and buy asset
     act(() => {
       result.current.addFunds(10000);
       result.current.buyAsset('ETH', 'Ethereum', 1, 2000);
     });
 
-    // Create staking position
     act(() => {
       result.current.createStakingPosition('ETH', 0.5, 5);
     });

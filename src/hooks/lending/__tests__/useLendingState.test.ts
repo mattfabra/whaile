@@ -1,24 +1,21 @@
-
-import { renderHook, act } from '@testing-library/react-hooks';
+import { describe, it, expect, vi, beforeEach, test } from 'vitest';
+import { renderHook } from '@testing-library/react';
 import { useLendingState } from '../useLendingState';
 import * as lendingService from '@/services/crypto/lending';
 
-// Mock the lending service
-jest.mock('@/services/crypto/lending', () => ({
-  loadLendingPositions: jest.fn()
+vi.mock('@/services/crypto/lending', () => ({
+  loadLendingPositions: vi.fn()
 }));
 
 describe('useLendingState', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    
-    // Mock the event listener
-    jest.spyOn(window, 'addEventListener').mockImplementation(() => {});
-    jest.spyOn(window, 'removeEventListener').mockImplementation(() => {});
+    vi.clearAllMocks();
+    vi.spyOn(window, 'addEventListener').mockImplementation(() => {});
+    vi.spyOn(window, 'removeEventListener').mockImplementation(() => {});
   });
   
   test('should initialize with empty positions and loading=false', () => {
-    (lendingService.loadLendingPositions as jest.Mock).mockReturnValue([]);
+    vi.mocked(lendingService.loadLendingPositions).mockReturnValue([]);
     
     const { result } = renderHook(() => useLendingState());
     
@@ -30,7 +27,7 @@ describe('useLendingState', () => {
     const mockPositions = [
       { id: '1', asset: 'BTC', amount: 1, apy: 3.5, startDate: new Date().toISOString(), interest: 0 }
     ];
-    (lendingService.loadLendingPositions as jest.Mock).mockReturnValue(mockPositions);
+    vi.mocked(lendingService.loadLendingPositions).mockReturnValue(mockPositions);
     
     const { result } = renderHook(() => useLendingState());
     
@@ -43,7 +40,6 @@ describe('useLendingState', () => {
     
     expect(window.addEventListener).toHaveBeenCalledWith('portfolio-updated', expect.any(Function));
     
-    // Check cleanup
     const { unmount } = renderHook(() => useLendingState());
     unmount();
     
