@@ -1,38 +1,37 @@
-
-import { renderHook, act } from '@testing-library/react-hooks';
+import { describe, it, expect, vi, beforeEach, test } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
 import { useLendingOperations } from '../useLendingOperations';
 import { useToast } from '@/components/ui/use-toast';
 import { useWallet } from '@/contexts/WalletContext';
 import * as lendingService from '@/services/crypto/lending';
 
-// Mock the dependencies
-jest.mock('@/components/ui/use-toast', () => ({
-  useToast: jest.fn()
+vi.mock('@/components/ui/use-toast', () => ({
+  useToast: vi.fn()
 }));
 
-jest.mock('@/contexts/WalletContext', () => ({
-  useWallet: jest.fn()
+vi.mock('@/contexts/WalletContext', () => ({
+  useWallet: vi.fn()
 }));
 
-jest.mock('@/services/crypto/lending', () => ({
-  createLendingPosition: jest.fn(),
-  withdrawLendingPosition: jest.fn()
+vi.mock('@/services/crypto/lending', () => ({
+  createLendingPosition: vi.fn(),
+  withdrawLendingPosition: vi.fn()
 }));
 
 describe('useLendingOperations', () => {
-  const mockSetLendingPositions = jest.fn();
-  const mockSetLoading = jest.fn();
-  const mockToast = { toast: jest.fn() };
+  const mockSetLendingPositions = vi.fn();
+  const mockSetLoading = vi.fn();
+  const mockToast = { toast: vi.fn() };
   const mockWallet = { 
     assets: [{ symbol: 'BTC', amount: 10, value: 400000 }],
-    sellAsset: jest.fn(),
-    addAsset: jest.fn()
+    sellAsset: vi.fn(),
+    addAsset: vi.fn()
   };
   
   beforeEach(() => {
-    jest.clearAllMocks();
-    (useToast as jest.Mock).mockReturnValue(mockToast);
-    (useWallet as jest.Mock).mockReturnValue(mockWallet);
+    vi.clearAllMocks();
+    vi.mocked(useToast).mockReturnValue(mockToast as any);
+    vi.mocked(useWallet).mockReturnValue(mockWallet as any);
   });
   
   describe('createLendingPosition', () => {
@@ -46,7 +45,7 @@ describe('useLendingOperations', () => {
         interest: 0
       };
       
-      (lendingService.createLendingPosition as jest.Mock).mockReturnValue(mockNewPosition);
+      vi.mocked(lendingService.createLendingPosition).mockReturnValue(mockNewPosition as any);
       
       const { result } = renderHook(() => 
         useLendingOperations(mockSetLendingPositions, mockSetLoading)
@@ -95,10 +94,10 @@ describe('useLendingOperations', () => {
         interest: 0
       };
       
-      (lendingService.withdrawLendingPosition as jest.Mock).mockReturnValue({
+      vi.mocked(lendingService.withdrawLendingPosition).mockReturnValue({
         success: true,
         newPosition: { ...mockPosition, amount: 0.5 }
-      });
+      } as any);
       
       const mockPositions = [mockPosition];
       mockSetLendingPositions.mockImplementation(callback => {
@@ -124,9 +123,9 @@ describe('useLendingOperations', () => {
     });
     
     test('should handle withdrawal failure', async () => {
-      (lendingService.withdrawLendingPosition as jest.Mock).mockReturnValue({
+      vi.mocked(lendingService.withdrawLendingPosition).mockReturnValue({
         success: false
-      });
+      } as any);
       
       const { result } = renderHook(() => 
         useLendingOperations(mockSetLendingPositions, mockSetLoading)

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { usePortfolioAnalytics } from '@/hooks/usePortfolioAnalytics';
 
 vi.mock('@/contexts/WalletContext', () => ({
@@ -31,28 +31,27 @@ describe('usePortfolioAnalytics', () => {
   it('should calculate portfolio metrics', async () => {
     const { result } = renderHook(() => usePortfolioAnalytics());
 
-    // Wait for loading to complete
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    expect(result.current.metrics).toBeDefined();
-    expect(result.current.metrics.totalValue).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(result.current.metrics).toBeDefined();
+      expect(result.current.metrics.totalValue).toBeGreaterThan(0);
+    }, { timeout: 2000 });
   });
 
   it('should calculate asset allocation', async () => {
     const { result } = renderHook(() => usePortfolioAnalytics());
 
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    expect(result.current.allocation).toBeDefined();
-    expect(result.current.allocation.length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(result.current.allocation).toBeDefined();
+      expect(result.current.allocation.length).toBeGreaterThan(0);
+    }, { timeout: 2000 });
   });
 
   it('should generate historical data', async () => {
     const { result } = renderHook(() => usePortfolioAnalytics());
 
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    expect(result.current.historicalData).toBeDefined();
-    expect(result.current.historicalData.length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(result.current.historicalData).toBeDefined();
+      expect(result.current.historicalData.length).toBeGreaterThan(0);
+    }, { timeout: 2000 });
   });
 });
