@@ -324,16 +324,20 @@ class JupiterService {
       let swapResponse: Response;
       try {
         swapResponse = await fetch(`${JUPITER_API_BASE}/swap`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quoteResponse: quote,
-          userPublicKey,
-          wrapAndUnwrapSol: true,
-          dynamicComputeUnitLimit: true,
-          prioritizationFeeLamports: 'auto',
-        }),
-      });
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: swapController.signal,
+          body: JSON.stringify({
+            quoteResponse: quote,
+            userPublicKey,
+            wrapAndUnwrapSol: true,
+            dynamicComputeUnitLimit: true,
+            prioritizationFeeLamports: 'auto',
+          }),
+        });
+      } finally {
+        clearTimeout(swapTimeout);
+      }
 
       if (!swapResponse.ok) {
         const errorText = await swapResponse.text();
