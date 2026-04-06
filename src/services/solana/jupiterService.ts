@@ -315,10 +315,15 @@ class JupiterService {
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>
   ): Promise<JupiterSwapResult> {
     try {
-      console.log('🪐 [Jupiter] Building swap transaction...');
+      console.log('🪐 [Jupiter] Building swap transaction...', { userPublicKey, inputMint: quote.inputMint, outputMint: quote.outputMint });
+
+      const swapController = new AbortController();
+      const swapTimeout = setTimeout(() => swapController.abort(), 15000); // 15s timeout
 
       // 1. Get serialized swap transaction from Jupiter
-      const swapResponse = await fetch(`${JUPITER_API_BASE}/swap`, {
+      let swapResponse: Response;
+      try {
+        swapResponse = await fetch(`${JUPITER_API_BASE}/swap`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
