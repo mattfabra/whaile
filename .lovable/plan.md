@@ -1,77 +1,97 @@
-# Auditoria Completa: Problemas Críticos e Plano de Correção
 
-## PROBLEMA CRÍTICO #1 — `useOnchainAssets` usa EVM (ethers.js) em vez de Solana
+Plano: corrigir definitivamente o swap na tela e no Alfred
 
-O hook `useOnchainAssets.ts` — que é declarado como "ÚNICA FONTE DE VERDADE" para saldos — ainda usa **ethers.js** (EVM/Ethereum) para buscar saldos:
+Diagnóstico confirmado
+- O erro não está no botão, no modal nem na Privy.
+- O 500 vem da edge function `jupiter-proxy`.
+- Os logs mostram a causa exata:
+  - falha de DNS para `https://quote-api.jup.ag/v6/...`
+  - falha de DNS para `https://tokens.jup.ag/...`
+- Isso quebra a cotação na origem. Como consequência:
+  - Quick Trade não recebe quote
+  - o modal de confirmação não consegue buscar a quote fresca
+  - o Alfred falha ao executar o swap
+- Importante: isso não é timeout. É erro de host/upstream.
 
-- `ethers.formatEther(nativeBalance)` 
-- `ethers.Contract(token.address, ERC20_ABI, provider)` 
-- `signer?.provider` (EVM provider)
-- `getBalance()` via ethers provider
+Decisão
+- Não voltar ao fluxo antigo.
+- Manter a arquitetura atual: Frontend -> Supabase Edge Function -> Jupiter -> assinatura pela wallet.
+- Corrigir o proxy para usar endpoints/hosts atuais e acessíveis no runtime do Supabase.
 
-**Mas a plataforma é 100% Solana.** O `UnifiedWalletContext` já busca saldos SOL e SPL tokens corretamente via `@solana/web3.js` (linhas 118-143). Portanto, `useOnchainAssets` **nunca funciona** com a wallet Privy/Solana porque `signer` é sempre `null` (linha 196 do UnifiedWalletContext: `signer: null`).
+O que será corrigido
 
-**Resultado**: Portfolio Value, Personal Portfolio e Asset Distribution ficam vazios ou usam dados locais/mock quando conectado.
+1. Corrigir `supabase/functions/jupiter-proxy/index.ts`
+- Remover dependência de `quote-api.jup.ag/v6` e `tokens.jup.ag`.
+- Migrar para endpoints atuais do Jupiter Swap API em host que já mostrou conectividade no edge runtime (`api.jup.ag`; com fallback para `lite-api.jup.ag` se necessário).
+- Atualizar:
+  - quote -> `/swap/v1/quote`
+  - swap -> `/swap/v1/swap`
+  - tokens -> `/tokens/v2/tag?query=verified`
+- Adicionar timeout por chamada e tratamento explícito de erro de rede/DNS.
+- Retornar erro estruturado com `endpoint`, `upstreamUrl`, `upstreamStatus` e mensagem real do upstream.
+- Garantir CORS em todas as respostas, inclusive erro.
 
-## PROBLEMA CRÍTICO #2 — `AssetDistribution` não usa dados on-chain
+2. Ajustar `src/services/solana/jupiterService.ts`
+- Atualizar o consumo do proxy para o novo contrato.
+- Melhorar `callJupiterProxy` para extrair o corpo real do erro da edge function, em vez de mostrar só `Edge Function returned a non-2xx status code`.
+- Fazer `getQuote()` propagar erro descritivo ao hook/UI, em vez de falhar silenciosamente com `null`.
+- Manter o fallback de tokens conhecidos para SOL, USDT, USDC e principais ativos.
 
-O componente `AssetDistribution.tsx` usa `const { assets } = useWallet()` (dados locais/mock do WalletContext), **ignorando completamente** os assets on-chain da Solana. Enquanto `PortfolioSummary` e `PersonalPortfolio` já foram corrigidos para usar `useOnchainAssets`, o `AssetDistribution` ficou para trás.
+3. Ajustar `src/hooks/useJupiterSwap.ts`
+- Quando a quote falhar, preencher `quoteError` com mensagem clara.
+- Garantir estado consistente:
+  - sem quote
+  - botão desabilitado
+  - mensagem visível ao usuário
+- Preservar o comportamento atual de atualização automática da cotação.
 
-## PROBLEMA #3 — Saldos SPL tokens com decimais hardcoded
+4. Validar os 2 fluxos que já dependem do mesmo serviço
+- `src/components/trading/quick-trade/TradingConfirmationDialog.tsx`
+  - manter o padrão atual de buscar quote fresca no confirmar
+  - ele deve voltar a funcionar assim que proxy + service forem corrigidos
+- `src/hooks/useAlfredOperationExecutor.ts`
+  - manter o uso do mesmo `jupiterService`
+  - com o proxy corrigido, o Alfred passa a executar o mesmo fluxo real de swap
 
-No `UnifiedWalletContext` (linha 136), todos os tokens SPL têm decimais hardcoded como `1e9`, mas USDC/USDT usam 6 decimais, JUP usa 6 decimais. Isso mostra saldos errados (1000x maiores) para stablecoins.
+5. Hardening recomendado
+- `supabase/functions/alfred-chat/index.ts`
+  - atualizar a Price API de `/price/v2` para `/price/v3`
+- Isso não é a causa do swap, mas elimina o 404 atual nos logs do Alfred e deixa o ambiente mais limpo/profissional.
 
-## PROBLEMA #4 — `useOnchainAssets` precisa usar dados do `UnifiedWalletContext`
+Arquivos previstos
+- `supabase/functions/jupiter-proxy/index.ts`
+- `src/services/solana/jupiterService.ts`
+- `src/hooks/useJupiterSwap.ts`
+- opcional/recomendado: `supabase/functions/alfred-chat/index.ts`
 
-Em vez de refazer toda a lógica de fetching com ethers.js, o `useOnchainAssets` deve consumir os dados que o `UnifiedWalletContext` já busca corretamente (`solBalance`, `tokens`).
+Como vou validar depois da correção
+1. Quick Trade
+- selecionar SOL -> USDT
+- digitar valor
+- a cotação deve aparecer em até 10s
+- o botão só deve habilitar com quote válida
+- confirmar deve abrir assinatura e enviar a transação
 
----
+2. Alfred
+- pedir: `swap de 0.02 SOL para USDT`
+- modal abre
+- confirmar busca quote fresca
+- assinatura abre
+- chat retorna sucesso com hash/Solscan
 
-## Plano de Correção
+3. Logs
+- `jupiter-proxy` não pode mais registrar `dns error`
+- deve registrar o novo upstream e resposta válida
 
-### Passo 1 — Reescrever `useOnchainAssets` para Solana
+Detalhes técnicos
+- Há uma evidência forte de que `api.jup.ag` é alcançável no edge runtime, porque o `alfred-chat` conseguiu bater na Price API e recebeu 404.
+- Ou seja: o problema não é “Jupiter inteiro bloqueado”; o problema é especificamente o host antigo usado pelo proxy atual.
+- Por isso:
+  - não precisamos voltar ao frontend direto
+  - não precisamos de fila/background worker agora
+  - a correção certa é atualizar o upstream do proxy e melhorar a propagação de erro
 
-Remover toda dependência de ethers.js. O hook deve:
-
-1. Ler `solBalance` e `tokens` do `UnifiedWalletContext` (já buscados via RPC Solana)
-2. Mapear mint addresses para symbols usando `SOLANA_KNOWN_TOKENS`
-3. Buscar preços via `useCryptoPrices` (Jupiter API)
-4. Retornar `OnchainAsset[]` formatados
-
-Isso elimina duplicação de lógica e garante que o hook funcione com a wallet Privy.
-
-### Passo 2 — Corrigir decimais SPL no `UnifiedWalletContext`
-
-Na função `fetchBalances`, usar os decimais corretos de cada token ao parsear o saldo:
-
-- Ler o campo `decimals` do token account data (ou mapear via `SOLANA_KNOWN_TOKENS`)
-- USDC/USDT = 6 decimais, SOL/mSOL = 9 decimais, JUP = 6 decimais
-
-### Passo 3 — Corrigir `AssetDistribution` para usar dados on-chain
-
-Mesma pattern de `PersonalPortfolio`:
-
-- Importar `useUnifiedWallet` e `useOnchainAssets`
-- Quando `isConnected`, usar `onchainAssets` em vez de `localAssets`
-
-### Passo 4 — Validar integração do Alfred com wallet
-
-O `useAlfredOperationExecutor` já usa `address` do `UnifiedWalletContext` e `wallets` do Privy. Está correto. Validar que `signVersionedTransaction` e `createLegacyTransactionSigner` funcionam com a wallet Privy conectada.
-
----
-
-## Arquivos a alterar
-
-1. `**src/hooks/useOnchainAssets.ts**` — reescrever para consumir dados do UnifiedWalletContext (Solana RPC)
-2. `**src/contexts/UnifiedWalletContext.tsx**` — corrigir parsing de decimais SPL tokens
-3. `**src/components/portfolio/AssetDistribution.tsx**` — usar dados on-chain quando conectado
-
-## Resultado esperado  
-  
-Whaile Wallet Privy Funcionando
-
-- Portfolio Value mostra saldo real da wallet Solana (SOL + SPL tokens)
-- Personal Portfolio lista todos os tokens com saldos corretos
-- Asset Distribution mostra distribuição real dos assets on-chain
-- Alfred executa operações usando o saldo real da wallet
-- Tudo sincronizado com a mesma fonte de dados (Solana RPC via UnifiedWalletContext)
+Resultado esperado
+- O swap volta a funcionar na tela e no Alfred
+- O usuário passa a ver erro claro se a cotação falhar
+- O mesmo fluxo funciona no projeto publicado e no preview
