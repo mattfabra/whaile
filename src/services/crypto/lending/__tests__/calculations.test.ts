@@ -13,8 +13,8 @@ import * as storage from '../storage';
 import { TOKEN_LENDING_RATES, DEFAULT_RATE, TOKEN_LIQUIDITY } from '../constants';
 
 vi.mock('../storage', () => ({
-  loadLendingPositions: vi.fn(),
-  loadBorrowingPositions: vi.fn(),
+  loadLendingPositions: vi.fn().mockReturnValue([]),
+  loadBorrowingPositions: vi.fn().mockReturnValue([]),
   saveLendingPositions: vi.fn(),
   saveBorrowingPositions: vi.fn(),
 }));
@@ -22,10 +22,31 @@ vi.mock('../storage', () => ({
 describe('Lending Calculations', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(storage.loadLendingPositions).mockReturnValue([]);
+    vi.mocked(storage.loadBorrowingPositions).mockReturnValue([]);
+  });
+
+  describe('calculatePoolUtilization', () => {
+    test('should calculate correct utilization rate', () => {
+      vi.mocked(storage.loadLendingPositions).mockReturnValue([
+        { id: '1', asset: 'BTC', amount: 10, apy: 3.5, startDate: '', interest: 0 },
+      ]);
+      vi.mocked(storage.loadBorrowingPositions).mockReturnValue([
+        { id: '1', asset: 'BTC', amount: 5, apr: 5.2, startDate: '', interest: 0, collateral: { asset: '', amount: 0, value: 0 } }
+      ]);
+
+      const result = calculatePoolUtilization('BTC');
+      expect(result).toBe(0.5);
+    });
+
+    test('should return 0 when no supplied for token', () => {
+      const result = calculatePoolUtilization('BTC');
+      expect(result).toBe(0);
+    });
   });
 
   describe('getTokenAPY', () => {
-    test('should return correct APY for known tokens', () => {
+    test('should return APY based on base rate', () => {
       const result = getTokenAPY('BTC');
       expect(result).toBeGreaterThanOrEqual(TOKEN_LENDING_RATES.BTC.apy);
     });
@@ -37,7 +58,7 @@ describe('Lending Calculations', () => {
   });
 
   describe('getTokenAPR', () => {
-    test('should return correct APR for known tokens', () => {
+    test('should return APR based on base rate', () => {
       expect(getTokenAPR('BTC')).toBeGreaterThanOrEqual(TOKEN_LENDING_RATES.BTC.apr);
     });
 
@@ -56,28 +77,6 @@ describe('Lending Calculations', () => {
     });
   });
 
-  describe('calculatePoolUtilization', () => {
-    test('should calculate correct utilization rate', () => {
-      vi.mocked(storage.loadLendingPositions).mockReturnValue([
-        { id: '1', asset: 'BTC', amount: 10, apy: 3.5, startDate: '', interest: 0 },
-      ]);
-      vi.mocked(storage.loadBorrowingPositions).mockReturnValue([
-        { id: '1', asset: 'BTC', amount: 5, apr: 5.2, startDate: '', interest: 0, collateral: { asset: '', amount: 0, value: 0 } }
-      ]);
-
-      const result = calculatePoolUtilization('BTC');
-      expect(result).toBe(0.5);
-    });
-
-    test('should return 0 when no supplied for token', () => {
-      vi.mocked(storage.loadLendingPositions).mockReturnValue([]);
-      vi.mocked(storage.loadBorrowingPositions).mockReturnValue([]);
-
-      const result = calculatePoolUtilization('BTC');
-      expect(result).toBe(0);
-    });
-  });
-
   describe('calculateProjectedEarnings', () => {
     test('should calculate correct earnings for 1 year', () => {
       const result = calculateProjectedEarnings(1000, 5);
@@ -87,6 +86,13 @@ describe('Lending Calculations', () => {
     test('should calculate correct earnings for partial year', () => {
       const result = calculateProjectedEarnings(1000, 5, 73);
       expect(result).toBeCloseTo(10, 0);
+    });
+  });
+
+  describe('calculateProjectedCost', () => {
+    test('should calculate correct cost', () => {
+      const result = calculateProjectedCost(1000, 5, 365);
+      expect(result).toBe(50);
     });
   });
 
@@ -104,6 +110,19 @@ describe('Lending Calculations', () => {
 
       const result = calculateAccumulatedInterest(position);
       expect(result).toBeGreaterThan(0);
+    });
+  });
+
+  describe('calculateLendingTotals', () => {
+    test('should calculate lending totals', () => {
+      vi.mocked(storage.loadLendingPositions).mockReturnValue([
+        { id: '1', asset: 'BTC', amount: 1, apy: 3.5, startDate: '', interest: 0.01 },
+        { id: '2', asset: 'ETH', amount: 10, apy: 4.2, startDate: '', interest: 0.05 },
+      ]);
+
+      const totals = calculateLendingTotals();
+      expect(totals.totalLent).toBe(11);
+      expect(totals.totalBorrowed).toBe(0);
     });
   });
 });
