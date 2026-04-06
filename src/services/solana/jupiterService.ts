@@ -232,13 +232,23 @@ class JupiterService {
         swapMode: 'ExactIn',
       });
 
+      const url = `${JUPITER_API_BASE}/quote?${params.toString()}`;
       console.log(`🪐 [Jupiter] Getting quote: ${amountIn} ${inputSymbol} → ${outputSymbol}`);
+      console.log(`🪐 [Jupiter] URL: ${url}`);
 
-      const response = await fetch(`${JUPITER_API_BASE}/quote?${params.toString()}`);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout
+
+      let response: Response;
+      try {
+        response = await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeout);
+      }
       
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('[Jupiter] Quote API error:', errorText);
+        console.error(`[Jupiter] Quote API error (HTTP ${response.status}):`, errorText);
         return null;
       }
 
@@ -282,8 +292,12 @@ class JupiterService {
         route: routeLabels,
         rawQuote: quote,
       };
-    } catch (error) {
-      console.error('[Jupiter] Quote error:', error);
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.error('[Jupiter] Quote timeout (10s exceeded)');
+      } else {
+        console.error('[Jupiter] Quote error:', error.message || error);
+      }
       return null;
     }
   }
