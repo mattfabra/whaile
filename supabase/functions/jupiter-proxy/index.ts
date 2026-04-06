@@ -1,4 +1,7 @@
-import { corsHeaders } from '@supabase/supabase-js/cors'
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
 
 const JUPITER_API_BASE = 'https://quote-api.jup.ag/v6'
 const JUPITER_TOKEN_LIST_URL = 'https://tokens.jup.ag/tokens?tags=verified'
