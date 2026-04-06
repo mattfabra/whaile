@@ -48,7 +48,10 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
       />
     )}
     {quoteError && canCalculate && (
-      <p className="text-xs text-muted-foreground text-center">{quoteError}</p>
+      <p className="text-xs text-destructive text-center">{quoteError}</p>
+    )}
+    {!jupiterQuote && canCalculate && !isLoading && !quoteError && (
+      <p className="text-xs text-muted-foreground text-center">Não foi possível obter cotação. Tente novamente.</p>
     )}
     <SwapSubmitButton
       disabled={

@@ -82,22 +82,36 @@ export function useAlfredOperationExecutor() {
   const executeSwap = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
-    const fromToken = data.fromToken || data.details?.fromToken || data.details?.de?.split(' ').pop() || data.details?.from?.split(' ').pop();
-    const toToken = data.toToken || data.details?.toToken || data.details?.para?.split(' ').pop() || data.details?.to?.split(' ').pop();
+    console.log(`🔍 [AlfredExecutor] Raw confirmation data:`, JSON.stringify(data, null, 2));
+
+    // Robust extraction: check root fields, then details, then try to parse from summary
+    const fromToken = data.fromToken 
+      || data.details?.fromToken 
+      || data.details?.de?.toString().split(' ').pop() 
+      || data.details?.from?.toString().split(' ').pop()
+      || data.details?.origem;
+    const toToken = data.toToken 
+      || data.details?.toToken 
+      || data.details?.para?.toString().split(' ').pop() 
+      || data.details?.to?.toString().split(' ').pop()
+      || data.details?.destino;
     const amount = extractAmount(data);
 
-    console.log(`🔍 [AlfredExecutor] Parsed swap data:`, { fromToken, toToken, amount, rawDetails: data.details });
+    console.log(`🔍 [AlfredExecutor] Parsed swap data:`, { fromToken, toToken, amount });
 
     if (!fromToken || !toToken || !amount || amount <= 0) {
-      return { success: false, error: 'Dados insuficientes para executar o swap. Informe origem, destino e valor.' };
+      console.error(`❌ [AlfredExecutor] Missing swap fields — fromToken: ${fromToken}, toToken: ${toToken}, amount: ${amount}`);
+      return { success: false, error: `Dados insuficientes para executar o swap. Informe origem, destino e valor. (parsed: from=${fromToken}, to=${toToken}, amount=${amount})` };
     }
 
     console.log(`🐋 [AlfredExecutor] Swap: ${amount} ${fromToken} → ${toToken}`);
 
+    console.log(`🐋 [AlfredExecutor] Fetching Jupiter quote: ${amount} ${fromToken} → ${toToken}`);
     const quote = await jupiterService.getQuote(fromToken, toToken, amount);
     if (!quote || !quote.rawQuote) {
-      return { success: false, error: `Não foi possível obter cotação para ${fromToken} → ${toToken}` };
+      return { success: false, error: `Não foi possível obter cotação para ${fromToken} → ${toToken}. Tente pela tela de Troca ou tente novamente.` };
     }
+    console.log(`🐋 [AlfredExecutor] Quote received: ${quote.inputAmount} ${quote.inputSymbol} → ${quote.outputAmount} ${quote.outputSymbol}`);
 
     const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
       return await signVersionedTransaction(tx, wallets as any[]);
