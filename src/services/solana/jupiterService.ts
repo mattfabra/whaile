@@ -1,5 +1,5 @@
 /**
- * Jupiter API V6 Integration Service
+ * Jupiter API Integration Service
  * All API calls are proxied through Supabase Edge Function to avoid CORS/DNS issues.
  */
 
@@ -79,7 +79,7 @@ const TOKEN_MINTS: Record<string, string> = {
 };
 
 /**
- * Helper: call jupiter-proxy edge function
+ * Helper: call jupiter-proxy edge function with proper error extraction
  */
 async function callJupiterProxy(endpoint: string, params: Record<string, any>): Promise<any> {
   console.log(`🪐 [Jupiter][Proxy] Calling edge function: ${endpoint}`, params);
@@ -89,14 +89,29 @@ async function callJupiterProxy(endpoint: string, params: Record<string, any>): 
   });
 
   if (error) {
-    console.error(`❌ [Jupiter][Proxy] Edge function error:`, error);
-    throw new Error(error.message || 'Jupiter proxy call failed');
+    // Try to extract the actual error body from the edge function response
+    let errorMessage = 'Jupiter proxy call failed';
+    try {
+      // supabase-js wraps the error; the context may have a readable body
+      if (error.message) {
+        errorMessage = error.message;
+      }
+      // If data was returned alongside the error (non-2xx), use it
+      if (data?.error) {
+        errorMessage = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+      }
+    } catch {
+      // keep default
+    }
+    console.error(`❌ [Jupiter][Proxy] Edge function error:`, errorMessage);
+    throw new Error(errorMessage);
   }
 
   // Edge function returns the JSON directly; if it wrapped an error, check for it
   if (data?.error) {
-    console.error(`❌ [Jupiter][Proxy] Jupiter API error:`, data.error);
-    throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.error));
+    const msg = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+    console.error(`❌ [Jupiter][Proxy] Jupiter API error:`, msg);
+    throw new Error(msg);
   }
 
   return data;
@@ -204,7 +219,7 @@ class JupiterService {
   }
 
   /**
-   * Get swap quote from Jupiter V6 API via proxy
+   * Get swap quote from Jupiter API via proxy
    */
   async getQuote(
     inputSymbol: string,
@@ -212,74 +227,68 @@ class JupiterService {
     amountIn: number,
     slippageBps: number = 50
   ): Promise<QuoteResult | null> {
-    try {
-      const inputToken = this.findTokenBySymbol(inputSymbol);
-      const outputToken = this.findTokenBySymbol(outputSymbol);
+    const inputToken = this.findTokenBySymbol(inputSymbol);
+    const outputToken = this.findTokenBySymbol(outputSymbol);
 
-      if (!inputToken || !outputToken) {
-        console.error(`[Jupiter] Token not found: ${!inputToken ? inputSymbol : outputSymbol}`);
-        return null;
-      }
+    if (!inputToken || !outputToken) {
+      throw new Error(`Token não encontrado: ${!inputToken ? inputSymbol : outputSymbol}`);
+    }
 
-      const amountInSmallestUnit = Math.floor(amountIn * Math.pow(10, inputToken.decimals));
+    const amountInSmallestUnit = Math.floor(amountIn * Math.pow(10, inputToken.decimals));
 
-      if (amountInSmallestUnit <= 0) {
-        return null;
-      }
-
-      console.log(`🪐 [Jupiter] Getting quote via proxy: ${amountIn} ${inputSymbol} → ${outputSymbol}`);
-
-      const quote: JupiterQuoteResponse = await callJupiterProxy('quote', {
-        inputMint: inputToken.address,
-        outputMint: outputToken.address,
-        amount: amountInSmallestUnit.toString(),
-        slippageBps: slippageBps.toString(),
-        swapMode: 'ExactIn',
-      });
-
-      const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
-      const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
-      
-      const SOL_MINT = 'So11111111111111111111111111111111111111112';
-      const SOL_DECIMALS = 9;
-      let totalFeeSolSmallestUnit = 0;
-      const routeLabels: string[] = [];
-      
-      for (const step of quote.routePlan) {
-        const feeAmount = parseInt(step.swapInfo.feeAmount);
-        if (step.swapInfo.feeMint === SOL_MINT) {
-          totalFeeSolSmallestUnit += feeAmount;
-        }
-        if (!routeLabels.includes(step.swapInfo.label)) {
-          routeLabels.push(step.swapInfo.label);
-        }
-      }
-
-      const fee = totalFeeSolSmallestUnit / Math.pow(10, SOL_DECIMALS);
-      const priceImpact = parseFloat(quote.priceImpactPct);
-
-      console.log(`🪐 [Jupiter] Quote: ${amountIn} ${inputSymbol} → ${outputAmount.toFixed(6)} ${outputSymbol} (impact: ${priceImpact}%)`);
-
-      return {
-        inputAmount: amountIn,
-        outputAmount,
-        inputSymbol: inputSymbol.toUpperCase(),
-        outputSymbol: outputSymbol.toUpperCase(),
-        priceImpact,
-        fee,
-        feeUsd: 0,
-        minimumReceived,
-        route: routeLabels,
-        rawQuote: quote,
-      };
-    } catch (error: any) {
-      console.error('[Jupiter] Quote error:', error.message || error);
+    if (amountInSmallestUnit <= 0) {
       return null;
     }
+
+    console.log(`🪐 [Jupiter] Getting quote via proxy: ${amountIn} ${inputSymbol} → ${outputSymbol}`);
+
+    const quote: JupiterQuoteResponse = await callJupiterProxy('quote', {
+      inputMint: inputToken.address,
+      outputMint: outputToken.address,
+      amount: amountInSmallestUnit.toString(),
+      slippageBps: slippageBps.toString(),
+      swapMode: 'ExactIn',
+    });
+
+    const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
+    const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
+    
+    const SOL_MINT = 'So11111111111111111111111111111111111111112';
+    const SOL_DECIMALS = 9;
+    let totalFeeSolSmallestUnit = 0;
+    const routeLabels: string[] = [];
+    
+    for (const step of quote.routePlan) {
+      const feeAmount = parseInt(step.swapInfo.feeAmount);
+      if (step.swapInfo.feeMint === SOL_MINT) {
+        totalFeeSolSmallestUnit += feeAmount;
+      }
+      if (!routeLabels.includes(step.swapInfo.label)) {
+        routeLabels.push(step.swapInfo.label);
+      }
+    }
+
+    const fee = totalFeeSolSmallestUnit / Math.pow(10, SOL_DECIMALS);
+    const priceImpact = parseFloat(quote.priceImpactPct);
+
+    console.log(`🪐 [Jupiter] Quote: ${amountIn} ${inputSymbol} → ${outputAmount.toFixed(6)} ${outputSymbol} (impact: ${priceImpact}%)`);
+
+    return {
+      inputAmount: amountIn,
+      outputAmount,
+      inputSymbol: inputSymbol.toUpperCase(),
+      outputSymbol: outputSymbol.toUpperCase(),
+      priceImpact,
+      fee,
+      feeUsd: 0,
+      minimumReceived,
+      route: routeLabels,
+      rawQuote: quote,
+    };
   }
 
   /**
-   * Build and execute a swap transaction via Jupiter V6 API proxy
+   * Build and execute a swap transaction via Jupiter API proxy
    */
   async executeSwap(
     quote: JupiterQuoteResponse,
@@ -339,7 +348,7 @@ class JupiterService {
         return { success: false, error: 'Saldo insuficiente para completar a troca' };
       }
       
-      return { success: false, error: 'Algo deu errado, tente novamente' };
+      return { success: false, error: error.message || 'Algo deu errado, tente novamente' };
     }
   }
 }

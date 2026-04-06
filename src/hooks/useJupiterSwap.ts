@@ -1,13 +1,13 @@
 /**
  * Hook: useJupiterSwap
  * 
- * Integração exclusiva com Jupiter V6 API para swaps na Solana.
+ * Integração exclusiva com Jupiter API para swaps na Solana.
  * - Busca cotações em tempo real
  * - Auto-refresh a cada 30 segundos
  * - Execução via Privy wallet
  */
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { jupiterService, QuoteResult, JupiterQuoteResponse } from '@/services/solana/jupiterService';
 import { VersionedTransaction } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -67,13 +67,20 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         setQuote(result);
         setQuoteError(null);
       } else {
-        // Only set error if tokens are valid Solana tokens but quote failed
         setQuote(null);
       }
-    } catch (err) {
+    } catch (err: any) {
       if (latestRequestRef.current === requestId) {
         console.error('[Jupiter] Quote fetch error:', err);
-        setQuoteError('Erro ao buscar cotação. Tente novamente.');
+        const msg = err?.message || '';
+        if (msg.includes('unreachable') || msg.includes('DNS') || msg.includes('timed out')) {
+          setQuoteError('Serviço Jupiter temporariamente indisponível. Tente novamente em instantes.');
+        } else if (msg.includes('Token não encontrado')) {
+          setQuoteError(msg);
+        } else {
+          setQuoteError('Não foi possível obter cotação. Tente novamente.');
+        }
+        setQuote(null);
       }
     } finally {
       if (latestRequestRef.current === requestId) {
@@ -179,7 +186,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
               tx_hash: result.txSignature || null,
               status: 'confirmed',
               metadata: {
-                source: 'jupiter_v6',
+                source: 'jupiter',
                 priceImpact: quote.priceImpact,
                 fee: quote.fee,
                 route: quote.route,
