@@ -6,5 +6,5 @@ export const formatBrazilianCurrency = (value: number): string => {
     currency: 'BRL',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).replace('R$', '$');
+  });
 };
