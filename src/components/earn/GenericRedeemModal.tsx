@@ -9,8 +9,8 @@ import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Info } from 'lucide-react';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
+
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface GenericRedeemModalProps {
@@ -31,7 +31,7 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
   const [isProcessing, setIsProcessing] = useState(false);
   const { rate } = useUsdBrlRate();
   const { walletAddress } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
 
   const numAmount = parseFloat(amount) || 0;
 
@@ -55,7 +55,7 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
       try {
         const feeResult = await sendWhaileFeeSOL(
           walletAddress, whaileFee * 0.001,
-          signVersionedTransaction, wallets as any[]
+          (tx) => signVersionedTx(tx, walletAddress)
         );
         const brlAmount = rate ? whaileFee * rate : 0;
         await saveFeeToDB(walletAddress, feeFeature, whaileFee, token, brlAmount, feeResult.txHash);

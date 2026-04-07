@@ -19,13 +19,12 @@ export const calculateYieldFee = (yieldAmount: number): number => {
 
 /**
  * Send SOL fee to Whaile wallet. Best-effort: never blocks main operation.
- * Uses the central signVersionedTransaction with explicit preferredAddress.
+ * Accepts a simple signer: (tx: VersionedTransaction) => Promise<VersionedTransaction>
  */
 export async function sendWhaileFeeSOL(
   fromAddress: string,
   amountSol: number,
-  signTransaction: (tx: any, wallets: any[], preferredAddress?: string) => Promise<any>,
-  wallets: any[]
+  signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
 ): Promise<{ success: boolean; txHash?: string }> {
   try {
     if (amountSol <= 0) return { success: true };
@@ -47,8 +46,7 @@ export async function sendWhaileFeeSOL(
     }).compileToV0Message();
 
     const tx = new VersionedTransaction(messageV0);
-    // CRITICAL: pass fromAddress as preferredAddress to avoid wrong wallet
-    const signedTx = await signTransaction(tx, wallets, fromAddress);
+    const signedTx = await signTransaction(tx);
     const rawTx = signedTx.serialize();
     const txHash = await connection.sendRawTransaction(rawTx, { skipPreflight: true });
     

@@ -1,18 +1,15 @@
 /**
- * Hook: useJupiterSwap (v2 — simplified)
+ * Hook: useJupiterSwap (v3 — uses Privy Solana hooks)
  * 
  * Integração exclusiva com Jupiter API para swaps na Solana.
- * - Busca cotações em tempo real com timeout
- * - Auto-refresh a cada 30 segundos
- * - Execução via Privy wallet
+ * Signing via useSolanaSign (official Privy Solana SDK).
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { jupiterService, QuoteResult, JupiterQuoteResponse } from '@/services/solana/jupiterService';
+import { jupiterService, QuoteResult } from '@/services/solana/jupiterService';
 import { VersionedTransaction } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
 
@@ -40,7 +37,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
 
   const { address } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
 
   const solanaAddress = address;
 
@@ -58,11 +55,8 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     try {
       setIsLoadingQuote(true);
       setQuoteError(null);
-
       const result = await jupiterService.getQuote(inputSymbol, outputSymbol, amount);
-
       if (latestRequestRef.current !== requestId) return;
-
       if (result) {
         setQuote(result);
         setQuoteError(null);
@@ -85,13 +79,10 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         setQuote(null);
       }
     } finally {
-      if (latestRequestRef.current === requestId) {
-        setIsLoadingQuote(false);
-      }
+      if (latestRequestRef.current === requestId) setIsLoadingQuote(false);
     }
   }, []);
 
-  // Debounced quote fetching
   const debouncedFetch = useCallback(
     debounce((inputSymbol: string, outputSymbol: string, amount: number, requestId: number) => {
       fetchQuoteInternal(inputSymbol, outputSymbol, amount, requestId);
@@ -99,13 +90,11 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     [fetchQuoteInternal]
   );
 
-  // Auto-refresh interval
   useEffect(() => {
     if (refreshIntervalRef.current) {
       clearInterval(refreshIntervalRef.current);
       refreshIntervalRef.current = null;
     }
-
     if (lastParamsRef.current && lastParamsRef.current.amount > 0) {
       refreshIntervalRef.current = setInterval(() => {
         const params = lastParamsRef.current;
@@ -115,21 +104,14 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         fetchQuoteInternal(params.input, params.output, params.amount, requestId);
       }, QUOTE_REFRESH_INTERVAL);
     }
-
-    return () => {
-      if (refreshIntervalRef.current) clearInterval(refreshIntervalRef.current);
-    };
+    return () => { if (refreshIntervalRef.current) clearInterval(refreshIntervalRef.current); };
   }, [quote, fetchQuoteInternal]);
 
   const fetchQuote = useCallback(
     (inputSymbol: string, outputSymbol: string, amount: number) => {
       if (!inputSymbol || !outputSymbol || amount <= 0) {
-        setQuote(null);
-        setQuoteError(null);
-        lastParamsRef.current = null;
-        return;
+        setQuote(null); setQuoteError(null); lastParamsRef.current = null; return;
       }
-
       lastParamsRef.current = { input: inputSymbol, output: outputSymbol, amount };
       const requestId = Date.now();
       latestRequestRef.current = requestId;
@@ -140,69 +122,37 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   );
 
   const clearQuote = useCallback(() => {
-    setQuote(null);
-    setQuoteError(null);
-    lastParamsRef.current = null;
+    setQuote(null); setQuoteError(null); lastParamsRef.current = null;
   }, []);
 
-  /**
-   * Execute swap with timeout safety
-   */
   const executeSwap = useCallback(async (): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
-    if (!quote?.rawQuote) {
-      return { success: false, error: 'Nenhuma cotação disponível' };
-    }
-
-    if (!solanaAddress) {
-      return { success: false, error: 'Conecte sua carteira para realizar a troca' };
-    }
+    if (!quote?.rawQuote) return { success: false, error: 'Nenhuma cotação disponível' };
+    if (!solanaAddress) return { success: false, error: 'Conecte sua carteira para realizar a troca' };
 
     setIsExecuting(true);
-
     try {
       const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
-        return await signVersionedTransaction(tx, wallets as any[], solanaAddress);
+        return await signVersionedTx(tx, solanaAddress);
       };
 
-      const result = await jupiterService.executeSwap(
-        quote.rawQuote, solanaAddress, signTransaction
-      );
+      const result = await jupiterService.executeSwap(quote.rawQuote, solanaAddress, signTransaction);
 
       if (result.success) {
-        // Save transaction to Supabase (best-effort)
         try {
           const { data: { user: supaUser } } = await supabase.auth.getUser();
           if (supaUser) {
             await supabase.from('transactions').insert({
-              user_id: supaUser.id,
-              transaction_type: 'swap',
-              from_asset: quote.inputSymbol,
-              to_asset: quote.outputSymbol,
-              from_amount: quote.inputAmount,
-              to_amount: quote.outputAmount,
-              tx_hash: result.txSignature || null,
-              status: 'confirmed',
-              metadata: {
-                source: 'jupiter',
-                priceImpact: quote.priceImpact,
-                fee: quote.fee,
-                route: quote.route,
-              },
+              user_id: supaUser.id, transaction_type: 'swap',
+              from_asset: quote.inputSymbol, to_asset: quote.outputSymbol,
+              from_amount: quote.inputAmount, to_amount: quote.outputAmount,
+              tx_hash: result.txSignature || null, status: 'confirmed',
+              metadata: { source: 'jupiter', priceImpact: quote.priceImpact, fee: quote.fee, route: quote.route },
             });
           }
-        } catch (dbError) {
-          console.warn('[Jupiter] Failed to save transaction to DB:', dbError);
-        }
+        } catch (dbError) { console.warn('[Jupiter] Failed to save transaction to DB:', dbError); }
 
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
-          detail: {
-            timestamp: Date.now(),
-            source: 'jupiter-swap-complete',
-            fromCrypto: quote.inputSymbol,
-            toCrypto: quote.outputSymbol,
-            fromAmount: quote.inputAmount,
-            toAmount: quote.outputAmount,
-          }
+          detail: { timestamp: Date.now(), source: 'jupiter-swap-complete', fromCrypto: quote.inputSymbol, toCrypto: quote.outputSymbol, fromAmount: quote.inputAmount, toAmount: quote.outputAmount }
         }));
 
         setQuote(null);
@@ -213,23 +163,17 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       return { success: false, error: result.error || 'Algo deu errado, tente novamente' };
     } catch (error: any) {
       console.error('[Jupiter] Execute swap error:', error);
-      if (error.message?.includes('User rejected')) {
+      if (error.message?.includes('cancelada') || error.message?.includes('rejected')) {
         return { success: false, error: 'Transação cancelada pelo usuário' };
       }
       return { success: false, error: error.message || 'Algo deu errado, tente novamente' };
     } finally {
       setIsExecuting(false);
     }
-  }, [quote, solanaAddress, wallets]);
+  }, [quote, solanaAddress, signVersionedTx]);
 
   return {
-    quote,
-    isLoadingQuote,
-    isExecuting,
-    quoteError,
-    fetchQuote,
-    executeSwap,
-    clearQuote,
-    isJupiterAvailable,
+    quote, isLoadingQuote, isExecuting, quoteError,
+    fetchQuote, executeSwap, clearQuote, isJupiterAvailable,
   };
 };

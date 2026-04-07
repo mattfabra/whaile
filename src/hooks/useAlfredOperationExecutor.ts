@@ -1,20 +1,18 @@
 /**
- * useAlfredOperationExecutor (v3 — unified signing)
+ * useAlfredOperationExecutor (v4 — Privy Solana SDK signing)
  * 
- * All signing goes through the central signVersionedTransaction/signLegacyTransaction helpers.
- * No more createLegacyTransactionSigner — everything uses preferredAddress.
+ * All signing uses useSolanaSign hook (official Privy Solana hooks).
  */
 
 import { useCallback, useState } from 'react';
 import { jupiterService } from '@/services/solana/jupiterService';
-import { signVersionedTransaction, signLegacyTransaction } from '@/services/solana/signTransaction';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
 import { addLiquidity, type PoolKey } from '@/services/solana/meteoraFarming';
 import { addLiquidityToPool, type LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
 import { buildKaminoDepositTx, sendKaminoTransaction } from '@/services/solana/kaminoLending';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
 import { ConfirmationData } from '@/hooks/useAlfredChat';
@@ -59,20 +57,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-/**
- * Create a legacy transaction signer that uses the central signLegacyTransaction helper.
- * Always passes preferredAddress to ensure correct wallet selection.
- */
-function createUnifiedLegacySigner(wallets: any[], preferredAddress: string) {
-  return async (tx: Transaction): Promise<Transaction> => {
-    return await signLegacyTransaction(tx, wallets, preferredAddress);
-  };
-}
-
 export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
   const { address } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx, signLegacyTx } = useSolanaSign();
 
   // ─── SWAP ───
   const executeSwap = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -125,10 +113,7 @@ export function useAlfredOperationExecutor() {
 
     let quote;
     try {
-      quote = await withTimeout(
-        jupiterService.getQuote(fromNorm, toNorm, finalAmount),
-        15000, 'Cotação'
-      );
+      quote = await withTimeout(jupiterService.getQuote(fromNorm, toNorm, finalAmount), 15000, 'Cotação');
     } catch (quoteErr: any) {
       return { success: false, error: quoteErr.message || `Não foi possível obter cotação para ${fromNorm} → ${toNorm}` };
     }
@@ -139,10 +124,9 @@ export function useAlfredOperationExecutor() {
 
     console.log(`🐋 [AlfredExecutor] Quote: ${quote.inputAmount} ${quote.inputSymbol} → ${quote.outputAmount} ${quote.outputSymbol}`);
 
-    // Sign with explicit preferredAddress
     const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
       try {
-        return await signVersionedTransaction(tx, wallets as any[], address);
+        return await signVersionedTx(tx, address);
       } catch (signErr: any) {
         if (signErr.message?.includes('cancelada') || signErr.message?.includes('rejected')) {
           throw new Error('Transação cancelada pelo usuário');
@@ -153,10 +137,7 @@ export function useAlfredOperationExecutor() {
 
     let result;
     try {
-      result = await withTimeout(
-        jupiterService.executeSwap(quote.rawQuote, address, signTransaction),
-        SWAP_TIMEOUT_MS, 'Execução do swap'
-      );
+      result = await withTimeout(jupiterService.executeSwap(quote.rawQuote, address, signTransaction), SWAP_TIMEOUT_MS, 'Execução do swap');
     } catch (execErr: any) {
       return { success: false, error: execErr.message || 'Transação falhou' };
     }
@@ -165,7 +146,6 @@ export function useAlfredOperationExecutor() {
 
     console.log(`✅ [AlfredExecutor] Swap confirmed: ${result.txSignature}`);
 
-    // DB save (best-effort)
     try {
       const { data: { user: supaUser } } = await supabase.auth.getUser();
       if (supaUser) {
@@ -189,7 +169,7 @@ export function useAlfredOperationExecutor() {
     }));
 
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
-  }, [address, wallets]);
+  }, [address, signVersionedTx]);
 
   // ─── STAKING ───
   const executeStaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -202,7 +182,9 @@ export function useAlfredOperationExecutor() {
     const isPremium = detailsStr.includes('premium') || detailsStr.includes('jito');
 
     const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
-    const legacySign = createUnifiedLegacySigner(wallets as any[], address);
+    const legacySign = async (tx: Transaction): Promise<Transaction> => {
+      return await signLegacyTx(tx, address);
+    };
 
     console.log(`🐋 [AlfredExecutor] Staking ${amount} SOL (${isPremium ? 'Jito' : 'SolBlaze'})`);
 
@@ -218,9 +200,8 @@ export function useAlfredOperationExecutor() {
     } catch (e) { console.warn('[AlfredExecutor] Staking DB save failed:', e); }
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-staking' } }));
-
     return { success: true, txSignature: txId, actualOutput: amount, outputSymbol: isPremium ? 'jitoSOL' : 'bSOL' };
-  }, [address, wallets]);
+  }, [address, signLegacyTx]);
 
   // ─── FARMING ───
   const executeFarming = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -233,7 +214,7 @@ export function useAlfredOperationExecutor() {
     const poolMatch = detailsStr.match(/(sol\/usdc|sol\/usdt|usdt\/usdc|btc\/usdc|eth\/usdc)/i);
     const poolKey = poolMatch ? poolMatch[1].toUpperCase().replace('BTC', 'Bitcoin').replace('ETH', 'Ethereum') as PoolKey : 'SOL/USDC' as PoolKey;
 
-    const legacySign = createUnifiedLegacySigner(wallets as any[], address);
+    const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
     const amountA = data.details?.amountA ? parseFloat(String(data.details.amountA)) : amount / 2;
     const amountB = data.details?.amountB ? parseFloat(String(data.details.amountB)) : amount / 2;
 
@@ -242,15 +223,13 @@ export function useAlfredOperationExecutor() {
 
     try {
       await supabase.from('farming_deposits').insert({
-        wallet_address: address, pool: poolKey,
-        amount_token_a: amountA, amount_token_b: amountB,
+        wallet_address: address, pool: poolKey, amount_token_a: amountA, amount_token_b: amountB,
       });
     } catch (e) { console.warn('[AlfredExecutor] Farming DB save failed:', e); }
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-farming' } }));
-
     return { success: true, txSignature: result.txHash, actualOutput: amount, outputSymbol: poolKey };
-  }, [address, wallets]);
+  }, [address, signLegacyTx]);
 
   // ─── LIQUIDEZ ───
   const executeLiquidez = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -263,7 +242,7 @@ export function useAlfredOperationExecutor() {
     const poolMatch = detailsStr.match(/(sol\/usdt|sol\/usdc|usdt\/usdc|bitcoin\/usdc|bitcoin\/sol|ethereum\/usdc|ethereum\/sol)/i);
     const poolKey = poolMatch ? poolMatch[1].toUpperCase() as LiquidityPoolKey : 'SOL/USDT' as LiquidityPoolKey;
 
-    const legacySign = createUnifiedLegacySigner(wallets as any[], address);
+    const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
     const amountA = data.details?.amountA ? parseFloat(String(data.details.amountA)) : amount / 2;
     const amountB = data.details?.amountB ? parseFloat(String(data.details.amountB)) : amount / 2;
 
@@ -272,15 +251,13 @@ export function useAlfredOperationExecutor() {
 
     try {
       await supabase.from('farming_deposits').insert({
-        wallet_address: address, pool: `liq-${poolKey}`,
-        amount_token_a: amountA, amount_token_b: amountB,
+        wallet_address: address, pool: `liq-${poolKey}`, amount_token_a: amountA, amount_token_b: amountB,
       });
     } catch (e) { console.warn('[AlfredExecutor] Liquidez DB save failed:', e); }
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-liquidez' } }));
-
     return { success: true, txSignature: result.txHash, actualOutput: amount, outputSymbol: poolKey };
-  }, [address, wallets]);
+  }, [address, signLegacyTx]);
 
   // ─── RENDA REAL ───
   const executeRendaReal = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -294,7 +271,7 @@ export function useAlfredOperationExecutor() {
     if (detailsStr.includes('kamino') || detailsStr.includes('moderado')) {
       const userPubkey = new PublicKey(address);
       const tx = await buildKaminoDepositTx(userPubkey, amount);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[], address);
+      const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoTransaction(signedTx);
       if (!result.success) return { success: false, error: result.error || 'Depósito Kamino falhou' };
 
@@ -313,7 +290,7 @@ export function useAlfredOperationExecutor() {
     const quote = await jupiterService.getQuote('USDC', 'USDY', amount);
     if (!quote || !quote.rawQuote) return { success: false, error: 'Não foi possível obter cotação USDC → USDY' };
 
-    const signTx = async (tx: VersionedTransaction) => signVersionedTransaction(tx, wallets as any[], address);
+    const signTx = async (tx: VersionedTransaction) => signVersionedTx(tx, address);
     const result = await jupiterService.executeSwap(quote.rawQuote, address, signTx);
     if (!result.success) return { success: false, error: result.error || 'Swap USDC → USDY falhou' };
 
@@ -326,7 +303,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-renda-real' } }));
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: 'USDY' };
-  }, [address, wallets]);
+  }, [address, signVersionedTx]);
 
   // ─── EMPRESTAR ───
   const executeEmprestar = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -337,7 +314,7 @@ export function useAlfredOperationExecutor() {
 
     const userPubkey = new PublicKey(address);
     const tx = await buildKaminoDepositTx(userPubkey, amount);
-    const signedTx = await signVersionedTransaction(tx, wallets as any[], address);
+    const signedTx = await signVersionedTx(tx, address);
     const result = await sendKaminoTransaction(signedTx);
 
     if (!result.success) return { success: false, error: result.error || 'Depósito Kamino (Lending) falhou' };
@@ -351,7 +328,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending' } }));
     return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: 'USDC (Kamino Lending)' };
-  }, [address, wallets]);
+  }, [address, signVersionedTx]);
 
   // ─── MAIN EXECUTOR ───
   const execute = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -360,23 +337,14 @@ export function useAlfredOperationExecutor() {
 
     try {
       switch (data.operation) {
-        case 'swap':
-          return await executeSwap(data);
-        case 'staking':
-          return await executeStaking(data);
-        case 'farming':
-          return await executeFarming(data);
-        case 'liquidez':
-          return await executeLiquidez(data);
-        case 'renda_real':
-          return await executeRendaReal(data);
-        case 'emprestar':
-          return await executeEmprestar(data);
+        case 'swap': return await executeSwap(data);
+        case 'staking': return await executeStaking(data);
+        case 'farming': return await executeFarming(data);
+        case 'liquidez': return await executeLiquidez(data);
+        case 'renda_real': return await executeRendaReal(data);
+        case 'emprestar': return await executeEmprestar(data);
         case 'pegar_emprestado':
-          return {
-            success: false,
-            error: 'Para pegar emprestado, use a tela dedicada em Ganhar → Pegar Emprestado.',
-          };
+          return { success: false, error: 'Para pegar emprestado, use a tela dedicada em Ganhar → Pegar Emprestado.' };
         default:
           return { success: false, error: `Operação desconhecida: ${data.operation}` };
       }
@@ -385,7 +353,7 @@ export function useAlfredOperationExecutor() {
       if (err.message?.includes('cancelada') || err.message?.includes('rejected')) {
         return { success: false, error: 'Transação cancelada pelo usuário' };
       }
-      return { success: false, error: err.message || 'Erro inesperado. Tente novamente.' };
+      return { success: false, error: err.message || 'Erro inesperado' };
     } finally {
       setIsExecuting(false);
     }

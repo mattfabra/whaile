@@ -7,10 +7,10 @@ import { Loader2, TrendingUp, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+
 import {
   KAMINO_TOKENS, LENDING_TOKENS, fetchKaminoReserves, fetchTokenPrices,
   buildKaminoLendingDepositTx, buildKaminoLendingWithdrawTx, sendKaminoLendingTransaction,
@@ -27,7 +27,7 @@ interface LendingPosition {
 
 export function KaminoLendingTab() {
   const { address, isConnected } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
 
   const [reserves, setReserves] = useState<KaminoReserveInfo[]>([]);
@@ -108,7 +108,7 @@ export function KaminoLendingTab() {
     setIsDepositing(true);
     try {
       const tx = await buildKaminoLendingDepositTx(new PublicKey(address), depositModal, amount);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[]);
+      const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {
@@ -164,7 +164,7 @@ export function KaminoLendingTab() {
         const fee = calculateYieldFee(yieldEarned);
         if (fee > 0) {
           try {
-            const feeResult = await sendWhaileFeeSOL(address, fee * 0.001, signVersionedTransaction, wallets as any[]);
+            const feeResult = await sendWhaileFeeSOL(address, fee * 0.001, (tx) => signVersionedTx(tx, address));
             const brlAmount = usdBrlRate ? fee * (prices[withdrawModal] || 1) * usdBrlRate : 0;
             await saveFeeToDB(address, 'lending', fee, withdrawModal, brlAmount, feeResult.txHash);
           } catch (e) {
@@ -174,7 +174,7 @@ export function KaminoLendingTab() {
       }
 
       const tx = await buildKaminoLendingWithdrawTx(new PublicKey(address), withdrawModal, amount);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[]);
+      const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {

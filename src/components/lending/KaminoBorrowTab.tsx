@@ -7,10 +7,10 @@ import { Loader2, AlertTriangle, TrendingUp, ChevronDown, Info } from 'lucide-re
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+
 import {
   KAMINO_TOKENS, COLLATERAL_TOKENS, BORROWABLE_TOKENS,
   fetchKaminoReserves, fetchTokenPrices,
@@ -33,7 +33,7 @@ interface BorrowPosition {
 
 export function KaminoBorrowTab() {
   const { address, isConnected } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
 
   const [reserves, setReserves] = useState<KaminoReserveInfo[]>([]);
@@ -117,7 +117,7 @@ export function KaminoBorrowTab() {
       const borrowFee = calculateBorrowFee(bAmount);
       if (address && borrowFee > 0) {
         try {
-          const feeResult = await sendWhaileFeeSOL(address, borrowFee * 0.001, signVersionedTransaction, wallets as any[]);
+          const feeResult = await sendWhaileFeeSOL(address, borrowFee * 0.001, (tx) => signVersionedTx(tx, address));
           const brlAmount = usdBrlRate ? borrowFee * (prices[borrowToken] || 1) * brl : 0;
           await saveFeeToDB(address, 'borrow', borrowFee, borrowToken, brlAmount, feeResult.txHash);
         } catch (e) {
@@ -126,7 +126,7 @@ export function KaminoBorrowTab() {
       }
       toast.info('Etapa 1/2: Depositando garantia...');
       const collateralTx = await buildKaminoCollateralDepositTx(new PublicKey(address), collateralToken, cAmount);
-      const signedCollateralTx = await signVersionedTransaction(collateralTx, wallets as any[]);
+      const signedCollateralTx = await signVersionedTx(collateralTx, address);
       const collateralResult = await sendKaminoLendingTransaction(signedCollateralTx);
 
       if (!collateralResult.success) {
@@ -137,7 +137,7 @@ export function KaminoBorrowTab() {
       // Step 2: Execute borrow
       toast.info('Etapa 2/2: Executando empréstimo...');
       const borrowTx = await buildKaminoBorrowTx(new PublicKey(address), borrowToken, bAmount);
-      const signedBorrowTx = await signVersionedTransaction(borrowTx, wallets as any[]);
+      const signedBorrowTx = await signVersionedTx(borrowTx, address);
       const borrowResult = await sendKaminoLendingTransaction(signedBorrowTx);
 
       if (borrowResult.success) {
@@ -173,7 +173,7 @@ export function KaminoBorrowTab() {
     setIsRepaying(true);
     try {
       const tx = await buildKaminoRepayTx(new PublicKey(address), repayModal.borrowed_token, amount);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[]);
+      const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {

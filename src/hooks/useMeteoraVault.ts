@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { PublicKey, VersionedTransaction } from '@solana/web3.js';
+import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
 import {
   buildMeteoraVaultDepositTx, buildMeteoraVaultWithdrawTx,
   getMeteoraVaultBalance, sendMeteoraVaultTransaction,
@@ -13,7 +12,7 @@ export const useMeteoraVault = () => {
   const [balance, setBalance] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const { address } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
 
   const fetchBalance = useCallback(async () => {
     if (!address) { setBalance(0); return; }
@@ -34,7 +33,7 @@ export const useMeteoraVault = () => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
     try {
       const tx = await buildMeteoraVaultDepositTx(new PublicKey(address), amountUsdc);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[]);
+      const signedTx = await signVersionedTx(tx, address);
       const result = await sendMeteoraVaultTransaction(signedTx);
       if (result.success) {
         try {
@@ -56,7 +55,7 @@ export const useMeteoraVault = () => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
     try {
       const tx = await buildMeteoraVaultWithdrawTx(new PublicKey(address), amountUsdc);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[]);
+      const signedTx = await signVersionedTx(tx, address);
       const result = await sendMeteoraVaultTransaction(signedTx);
       if (result.success) {
         window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'meteora-vault-withdraw' } }));
