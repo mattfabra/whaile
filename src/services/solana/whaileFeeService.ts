@@ -23,7 +23,7 @@ export const calculateYieldFee = (yieldAmount: number): number => {
 export async function sendWhaileFeeSOL(
   fromAddress: string,
   amountSol: number,
-  signTransaction: (tx: any, wallets: any[]) => Promise<any>,
+  signTransaction: (tx: any, wallets: any[], preferredAddress?: string) => Promise<any>,
   wallets: any[]
 ): Promise<{ success: boolean; txHash?: string }> {
   try {
@@ -46,7 +46,7 @@ export async function sendWhaileFeeSOL(
     }).compileToV0Message();
 
     const tx = new VersionedTransaction(messageV0);
-    const signedTx = await signTransaction(tx, wallets);
+    const signedTx = await signTransaction(tx, wallets, fromAddress);
     const rawTx = signedTx.serialize();
     const txHash = await connection.sendRawTransaction(rawTx, { skipPreflight: true });
     

@@ -126,7 +126,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 
       // Execute via Jupiter
       const signTx = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
-        return await signVersionedTransaction(tx, wallets as any[]);
+        return await signVersionedTransaction(tx, wallets as any[], walletAddress);
       };
 
       const result = await jupiterService.executeSwap(quote.rawQuote, walletAddress, signTx);

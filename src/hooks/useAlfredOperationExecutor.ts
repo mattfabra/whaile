@@ -158,7 +158,7 @@ export function useAlfredOperationExecutor() {
     // Execute with timeout — signing errors are caught separately
     const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
       try {
-        return await signVersionedTransaction(tx, wallets as any[]);
+        return await signVersionedTransaction(tx, wallets as any[], address);
       } catch (signErr: any) {
         if (signErr.message?.includes('User rejected') || signErr.message?.includes('rejected')) {
           throw new Error('Transação cancelada pelo usuário');
