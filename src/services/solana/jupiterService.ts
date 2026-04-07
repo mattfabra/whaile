@@ -155,14 +155,16 @@ class JupiterService {
     try {
       const data = await callJupiterProxy('tokens', { query: 'verified' });
 
-      if (Array.isArray(data) && data.length > 0 && data[0]?.address) {
-        const mapped: JupiterTokenInfo[] = data.map((t: any) => ({
-          address: t.address || t.mint,
-          symbol: t.symbol,
-          name: t.name || t.symbol,
-          decimals: t.decimals ?? 6,
-          logoURI: t.logoURI || t.logo_uri || t.icon || undefined,
-        }));
+      if (Array.isArray(data) && data.length > 0 && (data[0]?.address || data[0]?.id)) {
+        const mapped: JupiterTokenInfo[] = data
+          .filter((t: any) => t.isVerified !== false) // only verified
+          .map((t: any) => ({
+            address: t.address || t.id || t.mint,
+            symbol: t.symbol,
+            name: t.name || t.symbol,
+            decimals: t.decimals ?? 6,
+            logoURI: t.logoURI || t.logo_uri || t.icon || undefined,
+          }));
 
         // Merge: keep fallback tokens, add new ones
         const existingAddresses = new Set(this.tokenList.map(t => t.address));
