@@ -176,6 +176,12 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
             createOnLogin: 'all-users',
           },
         },
+        solanaClusters: [
+          {
+            name: 'mainnet-beta',
+            rpcUrl: import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com',
+          },
+        ],
       }}
     >
       <PrivyOverlayCleanup />
