@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmationData } from "@/hooks/useAlfredChat";
 import { Check, X, AlertTriangle } from "lucide-react";
 import { useAlfredWhatsApp } from "@/hooks/useAlfredWhatsApp";
+
+const TIMEOUT_MS = 30000;
 
 interface Props {
   data: ConfirmationData;
@@ -31,15 +33,31 @@ const operationLabels: Record<string, string> = {
 export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting = false }: Props) {
   const label = operationLabels[data.operation] || data.operation;
   const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
+  const [timeoutReached, setTimeoutReached] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Start timeout when executing begins
+  useEffect(() => {
+    if (isExecuting) {
+      setTimeoutReached(false);
+      timeoutRef.current = setTimeout(() => setTimeoutReached(true), TIMEOUT_MS);
+    } else {
+      setTimeoutReached(false);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    }
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, [isExecuting]);
 
   const handleConfirm = async () => {
     onConfirm();
-    // Send WhatsApp notification after confirmation
     if (hasWhatsApp) {
       const msg = `✅ ${label} confirmado!\n${data.summary}`;
       sendOperationNotification(msg);
     }
   };
+
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-w-sm mx-auto">
@@ -102,11 +120,21 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
             </div>
           )}
 
+          {/* Timeout warning */}
+          {timeoutReached && isExecuting && (
+            <div className="flex items-start gap-2 bg-destructive/10 rounded-lg p-3 text-sm">
+              <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+              <span className="text-destructive">
+                A operação está demorando. Você pode cancelar e tentar novamente.
+              </span>
+            </div>
+          )}
+
           <p className="text-xs text-muted-foreground">{data.message}</p>
         </div>
 
         <DialogFooter className="flex gap-2">
-          <Button variant="outline" onClick={onCancel} className="flex-1" disabled={isExecuting}>
+          <Button variant="outline" onClick={onCancel} className="flex-1" disabled={isExecuting && !timeoutReached}>
             <X className="h-4 w-4 mr-1" /> Cancelar
           </Button>
           <Button onClick={handleConfirm} className="flex-1" disabled={isExecuting}>

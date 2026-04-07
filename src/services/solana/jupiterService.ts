@@ -1,12 +1,14 @@
 /**
- * Jupiter API Integration Service
- * All API calls are proxied through Supabase Edge Function to avoid CORS/DNS issues.
+ * Jupiter API Integration Service (v2 — rewritten)
+ * All API calls proxied through Supabase Edge Function.
+ * Uses direct fetch instead of supabase.functions.invoke for reliable error handling.
  */
 
-import { Connection, VersionedTransaction, PublicKey } from '@solana/web3.js';
-import { supabase } from '@/integrations/supabase/client';
+import { Connection, VersionedTransaction } from '@solana/web3.js';
 
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
 
 export interface JupiterTokenInfo {
   address: string;
@@ -79,44 +81,48 @@ const TOKEN_MINTS: Record<string, string> = {
 };
 
 /**
- * Helper: call jupiter-proxy edge function with proper error extraction
+ * Call jupiter-proxy edge function using direct fetch (not supabase SDK).
+ * This gives us full control over error extraction.
  */
-async function callJupiterProxy(endpoint: string, params: Record<string, any>): Promise<any> {
-  console.log(`🪐 [Jupiter][Proxy] Calling edge function: ${endpoint}`, params);
+async function callJupiterProxy(endpoint: string, params: Record<string, any>, timeoutMs = 10000): Promise<any> {
+  console.log(`🪐 [Jupiter][Proxy] Calling: ${endpoint}`, params);
 
-  const { data, error } = await supabase.functions.invoke('jupiter-proxy', {
-    body: { endpoint, params },
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  if (error) {
-    // The Supabase SDK puts the response body in different places depending on version:
-    // - Recent SDK: `data` may still contain the JSON body even on error
-    // - Older SDK: body is in `error.context` as a Response object
-    let errorMessage = 'Jupiter proxy call failed';
-    try {
-      if (data?.error) {
-        errorMessage = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
-      } else if ((error as any).context && typeof (error as any).context?.json === 'function') {
-        // FunctionsHttpError: extract body from the Response in error.context
-        const body = await (error as any).context.json();
-        errorMessage = body?.error || body?.message || JSON.stringify(body);
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-    } catch {
-      errorMessage = error.message || 'Jupiter proxy call failed';
+  try {
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/jupiter-proxy`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      },
+      body: JSON.stringify({ endpoint, params }),
+      signal: controller.signal,
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      const errorMsg = data?.error || data?.message || `Proxy retornou status ${response.status}`;
+      console.error(`❌ [Jupiter][Proxy] Error ${response.status}:`, errorMsg);
+      throw new Error(errorMsg);
     }
-    console.error(`❌ [Jupiter][Proxy] Edge function error:`, errorMessage, { data, error });
-    throw new Error(errorMessage);
-  }
 
-  if (data?.error) {
-    const msg = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
-    console.error(`❌ [Jupiter][Proxy] Jupiter API error:`, msg);
-    throw new Error(msg);
-  }
+    if (data?.error) {
+      throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.error));
+    }
 
-  return data;
+    return data;
+  } catch (err: any) {
+    if (err.name === 'AbortError') {
+      throw new Error('Cotação demorou demais. Tente novamente.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 class JupiterService {
@@ -136,21 +142,16 @@ class JupiterService {
     return TOKEN_MINTS[symbol.toUpperCase()] || null;
   }
 
-  /**
-   * Load Jupiter verified token list.
-   * Uses fallback tokens immediately, then tries to enrich via proxy in background.
-   */
   async loadTokenList(): Promise<JupiterTokenInfo[]> {
     if (this.tokenListLoaded && this.tokenList.length > 0) {
       return this.tokenList;
     }
 
-    // Always start with fallback tokens so dropdown is immediately usable
     const fallback = this.getFallbackTokens();
     this.tokenList = fallback;
     this.tokenListLoaded = true;
 
-    // Enrich in background (best-effort, don't block)
+    // Enrich in background (best-effort)
     this.enrichTokenListFromProxy().catch((err) => {
       console.warn(`[Jupiter][TokenList] Background enrichment failed: ${err.message}`);
     });
@@ -160,11 +161,11 @@ class JupiterService {
 
   private async enrichTokenListFromProxy(): Promise<void> {
     try {
-      const data = await callJupiterProxy('tokens', { query: 'verified' });
+      const data = await callJupiterProxy('tokens', { query: 'verified' }, 15000);
 
       if (Array.isArray(data) && data.length > 0 && (data[0]?.address || data[0]?.id)) {
         const mapped: JupiterTokenInfo[] = data
-          .filter((t: any) => t.isVerified !== false) // only verified
+          .filter((t: any) => t.isVerified !== false)
           .map((t: any) => ({
             address: t.address || t.id || t.mint,
             symbol: t.symbol,
@@ -173,14 +174,12 @@ class JupiterService {
             logoURI: t.logoURI || t.logo_uri || t.icon || undefined,
           }));
 
-        // Merge: keep fallback tokens, add new ones
         const existingAddresses = new Set(this.tokenList.map(t => t.address));
         for (const token of mapped) {
           if (!existingAddresses.has(token.address)) {
             this.tokenList.push(token);
             existingAddresses.add(token.address);
           }
-          // Also register in TOKEN_MINTS
           if (!TOKEN_MINTS[token.symbol.toUpperCase()]) {
             TOKEN_MINTS[token.symbol.toUpperCase()] = token.address;
           }
@@ -188,7 +187,6 @@ class JupiterService {
         console.log(`✅ [Jupiter][TokenList] Enriched to ${this.tokenList.length} tokens`);
       }
     } catch (err: any) {
-      // Non-critical, fallback tokens are already loaded
       console.warn(`[Jupiter][TokenList] Enrichment error: ${err.message}`);
     }
   }
@@ -251,11 +249,9 @@ class JupiterService {
 
     const amountInSmallestUnit = Math.floor(amountIn * Math.pow(10, inputToken.decimals));
 
-    if (amountInSmallestUnit <= 0) {
-      return null;
-    }
+    if (amountInSmallestUnit <= 0) return null;
 
-    console.log(`🪐 [Jupiter] Getting quote via proxy: ${amountIn} ${inputSymbol} → ${outputSymbol}`);
+    console.log(`🪐 [Jupiter] Getting quote: ${amountIn} ${inputSymbol} → ${outputSymbol}`);
 
     const quote: JupiterQuoteResponse = await callJupiterProxy('quote', {
       inputMint: inputToken.address,
@@ -263,7 +259,7 @@ class JupiterService {
       amount: amountInSmallestUnit.toString(),
       slippageBps: slippageBps.toString(),
       swapMode: 'ExactIn',
-    });
+    }, 10000);
 
     const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
     const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
@@ -273,7 +269,7 @@ class JupiterService {
     let totalFeeSolSmallestUnit = 0;
     const routeLabels: string[] = [];
     
-    for (const step of quote.routePlan) {
+    for (const step of (quote.routePlan || [])) {
       const feeAmount = parseInt(step.swapInfo.feeAmount || '0');
       if (step.swapInfo.feeMint === SOL_MINT) {
         totalFeeSolSmallestUnit += feeAmount;
@@ -311,7 +307,7 @@ class JupiterService {
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>
   ): Promise<JupiterSwapResult> {
     try {
-      console.log('🪐 [Jupiter] Building swap transaction via proxy...', { userPublicKey });
+      console.log('🪐 [Jupiter] Building swap transaction...', { userPublicKey });
 
       const swapData = await callJupiterProxy('swap', {
         quoteResponse: quote,
@@ -319,7 +315,7 @@ class JupiterService {
         wrapAndUnwrapSol: true,
         dynamicComputeUnitLimit: true,
         prioritizationFeeLamports: 'auto',
-      });
+      }, 20000);
 
       const { swapTransaction } = swapData;
 
@@ -327,7 +323,16 @@ class JupiterService {
       const transaction = VersionedTransaction.deserialize(transactionBuffer);
 
       console.log('🪐 [Jupiter] Signing transaction...');
-      const signedTransaction = await signTransaction(transaction);
+      let signedTransaction: VersionedTransaction;
+      try {
+        signedTransaction = await signTransaction(transaction);
+      } catch (signErr: any) {
+        console.error('[Jupiter] Signing failed:', signErr);
+        if (signErr.message?.includes('User rejected') || signErr.message?.includes('rejected')) {
+          return { success: false, error: 'Transação cancelada pelo usuário' };
+        }
+        return { success: false, error: `Erro ao assinar: ${signErr.message || 'Tente novamente'}` };
+      }
 
       console.log('🪐 [Jupiter] Sending transaction...');
       const rawTransaction = signedTransaction.serialize();

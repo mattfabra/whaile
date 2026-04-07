@@ -1,8 +1,8 @@
 /**
- * Hook: useJupiterSwap
+ * Hook: useJupiterSwap (v2 — simplified)
  * 
  * Integração exclusiva com Jupiter API para swaps na Solana.
- * - Busca cotações em tempo real
+ * - Busca cotações em tempo real com timeout
  * - Auto-refresh a cada 30 segundos
  * - Execução via Privy wallet
  */
@@ -16,7 +16,7 @@ import { signVersionedTransaction } from '@/services/solana/signTransaction';
 import { supabase } from '@/integrations/supabase/client';
 import debounce from 'lodash/debounce';
 
-const QUOTE_REFRESH_INTERVAL = 30_000; // 30 seconds
+const QUOTE_REFRESH_INTERVAL = 30_000;
 
 interface UseJupiterSwapReturn {
   quote: QuoteResult | null;
@@ -51,7 +51,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     });
   }, []);
 
-  // Internal fetch (non-debounced, used by auto-refresh too)
+  // Internal fetch
   const fetchQuoteInternal = useCallback(async (
     inputSymbol: string, outputSymbol: string, amount: number, requestId: number
   ) => {
@@ -73,10 +73,12 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       if (latestRequestRef.current === requestId) {
         console.error('[Jupiter] Quote fetch error:', err);
         const msg = err?.message || '';
-        if (msg.includes('unreachable') || msg.includes('DNS') || msg.includes('timed out')) {
-          setQuoteError('Serviço Jupiter temporariamente indisponível. Tente novamente em instantes.');
+        if (msg.includes('demorou') || msg.includes('AbortError') || msg.includes('timed out')) {
+          setQuoteError('Cotação demorou demais. Tente novamente.');
         } else if (msg.includes('Token não encontrado')) {
           setQuoteError(msg);
+        } else if (msg.includes('Proxy') || msg.includes('status')) {
+          setQuoteError('Serviço temporariamente indisponível. Tente novamente em instantes.');
         } else {
           setQuoteError('Não foi possível obter cotação. Tente novamente.');
         }
@@ -89,7 +91,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     }
   }, []);
 
-  // Debounced quote fetching for user input
+  // Debounced quote fetching
   const debouncedFetch = useCallback(
     debounce((inputSymbol: string, outputSymbol: string, amount: number, requestId: number) => {
       fetchQuoteInternal(inputSymbol, outputSymbol, amount, requestId);
@@ -115,9 +117,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
     }
 
     return () => {
-      if (refreshIntervalRef.current) {
-        clearInterval(refreshIntervalRef.current);
-      }
+      if (refreshIntervalRef.current) clearInterval(refreshIntervalRef.current);
     };
   }, [quote, fetchQuoteInternal]);
 
@@ -146,8 +146,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   }, []);
 
   /**
-   * Execute swap using the current quote.
-   * Signs via Privy's Solana wallet.
+   * Execute swap with timeout safety
    */
   const executeSwap = useCallback(async (): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
     if (!quote?.rawQuote) {
@@ -166,13 +165,11 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       };
 
       const result = await jupiterService.executeSwap(
-        quote.rawQuote,
-        solanaAddress,
-        signTransaction
+        quote.rawQuote, solanaAddress, signTransaction
       );
 
       if (result.success) {
-        // Save transaction to Supabase
+        // Save transaction to Supabase (best-effort)
         try {
           const { data: { user: supaUser } } = await supabase.auth.getUser();
           if (supaUser) {
@@ -197,7 +194,6 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
           console.warn('[Jupiter] Failed to save transaction to DB:', dbError);
         }
 
-        // Dispatch portfolio update event
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: {
             timestamp: Date.now(),
@@ -217,11 +213,14 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       return { success: false, error: result.error || 'Algo deu errado, tente novamente' };
     } catch (error: any) {
       console.error('[Jupiter] Execute swap error:', error);
-      return { success: false, error: 'Algo deu errado, tente novamente' };
+      if (error.message?.includes('User rejected')) {
+        return { success: false, error: 'Transação cancelada pelo usuário' };
+      }
+      return { success: false, error: error.message || 'Algo deu errado, tente novamente' };
     } finally {
       setIsExecuting(false);
     }
-  }, [quote, solanaAddress]);
+  }, [quote, solanaAddress, wallets]);
 
   return {
     quote,
