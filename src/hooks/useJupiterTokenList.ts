@@ -73,6 +73,7 @@ async function loadTokens(): Promise<JupiterDisplayToken[]> {
   }).catch((err) => {
     console.error('[JupiterTokenList] Failed to load:', err);
     cachePromise = null;
+    // Return fallback-based tokens even on error
     return [];
   });
 
