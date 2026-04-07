@@ -35,7 +35,6 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
   quoteError = null,
 }) => (
   <>
-    {/* Only show price info when all required data is available */}
     {canCalculate && parsedAmount > 0 && fromCrypto && toCrypto && (
       <PriceInfo
         fromCrypto={fromCrypto}
@@ -59,10 +58,8 @@ export const SwapActionSection: React.FC<SwapActionSectionProps> = ({
         !toCrypto ||
         parsedAmount <= 0 ||
         !isSufficientBalance ||
-        fromCryptoPrice <= 0 ||
-        toCryptoPrice <= 0 ||
         isLoading ||
-        (!jupiterQuote && canCalculate && !isLoading)
+        !jupiterQuote
       }
       isSufficientBalance={isSufficientBalance}
       fromCrypto={fromCrypto}

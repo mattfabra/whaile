@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { TradeDetails } from "../types";
@@ -16,6 +16,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { VersionedTransaction } from "@solana/web3.js";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
+const EXECUTION_TIMEOUT_MS = 30000;
+
 interface TradingConfirmationDialogProps {
   open: boolean;
   onClose: () => void;
@@ -30,6 +32,8 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   onTradeComplete,
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
+  const [timeoutReached, setTimeoutReached] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { walletAddress } = useUnifiedWallet();
   const { wallets } = useWallets();
   const { rate: usdBrlRate } = useUsdBrlRate();
@@ -39,10 +43,24 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   const formattedPrice = formatCurrency(tradeDetails.price, 6);
   const formattedFee = formatCurrency(tradeDetails.fee || 0, 6);
 
-  // Whaile fee calculation
   const whaileFee = calculateSwapFee(tradeDetails.fromAmount);
   const whaileFeeUsd = whaileFee;
   const whaileFeeDisplay = whaileFee.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 6 });
+
+  // Clean up timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
+
+  // Reset state when dialog opens
+  useEffect(() => {
+    if (open) {
+      setTimeoutReached(false);
+      setIsExecuting(false);
+    }
+  }, [open]);
   
   const getTradeActionLabel = () => {
     switch (tradeDetails.type) {
@@ -61,8 +79,6 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     }
   };
 
-  const getReceiveLabel = () => "Recebendo";
-
   const handleConfirm = async () => {
     if (!walletAddress) {
       toast.error("Conecte sua carteira primeiro");
@@ -70,16 +86,19 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     }
 
     setIsExecuting(true);
+    setTimeoutReached(false);
+
+    // Safety timeout
+    timeoutRef.current = setTimeout(() => {
+      setTimeoutReached(true);
+    }, EXECUTION_TIMEOUT_MS);
     
     try {
-      // Best-effort fee collection before swap
+      // Best-effort fee collection
       if (whaileFee > 0) {
         try {
           const feeResult = await sendWhaileFeeSOL(
-            walletAddress,
-            whaileFee * 0.001,
-            signVersionedTransaction,
-            wallets as any[]
+            walletAddress, whaileFee * 0.001, signVersionedTransaction, wallets as any[]
           );
           const brlAmount = usdBrlRate ? whaileFeeUsd * usdBrlRate : 0;
           await saveFeeToDB(walletAddress, 'swap', whaileFee, tradeDetails.fromCrypto, brlAmount, feeResult.txHash);
@@ -88,13 +107,17 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         }
       }
 
-      // Fetch a fresh Jupiter quote
+      // Fresh Jupiter quote
       console.log(`🔄 [TradingDialog] Fetching fresh quote: ${tradeDetails.fromAmount} ${tradeDetails.fromCrypto} → ${tradeDetails.toCrypto}`);
-      const quote = await jupiterService.getQuote(
-        tradeDetails.fromCrypto,
-        tradeDetails.toCrypto,
-        tradeDetails.fromAmount
-      );
+      
+      let quote;
+      try {
+        quote = await jupiterService.getQuote(tradeDetails.fromCrypto, tradeDetails.toCrypto, tradeDetails.fromAmount);
+      } catch (quoteErr: any) {
+        console.error('[TradingDialog] Quote fetch failed:', quoteErr);
+        toast.error(quoteErr.message || "Não foi possível obter cotação. Tente novamente.");
+        return;
+      }
 
       if (!quote || !quote.rawQuote) {
         toast.error("Não foi possível obter cotação. Tente novamente.");
@@ -109,7 +132,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       const result = await jupiterService.executeSwap(quote.rawQuote, walletAddress, signTx);
       
       if (result.success) {
-        // Save transaction to DB
+        // Save transaction to DB (best-effort)
         try {
           const { data: { user: supaUser } } = await supabase.auth.getUser();
           if (supaUser) {
@@ -129,7 +152,6 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           console.warn('[TradingDialog] DB save failed:', dbErr);
         }
 
-        // Dispatch portfolio update
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'quick-trade-swap', fromCrypto: tradeDetails.fromCrypto, toCrypto: tradeDetails.toCrypto }
         }));
@@ -145,10 +167,12 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       if (error.message?.includes('User rejected')) {
         toast.error("Transação cancelada pelo usuário");
       } else {
-        toast.error("Algo deu errado, tente novamente");
+        toast.error(error.message || "Algo deu errado, tente novamente");
       }
     } finally {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
       setIsExecuting(false);
+      setTimeoutReached(false);
     }
   };
 
@@ -175,7 +199,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
               <span className="font-medium">{formattedFromAmount} {tradeDetails.fromCrypto}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">{getReceiveLabel()}</span>
+              <span className="text-muted-foreground">Recebendo</span>
               <span className="font-medium">{formattedToAmount} {tradeDetails.toCrypto}</span>
             </div>
             <div className="flex justify-between">
@@ -215,10 +239,17 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
               </span>
             </div>
           </div>
+
+          {/* Timeout warning */}
+          {timeoutReached && isExecuting && (
+            <p className="text-xs text-destructive text-center">
+              A operação está demorando. Você pode cancelar e tentar novamente.
+            </p>
+          )}
         </div>
         
         <DialogFooter>
-          <Button variant="outline" onClick={handleCancel} disabled={isExecuting} className="flex-1">
+          <Button variant="outline" onClick={handleCancel} disabled={isExecuting && !timeoutReached} className="flex-1">
             Cancelar
           </Button>
           <Button onClick={handleConfirm} disabled={isExecuting} className="flex-1">
