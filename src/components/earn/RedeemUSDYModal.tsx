@@ -58,7 +58,7 @@ export const RedeemUSDYModal = ({ open, onOpenChange, balance, onSuccess, origin
     // Best-effort fee
     if (walletAddress && whaileFee > 0) {
       try {
-        const feeResult = await sendWhaileFeeSOL(walletAddress, whaileFee * 0.001, signVersionedTransaction, wallets as any[]);
+        const feeResult = await sendWhaileFeeSOL(walletAddress, whaileFee * 0.001, (tx) => signVersionedTx(tx, walletAddress));
         const brlAmount = rate ? whaileFee * rate : 0;
         await saveFeeToDB(walletAddress, 'renda_real', whaileFee, 'USDY', brlAmount, feeResult.txHash);
       } catch (e) {

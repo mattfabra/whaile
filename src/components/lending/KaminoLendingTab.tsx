@@ -108,7 +108,7 @@ export function KaminoLendingTab() {
     setIsDepositing(true);
     try {
       const tx = await buildKaminoLendingDepositTx(new PublicKey(address), depositModal, amount);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[]);
+      const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {
@@ -164,7 +164,7 @@ export function KaminoLendingTab() {
         const fee = calculateYieldFee(yieldEarned);
         if (fee > 0) {
           try {
-            const feeResult = await sendWhaileFeeSOL(address, fee * 0.001, signVersionedTransaction, wallets as any[]);
+            const feeResult = await sendWhaileFeeSOL(address, fee * 0.001, (tx) => signVersionedTx(tx, address));
             const brlAmount = usdBrlRate ? fee * (prices[withdrawModal] || 1) * usdBrlRate : 0;
             await saveFeeToDB(address, 'lending', fee, withdrawModal, brlAmount, feeResult.txHash);
           } catch (e) {
@@ -174,7 +174,7 @@ export function KaminoLendingTab() {
       }
 
       const tx = await buildKaminoLendingWithdrawTx(new PublicKey(address), withdrawModal, amount);
-      const signedTx = await signVersionedTransaction(tx, wallets as any[]);
+      const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {

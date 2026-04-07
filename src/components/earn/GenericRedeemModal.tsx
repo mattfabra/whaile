@@ -31,7 +31,7 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
   const [isProcessing, setIsProcessing] = useState(false);
   const { rate } = useUsdBrlRate();
   const { walletAddress } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
 
   const numAmount = parseFloat(amount) || 0;
 
@@ -55,7 +55,7 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
       try {
         const feeResult = await sendWhaileFeeSOL(
           walletAddress, whaileFee * 0.001,
-          signVersionedTransaction, wallets as any[]
+          (tx) => signVersionedTx(tx, walletAddress)
         );
         const brlAmount = rate ? whaileFee * rate : 0;
         await saveFeeToDB(walletAddress, feeFeature, whaileFee, token, brlAmount, feeResult.txHash);

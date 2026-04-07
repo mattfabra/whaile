@@ -83,7 +83,7 @@ export const EarnStaking = () => {
         if (fee > 0) {
           try {
             const solFee = fee; // Already in SOL
-            const feeResult = await sendWhaileFeeSOL(walletAddress, solFee, signVersionedTransaction, wallets as any[]);
+            const feeResult = await sendWhaileFeeSOL(walletAddress, solFee, (tx) => signVersionedTx(tx, walletAddress));
             const brlAmount = solUsdPrice && usdBrlRate ? fee * solUsdPrice * usdBrlRate : 0;
             await saveFeeToDB(walletAddress, 'staking', fee, 'SOL', brlAmount, feeResult.txHash);
           } catch (e) {
