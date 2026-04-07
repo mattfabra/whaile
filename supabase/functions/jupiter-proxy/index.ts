@@ -1,25 +1,24 @@
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
 }
 
-// Current Jupiter API endpoints (api.jup.ag is reachable from Supabase edge runtime)
+// Current Jupiter API endpoints
 const JUPITER_API_BASE = 'https://api.jup.ag'
 const JUPITER_QUOTE_URL = `${JUPITER_API_BASE}/swap/v1/quote`
 const JUPITER_SWAP_URL = `${JUPITER_API_BASE}/swap/v1/swap`
-const JUPITER_TOKENS_URL = `${JUPITER_API_BASE}/tokens/v1`
+const JUPITER_TOKENS_URL = `${JUPITER_API_BASE}/tokens/v2/search`
 
-// Fallback host if primary fails
+// Fallback host
 const FALLBACK_API_BASE = 'https://lite-api.jup.ag'
 
-const FETCH_TIMEOUT = 15_000 // 15 seconds
+const FETCH_TIMEOUT = 15_000
 
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = FETCH_TIMEOUT): Promise<Response> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal })
-    return response
+    return await fetch(url, { ...options, signal: controller.signal })
   } finally {
     clearTimeout(timer)
   }
@@ -79,9 +78,18 @@ Deno.serve(async (req) => {
       }
 
       case 'tokens': {
-        const primaryUrl = JUPITER_TOKENS_URL
-        const fallbackUrl = `${FALLBACK_API_BASE}/tokens/v1`
-        console.log(`[jupiter-proxy] Token list request`)
+        // Use the v2 search endpoint; pass query param if provided
+        const searchParams = new URLSearchParams()
+        if (params?.query) {
+          searchParams.set('query', params.query)
+        }
+        // Default: search for common tokens to get a good initial list
+        if (!params?.query) {
+          searchParams.set('query', 'SOL')
+        }
+        const primaryUrl = `${JUPITER_TOKENS_URL}?${searchParams.toString()}`
+        const fallbackUrl = `${FALLBACK_API_BASE}/tokens/v2/search?${searchParams.toString()}`
+        console.log(`[jupiter-proxy] Token search request: ${primaryUrl}`)
         response = await fetchWithFallback(primaryUrl, fallbackUrl)
         break
       }
@@ -93,6 +101,17 @@ Deno.serve(async (req) => {
         )
     }
 
+    // Handle non-JSON responses gracefully
+    const contentType = response.headers.get('content-type') || ''
+    if (!contentType.includes('application/json')) {
+      const text = await response.text()
+      console.error(`[jupiter-proxy] Non-JSON response (${response.status}): ${text.substring(0, 200)}`)
+      return new Response(
+        JSON.stringify({ error: 'Jupiter returned non-JSON response', raw: text.substring(0, 500) }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     const data = await response.json()
 
     if (!response.ok) {
@@ -102,7 +121,6 @@ Deno.serve(async (req) => {
           error: data?.error || data?.message || data,
           jupiterStatus: response.status,
           endpoint,
-          upstreamUrl: response.url,
         }),
         { status: response.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )

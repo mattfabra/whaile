@@ -84,32 +84,68 @@ export function useAlfredOperationExecutor() {
 
     console.log(`🔍 [AlfredExecutor] Raw confirmation data:`, JSON.stringify(data, null, 2));
 
-    // Robust extraction: check root fields, then details, then try to parse from summary
-    const fromToken = data.fromToken 
-      || data.details?.fromToken 
-      || data.details?.de?.toString().split(' ').pop() 
-      || data.details?.from?.toString().split(' ').pop()
-      || data.details?.origem;
-    const toToken = data.toToken 
-      || data.details?.toToken 
-      || data.details?.para?.toString().split(' ').pop() 
-      || data.details?.to?.toString().split(' ').pop()
-      || data.details?.destino;
+    // Robust extraction of fromToken, toToken, amount
+    // Try root fields first, then details with various key names
+    const d = data.details || {};
+    
+    // Extract token symbols - try multiple field names and also parse from value strings like "0.02 SOL"
+    const extractToken = (primary: string | undefined, ...fallbacks: (string | undefined)[]): string | undefined => {
+      const candidates = [primary, ...fallbacks].filter(Boolean);
+      for (const val of candidates) {
+        if (!val) continue;
+        const str = String(val).trim();
+        // If it's a clean symbol (no spaces, no numbers), use directly
+        if (/^[A-Za-z]{2,10}$/.test(str)) return str;
+        // Try to extract symbol from strings like "0.02 SOL" or "SOL 0.02"
+        const match = str.match(/\b([A-Za-z]{2,10})\b/);
+        if (match) return match[1];
+      }
+      return undefined;
+    };
+
+    const fromToken = extractToken(
+      data.fromToken, d.fromToken, d.origem, d.from, d.de,
+      // Also try parsing the summary for "X SOL para Y"
+    );
+    const toToken = extractToken(
+      data.toToken, d.toToken, d.destino, d.to, d.para,
+    );
     const amount = extractAmount(data);
 
-    console.log(`🔍 [AlfredExecutor] Parsed swap data:`, { fromToken, toToken, amount });
-
-    if (!fromToken || !toToken || !amount || amount <= 0) {
-      console.error(`❌ [AlfredExecutor] Missing swap fields — fromToken: ${fromToken}, toToken: ${toToken}, amount: ${amount}`);
-      return { success: false, error: `Dados insuficientes para executar o swap. Informe origem, destino e valor. (parsed: from=${fromToken}, to=${toToken}, amount=${amount})` };
+    // If still missing, try to parse from summary: "swap de 0.02 SOL para USDT"
+    let finalFrom = fromToken;
+    let finalTo = toToken;
+    let finalAmount = amount;
+    
+    if ((!finalFrom || !finalTo || !finalAmount) && data.summary) {
+      const swapMatch = data.summary.match(/(\d+[.,]?\d*)\s*([A-Za-z]{2,10})\s*(?:para|→|->|to)\s*([A-Za-z]{2,10})/i);
+      if (swapMatch) {
+        if (!finalAmount || finalAmount <= 0) finalAmount = parseFloat(swapMatch[1].replace(',', '.'));
+        if (!finalFrom) finalFrom = swapMatch[2];
+        if (!finalTo) finalTo = swapMatch[3];
+      }
     }
 
-    console.log(`🐋 [AlfredExecutor] Swap: ${amount} ${fromToken} → ${toToken}`);
+    console.log(`🔍 [AlfredExecutor] Parsed swap data:`, { fromToken: finalFrom, toToken: finalTo, amount: finalAmount });
 
-    console.log(`🐋 [AlfredExecutor] Fetching Jupiter quote: ${amount} ${fromToken} → ${toToken}`);
-    const quote = await jupiterService.getQuote(fromToken, toToken, amount);
+    if (!finalFrom || !finalTo || !finalAmount || finalAmount <= 0) {
+      console.error(`❌ [AlfredExecutor] Missing swap fields — fromToken: ${finalFrom}, toToken: ${finalTo}, amount: ${finalAmount}`);
+      return { success: false, error: `Dados insuficientes para executar o swap. Informe origem, destino e valor.` };
+    }
+
+    // Normalize aliases
+    const tokenAliases: Record<string, string> = {
+      'TETHER': 'USDT', 'BITCOIN': 'BTC', 'ETHEREUM': 'ETH', 'SOLANA': 'SOL',
+    };
+    const fromNorm = tokenAliases[finalFrom.toUpperCase()] || finalFrom.toUpperCase();
+    const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
+
+    console.log(`🐋 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`);
+
+    console.log(`🐋 [AlfredExecutor] Fetching Jupiter quote: ${finalAmount} ${fromNorm} → ${toNorm}`);
+    const quote = await jupiterService.getQuote(fromNorm, toNorm, finalAmount);
     if (!quote || !quote.rawQuote) {
-      return { success: false, error: `Não foi possível obter cotação para ${fromToken} → ${toToken}. Tente pela tela de Troca ou tente novamente.` };
+      return { success: false, error: `Não foi possível obter cotação para ${fromNorm} → ${toNorm}. Tente pela tela de Troca ou tente novamente.` };
     }
     console.log(`🐋 [AlfredExecutor] Quote received: ${quote.inputAmount} ${quote.inputSymbol} → ${quote.outputAmount} ${quote.outputSymbol}`);
 
@@ -128,12 +164,12 @@ export function useAlfredOperationExecutor() {
       if (supaUser) {
         await supabase.from('whaile_fees').insert({
           wallet_address: address, feature: 'alfred_swap',
-          fee_amount: amount * WHAILE_FEE_RATE, fee_token: fromToken.toUpperCase(),
+          fee_amount: finalAmount * WHAILE_FEE_RATE, fee_token: fromNorm,
           tx_hash: result.txSignature || null,
         });
         await supabase.from('transactions').insert({
           user_id: supaUser.id, transaction_type: 'swap' as const,
-          from_asset: fromToken.toUpperCase(), to_asset: toToken.toUpperCase(),
+          from_asset: fromNorm, to_asset: toNorm,
           from_amount: quote.inputAmount, to_amount: quote.outputAmount,
           tx_hash: result.txSignature || null, status: 'confirmed' as const,
           metadata: { source: 'alfred_chat', priceImpact: quote.priceImpact, fee: quote.fee, route: quote.route },
@@ -142,10 +178,10 @@ export function useAlfredOperationExecutor() {
     } catch (e) { console.warn('[AlfredExecutor] DB save failed:', e); }
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', {
-      detail: { timestamp: Date.now(), source: 'alfred-swap', fromCrypto: fromToken.toUpperCase(), toCrypto: toToken.toUpperCase(), fromAmount: quote.inputAmount, toAmount: quote.outputAmount }
+      detail: { timestamp: Date.now(), source: 'alfred-swap', fromCrypto: fromNorm, toCrypto: toNorm, fromAmount: quote.inputAmount, toAmount: quote.outputAmount }
     }));
 
-    return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toToken.toUpperCase() };
+    return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
   }, [address, wallets]);
 
   // ─── STAKING ───
