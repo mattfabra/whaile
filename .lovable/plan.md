@@ -1,61 +1,116 @@
+# Plano: Reescrever o Swap do Zero  
+  
+so para voce saber, eu publiquei o projeto na web, tudo bem lovable?
 
+## Diagnóstico real (confirmado agora)
 
-# Plano: Corrigir o Swap definitivamente (Tela + Alfred)
+Testei o `jupiter-proxy` ao vivo: **retornou status 200 com cotação real** (0.01 SOL → 0.819 USDT via Whirlpool). O proxy funciona. A API do Jupiter funciona. O problema está **100% no frontend**.
 
-## Diagnóstico confirmado
+### Causa raiz #1 — Botão de swap travado (tela)
 
-Testei o proxy `jupiter-proxy` diretamente e ele **funciona** — retorna status 200 com cotação real do Jupiter. O problema **não é** o proxy nem a API do Jupiter. Não precisa de API key do Jupiter (é pública).
+O `SwapActionSection` e o `handleConfirm` em `useSwapPanelState` bloqueiam se `fromCryptoPrice <= 0` ou `toCryptoPrice <= 0`. Esses preços vêm do **CoinGecko**, que está falhando com `Failed to fetch` (visível nos logs do console). Resultado: mesmo com cotação Jupiter válida, o botão fica permanentemente desabilitado porque CoinGecko retorna array vazio → price = 0.
 
-### Problemas reais encontrados:
+**O swap nunca deveria depender do CoinGecko.** A cotação do Jupiter já tem tudo que é necessário.
 
-**1. Frontend `callJupiterProxy` não extrai o erro corretamente do Supabase SDK**
+### Causa raiz #2 — Alfred "Processando" infinito
 
-Quando `supabase.functions.invoke()` recebe um status não-2xx, o SDK do Supabase coloca o erro em `error` como um objeto `FunctionsHttpError`, mas os **dados da resposta** (o JSON real) ficam no `error.context` — não em `data`. O código atual tenta ler `data?.error` mas quando há erro HTTP, `data` pode ser `null`. Isso faz com que o erro genérico "Edge Function returned a non-2xx status code" seja propagado sem o detalhe real.
+O executor chama `jupiterService.getQuote()` e `executeSwap()`. Se o proxy retorna dados válidos (confirmado), o problema está na etapa de assinatura (`signVersionedTransaction`) ou na deserialização da transação. Pode estar falhando silenciosamente sem propagar o erro adequadamente ao modal.
 
-Porém, o proxy retorna 200 no teste direto. A hipótese mais provável é que **a edge function deployada está desatualizada** (ainda usando os endpoints v6 antigos). Precisamos garantir o redeploy.
+## O que será reescrito
 
-**2. Na tela de swap: botão "Trocar" não faz nada**
+### 1. `src/services/solana/jupiterService.ts` — Reescrever do zero
 
-O `handleConfirm` em `useSwapPanelState` (linha 151-168) bloqueia se:
-- `fromCryptoPrice <= 0` ou `toCryptoPrice <= 0`
-- `!jupiterQuote` (sem cotação)
+- Manter: `callJupiterProxy`, `TOKEN_MINTS`, `getQuote`, `executeSwap`, `loadTokenList`
+- **Corrigir**: `callJupiterProxy` — usar `fetch` direto em vez de `supabase.functions.invoke()` (mais previsível, sem problemas de extração de erro do SDK)
+- **Corrigir**: Parse do quote — o novo Jupiter v1 não tem `feeAmount` em todo swapInfo, tratar como opcional
+- **Adicionar**: Timeout de 10s para quote, 20s para swap
+- **Manter**: Lista ampla de tokens com fallback + enriquecimento em background
+- **Manter**: Tipos exportados (QuoteResult, JupiterQuoteResponse, etc.)
 
-Se a cotação falha silenciosamente (proxy antigo), `jupiterQuote` fica `null` e o botão fica permanentemente desabilitado. Isso é o comportamento correto de segurança, mas o usuário não vê feedback claro.
+### 2. `src/hooks/useJupiterSwap.ts` — Simplificar
 
-**3. Alfred: "Processando" infinito**
+- **Manter**: debounce, auto-refresh, estados (quote, isLoadingQuote, quoteError, isExecuting)
+- **Corrigir**: Timeout de segurança — se quote demorar > 12s, cancelar e mostrar erro
+- **Manter**: executeSwap com save to DB + portfolio event
 
-O fluxo `handleConfirm` → `execute(confirmationData)` → `executeSwap()` chama `jupiterService.getQuote()`. Se isso falha (proxy antigo ou erro de rede), o `executeSwap` faz throw. O `execute` no `finally` faz `setIsExecuting(false)`, e `confirmOperation(result)` é chamado. Isso deveria funcionar. O problema é provavelmente o proxy desatualizado.
+### 3. `src/components/trading/quick-trade/useSwapPanelState.ts` — Eliminar dependência do CoinGecko
 
-## Causa raiz mais provável
+- **REMOVER**: `fromCryptoPrice <= 0 || toCryptoPrice <= 0` como bloqueador do botão
+- O botão habilita quando: `fromCrypto && toCrypto && parsedAmount > 0 && isSufficientBalance && jupiterQuote !== null`
+- Preço de câmbio: calcular direto do Jupiter quote (`outputAmount / inputAmount`)
+- **Manter**: saldo on-chain via `useOnchainAssets`, Whaile fee
+- **Manter**: `handleMaxClick` com reserva de SOL para gas
 
-**A edge function `jupiter-proxy` deployada ainda usa os endpoints antigos.** O código no repositório está correto (usa `api.jup.ag/swap/v1`), mas pode não ter sido deployado após a última edição. Precisamos fazer o **redeploy** da edge function.
+### 4. `src/components/trading/quick-trade/SwapActionSection.tsx` — Atualizar disabled logic
 
-## Plano de correção
+- Remover `fromCryptoPrice <= 0 || toCryptoPrice <= 0`
+- Botão habilita com: `fromCrypto && toCrypto && parsedAmount > 0 && isSufficientBalance && !!jupiterQuote`
 
-### 1. Redeploy da edge function `jupiter-proxy`
-Garantir que o código atual (com `api.jup.ag/swap/v1/quote`) esteja efetivamente deployado.
+### 5. `src/components/trading/quick-trade/TradingConfirmationDialog.tsx` — Hardening
 
-### 2. Melhorar error handling em `callJupiterProxy` (`jupiterService.ts`)
-O `supabase.functions.invoke()` em versões recentes do SDK retorna o body em `data` mesmo com erros, mas em algumas versões o body do erro fica em `error.context.json()`. Precisamos lidar com ambos os casos:
-- Tentar extrair de `data?.error`
-- Se não, tentar `error.context?.json()` para pegar o body real
-- Sempre logar o erro completo para debugging
+- **Adicionar**: Timeout de 30s no handleConfirm com mensagem clara
+- **Corrigir**: Se `getQuote` falhar, mostrar toast de erro e sair do loading (não ficar em "Processando" infinito)
+- **Manter**: Whaile fee, signVersionedTransaction, save to DB
 
-### 3. Adicionar timeout visual no Alfred
-Se a operação demorar mais de 30s, mostrar mensagem de timeout e parar o "Processando".
+### 6. `src/hooks/useAlfredOperationExecutor.ts` — Hardening do swap
 
-### 4. Feedback visual na tela de swap
-Quando a cotação falhar, mostrar a mensagem de erro que já existe em `quoteError` de forma mais proeminente. O código já tem isso em `SwapActionSection`, então deve funcionar assim que o proxy estiver deployado corretamente.
+- **Adicionar**: Timeout de 45s no `executeSwap` — se exceder, retorna `{ success: false, error: 'Operação demorou demais...' }`
+- **Corrigir**: Wrap signing step em try/catch separado para capturar erros do Privy provider
+- **Manter**: Parsing robusto de tokens, aliases, DB save, Whaile fee, portfolio event
 
-## Arquivos alterados
+### 7. `src/components/alfred/AlfredConfirmationModal.tsx` — UX completa
 
-1. **`src/services/solana/jupiterService.ts`** — melhorar `callJupiterProxy` para extrair erros do SDK corretamente
-2. **`supabase/functions/jupiter-proxy/index.ts`** — redeploy (sem mudanças de código, já está correto)
+- **Adicionar**: Timeout visual — após 30s de "Processando", mostrar "A operação está demorando. Você pode cancelar e tentar novamente."
+- **Manter**: Layout, Whaile fee display, WhatsApp notification
+
+## O que NÃO muda
+
+- `supabase/functions/jupiter-proxy/index.ts` — funciona perfeitamente, não tocar
+- `src/services/solana/signTransaction.ts` — correto
+- `src/contexts/UnifiedWalletContext.tsx` — correto
+- `src/hooks/useOnchainAssets.ts` — correto
+- `src/hooks/useJupiterTokenList.ts` — correto
+- `src/components/trading/quick-trade/CryptoDropdown.tsx` — correto (tokens carregam via fallback)
+
+## Detalhes técnicos
+
+### callJupiterProxy — nova implementação com fetch direto
+
+Em vez de `supabase.functions.invoke()` (que tem comportamento inconsistente de extração de erro entre versões do SDK), usar `fetch` direto para a edge function:
+
+```
+const url = `${SUPABASE_URL}/functions/v1/jupiter-proxy`
+const response = await fetch(url, { method: 'POST', headers: { apikey, 'Content-Type': 'application/json' }, body })
+const data = await response.json()
+if (!response.ok) throw new Error(data.error || 'Proxy error')
+return data
+```
+
+Isso elimina a camada de abstração do SDK e dá controle total sobre o error handling.
+
+### Timeout com AbortController
+
+```
+const controller = new AbortController()
+setTimeout(() => controller.abort(), timeoutMs)
+fetch(url, { ...options, signal: controller.signal })
+```
+
+## Arquivos alterados (7)
+
+1. `src/services/solana/jupiterService.ts`
+2. `src/hooks/useJupiterSwap.ts`
+3. `src/components/trading/quick-trade/useSwapPanelState.ts`
+4. `src/components/trading/quick-trade/SwapActionSection.tsx`
+5. `src/components/trading/quick-trade/TradingConfirmationDialog.tsx`
+6. `src/hooks/useAlfredOperationExecutor.ts`
+7. `src/components/alfred/AlfredConfirmationModal.tsx`
 
 ## Resultado esperado
 
-- Cotação aparece em ~2s na tela de swap
-- Botão "Trocar" habilita quando cotação está disponível
-- Alfred: confirmar executa o swap, mostra resultado ou erro claro
-- Se Jupiter estiver fora do ar, mensagem clara aparece
-
+- Dropdown de tokens: carrega instantaneamente (fallback, já funciona)
+- Cotação: aparece em ~2s após digitar valor
+- Botão "Trocar": habilita quando Jupiter retorna cotação válida (sem depender de CoinGecko)
+- Confirmar na tela: busca quote fresca → assina → envia → toast de sucesso
+- Alfred: confirmar → executa com timeout → extrato com Solscan link ou erro claro
+- Nenhum estado "Processando" infinito em nenhum fluxo
