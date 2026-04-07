@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,6 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
   const [timeoutReached, setTimeoutReached] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Start timeout when executing begins
   useEffect(() => {
     if (isExecuting) {
       setTimeoutReached(false);
@@ -65,6 +65,9 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
           <DialogTitle className="flex items-center gap-2 text-lg">
             <span>🐋</span> Confirmar {label}
           </DialogTitle>
+          <DialogDescription className="text-sm text-muted-foreground">
+            Revise os detalhes da operação antes de confirmar
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-2">

@@ -1,49 +1,46 @@
 /**
  * Shared Solana signing utilities.
- * Always prefer the wallet that matches the transaction payer/current user address.
+ * 
+ * CRITICAL RULES:
+ * 1. Always match the signing wallet to the transaction payer address
+ * 2. NEVER fall back to window.solana for a Privy address
+ * 3. Fail explicitly on mismatch instead of using wrong provider
  */
 import { Transaction, VersionedTransaction } from '@solana/web3.js';
 
 const SOLANA_MAINNET_CHAIN = 'solana:mainnet';
 
 const isSolanaAddress = (address?: string | null): address is string => {
-  return Boolean(address && !address.startsWith('0x'));
+  return Boolean(address && !address.startsWith('0x') && address.length >= 32);
 };
 
 const toUint8Array = (value: Uint8Array | ArrayLike<number>) => {
   return value instanceof Uint8Array ? value : new Uint8Array(value);
 };
 
+// ─── Wallet Introspection ───
+
 const getWalletAddress = (wallet: any): string | null => {
-  if (isSolanaAddress(wallet?.address)) {
-    return wallet.address;
-  }
-
+  if (isSolanaAddress(wallet?.address)) return wallet.address;
   if (Array.isArray(wallet?.accounts)) {
-    const account = wallet.accounts.find((candidate: any) => isSolanaAddress(candidate?.address));
-    if (account?.address) {
-      return account.address;
-    }
+    const account = wallet.accounts.find((a: any) => isSolanaAddress(a?.address));
+    if (account?.address) return account.address;
   }
-
   return null;
 };
 
 const isPrivySolanaWallet = (wallet: any): boolean => {
   return Boolean(
     getWalletAddress(wallet) &&
-    (
-      wallet?.walletClientType === 'privy' ||
-      wallet?.isPrivyWallet === true ||
-      wallet?.name === 'Privy' ||
-      wallet?.features?.['privy:']
-    )
+    (wallet?.walletClientType === 'privy' || wallet?.isPrivyWallet === true || wallet?.name === 'Privy')
   );
 };
 
 const hasStandardSignProvider = (wallet: any): boolean => {
   return typeof wallet?.provider?.signTransaction === 'function';
 };
+
+// ─── Transaction Payer Extraction ───
 
 const getVersionedTransactionPayer = (tx: VersionedTransaction): string | null => {
   const payer = (tx as any)?.message?.staticAccountKeys?.[0];
@@ -54,54 +51,72 @@ const getLegacyTransactionPayer = (tx: Transaction): string | null => {
   return tx.feePayer?.toBase58() ?? null;
 };
 
+// ─── Wallet Resolution ───
+
+/**
+ * Finds the correct wallet from Privy's wallets array.
+ * If preferredAddress is set, only returns a wallet matching that address.
+ * Never returns a wallet that doesn't match the preferred address.
+ */
 const resolveWallet = (wallets: any[], preferredAddress?: string | null): any | null => {
-  const solanaWallets = (wallets ?? []).filter((wallet) => isSolanaAddress(getWalletAddress(wallet)));
+  const solanaWallets = (wallets ?? []).filter((w) => isSolanaAddress(getWalletAddress(w)));
 
-  const matchingWallets = preferredAddress
-    ? solanaWallets.filter((wallet) => getWalletAddress(wallet) === preferredAddress)
-    : solanaWallets;
+  if (!preferredAddress) {
+    // No preference: try Privy first, then any Solana wallet
+    return (
+      solanaWallets.find((w) => isPrivySolanaWallet(w) && hasStandardSignProvider(w)) ??
+      solanaWallets.find(isPrivySolanaWallet) ??
+      solanaWallets.find(hasStandardSignProvider) ??
+      null
+    );
+  }
 
-  const candidatePool = matchingWallets.length > 0
-    ? matchingWallets
-    : preferredAddress
-      ? []
-      : solanaWallets;
+  // With preferred address: ONLY match wallets with that exact address
+  const matching = solanaWallets.filter((w) => getWalletAddress(w) === preferredAddress);
+  if (matching.length === 0) return null;
 
   return (
-    candidatePool.find((wallet) => isPrivySolanaWallet(wallet) && hasStandardSignProvider(wallet)) ??
-    candidatePool.find(isPrivySolanaWallet) ??
-    candidatePool.find(hasStandardSignProvider) ??
-    null
+    matching.find((w) => isPrivySolanaWallet(w) && hasStandardSignProvider(w)) ??
+    matching.find(isPrivySolanaWallet) ??
+    matching.find(hasStandardSignProvider) ??
+    matching[0]
   );
 };
 
+// ─── Error Normalization ───
+
 const normalizeSigningError = (error: any): Error => {
   const message = error?.message || String(error);
-
-  if (message.includes('not been authorized by the user')) {
-    return new Error('A carteira selecionada não autorizou esse endereço para assinatura');
+  if (message.includes('not been authorized by the user') || message.includes('not authorized')) {
+    return new Error('A carteira selecionada não autorizou esse endereço para assinatura. Verifique se a carteira correta está ativa.');
   }
-
+  if (message.includes('User rejected') || message.includes('rejected')) {
+    return new Error('Transação cancelada pelo usuário');
+  }
+  if (message.includes('Extension context invalidated')) {
+    return new Error('Extensão da carteira perdeu conexão. Recarregue a página e tente novamente.');
+  }
   return error instanceof Error ? error : new Error(message);
 };
 
-const deserializeSignedVersionedTransaction = (signedTransaction: Uint8Array | ArrayLike<number>) => {
-  return VersionedTransaction.deserialize(toUint8Array(signedTransaction));
+// ─── Deserialization ───
+
+const deserializeSignedVersionedTransaction = (signed: Uint8Array | ArrayLike<number>) => {
+  return VersionedTransaction.deserialize(toUint8Array(signed));
 };
 
-const deserializeSignedLegacyTransaction = (signedTransaction: Uint8Array | ArrayLike<number>) => {
-  return Transaction.from(toUint8Array(signedTransaction));
+const deserializeSignedLegacyTransaction = (signed: Uint8Array | ArrayLike<number>) => {
+  return Transaction.from(toUint8Array(signed));
 };
+
+// ─── Signing via Standard Provider ───
 
 const signWithStandardWallet = async (
   serializedTransaction: Uint8Array,
   wallet: any
 ): Promise<Uint8Array> => {
   const address = getWalletAddress(wallet);
-
-  if (!address) {
-    throw new Error('Carteira Solana sem endereço autorizado');
-  }
+  if (!address) throw new Error('Carteira Solana sem endereço autorizado');
 
   const response = await wallet.provider.signTransaction({
     transaction: serializedTransaction,
@@ -116,45 +131,62 @@ const signWithStandardWallet = async (
   return toUint8Array(response.signedTransaction);
 };
 
+// ─── Legacy Privy Signing (getProvider fallback) ───
+
 const signWithLegacyPrivyWallet = async (tx: Transaction | VersionedTransaction, wallet: any) => {
   try {
-    if (typeof wallet?.connect === 'function') {
-      await wallet.connect();
-    }
-  } catch (connectErr) {
-    console.warn('[Sign] Legacy Privy connect falhou (pode já estar conectada):', connectErr);
-  }
+    if (typeof wallet?.connect === 'function') await wallet.connect();
+  } catch { /* may already be connected */ }
 
   const provider = await wallet?.getProvider?.();
-  if (provider?.signTransaction) {
-    return await provider.signTransaction(tx);
-  }
-
-  if (typeof wallet?.signTransaction === 'function') {
-    return await wallet.signTransaction(tx);
-  }
+  if (provider?.signTransaction) return await provider.signTransaction(tx);
+  if (typeof wallet?.signTransaction === 'function') return await wallet.signTransaction(tx);
 
   throw new Error('Carteira Privy sem método de assinatura disponível');
 };
 
+// ─── External Wallet (window.solana) — STRICT ───
+
+/**
+ * ONLY use window.solana when:
+ * 1. No Privy wallet matched the preferred address, AND
+ * 2. The preferred address matches the external provider's address
+ * 
+ * This prevents Phantom/Solflare from signing transactions meant for the Privy embedded wallet.
+ */
 const signWithExternalProvider = async <T extends Transaction | VersionedTransaction>(
   tx: T,
   preferredAddress?: string | null
 ): Promise<T> => {
   const externalProvider = (window as any).solana;
-  const externalAddress = externalProvider?.publicKey?.toBase58?.() ?? externalProvider?.selectedAddress ?? null;
-
   if (!externalProvider?.signTransaction) {
-    throw new Error('Nenhuma carteira Solana disponível para assinatura');
+    throw new Error('Nenhuma carteira disponível para assinatura. Verifique se a carteira está conectada.');
   }
 
+  const externalAddress =
+    externalProvider?.publicKey?.toBase58?.() ??
+    externalProvider?.selectedAddress ??
+    null;
+
+  // STRICT: if we have a preferred address and it doesn't match external, REFUSE
   if (preferredAddress && externalAddress && externalAddress !== preferredAddress) {
-    throw new Error(`A carteira externa autorizada (${externalAddress}) não corresponde ao endereço da transação (${preferredAddress})`);
+    throw new Error(
+      `Conflito de carteiras: a transação é para ${preferredAddress.slice(0, 8)}... ` +
+      `mas a carteira externa é ${externalAddress.slice(0, 8)}... ` +
+      `Desconecte a extensão ou troque de carteira.`
+    );
   }
 
-  console.log('[Sign] Signing via external wallet (window.solana):', externalAddress ?? 'unknown');
+  // If no preferred address, also refuse — we should always have one
+  if (!preferredAddress) {
+    throw new Error('Endereço da carteira não identificado. Reconecte e tente novamente.');
+  }
+
+  console.log('[Sign] Signing via external wallet (window.solana):', externalAddress);
   return await externalProvider.signTransaction(tx);
 };
+
+// ─── Public API ───
 
 export const signVersionedTransaction = async (
   tx: VersionedTransaction,
@@ -164,29 +196,25 @@ export const signVersionedTransaction = async (
   const targetAddress = preferredAddress ?? getVersionedTransactionPayer(tx);
   const wallet = resolveWallet(wallets, targetAddress);
 
+  console.log('[Sign] Versioned tx signing:', {
+    targetAddress: targetAddress?.slice(0, 8),
+    foundWallet: wallet ? `${getWalletAddress(wallet)?.slice(0, 8)} (${wallet?.walletClientType || 'unknown'})` : 'none',
+    totalWallets: wallets?.length ?? 0,
+  });
+
   try {
     if (wallet) {
-      const walletAddress = getWalletAddress(wallet);
-      console.log('[Sign] Signing versioned tx with wallet:', {
-        targetAddress,
-        walletAddress,
-        walletClientType: wallet?.walletClientType,
-        walletName: wallet?.name,
-      });
-
       if (hasStandardSignProvider(wallet)) {
         const signedBytes = await signWithStandardWallet(tx.serialize(), wallet);
         return deserializeSignedVersionedTransaction(signedBytes);
       }
-
       if (isPrivySolanaWallet(wallet)) {
         const signedTx = await signWithLegacyPrivyWallet(tx, wallet);
-        if (signedTx instanceof VersionedTransaction) {
-          return signedTx;
-        }
+        if (signedTx instanceof VersionedTransaction) return signedTx;
       }
     }
 
+    // No Privy wallet matched — try external ONLY if address matches
     return await signWithExternalProvider(tx, targetAddress);
   } catch (error: any) {
     throw normalizeSigningError(error);
@@ -201,27 +229,21 @@ export const signLegacyTransaction = async (
   const targetAddress = preferredAddress ?? getLegacyTransactionPayer(tx);
   const wallet = resolveWallet(wallets, targetAddress);
 
+  console.log('[Sign] Legacy tx signing:', {
+    targetAddress: targetAddress?.slice(0, 8),
+    foundWallet: wallet ? `${getWalletAddress(wallet)?.slice(0, 8)} (${wallet?.walletClientType || 'unknown'})` : 'none',
+  });
+
   try {
     if (wallet) {
-      const walletAddress = getWalletAddress(wallet);
-      console.log('[Sign] Signing legacy tx with wallet:', {
-        targetAddress,
-        walletAddress,
-        walletClientType: wallet?.walletClientType,
-        walletName: wallet?.name,
-      });
-
       if (hasStandardSignProvider(wallet)) {
         const serializedTx = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
         const signedBytes = await signWithStandardWallet(serializedTx, wallet);
         return deserializeSignedLegacyTransaction(signedBytes);
       }
-
       if (isPrivySolanaWallet(wallet)) {
         const signedTx = await signWithLegacyPrivyWallet(tx, wallet);
-        if (signedTx instanceof Transaction) {
-          return signedTx;
-        }
+        if (signedTx instanceof Transaction) return signedTx;
       }
     }
 

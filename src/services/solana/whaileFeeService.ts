@@ -1,4 +1,4 @@
-import { Connection, PublicKey, SystemProgram, Transaction, VersionedTransaction, TransactionMessage } from '@solana/web3.js';
+import { Connection, PublicKey, SystemProgram, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
 import { supabase } from '@/integrations/supabase/client';
 
 // Fee wallet
@@ -19,6 +19,7 @@ export const calculateYieldFee = (yieldAmount: number): number => {
 
 /**
  * Send SOL fee to Whaile wallet. Best-effort: never blocks main operation.
+ * Uses the central signVersionedTransaction with explicit preferredAddress.
  */
 export async function sendWhaileFeeSOL(
   fromAddress: string,
@@ -46,6 +47,7 @@ export async function sendWhaileFeeSOL(
     }).compileToV0Message();
 
     const tx = new VersionedTransaction(messageV0);
+    // CRITICAL: pass fromAddress as preferredAddress to avoid wrong wallet
     const signedTx = await signTransaction(tx, wallets, fromAddress);
     const rawTx = signedTx.serialize();
     const txHash = await connection.sendRawTransaction(rawTx, { skipPreflight: true });
