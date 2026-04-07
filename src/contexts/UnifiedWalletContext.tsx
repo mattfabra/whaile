@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { usePrivy, useWallets, useConnectWallet } from '@privy-io/react-auth';
 import { Connection, PublicKey, LAMPORTS_PER_SOL, Transaction } from '@solana/web3.js';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
+import { signLegacyTransaction } from '@/services/solana/signTransaction';
 
 type WalletType = 'whaile' | 'external' | null;
 
@@ -47,6 +48,18 @@ const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>
 
 const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
+const isSolanaAddress = (address?: string | null): address is string => {
+  return Boolean(address && !address.startsWith('0x'));
+};
+
+const getSolanaWalletAddress = (wallet: any): string | null => {
+  return isSolanaAddress(wallet?.address) ? wallet.address : null;
+};
+
+const isPrivySolanaWallet = (wallet: any): boolean => {
+  return Boolean(getSolanaWalletAddress(wallet) && wallet?.walletClientType === 'privy');
+};
+
 // This is the real provider that uses Privy hooks — must be rendered inside PrivyProvider
 export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { authenticated, login: privyLogin, logout: privyLogout, user, ready } = usePrivy();
@@ -75,13 +88,24 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       console.log('[UnifiedWallet] linkedAccounts:', user?.linkedAccounts?.length ?? 0);
       console.log('[UnifiedWallet] wallets:', wallets?.length ?? 0);
 
-      // Priority 1: Check user.linkedAccounts for solana_wallet
+      // Priority 1: Prefer the embedded Privy Solana wallet (Whaile Wallet)
+      if (wallets && wallets.length > 0) {
+        const privyWallet = wallets.find((wallet: any) => isPrivySolanaWallet(wallet));
+        if (privyWallet) {
+          console.log('[UnifiedWallet] ✅ Resolved Privy Solana wallet:', privyWallet.address);
+          setResolvedAddress(privyWallet.address);
+          retryCountRef.current = 0;
+          return;
+        }
+      }
+
+      // Priority 2: Check user.linkedAccounts for a Solana account
       if (user?.linkedAccounts) {
         const solanaAccount = user.linkedAccounts.find(
-          (a: any) => a.type === 'solana_wallet' || a.chainType === 'solana'
+          (account: any) => isSolanaAddress(account?.address) && (account.type === 'solana_wallet' || account.chainType === 'solana')
         ) as any;
-        console.log('[UnifiedWallet] Found solana account:', solanaAccount?.address ?? 'none');
-        if (solanaAccount?.address && !solanaAccount.address.startsWith('0x')) {
+        console.log('[UnifiedWallet] Found linked Solana account:', solanaAccount?.address ?? 'none');
+        if (isSolanaAddress(solanaAccount?.address)) {
           console.log('[UnifiedWallet] ✅ Resolved Solana address from linkedAccounts:', solanaAccount.address);
           setResolvedAddress(solanaAccount.address);
           retryCountRef.current = 0;
@@ -89,13 +113,14 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         }
       }
 
-      // Priority 2: Check wallets array for non-EVM address
+      // Priority 3: fallback to any connected Solana wallet
       if (wallets && wallets.length > 0) {
-        for (const w of wallets) {
-          console.log('[UnifiedWallet] Wallet:', w.address, 'type:', (w as any).walletClientType, 'chain:', (w as any).chainType);
-          if (w.address && !w.address.startsWith('0x')) {
-            console.log('[UnifiedWallet] ✅ Resolved Solana address from wallets array:', w.address);
-            setResolvedAddress(w.address);
+        for (const wallet of wallets) {
+          const walletAddress = getSolanaWalletAddress(wallet);
+          console.log('[UnifiedWallet] Wallet:', walletAddress, 'type:', (wallet as any).walletClientType, 'chain:', (wallet as any).chainType);
+          if (walletAddress) {
+            console.log('[UnifiedWallet] ✅ Resolved fallback Solana wallet:', walletAddress);
+            setResolvedAddress(walletAddress);
             retryCountRef.current = 0;
             return;
           }
@@ -155,31 +180,8 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   }, [fetchBalances]);
 
   const signTransaction = useCallback(async (tx: Transaction): Promise<Transaction> => {
-    // Case 1: Privy embedded wallet (Whaile Wallet)
-    const privyWallet = wallets.find(
-      (w: any) => w.walletClientType === 'privy' && w.address && !w.address.startsWith('0x')
-    );
-    if (privyWallet) {
-      console.log('[UnifiedWallet] Signing via Privy embedded wallet');
-      const provider = await (privyWallet as any).getProvider();
-      if (provider?.signTransaction) {
-        return await provider.signTransaction(tx);
-      }
-      // Some Privy versions expose signTransaction on the wallet directly
-      if ((privyWallet as any).signTransaction) {
-        return await (privyWallet as any).signTransaction(tx);
-      }
-    }
-
-    // Case 2: External wallet (Phantom, Solflare, Backpack)
-    const externalProvider = (window as any).solana;
-    if (externalProvider?.signTransaction) {
-      console.log('[UnifiedWallet] Signing via external wallet (window.solana)');
-      return await externalProvider.signTransaction(tx);
-    }
-
-    throw new Error('Nenhuma carteira disponível para assinatura');
-  }, [wallets]);
+    return await signLegacyTransaction(tx, wallets as any[], resolvedAddress ?? undefined);
+  }, [wallets, resolvedAddress]);
 
   const login = useCallback(() => { privyLogin(); }, [privyLogin]);
   const connectExternalWallet = useCallback(() => {

@@ -161,7 +161,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
 
     try {
       const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
-        return await signVersionedTransaction(tx, wallets as any[]);
+        return await signVersionedTransaction(tx, wallets as any[], solanaAddress);
       };
 
       const result = await jupiterService.executeSwap(
