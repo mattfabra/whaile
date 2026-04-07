@@ -9,9 +9,9 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Info } from 'lucide-react';
-import { useWallets } from '@privy-io/react-auth';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface RedeemUSDYModalProps {
@@ -26,7 +26,7 @@ export const RedeemUSDYModal = ({ open, onOpenChange, balance, onSuccess, origin
   const [amount, setAmount] = useState('');
   const [success, setSuccess] = useState(false);
   const { address, walletAddress } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
   const { quote, isLoadingQuote, isExecuting, quoteError, fetchQuote, executeSwap, clearQuote } = useJupiterSwap();
   const { rate } = useUsdBrlRate();
 

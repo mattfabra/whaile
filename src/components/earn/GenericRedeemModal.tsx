@@ -9,8 +9,8 @@ import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Info } from 'lucide-react';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
+
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface GenericRedeemModalProps {

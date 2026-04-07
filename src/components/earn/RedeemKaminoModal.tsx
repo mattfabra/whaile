@@ -9,9 +9,9 @@ import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Info } from 'lucide-react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface RedeemKaminoModalProps {
@@ -29,7 +29,7 @@ export const RedeemKaminoModal = ({ open, onOpenChange, balance, onSuccess, orig
   const { withdraw } = useKaminoLending();
   const { rate } = useUsdBrlRate();
   const { walletAddress } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
 
   const numAmount = parseFloat(amount) || 0;
 

@@ -6,9 +6,9 @@ import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info } f
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
-import { useWallets } from "@privy-io/react-auth";
-import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from "@/services/solana/whaileFeeService";
-import { signVersionedTransaction } from "@/services/solana/signTransaction";
+import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export const EarnStaking = () => {
@@ -33,7 +33,7 @@ export const EarnStaking = () => {
 
   const isBusy = isDepositing || isWithdrawing;
   const { rate: usdBrlRate } = useUsdBrlRate();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
   const [solUsdPrice, setSolUsdPrice] = useState<number | null>(null);
 
   useEffect(() => {

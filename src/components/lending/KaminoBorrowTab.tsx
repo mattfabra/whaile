@@ -7,10 +7,10 @@ import { Loader2, AlertTriangle, TrendingUp, ChevronDown, Info } from 'lucide-re
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+
 import {
   KAMINO_TOKENS, COLLATERAL_TOKENS, BORROWABLE_TOKENS,
   fetchKaminoReserves, fetchTokenPrices,

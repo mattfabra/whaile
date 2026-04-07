@@ -7,10 +7,10 @@ import { Loader2, TrendingUp, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useWallets } from '@privy-io/react-auth';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
-import { signVersionedTransaction } from '@/services/solana/signTransaction';
+
 import {
   KAMINO_TOKENS, LENDING_TOKENS, fetchKaminoReserves, fetchTokenPrices,
   buildKaminoLendingDepositTx, buildKaminoLendingWithdrawTx, sendKaminoLendingTransaction,
@@ -27,7 +27,7 @@ interface LendingPosition {
 
 export function KaminoLendingTab() {
   const { address, isConnected } = useUnifiedWallet();
-  const { wallets } = useWallets();
+  const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
 
   const [reserves, setReserves] = useState<KaminoReserveInfo[]>([]);
