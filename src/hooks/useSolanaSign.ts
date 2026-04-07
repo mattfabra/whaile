@@ -31,7 +31,7 @@ export function useSolanaSign() {
     }
 
     // Fallback: first Privy wallet, then any
-    const privyWallet = wallets.find(w => (w as any).walletClientType === 'privy' || w.meta?.name === 'Privy');
+    const privyWallet = wallets.find(w => (w as any).walletClientType === 'privy' || (w as any).meta?.name === 'Privy');
     return privyWallet ?? wallets[0] ?? null;
   }, [wallets]);
 
@@ -47,14 +47,14 @@ export function useSolanaSign() {
       console.error('[SolanaSign] No wallet found. Available:', wallets.map(w => ({
         address: w.address?.slice(0, 8),
         type: (w as any).walletClientType,
-        name: w.meta?.name,
+        name: (w as any).meta?.name,
       })));
       throw new Error('Nenhuma carteira Solana disponível. Verifique se está logado.');
     }
 
     console.log('[SolanaSign] Signing versioned tx with:', {
       walletAddress: wallet.address?.slice(0, 8),
-      walletName: wallet.meta?.name || (wallet as any).walletClientType,
+      walletName: (wallet as any).meta?.name || (wallet as any).walletClientType,
       preferredAddress: preferredAddress?.slice(0, 8),
     });
 
@@ -93,7 +93,7 @@ export function useSolanaSign() {
 
     console.log('[SolanaSign] Signing legacy tx with:', {
       walletAddress: wallet.address?.slice(0, 8),
-      walletName: wallet.meta?.name || (wallet as any).walletClientType,
+      walletName: (wallet as any).meta?.name || (wallet as any).walletClientType,
     });
 
     try {
