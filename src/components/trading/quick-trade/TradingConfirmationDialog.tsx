@@ -113,10 +113,16 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           }
         } catch (dbErr) { console.warn('[TradingDialog] DB save failed:', dbErr); }
 
+        // Dispatch portfolio update events for auto-refresh
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'quick-trade-swap', fromCrypto: tradeDetails.fromCrypto, toCrypto: tradeDetails.toCrypto }
         }));
-        toast.success("Troca realizada com sucesso! ✓");
+        
+        const txLink = result.txSignature ? `https://solscan.io/tx/${result.txSignature}` : '';
+        toast.success(`Troca realizada com sucesso! ✓${txLink ? '' : ''}`, {
+          description: txLink ? `Tx: ${result.txSignature?.slice(0, 8)}...` : undefined,
+          action: txLink ? { label: 'Ver no Solscan', onClick: () => window.open(txLink, '_blank') } : undefined,
+        });
         onTradeComplete();
         onClose();
       } else {

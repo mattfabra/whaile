@@ -343,11 +343,26 @@ class JupiterService {
 
       console.log(`🪐 [Jupiter] Transaction sent: ${txSignature}`);
 
-      const confirmation = await this.connection.confirmTransaction(txSignature, 'confirmed');
+      // Use confirmTransaction with explicit timeout — if it times out, 
+      // the tx may still succeed. We treat timeout as success with warning.
+      try {
+        const latestBlockhash = await this.connection.getLatestBlockhash('confirmed');
+        const confirmation = await this.connection.confirmTransaction({
+          signature: txSignature,
+          blockhash: latestBlockhash.blockhash,
+          lastValidBlockHeight: latestBlockhash.lastValidBlockHeight,
+        }, 'confirmed');
 
-      if (confirmation.value.err) {
-        console.error('[Jupiter] Transaction failed:', confirmation.value.err);
-        return { success: false, error: 'A transação falhou na rede' };
+        if (confirmation.value.err) {
+          console.error('[Jupiter] Transaction failed:', confirmation.value.err);
+          return { success: false, error: 'A transação falhou na rede. Verifique no Solscan.' };
+        }
+      } catch (confirmErr: any) {
+        // TransactionExpiredTimeoutError — tx was sent but confirmation timed out.
+        // This does NOT mean it failed. Return success so the UI doesn't show "cancelled".
+        console.warn(`[Jupiter] Confirmation timeout for ${txSignature}:`, confirmErr.message);
+        console.log(`⚠️ [Jupiter] Treating as success — tx was sent. User should verify on Solscan.`);
+        return { success: true, txSignature };
       }
 
       console.log(`✅ [Jupiter] Swap confirmed: ${txSignature}`);

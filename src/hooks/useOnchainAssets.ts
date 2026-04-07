@@ -94,11 +94,15 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     }
   }, [assets]);
 
-  // Refresh on transaction events
+  // Refresh on transaction events — aggressive multi-refresh to catch finality
   useEffect(() => {
     const handleTransaction = () => {
       console.log('🔗 [ONCHAIN ASSETS] Transaction event, refreshing...');
+      // Immediate + staggered refreshes to catch balance changes as block confirms
+      refreshBalance();
       setTimeout(() => refreshBalance(), 2000);
+      setTimeout(() => refreshBalance(), 5000);
+      setTimeout(() => refreshBalance(), 10000);
     };
 
     const events = [
