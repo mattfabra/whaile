@@ -140,12 +140,12 @@ export function useAlfredOperationExecutor() {
     const fromNorm = tokenAliases[finalFrom.toUpperCase()] || finalFrom.toUpperCase();
     const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
 
-    console.log(`🐋 [AlfredExecutor] Swap: ${amount} ${fromToken} → ${toToken}`);
+    console.log(`🐋 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`);
 
-    console.log(`🐋 [AlfredExecutor] Fetching Jupiter quote: ${amount} ${fromToken} → ${toToken}`);
-    const quote = await jupiterService.getQuote(fromToken, toToken, amount);
+    console.log(`🐋 [AlfredExecutor] Fetching Jupiter quote: ${finalAmount} ${fromNorm} → ${toNorm}`);
+    const quote = await jupiterService.getQuote(fromNorm, toNorm, finalAmount);
     if (!quote || !quote.rawQuote) {
-      return { success: false, error: `Não foi possível obter cotação para ${fromToken} → ${toToken}. Tente pela tela de Troca ou tente novamente.` };
+      return { success: false, error: `Não foi possível obter cotação para ${fromNorm} → ${toNorm}. Tente pela tela de Troca ou tente novamente.` };
     }
     console.log(`🐋 [AlfredExecutor] Quote received: ${quote.inputAmount} ${quote.inputSymbol} → ${quote.outputAmount} ${quote.outputSymbol}`);
 
@@ -164,12 +164,12 @@ export function useAlfredOperationExecutor() {
       if (supaUser) {
         await supabase.from('whaile_fees').insert({
           wallet_address: address, feature: 'alfred_swap',
-          fee_amount: amount * WHAILE_FEE_RATE, fee_token: fromToken.toUpperCase(),
+          fee_amount: finalAmount * WHAILE_FEE_RATE, fee_token: fromNorm,
           tx_hash: result.txSignature || null,
         });
         await supabase.from('transactions').insert({
           user_id: supaUser.id, transaction_type: 'swap' as const,
-          from_asset: fromToken.toUpperCase(), to_asset: toToken.toUpperCase(),
+          from_asset: fromNorm, to_asset: toNorm,
           from_amount: quote.inputAmount, to_amount: quote.outputAmount,
           tx_hash: result.txSignature || null, status: 'confirmed' as const,
           metadata: { source: 'alfred_chat', priceImpact: quote.priceImpact, fee: quote.fee, route: quote.route },
@@ -178,10 +178,10 @@ export function useAlfredOperationExecutor() {
     } catch (e) { console.warn('[AlfredExecutor] DB save failed:', e); }
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', {
-      detail: { timestamp: Date.now(), source: 'alfred-swap', fromCrypto: fromToken.toUpperCase(), toCrypto: toToken.toUpperCase(), fromAmount: quote.inputAmount, toAmount: quote.outputAmount }
+      detail: { timestamp: Date.now(), source: 'alfred-swap', fromCrypto: fromNorm, toCrypto: toNorm, fromAmount: quote.inputAmount, toAmount: quote.outputAmount }
     }));
 
-    return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toToken.toUpperCase() };
+    return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
   }, [address, wallets]);
 
   // ─── STAKING ───
