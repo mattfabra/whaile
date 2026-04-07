@@ -84,25 +84,61 @@ export function useAlfredOperationExecutor() {
 
     console.log(`🔍 [AlfredExecutor] Raw confirmation data:`, JSON.stringify(data, null, 2));
 
-    // Robust extraction: check root fields, then details, then try to parse from summary
-    const fromToken = data.fromToken 
-      || data.details?.fromToken 
-      || data.details?.de?.toString().split(' ').pop() 
-      || data.details?.from?.toString().split(' ').pop()
-      || data.details?.origem;
-    const toToken = data.toToken 
-      || data.details?.toToken 
-      || data.details?.para?.toString().split(' ').pop() 
-      || data.details?.to?.toString().split(' ').pop()
-      || data.details?.destino;
+    // Robust extraction of fromToken, toToken, amount
+    // Try root fields first, then details with various key names
+    const d = data.details || {};
+    
+    // Extract token symbols - try multiple field names and also parse from value strings like "0.02 SOL"
+    const extractToken = (primary: string | undefined, ...fallbacks: (string | undefined)[]): string | undefined => {
+      const candidates = [primary, ...fallbacks].filter(Boolean);
+      for (const val of candidates) {
+        if (!val) continue;
+        const str = String(val).trim();
+        // If it's a clean symbol (no spaces, no numbers), use directly
+        if (/^[A-Za-z]{2,10}$/.test(str)) return str;
+        // Try to extract symbol from strings like "0.02 SOL" or "SOL 0.02"
+        const match = str.match(/\b([A-Za-z]{2,10})\b/);
+        if (match) return match[1];
+      }
+      return undefined;
+    };
+
+    const fromToken = extractToken(
+      data.fromToken, d.fromToken, d.origem, d.from, d.de,
+      // Also try parsing the summary for "X SOL para Y"
+    );
+    const toToken = extractToken(
+      data.toToken, d.toToken, d.destino, d.to, d.para,
+    );
     const amount = extractAmount(data);
 
-    console.log(`🔍 [AlfredExecutor] Parsed swap data:`, { fromToken, toToken, amount });
-
-    if (!fromToken || !toToken || !amount || amount <= 0) {
-      console.error(`❌ [AlfredExecutor] Missing swap fields — fromToken: ${fromToken}, toToken: ${toToken}, amount: ${amount}`);
-      return { success: false, error: `Dados insuficientes para executar o swap. Informe origem, destino e valor. (parsed: from=${fromToken}, to=${toToken}, amount=${amount})` };
+    // If still missing, try to parse from summary: "swap de 0.02 SOL para USDT"
+    let finalFrom = fromToken;
+    let finalTo = toToken;
+    let finalAmount = amount;
+    
+    if ((!finalFrom || !finalTo || !finalAmount) && data.summary) {
+      const swapMatch = data.summary.match(/(\d+[.,]?\d*)\s*([A-Za-z]{2,10})\s*(?:para|→|->|to)\s*([A-Za-z]{2,10})/i);
+      if (swapMatch) {
+        if (!finalAmount || finalAmount <= 0) finalAmount = parseFloat(swapMatch[1].replace(',', '.'));
+        if (!finalFrom) finalFrom = swapMatch[2];
+        if (!finalTo) finalTo = swapMatch[3];
+      }
     }
+
+    console.log(`🔍 [AlfredExecutor] Parsed swap data:`, { fromToken: finalFrom, toToken: finalTo, amount: finalAmount });
+
+    if (!finalFrom || !finalTo || !finalAmount || finalAmount <= 0) {
+      console.error(`❌ [AlfredExecutor] Missing swap fields — fromToken: ${finalFrom}, toToken: ${finalTo}, amount: ${finalAmount}`);
+      return { success: false, error: `Dados insuficientes para executar o swap. Informe origem, destino e valor.` };
+    }
+
+    // Normalize aliases
+    const tokenAliases: Record<string, string> = {
+      'TETHER': 'USDT', 'BITCOIN': 'BTC', 'ETHEREUM': 'ETH', 'SOLANA': 'SOL',
+    };
+    const fromNorm = tokenAliases[finalFrom.toUpperCase()] || finalFrom.toUpperCase();
+    const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
 
     console.log(`🐋 [AlfredExecutor] Swap: ${amount} ${fromToken} → ${toToken}`);
 
