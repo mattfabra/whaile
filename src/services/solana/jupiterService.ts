@@ -89,17 +89,24 @@ async function callJupiterProxy(endpoint: string, params: Record<string, any>): 
   });
 
   if (error) {
+    // The Supabase SDK puts the response body in different places depending on version:
+    // - Recent SDK: `data` may still contain the JSON body even on error
+    // - Older SDK: body is in `error.context` as a Response object
     let errorMessage = 'Jupiter proxy call failed';
     try {
       if (data?.error) {
         errorMessage = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+      } else if ((error as any).context && typeof (error as any).context?.json === 'function') {
+        // FunctionsHttpError: extract body from the Response in error.context
+        const body = await (error as any).context.json();
+        errorMessage = body?.error || body?.message || JSON.stringify(body);
       } else if (error.message) {
         errorMessage = error.message;
       }
     } catch {
-      // keep default
+      errorMessage = error.message || 'Jupiter proxy call failed';
     }
-    console.error(`❌ [Jupiter][Proxy] Edge function error:`, errorMessage);
+    console.error(`❌ [Jupiter][Proxy] Edge function error:`, errorMessage, { data, error });
     throw new Error(errorMessage);
   }
 
