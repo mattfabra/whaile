@@ -13,7 +13,17 @@ export const signVersionedTransaction = async (
     (w: any) => w.walletClientType === 'privy' && w.address && !w.address.startsWith('0x')
   );
   if (privyWallet) {
-    console.log('[Sign] Signing via Privy embedded wallet');
+    console.log('[Sign] Signing via Privy embedded wallet:', privyWallet.address);
+    
+    // Ensure wallet is connected before signing
+    try {
+      if (typeof (privyWallet as any).connect === 'function') {
+        await (privyWallet as any).connect();
+      }
+    } catch (connectErr) {
+      console.warn('[Sign] Privy wallet connect step failed (may already be connected):', connectErr);
+    }
+
     const provider = await (privyWallet as any).getProvider();
     if (provider?.signTransaction) {
       return await provider.signTransaction(tx);
