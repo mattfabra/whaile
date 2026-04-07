@@ -33,8 +33,8 @@ export interface JupiterQuoteResponse {
       outputMint: string;
       inAmount: string;
       outAmount: string;
-      feeAmount: string;
-      feeMint: string;
+      feeAmount?: string;
+      feeMint?: string;
     };
     percent: number;
   }>;
@@ -89,16 +89,12 @@ async function callJupiterProxy(endpoint: string, params: Record<string, any>): 
   });
 
   if (error) {
-    // Try to extract the actual error body from the edge function response
     let errorMessage = 'Jupiter proxy call failed';
     try {
-      // supabase-js wraps the error; the context may have a readable body
-      if (error.message) {
-        errorMessage = error.message;
-      }
-      // If data was returned alongside the error (non-2xx), use it
       if (data?.error) {
         errorMessage = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+      } else if (error.message) {
+        errorMessage = error.message;
       }
     } catch {
       // keep default
@@ -107,7 +103,6 @@ async function callJupiterProxy(endpoint: string, params: Record<string, any>): 
     throw new Error(errorMessage);
   }
 
-  // Edge function returns the JSON directly; if it wrapped an error, check for it
   if (data?.error) {
     const msg = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
     console.error(`❌ [Jupiter][Proxy] Jupiter API error:`, msg);
@@ -135,46 +130,57 @@ class JupiterService {
   }
 
   /**
-   * Load Jupiter verified token list via proxy
+   * Load Jupiter verified token list.
+   * Uses fallback tokens immediately, then tries to enrich via proxy in background.
    */
   async loadTokenList(): Promise<JupiterTokenInfo[]> {
     if (this.tokenListLoaded && this.tokenList.length > 0) {
       return this.tokenList;
     }
 
-    const start = Date.now();
-    console.log(`🪐 [Jupiter][TokenList] Fetching via proxy...`);
+    // Always start with fallback tokens so dropdown is immediately usable
+    const fallback = this.getFallbackTokens();
+    this.tokenList = fallback;
+    this.tokenListLoaded = true;
 
+    // Enrich in background (best-effort, don't block)
+    this.enrichTokenListFromProxy().catch((err) => {
+      console.warn(`[Jupiter][TokenList] Background enrichment failed: ${err.message}`);
+    });
+
+    return this.tokenList;
+  }
+
+  private async enrichTokenListFromProxy(): Promise<void> {
     try {
-      const data = await callJupiterProxy('tokens', {});
+      const data = await callJupiterProxy('tokens', { query: 'verified' });
 
-      if (!Array.isArray(data) || data.length === 0 || !data[0].address) {
-        throw new Error('Invalid response format');
-      }
+      if (Array.isArray(data) && data.length > 0 && data[0]?.address) {
+        const mapped: JupiterTokenInfo[] = data.map((t: any) => ({
+          address: t.address || t.mint,
+          symbol: t.symbol,
+          name: t.name || t.symbol,
+          decimals: t.decimals ?? 6,
+          logoURI: t.logoURI || t.logo_uri || t.icon || undefined,
+        }));
 
-      this.tokenList = data.map((t: any) => ({
-        address: t.address,
-        symbol: t.symbol,
-        name: t.name || t.symbol,
-        decimals: t.decimals ?? 6,
-        logoURI: t.logoURI || t.logo_uri || undefined,
-      }));
-      this.tokenListLoaded = true;
-
-      for (const token of this.tokenList) {
-        if (!TOKEN_MINTS[token.symbol.toUpperCase()]) {
-          TOKEN_MINTS[token.symbol.toUpperCase()] = token.address;
+        // Merge: keep fallback tokens, add new ones
+        const existingAddresses = new Set(this.tokenList.map(t => t.address));
+        for (const token of mapped) {
+          if (!existingAddresses.has(token.address)) {
+            this.tokenList.push(token);
+            existingAddresses.add(token.address);
+          }
+          // Also register in TOKEN_MINTS
+          if (!TOKEN_MINTS[token.symbol.toUpperCase()]) {
+            TOKEN_MINTS[token.symbol.toUpperCase()] = token.address;
+          }
         }
+        console.log(`✅ [Jupiter][TokenList] Enriched to ${this.tokenList.length} tokens`);
       }
-
-      console.log(`✅ [Jupiter][TokenList] Loaded ${this.tokenList.length} tokens in ${Date.now() - start}ms`);
-      return this.tokenList;
-    } catch (error: any) {
-      console.warn(`❌ [Jupiter][TokenList] Failed (${Date.now() - start}ms): ${error.message}. Using fallback.`);
-      const fallback = this.getFallbackTokens();
-      this.tokenList = fallback;
-      this.tokenListLoaded = true;
-      return fallback;
+    } catch (err: any) {
+      // Non-critical, fallback tokens are already loaded
+      console.warn(`[Jupiter][TokenList] Enrichment error: ${err.message}`);
     }
   }
 
@@ -259,17 +265,17 @@ class JupiterService {
     const routeLabels: string[] = [];
     
     for (const step of quote.routePlan) {
-      const feeAmount = parseInt(step.swapInfo.feeAmount);
+      const feeAmount = parseInt(step.swapInfo.feeAmount || '0');
       if (step.swapInfo.feeMint === SOL_MINT) {
         totalFeeSolSmallestUnit += feeAmount;
       }
-      if (!routeLabels.includes(step.swapInfo.label)) {
+      if (step.swapInfo.label && !routeLabels.includes(step.swapInfo.label)) {
         routeLabels.push(step.swapInfo.label);
       }
     }
 
     const fee = totalFeeSolSmallestUnit / Math.pow(10, SOL_DECIMALS);
-    const priceImpact = parseFloat(quote.priceImpactPct);
+    const priceImpact = parseFloat(quote.priceImpactPct || '0');
 
     console.log(`🪐 [Jupiter] Quote: ${amountIn} ${inputSymbol} → ${outputAmount.toFixed(6)} ${outputSymbol} (impact: ${priceImpact}%)`);
 
@@ -298,7 +304,6 @@ class JupiterService {
     try {
       console.log('🪐 [Jupiter] Building swap transaction via proxy...', { userPublicKey });
 
-      // 1. Get serialized swap transaction via proxy
       const swapData = await callJupiterProxy('swap', {
         quoteResponse: quote,
         userPublicKey,
@@ -309,15 +314,12 @@ class JupiterService {
 
       const { swapTransaction } = swapData;
 
-      // 2. Deserialize the transaction
       const transactionBuffer = Buffer.from(swapTransaction, 'base64');
       const transaction = VersionedTransaction.deserialize(transactionBuffer);
 
-      // 3. Sign the transaction
       console.log('🪐 [Jupiter] Signing transaction...');
       const signedTransaction = await signTransaction(transaction);
 
-      // 4. Send the transaction to Solana
       console.log('🪐 [Jupiter] Sending transaction...');
       const rawTransaction = signedTransaction.serialize();
       const txSignature = await this.connection.sendRawTransaction(rawTransaction, {
@@ -327,7 +329,6 @@ class JupiterService {
 
       console.log(`🪐 [Jupiter] Transaction sent: ${txSignature}`);
 
-      // 5. Confirm
       const confirmation = await this.connection.confirmTransaction(txSignature, 'confirmed');
 
       if (confirmation.value.err) {
