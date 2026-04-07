@@ -20,7 +20,7 @@ import { ConfirmationData } from '@/hooks/useAlfredChat';
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0.001;
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
-const SWAP_TIMEOUT_MS = 45000;
+const SWAP_TIMEOUT_MS = 90000; // 90s — includes signing + send + confirmation
 
 export interface ExecutionResult {
   success: boolean;
