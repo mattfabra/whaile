@@ -49,7 +49,7 @@ const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>
 const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 const isSolanaAddress = (address?: string | null): address is string => {
-  return Boolean(address && !address.startsWith('0x'));
+  return Boolean(address && !address.startsWith('0x') && address.length >= 32);
 };
 
 const getSolanaWalletAddress = (wallet: any): string | null => {
@@ -58,6 +58,10 @@ const getSolanaWalletAddress = (wallet: any): string | null => {
 
 const isPrivySolanaWallet = (wallet: any): boolean => {
   return Boolean(getSolanaWalletAddress(wallet) && wallet?.walletClientType === 'privy');
+};
+
+const isExternalSolanaWallet = (wallet: any): boolean => {
+  return Boolean(getSolanaWalletAddress(wallet) && wallet?.walletClientType !== 'privy');
 };
 
 // This is the real provider that uses Privy hooks — must be rendered inside PrivyProvider
@@ -70,70 +74,60 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [solBalance, setSolBalance] = useState(0);
   const [tokens, setTokens] = useState<TokenInfo[]>([]);
   const [isLoadingBalance, setIsLoadingBalance] = useState(false);
-  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
+  const [privyAddress, setPrivyAddress] = useState<string | null>(null);
+  const [externalAddress, setExternalAddress] = useState<string | null>(null);
   const retryCountRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // ─── Resolve wallet addresses separately ───
   useEffect(() => {
     if (!authenticated || !ready) {
-      console.log('[UnifiedWallet] Not authenticated or not ready, clearing address');
-      setResolvedAddress(null);
+      setPrivyAddress(null);
+      setExternalAddress(null);
       retryCountRef.current = 0;
       return;
     }
 
     const tryResolve = () => {
-      console.log('[UnifiedWallet] Attempting to resolve Solana address...');
-      console.log('[UnifiedWallet] user:', user ? 'present' : 'null');
-      console.log('[UnifiedWallet] linkedAccounts:', user?.linkedAccounts?.length ?? 0);
-      console.log('[UnifiedWallet] wallets:', wallets?.length ?? 0);
+      let foundPrivy: string | null = null;
+      let foundExternal: string | null = null;
 
-      // Priority 1: Prefer the embedded Privy Solana wallet (Whaile Wallet)
-      if (wallets && wallets.length > 0) {
-        const privyWallet = wallets.find((wallet: any) => isPrivySolanaWallet(wallet));
-        if (privyWallet) {
-          console.log('[UnifiedWallet] ✅ Resolved Privy Solana wallet:', privyWallet.address);
-          setResolvedAddress(privyWallet.address);
-          retryCountRef.current = 0;
-          return;
-        }
-      }
-
-      // Priority 2: Check user.linkedAccounts for a Solana account
-      if (user?.linkedAccounts) {
-        const solanaAccount = user.linkedAccounts.find(
-          (account: any) => isSolanaAddress(account?.address) && (account.type === 'solana_wallet' || account.chainType === 'solana')
-        ) as any;
-        console.log('[UnifiedWallet] Found linked Solana account:', solanaAccount?.address ?? 'none');
-        if (isSolanaAddress(solanaAccount?.address)) {
-          console.log('[UnifiedWallet] ✅ Resolved Solana address from linkedAccounts:', solanaAccount.address);
-          setResolvedAddress(solanaAccount.address);
-          retryCountRef.current = 0;
-          return;
-        }
-      }
-
-      // Priority 3: fallback to any connected Solana wallet
+      // Check wallets array
       if (wallets && wallets.length > 0) {
         for (const wallet of wallets) {
-          const walletAddress = getSolanaWalletAddress(wallet);
-          console.log('[UnifiedWallet] Wallet:', walletAddress, 'type:', (wallet as any).walletClientType, 'chain:', (wallet as any).chainType);
-          if (walletAddress) {
-            console.log('[UnifiedWallet] ✅ Resolved fallback Solana wallet:', walletAddress);
-            setResolvedAddress(walletAddress);
-            retryCountRef.current = 0;
-            return;
+          const addr = getSolanaWalletAddress(wallet);
+          if (!addr) continue;
+          if (isPrivySolanaWallet(wallet)) {
+            foundPrivy = addr;
+          } else if (isExternalSolanaWallet(wallet)) {
+            foundExternal = addr;
           }
         }
       }
 
-      // Retry up to 3 times every 2 seconds
-      if (retryCountRef.current < 3) {
+      // Fallback: check linkedAccounts for Privy address
+      if (!foundPrivy && user?.linkedAccounts) {
+        const solanaAccount = user.linkedAccounts.find(
+          (account: any) => isSolanaAddress(account?.address) && (account.type === 'solana_wallet' || account.chainType === 'solana')
+        ) as any;
+        if (isSolanaAddress(solanaAccount?.address)) {
+          foundPrivy = solanaAccount.address;
+        }
+      }
+
+      if (foundPrivy || foundExternal) {
+        setPrivyAddress(foundPrivy);
+        setExternalAddress(foundExternal);
+        retryCountRef.current = 0;
+        console.log('[UnifiedWallet] ✅ Resolved:', {
+          privy: foundPrivy?.slice(0, 8),
+          external: foundExternal?.slice(0, 8),
+        });
+      } else if (retryCountRef.current < 5) {
         retryCountRef.current++;
-        console.log(`[UnifiedWallet] ⏳ Retry ${retryCountRef.current}/3 in 2s...`);
         retryTimerRef.current = setTimeout(tryResolve, 2000);
       } else {
-        console.warn('[UnifiedWallet] ❌ Failed to resolve Solana address after 3 retries');
+        console.warn('[UnifiedWallet] ❌ Failed to resolve any Solana address');
       }
     };
 
@@ -141,12 +135,18 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     return () => { if (retryTimerRef.current) clearTimeout(retryTimerRef.current); };
   }, [authenticated, ready, wallets, user]);
 
+  // ─── Derive active address based on mutual exclusion policy ───
+  // Privy (Whaile Wallet) takes priority. External only if no Privy.
+  const activeAddress = privyAddress ?? externalAddress ?? null;
+  const activeWalletType: WalletType = privyAddress ? 'whaile' : externalAddress ? 'external' : null;
+  const isExternalConnected = Boolean(externalAddress && !privyAddress);
+
   const fetchBalances = useCallback(async () => {
-    if (!resolvedAddress) { setSolBalance(0); setTokens([]); return; }
+    if (!activeAddress) { setSolBalance(0); setTokens([]); return; }
     setIsLoadingBalance(true);
     try {
       const connection = new Connection(RPC_URL, 'confirmed');
-      const pubkey = new PublicKey(resolvedAddress);
+      const pubkey = new PublicKey(activeAddress);
       const lamports = await connection.getBalance(pubkey);
       setSolBalance(lamports / LAMPORTS_PER_SOL);
 
@@ -158,8 +158,6 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         const mint = new PublicKey(data.slice(0, 32)).toBase58();
         const amountBuf = data.slice(64, 72);
         const rawAmount = Number(amountBuf.readBigUInt64LE(0));
-        
-        // Read actual decimals from known tokens, fallback to 9
         const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
         const decimals = knownToken?.decimals ?? 9;
         const amount = rawAmount / Math.pow(10, decimals);
@@ -171,7 +169,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     } finally {
       setIsLoadingBalance(false);
     }
-  }, [resolvedAddress]);
+  }, [activeAddress]);
 
   useEffect(() => {
     fetchBalances();
@@ -179,9 +177,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     return () => clearInterval(interval);
   }, [fetchBalances]);
 
-  const signTransaction = useCallback(async (tx: Transaction): Promise<Transaction> => {
-    return await signLegacyTransaction(tx, wallets as any[], resolvedAddress ?? undefined);
-  }, [wallets, resolvedAddress]);
+  const signTransactionFn = useCallback(async (tx: Transaction): Promise<Transaction> => {
+    return await signLegacyTransaction(tx, wallets as any[], activeAddress ?? undefined);
+  }, [wallets, activeAddress]);
 
   const login = useCallback(() => { privyLogin(); }, [privyLogin]);
   const connectExternalWallet = useCallback(() => {
@@ -189,26 +187,28 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   }, [privyConnectWallet]);
   const logout = useCallback(async () => {
     await privyLogout();
-    setIsLocked(false); setResolvedAddress(null); setSolBalance(0); setTokens([]);
+    setIsLocked(false); setPrivyAddress(null); setExternalAddress(null); setSolBalance(0); setTokens([]);
   }, [privyLogout]);
   const lock = useCallback(() => setIsLocked(true), []);
   const unlock = useCallback(() => setIsLocked(false), []);
 
   const value: UnifiedWalletContextType = {
     isAuthenticated: authenticated,
-    walletAddress: resolvedAddress,
+    walletAddress: activeAddress,
     solBalance, tokens, isLocked, login, connectExternalWallet, logout, lock, unlock,
     isLoadingBalance, refreshBalance: fetchBalances,
-    walletType: authenticated ? 'whaile' : null,
-    address: resolvedAddress, signer: null, signTransaction,
-    isConnected: authenticated && !!resolvedAddress,
+    walletType: activeWalletType,
+    address: activeAddress, signer: null, signTransaction: signTransactionFn,
+    isConnected: authenticated && !!activeAddress,
     isLoading: !ready, chainId: null,
     switchWalletType: async () => {},
     disconnectWallet: () => { logout(); },
     lockAllWallets: lock, unlockWallet: unlock,
     isWalletLocked: isLocked,
-    externalAccount: null, isExternalConnected: false,
-    privyAddress: resolvedAddress, isPrivyConnected: authenticated,
+    externalAccount: externalAddress,
+    isExternalConnected,
+    privyAddress,
+    isPrivyConnected: authenticated && !!privyAddress,
   };
 
   return (
