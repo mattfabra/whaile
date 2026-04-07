@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useCallback } from 'react';
 import { PrivyProvider } from '@privy-io/react-auth';
+import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
 
 interface PrivyWrapperProps {
   children: React.ReactNode;
@@ -176,12 +177,16 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
             createOnLogin: 'all-users',
           },
         },
-        solanaClusters: [
-          {
-            name: 'mainnet-beta',
-            rpcUrl: import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com',
+        solana: {
+          rpcs: {
+            'solana:mainnet': {
+              rpc: createSolanaRpc(import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com'),
+              rpcSubscriptions: createSolanaRpcSubscriptions(
+                (import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com').replace('https://', 'wss://')
+              ),
+            },
           },
-        ],
+        },
       }}
     >
       <PrivyOverlayCleanup />
