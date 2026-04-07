@@ -180,10 +180,10 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
         solana: {
           rpcs: {
             'solana:mainnet': {
-              rpc: createSolanaRpc(import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com'),
+              rpc: createSolanaRpc(import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com') as any,
               rpcSubscriptions: createSolanaRpcSubscriptions(
                 (import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com').replace('https://', 'wss://')
-              ),
+              ) as any,
             },
           },
         },
