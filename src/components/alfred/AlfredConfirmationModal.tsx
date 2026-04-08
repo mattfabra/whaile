@@ -35,6 +35,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
   const label = operationLabels[data.operation] || data.operation;
   const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
   const [timeoutReached, setTimeoutReached] = useState(false);
+  const [hasCompleted, setHasCompleted] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
   }, [isExecuting]);
 
   const handleConfirm = async () => {
+    setHasCompleted(true);
     onConfirm();
     if (hasWhatsApp) {
       const msg = `✅ ${label} confirmado!\n${data.summary}`;
@@ -59,7 +61,9 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onCancel()}>
+    <Dialog open onOpenChange={(open) => {
+      if (!open && !isExecuting && !hasCompleted) onCancel();
+    }}>
       <DialogContent className="max-w-sm mx-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">

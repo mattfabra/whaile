@@ -70,10 +70,11 @@ export function AlfredChat() {
   };
 
   const handleConfirm = async () => {
-    if (!confirmationData || isExecuting) return;
+    if (!confirmationData) return;
     toast.info("Processando operação...");
     const result = await execute(confirmationData);
-    confirmOperation(result);
+    // Call confirmOperation FIRST to add extrato, then dismiss modal
+    await confirmOperation(result);
     if (result.success) {
       toast.success("Operação realizada com sucesso! ✅");
     } else {

@@ -332,7 +332,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── MAIN EXECUTOR ───
   const execute = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
-    if (isExecuting) return { success: false, error: 'Operação já em andamento' };
+    // Always allow new execution — reset state for sequential operations
     setIsExecuting(true);
 
     try {
@@ -357,7 +357,7 @@ export function useAlfredOperationExecutor() {
     } finally {
       setIsExecuting(false);
     }
-  }, [isExecuting, executeSwap, executeStaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar]);
+  }, [executeSwap, executeStaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar]);
 
   return { execute, isExecuting };
 }

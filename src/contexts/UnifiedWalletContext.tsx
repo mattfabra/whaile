@@ -74,6 +74,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [solBalance, setSolBalance] = useState(0);
   const [tokens, setTokens] = useState<TokenInfo[]>([]);
   const [isLoadingBalance, setIsLoadingBalance] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
   const [externalAddress, setExternalAddress] = useState<string | null>(null);
   const retryCountRef = useRef(0);
@@ -143,6 +144,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
   const fetchBalances = useCallback(async () => {
     if (!activeAddress) { setSolBalance(0); setTokens([]); return; }
+    // Don't block concurrent refreshes — allow staggered calls after swaps
     setIsLoadingBalance(true);
     try {
       const connection = new Connection(RPC_URL, 'confirmed');
@@ -168,6 +170,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       console.error('[Wallet] Error fetching balances:', err);
     } finally {
       setIsLoadingBalance(false);
+      setRefreshKey(prev => prev + 1);
     }
   }, [activeAddress]);
 
@@ -196,7 +199,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     isAuthenticated: authenticated,
     walletAddress: activeAddress,
     solBalance, tokens, isLocked, login, connectExternalWallet, logout, lock, unlock,
-    isLoadingBalance, refreshBalance: fetchBalances,
+    isLoadingBalance, refreshBalance: fetchBalances, refreshKey,
     walletType: activeWalletType,
     address: activeAddress, signer: null, signTransaction: signTransactionFn,
     isConnected: authenticated && !!activeAddress,
