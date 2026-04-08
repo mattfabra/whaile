@@ -14,6 +14,7 @@ interface TokenInfo {
 }
 
 interface UnifiedWalletContextType {
+  refreshKey: number;
   isAuthenticated: boolean;
   walletAddress: string | null;
   solBalance: number;
@@ -223,6 +224,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
 // Fallback provider for when Privy is not available
 const fallbackValue: UnifiedWalletContextType = {
+  refreshKey: 0,
   isAuthenticated: false, walletAddress: null, solBalance: 0, tokens: [],
   isLocked: false, login: () => {}, connectExternalWallet: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
   isLoadingBalance: false, refreshBalance: () => {},
