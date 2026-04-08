@@ -37,7 +37,7 @@ export interface UseOnchainAssetsResult {
 export function useOnchainAssets(): UseOnchainAssetsResult {
   const { 
     isConnected, walletAddress, solBalance, tokens, 
-    isLoadingBalance, refreshBalance 
+    isLoadingBalance, refreshBalance, refreshKey 
   } = useUnifiedWallet();
   const { prices } = useCryptoPrices();
 
@@ -85,7 +85,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     }
 
     return result;
-  }, [isConnected, walletAddress, solBalance, tokens, prices]);
+  }, [isConnected, walletAddress, solBalance, tokens, prices, refreshKey]);
 
   // Update lastUpdated when assets change
   useEffect(() => {
