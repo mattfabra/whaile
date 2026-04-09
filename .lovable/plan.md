@@ -1,54 +1,64 @@
 
+# Plano: Corrigir 6 bugs do swap e portfolio
 
-# Plano: Corrigir 3 problemas do Alfred + Atualização automática do portfolio
+## Resumo
 
-## Problema 1: Modal do Alfred mostra "Processando" direto em swaps sequenciais
+Corrigir polling de confirmação, modal do Alfred travado, tokens mostrando endereço, saldo não atualizando, timing de refresh, e BONK não reconhecido no dropdown.
 
-**Causa**: O `isExecuting` do `useAlfredOperationExecutor` usa guard `if (isExecuting) return { success: false, error: 'Operação já em andamento' }` (linha 335). Quando o segundo swap chega, `isExecuting` ainda é `true` do anterior, então retorna erro imediatamente. Mas o modal já abre com `isExecuting=true` porque o estado persiste entre operações.
+## Bug 3 + Bug 6 (causa raiz compartilhada)
 
-Além disso, o `confirmationData` não é limpo antes de setar os novos dados, então o modal reaparece com o estado anterior de `isExecuting`.
-
-**Solução**:
-- Em `useAlfredChat.ts`: ao receber novo `confirmationData` via `setConfirmationData`, garantir que o executor `isExecuting` está limpo
-- Em `useAlfredOperationExecutor.ts`: resetar `isExecuting` para `false` no início de `execute` ao invés de bloquear, ou usar um ref para evitar corrida de estado
-- Em `AlfredChat.tsx`: antes de `handleConfirm`, verificar se `isExecuting` é falso; o modal deve sempre mostrar botão "Confirmar" ao abrir pela primeira vez
-
-## Problema 2: Alfred mostra "Operação cancelada" mesmo com swap bem-sucedido
-
-**Causa**: O fluxo em `AlfredChat.tsx` linha 72-81 chama `confirmOperation(result)` que passa o `executionResult` para `useAlfredChat`. Olhando `confirmOperation` (linha 317-364), ele verifica `executionResult.success` e gera o extrato correto. Mas o problema é que quando o executor retorna `{ success: false, error: 'Operação já em andamento' }` (do guard mencionado acima), isso é tratado como falha. Além disso, se o usuário clica no X do modal ou fecha sem esperar, `cancelOperation` é chamado diretamente.
-
-Mas o usuário diz que mesmo quando funciona, vem "cancelada". Isso indica que `cancelOperation` está sendo ativada indevidamente — provavelmente pelo `onOpenChange` do Dialog (linha 62 do modal: `!open && onCancel()`). Quando o modal fecha após a execução, o Dialog dispara `onOpenChange(false)`, que chama `onCancel` = `cancelOperation`, sobrescrevendo o extrato correto.
+**Problema**: `fetchBalances` em `UnifiedWalletContext.tsx` só resolve symbol via `SOLANA_KNOWN_TOKENS` (5 tokens). BONK não está lá, então `token.symbol` fica `undefined`. Em `useOnchainAssets`, o fallback usa `token.mint.slice(0,6)` — portanto `getAssetBalance("BONK")` nunca encontra o asset.
 
 **Solução**:
-- Em `AlfredConfirmationModal.tsx`: não chamar `onCancel` no `onOpenChange` se `isExecuting` for true ou se a operação já completou
-- Em `AlfredChat.tsx`: garantir que `confirmOperation` é chamado **antes** do modal fechar, e que o dismiss do modal após sucesso não dispare `cancelOperation`
-- Separar a lógica: após `confirmOperation(result)`, chamar `dismissConfirmation()` ao invés de deixar o Dialog fechar sozinho
+1. Criar `src/services/solana/jupiterTokenCache.ts` — cache da Jupiter Token List (`https://token.jup.ag/strict`)
+   - Fetch na inicialização, cache em memória (Map mint → {symbol, name, decimals, logoURI})
+   - Função `resolveToken(mint: string)` → retorna info ou `{symbol: mint.slice(0,4)+"...", name: "Unknown"}`
+2. Em `UnifiedWalletContext.tsx` `fetchBalances` — após ler tokens do RPC, usar `resolveToken(mint)` para popular `symbol` corretamente
+3. Em `useOnchainAssets.ts` — usar o cache também para `name` (já resolvido pelo contexto)
+4. Adicionar BONK ao `knownTokens.ts` como fallback estático imediato
 
-## Problema 3: Portfolio não atualiza automaticamente após swap
+## Bug 1 — Swap demora / parece não acontecer
 
-**Causa**: O evento `portfolio-updated` está sendo disparado (tanto no Alfred executor quanto no Quick Trade). O `useOnchainAssets` escuta esse evento e chama `refreshBalance()` (com refreshes escalonados). A função `refreshBalance` = `fetchBalances` faz chamadas RPC reais.
+**Problema**: Após assinar, `jupiterService.executeSwap` faz `confirmTransaction` que pode travar. O UI não mostra progresso granular.
 
-O problema é que `fetchBalances` usa `getBalance` e `getTokenAccountsByOwner` diretamente no RPC. Após um swap, o Solana pode demorar 1-2 slots (~400-800ms) para refletir o novo saldo. Os refreshes escalonados (0s, 2s, 5s, 10s) deveriam cobrir isso. Porém, o `useMemo` em `useOnchainAssets` depende de `[isConnected, walletAddress, solBalance, tokens, prices]` — se `solBalance` e `tokens` mudam no contexto, os assets recalculam automaticamente.
+**Solução** em `TradingConfirmationDialog.tsx`:
+- Já tem `executionStep` — melhorar as mensagens:
+  - Após assinar: `"Confirmando transação na rede Solana... ⏳"`
+  - Timeout 60s: `"A transação pode estar demorando. Verifique no Solscan."` com link
+- Em `jupiterService.ts`: adicionar polling manual com `getSignatureStatuses` a cada 2s por 60s como alternativa ao `confirmTransaction` (que pode falhar silenciosamente)
 
-O problema real pode ser que `tokens` (array) cria nova referência mas com mesmo conteúdo, fazendo o React não re-renderizar. Ou que `fetchBalances` está sendo throttled pelo `isLoadingBalance` guard.
+## Bug 2 — Modal do Alfred fica "Processando" infinito
+
+**Problema**: O `TIMEOUT_MS` no modal é 30s, mas o swap pode levar até 90s (signing + send + confirm). Quando o timeout do modal dispara, o botão cancelar habilita mas a operação continua rodando internamente.
 
 **Solução**:
-- Garantir que `fetchBalances` sempre executa mesmo se `isLoadingBalance` é true (remover guard ou usar flag separada para evitar UI flicker)
-- Adicionar um `forceUpdate` key/counter nos componentes de portfolio que incrementa com eventos
-- Opção mais simples: usar um `refreshKey` state no `UnifiedWalletContext` que incrementa em cada `fetchBalances` completo, forçando recálculo
+- Aumentar `TIMEOUT_MS` para 90s no modal (alinhar com executor)
+- Adicionar `executionStep` ao modal do Alfred (como no QuickTrade): "Obtendo cotação...", "Aguardando assinatura...", "Confirmando na rede..."
+- O executor já faz `setIsExecuting(false)` no finally — garantir que o modal reage
+
+## Bug 4 + Bug 5 — Saldo não atualiza / timing
+
+**Problema**: Os refreshes escalonados (0, 2, 5, 10s) já existem, mas: (a) `fetchBalances` pode ser throttled, (b) o saldo pode não ter mudado no RPC ainda.
+
+**Solução**:
+- Em `useOnchainAssets.ts`: após o primeiro refresh, comparar saldos. Se não mudaram, retry com delay crescente (3s, 5s, 8s) — máximo 3 tentativas extras
+- Adicionar auto-refresh a cada 30s no `UnifiedWalletContext` — **já existe** (linha 180-181). Confirmar que está funcionando.
+- Mostrar indicador "Atualizando..." sutil: adicionar `isRefreshing` state que fica true durante refreshes pós-transação
 
 ## Arquivos a editar
 
-1. **`src/components/alfred/AlfredConfirmationModal.tsx`** — Corrigir `onOpenChange` para não chamar `onCancel` após execução
-2. **`src/components/alfred/AlfredChat.tsx`** — Usar `dismissConfirmation` após sucesso, garantir que modal não dispara cancel indevido
-3. **`src/hooks/useAlfredOperationExecutor.ts`** — Resetar `isExecuting` no início de cada nova execução para evitar bloqueio em sequência
-4. **`src/hooks/useAlfredChat.ts`** — Ajustar `confirmOperation` para chamar dismiss internamente
-5. **`src/contexts/UnifiedWalletContext.tsx`** — Adicionar `refreshKey` counter e remover guard de `isLoadingBalance` no `fetchBalances`
-6. **`src/hooks/useOnchainAssets.ts`** — Usar `refreshKey` do contexto como dependência do `useMemo` para forçar recálculo
+1. **`src/services/solana/jupiterTokenCache.ts`** (NOVO) — cache da Jupiter strict list
+2. **`src/config/knownTokens.ts`** — adicionar BONK, RAY, PYTH etc. como fallback
+3. **`src/contexts/UnifiedWalletContext.tsx`** — usar jupiterTokenCache em fetchBalances para resolver symbols
+4. **`src/services/solana/jupiterService.ts`** — substituir `confirmTransaction` por polling com `getSignatureStatuses`
+5. **`src/components/trading/quick-trade/TradingConfirmationDialog.tsx`** — mensagens de progresso melhores + link Solscan no timeout
+6. **`src/components/alfred/AlfredConfirmationModal.tsx`** — aumentar timeout para 90s, adicionar step messages
+7. **`src/hooks/useOnchainAssets.ts`** — smart retry quando saldo não muda + indicador "Atualizando"
 
 ## Sequência
 
-1. Corrigir modal do Alfred (onOpenChange + isExecuting) — resolve problema 1 e 2
-2. Corrigir executor (reset isExecuting) — resolve problema 1
-3. Corrigir refresh do portfolio (refreshKey) — resolve problema 3
-
+1. Jupiter Token Cache + knownTokens (resolve bug 3 + 6)
+2. UnifiedWalletContext usa cache (tokens aparecem com nome correto)
+3. Polling de confirmação no jupiterService (resolve bug 1)
+4. UI de progresso no QuickTrade e Alfred modais (resolve bug 1 + 2)
+5. Smart retry no refresh de saldos (resolve bug 4 + 5)
