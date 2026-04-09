@@ -3,6 +3,7 @@ import { usePrivy, useWallets, useConnectWallet } from '@privy-io/react-auth';
 import { Connection, PublicKey, LAMPORTS_PER_SOL, Transaction } from '@solana/web3.js';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
+import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
 
 type WalletType = 'whaile' | 'external' | null;
 
@@ -143,9 +144,11 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const activeWalletType: WalletType = privyAddress ? 'whaile' : externalAddress ? 'external' : null;
   const isExternalConnected = Boolean(externalAddress && !privyAddress);
 
+  // Load Jupiter token cache on mount
+  useEffect(() => { loadJupiterTokenList(); }, []);
+
   const fetchBalances = useCallback(async () => {
     if (!activeAddress) { setSolBalance(0); setTokens([]); return; }
-    // Don't block concurrent refreshes — allow staggered calls after swaps
     setIsLoadingBalance(true);
     try {
       const connection = new Connection(RPC_URL, 'confirmed');
@@ -161,10 +164,14 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         const mint = new PublicKey(data.slice(0, 32)).toBase58();
         const amountBuf = data.slice(64, 72);
         const rawAmount = Number(amountBuf.readBigUInt64LE(0));
+        
+        // Resolve via Jupiter cache first, then known tokens as fallback
+        const cached = resolveToken(mint);
         const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
-        const decimals = knownToken?.decimals ?? 9;
+        const decimals = knownToken?.decimals ?? cached.decimals ?? 9;
+        const symbol = knownToken?.symbol ?? (cached.symbol.includes('...') ? undefined : cached.symbol);
         const amount = rawAmount / Math.pow(10, decimals);
-        if (amount > 0) tokenList.push({ mint, amount, decimals, symbol: knownToken?.symbol });
+        if (amount > 0) tokenList.push({ mint, amount, decimals, symbol });
       }
       setTokens(tokenList);
     } catch (err) {
