@@ -12,7 +12,7 @@ import { ConfirmationData } from "@/hooks/useAlfredChat";
 import { Check, X, AlertTriangle } from "lucide-react";
 import { useAlfredWhatsApp } from "@/hooks/useAlfredWhatsApp";
 
-const TIMEOUT_MS = 30000;
+const TIMEOUT_MS = 90000;
 
 interface Props {
   data: ConfirmationData;

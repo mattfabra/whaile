@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { VersionedTransaction } from "@solana/web3.js";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-const EXECUTION_TIMEOUT_MS = 30000;
+const EXECUTION_TIMEOUT_MS = 90000;
 
 interface TradingConfirmationDialogProps {
   open: boolean;
@@ -86,12 +86,12 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         return;
       }
 
-      setExecutionStep('Aguardando assinatura...');
+      setExecutionStep('Aguardando assinatura no Privy...');
       const signTx = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
         return await signVersionedTx(tx, walletAddress);
       };
 
-      setExecutionStep('Enviando transação...');
+      setExecutionStep('Confirmando transação na rede Solana... ⏳');
       const result = await jupiterService.executeSwap(quote.rawQuote, walletAddress, signTx);
       
       if (result.success) {
@@ -204,7 +204,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           )}
           {timeoutReached && isExecuting && (
             <p className="text-xs text-destructive text-center">
-              A operação está demorando. Você pode cancelar e tentar novamente.
+              A transação pode estar demorando. <a href="https://solscan.io" target="_blank" rel="noopener noreferrer" className="underline">Verifique no Solscan</a>.
             </p>
           )}
         </div>

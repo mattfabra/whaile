@@ -343,25 +343,34 @@ class JupiterService {
 
       console.log(`🪐 [Jupiter] Transaction sent: ${txSignature}`);
 
-      // Use confirmTransaction with explicit timeout — if it times out, 
-      // the tx may still succeed. We treat timeout as success with warning.
-      try {
-        const latestBlockhash = await this.connection.getLatestBlockhash('confirmed');
-        const confirmation = await this.connection.confirmTransaction({
-          signature: txSignature,
-          blockhash: latestBlockhash.blockhash,
-          lastValidBlockHeight: latestBlockhash.lastValidBlockHeight,
-        }, 'confirmed');
+      // Poll with getSignatureStatuses every 2s for up to 60s
+      const POLL_INTERVAL = 2000;
+      const MAX_POLLS = 30; // 60s total
+      let confirmed = false;
 
-        if (confirmation.value.err) {
-          console.error('[Jupiter] Transaction failed:', confirmation.value.err);
-          return { success: false, error: 'A transação falhou na rede. Verifique no Solscan.' };
+      for (let i = 0; i < MAX_POLLS; i++) {
+        await new Promise(r => setTimeout(r, POLL_INTERVAL));
+        try {
+          const { value } = await this.connection.getSignatureStatuses([txSignature]);
+          const status = value?.[0];
+          if (status) {
+            if (status.err) {
+              console.error('[Jupiter] Transaction failed on-chain:', status.err);
+              return { success: false, error: 'A transação falhou na rede. Verifique no Solscan.' };
+            }
+            if (status.confirmationStatus === 'confirmed' || status.confirmationStatus === 'finalized') {
+              confirmed = true;
+              break;
+            }
+          }
+        } catch (pollErr) {
+          console.warn(`[Jupiter] Poll error (attempt ${i + 1}):`, pollErr);
         }
-      } catch (confirmErr: any) {
-        // TransactionExpiredTimeoutError — tx was sent but confirmation timed out.
-        // This does NOT mean it failed. Return success so the UI doesn't show "cancelled".
-        console.warn(`[Jupiter] Confirmation timeout for ${txSignature}:`, confirmErr.message);
-        console.log(`⚠️ [Jupiter] Treating as success — tx was sent. User should verify on Solscan.`);
+      }
+
+      if (!confirmed) {
+        // Tx was sent but confirmation timed out — treat as success with warning
+        console.warn(`⚠️ [Jupiter] Confirmation timeout for ${txSignature}`);
         return { success: true, txSignature };
       }
 

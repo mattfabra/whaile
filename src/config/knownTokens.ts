@@ -26,7 +26,7 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     symbol: 'SOL',
     name: 'Solana',
     decimals: 9,
-    isWrappedNative: true, // Wrapped SOL
+    isWrappedNative: true,
   },
   {
     address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
@@ -51,6 +51,30 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     symbol: 'JUP',
     name: 'Jupiter',
     decimals: 6,
+  },
+  {
+    address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
+    symbol: 'BONK',
+    name: 'Bonk',
+    decimals: 5,
+  },
+  {
+    address: '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R',
+    symbol: 'RAY',
+    name: 'Raydium',
+    decimals: 6,
+  },
+  {
+    address: 'HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3',
+    symbol: 'PYTH',
+    name: 'Pyth Network',
+    decimals: 6,
+  },
+  {
+    address: 'rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof',
+    symbol: 'RNDR',
+    name: 'Render',
+    decimals: 8,
   },
 ];
 
@@ -85,6 +109,10 @@ export const MOCK_TOKEN_PRICES: Record<string, number> = {
   'JUP': 1.2,
   'WHAI': 0.10,
   'BTC': 95000,
+  'BONK': 0.000025,
+  'RAY': 2.5,
+  'PYTH': 0.4,
+  'RNDR': 7,
 };
 
 export const getTokenPrice = (symbol: string): number => {
