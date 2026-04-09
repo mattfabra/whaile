@@ -98,29 +98,33 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
 
   // Smart retry: after transaction events, check if balance actually changed
   const smartRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    retryCountRef.current = 0;
-    const currentTotal = assets.reduce((sum, a) => sum + a.amount, 0);
-    prevTotalRef.current = currentTotal;
+    try {
+      setIsRefreshing(true);
+      retryCountRef.current = 0;
+      prevTotalRef.current = assets.reduce((sum, a) => sum + a.amount, 0);
 
-    // Initial refresh after 3s delay (wait for RPC indexing)
-    await new Promise(r => setTimeout(r, 3000));
-    refreshBalance();
+      // Initial refresh after 3s delay (wait for RPC indexing)
+      await new Promise(r => setTimeout(r, 3000));
+      await refreshBalance();
 
-    // Check if balance changed, retry up to 3 times with increasing delay
-    const delays = [5000, 5000, 8000];
-    for (const delay of delays) {
-      await new Promise(r => setTimeout(r, delay));
-      const newTotal = assets.reduce((sum, a) => sum + a.amount, 0);
-      if (Math.abs(newTotal - prevTotalRef.current) > 0.0001) {
-        console.log('🔗 [ONCHAIN] Balance changed, refresh complete');
-        break;
+      // Check if balance changed, retry up to 3 times with increasing delay
+      const delays = [5000, 5000, 8000];
+      for (const delay of delays) {
+        await new Promise(r => setTimeout(r, delay));
+        const newTotal = assets.reduce((sum, a) => sum + a.amount, 0);
+        if (Math.abs(newTotal - prevTotalRef.current) > 0.0001) {
+          console.log('🔗 [ONCHAIN] Balance changed, refresh complete');
+          break;
+        }
+        retryCountRef.current++;
+        console.log(`🔗 [ONCHAIN] Balance unchanged, retry ${retryCountRef.current}/3...`);
+        await refreshBalance();
       }
-      retryCountRef.current++;
-      console.log(`🔗 [ONCHAIN] Balance unchanged, retry ${retryCountRef.current}/3...`);
-      refreshBalance();
+    } catch (err) {
+      console.warn('[ONCHAIN] Smart refresh error:', err);
+    } finally {
+      setIsRefreshing(false);
     }
-    setIsRefreshing(false);
   }, [assets, refreshBalance]);
 
   // Refresh on transaction events

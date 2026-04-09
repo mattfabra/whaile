@@ -356,7 +356,8 @@ class JupiterService {
           if (status) {
             if (status.err) {
               console.error('[Jupiter] Transaction failed on-chain:', status.err);
-              return { success: false, error: 'A transação falhou na rede. Verifique no Solscan.' };
+              const errMsg = parseInstructionError(status.err, txSignature);
+              return { success: false, error: errMsg, txSignature };
             }
             if (status.confirmationStatus === 'confirmed' || status.confirmationStatus === 'finalized') {
               confirmed = true;
@@ -390,6 +391,33 @@ class JupiterService {
       return { success: false, error: error.message || 'Algo deu errado, tente novamente' };
     }
   }
+}
+
+/**
+ * Parse Solana InstructionError into user-friendly message
+ */
+function parseInstructionError(err: any, txSig?: string): string {
+  const solscanLink = txSig ? `https://solscan.io/tx/${txSig}` : '';
+  try {
+    const errStr = JSON.stringify(err);
+    // Common Solana program error codes
+    if (errStr.includes('0x1771') || errStr.includes('SlippageToleranceExceeded') || errStr.includes('6001')) {
+      return 'Slippage excedido — o preço mudou durante a troca. Tente novamente ou aumente o slippage.';
+    }
+    if (errStr.includes('0x1') || errStr.includes('InsufficientFunds') || errStr.includes('insufficient')) {
+      return 'Saldo insuficiente para completar a troca (incluindo taxas de rede).';
+    }
+    if (errStr.includes('0x0') && errStr.includes('Custom')) {
+      return 'A rota de troca expirou. Tente novamente para obter uma nova cotação.';
+    }
+    if (errStr.includes('AccountNotFound') || errStr.includes('AccountInUse')) {
+      return 'Conta de token não encontrada. Tente novamente — ela será criada automaticamente.';
+    }
+    if (errStr.includes('ProgramFailedToComplete') || errStr.includes('ComputationalBudgetExceeded')) {
+      return 'A transação excedeu o limite de computação. Tente com um valor menor.';
+    }
+  } catch {}
+  return `A transação falhou na rede.${solscanLink ? ` Verifique: ${solscanLink}` : ''}`;
 }
 
 export const jupiterService = new JupiterService();
