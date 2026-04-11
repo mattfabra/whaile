@@ -1,29 +1,50 @@
-import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
+/**
+ * Classic Staking via SolBlaze (bSOL)
+ * Uses Jupiter swap SOL ↔ bSOL for deposit/withdraw instead of SPL Stake Pool SDK
+ * to avoid "invalid account data" errors from SDK version incompatibility.
+ */
+import { Connection, PublicKey, LAMPORTS_PER_SOL, VersionedTransaction } from '@solana/web3.js';
 import { getAssociatedTokenAddress, getAccount } from '@solana/spl-token';
-import * as StakePoolProgram from '@solana/spl-stake-pool';
 
-// SolBlaze — SPL Stake Pool padrão, totalmente compatível com @solana/spl-stake-pool
-const SOLBLAZE_STAKE_POOL = new PublicKey('stk9ApL5HeVAwPLr3TLhDXdZS8ptVu7zp6ov8HFDuMi');
-const BSOL_MINT = new PublicKey('bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1');
+const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
+const SOL_MINT = 'So11111111111111111111111111111111111111112';
+
+const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
+
+async function callJupiterProxy(endpoint: string, params: Record<string, any>): Promise<any> {
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/jupiter-proxy`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+    },
+    body: JSON.stringify({ endpoint, params }),
+  });
+  const data = await response.json();
+  if (!response.ok || data?.error) throw new Error(data?.error || `Proxy error ${response.status}`);
+  return data;
+}
 
 export const classicStaking = {
   async getExchangeRate(connection: Connection): Promise<number> {
     try {
-      const stakePool = await StakePoolProgram.getStakePoolAccount(connection, SOLBLAZE_STAKE_POOL);
-      const totalLamports = Number(stakePool.account.data.totalLamports);
-      const poolTokenSupply = Number(stakePool.account.data.poolTokenSupply);
-      if (poolTokenSupply === 0) return 1;
-      return totalLamports / poolTokenSupply;
-    } catch (error) {
-      console.error('Error fetching SolBlaze exchange rate:', error);
-      return 1;
+      // Use Jupiter price to get bSOL/SOL rate
+      const res = await fetch(`https://price.jup.ag/v4/price?ids=${BSOL_MINT}&vsToken=${SOL_MINT}`);
+      const data = await res.json();
+      const price = data?.data?.[BSOL_MINT]?.price;
+      return price ? Number(price) : 1.02; // bSOL is worth slightly more than SOL
+    } catch {
+      return 1.02;
     }
   },
 
   async getBalance(connection: Connection, walletAddress: string): Promise<{ tokenBalance: number; solEquivalent: number }> {
     try {
       const owner = new PublicKey(walletAddress);
-      const ata = await getAssociatedTokenAddress(BSOL_MINT, owner);
+      const mint = new PublicKey(BSOL_MINT);
+      const ata = await getAssociatedTokenAddress(mint, owner);
       const account = await getAccount(connection, ata);
       const tokenBalance = Number(account.amount) / LAMPORTS_PER_SOL;
       const rate = await this.getExchangeRate(connection);
@@ -35,70 +56,85 @@ export const classicStaking = {
 
   async deposit(
     connection: Connection,
-    signTransaction: (tx: Transaction) => Promise<Transaction>,
+    signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     walletAddress: string,
     amountSOL: number
   ): Promise<string> {
-    const wallet = new PublicKey(walletAddress);
     const lamports = Math.floor(amountSOL * LAMPORTS_PER_SOL);
 
-    const { instructions, signers } = await StakePoolProgram.depositSol(
-      connection,
-      SOLBLAZE_STAKE_POOL,
-      wallet,
-      lamports,
-      undefined,
-      wallet
-    );
+    // Get quote: SOL → bSOL
+    const quote = await callJupiterProxy('quote', {
+      inputMint: SOL_MINT,
+      outputMint: BSOL_MINT,
+      amount: lamports.toString(),
+      slippageBps: 100,
+    });
 
-    const tx = new Transaction().add(...instructions);
-    tx.feePayer = wallet;
-    const { blockhash } = await connection.getLatestBlockhash();
-    tx.recentBlockhash = blockhash;
+    // Get swap transaction
+    const swapData = await callJupiterProxy('swap', {
+      quoteResponse: quote,
+      userPublicKey: walletAddress,
+      wrapAndUnwrapSol: true,
+    });
 
-    if (signers.length > 0) {
-      tx.partialSign(...signers);
-    }
-
+    const txBuf = Buffer.from(swapData.swapTransaction, 'base64');
+    const tx = VersionedTransaction.deserialize(txBuf);
     const signedTx = await signTransaction(tx);
     const rawTx = signedTx.serialize();
     const txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
-    await connection.confirmTransaction(txId, 'confirmed');
-    return txId;
+    
+    // Poll for confirmation
+    for (let i = 0; i < 30; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      const status = await connection.getSignatureStatuses([txId]);
+      const s = status?.value?.[0];
+      if (s?.confirmationStatus === 'confirmed' || s?.confirmationStatus === 'finalized') {
+        if (s.err) throw new Error('Transação falhou na rede');
+        return txId;
+      }
+    }
+    return txId; // timeout — treat as pending
   },
 
   async withdraw(
     connection: Connection,
-    signTransaction: (tx: Transaction) => Promise<Transaction>,
+    signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     walletAddress: string,
     amountSOL: number
   ): Promise<string> {
-    const wallet = new PublicKey(walletAddress);
+    // Convert SOL amount to bSOL amount
     const rate = await this.getExchangeRate(connection);
-    const tokenAmount = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
+    const bsolAmount = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
 
-    const { instructions, signers } = await StakePoolProgram.withdrawSol(
-      connection,
-      SOLBLAZE_STAKE_POOL,
-      wallet,
-      wallet,
-      tokenAmount,
-      undefined
-    );
+    // Get quote: bSOL → SOL
+    const quote = await callJupiterProxy('quote', {
+      inputMint: BSOL_MINT,
+      outputMint: SOL_MINT,
+      amount: bsolAmount.toString(),
+      slippageBps: 100,
+    });
 
-    const tx = new Transaction().add(...instructions);
-    tx.feePayer = wallet;
-    const { blockhash } = await connection.getLatestBlockhash();
-    tx.recentBlockhash = blockhash;
+    const swapData = await callJupiterProxy('swap', {
+      quoteResponse: quote,
+      userPublicKey: walletAddress,
+      wrapAndUnwrapSol: true,
+    });
 
-    if (signers.length > 0) {
-      tx.partialSign(...signers);
-    }
-
+    const txBuf = Buffer.from(swapData.swapTransaction, 'base64');
+    const tx = VersionedTransaction.deserialize(txBuf);
     const signedTx = await signTransaction(tx);
     const rawTx = signedTx.serialize();
     const txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
-    await connection.confirmTransaction(txId, 'confirmed');
+
+    for (let i = 0; i < 30; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      const status = await connection.getSignatureStatuses([txId]);
+      const s = status?.value?.[0];
+      if (s?.confirmationStatus === 'confirmed' || s?.confirmationStatus === 'finalized') {
+        if (s.err) throw new Error('Transação falhou na rede');
+        return txId;
+      }
+    }
     return txId;
   }
 };
