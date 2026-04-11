@@ -168,12 +168,18 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const { isAuthenticated, walletAddress, login } = useUnifiedWallet();
   const { rate } = useUsdBrlRate();
   const solPrice = useSolPrice();
+  const { signVersionedTx } = useSolanaSign();
+
+  // Proper sign function for staking withdrawals
+  const signForStaking = useCallback(async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
+    return await signVersionedTx(tx, walletAddress ?? undefined);
+  }, [signVersionedTx, walletAddress]);
 
   // Staking - on-chain balances + withdraw
   const {
     classicSolEquivalent, premiumSolEquivalent,
     isWithdrawing, withdraw, refreshBalances
-  } = useSolanaStaking(walletAddress, undefined as any);
+  } = useSolanaStaking(walletAddress, signForStaking);
 
   // Staking - Supabase deposit history
   const { classicData, premiumData, refetch: refetchDeposits } = useStakingDeposits(walletAddress);
