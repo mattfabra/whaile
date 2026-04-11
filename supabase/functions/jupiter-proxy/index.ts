@@ -52,6 +52,46 @@ Deno.serve(async (req) => {
     let response: Response
 
     switch (endpoint) {
+      case 'price': {
+        // Derive price from a quote: swap 1 SOL worth of input to get the rate
+        const ids = params?.ids || ''
+        const vsToken = params?.vsToken || 'So11111111111111111111111111111111111111112'
+        // Quote 1 SOL (1e9 lamports) of vsToken -> ids token to get the rate
+        const oneUnit = '1000000000'
+        const searchParams = new URLSearchParams()
+        searchParams.set('inputMint', vsToken)
+        searchParams.set('outputMint', ids)
+        searchParams.set('amount', oneUnit)
+        searchParams.set('slippageBps', '50')
+        const primaryUrl = `${JUPITER_QUOTE_URL}?${searchParams.toString()}`
+        const fallbackUrl = `${FALLBACK_API_BASE}/swap/v1/quote?${searchParams.toString()}`
+        console.log(`[jupiter-proxy] Price-via-quote request: ${primaryUrl}`)
+        const quoteResponse = await fetchWithFallback(primaryUrl, fallbackUrl)
+        const quoteData = await quoteResponse.json()
+        
+        // Calculate price: how many units of output per 1 unit of input
+        const inAmount = Number(quoteData?.inAmount || oneUnit)
+        const outAmount = Number(quoteData?.outAmount || 0)
+        // Price = inAmount/outAmount (how much of input token per 1 output token)
+        const price = outAmount > 0 ? inAmount / outAmount : 0
+        
+        // Return in Jupiter price API format
+        const priceData = {
+          data: {
+            [ids]: {
+              id: ids,
+              mintSymbol: '',
+              vsToken: vsToken,
+              vsTokenSymbol: 'SOL',
+              price: price,
+            }
+          }
+        }
+        return new Response(JSON.stringify(priceData), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+
       case 'quote': {
         const searchParams = new URLSearchParams()
         for (const [key, value] of Object.entries(params || {})) {
@@ -78,12 +118,10 @@ Deno.serve(async (req) => {
       }
 
       case 'tokens': {
-        // Use the v2 search endpoint; pass query param if provided
         const searchParams = new URLSearchParams()
         if (params?.query) {
           searchParams.set('query', params.query)
         }
-        // Default: search for common tokens to get a good initial list
         if (!params?.query) {
           searchParams.set('query', 'SOL')
         }

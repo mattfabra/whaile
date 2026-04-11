@@ -30,11 +30,9 @@ async function callJupiterProxy(endpoint: string, params: Record<string, any>): 
 export const classicStaking = {
   async getExchangeRate(connection: Connection): Promise<number> {
     try {
-      // Use Jupiter price to get bSOL/SOL rate
-      const res = await fetch(`https://price.jup.ag/v4/price?ids=${BSOL_MINT}&vsToken=${SOL_MINT}`);
-      const data = await res.json();
+      const data = await callJupiterProxy('price', { ids: BSOL_MINT, vsToken: SOL_MINT });
       const price = data?.data?.[BSOL_MINT]?.price;
-      return price ? Number(price) : 1.02; // bSOL is worth slightly more than SOL
+      return price ? Number(price) : 1.02;
     } catch {
       return 1.02;
     }
