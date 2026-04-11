@@ -52,6 +52,19 @@ Deno.serve(async (req) => {
     let response: Response
 
     switch (endpoint) {
+      case 'price': {
+        const ids = params?.ids || ''
+        const vsToken = params?.vsToken || ''
+        const searchParams = new URLSearchParams()
+        if (ids) searchParams.set('ids', ids)
+        if (vsToken) searchParams.set('vsToken', vsToken)
+        const primaryUrl = `https://price.jup.ag/v4/price?${searchParams.toString()}`
+        const fallbackUrl = `https://price.jup.ag/v4/price?${searchParams.toString()}`
+        console.log(`[jupiter-proxy] Price request: ${primaryUrl}`)
+        response = await fetchWithFallback(primaryUrl, fallbackUrl)
+        break
+      }
+
       case 'quote': {
         const searchParams = new URLSearchParams()
         for (const [key, value] of Object.entries(params || {})) {
@@ -78,12 +91,10 @@ Deno.serve(async (req) => {
       }
 
       case 'tokens': {
-        // Use the v2 search endpoint; pass query param if provided
         const searchParams = new URLSearchParams()
         if (params?.query) {
           searchParams.set('query', params.query)
         }
-        // Default: search for common tokens to get a good initial list
         if (!params?.query) {
           searchParams.set('query', 'SOL')
         }
