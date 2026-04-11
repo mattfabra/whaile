@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { Transaction } from "@solana/web3.js";
 import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolanaSign } from '@/hooks/useSolanaSign';
