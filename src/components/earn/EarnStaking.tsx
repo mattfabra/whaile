@@ -12,7 +12,14 @@ import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/sol
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export const EarnStaking = () => {
-  const { walletAddress, isAuthenticated, signTransaction, login } = useUnifiedWallet();
+  const { walletAddress, isAuthenticated, login } = useUnifiedWallet();
+  const { signLegacyTx, signVersionedTx } = useSolanaSign();
+
+  // Wrap signLegacyTx to match the (tx: Transaction) => Promise<Transaction> signature expected by useSolanaStaking
+  const signTransactionForStaking = useCallback(async (tx: Transaction): Promise<Transaction> => {
+    return await signLegacyTx(tx, walletAddress ?? undefined);
+  }, [signLegacyTx, walletAddress]);
+
   const {
     classicSolEquivalent,
     premiumSolEquivalent,
@@ -24,7 +31,7 @@ export const EarnStaking = () => {
     deposit,
     withdraw,
     refreshBalances
-  } = useSolanaStaking(walletAddress, signTransaction);
+  } = useSolanaStaking(walletAddress, signTransactionForStaking);
 
   const [selectedType, setSelectedType] = useState<StakingType>('classic');
   const [depositAmount, setDepositAmount] = useState('');
@@ -33,7 +40,6 @@ export const EarnStaking = () => {
 
   const isBusy = isDepositing || isWithdrawing;
   const { rate: usdBrlRate } = useUsdBrlRate();
-  const { signVersionedTx } = useSolanaSign();
   const [solUsdPrice, setSolUsdPrice] = useState<number | null>(null);
 
   useEffect(() => {

@@ -3,7 +3,7 @@ import { getAssociatedTokenAddress, getAccount } from '@solana/spl-token';
 import * as StakePoolProgram from '@solana/spl-stake-pool';
 
 // SolBlaze — SPL Stake Pool padrão, totalmente compatível com @solana/spl-stake-pool
-const SOLBLAZE_STAKE_POOL = new PublicKey('stk9ApL5HeVAwPLr3TLhDXdZS8ptVu7zp6ov84HpwHA');
+const SOLBLAZE_STAKE_POOL = new PublicKey('stk9ApL5HeVAwPLr3TLhDXdZS8ptVu7zp6ov8HFDuMi');
 const BSOL_MINT = new PublicKey('bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1');
 
 export const classicStaking = {
