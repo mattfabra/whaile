@@ -76,6 +76,18 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     name: 'Render',
     decimals: 8,
   },
+  {
+    address: 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn',
+    symbol: 'jitoSOL',
+    name: 'Jito Staked SOL',
+    decimals: 9,
+  },
+  {
+    address: 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1',
+    symbol: 'bSOL',
+    name: 'BlazeStake Staked SOL',
+    decimals: 9,
+  },
 ];
 
 // Indexado por "chainId" para compatibilidade — Solana usa 0
@@ -113,6 +125,8 @@ export const MOCK_TOKEN_PRICES: Record<string, number> = {
   'RAY': 2.5,
   'PYTH': 0.4,
   'RNDR': 7,
+  'jitoSOL': 190,
+  'bSOL': 185,
 };
 
 export const getTokenPrice = (symbol: string): number => {

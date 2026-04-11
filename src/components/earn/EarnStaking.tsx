@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Loader2, TrendingUp, ArrowDownToLine, ArrowUpFromLine, Wallet, Info } from "lucide-react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { Transaction } from "@solana/web3.js";
+import { VersionedTransaction } from "@solana/web3.js";
 import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolanaSign } from '@/hooks/useSolanaSign';
@@ -16,10 +16,10 @@ export const EarnStaking = () => {
   const { walletAddress, isAuthenticated, login } = useUnifiedWallet();
   const { signLegacyTx, signVersionedTx } = useSolanaSign();
 
-  // Wrap signLegacyTx to match the (tx: Transaction) => Promise<Transaction> signature expected by useSolanaStaking
-  const signTransactionForStaking = useCallback(async (tx: Transaction): Promise<Transaction> => {
-    return await signLegacyTx(tx, walletAddress ?? undefined);
-  }, [signLegacyTx, walletAddress]);
+  // Wrap signVersionedTx to match the signature expected by useSolanaStaking
+  const signTransactionForStaking = useCallback(async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
+    return await signVersionedTx(tx, walletAddress ?? undefined);
+  }, [signVersionedTx, walletAddress]);
 
   const {
     classicSolEquivalent,

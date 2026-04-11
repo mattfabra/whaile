@@ -182,14 +182,14 @@ export function useAlfredOperationExecutor() {
     const isPremium = detailsStr.includes('premium') || detailsStr.includes('jito');
 
     const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
-    const legacySign = async (tx: Transaction): Promise<Transaction> => {
-      return await signLegacyTx(tx, address);
+    const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
+      return await signVersionedTx(tx, address);
     };
 
     console.log(`🐋 [AlfredExecutor] Staking ${amount} SOL (${isPremium ? 'Jito' : 'SolBlaze'})`);
 
     const stakingService = isPremium ? jitoStaking : classicStaking;
-    const txId = await stakingService.deposit(connection, legacySign, address, amount);
+    const txId = await stakingService.deposit(connection, versionedSign, address, amount);
 
     try {
       const rate = await stakingService.getExchangeRate(connection);

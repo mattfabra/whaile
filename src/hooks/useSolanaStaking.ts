@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Connection, Transaction } from '@solana/web3.js';
+import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
 import { useToast } from '@/hooks/use-toast';
@@ -61,7 +61,7 @@ const subtractStoredDeposit = async (walletAddress: string, type: StakingType, a
 
 export const useSolanaStaking = (
   walletAddress: string | null,
-  signTransaction: ((tx: Transaction) => Promise<Transaction>) | null
+  signTransaction: ((tx: VersionedTransaction) => Promise<VersionedTransaction>) | null
 ) => {
   const [balances, setBalances] = useState<StakingBalances>({
     classicBalance: 0, premiumBalance: 0,

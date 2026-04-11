@@ -2,8 +2,10 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Wallet, TrendingUp, Coins, Sprout, Landmark } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
+import { VersionedTransaction } from "@solana/web3.js";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
+import { useSolanaSign } from "@/hooks/useSolanaSign";
 import { useUSDYBalance } from "@/hooks/useUSDYBalance";
 import { useKaminoLending } from "@/hooks/useKaminoLending";
 import { useMarginfiLending } from "@/hooks/useMarginfiLending";
@@ -166,12 +168,18 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   const { isAuthenticated, walletAddress, login } = useUnifiedWallet();
   const { rate } = useUsdBrlRate();
   const solPrice = useSolPrice();
+  const { signVersionedTx } = useSolanaSign();
+
+  // Proper sign function for staking withdrawals
+  const signForStaking = useCallback(async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
+    return await signVersionedTx(tx, walletAddress ?? undefined);
+  }, [signVersionedTx, walletAddress]);
 
   // Staking - on-chain balances + withdraw
   const {
     classicSolEquivalent, premiumSolEquivalent,
     isWithdrawing, withdraw, refreshBalances
-  } = useSolanaStaking(walletAddress, undefined as any);
+  } = useSolanaStaking(walletAddress, signForStaking);
 
   // Staking - Supabase deposit history
   const { classicData, premiumData, refetch: refetchDeposits } = useStakingDeposits(walletAddress);
