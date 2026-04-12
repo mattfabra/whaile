@@ -45,12 +45,32 @@ export const EarnStaking = () => {
 
   useEffect(() => {
     let cancelled = false;
+    const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co';
+    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
     const fetchSolPrice = async () => {
       try {
         const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd');
         const data = await res.json();
         if (!cancelled && data?.solana?.usd) setSolUsdPrice(data.solana.usd);
-      } catch {}
+      } catch {
+        // Fallback: derive SOL price from Jupiter proxy quote
+        try {
+          const res = await fetch(`${SUPABASE_URL}/functions/v1/jupiter-proxy`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+            body: JSON.stringify({
+              endpoint: 'quote',
+              params: { inputMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', outputMint: 'So11111111111111111111111111111111111111112', amount: '1000000', slippageBps: 50 }
+            })
+          });
+          const q = await res.json();
+          const outAmount = Number(q?.outAmount || 0);
+          if (!cancelled && outAmount > 0) setSolUsdPrice(1_000_000_000 / outAmount);
+          else if (!cancelled) setSolUsdPrice(180);
+        } catch {
+          if (!cancelled) setSolUsdPrice(180);
+        }
+      }
     };
     fetchSolPrice();
     return () => { cancelled = true; };
@@ -218,7 +238,7 @@ export const EarnStaking = () => {
           variant={activeAction === 'withdraw' ? 'default' : 'outline'}
           className="flex-1"
           onClick={() => setActiveAction(activeAction === 'withdraw' ? null : 'withdraw')}
-          disabled={isBusy || (selectedType === 'classic' ? classicSolEquivalent : premiumSolEquivalent) <= 0}
+          disabled={isBusy}
         >
           <ArrowUpFromLine className="h-4 w-4 mr-2" />
           Resgatar

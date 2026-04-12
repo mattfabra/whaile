@@ -125,8 +125,8 @@ export const MOCK_TOKEN_PRICES: Record<string, number> = {
   'RAY': 2.5,
   'PYTH': 0.4,
   'RNDR': 7,
-  'jitoSOL': 190,
-  'bSOL': 185,
+  'JITOSOL': 190,
+  'BSOL': 185,
 };
 
 export const getTokenPrice = (symbol: string): number => {

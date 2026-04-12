@@ -70,10 +70,44 @@ const PositionCard = ({ name, balance, unit, apyPercent, brlRate, usdMultiplier 
 const useSolPrice = () => {
   const [price, setPrice] = useState<number>(0);
   useEffect(() => {
+    // Use Jupiter proxy to get SOL price (via quote: USDC → SOL)
+    const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co';
+    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
+    
+    // Try CoinGecko first, then fallback to Jupiter proxy quote-based price
     fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd')
       .then(r => r.json())
-      .then(d => setPrice(d?.solana?.usd ?? 0))
-      .catch(() => setPrice(0));
+      .then(d => {
+        if (d?.solana?.usd) setPrice(d.solana.usd);
+        else throw new Error('no data');
+      })
+      .catch(() => {
+        // Fallback: quote 1 USDC → SOL via jupiter-proxy to derive SOL price
+        fetch(`${SUPABASE_URL}/functions/v1/jupiter-proxy`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+          body: JSON.stringify({
+            endpoint: 'quote',
+            params: {
+              inputMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', // USDC
+              outputMint: 'So11111111111111111111111111111111111111112', // SOL
+              amount: '1000000', // 1 USDC
+              slippageBps: 50,
+            }
+          })
+        })
+          .then(r => r.json())
+          .then(q => {
+            const outAmount = Number(q?.outAmount || 0);
+            if (outAmount > 0) {
+              // 1 USDC buys outAmount/1e9 SOL → SOL price = 1e9/outAmount USD
+              setPrice(1_000_000_000 / outAmount);
+            } else {
+              setPrice(180); // hardcoded fallback
+            }
+          })
+          .catch(() => setPrice(180));
+      });
   }, []);
   return price;
 };
