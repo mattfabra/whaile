@@ -245,6 +245,29 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     );
   }
 
+  // Auto-create retroactive deposit record if on-chain balance exists but no Supabase record
+  useEffect(() => {
+    if (!walletAddress) return;
+    if (premiumSolEquivalent > 0 && premiumData.totalDeposited === 0) {
+      console.log('[Positions] Detected jitoSOL on-chain without Supabase record, creating retroactive deposit');
+      supabase.from('staking_deposits').insert({
+        wallet_address: walletAddress,
+        type: 'premium',
+        amount_sol: premiumSolEquivalent,
+        exchange_rate: 1.03,
+      }).then(() => refetchDeposits());
+    }
+    if (classicSolEquivalent > 0 && classicData.totalDeposited === 0) {
+      console.log('[Positions] Detected bSOL on-chain without Supabase record, creating retroactive deposit');
+      supabase.from('staking_deposits').insert({
+        wallet_address: walletAddress,
+        type: 'classic',
+        amount_sol: classicSolEquivalent,
+        exchange_rate: 1.0,
+      }).then(() => refetchDeposits());
+    }
+  }, [walletAddress, premiumSolEquivalent, classicSolEquivalent, premiumData.totalDeposited, classicData.totalDeposited]);
+
   // Staking positions
   const hasClassic = classicSolEquivalent > 0 || classicData.totalDeposited > 0;
   const hasPremium = premiumSolEquivalent > 0 || premiumData.totalDeposited > 0;
