@@ -235,9 +235,14 @@ export const EarnStaking = () => {
           Depositar Solana
         </Button>
         <Button
-          variant={activeAction === 'withdraw' ? 'default' : 'outline'}
+          variant="outline"
           className="flex-1"
-          onClick={() => setActiveAction(activeAction === 'withdraw' ? null : 'withdraw')}
+          onClick={() => {
+            // Navigate to Posições tab in Earn page
+            const tabsEl = document.querySelector('[data-state="active"][role="tabpanel"]');
+            const posTab = document.querySelector('[value="positions"]') as HTMLButtonElement | null;
+            if (posTab) posTab.click();
+          }}
           disabled={isBusy}
         >
           <ArrowUpFromLine className="h-4 w-4 mr-2" />
