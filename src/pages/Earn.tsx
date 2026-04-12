@@ -71,7 +71,7 @@ const Earn = () => {
           <EarnPositions onNavigateTab={setActiveTab} />
         </TabsContent>
         <TabsContent value="staking">
-          <EarnStaking />
+          <EarnStaking onNavigateTab={setActiveTab} />
         </TabsContent>
         <TabsContent value="liquidity">
           <EarnLiquidity />

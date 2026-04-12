@@ -12,7 +12,11 @@ import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/sol
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-export const EarnStaking = () => {
+interface EarnStakingProps {
+  onNavigateTab?: (tab: string) => void;
+}
+
+export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const { walletAddress, isAuthenticated, login } = useUnifiedWallet();
   const { signLegacyTx, signVersionedTx } = useSolanaSign();
 
