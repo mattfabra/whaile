@@ -235,6 +235,27 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     toggleAutoCompound, getPoolDeposit, refreshData: refreshFarming,
   } = useMeteoraFarming();
 
+  // Auto-create retroactive deposit record if on-chain balance exists but no Supabase record
+  useEffect(() => {
+    if (!isAuthenticated || !walletAddress) return;
+    if (premiumSolEquivalent > 0 && premiumData.totalDeposited === 0) {
+      supabase.from('staking_deposits').insert({
+        wallet_address: walletAddress,
+        type: 'premium',
+        amount_sol: premiumSolEquivalent,
+        exchange_rate: 1.03,
+      }).then(() => refetchDeposits());
+    }
+    if (classicSolEquivalent > 0 && classicData.totalDeposited === 0) {
+      supabase.from('staking_deposits').insert({
+        wallet_address: walletAddress,
+        type: 'classic',
+        amount_sol: classicSolEquivalent,
+        exchange_rate: 1.0,
+      }).then(() => refetchDeposits());
+    }
+  }, [isAuthenticated, walletAddress, premiumSolEquivalent, classicSolEquivalent, premiumData.totalDeposited, classicData.totalDeposited, refetchDeposits]);
+
   if (!isAuthenticated) {
     return (
       <Card className="p-8 text-center space-y-4">
@@ -244,6 +265,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
       </Card>
     );
   }
+
 
   // Staking positions
   const hasClassic = classicSolEquivalent > 0 || classicData.totalDeposited > 0;
