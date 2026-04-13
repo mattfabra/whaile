@@ -68,7 +68,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
       // Fall back to resolveToken for name
       const cached = resolveToken(token.mint);
       const symbol = token.symbol || known?.symbol || cached.symbol;
-      const name = known?.name || cached.name;
+      const name = known?.name || (cached.name !== 'Unknown Token' ? cached.name : symbol);
       const decimals = known?.decimals || token.decimals;
       const price = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase())?.price 
         || MOCK_TOKEN_PRICES[symbol.toUpperCase()] || 0;

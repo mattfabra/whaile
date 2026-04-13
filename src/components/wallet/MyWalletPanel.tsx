@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { QRCodeSVG } from 'qrcode.react';
 import { sendSolTransfer } from '@/services/solana/solanaTransferService';
+import { resolveToken } from '@/services/solana/jupiterTokenCache';
 
 interface MyWalletPanelProps {
   open: boolean;
@@ -178,14 +179,20 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {tokens.map((token, i) => (
-                      <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
-                        <div className="min-w-0">
-                          <p className="text-xs font-mono truncate text-foreground">{token.mint.slice(0, 8)}...{token.mint.slice(-4)}</p>
+                    {tokens.map((token, i) => {
+                      const resolved = resolveToken(token.mint);
+                      const displaySymbol = token.symbol || resolved.symbol;
+                      const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
+                      return (
+                        <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
+                            <p className="text-xs text-muted-foreground">{displayName}</p>
+                          </div>
+                          <p className="text-sm font-medium text-foreground">{token.amount.toFixed(token.amount < 0.01 ? 6 : 4)}</p>
                         </div>
-                        <p className="text-sm font-medium text-foreground">{token.amount.toFixed(4)}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -253,11 +260,15 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="SOL">SOL ({solBalance.toFixed(4)})</SelectItem>
-                    {tokens.map((token, i) => (
-                      <SelectItem key={i} value={token.mint}>
-                        {token.mint.slice(0, 6)}... ({token.amount.toFixed(4)})
-                      </SelectItem>
-                    ))}
+                    {tokens.map((token, i) => {
+                      const resolved = resolveToken(token.mint);
+                      const sym = token.symbol || resolved.symbol;
+                      return (
+                        <SelectItem key={i} value={token.mint}>
+                          {sym} ({token.amount.toFixed(4)})
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
