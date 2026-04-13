@@ -40,7 +40,10 @@ export const AssetDistribution = () => {
   const { prices } = useCryptoPrices();
   
   // Use on-chain assets when connected, fallback to local
-  const assets = isConnected ? onchainAssets : localAssets;
+  // Filter out LST tokens (jitoSOL, bSOL) — they belong in Earn Positions
+  const LST_SYMBOLS = ['JITOSOL', 'BSOL'];
+  const rawAssets = isConnected ? onchainAssets : localAssets;
+  const assets = rawAssets.filter(a => !LST_SYMBOLS.includes(a.symbol.toUpperCase()));
   const [distributionData, setDistributionData] = useState<any[]>([]);
   const [totalValue, setTotalValue] = useState(0);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
