@@ -238,23 +238,29 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   // Auto-create retroactive deposit record if on-chain balance exists but no Supabase record
   useEffect(() => {
     if (!isAuthenticated || !walletAddress) return;
-    if (premiumSolEquivalent > 0 && premiumData.totalDeposited === 0) {
-      supabase.from('staking_deposits').insert({
+
+    const syncDeposit = async (type: 'premium' | 'classic', solEquiv: number) => {
+      if (solEquiv <= 0) return;
+      // Check if any record exists for this wallet+type
+      const { data } = await supabase
+        .from('staking_deposits')
+        .select('id')
+        .eq('wallet_address', walletAddress)
+        .eq('type', type)
+        .limit(1);
+      if (data && data.length > 0) return; // already exists
+      await supabase.from('staking_deposits').insert({
         wallet_address: walletAddress,
-        type: 'premium',
-        amount_sol: premiumSolEquivalent,
-        exchange_rate: 1.03,
-      }).then(() => refetchDeposits());
-    }
-    if (classicSolEquivalent > 0 && classicData.totalDeposited === 0) {
-      supabase.from('staking_deposits').insert({
-        wallet_address: walletAddress,
-        type: 'classic',
-        amount_sol: classicSolEquivalent,
-        exchange_rate: 1.0,
-      }).then(() => refetchDeposits());
-    }
-  }, [isAuthenticated, walletAddress, premiumSolEquivalent, classicSolEquivalent, premiumData.totalDeposited, classicData.totalDeposited, refetchDeposits]);
+        type,
+        amount_sol: solEquiv,
+        exchange_rate: type === 'premium' ? 1.03 : 1.0,
+      });
+      refetchDeposits();
+    };
+
+    syncDeposit('premium', premiumSolEquivalent);
+    syncDeposit('classic', classicSolEquivalent);
+  }, [isAuthenticated, walletAddress, premiumSolEquivalent, classicSolEquivalent, refetchDeposits]);
 
   if (!isAuthenticated) {
     return (
