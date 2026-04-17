@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { withTimeoutFallback } from '@/utils/asyncTimeout';
 import {
   getLiquidityPoolsInfo,
   addLiquidityToPool,
@@ -22,6 +23,7 @@ export interface UserLiquidityDeposit {
 
 export const useMeteoraLiquidity = () => {
   const { address, signTransaction, isConnected } = useUnifiedWallet();
+  const REQUEST_TIMEOUT_MS = 8000;
 
   const [pools, setPools] = useState<LiquidityPoolInfo[]>([]);
   const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>([]);
@@ -33,12 +35,13 @@ export const useMeteoraLiquidity = () => {
   // Load pools info
   const loadPools = useCallback(async () => {
     try {
-      const poolsData = await getLiquidityPoolsInfo();
+      const poolsData = await withTimeoutFallback(getLiquidityPoolsInfo(), REQUEST_TIMEOUT_MS, [], 'liquidity pools');
       setPools(poolsData);
     } catch (err) {
       console.error('[useMeteoraLiquidity] Error loading pools:', err);
+      setPools([]);
     }
-  }, []);
+  }, [REQUEST_TIMEOUT_MS]);
 
   // Load user deposits from Supabase (farming_deposits table with liquidity-* pool keys)
   const loadUserDeposits = useCallback(async () => {
@@ -96,20 +99,28 @@ export const useMeteoraLiquidity = () => {
       }
 
       try {
-        positions[poolKey] = await getUserLiquidityPosition(address, poolKey);
+        positions[poolKey] = await withTimeoutFallback(
+          getUserLiquidityPosition(address, poolKey),
+          REQUEST_TIMEOUT_MS,
+          null,
+          `liquidity position ${poolKey}`
+        );
       } catch {
         positions[poolKey] = null;
       }
     }
 
     setOnChainPositions(positions);
-  }, [address, userDeposits]);
+  }, [REQUEST_TIMEOUT_MS, address, userDeposits]);
 
   // Load all data
   const loadData = useCallback(async () => {
     setIsLoading(true);
-    await Promise.all([loadPools(), loadUserDeposits()]);
-    setIsLoading(false);
+    try {
+      await Promise.all([loadPools(), loadUserDeposits()]);
+    } finally {
+      setIsLoading(false);
+    }
   }, [loadPools, loadUserDeposits]);
 
   useEffect(() => {

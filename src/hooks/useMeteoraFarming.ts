@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { withTimeoutFallback } from '@/utils/asyncTimeout';
 import {
   getPoolsInfo,
   addLiquidity,
@@ -31,6 +32,7 @@ export interface PoolEarnings {
 
 export const useMeteoraFarming = () => {
   const { address, signTransaction, isConnected } = useUnifiedWallet();
+  const REQUEST_TIMEOUT_MS = 8000;
 
   const [pools, setPools] = useState<FarmingPoolInfo[]>([]);
   const [userDeposits, setUserDeposits] = useState<UserFarmingDeposit[]>([]);
@@ -44,12 +46,13 @@ export const useMeteoraFarming = () => {
   // Load pools info
   const loadPools = useCallback(async () => {
     try {
-      const poolsData = await getPoolsInfo();
+      const poolsData = await withTimeoutFallback(getPoolsInfo(), REQUEST_TIMEOUT_MS, [], 'farming pools');
       setPools(poolsData);
     } catch (err) {
       console.error('[useMeteoraFarming] Error loading pools:', err);
+      setPools([]);
     }
-  }, []);
+  }, [REQUEST_TIMEOUT_MS]);
 
   // Load user deposits from Supabase
   const loadUserDeposits = useCallback(async () => {
@@ -111,7 +114,12 @@ export const useMeteoraFarming = () => {
       }
 
       try {
-        const positionValue = await getUserPositionValue(address, poolKey);
+        const positionValue = await withTimeoutFallback(
+          getUserPositionValue(address, poolKey),
+          REQUEST_TIMEOUT_MS,
+          null,
+          `farming earnings ${poolKey}`
+        );
         if (!positionValue) {
           earnings[poolKey] = null;
           continue;
@@ -131,7 +139,7 @@ export const useMeteoraFarming = () => {
     }
 
     setPoolEarnings(earnings);
-  }, [address, userDeposits]);
+  }, [REQUEST_TIMEOUT_MS, address, userDeposits]);
 
   // Process pending auto-compounds client-side
   const processPendingCompounds = useCallback(async () => {
@@ -196,8 +204,11 @@ export const useMeteoraFarming = () => {
   // Load all data
   const loadData = useCallback(async () => {
     setIsLoading(true);
-    await Promise.all([loadPools(), loadUserDeposits()]);
-    setIsLoading(false);
+    try {
+      await Promise.all([loadPools(), loadUserDeposits()]);
+    } finally {
+      setIsLoading(false);
+    }
   }, [loadPools, loadUserDeposits]);
 
   // Load earnings after deposits are loaded
