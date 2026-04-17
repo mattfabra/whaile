@@ -213,20 +213,24 @@ export const useEarnPositions = () => {
     const loadHistory = async () => {
       const [stakingResult, rwaResult] = await Promise.all([
         withTimeoutFallback(
-          supabase
-            .from("staking_positions")
-            .select("type, total_deposited_sol, first_deposit_at")
-            .eq("wallet_address", walletAddress),
+          Promise.resolve(
+            supabase
+              .from("staking_positions")
+              .select("type, total_deposited_sol, first_deposit_at")
+              .eq("wallet_address", walletAddress)
+          ),
           HISTORY_TIMEOUT_MS,
           { data: [], error: null },
           "earn staking history"
         ),
         withTimeoutFallback(
-          supabase
-            .from("rwa_investments")
-            .select("asset, amount_usdc, created_at")
-            .eq("wallet_address", walletAddress)
-            .order("created_at", { ascending: true }),
+          Promise.resolve(
+            supabase
+              .from("rwa_investments")
+              .select("asset, amount_usdc, created_at")
+              .eq("wallet_address", walletAddress)
+              .order("created_at", { ascending: true })
+          ),
           HISTORY_TIMEOUT_MS,
           { data: [], error: null },
           "earn rwa history"
@@ -249,11 +253,13 @@ export const useEarnPositions = () => {
 
         if (!nextSnapshot.classicDeposited || !nextSnapshot.premiumDeposited) {
           const ledger = await withTimeoutFallback(
-            supabase
-              .from("staking_deposits")
-              .select("type, amount_sol, created_at")
-              .eq("wallet_address", walletAddress)
-              .order("created_at", { ascending: true }),
+            Promise.resolve(
+              supabase
+                .from("staking_deposits")
+                .select("type, amount_sol, created_at")
+                .eq("wallet_address", walletAddress)
+                .order("created_at", { ascending: true })
+            ),
             HISTORY_TIMEOUT_MS,
             { data: [], error: null },
             "earn staking ledger"
