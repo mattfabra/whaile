@@ -65,7 +65,8 @@ const subtractStoredDeposit = async (walletAddress: string, type: StakingType, a
 
 export const useSolanaStaking = (
   walletAddress: string | null,
-  signTransaction: ((tx: VersionedTransaction) => Promise<VersionedTransaction>) | null
+  signTransaction: ((tx: VersionedTransaction) => Promise<VersionedTransaction>) | null,
+  signAndSendTransaction?: ((tx: VersionedTransaction) => Promise<string>) | null
 ) => {
   const { tokens } = useUnifiedWallet();
   const [balances, setBalances] = useState<StakingBalances>({
@@ -200,7 +201,13 @@ export const useSolanaStaking = (
     setIsWithdrawing(true);
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;
-      const txId = await service.withdraw(connection, signTransaction, walletAddress, amount);
+      const txId = await service.withdraw(
+        connection,
+        signTransaction,
+        walletAddress,
+        amount,
+        signAndSendTransaction || undefined
+      );
       await subtractStoredDeposit(walletAddress, type, amount);
       toast({
         title: 'Resgate realizado!',
@@ -219,7 +226,7 @@ export const useSolanaStaking = (
     } finally {
       setIsWithdrawing(false);
     }
-  }, [walletAddress, signTransaction, toast, refreshBalances, connection]);
+  }, [walletAddress, signTransaction, signAndSendTransaction, toast, refreshBalances, connection]);
 
   return {
     ...balances,
