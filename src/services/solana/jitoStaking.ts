@@ -4,7 +4,7 @@
  * Instant unstaking via Jupiter swap (no waiting period).
  */
 import { Connection, PublicKey, LAMPORTS_PER_SOL, VersionedTransaction } from '@solana/web3.js';
-import { getAssociatedTokenAddress, getAccount } from '@solana/spl-token';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 
 const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -41,14 +41,22 @@ export const jitoStaking = {
   async getBalance(connection: Connection, walletAddress: string): Promise<{ tokenBalance: number; solEquivalent: number }> {
     try {
       const owner = new PublicKey(walletAddress);
-      const mint = new PublicKey(JITOSOL_MINT);
-      // Use getParsedTokenAccountsByOwner to cover any ATA (including Token-2022)
-      const accounts = await connection.getParsedTokenAccountsByOwner(owner, { mint });
+      const targetMint = JITOSOL_MINT;
+      const accountGroups = await Promise.all([
+        connection.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_PROGRAM_ID }),
+        connection.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_2022_PROGRAM_ID }),
+      ]);
+
       let tokenBalance = 0;
-      for (const acc of accounts.value) {
-        const uiAmount = (acc.account.data as any)?.parsed?.info?.tokenAmount?.uiAmount;
-        if (typeof uiAmount === 'number') tokenBalance += uiAmount;
+      for (const group of accountGroups) {
+        for (const acc of group.value) {
+          const info = (acc.account.data as any)?.parsed?.info;
+          const mint = info?.mint;
+          const uiAmount = info?.tokenAmount?.uiAmount;
+          if (mint === targetMint && typeof uiAmount === 'number') tokenBalance += uiAmount;
+        }
       }
+
       if (tokenBalance > 0) {
         console.log(`[jitoStaking] Found jitoSOL balance: ${tokenBalance}`);
       }
