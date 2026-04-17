@@ -12,6 +12,7 @@ import { useMarginfiLending } from "@/hooks/useMarginfiLending";
 import { useMeteoraVault } from "@/hooks/useMeteoraVault";
 import { useMapleLending } from "@/hooks/useMapleLending";
 import { supabase } from "@/integrations/supabase/client";
+import { withTimeoutFallback } from "@/utils/asyncTimeout";
 
 export interface EarnSummary {
   totalInvestedUsd: number;
@@ -123,6 +124,7 @@ export const useEarnPositions = () => {
   const { signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
   const solFallback = 180;
   const [solPrice, setSolPrice] = useState(solFallback);
+  const HISTORY_TIMEOUT_MS = 8000;
 
   const signForStaking = useCallback(
     async (tx: VersionedTransaction) => signVersionedTx(tx, walletAddress ?? undefined),
@@ -210,15 +212,25 @@ export const useEarnPositions = () => {
 
     const loadHistory = async () => {
       const [stakingResult, rwaResult] = await Promise.all([
-        supabase
-          .from("staking_positions")
-          .select("type, total_deposited_sol, first_deposit_at")
-          .eq("wallet_address", walletAddress),
-        supabase
-          .from("rwa_investments")
-          .select("asset, amount_usdc, created_at")
-          .eq("wallet_address", walletAddress)
-          .order("created_at", { ascending: true }),
+        withTimeoutFallback(
+          supabase
+            .from("staking_positions")
+            .select("type, total_deposited_sol, first_deposit_at")
+            .eq("wallet_address", walletAddress),
+          HISTORY_TIMEOUT_MS,
+          { data: [], error: null },
+          "earn staking history"
+        ),
+        withTimeoutFallback(
+          supabase
+            .from("rwa_investments")
+            .select("asset, amount_usdc, created_at")
+            .eq("wallet_address", walletAddress)
+            .order("created_at", { ascending: true }),
+          HISTORY_TIMEOUT_MS,
+          { data: [], error: null },
+          "earn rwa history"
+        ),
       ]);
 
       if (!cancelled) {
@@ -236,11 +248,16 @@ export const useEarnPositions = () => {
         }
 
         if (!nextSnapshot.classicDeposited || !nextSnapshot.premiumDeposited) {
-          const ledger = await supabase
-            .from("staking_deposits")
-            .select("type, amount_sol, created_at")
-            .eq("wallet_address", walletAddress)
-            .order("created_at", { ascending: true });
+          const ledger = await withTimeoutFallback(
+            supabase
+              .from("staking_deposits")
+              .select("type, amount_sol, created_at")
+              .eq("wallet_address", walletAddress)
+              .order("created_at", { ascending: true }),
+            HISTORY_TIMEOUT_MS,
+            { data: [], error: null },
+            "earn staking ledger"
+          );
 
           for (const row of ledger.data ?? []) {
             if (row.type === "classic") {
@@ -278,7 +295,7 @@ export const useEarnPositions = () => {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [walletAddress]);
+  }, [HISTORY_TIMEOUT_MS, walletAddress]);
 
   useEffect(() => {
     if (!isAuthenticated || !walletAddress) return;
@@ -543,13 +560,7 @@ export const useEarnPositions = () => {
     solPrice,
     // Only show loading on the very first fetch when there's nothing in DB or on-chain yet.
     // After a withdraw, balances become 0 and we want to show the empty state, not a spinner.
-    isLoading:
-      staking.isLoading &&
-      stakingSnapshot.classicDeposited === 0 &&
-      stakingSnapshot.premiumDeposited === 0 &&
-      rwaHistory.length === 0 &&
-      staking.classicBalance === 0 &&
-      staking.premiumBalance === 0,
+    isLoading: staking.isLoading && stakingPositions.length === 0,
     summary,
     stakingPositions,
     farmingPositions,
