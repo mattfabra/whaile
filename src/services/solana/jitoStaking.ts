@@ -42,12 +42,20 @@ export const jitoStaking = {
     try {
       const owner = new PublicKey(walletAddress);
       const mint = new PublicKey(JITOSOL_MINT);
-      const ata = await getAssociatedTokenAddress(mint, owner);
-      const account = await getAccount(connection, ata);
-      const tokenBalance = Number(account.amount) / LAMPORTS_PER_SOL;
+      // Use getParsedTokenAccountsByOwner to cover any ATA (including Token-2022)
+      const accounts = await connection.getParsedTokenAccountsByOwner(owner, { mint });
+      let tokenBalance = 0;
+      for (const acc of accounts.value) {
+        const uiAmount = (acc.account.data as any)?.parsed?.info?.tokenAmount?.uiAmount;
+        if (typeof uiAmount === 'number') tokenBalance += uiAmount;
+      }
+      if (tokenBalance > 0) {
+        console.log(`[jitoStaking] Found jitoSOL balance: ${tokenBalance}`);
+      }
       const rate = await this.getExchangeRate(connection);
       return { tokenBalance, solEquivalent: tokenBalance * rate };
-    } catch {
+    } catch (e) {
+      console.warn('[jitoStaking] getBalance failed', e);
       return { tokenBalance: 0, solEquivalent: 0 };
     }
   },

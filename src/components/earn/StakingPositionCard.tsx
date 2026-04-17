@@ -8,6 +8,7 @@ interface StakingPositionCardProps {
   type: 'classic' | 'premium';
   depositedSol: number;
   currentSolEquivalent: number;
+  tokenBalance?: number;
   depositDate: string | null;
   solPrice: number;
   brlRate: number | null;
@@ -27,6 +28,7 @@ export const StakingPositionCard = ({
   type,
   depositedSol,
   currentSolEquivalent,
+  tokenBalance = 0,
   depositDate,
   solPrice,
   brlRate,
@@ -48,8 +50,11 @@ export const StakingPositionCard = ({
     ? new Date(depositDate).toLocaleDateString('pt-BR')
     : '—';
 
+  // Enable withdraw whenever there is on-chain token balance OR a SOL equivalent
+  const canWithdraw = tokenBalance > 0 || currentSolEquivalent > 0;
+
   const handleWithdraw = async () => {
-    if (currentSolEquivalent <= 0) return;
+    if (!canWithdraw) return;
     setWithdrawing(true);
     try {
       await onWithdraw(currentSolEquivalent);
@@ -115,23 +120,30 @@ export const StakingPositionCard = ({
       </div>
 
       {/* Actions */}
-      <div className="flex gap-2 pt-1">
-        <Button
-          size="sm"
-          variant="outline"
-          className="flex-1"
-          disabled={withdrawing || isWithdrawing || currentSolEquivalent <= 0}
-          onClick={handleWithdraw}
-        >
-          {withdrawing ? 'Resgatando...' : 'Resgatar'}
-        </Button>
-        <Button
-          size="sm"
-          className="flex-1"
-          onClick={onNavigateStaking}
-        >
-          Depositar mais <ArrowUpRight className="h-3 w-3 ml-1" />
-        </Button>
+      <div className="space-y-2 pt-1">
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="flex-1"
+            disabled={withdrawing || isWithdrawing || !canWithdraw}
+            onClick={handleWithdraw}
+          >
+            {withdrawing ? 'Resgatando...' : 'Resgatar'}
+          </Button>
+          <Button
+            size="sm"
+            className="flex-1"
+            onClick={onNavigateStaking}
+          >
+            Depositar mais <ArrowUpRight className="h-3 w-3 ml-1" />
+          </Button>
+        </div>
+        {canWithdraw && (
+          <p className="text-xs text-muted-foreground text-center">
+            Resgate instantâneo — seu SOL volta em segundos
+          </p>
+        )}
       </div>
     </Card>
   );

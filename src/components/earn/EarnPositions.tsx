@@ -211,9 +211,17 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
 
   // Staking - on-chain balances + withdraw
   const {
+    classicBalance, premiumBalance,
     classicSolEquivalent, premiumSolEquivalent,
     isWithdrawing, withdraw, refreshBalances
   } = useSolanaStaking(walletAddress, signForStaking);
+
+  // Auto-refresh staking balances every 60s
+  useEffect(() => {
+    if (!walletAddress) return;
+    const id = setInterval(() => { refreshBalances(); }, 60_000);
+    return () => clearInterval(id);
+  }, [walletAddress, refreshBalances]);
 
   // Staking - Supabase deposit history
   const { classicData, premiumData, refetch: refetchDeposits } = useStakingDeposits(walletAddress);
@@ -273,9 +281,9 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   }
 
 
-  // Staking positions
-  const hasClassic = classicSolEquivalent > 0 || classicData.totalDeposited > 0;
-  const hasPremium = premiumSolEquivalent > 0 || premiumData.totalDeposited > 0;
+  // Staking positions — show whenever on-chain token balance OR SOL equivalent OR DB record exists
+  const hasClassic = classicBalance > 0 || classicSolEquivalent > 0 || classicData.totalDeposited > 0;
+  const hasPremium = premiumBalance > 0 || premiumSolEquivalent > 0 || premiumData.totalDeposited > 0;
   const hasStaking = hasClassic || hasPremium;
 
   const totalStakingSol = classicSolEquivalent + premiumSolEquivalent;
@@ -437,6 +445,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
               type="classic"
               depositedSol={classicData.totalDeposited}
               currentSolEquivalent={classicSolEquivalent}
+              tokenBalance={classicBalance}
               depositDate={classicData.firstDepositDate}
               solPrice={solPrice}
               brlRate={rate}
@@ -452,6 +461,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
               type="premium"
               depositedSol={premiumData.totalDeposited}
               currentSolEquivalent={premiumSolEquivalent}
+              tokenBalance={premiumBalance}
               depositDate={premiumData.firstDepositDate}
               solPrice={solPrice}
               brlRate={rate}
