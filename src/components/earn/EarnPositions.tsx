@@ -81,11 +81,8 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     );
   }
 
-  if (isLoading && !hasPositions) {
-    return <PositionLoading />;
-  }
-
   if (!hasPositions) {
+    if (isLoading) return <PositionLoading />;
     return <PositionEmptyState onNavigateTab={onNavigateTab} />;
   }
 
