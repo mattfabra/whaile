@@ -4,7 +4,7 @@
  * to avoid "invalid account data" errors from SDK version incompatibility.
  */
 import { Connection, PublicKey, LAMPORTS_PER_SOL, VersionedTransaction } from '@solana/web3.js';
-import { getAssociatedTokenAddress, getAccount } from '@solana/spl-token';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 
 const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -41,14 +41,22 @@ export const classicStaking = {
   async getBalance(connection: Connection, walletAddress: string): Promise<{ tokenBalance: number; solEquivalent: number }> {
     try {
       const owner = new PublicKey(walletAddress);
-      const mint = new PublicKey(BSOL_MINT);
-      // Use getParsedTokenAccountsByOwner to cover any ATA (including Token-2022)
-      const accounts = await connection.getParsedTokenAccountsByOwner(owner, { mint });
+      const targetMint = BSOL_MINT;
+      const accountGroups = await Promise.all([
+        connection.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_PROGRAM_ID }),
+        connection.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_2022_PROGRAM_ID }),
+      ]);
+
       let tokenBalance = 0;
-      for (const acc of accounts.value) {
-        const uiAmount = (acc.account.data as any)?.parsed?.info?.tokenAmount?.uiAmount;
-        if (typeof uiAmount === 'number') tokenBalance += uiAmount;
+      for (const group of accountGroups) {
+        for (const acc of group.value) {
+          const info = (acc.account.data as any)?.parsed?.info;
+          const mint = info?.mint;
+          const uiAmount = info?.tokenAmount?.uiAmount;
+          if (mint === targetMint && typeof uiAmount === 'number') tokenBalance += uiAmount;
+        }
       }
+
       if (tokenBalance > 0) {
         console.log(`[classicStaking] Found bSOL balance: ${tokenBalance}`);
       }

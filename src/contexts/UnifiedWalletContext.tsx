@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { usePrivy, useWallets, useConnectWallet } from '@privy-io/react-auth';
 import { Connection, PublicKey, LAMPORTS_PER_SOL, Transaction } from '@solana/web3.js';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
@@ -156,24 +157,36 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       const lamports = await connection.getBalance(pubkey);
       setSolBalance(lamports / LAMPORTS_PER_SOL);
 
-      const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
-      const tokenAccounts = await connection.getTokenAccountsByOwner(pubkey, { programId: TOKEN_PROGRAM_ID });
-      const tokenList: TokenInfo[] = [];
-      for (const { account } of tokenAccounts.value) {
-        const data = account.data;
-        const mint = new PublicKey(data.slice(0, 32)).toBase58();
-        const amountBuf = data.slice(64, 72);
-        const rawAmount = Number(amountBuf.readBigUInt64LE(0));
-        
-        // Resolve via Jupiter cache first, then known tokens as fallback
-        const cached = resolveToken(mint);
-        const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
-        const decimals = knownToken?.decimals ?? cached.decimals ?? 9;
-        const symbol = knownToken?.symbol ?? (cached.symbol.includes('...') ? undefined : cached.symbol);
-        const amount = rawAmount / Math.pow(10, decimals);
-        if (amount > 0) tokenList.push({ mint, amount, decimals, symbol });
+      const accountGroups = await Promise.all([
+        connection.getParsedTokenAccountsByOwner(pubkey, { programId: TOKEN_PROGRAM_ID }),
+        connection.getParsedTokenAccountsByOwner(pubkey, { programId: TOKEN_2022_PROGRAM_ID }),
+      ]);
+
+      const tokenMap = new Map<string, TokenInfo>();
+      for (const group of accountGroups) {
+        for (const { account } of group.value) {
+          const parsedInfo = (account.data as any)?.parsed?.info;
+          const mint = parsedInfo?.mint as string | undefined;
+          const uiAmount = parsedInfo?.tokenAmount?.uiAmount as number | undefined;
+          const decimals = parsedInfo?.tokenAmount?.decimals as number | undefined;
+          if (!mint || !uiAmount || uiAmount <= 0) continue;
+
+          const cached = resolveToken(mint);
+          const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
+          const nextDecimals = knownToken?.decimals ?? cached.decimals ?? decimals ?? 9;
+          const symbol = knownToken?.symbol ?? (cached.symbol.includes('...') ? undefined : cached.symbol);
+          const existing = tokenMap.get(mint);
+
+          tokenMap.set(mint, {
+            mint,
+            amount: (existing?.amount ?? 0) + uiAmount,
+            decimals: nextDecimals,
+            symbol,
+          });
+        }
       }
-      setTokens(tokenList);
+
+      setTokens(Array.from(tokenMap.values()));
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
     } finally {
