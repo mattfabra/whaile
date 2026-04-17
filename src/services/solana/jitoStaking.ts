@@ -111,7 +111,8 @@ export const jitoStaking = {
     connection: Connection,
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     walletAddress: string,
-    amountSOL: number
+    amountSOL: number,
+    signAndSend?: (tx: VersionedTransaction) => Promise<string>
   ): Promise<string> {
     const rate = await this.getExchangeRate(connection);
     const jitosolAmount = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
@@ -131,9 +132,16 @@ export const jitoStaking = {
 
     const txBuf = Buffer.from(swapData.swapTransaction, 'base64');
     const tx = VersionedTransaction.deserialize(txBuf);
-    const signedTx = await signTransaction(tx);
-    const rawTx = signedTx.serialize();
-    const txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
+
+    let txId: string;
+    if (signAndSend) {
+      // Preferred: single-step sign+send (avoids Privy preview modal that can fail on mobile)
+      txId = await signAndSend(tx);
+    } else {
+      const signedTx = await signTransaction(tx);
+      const rawTx = signedTx.serialize();
+      txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
+    }
 
     for (let i = 0; i < 30; i++) {
       await new Promise(r => setTimeout(r, 2000));

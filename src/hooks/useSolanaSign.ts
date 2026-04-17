@@ -10,6 +10,33 @@
 import { useCallback } from 'react';
 import { useWallets, useSignTransaction, useSignAndSendTransaction } from '@privy-io/react-auth/solana';
 import { VersionedTransaction, Transaction, Connection } from '@solana/web3.js';
+import bs58 from 'bs58';
+
+/**
+ * Normalize Privy/wallet errors into clear, user-facing messages.
+ */
+function normalizeWalletError(error: any): Error {
+  const raw = error?.message || error?.cause?.message || String(error);
+  const lower = raw.toLowerCase();
+
+  if (
+    lower.includes('user exited the modal') ||
+    lower.includes('rejected') ||
+    lower.includes('cancelled') ||
+    lower.includes('canceled') ||
+    lower.includes('denied') ||
+    lower.includes('user closed')
+  ) {
+    return new Error('Operação cancelada. Toque em "Confirmar" no modal da carteira para concluir o resgate.');
+  }
+  if (lower.includes('failed to connect to wallet') || lower.includes('not connected')) {
+    return new Error('Falha ao conectar com a carteira. Saia da conta e entre novamente, depois tente o resgate de novo.');
+  }
+  if (lower.includes('insufficient')) {
+    return new Error('Saldo insuficiente para cobrir a taxa da rede (~0.01 SOL).');
+  }
+  return new Error(`Erro ao assinar: ${raw}`);
+}
 
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
@@ -70,12 +97,8 @@ export function useSolanaSign() {
           : new Uint8Array(result.signedTransaction)
       );
     } catch (error: any) {
-      const msg = error?.message || String(error);
-      if (msg.includes('rejected') || msg.includes('cancelled') || msg.includes('denied')) {
-        throw new Error('Transação cancelada pelo usuário');
-      }
       console.error('[SolanaSign] Sign failed:', error);
-      throw new Error(`Erro ao assinar: ${msg}`);
+      throw normalizeWalletError(error);
     }
   }, [findWallet, signTransaction, wallets]);
 
@@ -107,16 +130,15 @@ export function useSolanaSign() {
         : new Uint8Array(result.signedTransaction);
       return Transaction.from(signedBytes);
     } catch (error: any) {
-      const msg = error?.message || String(error);
-      if (msg.includes('rejected') || msg.includes('cancelled') || msg.includes('denied')) {
-        throw new Error('Transação cancelada pelo usuário');
-      }
-      throw new Error(`Erro ao assinar: ${msg}`);
+      console.error('[SolanaSign] Legacy sign failed:', error);
+      throw normalizeWalletError(error);
     }
   }, [findWallet, signTransaction]);
 
   /**
-   * Sign and send a VersionedTransaction in one step
+   * Sign and send a VersionedTransaction in one step.
+   * Returns the txId as base58 (Solana standard).
+   * Preferred path on mobile: avoids the Privy preview modal that can fail to connect.
    */
   const signAndSendVersionedTx = useCallback(async (
     tx: VersionedTransaction,
@@ -133,17 +155,13 @@ export function useSolanaSign() {
         transaction: serialized,
         wallet: wallet as any,
       });
-      // result.signature is Uint8Array — convert to base58
-      const bs58Chars = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-      const sigBytes = result.signature instanceof Uint8Array ? result.signature : new Uint8Array(result.signature);
-      // Use simple hex encoding as fallback if we can't import bs58
-      return Array.from(sigBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+      const sigBytes = result.signature instanceof Uint8Array
+        ? result.signature
+        : new Uint8Array(result.signature);
+      return bs58.encode(sigBytes);
     } catch (error: any) {
-      const msg = error?.message || String(error);
-      if (msg.includes('rejected') || msg.includes('cancelled') || msg.includes('denied')) {
-        throw new Error('Transação cancelada pelo usuário');
-      }
-      throw new Error(`Erro ao assinar/enviar: ${msg}`);
+      console.error('[SolanaSign] SignAndSend failed:', error);
+      throw normalizeWalletError(error);
     }
   }, [findWallet, signAndSendTransaction]);
 
