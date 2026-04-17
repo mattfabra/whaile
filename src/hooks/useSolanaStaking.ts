@@ -1,11 +1,15 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 
 const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+
+const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
+const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
 
 export type StakingType = 'classic' | 'premium';
 
@@ -63,6 +67,7 @@ export const useSolanaStaking = (
   walletAddress: string | null,
   signTransaction: ((tx: VersionedTransaction) => Promise<VersionedTransaction>) | null
 ) => {
+  const { tokens } = useUnifiedWallet();
   const [balances, setBalances] = useState<StakingBalances>({
     classicBalance: 0, premiumBalance: 0,
     classicSolEquivalent: 0, premiumSolEquivalent: 0,
@@ -73,7 +78,18 @@ export const useSolanaStaking = (
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const { toast } = useToast();
 
-  const connection = new Connection(RPC_URL, 'confirmed');
+  const connection = useMemo(() => new Connection(RPC_URL, 'confirmed'), []);
+
+  // Read LST balances from UnifiedWalletContext (same source as My Wallet)
+  // This guarantees parity: if it shows in My Wallet, it shows here.
+  const contextJitoBalance = useMemo(
+    () => tokens.find(t => t.mint === JITOSOL_MINT)?.amount ?? 0,
+    [tokens]
+  );
+  const contextBsolBalance = useMemo(
+    () => tokens.find(t => t.mint === BSOL_MINT)?.amount ?? 0,
+    [tokens]
+  );
 
   const calculateEarnings = useCallback(async (solEquivalent: number, type: StakingType): Promise<number | null> => {
     if (!walletAddress || solEquivalent <= 0) return null;
@@ -86,19 +102,42 @@ export const useSolanaStaking = (
     if (!walletAddress) return;
     setIsLoading(true);
     try {
-      const [classic, premium] = await Promise.all([
-        classicStaking.getBalance(connection, walletAddress),
-        jitoStaking.getBalance(connection, walletAddress)
+      // Primary source: UnifiedWalletContext tokens (matches My Wallet)
+      // Fallback source: direct RPC via service (in case context hasn't loaded yet)
+      const [classicRpc, premiumRpc] = await Promise.all([
+        classicStaking.getBalance(connection, walletAddress).catch(() => ({ tokenBalance: 0, solEquivalent: 0 })),
+        jitoStaking.getBalance(connection, walletAddress).catch(() => ({ tokenBalance: 0, solEquivalent: 0 })),
       ]);
+
+      // Use the maximum of context vs RPC (context is more reliable since My Wallet uses it)
+      const classicTokenBalance = Math.max(contextBsolBalance, classicRpc.tokenBalance);
+      const premiumTokenBalance = Math.max(contextJitoBalance, premiumRpc.tokenBalance);
+
+      // Get current exchange rates for SOL equivalent
+      const [classicRate, premiumRate] = await Promise.all([
+        classicStaking.getExchangeRate(connection).catch(() => 1.02),
+        jitoStaking.getExchangeRate(connection).catch(() => 1.03),
+      ]);
+
+      const classicSolEquivalent = classicTokenBalance * classicRate;
+      const premiumSolEquivalent = premiumTokenBalance * premiumRate;
+
       const [classicEarnings, premiumEarnings] = await Promise.all([
-        calculateEarnings(classic.solEquivalent, 'classic'),
-        calculateEarnings(premium.solEquivalent, 'premium')
+        calculateEarnings(classicSolEquivalent, 'classic'),
+        calculateEarnings(premiumSolEquivalent, 'premium')
       ]);
+
+      console.log('[useSolanaStaking] balances', {
+        classicTokenBalance, premiumTokenBalance,
+        classicSolEquivalent, premiumSolEquivalent,
+        contextJitoBalance, contextBsolBalance,
+      });
+
       setBalances({
-        classicBalance: classic.tokenBalance,
-        premiumBalance: premium.tokenBalance,
-        classicSolEquivalent: classic.solEquivalent,
-        premiumSolEquivalent: premium.solEquivalent,
+        classicBalance: classicTokenBalance,
+        premiumBalance: premiumTokenBalance,
+        classicSolEquivalent,
+        premiumSolEquivalent,
         classicEarnings,
         premiumEarnings
       });
@@ -107,7 +146,7 @@ export const useSolanaStaking = (
     } finally {
       setIsLoading(false);
     }
-  }, [walletAddress, calculateEarnings]);
+  }, [walletAddress, calculateEarnings, connection, contextBsolBalance, contextJitoBalance]);
 
   useEffect(() => {
     refreshBalances();
@@ -128,7 +167,6 @@ export const useSolanaStaking = (
       const service = type === 'classic' ? classicStaking : jitoStaking;
       const exchangeRate = await service.getExchangeRate(connection);
       const txId = await service.deposit(connection, signTransaction, walletAddress, amount);
-      // Track deposit in Supabase
       await addStoredDeposit(walletAddress, type, amount, exchangeRate);
       toast({
         title: 'Depósito realizado!',
@@ -147,7 +185,7 @@ export const useSolanaStaking = (
     } finally {
       setIsDepositing(false);
     }
-  }, [walletAddress, signTransaction, toast, refreshBalances]);
+  }, [walletAddress, signTransaction, toast, refreshBalances, connection]);
 
   const withdraw = useCallback(async (type: StakingType, amount: number) => {
     if (!walletAddress || !signTransaction) {
@@ -163,7 +201,6 @@ export const useSolanaStaking = (
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;
       const txId = await service.withdraw(connection, signTransaction, walletAddress, amount);
-      // Track withdrawal in Supabase
       await subtractStoredDeposit(walletAddress, type, amount);
       toast({
         title: 'Resgate realizado!',
@@ -182,7 +219,7 @@ export const useSolanaStaking = (
     } finally {
       setIsWithdrawing(false);
     }
-  }, [walletAddress, signTransaction, toast, refreshBalances]);
+  }, [walletAddress, signTransaction, toast, refreshBalances, connection]);
 
   return {
     ...balances,
