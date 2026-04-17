@@ -120,7 +120,7 @@ const tokenUsdValue = (symbol: string, amount: number, solPrice: number) => {
 export const useEarnPositions = () => {
   const { isAuthenticated, walletAddress, refreshBalance } = useUnifiedWallet();
   const { rate } = useUsdBrlRate();
-  const { signVersionedTx } = useSolanaSign();
+  const { signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
   const solFallback = 180;
   const [solPrice, setSolPrice] = useState(solFallback);
 
@@ -129,7 +129,12 @@ export const useEarnPositions = () => {
     [signVersionedTx, walletAddress],
   );
 
-  const staking = useSolanaStaking(walletAddress, signForStaking);
+  const signAndSendForStaking = useCallback(
+    async (tx: VersionedTransaction) => signAndSendVersionedTx(tx, walletAddress ?? undefined),
+    [signAndSendVersionedTx, walletAddress],
+  );
+
+  const staking = useSolanaStaking(walletAddress, signForStaking, signAndSendForStaking);
   const farming = useMeteoraFarming();
   const liquidity = useMeteoraLiquidity();
   const usdy = useUSDYBalance();

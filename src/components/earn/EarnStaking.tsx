@@ -18,12 +18,16 @@ interface EarnStakingProps {
 
 export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const { walletAddress, isAuthenticated, login } = useUnifiedWallet();
-  const { signLegacyTx, signVersionedTx } = useSolanaSign();
+  const { signLegacyTx, signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
 
   // Wrap signVersionedTx to match the signature expected by useSolanaStaking
   const signTransactionForStaking = useCallback(async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
     return await signVersionedTx(tx, walletAddress ?? undefined);
   }, [signVersionedTx, walletAddress]);
+
+  const signAndSendForStaking = useCallback(async (tx: VersionedTransaction): Promise<string> => {
+    return await signAndSendVersionedTx(tx, walletAddress ?? undefined);
+  }, [signAndSendVersionedTx, walletAddress]);
 
   const {
     classicSolEquivalent,
@@ -36,7 +40,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     deposit,
     withdraw,
     refreshBalances
-  } = useSolanaStaking(walletAddress, signTransactionForStaking);
+  } = useSolanaStaking(walletAddress, signTransactionForStaking, signAndSendForStaking);
 
   const [selectedType, setSelectedType] = useState<StakingType>('classic');
   const [depositAmount, setDepositAmount] = useState('');
