@@ -13,8 +13,6 @@ import { useMeteoraVault } from "@/hooks/useMeteoraVault";
 import { useMapleLending } from "@/hooks/useMapleLending";
 import { supabase } from "@/integrations/supabase/client";
 
-type PositionCategory = "staking" | "liquidity" | "farming" | "rwa";
-
 export interface EarnSummary {
   totalInvestedUsd: number;
   totalCurrentUsd: number;
@@ -126,7 +124,10 @@ export const useEarnPositions = () => {
   const solFallback = 180;
   const [solPrice, setSolPrice] = useState(solFallback);
 
-  const signForStaking = async (tx: VersionedTransaction) => signVersionedTx(tx, walletAddress ?? undefined);
+  const signForStaking = useCallback(
+    async (tx: VersionedTransaction) => signVersionedTx(tx, walletAddress ?? undefined),
+    [signVersionedTx, walletAddress],
+  );
 
   const staking = useSolanaStaking(walletAddress, signForStaking);
   const farming = useMeteoraFarming();
@@ -191,7 +192,7 @@ export const useEarnPositions = () => {
     return () => {
       cancelled = true;
     };
-  }, [setSolPrice, solFallback]);
+  }, [solFallback]);
 
   useEffect(() => {
     if (!walletAddress) {
@@ -498,7 +499,7 @@ export const useEarnPositions = () => {
     };
   }, [farmingPositions, liquidityPositions, protectedPosition, rwaPositions, solPrice, stakingPositions]);
 
-  const refreshAll = async () => {
+  const refreshAll = useCallback(async () => {
     refreshBalance();
     await Promise.all([
       staking.refreshBalances(),
@@ -510,7 +511,17 @@ export const useEarnPositions = () => {
       meteoraVault.refetch(),
       maple.refetch(),
     ]);
-  };
+  }, [
+    farming,
+    kamino,
+    liquidity,
+    maple,
+    marginfi,
+    meteoraVault,
+    refreshBalance,
+    staking,
+    usdy,
+  ]);
 
   useEffect(() => {
     if (!walletAddress) return;
@@ -518,7 +529,7 @@ export const useEarnPositions = () => {
       refreshAll();
     }, 60_000);
     return () => window.clearInterval(interval);
-  }, [walletAddress]);
+  }, [walletAddress, refreshAll]);
 
   return {
     isAuthenticated,
