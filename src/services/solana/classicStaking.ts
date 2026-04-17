@@ -136,17 +136,17 @@ export const classicStaking = {
     const txBuf = Buffer.from(swapData.swapTransaction, 'base64');
     const tx = VersionedTransaction.deserialize(txBuf);
 
-    let txId: string;
     if (signAndSend) {
-      // Preferred: single-step sign+send (avoids Privy preview modal that can fail on mobile)
-      txId = await signAndSend(tx);
-    } else {
-      const signedTx = await signTransaction(tx);
-      const rawTx = signedTx.serialize();
-      txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
+      // Preferred: single-step sign+send. Wallet already submitted; return immediately.
+      return await signAndSend(tx);
     }
 
-    for (let i = 0; i < 30; i++) {
+    const signedTx = await signTransaction(tx);
+    const rawTx = signedTx.serialize();
+    const txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
+
+    // Quick confirmation poll (max 12s) — don't block UX waiting for finalized state
+    for (let i = 0; i < 6; i++) {
       await new Promise(r => setTimeout(r, 2000));
       const status = await connection.getSignatureStatuses([txId]);
       const s = status?.value?.[0];

@@ -541,7 +541,15 @@ export const useEarnPositions = () => {
     walletAddress,
     brlRate: rate,
     solPrice,
-    isLoading: staking.isLoading,
+    // Only show loading on the very first fetch when there's nothing in DB or on-chain yet.
+    // After a withdraw, balances become 0 and we want to show the empty state, not a spinner.
+    isLoading:
+      staking.isLoading &&
+      stakingSnapshot.classicDeposited === 0 &&
+      stakingSnapshot.premiumDeposited === 0 &&
+      rwaHistory.length === 0 &&
+      staking.classicBalance === 0 &&
+      staking.premiumBalance === 0,
     summary,
     stakingPositions,
     farmingPositions,
