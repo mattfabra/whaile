@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
@@ -119,17 +119,12 @@ const tokenUsdValue = (symbol: string, amount: number, solPrice: number) => {
   return amount;
 };
 
-const useSolPrice = () => {
-  const fallback = 180;
-  const [price, setPrice] = (globalThis as any).React?.useState?.(fallback) ?? [fallback, () => {}];
-  return { price, setPrice, fallback };
-};
-
 export const useEarnPositions = () => {
   const { isAuthenticated, walletAddress, refreshBalance } = useUnifiedWallet();
   const { rate } = useUsdBrlRate();
   const { signVersionedTx } = useSolanaSign();
-  const { price: solPrice, setPrice: setSolPrice, fallback: solFallback } = useSolPrice();
+  const solFallback = 180;
+  const [solPrice, setSolPrice] = useState(solFallback);
 
   const signForStaking = async (tx: VersionedTransaction) => signVersionedTx(tx, walletAddress ?? undefined);
 
@@ -142,14 +137,14 @@ export const useEarnPositions = () => {
   const meteoraVault = useMeteoraVault();
   const maple = useMapleLending();
 
-  const [stakingSnapshot, setStakingSnapshot] = (globalThis as any).React?.useState?.<StakingSnapshot>({
+  const [stakingSnapshot, setStakingSnapshot] = useState<StakingSnapshot>({
     classicDeposited: 0,
     classicDate: null,
     premiumDeposited: 0,
     premiumDate: null,
-  }) ?? [{ classicDeposited: 0, classicDate: null, premiumDeposited: 0, premiumDate: null }, () => {}];
+  });
 
-  const [rwaHistory, setRwaHistory] = (globalThis as any).React?.useState?.<RwaHistoryItem[]>([]) ?? [[], () => {}];
+  const [rwaHistory, setRwaHistory] = useState<RwaHistoryItem[]>([]);
 
   useEffect(() => {
     let cancelled = false;
