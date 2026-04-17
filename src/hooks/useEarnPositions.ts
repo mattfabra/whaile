@@ -100,6 +100,14 @@ interface RwaHistoryItem {
   firstDate: string | null;
 }
 
+const emptySupabaseResponse = <T,>() => ({
+  data: [] as T[],
+  error: null,
+  count: null,
+  status: 200,
+  statusText: "timeout-fallback",
+});
+
 const STAKING_FALLBACK_APY = {
   classic: 7,
   premium: 8,
@@ -220,7 +228,7 @@ export const useEarnPositions = () => {
               .eq("wallet_address", walletAddress)
           ),
           HISTORY_TIMEOUT_MS,
-          { data: [], error: null },
+          emptySupabaseResponse<{ type: string; total_deposited_sol: number; first_deposit_at: string | null }>(),
           "earn staking history"
         ),
         withTimeoutFallback(
@@ -232,7 +240,7 @@ export const useEarnPositions = () => {
               .order("created_at", { ascending: true })
           ),
           HISTORY_TIMEOUT_MS,
-          { data: [], error: null },
+          emptySupabaseResponse<{ asset: string; amount_usdc: number; created_at: string }>(),
           "earn rwa history"
         ),
       ]);
@@ -261,7 +269,7 @@ export const useEarnPositions = () => {
                 .order("created_at", { ascending: true })
             ),
             HISTORY_TIMEOUT_MS,
-            { data: [], error: null },
+            emptySupabaseResponse<{ type: string; amount_sol: number; created_at: string }>(),
             "earn staking ledger"
           );
 
