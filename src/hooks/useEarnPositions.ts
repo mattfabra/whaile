@@ -541,15 +541,7 @@ export const useEarnPositions = () => {
     walletAddress,
     brlRate: rate,
     solPrice,
-    isLoading:
-      staking.isLoading ||
-      farming.isLoading ||
-      liquidity.isLoading ||
-      usdy.isLoading ||
-      kamino.isLoading ||
-      marginfi.isLoading ||
-      meteoraVault.isLoading ||
-      maple.isLoading,
+    isLoading: staking.isLoading,
     summary,
     stakingPositions,
     farmingPositions,
