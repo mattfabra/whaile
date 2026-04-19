@@ -84,38 +84,14 @@ export const StakingPositionCard = ({
       {/* Details */}
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div>
-          <span className="text-muted-foreground text-xs">Depositado</span>
+          <span className="text-muted-foreground text-xs">Total investido</span>
           <div className="font-semibold">{fmt(depositedSol)} SOL</div>
-        </div>
-        <div>
-          <span className="text-muted-foreground text-xs">Saldo atual</span>
-          <div className="font-semibold">{fmt(currentSolEquivalent)} SOL</div>
-        </div>
-        <div>
-          <span className="text-muted-foreground text-xs">Rendimento acumulado</span>
-          <div className={`font-semibold ${earnings >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-            {earnings >= 0 ? '+' : ''}{fmt(earnings)} SOL
-          </div>
-        </div>
-        <div>
-          <span className="text-muted-foreground text-xs">Rendimento em reais</span>
-          <div className={`font-semibold ${earnings >= 0 ? 'text-green-500' : 'text-destructive'}`}>
-            {earningsBrl !== null
-              ? `${earnings >= 0 ? '+' : ''}${fmtBrl(earningsBrl)}`
-              : '—'}
-          </div>
         </div>
         <div>
           <span className="text-muted-foreground text-xs flex items-center gap-1">
             <Calendar className="h-3 w-3" /> Investido em
           </span>
           <div className="font-semibold">{formattedDate}</div>
-        </div>
-        <div>
-          <span className="text-muted-foreground text-xs flex items-center gap-1">
-            <TrendingUp className="h-3 w-3" /> Projeção em 1 ano
-          </span>
-          <div className="font-semibold text-primary">+{fmt(projection1y)} SOL</div>
         </div>
       </div>
 
