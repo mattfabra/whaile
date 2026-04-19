@@ -1,91 +1,64 @@
 
-Objetivo: reescrever a aba "Posições" do Earn para que ela funcione como fonte de verdade dos investimentos do usuário, priorizando on-chain quando existir saldo real e usando Supabase apenas para histórico, datas e cálculo de rendimento.
 
-1. Diagnóstico e causa raiz
-- A implementação atual já mistura RPC + Supabase, mas está fragmentada em vários hooks e regras diferentes.
-- O card de Staking depende de `solEquivalent` e histórico parcial, então posições antigas podem continuar invisíveis.
-- A aba não centraliza todos os tipos de posição: hoje Staking/Farming/RWA aparecem de formas diferentes e Liquidez nem entra no fluxo principal.
-- A sincronização retroativa de staking está frágil e o `upsert` desejado pelo usuário não é seguro hoje porque `staking_deposits` não tem unicidade por `wallet_address,type`.
+## Diagnóstico dos 3 problemas
 
-2. Reescrita da aba Posições
-Vou substituir a lógica atual por um agregador único, isolado dentro do módulo Earn:
-- Criar um hook central `useEarnPositions` para montar uma lista única de posições.
-- Cada posição terá um formato padronizado: `id`, `category`, `title`, `subtitle`, `invested`, `currentValue`, `yield`, `depositDate`, `canWithdraw`, `withdrawAction`.
-- A UI da aba passará a renderizar essa lista agrupada em:
-  - Meu Rendimento
-  - Minha Liquidez
-  - Meus Grupos de Investimento
-  - Minha Renda Real
+**1. Rendimento Premium (jitoSOL) — `Cannot compute other amount threshold, with amount 1`**
+O cálculo `Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL)` em `jitoStaking.withdraw` recebe `currentSolEquivalent` que vem cheio de imprecisão de ponto flutuante. Quando o saldo é 0.001 jitoSOL ≈ 0.00103 SOL, o resultado vira `1` lamport — Jupiter rejeita pois é abaixo do mínimo viável para rotear. O `StakingPositionCard` chama `onWithdraw(currentSolEquivalent)` em SOL, mas o serviço reconverte para token novamente, causando dupla conversão e perda de precisão.
 
-3. Fonte de verdade por categoria
-- Staking:
-  - Buscar jitoSOL e bSOL diretamente on-chain via Helius/RPC.
-  - Calcular equivalente em SOL via `jupiter-proxy` com fallback 1.03/1.02.
-  - Se houver saldo on-chain sem histórico, criar/sincronizar registro retroativo no Supabase.
-  - Resgatar usando o fluxo atual de swap LST → SOL com assinatura Privy.
-- Liquidez:
-  - Ler depósitos do usuário em `farming_deposits` com prefixo `liq-`.
-  - Buscar posição atual on-chain via hook de liquidez.
-  - Exibir e resgatar direto da aba Posições.
-- Farming:
-  - Ler depósitos do Supabase.
-  - Buscar posição/rendimento atual via hook existente.
-  - Exibir controle e resgate na própria aba.
-- Renda Real:
-  - Ler histórico do Supabase.
-  - Usar hooks existentes para saldo atual.
-  - Exibir rendimento acumulado e ação de resgate/navegação.
+**2. Rendimento Clássico — `SolanaError #-32002` (Blockhash not found / tx not received)**
+O fluxo Clássico ainda usa o caminho antigo `signTransaction → connection.sendRawTransaction` (não usa `signAndSend`). Em mobile/Privy, o blockhash da quote Jupiter expira antes do envio. `signAndSendVersionedTx` já existe e funciona no Premium — basta o Clássico usar o mesmo caminho.
 
-4. Ajustes de dados necessários
-- Criar uma migration para adicionar uma restrição única compatível com sincronização retroativa de staking:
-  - `unique (wallet_address, type)` em uma tabela-resumo nova ou em uma nova tabela de snapshot
-  - manter `staking_deposits` como histórico de eventos
-- Melhor abordagem:
-  - manter `staking_deposits` como ledger
-  - criar `staking_positions` como estado resumido por `wallet_address + type`
-  - a aba Posições lê `staking_positions` para histórico resumido e o on-chain para saldo atual
-- Isso evita duplicidade, permite `upsert` seguro e não quebra o histórico existente.
+**3. jitoSOL não aparece no My Wallet/Portfolio**
+No `UnifiedWalletContext.fetchBalances` (linha 172): `if (!mint || !uiAmount || uiAmount <= 0) continue;`. Quando `uiAmount` é `0.000000001`, JavaScript pode arredondar para 0 ao parsear. Mas o real problema é que **o filtro está correto**, o jitoSOL está sendo filtrado no `MyWalletPanel` por `t.amount > 0` (que está OK). O usuário relatou anteriormente "ele aparece zerado" — isso significa que o RPC retornou 0 mas o Solscan mostra saldo. Causa: cache de RPC. Solução: filtrar por `amount > 0` (já feito), garantir que tokens com saldo real aparecem usando a soma agregada e adicionar fallback que **lê o saldo direto do mint do jitoSOL/bSOL** quando o token account principal retornar 0 mas existir um secundário.
 
-5. UI/UX da nova aba
-- Mostrar cards sempre que existir posição real, mesmo sem histórico completo.
-- Exibir:
-  - saldo atual
-  - valor investido
-  - rendimento acumulado
-  - data do primeiro aporte
-  - ação de resgate
-- Atualização automática a cada 60s.
-- Empty state apenas quando nenhuma categoria tiver posição.
-- Manter a política existente: botão "Resgatar" da aba Staking continua levando para "Posições".
+Na verdade revendo: `tokens.filter(t => t.amount > 0)` já oculta zerados. Se ainda aparece "0.000000" é porque o `amount` tem um residual minúsculo (ex: 1e-9). Solução: usar threshold `> 0.000001` ao filtrar visualmente.
 
-6. Escopo exato de arquivos
-- Reescrever:
-  - `src/components/earn/EarnPositions.tsx`
-- Criar/organizar lógica:
-  - `src/hooks/useEarnPositions.ts` ou `src/hooks/useEarnPositions/*`
-  - possivelmente um pequeno util para normalizar cards de posição
-- Ajustar integração:
-  - `src/hooks/useSolanaStaking.ts`
-  - `src/components/earn/StakingPositionCard.tsx`
-  - possivelmente cards de Farming/Liquidez/RWA para padronizar ações e métricas
-- Banco:
-  - migration para estrutura de sincronização estável do staking
+---
 
-7. Resultado esperado
-- Qualquer staking antigo com jitoSOL/bSOL real na wallet aparece em Posições.
-- O usuário consegue acompanhar e resgatar os investimentos pela aba Posições.
-- A aba passa a refletir a realidade do usuário: blockchain para saldo atual, Supabase para histórico e rendimento.
-- Nenhuma outra tela fora do Earn será alterada.
+## Plano de correção
 
-Detalhes técnicos
-- Prioridade de leitura:
-  - saldo atual: RPC/on-chain
-  - custo base, data e histórico: Supabase
-- Estratégia de rendimento:
-  - staking: `saldo atual em SOL - capital registrado`
-  - farming/liquidez: saldo/posição atual vs somatório depositado
-  - RWA: saldo atual vs total investido
-- Segurança e consistência:
-  - assinatura continua via `useSolanaSign`
-  - chamadas externas continuam via `jupiter-proxy`
-  - sem alterar Quick Trade, Alfred, Lending ou outras áreas
+### Fix 1 — Rendimento Premium: resgate funcional (jitoSOL)
+- Em `src/services/solana/jitoStaking.ts`, modificar `withdraw`:
+  - Receber **opcionalmente** o `tokenAmount` (em jitoSOL bruto) além de `amountSOL`. Se `tokenAmount` for fornecido, usar diretamente em lamports do token (sem dupla conversão).
+  - Garantir mínimo de **0.001 jitoSOL** (~1_000_000 lamports) para evitar erro do Jupiter.
+  - Trocar `slippageBps: 100` por `300` (3%) para LSTs pequenos — Jupiter consegue rotear melhor.
+- Em `useSolanaStaking.withdraw`, repassar `tokenBalance` (jitoSOL real on-chain) para o serviço.
+- Em `StakingPositionCard.handleWithdraw`, passar o `tokenBalance` para `onWithdraw` via segundo parâmetro, e em `EarnPositions.tsx` repassar para `staking.withdraw`.
+
+### Fix 2 — Rendimento Clássico: usar sign-and-send
+- Em `src/services/solana/classicStaking.ts`, replicar exatamente o padrão já usado no `jitoStaking`:
+  - Adicionar parâmetro `signAndSend?: (tx) => Promise<string>` ao `withdraw`.
+  - Se fornecido, usar `signAndSend(tx)` e retornar imediatamente (sem polling longo).
+- `useSolanaStaking` já passa `signAndSendTransaction` para ambos — sem mudanças nesse hook.
+- Aplicar a mesma proteção de slippage 300 bps e mínimo de token.
+
+### Fix 3 — jitoSOL "0.000000" sumindo do My Wallet
+- Em `src/components/wallet/MyWalletPanel.tsx`, trocar o filtro `t.amount > 0` por `t.amount > 1e-6` (oculta poeira < 0.000001).
+- Em `src/contexts/UnifiedWalletContext.tsx` (linha 172), o filtro `uiAmount <= 0` já elimina zeros — mas o `uiAmount` pode vir como `0` de um token account vazio paralelo. Adicionar threshold `<= 1e-9` e somar todas as ATAs corretamente (já feito via Map).
+- **Importante**: para o caso do usuário em que o Solscan mostra 0.001 jitoSOL mas a DEX mostra 0, é cache. Adicionar um botão visível "Atualizar saldos" já existe — garantir que ele força refetch sem cache (já força).
+
+### Fix 4 — Veracidade dos rendimentos
+- O cálculo atual `currentSolEquivalent - depositedSol` é correto **se** `depositedSol` (do banco) refletir o histórico real. Quando o usuário fez sync retroativo, `depositedSol` foi setado igual a `currentSolEquivalent` → rendimento aparece 0. Isso é matematicamente correto: não há histórico para calcular ganho.
+- Adicionar nota visual no card: quando `depositDate` veio de `retroactive_sync`, mostrar texto "Rendimento contabilizado a partir de hoje" em vez de "+0.0000 SOL" enganoso.
+- Marcar a coluna `source` no upsert (já é `retroactive_sync`) e ler isso no hook para passar uma flag `isRetroactive` ao card.
+
+### Fix 5 — Loading infinito após resgate total (regressão)
+- Em `useEarnPositions.ts` linha 577: `isLoading: staking.isLoading && stakingPositions.length === 0` — após resgate, `staking.isLoading` pode ficar travado em `true` se um refetch falhar. Adicionar timeout de segurança (5s) no `useSolanaStaking.refreshBalances` que sempre seta `isLoading=false`.
+
+---
+
+### Resumo de arquivos a editar
+1. `src/services/solana/jitoStaking.ts` — withdraw aceita tokenAmount, slippage 300, mínimo 0.001
+2. `src/services/solana/classicStaking.ts` — withdraw aceita signAndSend + tokenAmount + slippage 300
+3. `src/hooks/useSolanaStaking.ts` — withdraw repassa tokenBalance, timeout no refreshBalances
+4. `src/components/earn/StakingPositionCard.tsx` — passar tokenBalance ao onWithdraw, badge "rendimento desde hoje" se retroativo
+5. `src/components/earn/EarnPositions.tsx` — propagar tokenBalance no callback
+6. `src/hooks/useEarnPositions.ts` — expor flag `isRetroactive` por posição, repassar tokenBalance no withdraw
+7. `src/components/wallet/MyWalletPanel.tsx` — filtro `> 1e-6` para ocultar poeira
+
+### Validação esperada
+- Premium: clicar Resgatar com 0.001 jitoSOL → assinatura aparece → toast de sucesso instantâneo → saldo zera após refresh.
+- Clássico: clicar Resgatar com qualquer bSOL → assinatura única (sem preview modal) → sem erro -32002.
+- My Wallet: jitoSOL com 0 não aparece; com 0.001 aparece como "Jito Staked SOL · 0.0010".
+- Posições: cards continuam visíveis após resgate parcial; empty state aparece após resgate total.
+
