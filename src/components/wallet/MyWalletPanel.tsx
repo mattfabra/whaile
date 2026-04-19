@@ -179,12 +179,12 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {tokens.filter(t => t.amount > 0).length === 0 ? (
+                    {tokens.filter(t => t.amount > 1e-6).length === 0 ? (
                       <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
                         <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
                         <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
                       </div>
-                    ) : tokens.filter(t => t.amount > 0).map((token, i) => {
+                    ) : tokens.filter(t => t.amount > 1e-6).map((token, i) => {
                       const resolved = resolveToken(token.mint);
                       const displaySymbol = token.symbol || resolved.symbol;
                       const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
