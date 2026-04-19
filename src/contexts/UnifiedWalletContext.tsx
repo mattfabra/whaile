@@ -8,6 +8,9 @@ import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTok
 
 type WalletType = 'whaile' | 'external' | null;
 
+const FALLBACK_RPC_URL = 'https://api.mainnet-beta.solana.com';
+const TOKEN_PROGRAM_IDS = [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID] as const;
+
 interface TokenInfo {
   mint: string;
   amount: number;
@@ -50,6 +53,70 @@ interface UnifiedWalletContextType {
 const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
 
 const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+const BALANCE_RPC_URLS = Array.from(new Set([RPC_URL, FALLBACK_RPC_URL].filter(Boolean)));
+
+const parseTokenBalance = (tokenAmount: any): { amount: number; decimals: number } => {
+  const decimals = Number(tokenAmount?.decimals ?? 9);
+
+  if (typeof tokenAmount?.uiAmountString === 'string' && tokenAmount.uiAmountString.trim() !== '') {
+    const amount = parseFloat(tokenAmount.uiAmountString);
+    if (Number.isFinite(amount)) return { amount, decimals };
+  }
+
+  if (tokenAmount?.amount != null) {
+    const rawAmount = Number(tokenAmount.amount);
+    if (Number.isFinite(rawAmount)) {
+      return { amount: rawAmount / Math.pow(10, decimals), decimals };
+    }
+  }
+
+  if (typeof tokenAmount?.uiAmount === 'number' && Number.isFinite(tokenAmount.uiAmount)) {
+    return { amount: tokenAmount.uiAmount, decimals };
+  }
+
+  return { amount: 0, decimals };
+};
+
+const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
+  const connection = new Connection(rpcUrl, 'confirmed');
+  const pubkey = new PublicKey(walletAddress);
+  const [lamports, ...accountGroups] = await Promise.all([
+    connection.getBalance(pubkey),
+    ...TOKEN_PROGRAM_IDS.map((programId) =>
+      connection.getParsedTokenAccountsByOwner(pubkey, { programId })
+    ),
+  ]);
+
+  const tokenMap = new Map<string, TokenInfo>();
+
+  for (const group of accountGroups) {
+    for (const { account } of group.value) {
+      const parsedInfo = (account.data as any)?.parsed?.info;
+      const mint = parsedInfo?.mint as string | undefined;
+      if (!mint) continue;
+
+      const { amount, decimals } = parseTokenBalance(parsedInfo?.tokenAmount);
+      if (!Number.isFinite(amount) || amount <= 0) continue;
+
+      const cached = resolveToken(mint);
+      const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
+      const existing = tokenMap.get(mint);
+
+      tokenMap.set(mint, {
+        mint,
+        amount: (existing?.amount ?? 0) + amount,
+        decimals: knownToken?.decimals ?? cached.decimals ?? decimals,
+        symbol: knownToken?.symbol ?? (cached.symbol.includes('...') ? existing?.symbol : cached.symbol),
+      });
+    }
+  }
+
+  return {
+    rpcUrl,
+    solBalance: lamports / LAMPORTS_PER_SOL,
+    tokenMap,
+  };
+};
 
 const isSolanaAddress = (address?: string | null): address is string => {
   return Boolean(address && !address.startsWith('0x') && address.length >= 32);
@@ -152,54 +219,44 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     if (!activeAddress) { setSolBalance(0); setTokens([]); return; }
     setIsLoadingBalance(true);
     try {
-      const connection = new Connection(RPC_URL, 'confirmed');
-      const pubkey = new PublicKey(activeAddress);
-      const lamports = await connection.getBalance(pubkey);
-      setSolBalance(lamports / LAMPORTS_PER_SOL);
+      const results = await Promise.allSettled(
+        BALANCE_RPC_URLS.map((rpcUrl) => fetchBalancesFromRpc(rpcUrl, activeAddress))
+      );
 
-      const accountGroups = await Promise.all([
-        connection.getParsedTokenAccountsByOwner(pubkey, { programId: TOKEN_PROGRAM_ID }),
-        connection.getParsedTokenAccountsByOwner(pubkey, { programId: TOKEN_2022_PROGRAM_ID }),
-      ]);
+      const successfulResults = results
+        .filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof fetchBalancesFromRpc>>> => result.status === 'fulfilled')
+        .map(result => result.value);
 
-      const tokenMap = new Map<string, TokenInfo>();
-      for (const group of accountGroups) {
-        for (const { account } of group.value) {
-          const parsedInfo = (account.data as any)?.parsed?.info;
-          const mint = parsedInfo?.mint as string | undefined;
-          if (!mint) continue;
-
-          const tokenAmount = parsedInfo?.tokenAmount;
-          const decimals = (tokenAmount?.decimals as number | undefined) ?? 9;
-
-          // Robust amount extraction: prefer uiAmountString, fallback to amount/10^decimals
-          let amount = 0;
-          if (tokenAmount?.uiAmountString) {
-            amount = parseFloat(tokenAmount.uiAmountString);
-          } else if (tokenAmount?.amount != null) {
-            amount = Number(tokenAmount.amount) / Math.pow(10, decimals);
-          } else if (typeof tokenAmount?.uiAmount === 'number') {
-            amount = tokenAmount.uiAmount;
-          }
-
-          if (!isFinite(amount) || amount <= 0) continue;
-
-          const cached = resolveToken(mint);
-          const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
-          const nextDecimals = knownToken?.decimals ?? cached.decimals ?? decimals;
-          const symbol = knownToken?.symbol ?? (cached.symbol.includes('...') ? undefined : cached.symbol);
-          const existing = tokenMap.get(mint);
-
-          tokenMap.set(mint, {
-            mint,
-            amount: (existing?.amount ?? 0) + amount,
-            decimals: nextDecimals,
-            symbol,
-          });
-        }
+      if (successfulResults.length === 0) {
+        throw new Error('Nenhum RPC conseguiu carregar os saldos on-chain.');
       }
 
-      setTokens(Array.from(tokenMap.values()));
+      const mergedTokens = new Map<string, TokenInfo>();
+      let nextSolBalance = 0;
+
+      for (const result of successfulResults) {
+        nextSolBalance = Math.max(nextSolBalance, result.solBalance);
+
+        result.tokenMap.forEach((token, mint) => {
+          const existing = mergedTokens.get(mint);
+          if (!existing || token.amount > existing.amount) {
+            mergedTokens.set(mint, token);
+          }
+        });
+      }
+
+      setSolBalance(nextSolBalance);
+      setTokens(Array.from(mergedTokens.values()).sort((a, b) => b.amount - a.amount));
+
+      const rpcDisagreements = successfulResults.filter((result) => {
+        const jitoAmount = result.tokenMap.get('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn')?.amount ?? 0;
+        const mergedJitoAmount = mergedTokens.get('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn')?.amount ?? 0;
+        return jitoAmount !== mergedJitoAmount;
+      });
+
+      if (rpcDisagreements.length > 0) {
+        console.warn('[UnifiedWallet] RPC divergence detected for SPL balances:', rpcDisagreements.map((item) => item.rpcUrl));
+      }
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
     } finally {
