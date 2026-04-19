@@ -115,16 +115,30 @@ export const classicStaking = {
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     walletAddress: string,
     amountSOL: number,
-    signAndSend?: (tx: VersionedTransaction) => Promise<string>
+    signAndSend?: (tx: VersionedTransaction) => Promise<string>,
+    tokenAmount?: number
   ): Promise<string> {
-    const rate = await this.getExchangeRate(connection);
-    const bsolAmount = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
+    // Compute bSOL amount in lamports.
+    // If tokenAmount provided, use it directly (no double conversion / precision loss).
+    let bsolLamports: number;
+    if (tokenAmount && tokenAmount > 0) {
+      bsolLamports = Math.floor(tokenAmount * LAMPORTS_PER_SOL);
+    } else {
+      const rate = await this.getExchangeRate(connection);
+      bsolLamports = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
+    }
+
+    // Jupiter rejects tiny amounts. Enforce a sane minimum (≈ 0.001 bSOL).
+    const MIN_LAMPORTS = 1_000_000;
+    if (bsolLamports < MIN_LAMPORTS) {
+      bsolLamports = MIN_LAMPORTS;
+    }
 
     const quote = await callJupiterProxy('quote', {
       inputMint: BSOL_MINT,
       outputMint: SOL_MINT,
-      amount: bsolAmount.toString(),
-      slippageBps: 100,
+      amount: bsolLamports.toString(),
+      slippageBps: 300,
     });
 
     const swapData = await callJupiterProxy('swap', {

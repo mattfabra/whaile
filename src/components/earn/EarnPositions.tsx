@@ -143,7 +143,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
               apyPercent={position.apyPercent}
               isWithdrawing={stakingActions.isWithdrawing}
               onWithdraw={async (amount) => {
-                await stakingActions.withdraw(position.type, amount);
+                await stakingActions.withdraw(position.type, amount, position.tokenBalance);
               }}
               onNavigateStaking={() => onNavigateTab("staking")}
             />

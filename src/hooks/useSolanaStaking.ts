@@ -102,6 +102,8 @@ export const useSolanaStaking = (
   const refreshBalances = useCallback(async () => {
     if (!walletAddress) return;
     setIsLoading(true);
+    // Safety timeout: never let isLoading stay true forever (e.g. RPC hang)
+    const safetyTimer = setTimeout(() => setIsLoading(false), 8000);
     try {
       // Primary source: UnifiedWalletContext tokens (matches My Wallet)
       // Fallback source: direct RPC via service (in case context hasn't loaded yet)
@@ -145,6 +147,7 @@ export const useSolanaStaking = (
     } catch (error) {
       console.error('Error loading staking balances:', error);
     } finally {
+      clearTimeout(safetyTimer);
       setIsLoading(false);
     }
   }, [walletAddress, calculateEarnings, connection, contextBsolBalance, contextJitoBalance]);
@@ -188,12 +191,12 @@ export const useSolanaStaking = (
     }
   }, [walletAddress, signTransaction, toast, refreshBalances, connection]);
 
-  const withdraw = useCallback(async (type: StakingType, amount: number) => {
+  const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number) => {
     if (!walletAddress || !signTransaction) {
       toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para resgatar.' });
       return;
     }
-    if (amount <= 0) {
+    if (amount <= 0 && (!tokenAmount || tokenAmount <= 0)) {
       toast({ variant: 'destructive', title: 'Valor inválido', description: 'Digite um valor válido para resgatar.' });
       return;
     }
@@ -206,7 +209,8 @@ export const useSolanaStaking = (
         signTransaction,
         walletAddress,
         amount,
-        signAndSendTransaction || undefined
+        signAndSendTransaction || undefined,
+        tokenAmount
       );
       await subtractStoredDeposit(walletAddress, type, amount);
       toast({

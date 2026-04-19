@@ -112,16 +112,30 @@ export const jitoStaking = {
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     walletAddress: string,
     amountSOL: number,
-    signAndSend?: (tx: VersionedTransaction) => Promise<string>
+    signAndSend?: (tx: VersionedTransaction) => Promise<string>,
+    tokenAmount?: number
   ): Promise<string> {
-    const rate = await this.getExchangeRate(connection);
-    const jitosolAmount = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
+    // Compute jitoSOL amount in lamports.
+    // If tokenAmount provided, use it directly (no double conversion / no precision loss).
+    let jitosolLamports: number;
+    if (tokenAmount && tokenAmount > 0) {
+      jitosolLamports = Math.floor(tokenAmount * LAMPORTS_PER_SOL);
+    } else {
+      const rate = await this.getExchangeRate(connection);
+      jitosolLamports = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
+    }
+
+    // Jupiter rejects tiny amounts. Enforce a sane minimum (≈ 0.001 jitoSOL).
+    const MIN_LAMPORTS = 1_000_000;
+    if (jitosolLamports < MIN_LAMPORTS) {
+      jitosolLamports = MIN_LAMPORTS;
+    }
 
     const quote = await callJupiterProxy('quote', {
       inputMint: JITOSOL_MINT,
       outputMint: SOL_MINT,
-      amount: jitosolAmount.toString(),
-      slippageBps: 100,
+      amount: jitosolLamports.toString(),
+      slippageBps: 300,
     });
 
     const swapData = await callJupiterProxy('swap', {
