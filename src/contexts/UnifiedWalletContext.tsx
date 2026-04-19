@@ -167,19 +167,32 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         for (const { account } of group.value) {
           const parsedInfo = (account.data as any)?.parsed?.info;
           const mint = parsedInfo?.mint as string | undefined;
-          const uiAmount = parsedInfo?.tokenAmount?.uiAmount as number | undefined;
-          const decimals = parsedInfo?.tokenAmount?.decimals as number | undefined;
-          if (!mint || !uiAmount || uiAmount <= 0) continue;
+          if (!mint) continue;
+
+          const tokenAmount = parsedInfo?.tokenAmount;
+          const decimals = (tokenAmount?.decimals as number | undefined) ?? 9;
+
+          // Robust amount extraction: prefer uiAmountString, fallback to amount/10^decimals
+          let amount = 0;
+          if (tokenAmount?.uiAmountString) {
+            amount = parseFloat(tokenAmount.uiAmountString);
+          } else if (tokenAmount?.amount != null) {
+            amount = Number(tokenAmount.amount) / Math.pow(10, decimals);
+          } else if (typeof tokenAmount?.uiAmount === 'number') {
+            amount = tokenAmount.uiAmount;
+          }
+
+          if (!isFinite(amount) || amount <= 0) continue;
 
           const cached = resolveToken(mint);
           const knownToken = SOLANA_KNOWN_TOKENS.find(t => t.address === mint);
-          const nextDecimals = knownToken?.decimals ?? cached.decimals ?? decimals ?? 9;
+          const nextDecimals = knownToken?.decimals ?? cached.decimals ?? decimals;
           const symbol = knownToken?.symbol ?? (cached.symbol.includes('...') ? undefined : cached.symbol);
           const existing = tokenMap.get(mint);
 
           tokenMap.set(mint, {
             mint,
-            amount: (existing?.amount ?? 0) + uiAmount,
+            amount: (existing?.amount ?? 0) + amount,
             decimals: nextDecimals,
             symbol,
           });
