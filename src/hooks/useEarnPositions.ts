@@ -341,14 +341,17 @@ export const useEarnPositions = () => {
 
   const stakingPositions = useMemo<StakingPositionItem[]>(() => {
     const items: StakingPositionItem[] = [];
+    // Posição é considerada ATIVA somente quando há saldo on-chain real (token ou SOL equivalente)
+    // Snapshot do banco sozinho não basta, pois pode estar desatualizado após resgate.
+    const EPS = 1e-6;
 
-    if (staking.classicBalance > 0 || staking.classicSolEquivalent > 0 || stakingSnapshot.classicDeposited > 0) {
+    if (staking.classicBalance > EPS || staking.classicSolEquivalent > EPS) {
       items.push({
         id: "staking-classic",
         category: "staking",
         type: "classic",
         title: "Rendimento Clássico",
-        depositedSol: stakingSnapshot.classicDeposited,
+        depositedSol: Math.max(stakingSnapshot.classicDeposited, staking.classicSolEquivalent),
         currentSolEquivalent: staking.classicSolEquivalent,
         tokenBalance: staking.classicBalance,
         depositDate: stakingSnapshot.classicDate,
@@ -356,13 +359,13 @@ export const useEarnPositions = () => {
       });
     }
 
-    if (staking.premiumBalance > 0 || staking.premiumSolEquivalent > 0 || stakingSnapshot.premiumDeposited > 0) {
+    if (staking.premiumBalance > EPS || staking.premiumSolEquivalent > EPS) {
       items.push({
         id: "staking-premium",
         category: "staking",
         type: "premium",
         title: "Rendimento Premium",
-        depositedSol: stakingSnapshot.premiumDeposited,
+        depositedSol: Math.max(stakingSnapshot.premiumDeposited, staking.premiumSolEquivalent),
         currentSolEquivalent: staking.premiumSolEquivalent,
         tokenBalance: staking.premiumBalance,
         depositDate: stakingSnapshot.premiumDate,

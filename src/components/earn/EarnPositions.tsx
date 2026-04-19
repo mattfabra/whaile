@@ -102,24 +102,11 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3">
           <Card className="p-4">
             <p className="text-xs text-muted-foreground">Total investido</p>
             <p className="text-2xl font-bold">{convertMoney(summary.totalInvestedUsd, brlRate)}</p>
           </Card>
-          <Card className="p-4">
-            <p className="text-xs text-muted-foreground">Saldo atual</p>
-            <p className="text-2xl font-bold">{convertMoney(summary.totalCurrentUsd, brlRate)}</p>
-          </Card>
-          <Card className="p-4">
-            <p className="text-xs text-muted-foreground">Rendimento estimado hoje</p>
-            <p className="text-2xl font-bold text-accent">+{convertMoney(summary.totalDailyUsd, brlRate)}</p>
-          </Card>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary">Rendimento total: +{convertMoney(summary.totalYieldUsd, brlRate)}</Badge>
-          <Badge variant="outline">Atualização automática: 60s</Badge>
         </div>
       </Card>
 
