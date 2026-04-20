@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
@@ -10,6 +10,8 @@ const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta
 
 const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
 const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
+
+const EPS = 1e-6;
 
 export type StakingType = 'classic' | 'premium';
 
@@ -54,12 +56,11 @@ const addStoredDeposit = async (
 };
 
 const subtractStoredDeposit = async (walletAddress: string, type: StakingType, amount: number) => {
-  // Insert a negative record to track withdrawals
   await supabase.from('staking_deposits').insert({
     wallet_address: walletAddress,
     type,
     amount_sol: -amount,
-    exchange_rate: 1, // not relevant for withdrawals
+    exchange_rate: 1,
   });
 };
 
@@ -77,12 +78,14 @@ export const useSolanaStaking = (
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  // Track which type the user is actively withdrawing — only this type may be zeroed by a refresh
+  const withdrawingTypeRef = useRef<StakingType | null>(null);
+  const balancesRef = useRef<StakingBalances>(balances);
+  balancesRef.current = balances;
   const { toast } = useToast();
 
   const connection = useMemo(() => new Connection(RPC_URL, 'confirmed'), []);
 
-  // Read LST balances from UnifiedWalletContext (same source as My Wallet)
-  // This guarantees parity: if it shows in My Wallet, it shows here.
   const contextJitoBalance = useMemo(
     () => tokens.find(t => t.mint === JITOSOL_MINT)?.amount ?? 0,
     [tokens]
@@ -99,59 +102,77 @@ export const useSolanaStaking = (
     return solEquivalent - deposited;
   }, [walletAddress]);
 
+  // Read on-chain balance for a single staking type. Resilient to transient zeros.
+  const readType = useCallback(async (type: StakingType): Promise<{ tokenBalance: number; solEquivalent: number }> => {
+    const service = type === 'classic' ? classicStaking : jitoStaking;
+    const contextBalance = type === 'classic' ? contextBsolBalance : contextJitoBalance;
+    const fallbackRate = type === 'classic' ? 1.02 : 1.03;
+
+    const [rpc, rate] = await Promise.all([
+      service.getBalance(connection, walletAddress!).catch(() => ({ tokenBalance: 0, solEquivalent: 0 })),
+      service.getExchangeRate(connection).catch(() => fallbackRate),
+    ]);
+
+    const tokenBalance = Math.max(contextBalance, rpc.tokenBalance);
+    return { tokenBalance, solEquivalent: tokenBalance * rate };
+  }, [connection, contextBsolBalance, contextJitoBalance, walletAddress]);
+
+  // Refresh a single type with anti-transient-zero protection.
+  const refreshType = useCallback(async (type: StakingType) => {
+    if (!walletAddress) return;
+
+    const prev = balancesRef.current;
+    const prevToken = type === 'classic' ? prev.classicBalance : prev.premiumBalance;
+    const prevSol = type === 'classic' ? prev.classicSolEquivalent : prev.premiumSolEquivalent;
+
+    let read = await readType(type);
+
+    // Anti transient-zero: if we had balance and now read 0, retry once after 2s.
+    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type) {
+      console.warn(`[useSolanaStaking] transient zero detected for ${type}, retrying in 2s`);
+      await new Promise(r => setTimeout(r, 2000));
+      read = await readType(type);
+    }
+
+    // If still zero but DB says we have a position AND user did NOT withdraw this type → keep last known.
+    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type) {
+      const dbDeposit = await getStoredDeposit(walletAddress, type);
+      if (dbDeposit && dbDeposit > EPS) {
+        console.warn(`[useSolanaStaking] keeping last known ${type} balance — DB has ${dbDeposit} but on-chain returned 0`);
+        return; // do NOT update — preserve previous state
+      }
+    }
+
+    const earnings = await calculateEarnings(read.solEquivalent, type);
+
+    setBalances(p => ({
+      ...p,
+      ...(type === 'classic'
+        ? { classicBalance: read.tokenBalance, classicSolEquivalent: read.solEquivalent, classicEarnings: earnings }
+        : { premiumBalance: read.tokenBalance, premiumSolEquivalent: read.solEquivalent, premiumEarnings: earnings }),
+    }));
+
+    console.log(`[useSolanaStaking] refresh ${type}`, {
+      tokenBalance: read.tokenBalance,
+      solEquivalent: read.solEquivalent,
+      prevToken,
+      prevSol,
+    });
+  }, [walletAddress, readType, calculateEarnings]);
+
   const refreshBalances = useCallback(async () => {
     if (!walletAddress) return;
     setIsLoading(true);
-    // Safety timeout: never let isLoading stay true forever (e.g. RPC hang)
     const safetyTimer = setTimeout(() => setIsLoading(false), 8000);
     try {
-      // Primary source: UnifiedWalletContext tokens (matches My Wallet)
-      // Fallback source: direct RPC via service (in case context hasn't loaded yet)
-      const [classicRpc, premiumRpc] = await Promise.all([
-        classicStaking.getBalance(connection, walletAddress).catch(() => ({ tokenBalance: 0, solEquivalent: 0 })),
-        jitoStaking.getBalance(connection, walletAddress).catch(() => ({ tokenBalance: 0, solEquivalent: 0 })),
-      ]);
-
-      // Use the maximum of context vs RPC (context is more reliable since My Wallet uses it)
-      const classicTokenBalance = Math.max(contextBsolBalance, classicRpc.tokenBalance);
-      const premiumTokenBalance = Math.max(contextJitoBalance, premiumRpc.tokenBalance);
-
-      // Get current exchange rates for SOL equivalent
-      const [classicRate, premiumRate] = await Promise.all([
-        classicStaking.getExchangeRate(connection).catch(() => 1.02),
-        jitoStaking.getExchangeRate(connection).catch(() => 1.03),
-      ]);
-
-      const classicSolEquivalent = classicTokenBalance * classicRate;
-      const premiumSolEquivalent = premiumTokenBalance * premiumRate;
-
-      const [classicEarnings, premiumEarnings] = await Promise.all([
-        calculateEarnings(classicSolEquivalent, 'classic'),
-        calculateEarnings(premiumSolEquivalent, 'premium')
-      ]);
-
-      console.log('[useSolanaStaking] balances', {
-        classicTokenBalance, premiumTokenBalance,
-        classicSolEquivalent, premiumSolEquivalent,
-        contextJitoBalance, contextBsolBalance,
-        premiumSource: premiumTokenBalance === contextJitoBalance ? 'context' : 'rpc',
-      });
-
-      setBalances({
-        classicBalance: classicTokenBalance,
-        premiumBalance: premiumTokenBalance,
-        classicSolEquivalent,
-        premiumSolEquivalent,
-        classicEarnings,
-        premiumEarnings
-      });
-    } catch (error) {
-      console.error('Error loading staking balances:', error);
+      await Promise.all([refreshType('classic'), refreshType('premium')]);
+    } catch (e) {
+      console.error('Error loading staking balances:', e);
     } finally {
       clearTimeout(safetyTimer);
       setIsLoading(false);
     }
-  }, [walletAddress, calculateEarnings, connection, contextBsolBalance, contextJitoBalance]);
+  }, [walletAddress, refreshType]);
 
   useEffect(() => {
     refreshBalances();
@@ -173,11 +194,12 @@ export const useSolanaStaking = (
       const exchangeRate = await service.getExchangeRate(connection);
       const txId = await service.deposit(connection, signTransaction, walletAddress, amount);
       await addStoredDeposit(walletAddress, type, amount, exchangeRate);
-      toast({
-        title: 'Depósito realizado!',
-        description: `${amount} SOL depositados com sucesso.`
-      });
-      await refreshBalances();
+      toast({ title: 'Depósito realizado!', description: `${amount} SOL depositados com sucesso.` });
+      // Only refresh the type that changed
+      await refreshType(type);
+      // Deferred refreshes to capture on-chain propagation
+      setTimeout(() => refreshType(type), 4000);
+      setTimeout(() => refreshType(type), 10000);
       return txId;
     } catch (error: any) {
       console.error('Deposit error:', error);
@@ -190,7 +212,7 @@ export const useSolanaStaking = (
     } finally {
       setIsDepositing(false);
     }
-  }, [walletAddress, signTransaction, toast, refreshBalances, connection]);
+  }, [walletAddress, signTransaction, toast, refreshType, connection]);
 
   const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number) => {
     if (!walletAddress || !signTransaction) {
@@ -203,6 +225,7 @@ export const useSolanaStaking = (
     }
 
     setIsWithdrawing(true);
+    withdrawingTypeRef.current = type;
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;
       const txId = await service.withdraw(
@@ -214,14 +237,19 @@ export const useSolanaStaking = (
         tokenAmount
       );
       await subtractStoredDeposit(walletAddress, type, amount);
-      toast({
-        title: 'Resgate realizado!',
-        description: `${amount} SOL resgatados com sucesso.`
-      });
-      await refreshBalances();
+      toast({ title: 'Resgate realizado!', description: `${amount} SOL resgatados com sucesso.` });
+      // Only refresh the type that was withdrawn
+      await refreshType(type);
+      // Deferred reconciliation — confirm propagation. Clear withdrawing flag after the last one.
+      setTimeout(() => refreshType(type), 4000);
+      setTimeout(async () => {
+        await refreshType(type);
+        if (withdrawingTypeRef.current === type) withdrawingTypeRef.current = null;
+      }, 10000);
       return txId;
     } catch (error: any) {
       console.error('Withdraw error:', error);
+      withdrawingTypeRef.current = null;
       toast({
         variant: 'destructive',
         title: 'Erro ao resgatar',
@@ -231,7 +259,7 @@ export const useSolanaStaking = (
     } finally {
       setIsWithdrawing(false);
     }
-  }, [walletAddress, signTransaction, signAndSendTransaction, toast, refreshBalances, connection]);
+  }, [walletAddress, signTransaction, signAndSendTransaction, toast, refreshType, connection]);
 
   return {
     ...balances,
@@ -240,6 +268,7 @@ export const useSolanaStaking = (
     isWithdrawing,
     deposit,
     withdraw,
-    refreshBalances
+    refreshBalances,
+    refreshType,
   };
 };
