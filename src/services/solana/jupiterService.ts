@@ -308,7 +308,8 @@ class JupiterService {
   async executeSwap(
     quote: JupiterQuoteResponse,
     userPublicKey: string,
-    signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>
+    signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
+    onSignatureSent?: (txSignature: string) => void
   ): Promise<JupiterSwapResult> {
     try {
       console.log('🪐 [Jupiter] Building swap transaction...', { userPublicKey });
