@@ -341,11 +341,16 @@ export const useEarnPositions = () => {
 
   const stakingPositions = useMemo<StakingPositionItem[]>(() => {
     const items: StakingPositionItem[] = [];
-    // Posição é considerada ATIVA somente quando há saldo on-chain real (token ou SOL equivalente)
-    // Snapshot do banco sozinho não basta, pois pode estar desatualizado após resgate.
+    // Posição é ATIVA quando há saldo on-chain OU o banco confirma posição com depósito > 0.
+    // Isso impede que glitches transitórios de RPC removam cards de posições reais.
     const EPS = 1e-6;
 
-    if (staking.classicBalance > EPS || staking.classicSolEquivalent > EPS) {
+    const classicActive =
+      staking.classicBalance > EPS ||
+      staking.classicSolEquivalent > EPS ||
+      stakingSnapshot.classicDeposited > EPS;
+
+    if (classicActive) {
       items.push({
         id: "staking-classic",
         category: "staking",
@@ -359,7 +364,12 @@ export const useEarnPositions = () => {
       });
     }
 
-    if (staking.premiumBalance > EPS || staking.premiumSolEquivalent > EPS) {
+    const premiumActive =
+      staking.premiumBalance > EPS ||
+      staking.premiumSolEquivalent > EPS ||
+      stakingSnapshot.premiumDeposited > EPS;
+
+    if (premiumActive) {
       items.push({
         id: "staking-premium",
         category: "staking",
