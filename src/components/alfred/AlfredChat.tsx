@@ -9,6 +9,7 @@ import { AlfredConfirmationModal } from "./AlfredConfirmationModal";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useTransactionToast } from "@/hooks/useTransactionToast";
 
 const SUGGESTION_CHIPS = [
   { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
