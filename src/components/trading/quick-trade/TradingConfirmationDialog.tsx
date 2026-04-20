@@ -14,8 +14,10 @@ import { calculateSwapFee, saveFeeToDB } from "@/services/solana/whaileFeeServic
 import { supabase } from "@/integrations/supabase/client";
 import { VersionedTransaction } from "@solana/web3.js";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTransactionToast } from "@/hooks/useTransactionToast";
 
-const EXECUTION_TIMEOUT_MS = 90000;
+const EXECUTION_TIMEOUT_MS = 30000;
+const ALLOW_CLOSE_AFTER_MS = 15000;
 
 interface TradingConfirmationDialogProps {
   open: boolean;
