@@ -134,6 +134,7 @@ export const useSolanaStaking = (
         classicTokenBalance, premiumTokenBalance,
         classicSolEquivalent, premiumSolEquivalent,
         contextJitoBalance, contextBsolBalance,
+        premiumSource: premiumTokenBalance === contextJitoBalance ? 'context' : 'rpc',
       });
 
       setBalances({
