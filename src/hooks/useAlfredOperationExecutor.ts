@@ -67,7 +67,7 @@ export function useAlfredOperationExecutor() {
   const { signVersionedTx, signLegacyTx } = useSolanaSign();
 
   // ─── SWAP ───
-  const executeSwap = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeSwap = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
     console.log(`🔍 [AlfredExecutor] Raw confirmation data:`, JSON.stringify(data, null, 2));
