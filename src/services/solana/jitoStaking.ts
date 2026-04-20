@@ -27,6 +27,33 @@ async function callJupiterProxy(endpoint: string, params: Record<string, any>): 
   return data;
 }
 
+const parseTokenAmount = (tokenAmount: any, fallbackDecimals = 9): number => {
+  const decimals = Number.isFinite(Number(tokenAmount?.decimals)) ? Number(tokenAmount.decimals) : fallbackDecimals;
+  const rawAmount = typeof tokenAmount?.amount === 'string'
+    ? tokenAmount.amount
+    : tokenAmount?.amount != null
+      ? String(tokenAmount.amount)
+      : '';
+
+  if (rawAmount) {
+    const normalized = rawAmount.replace(/^0+/, '') || '0';
+    if (normalized === '0') return 0;
+    const padded = normalized.padStart(decimals + 1, '0');
+    const whole = padded.slice(0, -decimals) || '0';
+    const fraction = padded.slice(-decimals).replace(/0+$/, '');
+    return Number(fraction ? `${whole}.${fraction}` : whole);
+  }
+
+  const uiAmountString = tokenAmount?.uiAmountString;
+  if (typeof uiAmountString === 'string' && uiAmountString.trim() !== '') {
+    const parsed = Number(uiAmountString);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+
+  const uiAmount = Number(tokenAmount?.uiAmount);
+  return Number.isFinite(uiAmount) ? uiAmount : 0;
+};
+
 export const jitoStaking = {
   async getExchangeRate(connection: Connection): Promise<number> {
     try {
@@ -52,8 +79,7 @@ export const jitoStaking = {
         for (const acc of group.value) {
           const info = (acc.account.data as any)?.parsed?.info;
           const mint = info?.mint;
-          const uiAmount = info?.tokenAmount?.uiAmount;
-          if (mint === targetMint && typeof uiAmount === 'number') tokenBalance += uiAmount;
+          if (mint === targetMint) tokenBalance += parseTokenAmount(info?.tokenAmount, 9);
         }
       }
 
