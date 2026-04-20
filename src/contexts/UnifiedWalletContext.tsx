@@ -217,6 +217,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
   const fetchBalances = useCallback(async () => {
     if (!activeAddress) { setSolBalance(0); setTokens([]); return; }
+    console.log('[UnifiedWallet] 🔍 Fetching on-chain balances for active address:', activeAddress, '| type:', activeWalletType);
     setIsLoadingBalance(true);
     try {
       const results = await Promise.allSettled(
@@ -246,7 +247,13 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       }
 
       setSolBalance(nextSolBalance);
-      setTokens(Array.from(mergedTokens.values()).sort((a, b) => b.amount - a.amount));
+      const finalTokens = Array.from(mergedTokens.values()).sort((a, b) => b.amount - a.amount);
+      setTokens(finalTokens);
+      console.log('[UnifiedWallet] ✅ Balances loaded:', {
+        sol: nextSolBalance,
+        tokenCount: finalTokens.length,
+        mints: finalTokens.map(t => `${t.symbol ?? '?'}=${t.amount}`),
+      });
 
       const rpcDisagreements = successfulResults.filter((result) => {
         const jitoAmount = result.tokenMap.get('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn')?.amount ?? 0;
