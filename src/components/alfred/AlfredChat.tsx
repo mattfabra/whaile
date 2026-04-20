@@ -73,14 +73,33 @@ export function AlfredChat() {
 
   const handleConfirm = async () => {
     if (!confirmationData) return;
-    toast.info("Processando operação...");
-    const result = await execute(confirmationData);
-    // Call confirmOperation FIRST to add extrato, then dismiss modal
+
+    let progressToastId: string | number | null = null;
+
+    // When the Privy signature is captured, immediately close the Whaile modal
+    // and shift progress tracking to a background toast.
+    const handleSignatureSent = (sig: string) => {
+      console.log(`✍️ [AlfredChat] Signature received (${sig.slice(0, 8)}…), dismissing modal.`);
+      progressToastId = txToast.start('Enviando à rede Solana');
+      dismissConfirmation();
+    };
+
+    const result = await execute(confirmationData, { onSignatureSent: handleSignatureSent });
+    // Persist extrato (this also dismisses modal if not already closed)
     await confirmOperation(result);
+
     if (result.success) {
-      toast.success("Operação realizada com sucesso! ✅");
+      if (progressToastId !== null) {
+        txToast.confirm(progressToastId, result.txSignature, 'Operação concluída');
+      } else {
+        toast.success('Operação realizada com sucesso! ✅');
+      }
     } else {
-      toast.error(result.error || "Operação falhou");
+      if (progressToastId !== null) {
+        txToast.fail(progressToastId, result.error || 'Operação falhou');
+      } else {
+        toast.error(result.error || 'Operação falhou');
+      }
     }
   };
 
