@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
@@ -100,6 +100,18 @@ interface RwaHistoryItem {
   firstDate: string | null;
 }
 
+const EPS = 1e-6;
+
+const EMPTY_STAKING_SNAPSHOT: StakingSnapshot = {
+  classicDeposited: 0,
+  classicDate: null,
+  premiumDeposited: 0,
+  premiumDate: null,
+};
+
+const hasStakingSnapshotValue = (snapshot: StakingSnapshot) =>
+  snapshot.classicDeposited > EPS || snapshot.premiumDeposited > EPS;
+
 const emptySupabaseResponse = <T,>() => ({
   data: [] as T[],
   error: null,
@@ -153,14 +165,12 @@ export const useEarnPositions = () => {
   const meteoraVault = useMeteoraVault();
   const maple = useMapleLending();
 
-  const [stakingSnapshot, setStakingSnapshot] = useState<StakingSnapshot>({
-    classicDeposited: 0,
-    classicDate: null,
-    premiumDeposited: 0,
-    premiumDate: null,
-  });
+  const [stakingSnapshot, setStakingSnapshot] = useState<StakingSnapshot>(EMPTY_STAKING_SNAPSHOT);
 
   const [rwaHistory, setRwaHistory] = useState<RwaHistoryItem[]>([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const lastValidStakingSnapshotRef = useRef<StakingSnapshot | null>(null);
+  const lastValidStakingPositionsRef = useRef<StakingPositionItem[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -211,44 +221,48 @@ export const useEarnPositions = () => {
 
   useEffect(() => {
     if (!walletAddress) {
-      setStakingSnapshot({ classicDeposited: 0, classicDate: null, premiumDeposited: 0, premiumDate: null });
-      setRwaHistory([]);
+      setIsHistoryLoading(false);
       return;
     }
 
     let cancelled = false;
 
     const loadHistory = async () => {
-      const [stakingResult, rwaResult] = await Promise.all([
+      setIsHistoryLoading(true);
+      const stakingHistoryPromise = supabase
+        .from("staking_positions")
+        .select("type, total_deposited_sol, first_deposit_at")
+        .eq("wallet_address", walletAddress);
+      const rwaHistoryPromise = supabase
+        .from("rwa_investments")
+        .select("asset, amount_usdc, created_at")
+        .eq("wallet_address", walletAddress)
+        .order("created_at", { ascending: true });
+
+      const [stakingSettled, rwaSettled] = await Promise.allSettled([
         withTimeoutFallback(
-          Promise.resolve(
-            supabase
-              .from("staking_positions")
-              .select("type, total_deposited_sol, first_deposit_at")
-              .eq("wallet_address", walletAddress)
-          ),
+          Promise.resolve(stakingHistoryPromise),
           HISTORY_TIMEOUT_MS,
           emptySupabaseResponse<{ type: string; total_deposited_sol: number; first_deposit_at: string | null }>(),
           "earn staking history"
         ),
         withTimeoutFallback(
-          Promise.resolve(
-            supabase
-              .from("rwa_investments")
-              .select("asset, amount_usdc, created_at")
-              .eq("wallet_address", walletAddress)
-              .order("created_at", { ascending: true })
-          ),
+          Promise.resolve(rwaHistoryPromise),
           HISTORY_TIMEOUT_MS,
           emptySupabaseResponse<{ asset: string; amount_usdc: number; created_at: string }>(),
           "earn rwa history"
         ),
       ]);
 
-      if (!cancelled) {
-        const nextSnapshot: StakingSnapshot = { classicDeposited: 0, classicDate: null, premiumDeposited: 0, premiumDate: null };
+      const stakingResult = stakingSettled.status === "fulfilled" ? stakingSettled.value : null;
+      const rwaResult = rwaSettled.status === "fulfilled" ? rwaSettled.value : null;
+      const stakingTimedOut = !stakingResult || stakingResult.statusText === "timeout-fallback";
+      const rwaTimedOut = !rwaResult || rwaResult.statusText === "timeout-fallback";
 
-        for (const row of stakingResult.data ?? []) {
+      if (!cancelled) {
+        const nextSnapshot: StakingSnapshot = { ...EMPTY_STAKING_SNAPSHOT };
+
+        for (const row of stakingResult?.data ?? []) {
           if (row.type === "classic") {
             nextSnapshot.classicDeposited = Number(row.total_deposited_sol || 0);
             nextSnapshot.classicDate = row.first_deposit_at;
@@ -259,6 +273,7 @@ export const useEarnPositions = () => {
           }
         }
 
+        let ledgerTimedOut = false;
         if (!nextSnapshot.classicDeposited || !nextSnapshot.premiumDeposited) {
           const ledger = await withTimeoutFallback(
             Promise.resolve(
@@ -273,7 +288,8 @@ export const useEarnPositions = () => {
             "earn staking ledger"
           );
 
-          for (const row of ledger.data ?? []) {
+          ledgerTimedOut = ledger.statusText === "timeout-fallback";
+          for (const row of ledgerTimedOut ? [] : ledger.data ?? []) {
             if (row.type === "classic") {
               nextSnapshot.classicDeposited += Number(row.amount_sol || 0);
               if (!nextSnapshot.classicDate) nextSnapshot.classicDate = row.created_at;
@@ -285,21 +301,35 @@ export const useEarnPositions = () => {
           }
         }
 
-        setStakingSnapshot({
+        const sanitizedSnapshot = {
           classicDeposited: Math.max(0, nextSnapshot.classicDeposited),
           classicDate: nextSnapshot.classicDate,
           premiumDeposited: Math.max(0, nextSnapshot.premiumDeposited),
           premiumDate: nextSnapshot.premiumDate,
-        });
+        };
+
+        if ((!stakingTimedOut && !ledgerTimedOut) || hasStakingSnapshotValue(sanitizedSnapshot)) {
+          setStakingSnapshot((previous) => {
+            const preservePrevious =
+              !hasStakingSnapshotValue(sanitizedSnapshot) &&
+              hasStakingSnapshotValue(previous) &&
+              (staking.isLoading || staking.classicBalance > EPS || staking.premiumBalance > EPS);
+
+            const next = preservePrevious ? previous : sanitizedSnapshot;
+            if (hasStakingSnapshotValue(next)) lastValidStakingSnapshotRef.current = next;
+            return next;
+          });
+        }
 
         const map = new Map<string, RwaHistoryItem>();
-        for (const row of rwaResult.data ?? []) {
+        for (const row of rwaTimedOut ? [] : rwaResult?.data ?? []) {
           const current = map.get(row.asset) ?? { asset: row.asset, totalUsdc: 0, firstDate: row.created_at };
           current.totalUsdc += Number(row.amount_usdc || 0);
           if (!current.firstDate) current.firstDate = row.created_at;
           map.set(row.asset, current);
         }
-        setRwaHistory(Array.from(map.values()));
+        if (!rwaTimedOut) setRwaHistory(Array.from(map.values()));
+        setIsHistoryLoading(false);
       }
     };
 
@@ -341,14 +371,14 @@ export const useEarnPositions = () => {
 
   const stakingPositions = useMemo<StakingPositionItem[]>(() => {
     const items: StakingPositionItem[] = [];
-    // Posição é ATIVA quando há saldo on-chain OU o banco confirma posição com depósito > 0.
-    // Isso impede que glitches transitórios de RPC removam cards de posições reais.
-    const EPS = 1e-6;
+    const effectiveSnapshot = hasStakingSnapshotValue(stakingSnapshot)
+      ? stakingSnapshot
+      : lastValidStakingSnapshotRef.current ?? stakingSnapshot;
 
     const classicActive =
       staking.classicBalance > EPS ||
       staking.classicSolEquivalent > EPS ||
-      stakingSnapshot.classicDeposited > EPS;
+      effectiveSnapshot.classicDeposited > EPS;
 
     if (classicActive) {
       items.push({
@@ -356,10 +386,10 @@ export const useEarnPositions = () => {
         category: "staking",
         type: "classic",
         title: "Rendimento Clássico",
-        depositedSol: Math.max(stakingSnapshot.classicDeposited, staking.classicSolEquivalent),
+        depositedSol: Math.max(effectiveSnapshot.classicDeposited, staking.classicSolEquivalent),
         currentSolEquivalent: staking.classicSolEquivalent,
         tokenBalance: staking.classicBalance,
-        depositDate: stakingSnapshot.classicDate,
+        depositDate: effectiveSnapshot.classicDate,
         apyPercent: STAKING_FALLBACK_APY.classic,
       });
     }
@@ -367,7 +397,7 @@ export const useEarnPositions = () => {
     const premiumActive =
       staking.premiumBalance > EPS ||
       staking.premiumSolEquivalent > EPS ||
-      stakingSnapshot.premiumDeposited > EPS;
+      effectiveSnapshot.premiumDeposited > EPS;
 
     if (premiumActive) {
       items.push({
@@ -375,16 +405,21 @@ export const useEarnPositions = () => {
         category: "staking",
         type: "premium",
         title: "Rendimento Premium",
-        depositedSol: Math.max(stakingSnapshot.premiumDeposited, staking.premiumSolEquivalent),
+        depositedSol: Math.max(effectiveSnapshot.premiumDeposited, staking.premiumSolEquivalent),
         currentSolEquivalent: staking.premiumSolEquivalent,
         tokenBalance: staking.premiumBalance,
-        depositDate: stakingSnapshot.premiumDate,
+        depositDate: effectiveSnapshot.premiumDate,
         apyPercent: STAKING_FALLBACK_APY.premium,
       });
     }
 
-    return items;
-  }, [staking.classicBalance, staking.classicSolEquivalent, staking.premiumBalance, staking.premiumSolEquivalent, stakingSnapshot]);
+    if (items.length > 0) {
+      lastValidStakingPositionsRef.current = items;
+      return items;
+    }
+
+    return staking.isLoading || isHistoryLoading ? lastValidStakingPositionsRef.current : items;
+  }, [isHistoryLoading, staking.classicBalance, staking.classicSolEquivalent, staking.isLoading, staking.premiumBalance, staking.premiumSolEquivalent, stakingSnapshot]);
 
   const farmingPositions = useMemo<FarmingPositionItem[]>(() => {
     const uniquePools = [...new Set(farming.userDeposits.filter((deposit) => !deposit.pool.startsWith("liq-")).map((deposit) => deposit.pool))];
