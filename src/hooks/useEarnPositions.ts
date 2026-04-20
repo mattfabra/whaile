@@ -273,6 +273,7 @@ export const useEarnPositions = () => {
           }
         }
 
+        let ledgerTimedOut = false;
         if (!nextSnapshot.classicDeposited || !nextSnapshot.premiumDeposited) {
           const ledger = await withTimeoutFallback(
             Promise.resolve(
@@ -287,7 +288,7 @@ export const useEarnPositions = () => {
             "earn staking ledger"
           );
 
-          const ledgerTimedOut = ledger.statusText === "timeout-fallback";
+          ledgerTimedOut = ledger.statusText === "timeout-fallback";
           for (const row of ledgerTimedOut ? [] : ledger.data ?? []) {
             if (row.type === "classic") {
               nextSnapshot.classicDeposited += Number(row.amount_sol || 0);
@@ -307,7 +308,7 @@ export const useEarnPositions = () => {
           premiumDate: nextSnapshot.premiumDate,
         };
 
-        if (!stakingTimedOut || hasStakingSnapshotValue(sanitizedSnapshot)) {
+        if ((!stakingTimedOut && !ledgerTimedOut) || hasStakingSnapshotValue(sanitizedSnapshot)) {
           setStakingSnapshot((previous) => {
             const preservePrevious =
               !hasStakingSnapshotValue(sanitizedSnapshot) &&
