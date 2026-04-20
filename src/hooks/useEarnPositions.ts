@@ -370,14 +370,14 @@ export const useEarnPositions = () => {
 
   const stakingPositions = useMemo<StakingPositionItem[]>(() => {
     const items: StakingPositionItem[] = [];
-    // Posição é ATIVA quando há saldo on-chain OU o banco confirma posição com depósito > 0.
-    // Isso impede que glitches transitórios de RPC removam cards de posições reais.
-    const EPS = 1e-6;
+    const effectiveSnapshot = hasStakingSnapshotValue(stakingSnapshot)
+      ? stakingSnapshot
+      : lastValidStakingSnapshotRef.current ?? stakingSnapshot;
 
     const classicActive =
       staking.classicBalance > EPS ||
       staking.classicSolEquivalent > EPS ||
-      stakingSnapshot.classicDeposited > EPS;
+      effectiveSnapshot.classicDeposited > EPS;
 
     if (classicActive) {
       items.push({
@@ -385,10 +385,10 @@ export const useEarnPositions = () => {
         category: "staking",
         type: "classic",
         title: "Rendimento Clássico",
-        depositedSol: Math.max(stakingSnapshot.classicDeposited, staking.classicSolEquivalent),
+        depositedSol: Math.max(effectiveSnapshot.classicDeposited, staking.classicSolEquivalent),
         currentSolEquivalent: staking.classicSolEquivalent,
         tokenBalance: staking.classicBalance,
-        depositDate: stakingSnapshot.classicDate,
+        depositDate: effectiveSnapshot.classicDate,
         apyPercent: STAKING_FALLBACK_APY.classic,
       });
     }
@@ -396,7 +396,7 @@ export const useEarnPositions = () => {
     const premiumActive =
       staking.premiumBalance > EPS ||
       staking.premiumSolEquivalent > EPS ||
-      stakingSnapshot.premiumDeposited > EPS;
+      effectiveSnapshot.premiumDeposited > EPS;
 
     if (premiumActive) {
       items.push({
@@ -404,16 +404,21 @@ export const useEarnPositions = () => {
         category: "staking",
         type: "premium",
         title: "Rendimento Premium",
-        depositedSol: Math.max(stakingSnapshot.premiumDeposited, staking.premiumSolEquivalent),
+        depositedSol: Math.max(effectiveSnapshot.premiumDeposited, staking.premiumSolEquivalent),
         currentSolEquivalent: staking.premiumSolEquivalent,
         tokenBalance: staking.premiumBalance,
-        depositDate: stakingSnapshot.premiumDate,
+        depositDate: effectiveSnapshot.premiumDate,
         apyPercent: STAKING_FALLBACK_APY.premium,
       });
     }
 
-    return items;
-  }, [staking.classicBalance, staking.classicSolEquivalent, staking.premiumBalance, staking.premiumSolEquivalent, stakingSnapshot]);
+    if (items.length > 0) {
+      lastValidStakingPositionsRef.current = items;
+      return items;
+    }
+
+    return staking.isLoading || isHistoryLoading ? lastValidStakingPositionsRef.current : items;
+  }, [isHistoryLoading, staking.classicBalance, staking.classicSolEquivalent, staking.isLoading, staking.premiumBalance, staking.premiumSolEquivalent, stakingSnapshot]);
 
   const farmingPositions = useMemo<FarmingPositionItem[]>(() => {
     const uniquePools = [...new Set(farming.userDeposits.filter((deposit) => !deposit.pool.startsWith("liq-")).map((deposit) => deposit.pool))];
