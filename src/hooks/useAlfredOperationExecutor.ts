@@ -30,6 +30,10 @@ export interface ExecutionResult {
   outputSymbol?: string;
 }
 
+export interface ExecutionCallbacks {
+  onSignatureSent?: (txSignature: string) => void;
+}
+
 function extractAmount(data: ConfirmationData): number {
   if (data.amount && data.amount > 0) return data.amount;
   if (data.details) {
