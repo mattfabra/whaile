@@ -1,103 +1,58 @@
 
-Objetivo: garantir que a Whaile mostre exatamente os ativos SPL da wallet ativa on-chain, inclusive jitoSOL, e eliminar qualquer caminho em que um token existente no Solscan deixe de aparecer na UI.
 
-O que a Whaile usa hoje como fonte on-chain:
-- A fonte principal é `UnifiedWalletContext.fetchBalances`.
-- Ele resolve a wallet ativa em `UnifiedWalletContext`:
-  - Privy/Whaile Wallet tem prioridade;
-  - externa só entra se não houver Privy ativa.
-- Depois consulta Solana RPC com:
-  - `getBalance` para SOL;
-  - `getParsedTokenAccountsByOwner` para SPL;
-  - tanto `TOKEN_PROGRAM_ID` quanto `TOKEN_2022_PROGRAM_ID`;
-  - em mais de um RPC, mesclando os resultados.
-- `useOnchainAssets`, `My Wallet`, `Personal Portfolio` e parte do Earn consomem essa lista.
+## Minha opinião honesta
 
-Diagnóstico provável do problema restante:
-1. O token pode estar sendo lido, mas some em filtros visuais de “dust”:
-- `useOnchainAssets` só empurra SPL se `token.amount > 0.00001`
-- `PersonalPortfolio` filtra por `asset.amount > 0.00001`
-- `usePortfolioCalculations` também ignora abaixo desse threshold
-- `MyWalletPanel` hoje mostra acima de `1e-6`
+**Não recomendo eliminar o modal da Whaile.** Eliminar significaria perder coisas que o modal do Privy não mostra:
 
-2. Pode haver divergência de endereço:
-- se o Solscan aberto for de uma wallet e a Whaile estiver usando outra wallet ativa, o jitoSOL nunca vai aparecer.
-- hoje isso é silencioso; a UI não deixa claro qual endereço foi usado para o fetch.
+- **Taxa Whaile** (0,1% swap / 5% yield) com conversão em BRL — o Privy só mostra a tx bruta da Solana.
+- **Resumo legível em PT-BR** ("Recebendo X SOL", "Taxa de câmbio", "Total em reais") — o Privy mostra instruções/programas crus.
+- **Cotação fresca via Jupiter** obtida no clique de confirmar (política `confirmation-quote-policy`).
+- **Aviso de risco** do "Pegar Emprestado" e contexto do Alfred.
+- **Rastreio de fee no DB**, gravação de `transactions`, `pending_operations`, dispatch de `portfolio-updated`.
 
-3. O Earn ainda usa leitura paralela própria em alguns pontos (`useSolanaStaking`, `jitoStaking.getBalance`), então mesmo corrigindo wallet/portfolio, o resgate pode continuar inconsistente se não houver alinhamento total com a mesma fonte.
+O Privy é uma tela genérica de assinatura — tirar a Whaile transformaria a UX numa experiência "carteira pura", não de plataforma.
 
-Plano de correção:
+## O problema real
 
-1. Consolidar a regra de descoberta de ativos on-chain
-- Manter `UnifiedWalletContext.fetchBalances` como única fonte de verdade.
-- Preservar leitura robusta com:
-  - `uiAmountString`
-  - fallback `amount / 10^decimals`
-  - soma por mint entre múltiplas token accounts
-  - leitura de `TOKEN_PROGRAM_ID` e `TOKEN_2022_PROGRAM_ID`
-- Criar uma regra explícita: qualquer SPL com saldo calculado `> 0` entra no estado `tokens`.
-- Não esconder token por threshold no nível de descoberta.
+O bug que você descreve **não é o modal existir** — é o modal travar em "Processando" depois que a tx já confirmou. Isso já aconteceu na sessão anterior (timeout de 90s, race entre `signAndSend` x confirmação RPC, e estado `isExecuting` que não reseta). É isso que precisa ser corrigido.
 
-2. Remover filtros que escondem ativos válidos
-- Em `useOnchainAssets`, trocar o corte `> 0.00001` por `> 0`.
-- Em `PersonalPortfolio`, parar de filtrar ativos on-chain por `DUST_THRESHOLD`; usar apenas `> 0`.
-- Em `usePortfolioCalculations`, usar `> 0` para ativos on-chain, evitando zerar valor/omitir token pequeno.
-- Em `MyWalletPanel`, manter ocultação apenas para saldo exatamente zero, não para saldo pequeno.
-- Resultado: todo token SPL real aparece em My Wallet e Personal Portfolio.
+## Plano: corrigir o travamento (manter os 2 modais)
 
-3. Tornar o endereço consultado totalmente visível
-- Exibir/usar claramente o `activeAddress` da `UnifiedWalletContext` como “endereço sendo consultado”.
-- Adicionar logs claros quando houver:
-  - Privy ativa e externa conectada
-  - mudança de wallet ativa
-  - fetch concluído com lista de mints encontrados
-- Isso evita o cenário “o Solscan mostra em um endereço e a Whaile consulta outro”.
+### 1. Detectar sucesso pelo signature, não pelo retorno da função
+Em `TradingConfirmationDialog` e `useAlfredOperationExecutor`: assim que o Privy retornar a assinatura, **fechar o modal Whaile imediatamente** e mostrar toast "Confirmando na rede…". A confirmação on-chain continua em background, sem prender a UI.
 
-4. Alinhar Earn com a mesma fonte de verdade
-- Ajustar `useSolanaStaking` para priorizar integralmente os saldos vindos de `UnifiedWalletContext.tokens`.
-- Manter RPC direto apenas como fallback técnico, nunca como fonte divergente de UI.
-- Garantir que jitoSOL encontrado em `tokens` apareça como posição resgatável no Earn mesmo sem snapshot perfeito no banco.
-- Assim, se o token está na wallet, ele aparece e pode ser resgatado.
+### 2. Botão "Fechar" sempre disponível após assinatura
+Se passar 15s sem retorno da rede, o botão "Cancelar" vira "Fechar" (não cancela a tx, só fecha o modal). Toast acompanha o status final via listener de `portfolio-updated`.
 
-5. Garantir nome/símbolo/preço corretos para jitoSOL
-- Confirmar resolução por `SOLANA_KNOWN_TOKENS` e `jupiterTokenCache` para:
-  - mint `J1toso...`
-  - símbolo `jitoSOL`
-  - nome `Jito Staked SOL`
-- Manter cotação em USD via `useCryptoPrices` com fallback já existente.
+### 3. Reset garantido do estado `isExecuting`
+- Adicionar `finally` que **sempre** zera `isExecuting`, `executionStep`, `timeoutReached`.
+- Adicionar listener de `visibilitychange` — se o usuário voltar pra aba e a tx tem signature, fecha modal.
+- Reduzir timeout de 90s → 30s.
 
-6. Adicionar proteção contra regressão
-- Centralizar um helper para “ativo visível” com duas políticas separadas:
-  - descoberta on-chain: `amount > 0`
-  - limpeza visual de saldo realmente zerado: `amount <= 0`
-- Evitar thresholds diferentes espalhados em wallet, portfolio e cálculos.
-- Adicionar testes para garantir:
-  - jitoSOL `0.081` aparece;
-  - token desconhecido com saldo pequeno também aparece;
-  - token com saldo `0` não aparece;
-  - `TOKEN_2022` também entra quando existir.
+### 4. Aplicar o mesmo padrão no Alfred
+`AlfredConfirmationModal` tem o mesmo bug (`hasCompleted` + `isExecuting` podem desincronizar). Mesma correção: fechar no signature, não na confirmação RPC.
 
-Arquivos a ajustar:
-- `src/contexts/UnifiedWalletContext.tsx`
-- `src/hooks/useOnchainAssets.ts`
-- `src/components/wallet/MyWalletPanel.tsx`
-- `src/components/portfolio/PersonalPortfolio.tsx`
-- `src/components/portfolio/hooks/usePortfolioCalculations.ts`
-- `src/hooks/useSolanaStaking.ts`
-- opcionalmente `src/services/solana/jitoStaking.ts` e `src/services/solana/classicStaking.ts` para manter a mesma lógica de leitura
+### 5. Toast de progresso em vez de modal travado
+Sequência:
+- Clicar Confirmar → modal Whaile mostra "Aguardando assinatura no Privy…"
+- Privy abre, usuário assina → Privy fecha
+- **Modal Whaile fecha imediatamente** + toast `"Enviando à rede Solana…"` (com spinner)
+- Quando confirma → toast vira `"✅ Troca concluída"` com link Solscan
+- Se falhar → toast de erro com botão "Tentar novamente"
 
-Validação esperada:
-- o endereço usado pela Whaile fica claro e bate com o endereço conferido no Solscan;
-- jitoSOL com saldo `0.081` aparece em My Wallet;
-- o mesmo jitoSOL aparece em Personal Portfolio;
-- o token entra no Earn/Posições para permitir resgate;
-- qualquer outro SPL com saldo real on-chain também passa a aparecer;
-- apenas tokens com saldo zero deixam de ser exibidos.
+### Arquivos a tocar
+- `src/components/trading/quick-trade/TradingConfirmationDialog.tsx`
+- `src/components/alfred/AlfredConfirmationModal.tsx`
+- `src/hooks/useAlfredOperationExecutor.ts`
+- `src/components/lending/LendingActionDialog.tsx` (mesmo padrão)
+- novo helper `src/hooks/useTransactionToast.ts` para padronizar o toast de progresso
 
-Detalhes técnicos:
-- Hoje o fetch on-chain já usa o RPC da Solana via `getParsedTokenAccountsByOwner`, não Solscan.
-- Solscan é a referência visual do usuário, mas a Whaile depende do RPC configurado + wallet ativa resolvida no app.
-- O maior risco atual não parece ser a leitura bruta do mint em si, mas sim:
-  1) filtros de exibição por threshold;
-  2) possível consulta do endereço ativo errado;
-  3) divergência entre Wallet/Portfolio e Earn.
+### Validação esperada
+- Swap: clicar Confirmar → Privy assina → modal Whaile fecha em <1s → toast mostra progresso → toast final com link Solscan.
+- Alfred: mesmo fluxo, sem travar em "Processando".
+- Se Privy demorar/cancelar: modal Whaile reseta corretamente, botão Cancelar funciona.
+- Nunca mais precisa recarregar a página.
+
+### Alternativa (se você ainda quiser remover o modal Whaile)
+Posso fazer um modo "expresso" só para usuários avançados em `Settings → Avançado → Pular tela de confirmação Whaile`, indo direto pro Privy. Mantém o padrão para iniciantes (público principal da plataforma) e dá controle pra quem quer velocidade. Diz se quer essa opção também.
+
