@@ -55,19 +55,55 @@ const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>
 const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 const BALANCE_RPC_URLS = Array.from(new Set([RPC_URL, FALLBACK_RPC_URL].filter(Boolean)));
 
-const parseTokenBalance = (tokenAmount: any): { amount: number; decimals: number } => {
-  const decimals = Number(tokenAmount?.decimals ?? 9);
+const parseRawTokenAmount = (rawAmount: string, decimals: number): number => {
+  const normalized = rawAmount.replace(/^0+/, '') || '0';
+  if (normalized === '0') return 0;
+  if (decimals <= 0) return Number(normalized);
+
+  const padded = normalized.padStart(decimals + 1, '0');
+  const whole = padded.slice(0, -decimals) || '0';
+  const fraction = padded.slice(-decimals).replace(/0+$/, '');
+  return Number(fraction ? `${whole}.${fraction}` : whole);
+};
+
+const resolveTrustedDecimals = async (connection: Connection, mint: string, fallbackDecimals?: number): Promise<number> => {
+  const knownToken = SOLANA_KNOWN_TOKENS.find(token => token.address === mint);
+  if (knownToken) return knownToken.decimals;
+
+  const cachedToken = resolveToken(mint);
+  if (cachedToken.name !== 'Unknown Token' && Number.isFinite(cachedToken.decimals)) {
+    return cachedToken.decimals;
+  }
+
+  try {
+    const mintInfo = await connection.getParsedAccountInfo(new PublicKey(mint));
+    const parsedDecimals = Number((mintInfo.value?.data as any)?.parsed?.info?.decimals);
+    if (Number.isFinite(parsedDecimals)) return parsedDecimals;
+  } catch (error) {
+    console.warn('[UnifiedWallet] Failed to resolve mint decimals:', mint, error);
+  }
+
+  return Number.isFinite(fallbackDecimals) ? fallbackDecimals! : 9;
+};
+
+const parseTokenBalance = (tokenAmount: any, trustedDecimals?: number): { amount: number; decimals: number } => {
+  const rpcDecimals = Number(tokenAmount?.decimals ?? NaN);
+  const decimals = Number.isFinite(trustedDecimals) ? trustedDecimals! : Number.isFinite(rpcDecimals) ? rpcDecimals : 9;
+
+  const rawAmount = typeof tokenAmount?.amount === 'string'
+    ? tokenAmount.amount
+    : tokenAmount?.amount != null
+      ? String(tokenAmount.amount)
+      : '';
+
+  if (rawAmount) {
+    const amount = parseRawTokenAmount(rawAmount, decimals);
+    if (Number.isFinite(amount)) return { amount, decimals };
+  }
 
   if (typeof tokenAmount?.uiAmountString === 'string' && tokenAmount.uiAmountString.trim() !== '') {
     const amount = parseFloat(tokenAmount.uiAmountString);
     if (Number.isFinite(amount)) return { amount, decimals };
-  }
-
-  if (tokenAmount?.amount != null) {
-    const rawAmount = Number(tokenAmount.amount);
-    if (Number.isFinite(rawAmount)) {
-      return { amount: rawAmount / Math.pow(10, decimals), decimals };
-    }
   }
 
   if (typeof tokenAmount?.uiAmount === 'number' && Number.isFinite(tokenAmount.uiAmount)) {
@@ -88,20 +124,31 @@ const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
   ]);
 
   const tokenMap = new Map<string, TokenInfo>();
+  const parsedAccounts = accountGroups.flatMap((group) =>
+    group.value
+      .map(({ account }) => (account.data as any)?.parsed?.info)
+      .filter((info): info is { mint: string; tokenAmount: any } => Boolean(info?.mint))
+  );
 
-  for (const group of accountGroups) {
-    for (const { account } of group.value) {
-      const parsedInfo = (account.data as any)?.parsed?.info;
-      const mint = parsedInfo?.mint as string | undefined;
-      if (!mint) continue;
+  const decimalsEntries = await Promise.all(
+    Array.from(new Set(parsedAccounts.map((info) => info.mint))).map(async (mint) => {
+      const fallbackDecimals = Number(parsedAccounts.find((info) => info.mint === mint)?.tokenAmount?.decimals ?? 9);
+      return [mint, await resolveTrustedDecimals(connection, mint, fallbackDecimals)] as const;
+    })
+  );
+  const mintDecimals = new Map<string, number>(decimalsEntries);
 
-      const { amount, decimals } = parseTokenBalance(parsedInfo?.tokenAmount);
+  for (const parsedInfo of parsedAccounts) {
+      const mint = parsedInfo.mint;
+      const trustedDecimals = mintDecimals.get(mint);
+      const { amount, decimals } = parseTokenBalance(parsedInfo?.tokenAmount, trustedDecimals);
       console.log('[UnifiedWallet] 🪙 raw account', {
         rpc: rpcUrl,
         mint,
         rawTokenAmount: parsedInfo?.tokenAmount,
         parsedAmount: amount,
         parsedDecimals: decimals,
+        trustedDecimals,
       });
       if (!Number.isFinite(amount) || amount <= 0) continue;
 
@@ -115,7 +162,6 @@ const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
         decimals: knownToken?.decimals ?? cached.decimals ?? decimals,
         symbol: knownToken?.symbol ?? (cached.symbol.includes('...') ? existing?.symbol : cached.symbol),
       });
-    }
   }
 
   return {
