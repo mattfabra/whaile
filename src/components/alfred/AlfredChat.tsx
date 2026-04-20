@@ -37,6 +37,7 @@ export function AlfredChat() {
   } = useAlfredChat();
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
+  const txToast = useTransactionToast();
 
   // Initialize welcome on expand
   useEffect(() => {
