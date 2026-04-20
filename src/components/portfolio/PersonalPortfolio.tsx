@@ -15,7 +15,9 @@ import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 
-const DUST_THRESHOLD = 0.00001;
+// Show ANY non-zero on-chain balance. Local-mode dust cleanup uses LOCAL_DUST.
+const DUST_THRESHOLD = 0;
+const LOCAL_DUST = 0.00001;
 
 export const PersonalPortfolio: React.FC = () => {
   const { assets: localAssets, setAssets, borrowingPositions } = useWallet();
@@ -43,22 +45,22 @@ export const PersonalPortfolio: React.FC = () => {
   // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const assets = isConnected ? onchainAssets : localAssets;
   
-  // Filter assets with positive balances on every refresh trigger change
+  // Filter assets: on-chain shows ANY > 0; local mode hides dust under LOCAL_DUST
   const positiveBalanceAssets = React.useMemo(() => {
-    // Apply a stricter filter to remove any potential dust assets
-    const validAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+    const threshold = isConnected ? DUST_THRESHOLD : LOCAL_DUST;
+    const validAssets = assets.filter(asset => asset.amount > threshold);
     console.log(`[PersonalPortfolio] Assets (${walletType}):`, validAssets.map(a => `${a.symbol}: ${a.amount}`));
     return validAssets;
-  }, [assets, refreshTrigger, forceRender, walletType]);
+  }, [assets, refreshTrigger, forceRender, walletType, isConnected]);
 
   // Clean up dust assets after operations (only for local assets)
   useEffect(() => {
     if (isConnected) return; // Skip for on-chain mode
     
-    const dustAssets = localAssets.filter(asset => asset.amount > 0 && asset.amount <= DUST_THRESHOLD);
+    const dustAssets = localAssets.filter(asset => asset.amount > 0 && asset.amount <= LOCAL_DUST);
     if (dustAssets.length > 0) {
       console.log("Cleaning up dust assets:", dustAssets.map(a => a.symbol));
-      const cleanedAssets = localAssets.filter(asset => asset.amount > DUST_THRESHOLD || asset.amount === 0);
+      const cleanedAssets = localAssets.filter(asset => asset.amount > LOCAL_DUST || asset.amount === 0);
       setAssets(cleanedAssets);
     }
   }, [localAssets, setAssets, refreshTrigger, isConnected]);
@@ -99,11 +101,11 @@ export const PersonalPortfolio: React.FC = () => {
           
           // First delayed refresh (very short delay)
           setTimeout(() => {
-            // Filter out any potential dust assets from the previous operation
-            if (assets.some(a => a.amount <= DUST_THRESHOLD)) {
-              const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+            // Filter out any potential dust assets from the previous operation (local only)
+            if (!isConnected && assets.some(a => a.amount <= LOCAL_DUST)) {
+              const cleanedAssets = assets.filter(asset => asset.amount > LOCAL_DUST);
               console.log("First delayed refresh: Removing dust assets", 
-                assets.filter(a => a.amount <= DUST_THRESHOLD).map(a => a.symbol));
+                assets.filter(a => a.amount <= LOCAL_DUST).map(a => a.symbol));
               setAssets(cleanedAssets);
             }
             
@@ -119,12 +121,13 @@ export const PersonalPortfolio: React.FC = () => {
               
               // Final refresh to ensure UI is fully updated
               setTimeout(() => {
-                const cleanedAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+                if (isConnected) return;
+                const cleanedAssets = assets.filter(asset => asset.amount > LOCAL_DUST);
                 
                 // Only update if there's a change needed
                 if (cleanedAssets.length !== assets.length) {
                   console.log("Final dust cleanup:", 
-                    assets.filter(a => a.amount <= DUST_THRESHOLD).map(a => a.symbol));
+                    assets.filter(a => a.amount <= LOCAL_DUST).map(a => a.symbol));
                   setAssets(cleanedAssets);
                 }
                 
@@ -204,10 +207,10 @@ export const PersonalPortfolio: React.FC = () => {
     
     // Clean up dust assets more aggressively on manual refresh (only for local mode)
     if (!isConnected) {
-      const cleanedAssets = localAssets.filter(asset => asset.amount > DUST_THRESHOLD);
+      const cleanedAssets = localAssets.filter(asset => asset.amount > LOCAL_DUST);
       if (cleanedAssets.length !== localAssets.length) {
         console.log("Filtered out dust assets:", 
-          localAssets.filter(asset => asset.amount <= DUST_THRESHOLD).map(a => a.symbol));
+          localAssets.filter(asset => asset.amount <= LOCAL_DUST).map(a => a.symbol));
         setAssets(cleanedAssets);
       }
     }

@@ -73,7 +73,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
       const price = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase())?.price 
         || MOCK_TOKEN_PRICES[symbol.toUpperCase()] || 0;
 
-      if (token.amount > 0.00001) {
+      if (token.amount > 0) {
         result.push({
           symbol,
           name,
