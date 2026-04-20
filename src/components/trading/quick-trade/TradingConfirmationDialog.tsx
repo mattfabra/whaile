@@ -31,11 +31,13 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
   const [executionStep, setExecutionStep] = useState<string>('');
-  const [timeoutReached, setTimeoutReached] = useState(false);
+  const [canForceClose, setCanForceClose] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const forceCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { walletAddress } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
+  const txToast = useTransactionToast();
 
   const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
   const formattedToAmount = formatCurrency(tradeDetails.toAmount, 8);
