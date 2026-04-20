@@ -141,7 +141,13 @@ export function useAlfredOperationExecutor() {
 
     let result;
     try {
-      result = await withTimeout(jupiterService.executeSwap(quote.rawQuote, address, signTransaction), SWAP_TIMEOUT_MS, 'Execução do swap');
+      result = await withTimeout(
+        jupiterService.executeSwap(quote.rawQuote, address, signTransaction, (sig) => {
+          try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] onSignatureSent callback error:', e); }
+        }),
+        SWAP_TIMEOUT_MS,
+        'Execução do swap'
+      );
     } catch (execErr: any) {
       return { success: false, error: execErr.message || 'Transação falhou' };
     }
