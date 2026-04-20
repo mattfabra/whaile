@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
@@ -100,6 +100,18 @@ interface RwaHistoryItem {
   firstDate: string | null;
 }
 
+const EPS = 1e-6;
+
+const EMPTY_STAKING_SNAPSHOT: StakingSnapshot = {
+  classicDeposited: 0,
+  classicDate: null,
+  premiumDeposited: 0,
+  premiumDate: null,
+};
+
+const hasStakingSnapshotValue = (snapshot: StakingSnapshot) =>
+  snapshot.classicDeposited > EPS || snapshot.premiumDeposited > EPS;
+
 const emptySupabaseResponse = <T,>() => ({
   data: [] as T[],
   error: null,
@@ -153,14 +165,12 @@ export const useEarnPositions = () => {
   const meteoraVault = useMeteoraVault();
   const maple = useMapleLending();
 
-  const [stakingSnapshot, setStakingSnapshot] = useState<StakingSnapshot>({
-    classicDeposited: 0,
-    classicDate: null,
-    premiumDeposited: 0,
-    premiumDate: null,
-  });
+  const [stakingSnapshot, setStakingSnapshot] = useState<StakingSnapshot>(EMPTY_STAKING_SNAPSHOT);
 
   const [rwaHistory, setRwaHistory] = useState<RwaHistoryItem[]>([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+  const lastValidStakingSnapshotRef = useRef<StakingSnapshot | null>(null);
+  const lastValidStakingPositionsRef = useRef<StakingPositionItem[]>([]);
 
   useEffect(() => {
     let cancelled = false;
