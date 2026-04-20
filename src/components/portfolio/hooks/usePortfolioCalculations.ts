@@ -42,9 +42,8 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       let totalAvailableValue = 0;
       let previousTotalValue = 0;
       
-      // Filter out assets with zero or nearly zero balance first
-      const DUST_THRESHOLD = 0.00001;
-      const nonZeroAssets = assets.filter(asset => asset.amount > DUST_THRESHOLD);
+      // Include ANY non-zero balance — never hide a real on-chain asset
+      const nonZeroAssets = assets.filter(asset => asset.amount > 0);
       
       console.log("🏦 Portfolio Value - Assets used for calculation:", 
         nonZeroAssets.map(a => ({ symbol: a.symbol, amount: a.amount })));
