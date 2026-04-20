@@ -347,6 +347,8 @@ class JupiterService {
       });
 
       console.log(`🪐 [Jupiter] Transaction sent: ${txSignature}`);
+      // Notify caller immediately so the UI can transition (modal close → toast)
+      try { onSignatureSent?.(txSignature); } catch (cbErr) { console.warn('[Jupiter] onSignatureSent callback error:', cbErr); }
 
       // Poll with getSignatureStatuses every 2s for up to 60s
       const POLL_INTERVAL = 2000;
