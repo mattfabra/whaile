@@ -205,7 +205,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
   // ─── Resolve wallet addresses separately ───
   useEffect(() => {
-    if (!authenticated || !ready) {
+    if (!ready && authenticated) return;
+
+    if (!authenticated) {
       setPrivyAddress(null);
       setExternalAddress(null);
       retryCountRef.current = 0;
@@ -269,7 +271,13 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   useEffect(() => { loadJupiterTokenList(); }, []);
 
   const fetchBalances = useCallback(async () => {
-    if (!activeAddress) { setSolBalance(0); setTokens([]); return; }
+    if (!activeAddress) {
+      if (!authenticated) {
+        setSolBalance(0);
+        setTokens([]);
+      }
+      return;
+    }
     console.log('[UnifiedWallet] 🔍 Fetching on-chain balances for active address:', activeAddress, '| type:', activeWalletType);
     setIsLoadingBalance(true);
     try {
@@ -323,7 +331,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       setIsLoadingBalance(false);
       setRefreshKey(prev => prev + 1);
     }
-  }, [activeAddress]);
+  }, [activeAddress, authenticated]);
 
   useEffect(() => {
     fetchBalances();
