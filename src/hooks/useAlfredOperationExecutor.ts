@@ -341,13 +341,13 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx]);
 
   // ─── MAIN EXECUTOR ───
-  const execute = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const execute = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     // Always allow new execution — reset state for sequential operations
     setIsExecuting(true);
 
     try {
       switch (data.operation) {
-        case 'swap': return await executeSwap(data);
+        case 'swap': return await executeSwap(data, cb);
         case 'staking': return await executeStaking(data);
         case 'farming': return await executeFarming(data);
         case 'liquidez': return await executeLiquidez(data);
