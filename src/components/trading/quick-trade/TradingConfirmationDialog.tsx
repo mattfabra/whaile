@@ -14,8 +14,10 @@ import { calculateSwapFee, saveFeeToDB } from "@/services/solana/whaileFeeServic
 import { supabase } from "@/integrations/supabase/client";
 import { VersionedTransaction } from "@solana/web3.js";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTransactionToast } from "@/hooks/useTransactionToast";
 
-const EXECUTION_TIMEOUT_MS = 90000;
+const EXECUTION_TIMEOUT_MS = 30000;
+const ALLOW_CLOSE_AFTER_MS = 15000;
 
 interface TradingConfirmationDialogProps {
   open: boolean;
@@ -29,11 +31,13 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
   const [executionStep, setExecutionStep] = useState<string>('');
-  const [timeoutReached, setTimeoutReached] = useState(false);
+  const [canForceClose, setCanForceClose] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const forceCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { walletAddress } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const { rate: usdBrlRate } = useUsdBrlRate();
+  const txToast = useTransactionToast();
 
   const formattedFromAmount = formatCurrency(tradeDetails.fromAmount, 8);
   const formattedToAmount = formatCurrency(tradeDetails.toAmount, 8);
@@ -44,9 +48,20 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   const whaileFeeUsd = whaileFee;
   const whaileFeeDisplay = whaileFee.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 6 });
 
-  useEffect(() => { return () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); }; }, []);
-  useEffect(() => { if (open) { setTimeoutReached(false); setIsExecuting(false); setExecutionStep(''); } }, [open]);
-  
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (forceCloseTimerRef.current) clearTimeout(forceCloseTimerRef.current);
+    };
+  }, []);
+  useEffect(() => {
+    if (open) {
+      setCanForceClose(false);
+      setIsExecuting(false);
+      setExecutionStep('');
+    }
+  }, [open]);
+
   const getTradeActionLabel = () => {
     switch (tradeDetails.type) {
       case "BUY": return "Comprar";
@@ -68,10 +83,13 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     if (!walletAddress) { toast.error("Conecte sua carteira primeiro"); return; }
 
     setIsExecuting(true);
-    setTimeoutReached(false);
+    setCanForceClose(false);
     setExecutionStep('Obtendo cotação...');
-    timeoutRef.current = setTimeout(() => setTimeoutReached(true), EXECUTION_TIMEOUT_MS);
-    
+    forceCloseTimerRef.current = setTimeout(() => setCanForceClose(true), ALLOW_CLOSE_AFTER_MS);
+
+    let progressToastId: string | number | null = null;
+    let modalClosed = false;
+
     try {
       let quote;
       try {
@@ -91,11 +109,26 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         return await signVersionedTx(tx, walletAddress);
       };
 
+      // CRITICAL: As soon as Privy returns the signature and tx is sent to the network,
+      // close the Whaile modal and shift confirmation tracking to a background toast.
+      const onSignatureSent = (txSig: string) => {
+        if (modalClosed) return;
+        modalClosed = true;
+        console.log(`✍️ [TradingDialog] Signature received (${txSig.slice(0, 8)}…), closing modal & switching to toast.`);
+        progressToastId = txToast.start('Enviando à rede Solana');
+        // Reset modal state and close immediately
+        setIsExecuting(false);
+        setExecutionStep('');
+        setCanForceClose(false);
+        if (forceCloseTimerRef.current) clearTimeout(forceCloseTimerRef.current);
+        onClose();
+      };
+
       setExecutionStep('Confirmando transação na rede Solana... ⏳');
-      const result = await jupiterService.executeSwap(quote.rawQuote, walletAddress, signTx);
-      
+      const result = await jupiterService.executeSwap(quote.rawQuote, walletAddress, signTx, onSignatureSent);
+
       if (result.success) {
-        setExecutionStep('Confirmado!');
+        // DB writes & portfolio refresh (background after modal already closed)
         try {
           const { data: { user: supaUser } } = await supabase.auth.getUser();
           if (supaUser) {
@@ -113,37 +146,56 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           }
         } catch (dbErr) { console.warn('[TradingDialog] DB save failed:', dbErr); }
 
-        // Dispatch portfolio update events for auto-refresh
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'quick-trade-swap', fromCrypto: tradeDetails.fromCrypto, toCrypto: tradeDetails.toCrypto }
         }));
-        
-        const txLink = result.txSignature ? `https://solscan.io/tx/${result.txSignature}` : '';
-        toast.success(`Troca realizada com sucesso! ✓${txLink ? '' : ''}`, {
-          description: txLink ? `Tx: ${result.txSignature?.slice(0, 8)}...` : undefined,
-          action: txLink ? { label: 'Ver no Solscan', onClick: () => window.open(txLink, '_blank') } : undefined,
-        });
+
+        if (progressToastId !== null) {
+          txToast.confirm(progressToastId, result.txSignature, 'Troca concluída');
+        } else {
+          // Modal never closed via signature (edge case) — show success directly
+          const txLink = result.txSignature ? `https://solscan.io/tx/${result.txSignature}` : '';
+          toast.success('Troca realizada com sucesso!', {
+            description: txLink ? `Tx: ${result.txSignature?.slice(0, 8)}...` : undefined,
+            action: txLink ? { label: 'Ver no Solscan', onClick: () => window.open(txLink, '_blank') } : undefined,
+          });
+        }
         onTradeComplete();
-        onClose();
+        if (!modalClosed) onClose();
       } else {
-        toast.error(result.error || "Algo deu errado, tente novamente");
+        if (progressToastId !== null) {
+          txToast.fail(progressToastId, result.error || 'Algo deu errado, tente novamente');
+        } else {
+          toast.error(result.error || "Algo deu errado, tente novamente");
+        }
       }
     } catch (error: any) {
       console.error("Error executing trade:", error);
-      if (error.message?.includes('cancelada') || error.message?.includes('rejected')) {
-        toast.error("Transação cancelada pelo usuário");
+      const msg = error.message?.includes('cancelada') || error.message?.includes('rejected')
+        ? "Transação cancelada pelo usuário"
+        : (error.message || "Algo deu errado, tente novamente");
+      if (progressToastId !== null) {
+        txToast.fail(progressToastId, msg);
       } else {
-        toast.error(error.message || "Algo deu errado, tente novamente");
+        toast.error(msg);
       }
     } finally {
+      // GUARANTEED reset, even on unexpected throw paths
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (forceCloseTimerRef.current) clearTimeout(forceCloseTimerRef.current);
       setIsExecuting(false);
-      setTimeoutReached(false);
+      setCanForceClose(false);
       setExecutionStep('');
     }
   };
 
   const handleCancel = (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); onClose(); };
+  const handleForceClose = () => {
+    setIsExecuting(false);
+    setExecutionStep('');
+    setCanForceClose(false);
+    onClose();
+  };
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -202,17 +254,23 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           {isExecuting && executionStep && (
             <p className="text-xs text-muted-foreground text-center">{executionStep}</p>
           )}
-          {timeoutReached && isExecuting && (
-            <p className="text-xs text-destructive text-center">
-              A transação pode estar demorando. <a href="https://solscan.io" target="_blank" rel="noopener noreferrer" className="underline">Verifique no Solscan</a>.
+          {canForceClose && isExecuting && (
+            <p className="text-xs text-muted-foreground text-center">
+              Está demorando? Você pode fechar — a transação continua em segundo plano.
             </p>
           )}
         </div>
-        
+
         <DialogFooter>
-          <Button variant="outline" onClick={handleCancel} disabled={isExecuting && !timeoutReached} className="flex-1">
-            Cancelar
-          </Button>
+          {canForceClose && isExecuting ? (
+            <Button variant="outline" onClick={handleForceClose} className="flex-1">
+              Fechar
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={handleCancel} disabled={isExecuting} className="flex-1">
+              Cancelar
+            </Button>
+          )}
           <Button onClick={handleConfirm} disabled={isExecuting} className="flex-1">
             {isExecuting ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{executionStep || 'Processando...'}</>

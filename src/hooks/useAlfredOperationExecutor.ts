@@ -30,6 +30,10 @@ export interface ExecutionResult {
   outputSymbol?: string;
 }
 
+export interface ExecutionCallbacks {
+  onSignatureSent?: (txSignature: string) => void;
+}
+
 function extractAmount(data: ConfirmationData): number {
   if (data.amount && data.amount > 0) return data.amount;
   if (data.details) {
@@ -63,7 +67,7 @@ export function useAlfredOperationExecutor() {
   const { signVersionedTx, signLegacyTx } = useSolanaSign();
 
   // ─── SWAP ───
-  const executeSwap = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeSwap = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
     console.log(`🔍 [AlfredExecutor] Raw confirmation data:`, JSON.stringify(data, null, 2));
@@ -137,7 +141,13 @@ export function useAlfredOperationExecutor() {
 
     let result;
     try {
-      result = await withTimeout(jupiterService.executeSwap(quote.rawQuote, address, signTransaction), SWAP_TIMEOUT_MS, 'Execução do swap');
+      result = await withTimeout(
+        jupiterService.executeSwap(quote.rawQuote, address, signTransaction, (sig) => {
+          try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] onSignatureSent callback error:', e); }
+        }),
+        SWAP_TIMEOUT_MS,
+        'Execução do swap'
+      );
     } catch (execErr: any) {
       return { success: false, error: execErr.message || 'Transação falhou' };
     }
@@ -331,13 +341,13 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx]);
 
   // ─── MAIN EXECUTOR ───
-  const execute = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const execute = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     // Always allow new execution — reset state for sequential operations
     setIsExecuting(true);
 
     try {
       switch (data.operation) {
-        case 'swap': return await executeSwap(data);
+        case 'swap': return await executeSwap(data, cb);
         case 'staking': return await executeStaking(data);
         case 'farming': return await executeFarming(data);
         case 'liquidez': return await executeLiquidez(data);
