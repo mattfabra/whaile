@@ -1,69 +1,101 @@
 
+Objetivo: garantir que os cards de Staking em “Posições” nunca sumam enquanto o usuário ainda tiver saldo on-chain positivo de bSOL ou jitoSOL.
 
-## Diagnóstico
+### Diagnóstico
+O problema não está no saldo on-chain do staking em si. Pelos logs, `classicStaking.getBalance()` e `jitoStaking.getBalance()` continuam encontrando saldo positivo após a inatividade.
 
-O card do Clássico (bSOL) some após resgatar o Premium (jito) por causa de uma **leitura on-chain volátil** logo após a transação:
+O sumiço acontece na camada de agregação em `useEarnPositions` por dois pontos frágeis:
 
-1. Resgatar Premium chama `refreshBalances()` em `useSolanaStaking`.
-2. Esse refresh recalcula **os dois** saldos (classic + premium) do zero, em paralelo, via `Math.max(context, rpc)`.
-3. Logo após uma tx, o RPC e o `UnifiedWalletContext.tokens` podem responder momentaneamente com `0` para o bSOL (RPC throttling, account ainda atualizando, parser falhando como já vimos com jitoSOL com `1e-9`).
-4. Como `setBalances` substitui o estado inteiro, basta **um único** refresh ruim para zerar `classicBalance` e `classicSolEquivalent`.
-5. Em `useEarnPositions.stakingPositions`, a condição `classicBalance > EPS || classicSolEquivalent > EPS` falha → card do Clássico desaparece, mesmo sem resgate.
+1. `useEarnPositions` zera `stakingSnapshot` imediatamente quando `walletAddress` fica falsy, mesmo que isso aconteça só por uma oscilação temporária do Privy/UnifiedWallet.
+2. O carregamento histórico usa `withTimeoutFallback(...)` com fallback vazio. Se Supabase atrasar, o hook aceita snapshot vazio e sobrescreve o estado anterior com zero.
+3. Quando esses dois eventos coincidem com remount/reconciliação após inatividade, a UI entra em estado “sem posições” mesmo com saldo on-chain real ainda existente.
 
-Não é problema do banco (`subtractStoredDeposit('premium')` não toca no clássico). É problema de **leitura on-chain transitória zerando posição ativa**.
+### Solução
+Trocar a lógica de “estado atual” por uma lógica de “último estado válido confirmado”, onde zeros só podem substituir dados anteriores quando houver confirmação suficiente.
 
-## Solução
+### Implementação
 
-Tornar a leitura de saldo de staking resiliente a "zero transitório" e isolar o refresh por tipo, para que uma operação no Premium nunca afete o estado renderizado do Clássico.
+#### 1. Não zerar snapshot por perda transitória de `walletAddress`
+Em `src/hooks/useEarnPositions.ts`:
+- Remover o reset imediato de `stakingSnapshot` e `rwaHistory` no bloco:
+  - `if (!walletAddress) { setStakingSnapshot(...zero...); setRwaHistory([]); return; }`
+- Substituir por uma limpeza apenas quando houver logout/desconexão real confirmada, não por oscilação temporária de endereço.
+- Manter o último snapshot válido enquanto o endereço estiver em reconciliação.
 
-### 1. Refresh isolado por tipo
-Em `useSolanaStaking`:
-- Separar `refreshClassic()` e `refreshPremium()` (além do `refreshBalances()` que chama os dois).
-- Após `withdraw('premium', …)`, chamar **apenas** `refreshPremium()`. O bSOL não muda numa operação de jito, então não tem motivo de relê-lo.
-- Mesma lógica para deposit.
+#### 2. Tornar o histórico “non-destructive”
+No `loadHistory()`:
+- Se `staking_positions` ou `staking_deposits` vierem vazios por timeout/fallback, não sobrescrever `stakingSnapshot` atual com zero.
+- Só atualizar `stakingSnapshot` quando houver:
+  - resposta real do banco, ou
+  - uma leitura consistente que prove saldo zerado.
+- Se o resultado for timeout-fallback, preservar o último snapshot válido.
 
-### 2. Anti "zero transitório"
-Em cada refresh por tipo:
-- Se a nova leitura voltar `0` mas o estado anterior tinha saldo `> EPS`, **fazer uma segunda leitura após 2s** antes de aceitar o zero.
-- Se ainda assim vier zero, comparar com o histórico do banco (`staking_positions.total_deposited_sol`). Se o banco diz que existe posição mas on-chain diz zero, **manter o último valor on-chain conhecido** e logar warning, em vez de zerar a UI.
-- Só aceitar zero "definitivo" quando vier de um withdraw explícito daquele tipo.
+#### 3. Introduzir “last known valid staking state”
+Ainda em `useEarnPositions.ts`:
+- Criar um cache em memória para último estado válido, por exemplo:
+  - último `stakingSnapshot` válido
+  - último conjunto de `stakingPositions` válidos
+- Atualizar esse cache apenas quando houver:
+  - saldo on-chain > EPS, ou
+  - snapshot histórico > EPS
+- Se ocorrer refresh ruim, timeout, remount ou wallet flicker, usar esse último estado válido para manter os cards visíveis.
 
-### 3. Flag de "withdraw em andamento" por tipo
-- Adicionar `withdrawingType: 'classic' | 'premium' | null`.
-- O efeito de pruning de zero só zera o card cujo tipo bate com `withdrawingType`.
-- Outros tipos ficam protegidos durante a operação.
+#### 4. Reforçar a regra de posição ativa
+Na montagem de `stakingPositions`:
+- Considerar ativo se qualquer uma destas condições for verdadeira:
+  - `classicBalance > EPS` ou `classicSolEquivalent > EPS`
+  - `premiumBalance > EPS` ou `premiumSolEquivalent > EPS`
+  - snapshot histórico > EPS
+  - último estado válido conhecido > EPS
+- Isso torna o on-chain a fonte principal de verdade, com histórico como suporte de persistência.
 
-### 4. Merge em vez de replace no `setBalances`
-- Trocar `setBalances({...all})` por `setBalances(prev => ({...prev, ...partial}))`, recebendo apenas os campos do tipo recém-lido.
-- Garante que refresh do Premium nunca sobrescreve campos do Classic, e vice-versa.
+#### 5. Blindar contra oscillation do `UnifiedWalletContext`
+Em `src/contexts/UnifiedWalletContext.tsx`:
+- Evitar limpar endereço/saldos instantaneamente durante reconciliação do Privy quando `authenticated` continua verdadeiro.
+- Separar:
+  - estado “desconectado de fato”
+  - estado “re-resolvendo endereço”
+- Durante re-resolução, preservar `activeAddress`, `tokens` e `solBalance` anteriores até que o novo fetch confirme o contrário.
 
-### 5. Em `EarnPositions`, manter card até confirmação
-- Em `useEarnPositions.stakingPositions`, considerar a posição ativa se **qualquer** das condições for verdadeira:
-  - saldo on-chain > EPS, **ou**
-  - `stakingSnapshot.{type}Deposited > 0` **e** o usuário não acabou de resgatar esse tipo específico.
-- Isso impede que glitch de RPC remova card de posição cujo banco confirma existência.
+#### 6. Guardar empty state atrás de confirmação forte
+Em `EarnPositions.tsx` / `useEarnPositions.ts`:
+- “Você ainda não tem posições ativas” só deve aparecer quando:
+  - leitura on-chain foi concluída,
+  - histórico foi carregado com sucesso,
+  - não existe saldo atual,
+  - não existe snapshot válido,
+  - não existe último estado válido cacheado.
+- Se ainda houver reconciliação em andamento, mostrar loading leve ou manter os cards antigos, nunca o empty state definitivo.
 
-### 6. Pós-resgate: refresh diferido + reconciliar
-- Após `withdraw`, agendar um segundo `refresh{Type}()` em 4s e outro em 10s para captar a propagação real on-chain do tipo resgatado.
-- Se em 10s o saldo daquele tipo for de fato 0, aí sim remover o card.
+#### 7. Refresh automático sem destruir UI
+Manter o refresh periódico, mas com comportamento seguro:
+- `refreshAll()` continua atualizando normalmente.
+- Se um refresh vier incompleto, preservar o render anterior.
+- Só remover um card quando houver evidência consistente de que aquele tipo específico foi realmente zerado.
 
-## Arquivos a alterar
+### Arquivos a alterar
+- `src/hooks/useEarnPositions.ts`
+  - remover reset destrutivo
+  - adicionar last-known-valid cache
+  - tornar loadHistory non-destructive
+  - endurecer regra de posição ativa
+  - endurecer critério do empty state
+- `src/contexts/UnifiedWalletContext.tsx`
+  - evitar limpeza prematura durante reconciliação de carteira
+  - preservar endereço/tokens enquanto Privy re-resolve
+- `src/components/earn/EarnPositions.tsx`
+  - opcionalmente ajustar exibição de loading vs empty state para refletir reconciliação
 
-- `src/hooks/useSolanaStaking.ts` — separar refresh por tipo, merge em setBalances, lógica anti zero transitório, refresh diferido pós-withdraw.
-- `src/hooks/useEarnPositions.ts` — condição de "posição ativa" combinando on-chain + snapshot + flag de withdraw.
-- `src/components/earn/StakingPositionCard.tsx` — opcional: passar e respeitar `isWithdrawingThisType` para esconder só o card resgatado.
+### Validação esperada
+- Usuário deposita Clássico + Premium → ambos cards aparecem.
+- Após minutos de inatividade → ambos cards continuam aparecendo.
+- Se houver timeout no Supabase → cards permanecem.
+- Se `walletAddress` oscilar temporariamente → cards permanecem.
+- Empty state só aparece quando o usuário realmente não tiver saldo on-chain nem posição histórica.
+- Se o usuário resgatar de fato um tipo → apenas aquele card sai após confirmação consistente.
 
-## Validação esperada
-
-- Depositar Clássico + Premium → ambos cards aparecem em Posições.
-- Resgatar **só** o Premium → card do Premium some, card do Clássico **continua intacto** com mesmo "Total investido" e data.
-- Resgatar **só** o Clássico → card do Clássico some, Premium permanece.
-- Glitch de RPC retornando zero momentâneo → nenhum card desaparece; segundo refresh confirma e mantém.
-- Resgate total real → após até 10s o card correto desaparece.
-
-## Detalhes técnicos
-
-- O bug **não** está no Supabase: `subtractStoredDeposit` é escopado por `type`. Logs vão confirmar que `staking_deposits` do classic continuam intactos após withdraw do premium.
-- O ponto fraco é o `Math.max(contextBsolBalance, classicRpc.tokenBalance)` rodando junto com leitura do jito durante a janela imediatamente pós-tx, onde tanto o `getParsedTokenAccountsByOwner` quanto o `UnifiedWalletContext.tokens` podem retornar listas incompletas.
-- A correção mantém compatibilidade total com o fluxo já existente: nenhuma mudança no contrato de `useSolanaStaking.withdraw/deposit`.
-
+### Detalhes técnicos
+- Hoje o hook aceita fallback vazio do banco como se fosse verdade final. Esse é o principal erro.
+- O saldo on-chain já está sendo encontrado corretamente em `classicStaking` e `jitoStaking`; o problema é a camada de composição da UI.
+- A correção deve priorizar “preservar último estado válido” em vez de “zerar agressivamente”.
+- Isso resolve tanto o sumiço após inatividade quanto glitches de reconexão do Privy no mobile.
