@@ -254,17 +254,23 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
           {isExecuting && executionStep && (
             <p className="text-xs text-muted-foreground text-center">{executionStep}</p>
           )}
-          {timeoutReached && isExecuting && (
-            <p className="text-xs text-destructive text-center">
-              A transação pode estar demorando. <a href="https://solscan.io" target="_blank" rel="noopener noreferrer" className="underline">Verifique no Solscan</a>.
+          {canForceClose && isExecuting && (
+            <p className="text-xs text-muted-foreground text-center">
+              Está demorando? Você pode fechar — a transação continua em segundo plano.
             </p>
           )}
         </div>
-        
+
         <DialogFooter>
-          <Button variant="outline" onClick={handleCancel} disabled={isExecuting && !timeoutReached} className="flex-1">
-            Cancelar
-          </Button>
+          {canForceClose && isExecuting ? (
+            <Button variant="outline" onClick={handleForceClose} className="flex-1">
+              Fechar
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={handleCancel} disabled={isExecuting} className="flex-1">
+              Cancelar
+            </Button>
+          )}
           <Button onClick={handleConfirm} disabled={isExecuting} className="flex-1">
             {isExecuting ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{executionStep || 'Processando...'}</>
