@@ -194,7 +194,11 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                             <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
                             <p className="text-xs text-muted-foreground">{displayName}</p>
                           </div>
-                          <p className="text-sm font-medium text-foreground">{token.amount.toFixed(token.amount < 0.01 ? 6 : 4)}</p>
+                          <p className="text-sm font-medium text-foreground">
+                            {token.amount >= 1
+                              ? token.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })
+                              : token.amount.toLocaleString('en-US', { maximumFractionDigits: 9, minimumFractionDigits: 0 })}
+                          </p>
                         </div>
                       );
                     })}
