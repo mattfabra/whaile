@@ -221,44 +221,48 @@ export const useEarnPositions = () => {
 
   useEffect(() => {
     if (!walletAddress) {
-      setStakingSnapshot({ classicDeposited: 0, classicDate: null, premiumDeposited: 0, premiumDate: null });
-      setRwaHistory([]);
+      setIsHistoryLoading(false);
       return;
     }
 
     let cancelled = false;
 
     const loadHistory = async () => {
-      const [stakingResult, rwaResult] = await Promise.all([
+      setIsHistoryLoading(true);
+      const stakingHistoryPromise = supabase
+        .from("staking_positions")
+        .select("type, total_deposited_sol, first_deposit_at")
+        .eq("wallet_address", walletAddress);
+      const rwaHistoryPromise = supabase
+        .from("rwa_investments")
+        .select("asset, amount_usdc, created_at")
+        .eq("wallet_address", walletAddress)
+        .order("created_at", { ascending: true });
+
+      const [stakingSettled, rwaSettled] = await Promise.allSettled([
         withTimeoutFallback(
-          Promise.resolve(
-            supabase
-              .from("staking_positions")
-              .select("type, total_deposited_sol, first_deposit_at")
-              .eq("wallet_address", walletAddress)
-          ),
+          Promise.resolve(stakingHistoryPromise),
           HISTORY_TIMEOUT_MS,
           emptySupabaseResponse<{ type: string; total_deposited_sol: number; first_deposit_at: string | null }>(),
           "earn staking history"
         ),
         withTimeoutFallback(
-          Promise.resolve(
-            supabase
-              .from("rwa_investments")
-              .select("asset, amount_usdc, created_at")
-              .eq("wallet_address", walletAddress)
-              .order("created_at", { ascending: true })
-          ),
+          Promise.resolve(rwaHistoryPromise),
           HISTORY_TIMEOUT_MS,
           emptySupabaseResponse<{ asset: string; amount_usdc: number; created_at: string }>(),
           "earn rwa history"
         ),
       ]);
 
-      if (!cancelled) {
-        const nextSnapshot: StakingSnapshot = { classicDeposited: 0, classicDate: null, premiumDeposited: 0, premiumDate: null };
+      const stakingResult = stakingSettled.status === "fulfilled" ? stakingSettled.value : null;
+      const rwaResult = rwaSettled.status === "fulfilled" ? rwaSettled.value : null;
+      const stakingTimedOut = !stakingResult || stakingResult.statusText === "timeout-fallback";
+      const rwaTimedOut = !rwaResult || rwaResult.statusText === "timeout-fallback";
 
-        for (const row of stakingResult.data ?? []) {
+      if (!cancelled) {
+        const nextSnapshot: StakingSnapshot = { ...EMPTY_STAKING_SNAPSHOT };
+
+        for (const row of stakingResult?.data ?? []) {
           if (row.type === "classic") {
             nextSnapshot.classicDeposited = Number(row.total_deposited_sol || 0);
             nextSnapshot.classicDate = row.first_deposit_at;
@@ -283,7 +287,8 @@ export const useEarnPositions = () => {
             "earn staking ledger"
           );
 
-          for (const row of ledger.data ?? []) {
+          const ledgerTimedOut = ledger.statusText === "timeout-fallback";
+          for (const row of ledgerTimedOut ? [] : ledger.data ?? []) {
             if (row.type === "classic") {
               nextSnapshot.classicDeposited += Number(row.amount_sol || 0);
               if (!nextSnapshot.classicDate) nextSnapshot.classicDate = row.created_at;
@@ -295,21 +300,35 @@ export const useEarnPositions = () => {
           }
         }
 
-        setStakingSnapshot({
+        const sanitizedSnapshot = {
           classicDeposited: Math.max(0, nextSnapshot.classicDeposited),
           classicDate: nextSnapshot.classicDate,
           premiumDeposited: Math.max(0, nextSnapshot.premiumDeposited),
           premiumDate: nextSnapshot.premiumDate,
-        });
+        };
+
+        if (!stakingTimedOut || hasStakingSnapshotValue(sanitizedSnapshot)) {
+          setStakingSnapshot((previous) => {
+            const preservePrevious =
+              !hasStakingSnapshotValue(sanitizedSnapshot) &&
+              hasStakingSnapshotValue(previous) &&
+              (staking.isLoading || staking.classicBalance > EPS || staking.premiumBalance > EPS);
+
+            const next = preservePrevious ? previous : sanitizedSnapshot;
+            if (hasStakingSnapshotValue(next)) lastValidStakingSnapshotRef.current = next;
+            return next;
+          });
+        }
 
         const map = new Map<string, RwaHistoryItem>();
-        for (const row of rwaResult.data ?? []) {
+        for (const row of rwaTimedOut ? [] : rwaResult?.data ?? []) {
           const current = map.get(row.asset) ?? { asset: row.asset, totalUsdc: 0, firstDate: row.created_at };
           current.totalUsdc += Number(row.amount_usdc || 0);
           if (!current.firstDate) current.firstDate = row.created_at;
           map.set(row.asset, current);
         }
-        setRwaHistory(Array.from(map.values()));
+        if (!rwaTimedOut) setRwaHistory(Array.from(map.values()));
+        setIsHistoryLoading(false);
       }
     };
 
