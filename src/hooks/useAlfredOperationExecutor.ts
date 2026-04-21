@@ -344,7 +344,7 @@ export function useAlfredOperationExecutor() {
           to_amount: amountSol,
           tx_hash: txId || null,
           status: 'confirmed' as const,
-          metadata: { source: 'alfred_chat', stakingType: type, fullWithdraw },
+          metadata: { source: 'alfred_chat', stakingType: type, fullWithdraw: effectiveFullWithdraw },
         });
       }
     } catch (e) { console.warn('[AlfredExecutor] Unstaking tx log failed:', e); }
