@@ -326,6 +326,9 @@ Quando você tiver TODOS os dados necessários para uma operação, retorne APEN
 Para SWAP:
 {"type":"confirmation_required","operation":"swap","summary":"Resumo em português simples","details":{"fromToken":"TOKEN_ORIGEM","fromAmount":"QUANTIDADE","toToken":"TOKEN_DESTINO","estimatedReceive":"calculado via Jupiter","note":"Valor exato calculado no momento da execução","whaileFee":"0.1% sobre o valor","whaileFeeBRL":"R$ VALOR_REAL","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
 
+Para UNSTAKING (Resgate de Staking):
+{"type":"confirmation_required","operation":"unstaking","summary":"Resgatar X SOL do Rendimento Clássico/Premium","details":{"stakingType":"classic|premium","amountSol":"VALOR","fullWithdraw":true|false,"whaileFee":"0% (sem taxa no resgate)","whaileFeeBRL":"R$ 0,00","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
+
 Para OUTROS produtos:
 {"type":"confirmation_required","operation":"staking|farming|liquidez|renda_real|emprestar|pegar_emprestado","summary":"Resumo em português simples","details":{"campo1":"valor1","whaileFee":"valor da taxa","whaileFeeBRL":"R$ VALOR_REAL","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
 
