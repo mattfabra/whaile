@@ -422,7 +422,7 @@ export function useAlfredChat() {
         setIsLoading(false);
       }
     },
-    [isLoading, messages, profile, address, user]
+    [isLoading, messages, profile, address, user, solBalance, tokens, earn]
   );
 
   const confirmOperation = useCallback(async (executionResult?: { success: boolean; txSignature?: string; error?: string; actualOutput?: number; outputSymbol?: string }) => {
