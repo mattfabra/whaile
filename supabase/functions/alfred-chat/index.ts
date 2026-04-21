@@ -884,7 +884,7 @@ function buildSystemPrompt(
   const currentDate = new Date().toLocaleDateString('pt-BR', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
-  return SYSTEM_PROMPT
+  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
     .replace("{currentDate}", currentDate)
     .replace("{userName}", userName || "Usuário")
     .replace("{userLevel}", userLevel || "iniciante")
