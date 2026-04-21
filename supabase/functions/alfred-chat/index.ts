@@ -351,8 +351,8 @@ Para SWAP:
 
 Para STAKING (Depósito em Rendimento Clássico/Premium):
 {"type":"confirmation_required","operation":"staking","summary":"Aplicar X SOL no Rendimento Clássico/Premium","details":{"stakingType":"classic|premium","amountSol":"VALOR_NUMERICO","whaileFee":"5% sobre o rendimento (cobrado no resgate)","whaileFeeBRL":"R$ 0,00","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
-- `stakingType` é OBRIGATÓRIO: use exatamente "classic" (Rendimento Clássico / SolBlaze / bSOL) ou "premium" (Rendimento Premium / Jito / jitoSOL).
-- `amountSol` é OBRIGATÓRIO: número em SOL (ex: "0.01", "0.5", "2.3"). NUNCA omita esse campo. NUNCA use outro nome (não use `valor`, `quantidade`, `amount`).
+- O campo "stakingType" é OBRIGATÓRIO: use exatamente "classic" (Rendimento Clássico / SolBlaze / bSOL) ou "premium" (Rendimento Premium / Jito / jitoSOL).
+- O campo "amountSol" é OBRIGATÓRIO: número em SOL (ex: "0.01", "0.5", "2.3"). NUNCA omita esse campo. NUNCA use outro nome (não use "valor", "quantidade", "amount").
 
 Para UNSTAKING (Resgate de Staking):
 {"type":"confirmation_required","operation":"unstaking","summary":"Resgatar X SOL do Rendimento Clássico/Premium","details":{"stakingType":"classic|premium","amountSol":"VALOR","fullWithdraw":true|false,"whaileFee":"0% (sem taxa no resgate)","whaileFeeBRL":"R$ 0,00","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
