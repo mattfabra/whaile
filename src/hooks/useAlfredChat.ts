@@ -232,15 +232,14 @@ export function useAlfredChat() {
   // Try to detect whatsapp_action JSON in response
   const tryParseWhatsAppAction = (text: string): WhatsAppAction | null => {
     try {
-      const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"whatsapp_action"[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.type === "whatsapp_action") {
-          return parsed as WhatsAppAction;
-        }
+      const hit = findJsonBlock(text, ['whatsapp_action']);
+      if (!hit) return null;
+      const parsed = JSON.parse(hit.jsonText);
+      if (parsed.type === 'whatsapp_action') {
+        return parsed as WhatsAppAction;
       }
-    } catch {
-      // Not JSON
+    } catch (e) {
+      console.warn('[Alfred] tryParseWhatsAppAction failed:', e);
     }
     return null;
   };
