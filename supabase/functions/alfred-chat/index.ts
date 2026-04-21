@@ -664,6 +664,212 @@ async function fetchUsdBrl(): Promise<string> {
   }
 }
 
+// --- User Assets (real-time on-chain snapshot) ---
+
+interface UserAssetsSnapshot {
+  solBalance?: number;
+  tokens?: Array<{ mint: string; symbol?: string; amount: number; decimals: number }>;
+  positions?: {
+    staking?: Array<{ type: string; tokenBalance: number; solEquivalent: number }>;
+    farming?: Array<{ pool: string; amountA: number; amountB: number }>;
+    liquidity?: Array<{ pool: string; amountA: number; amountB: number }>;
+    rwa?: Array<{ asset: string; amountUsdc: number }>;
+  };
+}
+
+// Known mints for symbol resolution + CoinGecko ID for 24h change
+const MINT_TO_META: Record<string, { symbol: string; cgId?: string }> = {
+  "So11111111111111111111111111111111111111112": { symbol: "SOL", cgId: "solana" },
+  "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh": { symbol: "BTC", cgId: "bitcoin" },
+  "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs": { symbol: "ETH", cgId: "ethereum" },
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": { symbol: "USDT", cgId: "tether" },
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": { symbol: "USDC", cgId: "usd-coin" },
+  "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": { symbol: "BONK", cgId: "bonk" },
+  "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": { symbol: "JUP", cgId: "jupiter-exchange-solana" },
+  "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL" },
+  "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL" },
+};
+
+async function buildUserAssetsContext(
+  assets: UserAssetsSnapshot | undefined,
+  usdBrlRate: number
+): Promise<string> {
+  if (!assets) return "";
+  const lines: string[] = [];
+  let totalUsd = 0;
+
+  // Collect mints to price (SOL + tokens)
+  const mintsToFetch = new Set<string>();
+  mintsToFetch.add("So11111111111111111111111111111111111111112"); // SOL
+  for (const t of assets.tokens || []) {
+    if (t.amount > 0) mintsToFetch.add(t.mint);
+  }
+
+  // Fetch prices via Jupiter
+  const priceMap: Record<string, number> = {};
+  try {
+    const ids = Array.from(mintsToFetch).join(",");
+    const res = await fetch(`https://api.jup.ag/price/v3?ids=${ids}`);
+    if (res.ok) {
+      const json = await res.json();
+      for (const [mint, data] of Object.entries(json.data || {}) as any) {
+        if (data?.price) priceMap[mint] = Number(data.price);
+      }
+    }
+  } catch (e) { console.error("Jupiter price fetch (assets):", e); }
+
+  // Fetch 24h change via CoinGecko
+  const change24hMap: Record<string, number> = {};
+  try {
+    const cgIds = Array.from(mintsToFetch)
+      .map(m => MINT_TO_META[m]?.cgId)
+      .filter(Boolean)
+      .join(",");
+    if (cgIds) {
+      const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${cgIds}&vs_currencies=usd&include_24hr_change=true`);
+      if (res.ok) {
+        const json = await res.json();
+        for (const [mint, meta] of Object.entries(MINT_TO_META)) {
+          if (meta.cgId && json[meta.cgId]?.usd_24h_change != null) {
+            change24hMap[mint] = json[meta.cgId].usd_24h_change;
+          }
+        }
+      }
+    }
+  } catch (e) { console.error("CG 24h change fetch:", e); }
+
+  const fmtUsd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`;
+  const fmtBrl = (v: number) => `R$ ${v.toFixed(2)}`;
+  const fmtChg = (mint: string) => {
+    const c = change24hMap[mint];
+    return c != null ? ` | 24h: ${c >= 0 ? "+" : ""}${c.toFixed(2)}%` : "";
+  };
+
+  // SOL
+  const solMint = "So11111111111111111111111111111111111111112";
+  const solBal = assets.solBalance || 0;
+  if (solBal > 0) {
+    const solPrice = priceMap[solMint] || 0;
+    const usd = solBal * solPrice;
+    const brl = usd * usdBrlRate;
+    totalUsd += usd;
+    lines.push(`SOL: ${solBal.toFixed(6)} SOL = ${fmtUsd(usd)} (${fmtBrl(brl)})${fmtChg(solMint)}`);
+  }
+
+  // SPL tokens
+  for (const t of assets.tokens || []) {
+    if (t.amount <= 0) continue;
+    const meta = MINT_TO_META[t.mint];
+    const symbol = t.symbol || meta?.symbol || t.mint.slice(0, 4);
+    const price = priceMap[t.mint] || 0;
+    const usd = t.amount * price;
+    const brl = usd * usdBrlRate;
+    totalUsd += usd;
+    lines.push(`${symbol}: ${t.amount.toFixed(6)} ${symbol} = ${fmtUsd(usd)} (${fmtBrl(brl)})${fmtChg(t.mint)}`);
+  }
+
+  let block = "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia)");
+  block += `\n\nTOTAL DO PORTFÓLIO: ${fmtUsd(totalUsd)} (${fmtBrl(totalUsd * usdBrlRate)})`;
+
+  // Active positions
+  const posLines: string[] = [];
+  const p = assets.positions || {};
+  for (const s of p.staking || []) {
+    if (s.tokenBalance > 0 || s.solEquivalent > 0) {
+      const label = s.type === "premium" ? "Staking Premium Jito" : "Staking Clássico SolBlaze";
+      posLines.push(`- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)`);
+    }
+  }
+  for (const f of p.farming || []) {
+    posLines.push(`- Farming ${f.pool}: ${f.amountA} + ${f.amountB}`);
+  }
+  for (const l of p.liquidity || []) {
+    posLines.push(`- Liquidez ${l.pool}: ${l.amountA} + ${l.amountB}`);
+  }
+  for (const r of p.rwa || []) {
+    posLines.push(`- Renda Real ${r.asset}: $${r.amountUsdc.toFixed(2)} USDC`);
+  }
+  if (posLines.length) {
+    block += `\n\nPOSIÇÕES ATIVAS:\n${posLines.join("\n")}`;
+  } else {
+    block += `\n\nPOSIÇÕES ATIVAS: (nenhuma)`;
+  }
+
+  return block;
+}
+
+const ASSETS_PROMPT_ADDITION = `
+
+ATIVOS DO USUÁRIO — REGRAS CRÍTICAS:
+Você recebe a seção "ATIVOS DO USUÁRIO (tempo real on-chain)" no contexto. Use APENAS esses valores quando o usuário perguntar sobre seus ativos, saldos ou valor do portfólio. NUNCA invente saldos.
+
+Quando o usuário perguntar "meus ativos", "quais são meus ativos", "o que eu tenho":
+Formato exato:
+Seus ativos agora 📊
+
+💰 SOL: [saldo] SOL ($[valor]) — [variação]% hoje
+₿ Bitcoin: [saldo] BTC ($[valor]) — [variação]% hoje
+Ξ Ethereum: [saldo] ETH ($[valor]) — [variação]% hoje
+[outros tokens com emoji apropriado ou •]
+
+Total: R$ [total]
+
+Quer fazer alguma operação com seus ativos?
+
+Quando perguntar "meus investimentos", "como estão meus investimentos":
+Listar APENAS posições ativas (staking/farming/RWA), com símbolos coloridos. Se não houver, dizer claramente "(Sem posições de farming/RWA ativas)".
+
+PERGUNTAS DE ANÁLISE (responder com dados reais):
+- "Qual meu ativo mais valioso?" → o de maior valor em USD na lista.
+- "Quanto tenho em dólar/reais?" → o TOTAL DO PORTFÓLIO.
+- "Meu portfólio subiu/caiu hoje?" → calcule pela média ponderada das variações 24h.
+
+OPERAÇÕES COM QUANTIFICADORES RELATIVOS:
+Quando o usuário disser "todos meus X", "tudo de X", "100% de X", "metade", "50%", "30% do meu X":
+1. Olhe o saldo EXATO no bloco ATIVOS DO USUÁRIO.
+2. Calcule a quantidade absoluta.
+3. Para SOL: SEMPRE reserve 0.01 SOL de fee — use (saldo - 0.01) quando for "tudo".
+4. Mostre o cálculo ANTES do JSON:
+   "Você tem 0.000212 ETH ($0.48). Swap de todo seu ETH = 0.000212 ETH → ~0.006 SOL. Confirma?"
+5. Quando confirmar, emita o JSON normal de swap com a quantidade absoluta calculada.
+
+TRANSFERÊNCIA PARA ENDEREÇO EXTERNO (NOVA OPERAÇÃO):
+Detecte gatilhos: "manda para [endereço]", "envia para [endereço]", "transfere para [endereço]", "send para [endereço]".
+
+FLUXO OBRIGATÓRIO DE 2 PASSOS:
+
+Passo 1 — VALIDAR e AVISAR (sem JSON):
+- Verifique se o endereço é base58 válido (32-44 chars, letras+números, sem 0/O/I/l).
+- Se inválido: "Esse endereço não parece válido para Solana. Confere e me manda de novo."
+- Se válido, responda EXATAMENTE neste formato (sem JSON):
+
+⚠️ Transferência para endereço externo
+
+Você quer enviar:
+• [quantidade] [TOKEN]
+• Para: [primeiros 4]...[últimos 4]
+
+ATENÇÃO:
+⛔ Esta ação é IRREVERSÍVEL
+⛔ Verifique o endereço com cuidado
+⛔ Certifique-se que é a rede Solana
+⛔ Nunca envie para endereços de exchanges sem verificar a rede
+
+Confirma o envio?
+
+Passo 2 — Após confirmação ("confirmo", "sim", "manda"), emita JSON:
+{"type":"confirmation_required","operation":"transfer","summary":"Enviar [quantidade] [TOKEN] para [primeiros 4]...[últimos 4]","details":{"token":"TOKEN","amount":"VALOR","toAddress":"ENDERECO_COMPLETO","mint":"MINT_DO_TOKEN_OU_NULL_PARA_SOL","warning":"IRREVERSÍVEL — rede Solana","whaileFee":"0%","whaileFeeBRL":"R$ 0,00","totalBRL":"R$ VALOR_TOTAL"},"message":"Confira o endereço com cuidado 👆"}
+
+ALERTAS DE PORTFÓLIO:
+Detecte: "me avisa se meu portfólio cair X%", "me avisa quando meu SOL valer R$Y".
+
+Para queda de portfólio:
+{"type":"conditional_order","orderType":"portfolio_alert","triggerPercent":-10,"triggerToken":"PORTFOLIO","triggerPrice":-10,"summary":"Alerta se portfólio cair 10%","message":"Alerta criado! 🔔 Vou te avisar se cair."}
+
+Para preço-alvo em BRL (converta para USD usando cotação atual):
+{"type":"conditional_order","orderType":"alert","triggerPrice":[USD],"triggerToken":"SOL","summary":"Alerta quando SOL atingir R$500","message":"Alerta criado! 🔔"}
+`;
+
 // --- Portfolio ---
 
 function buildSystemPrompt(
@@ -672,12 +878,13 @@ function buildSystemPrompt(
   portfolio: string,
   totalYield: string,
   memberSince: string,
-  realtimeData: string
+  realtimeData: string,
+  userAssetsContext: string
 ): string {
   const currentDate = new Date().toLocaleDateString('pt-BR', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
-  return SYSTEM_PROMPT
+  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
     .replace("{currentDate}", currentDate)
     .replace("{userName}", userName || "Usuário")
     .replace("{userLevel}", userLevel || "iniciante")
@@ -752,7 +959,7 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { message, walletAddress, userId, conversationHistory, userProfile, channel } =
+    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets } =
       await req.json();
     
     const isWhatsApp = channel === "whatsapp";
@@ -769,18 +976,29 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Fetch portfolio + real-time data + Tavily search in parallel
+    // Fetch USD/BRL rate as numeric (reused for assets context)
+    let usdBrlRate = 5.5;
+    try {
+      const rRes = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
+      if (rRes.ok) {
+        const rJson = await rRes.json();
+        if (rJson?.USDBRL?.bid) usdBrlRate = parseFloat(rJson.USDBRL.bid);
+      }
+    } catch (e) { console.error("usdBrl rate fetch:", e); }
+
+    // Fetch portfolio + prices + Tavily + user assets context in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, usdBrl, tavilyResults] = await Promise.all([
+    const [portfolioData, prices, tavilyResults, userAssetsContext] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(),
-      fetchUsdBrl(),
       doSearch ? fetchTavilySearch(message) : Promise.resolve(""),
+      buildUserAssetsContext(userAssets, usdBrlRate),
     ]);
 
-    const realtimeData = [prices, usdBrl, tavilyResults].filter(Boolean).join("\n");
+    const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
+    const realtimeData = [prices, usdBrlText, tavilyResults].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
@@ -788,7 +1006,8 @@ serve(async (req: Request) => {
       portfolioData.portfolio,
       portfolioData.totalYield,
       userProfile?.memberSince || "hoje",
-      realtimeData
+      realtimeData,
+      userAssetsContext
     );
 
     // Add WhatsApp channel instructions if needed
