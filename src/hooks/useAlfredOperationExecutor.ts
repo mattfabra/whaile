@@ -292,37 +292,43 @@ export function useAlfredOperationExecutor() {
 
     let amountSol = extractAmount(data);
     let tokenAmount: number | undefined;
+    let exactSolOut = false;
     let effectiveFullWithdraw = fullWithdraw;
 
-    // Only force full withdraw if the user explicitly asked for it, or no amount was extracted.
-    // Otherwise, honor the EXACT amount the user requested.
     if (effectiveFullWithdraw || !amountSol || amountSol <= 0) {
+      // No amount or explicit "tudo/total" → full withdraw using raw on-chain tokenBalance
       effectiveFullWithdraw = true;
       amountSol = balance.solEquivalent;
       tokenAmount = balance.tokenBalance;
       console.log('[AlfredExecutor] Full withdraw — using on-chain tokenBalance:', tokenAmount);
+    } else if (amountSol >= balance.solEquivalent) {
+      // Requested ≥ balance → cap and treat as full withdraw
+      console.log('[AlfredExecutor] Requested', amountSol, '≥ balance', balance.solEquivalent, '— full withdraw');
+      amountSol = balance.solEquivalent;
+      tokenAmount = balance.tokenBalance;
+      effectiveFullWithdraw = true;
+    } else if ((balance.solEquivalent - amountSol) < 0.005) {
+      // Residual after partial would be dust → promote to full withdraw to zero out cleanly
+      console.log('[AlfredExecutor] Residual would be dust (', balance.solEquivalent - amountSol, 'SOL) — promoting to full withdraw');
+      amountSol = balance.solEquivalent;
+      tokenAmount = balance.tokenBalance;
+      effectiveFullWithdraw = true;
     } else {
-      // Cap at on-chain balance so we never request more than the user owns
-      if (amountSol > balance.solEquivalent) {
-        console.log('[AlfredExecutor] Requested', amountSol, 'exceeds balance', balance.solEquivalent, '— capping');
-        amountSol = balance.solEquivalent;
-        tokenAmount = balance.tokenBalance;
-        effectiveFullWithdraw = true;
-      } else {
-        // Partial withdraw with EXACT amount: compute tokenAmount with current rate
-        tokenAmount = amountSol / rate;
-        console.log('[AlfredExecutor] Partial withdraw — exact amountSol:', amountSol, 'tokenAmount:', tokenAmount, 'rate:', rate);
-      }
+      // True partial withdraw — use ExactOut so the user receives EXACTLY amountSol
+      // and the Jupiter quote determines the precise jitoSOL/bSOL to burn (no dust left).
+      exactSolOut = true;
+      tokenAmount = undefined;
+      console.log('[AlfredExecutor] Partial withdraw via ExactOut — amountSol:', amountSol);
     }
 
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
       await signVersionedTx(tx, address);
 
-    console.log(`🐋 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'}`);
+    console.log(`🐋 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut}`);
 
     let txId: string;
     try {
-      txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount);
+      txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount, exactSolOut);
     } catch (e: any) {
       if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
         return { success: false, error: 'Transação cancelada pelo usuário' };
