@@ -344,7 +344,7 @@ Exemplos:
 - "resgata staking" + tem os dois → perguntar qual
 
 QUANDO OPERAÇÃO ESTIVER COMPLETA — retornar JSON:
-Quando você tiver TODOS os dados necessários para uma operação, retorne APENAS o seguinte JSON. REGRA ABSOLUTA: NUNCA escreva prosa, frases, saudações, "Show!", "Beleza!" ou qualquer texto antes ou depois do JSON. A resposta DEVE começar com `{` e terminar com `}`. NÃO use blocos ```json. NÃO repita campos. NÃO concatene dois JSONs.
+Quando você tiver TODOS os dados necessários para uma operação, retorne APENAS o seguinte JSON. REGRA ABSOLUTA: NUNCA escreva prosa, frases, saudações, "Show!", "Beleza!" ou qualquer texto antes ou depois do JSON. A resposta DEVE começar com a chave de abertura e terminar com a chave de fechamento. NÃO use blocos de código markdown. NÃO repita campos. NÃO concatene dois JSONs.
 
 Para SWAP:
 {"type":"confirmation_required","operation":"swap","summary":"Resumo em português simples","details":{"fromToken":"TOKEN_ORIGEM","fromAmount":"QUANTIDADE","toToken":"TOKEN_DESTINO","estimatedReceive":"calculado via Jupiter","note":"Valor exato calculado no momento da execução","whaileFee":"0.1% sobre o valor","whaileFeeBRL":"R$ VALOR_REAL","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
