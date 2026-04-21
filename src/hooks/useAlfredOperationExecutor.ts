@@ -94,7 +94,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 
 export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
-  const { address } = useUnifiedWallet();
+  const { address, solBalance, tokens } = useUnifiedWallet();
   const { signVersionedTx, signLegacyTx } = useSolanaSign();
 
   // ─── SWAP ───
