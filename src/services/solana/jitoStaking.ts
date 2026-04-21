@@ -142,7 +142,6 @@ export const jitoStaking = {
     tokenAmount?: number
   ): Promise<string> {
     // Compute jitoSOL amount in lamports.
-    // If tokenAmount provided, use it directly (no double conversion / no precision loss).
     let jitosolLamports: number;
     if (tokenAmount && tokenAmount > 0) {
       jitosolLamports = Math.floor(tokenAmount * LAMPORTS_PER_SOL);
@@ -151,17 +150,29 @@ export const jitoStaking = {
       jitosolLamports = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
     }
 
-    // Jupiter rejects tiny amounts. Enforce a sane minimum (≈ 0.001 jitoSOL).
+    // Clamp to actual on-chain balance — never request more than the user owns
+    try {
+      const { tokenBalance } = await this.getBalance(connection, walletAddress);
+      const tokenBalanceLamports = Math.floor(tokenBalance * LAMPORTS_PER_SOL);
+      if (tokenBalanceLamports > 0 && jitosolLamports > tokenBalanceLamports) {
+        console.log(`[jitoStaking] Clamping ${jitosolLamports} → ${tokenBalanceLamports} (on-chain balance)`);
+        jitosolLamports = tokenBalanceLamports;
+      }
+    } catch (e) {
+      console.warn('[jitoStaking] balance clamp check failed', e);
+    }
+
+    // Hard floor — block dust to avoid 0x1788 (SlippageToleranceExceeded)
     const MIN_LAMPORTS = 1_000_000;
     if (jitosolLamports < MIN_LAMPORTS) {
-      jitosolLamports = MIN_LAMPORTS;
+      throw new Error('Valor muito pequeno para resgate via swap (mínimo ~0.001 jitoSOL). A posição residual é dust e não compensa o custo de rede.');
     }
 
     const quote = await callJupiterProxy('quote', {
       inputMint: JITOSOL_MINT,
       outputMint: SOL_MINT,
       amount: jitosolLamports.toString(),
-      slippageBps: 300,
+      slippageBps: 500,
     });
 
     const swapData = await callJupiterProxy('swap', {
