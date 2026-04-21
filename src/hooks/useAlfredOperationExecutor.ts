@@ -16,9 +16,12 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
 import { ConfirmationData } from '@/hooks/useAlfredChat';
+import { sendSolTransfer, sendSplTransfer, isValidSolanaAddress } from '@/services/solana/solanaTransferService';
+import { resolveToken } from '@/services/solana/jupiterTokenCache';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0.001;
+const SOL_FEE_BUFFER = 0.01;
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 const SWAP_TIMEOUT_MS = 90000; // 90s — includes signing + send + confirmation
 
@@ -91,7 +94,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 
 export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
-  const { address } = useUnifiedWallet();
+  const { address, solBalance, tokens } = useUnifiedWallet();
   const { signVersionedTx, signLegacyTx } = useSolanaSign();
 
   // ─── SWAP ───
@@ -140,6 +143,29 @@ export function useAlfredOperationExecutor() {
     };
     const fromNorm = tokenAliases[finalFrom.toUpperCase()] || finalFrom.toUpperCase();
     const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
+
+    // ─── Balance clamp: never request more than the user actually has ───
+    if (fromNorm === 'SOL') {
+      const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
+      if (maxSendable <= 0) {
+        return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
+      }
+      if (finalAmount > maxSendable) {
+        console.log(`[AlfredExecutor] Clamping SOL ${finalAmount} → ${maxSendable} (balance ${solBalance}, buffer ${SOL_FEE_BUFFER})`);
+        finalAmount = maxSendable;
+      }
+    } else {
+      // SPL token clamp
+      const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === fromNorm);
+      if (matchingToken && finalAmount > matchingToken.amount) {
+        console.log(`[AlfredExecutor] Clamping ${fromNorm} ${finalAmount} → ${matchingToken.amount}`);
+        finalAmount = matchingToken.amount;
+      }
+    }
+
+    if (finalAmount <= 0) {
+      return { success: false, error: `Saldo de ${fromNorm} insuficiente.` };
+    }
 
     console.log(`🐋 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`);
 
@@ -207,9 +233,7 @@ export function useAlfredOperationExecutor() {
     }));
 
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
-  }, [address, signVersionedTx]);
-
-  // ─── STAKING ───
+  }, [address, signVersionedTx, solBalance, tokens]);
   const executeStaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
@@ -498,6 +522,73 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: 'USDC (Kamino Lending)' };
   }, [address, signVersionedTx]);
 
+  // ─── TRANSFER (envio para endereço externo) ───
+  const executeTransfer = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+    if (!address) return { success: false, error: 'Carteira não conectada' };
+
+    const d: any = data.details || {};
+    const toAddress: string = String(d.toAddress || d.to || d.destino || '').trim();
+    const tokenSymbolRaw: string = String(d.token || d.asset || d.moeda || 'SOL').trim().toUpperCase();
+    const tokenAliases: Record<string, string> = {
+      'TETHER': 'USDT', 'BITCOIN': 'BTC', 'ETHEREUM': 'ETH', 'SOLANA': 'SOL',
+    };
+    const tokenSymbol = tokenAliases[tokenSymbolRaw] || tokenSymbolRaw;
+    let amount = extractAmount(data);
+
+    if (!toAddress || !isValidSolanaAddress(toAddress)) {
+      return { success: false, error: 'Endereço de destino inválido. Verifique se é um endereço Solana válido.' };
+    }
+    if (!amount || amount <= 0) {
+      return { success: false, error: 'Valor inválido para transferência.' };
+    }
+
+    const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
+
+    if (tokenSymbol === 'SOL') {
+      const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
+      if (amount > maxSendable) {
+        console.log(`[AlfredExecutor] Transfer SOL clamp ${amount} → ${maxSendable}`);
+        amount = maxSendable;
+      }
+      if (amount <= 0) {
+        return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
+      }
+      const result = await sendSolTransfer(address, toAddress, amount, legacySign);
+      if (!result.success) return { success: false, error: result.error };
+
+      window.dispatchEvent(new CustomEvent('portfolio-updated', {
+        detail: { timestamp: Date.now(), source: 'alfred-transfer' }
+      }));
+      return { success: true, txSignature: result.signature, actualOutput: amount, outputSymbol: 'SOL' };
+    }
+
+    // SPL token transfer — locate mint
+    const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === tokenSymbol);
+    let mint = d.mint as string | undefined;
+    if (!mint && matchingToken) mint = matchingToken.mint;
+    if (!mint) {
+      // Last-resort: scan jupiter cache by symbol
+      // (resolveToken is mint→info; we don't have a reverse map here)
+      return { success: false, error: `Não encontrei o token ${tokenSymbol} na sua carteira.` };
+    }
+
+    if (matchingToken && amount > matchingToken.amount) {
+      console.log(`[AlfredExecutor] Transfer ${tokenSymbol} clamp ${amount} → ${matchingToken.amount}`);
+      amount = matchingToken.amount;
+    }
+    if (amount <= 0) {
+      return { success: false, error: `Saldo de ${tokenSymbol} insuficiente.` };
+    }
+
+    const result = await sendSplTransfer(address, toAddress, mint, amount, legacySign);
+    if (!result.success) return { success: false, error: result.error };
+
+    window.dispatchEvent(new CustomEvent('portfolio-updated', {
+      detail: { timestamp: Date.now(), source: 'alfred-transfer' }
+    }));
+    return { success: true, txSignature: result.signature, actualOutput: amount, outputSymbol: tokenSymbol };
+  }, [address, signLegacyTx, solBalance, tokens]);
+
   // ─── MAIN EXECUTOR ───
   const execute = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     // Always allow new execution — reset state for sequential operations
@@ -517,6 +608,11 @@ export function useAlfredOperationExecutor() {
         case 'liquidez': return await executeLiquidez(data);
         case 'renda_real': return await executeRendaReal(data);
         case 'emprestar': return await executeEmprestar(data);
+        case 'transfer':
+        case 'transferencia':
+        case 'envio':
+        case 'enviar':
+          return await executeTransfer(data);
         case 'pegar_emprestado':
           return { success: false, error: 'Para pegar emprestado, use a tela dedicada em Ganhar → Pegar Emprestado.' };
         default:
@@ -531,7 +627,7 @@ export function useAlfredOperationExecutor() {
     } finally {
       setIsExecuting(false);
     }
-  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar]);
+  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar, executeTransfer]);
 
   return { execute, isExecuting };
 }

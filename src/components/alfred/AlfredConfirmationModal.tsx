@@ -29,6 +29,8 @@ const operationLabels: Record<string, string> = {
   renda_real: "Renda Real",
   emprestar: "Emprestar",
   pegar_emprestado: "Pegar Emprestado",
+  transfer: "Enviar para endereço externo",
+  unstaking: "Resgatar Staking",
 };
 
 export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting = false }: Props) {
@@ -77,9 +79,34 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
         <div className="space-y-3 py-2">
           <p className="text-sm text-foreground">{data.summary}</p>
 
+          {/* Transfer-specific irreversibility warning */}
+          {data.operation === "transfer" && (
+            <div className="rounded-lg border-2 border-destructive bg-destructive/10 p-3 space-y-2 text-sm">
+              <div className="flex items-center gap-2 font-semibold text-destructive">
+                <AlertTriangle className="h-4 w-4" />
+                Transferência para endereço externo
+              </div>
+              <ul className="space-y-1 text-destructive/90 text-xs">
+                <li>⛔ Esta ação é IRREVERSÍVEL</li>
+                <li>⛔ Verifique o endereço com cuidado</li>
+                <li>⛔ Certifique-se que é a rede Solana</li>
+                <li>⛔ Nunca envie para exchanges sem verificar a rede</li>
+              </ul>
+              {data.details?.toAddress && (
+                <div className="mt-2 rounded bg-background/50 p-2">
+                  <div className="text-[10px] text-muted-foreground uppercase">Endereço destino</div>
+                  <div className="font-mono text-[11px] break-all text-foreground">
+                    {data.details.toAddress}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="bg-muted rounded-lg p-3 space-y-2 text-sm">
             {Object.entries(data.details).map(([key, value]) => {
               if (key === "whaileFee" || key === "whaileFeeBRL" || key === "totalBRL") return null;
+              if (data.operation === "transfer" && (key === "toAddress" || key === "warning")) return null;
               return (
                 <div key={key} className="flex justify-between">
                   <span className="text-muted-foreground capitalize">
