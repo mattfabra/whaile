@@ -268,21 +268,42 @@ export function useAlfredOperationExecutor() {
 
     const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
 
-    // Determine amount + tokenAmount
+    // Always fetch on-chain balance first
+    let balance: { tokenBalance: number; solEquivalent: number } = { tokenBalance: 0, solEquivalent: 0 };
+    let rate = type === 'premium' ? 1.03 : 1.02;
+    try {
+      balance = await stakingService.getBalance(connection, address);
+      rate = await stakingService.getExchangeRate(connection);
+    } catch (e) {
+      console.warn('[AlfredExecutor] unstaking getBalance failed:', e);
+    }
+
+    if (!balance.solEquivalent || balance.solEquivalent <= 0) {
+      return { success: false, error: `Você não tem posição de staking ${type === 'premium' ? 'premium' : 'clássico'} ativa.` };
+    }
+
+    // Block dust positions outright
+    if (balance.solEquivalent < 0.005) {
+      return {
+        success: false,
+        error: 'Sua posição é muito pequena para resgatar via swap (mínimo ~0.005 SOL). Esse valor é considerado dust e não compensa o custo de rede.',
+      };
+    }
+
     let amountSol = extractAmount(data);
     let tokenAmount: number | undefined;
+    let effectiveFullWithdraw = fullWithdraw;
 
-    if (fullWithdraw || !amountSol || amountSol <= 0) {
-      try {
-        const bal = await stakingService.getBalance(connection, address);
-        amountSol = bal.solEquivalent;
-        tokenAmount = bal.tokenBalance;
-      } catch (e) {
-        console.warn('[AlfredExecutor] unstaking getBalance failed:', e);
-      }
-      if (!amountSol || amountSol <= 0) {
-        return { success: false, error: `Você não tem posição de staking ${type === 'premium' ? 'premium' : 'clássico'} ativa.` };
-      }
+    // If user asked for ≥95% of balance, or residual would be dust, treat as full withdraw
+    if (!amountSol || amountSol <= 0 || amountSol >= balance.solEquivalent * 0.95 || (balance.solEquivalent - amountSol) < 0.005) {
+      effectiveFullWithdraw = true;
+      amountSol = balance.solEquivalent;
+      tokenAmount = balance.tokenBalance;
+      console.log('[AlfredExecutor] Treating as full withdraw — using on-chain tokenBalance:', tokenAmount);
+    } else {
+      // Partial withdraw: compute tokenAmount once with current rate
+      tokenAmount = amountSol / rate;
+      console.log('[AlfredExecutor] Partial withdraw — computed tokenAmount:', tokenAmount, 'from amountSol:', amountSol, 'rate:', rate);
     }
 
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
