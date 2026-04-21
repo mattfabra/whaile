@@ -35,7 +35,8 @@ export function useAlfredChat() {
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
-  const { address } = useUnifiedWallet();
+  const { address, solBalance, tokens } = useUnifiedWallet();
+  const earn = useEarnPositions();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
@@ -250,19 +251,20 @@ export function useAlfredChat() {
     if (!user?.id || !address) return;
     try {
       if (data.type === "conditional_order") {
+        const isPortfolioAlert = data.orderType === "portfolio_alert";
         const { error } = await supabase.from("conditional_orders").insert({
           user_id: user.id,
           wallet_address: address,
-          type: data.orderType || "alert",
+          type: isPortfolioAlert ? "portfolio_alert" : (data.orderType || "alert"),
           from_token: data.fromToken || null,
           to_token: data.toToken || null,
           amount: data.amount || null,
-          trigger_price: data.triggerPrice!,
-          trigger_token: data.triggerToken!,
+          trigger_price: data.triggerPrice ?? 0,
+          trigger_token: data.triggerToken || (isPortfolioAlert ? "PORTFOLIO" : "SOL"),
           status: "active",
         } as any);
         if (error) throw error;
-        toast.success("Ordem condicional registrada! 🎯");
+        toast.success(isPortfolioAlert ? "Alerta de portfólio criado! 🔔" : "Ordem condicional registrada! 🎯");
       } else if (data.type === "cancel_order") {
         const { error } = await supabase
           .from("conditional_orders")
@@ -316,6 +318,28 @@ export function useAlfredChat() {
           : undefined,
       };
 
+      // Build user assets snapshot
+      const userAssets: UserAssetsSnapshot = {
+        solBalance,
+        tokens: tokens.map(t => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals })),
+        positions: {
+          staking: (earn.stakingPositions || []).map((p: any) => ({
+            type: p.type,
+            tokenBalance: p.tokenBalance,
+            solEquivalent: p.currentSolEquivalent,
+          })),
+          farming: (earn.farmingPositions || []).map((p: any) => ({
+            pool: p.poolKey,
+            amountA: p.depositedA,
+            amountB: p.depositedB,
+          })),
+          rwa: (earn.rwaPositions || []).map((p: any) => ({
+            asset: p.asset || p.id,
+            amountUsdc: p.investedUsdc || 0,
+          })),
+        },
+      };
+
       try {
         await streamAlfred(
           {
@@ -324,6 +348,7 @@ export function useAlfredChat() {
             userId: user?.id,
             conversationHistory: history,
             userProfile,
+            userAssets,
           },
           // onToken
           (_token, fullText) => {
