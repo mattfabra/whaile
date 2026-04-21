@@ -56,26 +56,112 @@ export function useAlfredChat() {
     ]);
   }, [messages.length, profile]);
 
-  // Strip JSON blocks from displayed text
-  const stripJsonFromText = (text: string): string => {
-    // Remove JSON blocks (confirmation_required, conditional_order, cancel_order, whatsapp_action)
-    let cleaned = text.replace(/```(?:json)?\s*\{[\s\S]*?\}\s*```/g, '');
-    cleaned = cleaned.replace(/\{[\s\S]*?"type"\s*:\s*"(?:confirmation_required|conditional_order|cancel_order|whatsapp_action)"[\s\S]*?\}/g, '');
-    return cleaned.trim();
+  // Find a JSON object inside `text` that contains `"type":"<oneOf>"`.
+  // Uses brace-balanced scanning (ignoring braces inside strings) to find
+  // the real closing `}` even when there are nested objects like `details`.
+  const findJsonBlock = (
+    text: string,
+    types: string[]
+  ): { jsonText: string; start: number; end: number } | null => {
+    // Strip explicit ```json fences first to avoid balancing across fences
+    const fenceRegex = /```(?:json)?\s*([\s\S]*?)\s*```/g;
+    let fenceMatch: RegExpExecArray | null;
+    while ((fenceMatch = fenceRegex.exec(text)) !== null) {
+      const inner = fenceMatch[1];
+      const innerHit = scanForBalancedJson(inner, types);
+      if (innerHit) {
+        return {
+          jsonText: innerHit.jsonText,
+          start: fenceMatch.index,
+          end: fenceMatch.index + fenceMatch[0].length,
+        };
+      }
+    }
+    return scanForBalancedJson(text, types);
   };
 
-  // Try to detect confirmation/conditional order/whatsapp JSON in response
-  const tryParseConfirmation = (text: string): ConfirmationData | null => {
-    try {
-      const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"(confirmation_required|conditional_order|cancel_order)"[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (["confirmation_required", "conditional_order", "cancel_order"].includes(parsed.type)) {
-          return parsed as ConfirmationData;
+  const scanForBalancedJson = (
+    text: string,
+    types: string[]
+  ): { jsonText: string; start: number; end: number } | null => {
+    // Locate any of the type markers, then walk back to its enclosing `{`
+    const typeAlt = types.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const markerRegex = new RegExp(`"type"\\s*:\\s*"(?:${typeAlt})"`);
+    const markerMatch = text.match(markerRegex);
+    if (!markerMatch || markerMatch.index === undefined) return null;
+
+    // Walk backwards to find the enclosing `{` for this object.
+    // Count braces (in reverse) to handle nested siblings.
+    let depth = 0;
+    let start = -1;
+    for (let i = markerMatch.index; i >= 0; i--) {
+      const ch = text[i];
+      if (ch === '}') depth++;
+      else if (ch === '{') {
+        if (depth === 0) { start = i; break; }
+        depth--;
+      }
+    }
+    if (start < 0) return null;
+
+    // Walk forward from `start`, balancing braces and respecting strings.
+    let inString = false;
+    let escape = false;
+    let braceDepth = 0;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (escape) { escape = false; continue; }
+      if (ch === '\\') { escape = true; continue; }
+      if (ch === '"') { inString = !inString; continue; }
+      if (inString) continue;
+      if (ch === '{') braceDepth++;
+      else if (ch === '}') {
+        braceDepth--;
+        if (braceDepth === 0) {
+          return { jsonText: text.slice(start, i + 1), start, end: i + 1 };
         }
       }
-    } catch {
-      // Not JSON, that's fine
+    }
+    return null;
+  };
+
+  const ALL_JSON_TYPES = [
+    'confirmation_required',
+    'conditional_order',
+    'cancel_order',
+    'whatsapp_action',
+  ];
+
+  // Strip JSON blocks from displayed text (including code fences).
+  const stripJsonFromText = (text: string): string => {
+    let cleaned = text;
+    // Loop in case the response contains multiple JSON blocks
+    for (let safety = 0; safety < 5; safety++) {
+      const hit = findJsonBlock(cleaned, ALL_JSON_TYPES);
+      if (!hit) break;
+      cleaned = cleaned.slice(0, hit.start) + cleaned.slice(hit.end);
+    }
+    // Also strip leftover empty ```json fences
+    cleaned = cleaned.replace(/```(?:json)?\s*```/g, '');
+    // Compact residual whitespace
+    return cleaned.replace(/\n{3,}/g, '\n\n').trim();
+  };
+
+  // Try to detect confirmation/conditional order JSON in response
+  const tryParseConfirmation = (text: string): ConfirmationData | null => {
+    try {
+      const hit = findJsonBlock(text, [
+        'confirmation_required',
+        'conditional_order',
+        'cancel_order',
+      ]);
+      if (!hit) return null;
+      const parsed = JSON.parse(hit.jsonText);
+      if (['confirmation_required', 'conditional_order', 'cancel_order'].includes(parsed.type)) {
+        return parsed as ConfirmationData;
+      }
+    } catch (e) {
+      console.warn('[Alfred] tryParseConfirmation failed:', e);
     }
     return null;
   };
@@ -146,15 +232,14 @@ export function useAlfredChat() {
   // Try to detect whatsapp_action JSON in response
   const tryParseWhatsAppAction = (text: string): WhatsAppAction | null => {
     try {
-      const jsonMatch = text.match(/\{[\s\S]*"type"\s*:\s*"whatsapp_action"[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.type === "whatsapp_action") {
-          return parsed as WhatsAppAction;
-        }
+      const hit = findJsonBlock(text, ['whatsapp_action']);
+      if (!hit) return null;
+      const parsed = JSON.parse(hit.jsonText);
+      if (parsed.type === 'whatsapp_action') {
+        return parsed as WhatsAppAction;
       }
-    } catch {
-      // Not JSON
+    } catch (e) {
+      console.warn('[Alfred] tryParseWhatsAppAction failed:', e);
     }
     return null;
   };

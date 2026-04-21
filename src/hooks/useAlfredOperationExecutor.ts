@@ -34,21 +34,49 @@ export interface ExecutionCallbacks {
   onSignatureSent?: (txSignature: string) => void;
 }
 
+function parseNumeric(input: unknown): number {
+  if (input === null || input === undefined) return 0;
+  if (typeof input === 'number' && isFinite(input)) return input;
+  const str = String(input).trim();
+  if (!str) return 0;
+  // Match number with optional decimal (comma or dot)
+  const numMatch = str.match(/-?\d+(?:[.,]\d+)?/);
+  if (!numMatch) return 0;
+  const parsed = parseFloat(numMatch[0].replace(',', '.'));
+  return isFinite(parsed) ? parsed : 0;
+}
+
 function extractAmount(data: ConfirmationData): number {
   if (data.amount && data.amount > 0) return data.amount;
-  if (data.details) {
-    const fields = [
-      data.details.fromAmount, data.details.de, data.details.from,
-      data.details.enviado, data.details.valor, data.details.amount,
-      data.details.quantidade, data.details.depositado, data.details.investido,
-    ];
-    for (const val of fields) {
-      if (val) {
-        const numMatch = String(val).match(/[\d.,]+/);
-        if (numMatch) return parseFloat(numMatch[0].replace(',', '.'));
-      }
+  const d: any = data.details || {};
+  // Canonical + alias field names — staking/unstaking use `amountSol`,
+  // swaps use `fromAmount`, others may use generic Portuguese names.
+  const fields = [
+    d.amountSol, d.amountSOL, d.valorSol, d.quantidadeSol, d.solAmount, d.sol,
+    d.fromAmount, d.amount, d.amountA, d.tokenAmount,
+    d.de, d.from, d.enviado, d.valor, d.value,
+    d.quantidade, d.quantity, d.qtd,
+    d.depositado, d.investido,
+  ];
+  for (const val of fields) {
+    const n = parseNumeric(val);
+    if (n > 0) {
+      console.log('[Alfred] extractAmount picked:', val, '→', n);
+      return n;
     }
   }
+  // Last-resort: scan the human-readable summary for the first number.
+  if (data.summary) {
+    const summaryNum = parseNumeric(data.summary);
+    if (summaryNum > 0) {
+      console.log('[Alfred] extractAmount from summary:', data.summary, '→', summaryNum);
+      return summaryNum;
+    }
+  }
+  console.warn('[Alfred] extractAmount sources exhausted:', {
+    amount: data.amount, amountSol: d.amountSol, amount2: d.amount,
+    valor: d.valor, summary: data.summary,
+  });
   return 0;
 }
 
@@ -188,8 +216,14 @@ export function useAlfredOperationExecutor() {
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para staking' };
 
-    const detailsStr = JSON.stringify(data.details || {}).toLowerCase();
-    const isPremium = detailsStr.includes('premium') || detailsStr.includes('jito');
+    // Prefer explicit stakingType field, fall back to string match for synonyms.
+    const d: any = data.details || {};
+    const explicitType = String(d.stakingType || '').toLowerCase();
+    const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
+    const isPremium = explicitType === 'premium' || explicitType === 'jito' || explicitType === 'jitosol'
+      || (explicitType !== 'classic' && explicitType !== 'classico' && explicitType !== 'clássico'
+          && explicitType !== 'solblaze' && explicitType !== 'bsol'
+          && (haystack.includes('premium') || haystack.includes('jito')));
 
     const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
