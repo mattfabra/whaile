@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { streamAlfred, ChatMessage } from "@/services/alfred/alfredService";
+import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred/alfredService";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useEarnPositions } from "@/hooks/useEarnPositions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";

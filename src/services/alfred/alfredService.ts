@@ -23,6 +23,17 @@ async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | und
 }
 
 // ── Stream Alfred via SSE ──
+export interface UserAssetsSnapshot {
+  solBalance: number;
+  tokens: Array<{ mint: string; symbol?: string; amount: number; decimals: number }>;
+  positions?: {
+    staking?: Array<{ type: "classic" | "premium"; tokenBalance: number; solEquivalent: number }>;
+    farming?: Array<{ pool: string; amountA: number; amountB: number }>;
+    liquidity?: Array<{ pool: string; amountA: number; amountB: number }>;
+    rwa?: Array<{ asset: string; amountUsdc: number }>;
+  };
+}
+
 export async function streamAlfred(
   params: {
     message: string;
@@ -34,6 +45,7 @@ export async function streamAlfred(
       userLevel?: string;
       memberSince?: string;
     };
+    userAssets?: UserAssetsSnapshot;
   },
   onToken: (token: string, fullText: string) => void,
   onComplete: (fullText: string) => void,
