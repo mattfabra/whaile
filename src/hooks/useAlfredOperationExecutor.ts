@@ -437,6 +437,12 @@ export function useAlfredOperationExecutor() {
       switch (data.operation) {
         case 'swap': return await executeSwap(data, cb);
         case 'staking': return await executeStaking(data);
+        case 'unstaking':
+        case 'unstake':
+        case 'staking_resgate':
+        case 'resgate':
+        case 'resgate_staking':
+          return await executeUnstaking(data);
         case 'farming': return await executeFarming(data);
         case 'liquidez': return await executeLiquidez(data);
         case 'renda_real': return await executeRendaReal(data);
@@ -455,7 +461,7 @@ export function useAlfredOperationExecutor() {
     } finally {
       setIsExecuting(false);
     }
-  }, [executeSwap, executeStaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar]);
+  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar]);
 
   return { execute, isExecuting };
 }
