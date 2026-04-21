@@ -156,8 +156,9 @@ SWAP (Trocar):
 - Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RNDR
 
 STAKING:
-- Rendimento Clássico: depositar SOL, render ~7% ao ano (SolBlaze)
-- Rendimento Premium: depositar SOL, render ~8% ao ano (Jito)
+- Rendimento Clássico: depositar SOL, render ~7% ao ano (SolBlaze / bSOL)
+- Rendimento Premium: depositar SOL, render ~8% ao ano (Jito / jitoSOL)
+- Resgate (unstaking): instantâneo, SEM taxa Whaile (a taxa de 5% incide só sobre rendimento, já contabilizada no protocolo)
 
 FARMING (Grupos de Investimento):
 - SOL/USDT
