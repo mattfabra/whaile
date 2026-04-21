@@ -16,9 +16,12 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
 import { ConfirmationData } from '@/hooks/useAlfredChat';
+import { sendSolTransfer, sendSplTransfer, isValidSolanaAddress } from '@/services/solana/solanaTransferService';
+import { resolveToken } from '@/services/solana/jupiterTokenCache';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0.001;
+const SOL_FEE_BUFFER = 0.01;
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 const SWAP_TIMEOUT_MS = 90000; // 90s — includes signing + send + confirmation
 
