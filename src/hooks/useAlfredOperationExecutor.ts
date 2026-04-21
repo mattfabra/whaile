@@ -294,16 +294,25 @@ export function useAlfredOperationExecutor() {
     let tokenAmount: number | undefined;
     let effectiveFullWithdraw = fullWithdraw;
 
-    // If user asked for ≥95% of balance, or residual would be dust, treat as full withdraw
-    if (!amountSol || amountSol <= 0 || amountSol >= balance.solEquivalent * 0.95 || (balance.solEquivalent - amountSol) < 0.005) {
+    // Only force full withdraw if the user explicitly asked for it, or no amount was extracted.
+    // Otherwise, honor the EXACT amount the user requested.
+    if (effectiveFullWithdraw || !amountSol || amountSol <= 0) {
       effectiveFullWithdraw = true;
       amountSol = balance.solEquivalent;
       tokenAmount = balance.tokenBalance;
-      console.log('[AlfredExecutor] Treating as full withdraw — using on-chain tokenBalance:', tokenAmount);
+      console.log('[AlfredExecutor] Full withdraw — using on-chain tokenBalance:', tokenAmount);
     } else {
-      // Partial withdraw: compute tokenAmount once with current rate
-      tokenAmount = amountSol / rate;
-      console.log('[AlfredExecutor] Partial withdraw — computed tokenAmount:', tokenAmount, 'from amountSol:', amountSol, 'rate:', rate);
+      // Cap at on-chain balance so we never request more than the user owns
+      if (amountSol > balance.solEquivalent) {
+        console.log('[AlfredExecutor] Requested', amountSol, 'exceeds balance', balance.solEquivalent, '— capping');
+        amountSol = balance.solEquivalent;
+        tokenAmount = balance.tokenBalance;
+        effectiveFullWithdraw = true;
+      } else {
+        // Partial withdraw with EXACT amount: compute tokenAmount with current rate
+        tokenAmount = amountSol / rate;
+        console.log('[AlfredExecutor] Partial withdraw — exact amountSol:', amountSol, 'tokenAmount:', tokenAmount, 'rate:', rate);
+      }
     }
 
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
