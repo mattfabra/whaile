@@ -216,8 +216,14 @@ export function useAlfredOperationExecutor() {
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para staking' };
 
-    const detailsStr = JSON.stringify(data.details || {}).toLowerCase();
-    const isPremium = detailsStr.includes('premium') || detailsStr.includes('jito');
+    // Prefer explicit stakingType field, fall back to string match for synonyms.
+    const d: any = data.details || {};
+    const explicitType = String(d.stakingType || '').toLowerCase();
+    const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
+    const isPremium = explicitType === 'premium' || explicitType === 'jito' || explicitType === 'jitosol'
+      || (explicitType !== 'classic' && explicitType !== 'classico' && explicitType !== 'clássico'
+          && explicitType !== 'solblaze' && explicitType !== 'bsol'
+          && (haystack.includes('premium') || haystack.includes('jito')));
 
     const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
