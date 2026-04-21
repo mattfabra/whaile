@@ -116,41 +116,66 @@ export const classicStaking = {
     walletAddress: string,
     amountSOL: number,
     signAndSend?: (tx: VersionedTransaction) => Promise<string>,
-    tokenAmount?: number
+    tokenAmount?: number,
+    exactSolOut?: boolean
   ): Promise<string> {
-    // Compute bSOL amount in lamports.
-    let bsolLamports: number;
-    if (tokenAmount && tokenAmount > 0) {
-      bsolLamports = Math.floor(tokenAmount * LAMPORTS_PER_SOL);
-    } else {
-      const rate = await this.getExchangeRate(connection);
-      bsolLamports = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
-    }
-
-    // Clamp to actual on-chain balance — never request more than the user owns
+    // Read on-chain balance once for clamping/dust checks
+    let tokenBalanceLamports = 0;
     try {
       const { tokenBalance } = await this.getBalance(connection, walletAddress);
-      const tokenBalanceLamports = Math.floor(tokenBalance * LAMPORTS_PER_SOL);
+      tokenBalanceLamports = Math.floor(tokenBalance * LAMPORTS_PER_SOL);
+    } catch (e) {
+      console.warn('[classicStaking] balance read failed', e);
+    }
+
+    const MIN_LAMPORTS = 1_000_000;
+    let quote: any;
+
+    // ────── EXACT-OUT path: user wants EXACTLY `amountSOL` SOL out, zero dust ──────
+    if (exactSolOut && amountSOL > 0 && (!tokenAmount || tokenAmount <= 0)) {
+      const exactSolLamports = Math.floor(amountSOL * LAMPORTS_PER_SOL);
+      console.log(`[classicStaking] ExactOut withdraw — requesting ${exactSolLamports} lamports SOL out`);
+      quote = await callJupiterProxy('quote', {
+        inputMint: BSOL_MINT,
+        outputMint: SOL_MINT,
+        amount: exactSolLamports.toString(),
+        slippageBps: 500,
+        swapMode: 'ExactOut',
+      });
+
+      const requiredIn = Number(quote?.inAmount || quote?.inputAmount || 0);
+      if (requiredIn > 0 && tokenBalanceLamports > 0 && requiredIn > tokenBalanceLamports) {
+        console.warn(`[classicStaking] ExactOut needs ${requiredIn} bSOL lamports but user has ${tokenBalanceLamports}. Falling back to ExactIn full withdraw.`);
+        quote = null;
+      }
+    }
+
+    // ────── EXACT-IN path ──────
+    if (!quote) {
+      let bsolLamports: number;
+      if (tokenAmount && tokenAmount > 0) {
+        bsolLamports = Math.floor(tokenAmount * LAMPORTS_PER_SOL);
+      } else {
+        const rate = await this.getExchangeRate(connection);
+        bsolLamports = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
+      }
+
       if (tokenBalanceLamports > 0 && bsolLamports > tokenBalanceLamports) {
         console.log(`[classicStaking] Clamping ${bsolLamports} → ${tokenBalanceLamports} (on-chain balance)`);
         bsolLamports = tokenBalanceLamports;
       }
-    } catch (e) {
-      console.warn('[classicStaking] balance clamp check failed', e);
-    }
 
-    // Hard floor — block dust to avoid 0x1788 (SlippageToleranceExceeded)
-    const MIN_LAMPORTS = 1_000_000;
-    if (bsolLamports < MIN_LAMPORTS) {
-      throw new Error('Valor muito pequeno para resgate via swap (mínimo ~0.001 bSOL). A posição residual é dust e não compensa o custo de rede.');
-    }
+      if (bsolLamports < MIN_LAMPORTS) {
+        throw new Error('Valor muito pequeno para resgate via swap (mínimo ~0.001 bSOL). A posição residual é dust e não compensa o custo de rede.');
+      }
 
-    const quote = await callJupiterProxy('quote', {
-      inputMint: BSOL_MINT,
-      outputMint: SOL_MINT,
-      amount: bsolLamports.toString(),
-      slippageBps: 500,
-    });
+      quote = await callJupiterProxy('quote', {
+        inputMint: BSOL_MINT,
+        outputMint: SOL_MINT,
+        amount: bsolLamports.toString(),
+        slippageBps: 500,
+      });
+    }
 
     const swapData = await callJupiterProxy('swap', {
       quoteResponse: quote,

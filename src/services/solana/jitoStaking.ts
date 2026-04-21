@@ -139,41 +139,67 @@ export const jitoStaking = {
     walletAddress: string,
     amountSOL: number,
     signAndSend?: (tx: VersionedTransaction) => Promise<string>,
-    tokenAmount?: number
+    tokenAmount?: number,
+    exactSolOut?: boolean
   ): Promise<string> {
-    // Compute jitoSOL amount in lamports.
-    let jitosolLamports: number;
-    if (tokenAmount && tokenAmount > 0) {
-      jitosolLamports = Math.floor(tokenAmount * LAMPORTS_PER_SOL);
-    } else {
-      const rate = await this.getExchangeRate(connection);
-      jitosolLamports = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
-    }
-
-    // Clamp to actual on-chain balance — never request more than the user owns
+    // Read on-chain balance once for clamping/dust checks
+    let tokenBalanceLamports = 0;
     try {
       const { tokenBalance } = await this.getBalance(connection, walletAddress);
-      const tokenBalanceLamports = Math.floor(tokenBalance * LAMPORTS_PER_SOL);
+      tokenBalanceLamports = Math.floor(tokenBalance * LAMPORTS_PER_SOL);
+    } catch (e) {
+      console.warn('[jitoStaking] balance read failed', e);
+    }
+
+    const MIN_LAMPORTS = 1_000_000;
+    let quote: any;
+
+    // ────── EXACT-OUT path: user wants EXACTLY `amountSOL` SOL out, zero dust ──────
+    if (exactSolOut && amountSOL > 0 && (!tokenAmount || tokenAmount <= 0)) {
+      const exactSolLamports = Math.floor(amountSOL * LAMPORTS_PER_SOL);
+      console.log(`[jitoStaking] ExactOut withdraw — requesting ${exactSolLamports} lamports SOL out`);
+      quote = await callJupiterProxy('quote', {
+        inputMint: JITOSOL_MINT,
+        outputMint: SOL_MINT,
+        amount: exactSolLamports.toString(),
+        slippageBps: 500,
+        swapMode: 'ExactOut',
+      });
+
+      // Validate that the required input does not exceed user's balance
+      const requiredIn = Number(quote?.inAmount || quote?.inputAmount || 0);
+      if (requiredIn > 0 && tokenBalanceLamports > 0 && requiredIn > tokenBalanceLamports) {
+        console.warn(`[jitoStaking] ExactOut needs ${requiredIn} jitoSOL lamports but user has ${tokenBalanceLamports}. Falling back to ExactIn full withdraw.`);
+        quote = null; // fall through to ExactIn below
+      }
+    }
+
+    // ────── EXACT-IN path: compute jitoSOL input, used for full withdraw or fallback ──────
+    if (!quote) {
+      let jitosolLamports: number;
+      if (tokenAmount && tokenAmount > 0) {
+        jitosolLamports = Math.floor(tokenAmount * LAMPORTS_PER_SOL);
+      } else {
+        const rate = await this.getExchangeRate(connection);
+        jitosolLamports = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
+      }
+
       if (tokenBalanceLamports > 0 && jitosolLamports > tokenBalanceLamports) {
         console.log(`[jitoStaking] Clamping ${jitosolLamports} → ${tokenBalanceLamports} (on-chain balance)`);
         jitosolLamports = tokenBalanceLamports;
       }
-    } catch (e) {
-      console.warn('[jitoStaking] balance clamp check failed', e);
-    }
 
-    // Hard floor — block dust to avoid 0x1788 (SlippageToleranceExceeded)
-    const MIN_LAMPORTS = 1_000_000;
-    if (jitosolLamports < MIN_LAMPORTS) {
-      throw new Error('Valor muito pequeno para resgate via swap (mínimo ~0.001 jitoSOL). A posição residual é dust e não compensa o custo de rede.');
-    }
+      if (jitosolLamports < MIN_LAMPORTS) {
+        throw new Error('Valor muito pequeno para resgate via swap (mínimo ~0.001 jitoSOL). A posição residual é dust e não compensa o custo de rede.');
+      }
 
-    const quote = await callJupiterProxy('quote', {
-      inputMint: JITOSOL_MINT,
-      outputMint: SOL_MINT,
-      amount: jitosolLamports.toString(),
-      slippageBps: 500,
-    });
+      quote = await callJupiterProxy('quote', {
+        inputMint: JITOSOL_MINT,
+        outputMint: SOL_MINT,
+        amount: jitosolLamports.toString(),
+        slippageBps: 500,
+      });
+    }
 
     const swapData = await callJupiterProxy('swap', {
       quoteResponse: quote,
