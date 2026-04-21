@@ -233,9 +233,7 @@ export function useAlfredOperationExecutor() {
     }));
 
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
-  }, [address, signVersionedTx]);
-
-  // ─── STAKING ───
+  }, [address, signVersionedTx, solBalance, tokens]);
   const executeStaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
