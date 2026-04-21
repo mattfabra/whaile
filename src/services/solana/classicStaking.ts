@@ -119,7 +119,6 @@ export const classicStaking = {
     tokenAmount?: number
   ): Promise<string> {
     // Compute bSOL amount in lamports.
-    // If tokenAmount provided, use it directly (no double conversion / precision loss).
     let bsolLamports: number;
     if (tokenAmount && tokenAmount > 0) {
       bsolLamports = Math.floor(tokenAmount * LAMPORTS_PER_SOL);
@@ -128,17 +127,29 @@ export const classicStaking = {
       bsolLamports = Math.floor((amountSOL / rate) * LAMPORTS_PER_SOL);
     }
 
-    // Jupiter rejects tiny amounts. Enforce a sane minimum (≈ 0.001 bSOL).
+    // Clamp to actual on-chain balance — never request more than the user owns
+    try {
+      const { tokenBalance } = await this.getBalance(connection, walletAddress);
+      const tokenBalanceLamports = Math.floor(tokenBalance * LAMPORTS_PER_SOL);
+      if (tokenBalanceLamports > 0 && bsolLamports > tokenBalanceLamports) {
+        console.log(`[classicStaking] Clamping ${bsolLamports} → ${tokenBalanceLamports} (on-chain balance)`);
+        bsolLamports = tokenBalanceLamports;
+      }
+    } catch (e) {
+      console.warn('[classicStaking] balance clamp check failed', e);
+    }
+
+    // Hard floor — block dust to avoid 0x1788 (SlippageToleranceExceeded)
     const MIN_LAMPORTS = 1_000_000;
     if (bsolLamports < MIN_LAMPORTS) {
-      bsolLamports = MIN_LAMPORTS;
+      throw new Error('Valor muito pequeno para resgate via swap (mínimo ~0.001 bSOL). A posição residual é dust e não compensa o custo de rede.');
     }
 
     const quote = await callJupiterProxy('quote', {
       inputMint: BSOL_MINT,
       outputMint: SOL_MINT,
       amount: bsolLamports.toString(),
-      slippageBps: 300,
+      slippageBps: 500,
     });
 
     const swapData = await callJupiterProxy('swap', {

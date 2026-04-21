@@ -336,12 +336,16 @@ Importante:
 - Resgate é INSTANTÂNEO e SEM taxa Whaile. SEMPRE coloque whaileFee="0% (sem taxa no resgate)" e whaileFeeBRL="R$ 0,00".
 - Vá DIRETO para o JSON quando tiver tipo + (valor OU fullWithdraw).
 - Use SEMPRE operation="unstaking" (nunca "staking_resgate", "unstake", "resgate" no JSON).
+- Se o valor pedido for ≥ 95% da posição ativa do usuário (vide "Portfólio" no contexto), trate como fullWithdraw=true mesmo que ele tenha digitado um número específico — assim a posição zera limpa sem deixar dust.
+- Se a posição total do tipo solicitado for menor que 0.005 SOL, NÃO emita JSON. Responda apenas: "Sua posição é muito pequena para resgatar via swap (mínimo ~0.005 SOL). Esse valor é considerado dust e não compensa o custo de rede."
 
 Exemplos:
 - "resgata meu staking premium" + tem posição premium → JSON unstaking, stakingType="premium", fullWithdraw=true
 - "saca 0.02 SOL do clássico" → JSON unstaking, stakingType="classic", amountSol="0.02", fullWithdraw=false
 - "resgata tudo do staking" + só tem clássico → JSON unstaking, stakingType="classic", fullWithdraw=true
 - "resgata staking" + tem os dois → perguntar qual
+- "resgata 0.0078 do premium" e a posição premium é 0.008 SOL → fullWithdraw=true (≥95%)
+- Posição premium = 0.002 SOL, usuário pede resgate → responder com mensagem de dust, sem JSON
 
 QUANDO OPERAÇÃO ESTIVER COMPLETA — retornar JSON:
 Quando você tiver TODOS os dados necessários para uma operação, retorne APENAS o seguinte JSON. REGRA ABSOLUTA: NUNCA escreva prosa, frases, saudações, "Show!", "Beleza!" ou qualquer texto antes ou depois do JSON. A resposta DEVE começar com a chave de abertura e terminar com a chave de fechamento. NÃO use blocos de código markdown. NÃO repita campos. NÃO concatene dois JSONs.
