@@ -213,6 +213,94 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: txId, actualOutput: amount, outputSymbol: isPremium ? 'jitoSOL' : 'bSOL' };
   }, [address, signLegacyTx]);
 
+  // ─── UNSTAKING (Resgate) ───
+  const executeUnstaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+    if (!address) return { success: false, error: 'Carteira não conectada' };
+
+    const d = data.details || {};
+    const detailsStr = JSON.stringify(d).toLowerCase();
+    const summaryStr = (data.summary || '').toLowerCase();
+    const haystack = `${detailsStr} ${summaryStr}`;
+
+    // Determine staking type
+    const explicitType = String((d as any).stakingType || '').toLowerCase();
+    const isPremium = explicitType === 'premium'
+      || (explicitType !== 'classic' && (haystack.includes('premium') || haystack.includes('jito')));
+    const type: 'classic' | 'premium' = isPremium ? 'premium' : 'classic';
+    const stakingService = isPremium ? jitoStaking : classicStaking;
+
+    const fullWithdraw = (d as any).fullWithdraw === true
+      || /\b(tudo|total|100\s*%|completo|integral)\b/i.test(`${detailsStr} ${summaryStr}`);
+
+    const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+
+    // Determine amount + tokenAmount
+    let amountSol = extractAmount(data);
+    let tokenAmount: number | undefined;
+
+    if (fullWithdraw || !amountSol || amountSol <= 0) {
+      try {
+        const bal = await stakingService.getBalance(connection, address);
+        amountSol = bal.solEquivalent;
+        tokenAmount = bal.tokenBalance;
+      } catch (e) {
+        console.warn('[AlfredExecutor] unstaking getBalance failed:', e);
+      }
+      if (!amountSol || amountSol <= 0) {
+        return { success: false, error: `Você não tem posição de staking ${type === 'premium' ? 'premium' : 'clássico'} ativa.` };
+      }
+    }
+
+    const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
+      await signVersionedTx(tx, address);
+
+    console.log(`🐋 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'}`);
+
+    let txId: string;
+    try {
+      txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount);
+    } catch (e: any) {
+      if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
+        return { success: false, error: 'Transação cancelada pelo usuário' };
+      }
+      return { success: false, error: e?.message || 'Resgate falhou' };
+    }
+
+    // Subtract stored deposit (mirror useSolanaStaking pattern)
+    try {
+      await supabase.from('staking_deposits').insert({
+        wallet_address: address,
+        type,
+        amount_sol: -amountSol,
+        exchange_rate: 1,
+      });
+    } catch (e) { console.warn('[AlfredExecutor] Unstaking DB subtract failed:', e); }
+
+    // Record transaction history
+    try {
+      const { data: { user: supaUser } } = await supabase.auth.getUser();
+      if (supaUser) {
+        await supabase.from('transactions').insert({
+          user_id: supaUser.id,
+          transaction_type: 'unstake' as const,
+          from_asset: type === 'premium' ? 'jitoSOL' : 'bSOL',
+          to_asset: 'SOL',
+          from_amount: amountSol,
+          to_amount: amountSol,
+          tx_hash: txId || null,
+          status: 'confirmed' as const,
+          metadata: { source: 'alfred_chat', stakingType: type, fullWithdraw },
+        });
+      }
+    } catch (e) { console.warn('[AlfredExecutor] Unstaking tx log failed:', e); }
+
+    window.dispatchEvent(new CustomEvent('portfolio-updated', {
+      detail: { timestamp: Date.now(), source: 'alfred-unstaking', stakingType: type }
+    }));
+
+    return { success: true, txSignature: txId, actualOutput: amountSol, outputSymbol: 'SOL' };
+  }, [address, signVersionedTx]);
+
   // ─── FARMING ───
   const executeFarming = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
@@ -349,6 +437,12 @@ export function useAlfredOperationExecutor() {
       switch (data.operation) {
         case 'swap': return await executeSwap(data, cb);
         case 'staking': return await executeStaking(data);
+        case 'unstaking':
+        case 'unstake':
+        case 'staking_resgate':
+        case 'resgate':
+        case 'resgate_staking':
+          return await executeUnstaking(data);
         case 'farming': return await executeFarming(data);
         case 'liquidez': return await executeLiquidez(data);
         case 'renda_real': return await executeRendaReal(data);
@@ -367,7 +461,7 @@ export function useAlfredOperationExecutor() {
     } finally {
       setIsExecuting(false);
     }
-  }, [executeSwap, executeStaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar]);
+  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar]);
 
   return { execute, isExecuting };
 }
