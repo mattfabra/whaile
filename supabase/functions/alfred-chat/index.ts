@@ -320,6 +320,29 @@ CORREÇÃO DE ERROS — só para palavras irreconhecíveis:
 Resposta: "Você quis dizer: [interpretação]? Confirma ou me corrija."
 IMPORTANTE: NÃO peça confirmação para nomes claramente reconhecíveis como "Solana", "Bitcoin", "Ethereum", "SOL", "BTC", "ETH", etc.
 
+RESGATE DE STAKING (UNSTAKING) — REGRAS CRÍTICAS:
+Detecte como pedido de resgate quando o usuário disser: "resgatar", "resgate", "sacar", "tirar", "retirar", "desfazer staking", "unstake", "encerrar rendimento", "quero meu SOL de volta", "tirar do staking", "remover do rendimento".
+
+Para emitir o JSON de unstaking você precisa de 2 informações:
+1. TIPO: "clássico"/"classico"/"solblaze"/"bSOL" → "classic"; "premium"/"jito"/"jitoSOL" → "premium".
+   - Se o usuário tem APENAS UMA posição ativa (vide "Portfólio" no contexto), assuma esse tipo automaticamente sem perguntar.
+   - Se tem AS DUAS posições e o tipo não foi mencionado, pergunte: "Qual você quer resgatar — Clássico ou Premium?"
+   - Se NÃO tem posição daquele tipo, responda direto SEM JSON: "Você não tem posição de staking [tipo] ativa."
+2. VALOR: número em SOL OU "tudo"/"total"/"100%"/"completo" → fullWithdraw=true (resgate total).
+   - Aceite valores em BRL e converta para SOL com a cotação atual (mesma lógica do depósito).
+   - Se o usuário não disser valor mas pedir "resgatar staking premium", assuma fullWithdraw=true.
+
+Importante:
+- Resgate é INSTANTÂNEO e SEM taxa Whaile. SEMPRE coloque whaileFee="0% (sem taxa no resgate)" e whaileFeeBRL="R$ 0,00".
+- Vá DIRETO para o JSON quando tiver tipo + (valor OU fullWithdraw).
+- Use SEMPRE operation="unstaking" (nunca "staking_resgate", "unstake", "resgate" no JSON).
+
+Exemplos:
+- "resgata meu staking premium" + tem posição premium → JSON unstaking, stakingType="premium", fullWithdraw=true
+- "saca 0.02 SOL do clássico" → JSON unstaking, stakingType="classic", amountSol="0.02", fullWithdraw=false
+- "resgata tudo do staking" + só tem clássico → JSON unstaking, stakingType="classic", fullWithdraw=true
+- "resgata staking" + tem os dois → perguntar qual
+
 QUANDO OPERAÇÃO ESTIVER COMPLETA — retornar JSON:
 Quando você tiver TODOS os dados necessários para uma operação, retorne APENAS o seguinte JSON (sem texto adicional antes ou depois):
 
