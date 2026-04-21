@@ -144,6 +144,29 @@ export function useAlfredOperationExecutor() {
     const fromNorm = tokenAliases[finalFrom.toUpperCase()] || finalFrom.toUpperCase();
     const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
 
+    // ─── Balance clamp: never request more than the user actually has ───
+    if (fromNorm === 'SOL') {
+      const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
+      if (maxSendable <= 0) {
+        return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
+      }
+      if (finalAmount > maxSendable) {
+        console.log(`[AlfredExecutor] Clamping SOL ${finalAmount} → ${maxSendable} (balance ${solBalance}, buffer ${SOL_FEE_BUFFER})`);
+        finalAmount = maxSendable;
+      }
+    } else {
+      // SPL token clamp
+      const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === fromNorm);
+      if (matchingToken && finalAmount > matchingToken.amount) {
+        console.log(`[AlfredExecutor] Clamping ${fromNorm} ${finalAmount} → ${matchingToken.amount}`);
+        finalAmount = matchingToken.amount;
+      }
+    }
+
+    if (finalAmount <= 0) {
+      return { success: false, error: `Saldo de ${fromNorm} insuficiente.` };
+    }
+
     console.log(`🐋 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`);
 
     let quote;
