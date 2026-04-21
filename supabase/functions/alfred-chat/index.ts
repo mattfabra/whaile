@@ -959,7 +959,7 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { message, walletAddress, userId, conversationHistory, userProfile, channel } =
+    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets } =
       await req.json();
     
     const isWhatsApp = channel === "whatsapp";
@@ -976,18 +976,29 @@ serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Fetch portfolio + real-time data + Tavily search in parallel
+    // Fetch USD/BRL rate as numeric (reused for assets context)
+    let usdBrlRate = 5.5;
+    try {
+      const rRes = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
+      if (rRes.ok) {
+        const rJson = await rRes.json();
+        if (rJson?.USDBRL?.bid) usdBrlRate = parseFloat(rJson.USDBRL.bid);
+      }
+    } catch (e) { console.error("usdBrl rate fetch:", e); }
+
+    // Fetch portfolio + prices + Tavily + user assets context in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, usdBrl, tavilyResults] = await Promise.all([
+    const [portfolioData, prices, tavilyResults, userAssetsContext] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(),
-      fetchUsdBrl(),
       doSearch ? fetchTavilySearch(message) : Promise.resolve(""),
+      buildUserAssetsContext(userAssets, usdBrlRate),
     ]);
 
-    const realtimeData = [prices, usdBrl, tavilyResults].filter(Boolean).join("\n");
+    const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
+    const realtimeData = [prices, usdBrlText, tavilyResults].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
@@ -995,7 +1006,8 @@ serve(async (req: Request) => {
       portfolioData.portfolio,
       portfolioData.totalYield,
       userProfile?.memberSince || "hoje",
-      realtimeData
+      realtimeData,
+      userAssetsContext
     );
 
     // Add WhatsApp channel instructions if needed
