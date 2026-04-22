@@ -218,16 +218,16 @@ export function AlfredChat() {
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => !isExpanded && setIsExpanded(true)}
-            placeholder="Pergunte ao Alfred ou diga o que quer fazer..."
+            placeholder={privyLoading ? "Carregando sua carteira..." : "Pergunte ao Alfred ou diga o que quer fazer..."}
             className="flex-1 h-9 text-sm bg-muted/50 border-border"
-            disabled={isLoading}
+            disabled={isLoading || privyLoading}
           />
 
           <Button
             size="icon"
             className="h-9 w-9 shrink-0"
             onClick={handleSend}
-            disabled={!inputValue.trim() || isLoading}
+            disabled={!inputValue.trim() || isLoading || privyLoading}
           >
             <Send className="h-4 w-4" />
           </Button>
