@@ -1,80 +1,80 @@
 
 
-## Bug fix: Alfred lendo ativos e staking incorretamente
+## Bug fix: loop infinito "Estou carregando seus ativos"
 
-### Diagnóstico dos 3 bugs
+### Diagnóstico — por que o loop nunca termina
 
-**Bug 1 — Saldos errados ("-0.03 SOL", "$0.00", "0.00%")**
-A causa raiz é que o LLM está **alucinando** valores em vez de ler o bloco "ATIVOS DO USUÁRIO" injetado. Isso acontece em duas situações:
+Três causas combinadas:
 
-- Quando `userAssets` chega vazio/incompleto (ex.: wallet ainda carregando no momento do envio, ou usuário sem `address`), `buildUserAssetsContext` retorna string vazia → o LLM não tem dados → inventa.
-- O prompt instrui o modelo a "subtrair 0.01 SOL de fee quando for tudo" (linha 830). O LLM está aplicando essa regra **também ao apenas exibir** os ativos, gerando o valor negativo `-0.03` (saldo real ~0.17 menos algo arbitrário). A regra precisa deixar absolutamente claro que o desconto de fee é **só na hora de calcular um swap "tudo"**, nunca ao listar saldos.
+**1. Bloco "(carteira vazia)" indistinguível de "ainda não carregou"**
+Em `supabase/functions/alfred-chat/index.ts:790`, quando `assets.solBalance=0` e `assets.tokens=[]`, o bloco vira:
+```
+ATIVOS DO USUÁRIO (tempo real on-chain):
+(carteira vazia)
+TOTAL DO PORTFÓLIO: $0.00 (R$ 0.00)
+```
+A regra do prompt (linha 830) diz: *"Se o bloco ATIVOS DO USUÁRIO NÃO estiver presente OU estiver **vazio**: responda 'Estou carregando seus ativos, tenta de novo em 2 segundos'"*. O LLM lê "(carteira vazia)" como "vazio" e dispara a frase **a cada tentativa** — virou loop.
 
-**Bug 2 — Alfred diz que não há staking quando há**
-O prompt em duas partes lê fontes diferentes:
-- `{userPortfolio}` (linha 34 do prompt) vem de `fetchPortfolio` que consulta a tabela `staking_deposits` no Supabase. Se o staking foi feito on-chain mas não há registro DB (ex.: usuário antigo), retorna "Nenhum investimento ainda".
-- O bloco "ATIVOS DO USUÁRIO → POSIÇÕES ATIVAS" vem de `userAssets.positions.staking` (on-chain via `useEarnPositions`).
+**2. A espera de 1.5s no frontend não funciona**
+Em `src/hooks/useAlfredChat.ts:309-314`, o `while (isLoadingBalance && ...)` lê uma **closure antiga** de `isLoadingBalance` (capturada quando `sendMessage` foi chamado). React não atualiza a variável dentro do loop — então ou sai imediatamente ou trava o tempo todo, sem nunca enxergar o novo valor.
 
-Quando o usuário pergunta "qual eu tenho?", o LLM olha `{userPortfolio}` (vazio) e responde "portfólio vazio", ignorando a seção "POSIÇÕES ATIVAS" do bloco on-chain. Além disso, a regra de unstaking (linha 328) diz para checar "Portfólio no contexto", mandando o LLM olhar a fonte errada.
-
-**Bug 3 — Cotação desatualizada**
-A cotação vem de `https://api.jup.ag/price/v3` (linha 711) sem cache. Se a chamada falhar silenciosamente, `priceMap` fica vazio e todos os valores viram `$0.00`. Hoje **não há fallback** dentro de `buildUserAssetsContext` (diferente de `fetchRealtimePrices` que tem CoinGecko como fallback).
-
----
-
-### Sobre Jupiter vs CoinGecko (sua pergunta — resposta franca)
-
-**Recomendação: manter Jupiter como primária, mas NÃO remover CoinGecko.** Razões:
-
-- Jupiter Price API v3 **não retorna variação 24h**, só o preço spot. Toda a variação "+1.36% hoje" que o Alfred exibe vem do CoinGecko hoje. Se removermos, perdemos esse dado.
-- Jupiter cobre apenas tokens com liquidez no agregador deles. Tokens menos negociados podem retornar nulo — o CoinGecko serve de rede de segurança.
-- Jupiter pode ter downtime; sem fallback, o Alfred vai mostrar "$0.00" como aconteceu agora.
-- Custo zero: ambas as APIs são gratuitas e públicas.
-
-**Plano**: Jupiter para preço spot (consistente com swap), CoinGecko exclusivamente para variação 24h e como fallback de preço quando Jupiter falhar. Adicionar log de erro explícito quando Jupiter cair, para sabermos quando o fallback foi acionado.
+**3. Sem sinalização de "wallet ausente" vs "wallet vazia de verdade"**
+Se `address=null` (Privy ainda resolvendo, ou usuário sem wallet), o snapshot vai com `solBalance=0` e o LLM não tem como distinguir de uma carteira de fato vazia. Não há flag explícita.
 
 ---
 
-### Correções
+### Correção
 
-**1. `supabase/functions/alfred-chat/index.ts` — `buildUserAssetsContext` (linhas 692-798)**
+**1. `src/hooks/useAlfredChat.ts` — snapshot honesto + espera funcional**
 
-- Adicionar **fallback CoinGecko para preço** dentro do bloco que já está construindo o `priceMap`: para cada mint sem preço Jupiter mas com `cgId` conhecido, buscar do CoinGecko (que já está sendo chamado para variação 24h — aproveita a mesma resposta).
-- Adicionar log explícito quando Jupiter retorna sem dados: `console.warn("[alfred-chat] Jupiter price empty for mints:", missingMints)`.
-- Garantir que o bloco SEMPRE seja emitido quando `assets` tiver qualquer dado (mesmo só SOL) — hoje já faz isso, mas validar que `solBalance > 0` rende uma linha mesmo se `tokens` for vazio (já está correto, vide linha 750).
-- Quando todos os preços falharem, anexar uma linha visível ao bloco: `[AVISO: cotações temporariamente indisponíveis]` — assim o LLM tem instrução para não inventar e dizer "não consegui buscar cotações agora".
+- Trocar o `while` quebrado (linhas 309-314) por uma espera via **ref viva** que enxerga atualizações:
+  - Manter `isLoadingBalanceRef = useRef(isLoadingBalance)` atualizado por `useEffect`.
+  - No `sendMessage`, fazer `while (isLoadingBalanceRef.current && Date.now()-start < 5000)` com `setTimeout(100)` — **timeout de 5s** (não 1.5s).
+- Adicionar campo `walletStatus` ao `UserAssetsSnapshot`:
+  - `"connected"` — `address` existe, `isLoadingBalance=false` → snapshot é a verdade.
+  - `"loading"` — `address` existe mas após 5s ainda `isLoadingBalance=true`, OU `address=null` mas usuário autenticado.
+  - `"disconnected"` — usuário sem `address` e não autenticado.
+- Não enviar `solBalance:0` mascarando "ainda carregando": quando `walletStatus="loading"`, omitir `solBalance` e `tokens` ou enviar `null`, deixando o backend distinguir.
 
-**2. `supabase/functions/alfred-chat/index.ts` — Prompt (linhas 800-870, 323-348)**
+**2. `src/services/alfred/alfredService.ts` — incluir `walletStatus` no tipo `UserAssetsSnapshot`**
 
-- Linha 830 (quantificadores relativos): reescrever para deixar absolutamente claro que a subtração de 0.01 SOL é **APENAS** quando o usuário pede um swap/transferência com "tudo", **NUNCA** ao apenas listar/mostrar saldos. Adicionar exemplo negativo: "ERRADO: usuário pergunta 'meus ativos' e você responde 'SOL: 0.16 SOL' (subtraindo 0.01 do real). CERTO: mostrar o saldo bruto exatamente como está no bloco ATIVOS DO USUÁRIO."
-- Adicionar regra anti-alucinação no topo do `ASSETS_PROMPT_ADDITION`: "Se o bloco ATIVOS DO USUÁRIO não estiver presente ou estiver vazio, responda 'Estou carregando seus ativos, tenta de novo em 2 segundos' — NUNCA invente saldos, valores em USD ou variações. Se o bloco contém [AVISO: cotações indisponíveis], diga isso ao usuário e mostre só os saldos."
-- Linha 328 (unstaking — fonte de posições): trocar "vide 'Portfólio' no contexto" por "vide a seção POSIÇÕES ATIVAS do bloco ATIVOS DO USUÁRIO". Essa é a fonte on-chain real.
-- Adicionar regra explícita: "Para detectar staking ativo, SEMPRE consulte POSIÇÕES ATIVAS do bloco ATIVOS DO USUÁRIO (fonte on-chain). Ignore o campo {userPortfolio} (legado, pode estar desatualizado)."
-- Adicionar regra para "qual eu tenho?" no contexto de resgate: se há apenas uma posição em POSIÇÕES ATIVAS, responder direto "Você tem [tipo]. Vou resgatar tudo desse, confirma?" — sem perguntar.
+Adicionar `walletStatus?: "connected" | "loading" | "disconnected"` no contrato.
 
-**3. `src/hooks/useAlfredChat.ts` (linhas 322-341) — snapshot de ativos**
+**3. `supabase/functions/alfred-chat/index.ts` — distinguir os três estados**
 
-- Hoje o snapshot é montado em cada `sendMessage`. Se a wallet ainda não terminou de carregar (`isLoadingBalance=true`), `solBalance` pode ser `0` e `tokens=[]`. Adicionar verificação: se `isLoadingBalance` e `address` existe, esperar até 1.5s antes de enviar (ou ao menos sinalizar `userAssets: { loading: true }` no payload).
-- Garantir que `earn.stakingPositions` é lido corretamente (já está) — só validar que vem array, não undefined, durante o primeiro render.
+Em `buildUserAssetsContext`:
+- `walletStatus === "disconnected"` → bloco: `ATIVOS DO USUÁRIO: [usuário não conectou carteira]`. Prompt instrui Alfred a pedir conexão.
+- `walletStatus === "loading"` → bloco: `ATIVOS DO USUÁRIO: [wallet ainda sincronizando — saldos indisponíveis no momento]`. Prompt instrui Alfred a dizer **uma vez** "Os saldos ainda estão sincronizando, me dá uns segundos e pergunta de novo" — sem ficar em loop.
+- `walletStatus === "connected"` + `solBalance===0` + `tokens=[]` → bloco normal com `(carteira vazia — nenhum ativo on-chain)`. Esse é o caso real de carteira sem fundos; Alfred deve dizer "Sua carteira está sem ativos no momento. Quer fazer um depósito?" — **nunca mais** "tenta de novo".
 
-**4. Memória (mem://features/alfred-ai/data-source-priority)**
+Ajustar a regra do prompt (linha 826-870):
+- Substituir a regra única "se vazio → tenta de novo" pelas 3 regras específicas acima, ancoradas no marcador entre colchetes.
+- Adicionar log explícito da edge function: `console.log("[alfred-chat] walletStatus:", walletStatus, "solBalance:", assets?.solBalance, "tokenCount:", assets?.tokens?.length)` — para diagnosticar futuros problemas.
 
-Atualizar para refletir: "Jupiter é primária para preço spot (consistente com swap). CoinGecko é fallback de preço E fonte exclusiva de variação 24h. Nunca remover CoinGecko enquanto Jupiter não expor variação 24h."
+**4. Logs e observabilidade no frontend**
+
+Em `useAlfredChat.sendMessage`, antes de chamar `streamAlfred`, logar:
+```
+console.log('[Alfred] Sending snapshot:', { walletStatus, address: address?.slice(0,8), solBalance, tokenCount: tokens.length, isLoadingBalance })
+```
+Assim conseguimos ver se o problema é wallet não resolvida, RPC lento, ou bug de prompt.
 
 ---
 
 ### Resultado esperado
 
-- "quais ativos eu tenho?" → bloco real com SOL = 0.170691 SOL, valor USD/BRL atualizado, variação 24h. Nunca negativo.
-- "quero resgatar meu staking" + uma posição ativa → Alfred confirma direto sem perguntar tipo.
-- Se Jupiter cair → CoinGecko cobre. Se ambos caírem → mensagem honesta "cotações indisponíveis", sem inventar $0.00.
-- LLM nunca mais subtrai fee na exibição de saldos (só em cálculos de operação).
+| Cenário | Antes | Depois |
+|---|---|---|
+| Wallet sincronizando (primeiros segundos) | Loop "tenta de novo" infinito | Espera até 5s; se ainda loading, 1 mensagem clara "saldos sincronizando, tenta em alguns segundos" — sem loop |
+| Wallet conectada, sem ativos | Loop "tenta de novo" | "Sua carteira está sem ativos. Quer depositar?" |
+| Wallet conectada, com ativos | (já funciona) | (mantém) |
+| Sem wallet conectada | Loop "tenta de novo" | "Você ainda não conectou uma carteira. Quer conectar?" |
 
 ### Arquivos alterados
 
-1. `supabase/functions/alfred-chat/index.ts` — fallback CoinGecko em `buildUserAssetsContext` + reescrita das regras de quantificadores, anti-alucinação e fonte de staking.
-2. `src/hooks/useAlfredChat.ts` — pequena espera/marcação quando wallet ainda carrega.
-3. `mem://features/alfred-ai/data-source-priority` — atualizar política Jupiter+CoinGecko.
+1. `src/hooks/useAlfredChat.ts` — espera via ref (timeout 5s), cálculo de `walletStatus`, log de snapshot.
+2. `src/services/alfred/alfredService.ts` — adicionar `walletStatus` ao tipo `UserAssetsSnapshot`.
+3. `supabase/functions/alfred-chat/index.ts` — `buildUserAssetsContext` distingue 3 estados; prompt atualizado com 3 regras específicas; log de diagnóstico.
 
-Sem mudança no banco, sem alteração em outras telas/componentes.
+Sem mudança em outras telas, banco, ou componentes globais.
 
