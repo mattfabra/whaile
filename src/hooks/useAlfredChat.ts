@@ -403,7 +403,7 @@ export function useAlfredChat() {
 
       console.log('[Alfred] Sending snapshot:', {
         walletStatus,
-        address: address?.slice(0, 8),
+        address: resolvedAddress?.slice(0, 8),
         solBalance: userAssets.solBalance,
         tokenCount: userAssets.tokens.length,
         isLoadingBalance: isLoadingBalanceRef.current,
@@ -413,7 +413,7 @@ export function useAlfredChat() {
         await streamAlfred(
           {
             message: text.trim(),
-            walletAddress: address || undefined,
+            walletAddress: resolvedAddress || undefined,
             userId: user?.id,
             conversationHistory: history,
             userProfile,
