@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
+// @ts-ignore
 import { usePortfolioAnalytics } from '@/hooks/usePortfolioAnalytics';
 
 vi.mock('@/contexts/WalletContext', () => ({
