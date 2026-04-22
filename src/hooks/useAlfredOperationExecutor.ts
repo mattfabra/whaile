@@ -306,11 +306,11 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: `Você não tem posição de staking ${type === 'premium' ? 'premium' : 'clássico'} ativa.` };
     }
 
-    // Block dust positions outright
-    if (balance.solEquivalent < 0.005) {
+    // Block dust positions outright (aligned with on-chain MIN_LAMPORTS = 0.001 SOL)
+    if (balance.solEquivalent < 0.001) {
       return {
         success: false,
-        error: 'Sua posição é muito pequena para resgatar via swap (mínimo ~0.005 SOL). Esse valor é considerado dust e não compensa o custo de rede.',
+        error: 'Sua posição é muito pequena para resgatar via swap (mínimo ~0.001 SOL). Esse valor é considerado dust e não compensa o custo de rede.',
       };
     }
 
@@ -331,7 +331,7 @@ export function useAlfredOperationExecutor() {
       amountSol = balance.solEquivalent;
       tokenAmount = balance.tokenBalance;
       effectiveFullWithdraw = true;
-    } else if ((balance.solEquivalent - amountSol) < 0.005) {
+    } else if ((balance.solEquivalent - amountSol) < 0.001) {
       // Residual after partial would be dust → promote to full withdraw to zero out cleanly
       console.log('[AlfredExecutor] Residual would be dust (', balance.solEquivalent - amountSol, 'SOL) — promoting to full withdraw');
       amountSol = balance.solEquivalent;
