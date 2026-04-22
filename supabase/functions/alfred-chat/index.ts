@@ -160,6 +160,13 @@ STAKING:
 - Rendimento Premium: depositar SOL, render ~8% ao ano (Jito / jitoSOL)
 - Resgate (unstaking): instantâneo, SEM taxa Whaile (a taxa de 5% incide só sobre rendimento, já contabilizada no protocolo)
 
+MAPEAMENTO TOKEN ↔ PRODUTO WHAILE (REGRA CRÍTICA):
+- Saldo de bSOL > 0 na carteira = posição ATIVA de Rendimento Clássico (SolBlaze).
+- Saldo de jitoSOL > 0 na carteira = posição ATIVA de Rendimento Premium (Jito).
+- "Resgatar staking clássico" = vender/swap bSOL → SOL.
+- "Resgatar staking premium" = vender/swap jitoSOL → SOL.
+- NUNCA diga "você não tem staking ativo" se houver bSOL ou jitoSOL listado em ATIVOS DO USUÁRIO. Trate o saldo do LST como prova de posição ativa.
+
 FARMING (Grupos de Investimento):
 - SOL/USDT
 - SOL/USDC
@@ -328,7 +335,7 @@ Para emitir o JSON de unstaking você precisa de 2 informações:
    - FONTE DE VERDADE: SEMPRE consulte a seção "POSIÇÕES ATIVAS" do bloco ATIVOS DO USUÁRIO (dado on-chain em tempo real). IGNORE o campo "Portfólio" / {userPortfolio} (legado, pode estar desatualizado e dizer "vazio" mesmo quando há posição on-chain).
    - Se o usuário tem APENAS UMA posição ativa em POSIÇÕES ATIVAS, assuma esse tipo automaticamente sem perguntar. Se ele perguntar "qual eu tenho?", responda direto: "Você tem [Clássico/Premium]. Vou resgatar tudo desse, confirma?" — sem listar opções.
    - Se tem AS DUAS posições e o tipo não foi mencionado, pergunte: "Qual você quer resgatar — Clássico ou Premium?"
-   - Se NÃO tem NENHUMA posição em POSIÇÕES ATIVAS, responda direto SEM JSON: "Você não tem posição de staking ativa." Mas SÓ diga isso depois de confirmar via POSIÇÕES ATIVAS — nunca via {userPortfolio}.
+   - Se NÃO tem NENHUMA posição em POSIÇÕES ATIVAS **E** não há bSOL nem jitoSOL listados em ATIVOS DO USUÁRIO, responda direto SEM JSON: "Você não tem posição de staking ativa." Se POSIÇÕES ATIVAS estiver vazia mas houver bSOL/jitoSOL em ATIVOS DO USUÁRIO, considere essa posição ativa do tipo correspondente (bSOL→Clássico, jitoSOL→Premium) e prossiga.
 2. VALOR: número em SOL OU "tudo"/"total"/"100%"/"completo" → fullWithdraw=true (resgate total).
    - Aceite valores em BRL e converta para SOL com a cotação atual (mesma lógica do depósito).
    - Se o usuário não disser valor mas pedir "resgatar staking premium", assuma fullWithdraw=true.
@@ -686,8 +693,18 @@ const MINT_TO_META: Record<string, { symbol: string; cgId?: string }> = {
   "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": { symbol: "USDC", cgId: "usd-coin" },
   "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": { symbol: "BONK", cgId: "bonk" },
   "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": { symbol: "JUP", cgId: "jupiter-exchange-solana" },
-  "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL" },
-  "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL" },
+  "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", cgId: "jito-staked-sol" },
+  "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", cgId: "blazestake-staked-sol" },
+};
+
+// LST mints — used for SOL-derived price fallback and staking position synthesis
+const BSOL_MINT = "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1";
+const JITOSOL_MINT = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
+const SOL_MINT = "So11111111111111111111111111111111111111112";
+// Approximate exchange rates (LST → SOL). Better than $0.00 when both Jupiter and CG fail.
+const LST_SOL_RATE: Record<string, number> = {
+  [BSOL_MINT]: 1.06,
+  [JITOSOL_MINT]: 1.10,
 };
 
 async function buildUserAssetsContext(
@@ -774,6 +791,14 @@ async function buildUserAssetsContext(
     }
   } catch (e) { console.error("[alfred-chat] CG fetch failed:", e); }
 
+  // LST price derivation fallback (when Jupiter + CoinGecko both fail for LSTs)
+  for (const [lstMint, rate] of Object.entries(LST_SOL_RATE)) {
+    if (!priceMap[lstMint] && priceMap[SOL_MINT]) {
+      priceMap[lstMint] = priceMap[SOL_MINT] * rate;
+      console.warn(`[alfred-chat] Derived LST price ${MINT_TO_META[lstMint]?.symbol} = SOL × ${rate} (approximation)`);
+    }
+  }
+
   const allPricesMissing = Array.from(mintsToFetch).every(m => !priceMap[m]);
 
   const fmtUsd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`;
@@ -817,6 +842,19 @@ async function buildUserAssetsContext(
       const label = s.type === "premium" ? "Staking Premium Jito" : "Staking Clássico SolBlaze";
       posLines.push(`- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)`);
     }
+  }
+  // Synthesize staking from on-chain LST balances when missing in positions[]
+  const bSolToken = (assets.tokens || []).find(t => t.mint === BSOL_MINT);
+  const jitoSolToken = (assets.tokens || []).find(t => t.mint === JITOSOL_MINT);
+  const hasClassicInPositions = (p.staking || []).some(s => s.type === "classic" && (s.tokenBalance > 0 || s.solEquivalent > 0));
+  const hasPremiumInPositions = (p.staking || []).some(s => s.type === "premium" && (s.tokenBalance > 0 || s.solEquivalent > 0));
+  if (bSolToken && bSolToken.amount > 0 && !hasClassicInPositions) {
+    const solEq = bSolToken.amount * LST_SOL_RATE[BSOL_MINT];
+    posLines.push(`- Staking Clássico SolBlaze: ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) [derivado do saldo on-chain]`);
+  }
+  if (jitoSolToken && jitoSolToken.amount > 0 && !hasPremiumInPositions) {
+    const solEq = jitoSolToken.amount * LST_SOL_RATE[JITOSOL_MINT];
+    posLines.push(`- Staking Premium Jito: ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) [derivado do saldo on-chain]`);
   }
   for (const f of p.farming || []) {
     posLines.push(`- Farming ${f.pool}: ${f.amountA} + ${f.amountB}`);
