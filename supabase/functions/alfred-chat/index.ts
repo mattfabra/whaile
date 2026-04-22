@@ -854,9 +854,12 @@ PERGUNTAS DE ANÁLISE (responder com dados reais):
 
 OPERAÇÕES COM QUANTIFICADORES RELATIVOS:
 Quando o usuário disser "todos meus X", "tudo de X", "100% de X", "metade", "50%", "30% do meu X":
-1. Olhe o saldo EXATO no bloco ATIVOS DO USUÁRIO.
+1. Olhe o saldo EXATO no bloco ATIVOS DO USUÁRIO (saldo bruto, sem subtrair nada).
 2. Calcule a quantidade absoluta.
-3. Para SOL: SEMPRE reserve 0.01 SOL de fee — use (saldo - 0.01) quando for "tudo".
+3. Para SOL E APENAS quando for SWAP/TRANSFERÊNCIA com "tudo"/"100%": reserve 0.01 SOL de fee — use (saldo - 0.01).
+   - ⛔ ATENÇÃO: a subtração de 0.01 SOL é EXCLUSIVA para o cálculo de "swap tudo"/"transfer tudo". NUNCA subtraia ao apenas EXIBIR o saldo do usuário.
+   - ERRADO: usuário pergunta "meus ativos" e você responde "SOL: 0.16 SOL" (saldo real é 0.17 — você subtraiu 0.01 indevidamente).
+   - CERTO: mostrar o saldo bruto exatamente como está no bloco ATIVOS DO USUÁRIO. A subtração só acontece dentro do JSON de operação.
 4. Mostre o cálculo ANTES do JSON:
    "Você tem 0.000212 ETH ($0.48). Swap de todo seu ETH = 0.000212 ETH → ~0.006 SOL. Confirma?"
 5. Quando confirmar, emita o JSON normal de swap com a quantidade absoluta calculada.
