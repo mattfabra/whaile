@@ -35,15 +35,23 @@ export function useAlfredChat() {
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
-  const { address, solBalance, tokens, isLoadingBalance } = useUnifiedWallet();
+  const { address, solBalance, tokens, isLoadingBalance, isConnected } = useUnifiedWallet();
   const earn = useEarnPositions();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
-  // Live ref so async loops can observe up-to-date loading state
+  // Live refs so async loops can observe up-to-date state
   const isLoadingBalanceRef = useRef(isLoadingBalance);
+  const addressRef = useRef(address);
+  const authenticatedRef = useRef(isConnected || !!user);
   useEffect(() => {
     isLoadingBalanceRef.current = isLoadingBalance;
   }, [isLoadingBalance]);
+  useEffect(() => {
+    addressRef.current = address;
+  }, [address]);
+  useEffect(() => {
+    authenticatedRef.current = isConnected || !!user;
+  }, [isConnected, user]);
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
@@ -310,25 +318,47 @@ export function useAlfredChat() {
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setIsLoading(true);
 
-      // If wallet is still loading on-chain balances, wait briefly so Alfred
-      // doesn't receive an empty userAssets snapshot and hallucinate values.
-      // Use a live ref to observe state changes inside this async loop.
-      if (address && isLoadingBalanceRef.current) {
+      console.log('[Alfred] Pre-send wallet state:', {
+        authenticated: authenticatedRef.current,
+        isConnected,
+        hasAddress: !!address,
+        isLoadingBalance: isLoadingBalanceRef.current,
+        hasUser: !!user?.id,
+      });
+
+      // If user is authenticated via Privy but address hasn't resolved yet,
+      // wait up to 8s for wallet resolution before sending the snapshot.
+      if (authenticatedRef.current && !addressRef.current) {
+        const start = Date.now();
+        while (!addressRef.current && Date.now() - start < 8000) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+
+      // Then wait briefly for on-chain balances if still loading.
+      if (addressRef.current && isLoadingBalanceRef.current) {
         const start = Date.now();
         while (isLoadingBalanceRef.current && Date.now() - start < 5000) {
           await new Promise((r) => setTimeout(r, 100));
         }
       }
 
-      // Determine wallet status to send to backend
+      const resolvedAddress = addressRef.current;
+
+      // Determine wallet status — anchor on authenticatedRef, not user.id alone.
       let walletStatus: "connected" | "loading" | "disconnected";
-      if (!address) {
-        walletStatus = user?.id ? "loading" : "disconnected";
+      if (!resolvedAddress) {
+        walletStatus = authenticatedRef.current ? "loading" : "disconnected";
       } else if (isLoadingBalanceRef.current) {
         walletStatus = "loading";
       } else {
         walletStatus = "connected";
       }
+
+      console.log('[Alfred] Post-wait wallet state:', {
+        walletStatus,
+        resolvedAddress: resolvedAddress?.slice(0, 8) ?? null,
+      });
 
       // Build conversation history for context
       const history: ChatMessage[] = messages
@@ -373,7 +403,7 @@ export function useAlfredChat() {
 
       console.log('[Alfred] Sending snapshot:', {
         walletStatus,
-        address: address?.slice(0, 8),
+        address: resolvedAddress?.slice(0, 8),
         solBalance: userAssets.solBalance,
         tokenCount: userAssets.tokens.length,
         isLoadingBalance: isLoadingBalanceRef.current,
@@ -383,7 +413,7 @@ export function useAlfredChat() {
         await streamAlfred(
           {
             message: text.trim(),
-            walletAddress: address || undefined,
+            walletAddress: resolvedAddress || undefined,
             userId: user?.id,
             conversationHistory: history,
             userProfile,
@@ -461,7 +491,7 @@ export function useAlfredChat() {
         setIsLoading(false);
       }
     },
-    [isLoading, messages, profile, address, user, solBalance, tokens, earn, isLoadingBalance, handleWhatsAppAction, handleConditionalOrder]
+    [isLoading, messages, profile, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder]
   );
 
   const confirmOperation = useCallback(async (executionResult?: { success: boolean; txSignature?: string; error?: string; actualOutput?: number; outputSymbol?: string }) => {

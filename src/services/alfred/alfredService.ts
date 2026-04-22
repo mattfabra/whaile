@@ -68,6 +68,12 @@ export async function streamAlfred(
     };
     if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
+    console.log('[Alfred Service] POST payload:', {
+      hasWalletAddress: !!params.walletAddress,
+      walletStatus: params.userAssets?.walletStatus,
+      hasUserId: !!params.userId,
+    });
+
     const response = await fetch(url, {
       method: "POST",
       headers,
