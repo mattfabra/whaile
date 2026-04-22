@@ -686,8 +686,18 @@ const MINT_TO_META: Record<string, { symbol: string; cgId?: string }> = {
   "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": { symbol: "USDC", cgId: "usd-coin" },
   "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": { symbol: "BONK", cgId: "bonk" },
   "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": { symbol: "JUP", cgId: "jupiter-exchange-solana" },
-  "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL" },
-  "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL" },
+  "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn": { symbol: "jitoSOL", cgId: "jito-staked-sol" },
+  "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1": { symbol: "bSOL", cgId: "blazestake-staked-sol" },
+};
+
+// LST mints — used for SOL-derived price fallback and staking position synthesis
+const BSOL_MINT = "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1";
+const JITOSOL_MINT = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
+const SOL_MINT = "So11111111111111111111111111111111111111112";
+// Approximate exchange rates (LST → SOL). Better than $0.00 when both Jupiter and CG fail.
+const LST_SOL_RATE: Record<string, number> = {
+  [BSOL_MINT]: 1.06,
+  [JITOSOL_MINT]: 1.10,
 };
 
 async function buildUserAssetsContext(
