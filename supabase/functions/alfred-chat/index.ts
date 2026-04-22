@@ -784,6 +784,14 @@ async function buildUserAssetsContext(
     }
   } catch (e) { console.error("[alfred-chat] CG fetch failed:", e); }
 
+  // LST price derivation fallback (when Jupiter + CoinGecko both fail for LSTs)
+  for (const [lstMint, rate] of Object.entries(LST_SOL_RATE)) {
+    if (!priceMap[lstMint] && priceMap[SOL_MINT]) {
+      priceMap[lstMint] = priceMap[SOL_MINT] * rate;
+      console.warn(`[alfred-chat] Derived LST price ${MINT_TO_META[lstMint]?.symbol} = SOL × ${rate} (approximation)`);
+    }
+  }
+
   const allPricesMissing = Array.from(mintsToFetch).every(m => !priceMap[m]);
 
   const fmtUsd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`;
