@@ -35,7 +35,7 @@ export function useAlfredChat() {
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
-  const { address, solBalance, tokens, isLoadingBalance, isConnected } = useUnifiedWallet();
+  const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading } = useUnifiedWallet();
   const earn = useEarnPositions();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
@@ -43,6 +43,7 @@ export function useAlfredChat() {
   const isLoadingBalanceRef = useRef(isLoadingBalance);
   const addressRef = useRef(address);
   const authenticatedRef = useRef(isConnected || !!user);
+  const privyReadyRef = useRef(!privyLoading);
   useEffect(() => {
     isLoadingBalanceRef.current = isLoadingBalance;
   }, [isLoadingBalance]);
@@ -52,6 +53,9 @@ export function useAlfredChat() {
   useEffect(() => {
     authenticatedRef.current = isConnected || !!user;
   }, [isConnected, user]);
+  useEffect(() => {
+    privyReadyRef.current = !privyLoading;
+  }, [privyLoading]);
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
