@@ -318,25 +318,47 @@ export function useAlfredChat() {
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setIsLoading(true);
 
-      // If wallet is still loading on-chain balances, wait briefly so Alfred
-      // doesn't receive an empty userAssets snapshot and hallucinate values.
-      // Use a live ref to observe state changes inside this async loop.
-      if (address && isLoadingBalanceRef.current) {
+      console.log('[Alfred] Pre-send wallet state:', {
+        authenticated: authenticatedRef.current,
+        isConnected,
+        hasAddress: !!address,
+        isLoadingBalance: isLoadingBalanceRef.current,
+        hasUser: !!user?.id,
+      });
+
+      // If user is authenticated via Privy but address hasn't resolved yet,
+      // wait up to 8s for wallet resolution before sending the snapshot.
+      if (authenticatedRef.current && !addressRef.current) {
+        const start = Date.now();
+        while (!addressRef.current && Date.now() - start < 8000) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+
+      // Then wait briefly for on-chain balances if still loading.
+      if (addressRef.current && isLoadingBalanceRef.current) {
         const start = Date.now();
         while (isLoadingBalanceRef.current && Date.now() - start < 5000) {
           await new Promise((r) => setTimeout(r, 100));
         }
       }
 
-      // Determine wallet status to send to backend
+      const resolvedAddress = addressRef.current;
+
+      // Determine wallet status — anchor on authenticatedRef, not user.id alone.
       let walletStatus: "connected" | "loading" | "disconnected";
-      if (!address) {
-        walletStatus = user?.id ? "loading" : "disconnected";
+      if (!resolvedAddress) {
+        walletStatus = authenticatedRef.current ? "loading" : "disconnected";
       } else if (isLoadingBalanceRef.current) {
         walletStatus = "loading";
       } else {
         walletStatus = "connected";
       }
+
+      console.log('[Alfred] Post-wait wallet state:', {
+        walletStatus,
+        resolvedAddress: resolvedAddress?.slice(0, 8) ?? null,
+      });
 
       // Build conversation history for context
       const history: ChatMessage[] = messages
