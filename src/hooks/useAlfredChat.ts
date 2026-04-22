@@ -323,12 +323,25 @@ export function useAlfredChat() {
       setIsLoading(true);
 
       console.log('[Alfred] Pre-send wallet state:', {
+        privyReady: privyReadyRef.current,
         authenticated: authenticatedRef.current,
         isConnected,
         hasAddress: !!address,
         isLoadingBalance: isLoadingBalanceRef.current,
         hasUser: !!user?.id,
       });
+
+      // Wait for Privy to finish initializing (ready === true) before anything else.
+      if (!privyReadyRef.current) {
+        const start = Date.now();
+        while (!privyReadyRef.current && Date.now() - start < 6000) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        console.log('[Alfred] Privy ready wait done:', {
+          privyReady: privyReadyRef.current,
+          waitedMs: Date.now() - start,
+        });
+      }
 
       // If user is authenticated via Privy but address hasn't resolved yet,
       // wait up to 8s for wallet resolution before sending the snapshot.
@@ -349,10 +362,14 @@ export function useAlfredChat() {
 
       const resolvedAddress = addressRef.current;
 
-      // Determine wallet status — anchor on authenticatedRef, not user.id alone.
+      // Determine wallet status — anchored on privyReady to avoid premature "disconnected".
       let walletStatus: "connected" | "loading" | "disconnected";
-      if (!resolvedAddress) {
-        walletStatus = authenticatedRef.current ? "loading" : "disconnected";
+      if (!privyReadyRef.current) {
+        walletStatus = "loading";
+      } else if (!authenticatedRef.current) {
+        walletStatus = "disconnected";
+      } else if (!resolvedAddress) {
+        walletStatus = "loading";
       } else if (isLoadingBalanceRef.current) {
         walletStatus = "loading";
       } else {
