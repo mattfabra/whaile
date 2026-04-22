@@ -695,6 +695,25 @@ async function buildUserAssetsContext(
   usdBrlRate: number
 ): Promise<string> {
   if (!assets) return "";
+
+  const walletStatus = (assets as any).walletStatus as
+    | "connected"
+    | "loading"
+    | "disconnected"
+    | undefined;
+
+  console.log("[alfred-chat] walletStatus:", walletStatus,
+    "solBalance:", assets?.solBalance,
+    "tokenCount:", assets?.tokens?.length);
+
+  // Short-circuit: wallet not yet ready — do NOT confuse with "empty wallet"
+  if (walletStatus === "disconnected") {
+    return "ATIVOS DO USUÁRIO: [usuário não conectou carteira]";
+  }
+  if (walletStatus === "loading") {
+    return "ATIVOS DO USUÁRIO: [wallet ainda sincronizando — saldos indisponíveis no momento]";
+  }
+
   const lines: string[] = [];
   let totalUsd = 0;
 
