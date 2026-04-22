@@ -704,7 +704,7 @@ async function buildUserAssetsContext(
     if (t.amount > 0) mintsToFetch.add(t.mint);
   }
 
-  // Fetch prices via Jupiter
+  // Fetch prices via Jupiter (primary)
   const priceMap: Record<string, number> = {};
   try {
     const ids = Array.from(mintsToFetch).join(",");
@@ -714,10 +714,17 @@ async function buildUserAssetsContext(
       for (const [mint, data] of Object.entries(json.data || {}) as any) {
         if (data?.price) priceMap[mint] = Number(data.price);
       }
+    } else {
+      console.warn("[alfred-chat] Jupiter price API non-OK:", res.status);
     }
-  } catch (e) { console.error("Jupiter price fetch (assets):", e); }
+  } catch (e) { console.error("[alfred-chat] Jupiter price fetch failed:", e); }
 
-  // Fetch 24h change via CoinGecko
+  const missingMints = Array.from(mintsToFetch).filter(m => !priceMap[m]);
+  if (missingMints.length) {
+    console.warn("[alfred-chat] Jupiter price empty for mints:", missingMints);
+  }
+
+  // Fetch 24h change via CoinGecko + use as price fallback for missing mints
   const change24hMap: Record<string, number> = {};
   try {
     const cgIds = Array.from(mintsToFetch)
@@ -729,13 +736,25 @@ async function buildUserAssetsContext(
       if (res.ok) {
         const json = await res.json();
         for (const [mint, meta] of Object.entries(MINT_TO_META)) {
-          if (meta.cgId && json[meta.cgId]?.usd_24h_change != null) {
-            change24hMap[mint] = json[meta.cgId].usd_24h_change;
+          if (!meta.cgId) continue;
+          const entry = json[meta.cgId];
+          if (!entry) continue;
+          if (entry.usd_24h_change != null) {
+            change24hMap[mint] = entry.usd_24h_change;
+          }
+          // Fallback: use CG price if Jupiter didn't return one for this mint
+          if (!priceMap[mint] && entry.usd != null) {
+            priceMap[mint] = Number(entry.usd);
+            console.warn(`[alfred-chat] Using CoinGecko price fallback for ${meta.symbol}`);
           }
         }
+      } else {
+        console.warn("[alfred-chat] CoinGecko non-OK:", res.status);
       }
     }
-  } catch (e) { console.error("CG 24h change fetch:", e); }
+  } catch (e) { console.error("[alfred-chat] CG fetch failed:", e); }
+
+  const allPricesMissing = Array.from(mintsToFetch).every(m => !priceMap[m]);
 
   const fmtUsd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`;
   const fmtBrl = (v: number) => `R$ ${v.toFixed(2)}`;
