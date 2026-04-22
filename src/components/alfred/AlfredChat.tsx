@@ -10,6 +10,7 @@ import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTransactionToast } from "@/hooks/useTransactionToast";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 
 const SUGGESTION_CHIPS = [
   { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
@@ -38,6 +39,7 @@ export function AlfredChat() {
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
   const txToast = useTransactionToast();
+  const { isLoading: privyLoading } = useUnifiedWallet();
 
   // Initialize welcome on expand
   useEffect(() => {
@@ -141,8 +143,8 @@ export function AlfredChat() {
             ref={scrollRef}
             className="h-[250px] overflow-y-auto px-4 py-2 space-y-3"
           >
-            {/* Suggestion chips when no user messages */}
-            {!hasUserMessages && (
+            {/* Suggestion chips when no user messages and Privy is ready */}
+            {!hasUserMessages && !privyLoading && (
               <div className="flex flex-wrap gap-2 py-2">
                 {SUGGESTION_CHIPS.map((chip) => (
                   <button
@@ -216,16 +218,16 @@ export function AlfredChat() {
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => !isExpanded && setIsExpanded(true)}
-            placeholder="Pergunte ao Alfred ou diga o que quer fazer..."
+            placeholder={privyLoading ? "Carregando sua carteira..." : "Pergunte ao Alfred ou diga o que quer fazer..."}
             className="flex-1 h-9 text-sm bg-muted/50 border-border"
-            disabled={isLoading}
+            disabled={isLoading || privyLoading}
           />
 
           <Button
             size="icon"
             className="h-9 w-9 shrink-0"
             onClick={handleSend}
-            disabled={!inputValue.trim() || isLoading}
+            disabled={!inputValue.trim() || isLoading || privyLoading}
           >
             <Send className="h-4 w-4" />
           </Button>
