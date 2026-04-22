@@ -35,7 +35,7 @@ export function useAlfredChat() {
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
-  const { address, solBalance, tokens } = useUnifiedWallet();
+  const { address, solBalance, tokens, isLoadingBalance } = useUnifiedWallet();
   const earn = useEarnPositions();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
@@ -303,6 +303,15 @@ export function useAlfredChat() {
 
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setIsLoading(true);
+
+      // If wallet is still loading on-chain balances, wait briefly so Alfred
+      // doesn't receive an empty userAssets snapshot and hallucinate values.
+      if (address && isLoadingBalance) {
+        const start = Date.now();
+        while (isLoadingBalance && Date.now() - start < 1500) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
 
       // Build conversation history for context
       const history: ChatMessage[] = messages
