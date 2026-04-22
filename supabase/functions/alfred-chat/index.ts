@@ -1013,9 +1013,17 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets } =
-      await req.json();
-    
+    const body = await req.json();
+    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets } = body;
+
+    console.log('[alfred-chat] Received:', {
+      hasWallet: !!walletAddress,
+      walletStatus: userAssets?.walletStatus,
+      hasUserId: !!userId,
+      solBalance: userAssets?.solBalance,
+      tokenCount: userAssets?.tokens?.length,
+    });
+
     const isWhatsApp = channel === "whatsapp";
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
