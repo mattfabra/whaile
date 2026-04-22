@@ -39,6 +39,12 @@ export function useAlfredChat() {
   const earn = useEarnPositions();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
+  // Live ref so async loops can observe up-to-date loading state
+  const isLoadingBalanceRef = useRef(isLoadingBalance);
+  useEffect(() => {
+    isLoadingBalanceRef.current = isLoadingBalance;
+  }, [isLoadingBalance]);
+
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
   // Welcome message on first open
