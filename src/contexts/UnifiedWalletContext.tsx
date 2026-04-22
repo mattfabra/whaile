@@ -369,26 +369,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   );
 };
 
-// Fallback provider for when Privy is not available
-const fallbackValue: UnifiedWalletContextType = {
-  refreshKey: 0,
-  isAuthenticated: false, walletAddress: null, solBalance: 0, tokens: [],
-  isLocked: false, login: () => {}, connectExternalWallet: () => {}, logout: async () => {}, lock: () => {}, unlock: () => {},
-  isLoadingBalance: false, refreshBalance: () => {},
-  walletType: null, address: null, signer: null, signTransaction: async () => { throw new Error('Wallet not connected'); }, isConnected: false,
-  isLoading: false, chainId: null, switchWalletType: async () => {},
-  disconnectWallet: () => {}, lockAllWallets: () => {}, unlockWallet: () => {},
-  isWalletLocked: false, externalAccount: null, isExternalConnected: false,
-  privyAddress: null, isPrivyConnected: false,
-};
-
-export const UnifiedWalletProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  return (
-    <UnifiedWalletContext.Provider value={fallbackValue}>
-      {children}
-    </UnifiedWalletContext.Provider>
-  );
-};
+// Canonical provider alias — single source of truth.
+// Must be rendered inside <PrivyProvider> (see PrivyWrapper).
+export const UnifiedWalletProvider = UnifiedWalletProviderInner;
 
 export const useUnifiedWallet = () => {
   const context = useContext(UnifiedWalletContext);
