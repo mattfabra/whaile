@@ -1,84 +1,86 @@
 
 
-## Bug fix: Alfred não enxerga a wallet Privy
+## Bug fix: Alfred não reconhece bSOL/jitoSOL como posições de staking + preço $0.00
 
 ### Causa raiz
 
-Há **dois `UnifiedWalletContext.Provider`** aninhados em `src/components/app/AppProviders.tsx`:
+**Bug 1 — staking não detectado**
+Em `supabase/functions/alfred-chat/index.ts:815-820`, "POSIÇÕES ATIVAS" lê **apenas** `assets.positions.staking[]`, que vem de `useEarnPositions` (Supabase + RPC consolidados). Quando o snapshot dessa fonte chega vazio (race condition, ou usuário com bSOL recebido fora do fluxo Whaile), o bloco mostra "(nenhuma)" mesmo com bSOL/jitoSOL > 0 listado em ATIVOS DO USUÁRIO. O LLM, instruído a usar POSIÇÕES ATIVAS como fonte de verdade (linha 328), conclui "sem staking".
 
-```text
-<UnifiedWalletProvider>          ← injeta FALLBACK (address=null, isConnected=false)
-  <TransactionProvider>
-    <AuthProvider>               ← lê useUnifiedWallet() → recebe FALLBACK ❌
-      <WalletProvider>
-        <InsuranceProvider>
-          <PrivyWrapper>
-            <UnifiedWalletProviderInner>   ← injeta valores REAIS do Privy
-              {children}                    ← Index, AlfredChat veem valores REAIS ✓
-```
+Pior: o prompt nunca diz **"bSOL na carteira = Staking Clássico ativo"**. Para o LLM, bSOL é só um SPL token comum.
 
-Consequências:
-1. **`AuthContext` (linha 35) chama `useUnifiedWallet()` mas está acima do provider real** — recebe `address=null, isConnected=false` permanentemente. Resultado: nunca dispara `createUserProfile`, `user.id` permanece `null` no Alfred.
-2. No `useAlfredChat`, a regra de status (linha 325-326) é: `if (!address) walletStatus = user?.id ? "loading" : "disconnected"`. Como `user` vem nulo da AuthContext quebrada, qualquer instante em que `address` seja momentaneamente `null` (Privy resolvendo `wallets[]`) cai em **`"disconnected"`** → Alfred responde "você não conectou uma carteira".
-3. A resolução de endereço em `UnifiedWalletProviderInner` faz até **5 retries × 2s = 10s**. Se Privy demora mais que isso para popular `wallets[]`, `privyAddress` fica `null` para sempre — sem nenhum mecanismo de re-tentativa quando `wallets` muda depois.
-4. `useAlfredChat.sendMessage` nunca loga claramente o estado do Privy/auth no momento do envio — difícil diagnosticar.
+**Bug 2 — preço bSOL $0.00**
+No `MINT_TO_META` (linhas 689-690), `jitoSOL` e `bSOL` **não têm `cgId`**. Resultado:
+- Jupiter Price API v3 frequentemente não retorna LSTs (liquidez baixa no agregador) → `priceMap[bSO...]` fica vazio.
+- Fallback CoinGecko não dispara (sem `cgId` definido).
+- Sem variação 24h.
+- Linha exibida: `bSOL: 0.008531 bSOL = $0.0000`.
+
+A memória `mem://technical/solana/lst-pricing-strategy` registra que LSTs devem ser precificados via swap-quote proxy de 1 SOL no Jupiter (pois APIs diretas falham), mas isso **não está implementado** dentro de `buildUserAssetsContext`.
+
+---
 
 ### Correção
 
-**1. `src/components/app/AppProviders.tsx` — eliminar o provider duplicado**
+**1. `supabase/functions/alfred-chat/index.ts` — preço de LSTs**
 
-Remover o `<UnifiedWalletProvider>` (fallback) externo. Mover `AuthProvider`, `TransactionProvider`, `WalletProvider`, `InsuranceProvider` para **dentro** do `UnifiedWalletProviderInner`, garantindo uma única fonte de verdade:
+Adicionar `cgId` no mapa para fallback imediato:
+- `J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn`: `cgId: "jito-staked-sol"`
+- `bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1`: `cgId: "blazestake-staked-sol"`
 
-```text
-<NotificationsProvider>
-  <PrivyWrapper>
-    <UnifiedWalletProviderInner>
-      <TransactionProvider>
-        <AuthProvider>
-          <WalletProvider>
-            <InsuranceProvider>
-              {children}
+Isso resolve preço + variação 24h via CoinGecko (fonte secundária já existente). Como reforço — caso CG também falhe — adicionar uma **derivação via SOL**: `priceMap[bSOL] = priceMap[SOL] * exchangeRate`. Para o exchange rate, usar uma constante razoável (`bSOL ≈ 1.06 SOL`, `jitoSOL ≈ 1.10 SOL`) com aviso no log: é aproximação, melhor que $0.00. (Implementação completa do swap-quote proxy fica fora do escopo deste fix.)
+
+**2. `supabase/functions/alfred-chat/index.ts` — sintetizar staking ativo a partir de bSOL/jitoSOL na carteira**
+
+Em `buildUserAssetsContext`, após o loop de SPL tokens e antes de montar `posLines`, **derivar posições de staking do saldo on-chain** se o array `positions.staking` não as cobrir:
+
+```ts
+const bSolToken = (assets.tokens || []).find(t => t.mint === "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1");
+const jitoSolToken = (assets.tokens || []).find(t => t.mint === "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn");
+const hasClassicInPositions = (p.staking || []).some(s => s.type === "classic");
+const hasPremiumInPositions = (p.staking || []).some(s => s.type === "premium");
+
+if (bSolToken && bSolToken.amount > 0 && !hasClassicInPositions) {
+  const solEq = bSolToken.amount * 1.06; // exchange rate aproximado
+  posLines.push(`- Staking Clássico SolBlaze: ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) [derivado do saldo on-chain]`);
+}
+if (jitoSolToken && jitoSolToken.amount > 0 && !hasPremiumInPositions) {
+  const solEq = jitoSolToken.amount * 1.10;
+  posLines.push(`- Staking Premium Jito: ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) [derivado do saldo on-chain]`);
+}
 ```
 
-Renomear `UnifiedWalletProviderInner` para `UnifiedWalletProvider` (e remover o fallback no arquivo do contexto) — ele é o único provider necessário. O `usePrivy()` interno funciona porque está dentro de `PrivyWrapper`. Componentes que precisam ser robustos a "Privy ausente" lidam via `isConnected=false`.
+Assim, ter bSOL/jitoSOL na carteira **garante** que POSIÇÕES ATIVAS mostre a posição, mesmo se a fonte agregada falhar.
 
-**2. `src/contexts/UnifiedWalletContext.tsx` — resolver wallet de forma reativa, não com retries timeout**
+**3. `supabase/functions/alfred-chat/index.ts` — prompt: mapeamento explícito LST ↔ produto Whaile**
 
-Substituir o `tryResolve()` com `setTimeout` recursivo por um efeito que **reage a mudanças em `wallets`/`user.linkedAccounts`** indefinidamente. Quando Privy popular `wallets[]` (mesmo após 30s), o effect roda de novo e seta `privyAddress`. Sem janela de 10s que falha silenciosamente.
+Adicionar bloco antes de `STAKING:` (linha 158) e dentro das regras de unstaking (perto de linha 328):
 
-Adicionar log no momento da resolução: `console.log('[UnifiedWallet] State:', { ready, authenticated, walletsCount: wallets.length, linkedCount: user?.linkedAccounts?.length, resolvedPrivy: foundPrivy })`.
+```
+MAPEAMENTO TOKEN ↔ PRODUTO WHAILE (REGRA CRÍTICA):
+- Saldo de bSOL > 0 na carteira = posição ATIVA de Rendimento Clássico (SolBlaze).
+- Saldo de jitoSOL > 0 na carteira = posição ATIVA de Rendimento Premium (Jito).
+- "Resgatar staking clássico" = vender/swap bSOL → SOL.
+- "Resgatar staking premium" = vender/swap jitoSOL → SOL.
+- NUNCA diga "você não tem staking ativo" se houver bSOL ou jitoSOL listado em ATIVOS DO USUÁRIO. Trate o saldo do LST como prova de posição ativa.
+```
 
-**3. `src/hooks/useAlfredChat.ts` — espera robusta + logs claros**
+Atualizar a regra "FONTE DE VERDADE" (linha 328) para incluir: *"Se POSIÇÕES ATIVAS estiver vazia mas houver bSOL/jitoSOL em ATIVOS DO USUÁRIO, considere essa posição ativa do tipo correspondente."*
 
-- Antes de enviar, se `authenticated && !address`, esperar até 8s (não só `isLoadingBalance`) por `address` aparecer via ref viva. Já existe `isLoadingBalanceRef`; criar `addressRef` análogo atualizado por effect.
-- Logar **antes** da espera e **depois** dela: `console.log('[Alfred] Pre-send wallet state:', { authenticated, hasAddress: !!address, isLoadingBalance, hasUser: !!user?.id })`.
-- Recalcular `walletStatus` com a fonte correta de "autenticado": usar `isConnected` do `useUnifiedWallet` (que é `authenticated && !!activeAddress`) E `authenticated` do Privy. Se `authenticated=true` mas `address=null` após 8s, status é `"loading"` (não `"disconnected"`), pois sabemos que há sessão Privy ativa.
-- Expor `authenticated` e `isConnected` do `useUnifiedWallet` no escopo do hook para evitar depender de `user?.id` (que pode estar atrasado ou nulo).
-
-**4. `src/services/alfred/alfredService.ts` — log de payload enviado**
-
-Logar no `streamAlfred`: `console.log('[Alfred Service] POST payload:', { hasWalletAddress: !!params.walletAddress, walletStatus: params.userAssets?.walletStatus, hasUserId: !!params.userId })` — confirma que o address chega na requisição.
-
-**5. `supabase/functions/alfred-chat/index.ts` — log do address recebido**
-
-Adicionar no início do handler: `console.log('[alfred-chat] Received:', { hasWallet: !!body.walletAddress, walletStatus: body.userAssets?.walletStatus, hasUserId: !!body.userId })`. Permite confirmar via Supabase logs se o address está chegando ao backend.
+---
 
 ### Resultado esperado
 
 | Cenário | Antes | Depois |
 |---|---|---|
-| Privy autenticado + wallet conectada | "Você não conectou uma carteira" | Alfred lê address e mostra ativos reais |
-| Privy ainda inicializando ao abrir o chat | "disconnected" imediato | Espera até 8s; só depois decide; status correto |
-| `wallets[]` populado após 10s | Nunca resolve | Effect reativo captura assim que aparece |
-| AuthContext consumindo wallet | Sempre `null` (provider duplicado) | Provider único — recebe address real |
+| Usuário com 0.0085 bSOL pergunta "tenho staking?" | "Você não tem staking ativo" | "Você tem Rendimento Clássico (0.0085 bSOL ≈ 0.0091 SOL). Quer resgatar?" |
+| Listagem de ativos | `bSOL: 0.0085 ($0.0000)` | `bSOL: 0.0085 ($1.72) — +0.5% hoje` (via CG) |
+| "resgatar meu staking clássico" | "sem posição" → trava | Confirma posição → emite JSON de swap bSOL → SOL |
+| jitoSOL > 0 | mesmo bug | Reconhecido como Rendimento Premium |
 
 ### Arquivos alterados
 
-1. `src/components/app/AppProviders.tsx` — colapsar para um único `UnifiedWalletProvider` dentro do `PrivyWrapper`, com Auth/Transaction/Wallet/Insurance dentro dele.
-2. `src/contexts/UnifiedWalletContext.tsx` — remover `fallbackValue`/`UnifiedWalletProvider` duplicado; renomear `Inner` para o nome canônico; resolução reativa em vez de retries com timeout; log estruturado.
-3. `src/hooks/useAlfredChat.ts` — `addressRef` + espera de 8s baseada em `authenticated`; recalcular `walletStatus` usando `authenticated`/`isConnected`; logs antes/depois.
-4. `src/services/alfred/alfredService.ts` — log do payload enviado.
-5. `supabase/functions/alfred-chat/index.ts` — log do payload recebido.
+1. `supabase/functions/alfred-chat/index.ts` — adicionar `cgId` para bSOL/jitoSOL em `MINT_TO_META`; fallback de preço via SOL × exchange rate; sintetizar entradas em POSIÇÕES ATIVAS quando há LST na carteira; atualizar prompt com mapeamento explícito LST ↔ produto.
 
-Sem alteração em outras telas, banco ou componentes globais. Sem mudança de UX para usuários já conectados — apenas o pipeline de dados é corrigido.
+Sem mudança em frontend, banco, ou outros componentes. Sem mudança de UX para usuários sem LST.
 
