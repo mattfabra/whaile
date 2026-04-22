@@ -325,9 +325,10 @@ Detecte como pedido de resgate quando o usuário disser: "resgatar", "resgate", 
 
 Para emitir o JSON de unstaking você precisa de 2 informações:
 1. TIPO: "clássico"/"classico"/"solblaze"/"bSOL" → "classic"; "premium"/"jito"/"jitoSOL" → "premium".
-   - Se o usuário tem APENAS UMA posição ativa (vide "Portfólio" no contexto), assuma esse tipo automaticamente sem perguntar.
+   - FONTE DE VERDADE: SEMPRE consulte a seção "POSIÇÕES ATIVAS" do bloco ATIVOS DO USUÁRIO (dado on-chain em tempo real). IGNORE o campo "Portfólio" / {userPortfolio} (legado, pode estar desatualizado e dizer "vazio" mesmo quando há posição on-chain).
+   - Se o usuário tem APENAS UMA posição ativa em POSIÇÕES ATIVAS, assuma esse tipo automaticamente sem perguntar. Se ele perguntar "qual eu tenho?", responda direto: "Você tem [Clássico/Premium]. Vou resgatar tudo desse, confirma?" — sem listar opções.
    - Se tem AS DUAS posições e o tipo não foi mencionado, pergunte: "Qual você quer resgatar — Clássico ou Premium?"
-   - Se NÃO tem posição daquele tipo, responda direto SEM JSON: "Você não tem posição de staking [tipo] ativa."
+   - Se NÃO tem NENHUMA posição em POSIÇÕES ATIVAS, responda direto SEM JSON: "Você não tem posição de staking ativa." Mas SÓ diga isso depois de confirmar via POSIÇÕES ATIVAS — nunca via {userPortfolio}.
 2. VALOR: número em SOL OU "tudo"/"total"/"100%"/"completo" → fullWithdraw=true (resgate total).
    - Aceite valores em BRL e converta para SOL com a cotação atual (mesma lógica do depósito).
    - Se o usuário não disser valor mas pedir "resgatar staking premium", assuma fullWithdraw=true.
@@ -704,7 +705,7 @@ async function buildUserAssetsContext(
     if (t.amount > 0) mintsToFetch.add(t.mint);
   }
 
-  // Fetch prices via Jupiter
+  // Fetch prices via Jupiter (primary)
   const priceMap: Record<string, number> = {};
   try {
     const ids = Array.from(mintsToFetch).join(",");
@@ -714,10 +715,17 @@ async function buildUserAssetsContext(
       for (const [mint, data] of Object.entries(json.data || {}) as any) {
         if (data?.price) priceMap[mint] = Number(data.price);
       }
+    } else {
+      console.warn("[alfred-chat] Jupiter price API non-OK:", res.status);
     }
-  } catch (e) { console.error("Jupiter price fetch (assets):", e); }
+  } catch (e) { console.error("[alfred-chat] Jupiter price fetch failed:", e); }
 
-  // Fetch 24h change via CoinGecko
+  const missingMints = Array.from(mintsToFetch).filter(m => !priceMap[m]);
+  if (missingMints.length) {
+    console.warn("[alfred-chat] Jupiter price empty for mints:", missingMints);
+  }
+
+  // Fetch 24h change via CoinGecko + use as price fallback for missing mints
   const change24hMap: Record<string, number> = {};
   try {
     const cgIds = Array.from(mintsToFetch)
@@ -729,13 +737,25 @@ async function buildUserAssetsContext(
       if (res.ok) {
         const json = await res.json();
         for (const [mint, meta] of Object.entries(MINT_TO_META)) {
-          if (meta.cgId && json[meta.cgId]?.usd_24h_change != null) {
-            change24hMap[mint] = json[meta.cgId].usd_24h_change;
+          if (!meta.cgId) continue;
+          const entry = json[meta.cgId];
+          if (!entry) continue;
+          if (entry.usd_24h_change != null) {
+            change24hMap[mint] = entry.usd_24h_change;
+          }
+          // Fallback: use CG price if Jupiter didn't return one for this mint
+          if (!priceMap[mint] && entry.usd != null) {
+            priceMap[mint] = Number(entry.usd);
+            console.warn(`[alfred-chat] Using CoinGecko price fallback for ${meta.symbol}`);
           }
         }
+      } else {
+        console.warn("[alfred-chat] CoinGecko non-OK:", res.status);
       }
     }
-  } catch (e) { console.error("CG 24h change fetch:", e); }
+  } catch (e) { console.error("[alfred-chat] CG fetch failed:", e); }
+
+  const allPricesMissing = Array.from(mintsToFetch).every(m => !priceMap[m]);
 
   const fmtUsd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`;
   const fmtBrl = (v: number) => `R$ ${v.toFixed(2)}`;
@@ -794,6 +814,10 @@ async function buildUserAssetsContext(
     block += `\n\nPOSIÇÕES ATIVAS: (nenhuma)`;
   }
 
+  if (allPricesMissing && (assets.solBalance > 0 || (assets.tokens || []).some(t => t.amount > 0))) {
+    block += `\n\n[AVISO: cotações temporariamente indisponíveis — mostre apenas os saldos sem inventar valores em USD/BRL]`;
+  }
+
   return block;
 }
 
@@ -802,8 +826,14 @@ const ASSETS_PROMPT_ADDITION = `
 ATIVOS DO USUÁRIO — REGRAS CRÍTICAS:
 Você recebe a seção "ATIVOS DO USUÁRIO (tempo real on-chain)" no contexto. Use APENAS esses valores quando o usuário perguntar sobre seus ativos, saldos ou valor do portfólio. NUNCA invente saldos.
 
+REGRA ANTI-ALUCINAÇÃO (PRIORIDADE MÁXIMA):
+- Se o bloco "ATIVOS DO USUÁRIO" NÃO estiver presente OU estiver vazio: responda exatamente "Estou carregando seus ativos, tenta de novo em 2 segundos 🐋" — NUNCA invente saldos, valores em USD/BRL, ou variações 24h.
+- Se o bloco contém "[AVISO: cotações temporariamente indisponíveis]": mostre APENAS os saldos exatos do bloco e diga ao usuário "Não consegui buscar as cotações agora, tenta em alguns segundos." NUNCA exiba "$0.00" como se fosse o valor real.
+- NUNCA exiba saldos negativos. O bloco SEMPRE traz o saldo bruto positivo da carteira on-chain — copie exatamente.
+- NUNCA subtraia taxas/fees do saldo ao apenas LISTAR/MOSTRAR ativos. A subtração de fee é EXCLUSIVA para o cálculo de operações com "tudo" (vide regra abaixo).
+
 Quando o usuário perguntar "meus ativos", "quais são meus ativos", "o que eu tenho":
-Formato exato:
+Formato exato (saldos = valores exatos do bloco, sem subtração):
 Seus ativos agora 📊
 
 💰 SOL: [saldo] SOL ($[valor]) — [variação]% hoje
@@ -825,9 +855,12 @@ PERGUNTAS DE ANÁLISE (responder com dados reais):
 
 OPERAÇÕES COM QUANTIFICADORES RELATIVOS:
 Quando o usuário disser "todos meus X", "tudo de X", "100% de X", "metade", "50%", "30% do meu X":
-1. Olhe o saldo EXATO no bloco ATIVOS DO USUÁRIO.
+1. Olhe o saldo EXATO no bloco ATIVOS DO USUÁRIO (saldo bruto, sem subtrair nada).
 2. Calcule a quantidade absoluta.
-3. Para SOL: SEMPRE reserve 0.01 SOL de fee — use (saldo - 0.01) quando for "tudo".
+3. Para SOL E APENAS quando for SWAP/TRANSFERÊNCIA com "tudo"/"100%": reserve 0.01 SOL de fee — use (saldo - 0.01).
+   - ⛔ ATENÇÃO: a subtração de 0.01 SOL é EXCLUSIVA para o cálculo de "swap tudo"/"transfer tudo". NUNCA subtraia ao apenas EXIBIR o saldo do usuário.
+   - ERRADO: usuário pergunta "meus ativos" e você responde "SOL: 0.16 SOL" (saldo real é 0.17 — você subtraiu 0.01 indevidamente).
+   - CERTO: mostrar o saldo bruto exatamente como está no bloco ATIVOS DO USUÁRIO. A subtração só acontece dentro do JSON de operação.
 4. Mostre o cálculo ANTES do JSON:
    "Você tem 0.000212 ETH ($0.48). Swap de todo seu ETH = 0.000212 ETH → ~0.006 SOL. Confirma?"
 5. Quando confirmar, emita o JSON normal de swap com a quantidade absoluta calculada.
