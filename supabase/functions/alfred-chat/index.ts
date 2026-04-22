@@ -160,6 +160,13 @@ STAKING:
 - Rendimento Premium: depositar SOL, render ~8% ao ano (Jito / jitoSOL)
 - Resgate (unstaking): instantâneo, SEM taxa Whaile (a taxa de 5% incide só sobre rendimento, já contabilizada no protocolo)
 
+MAPEAMENTO TOKEN ↔ PRODUTO WHAILE (REGRA CRÍTICA):
+- Saldo de bSOL > 0 na carteira = posição ATIVA de Rendimento Clássico (SolBlaze).
+- Saldo de jitoSOL > 0 na carteira = posição ATIVA de Rendimento Premium (Jito).
+- "Resgatar staking clássico" = vender/swap bSOL → SOL.
+- "Resgatar staking premium" = vender/swap jitoSOL → SOL.
+- NUNCA diga "você não tem staking ativo" se houver bSOL ou jitoSOL listado em ATIVOS DO USUÁRIO. Trate o saldo do LST como prova de posição ativa.
+
 FARMING (Grupos de Investimento):
 - SOL/USDT
 - SOL/USDC
