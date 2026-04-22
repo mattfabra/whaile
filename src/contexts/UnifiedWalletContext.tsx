@@ -328,9 +328,27 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     return () => clearInterval(interval);
   }, [fetchBalances]);
 
+  // Live ref to wallets — ensures multi-tx flows (e.g., Meteora) always read the
+  // latest Privy wallets array, even if it was momentarily empty when the callback was created.
+  const walletsRef = useRef(wallets);
+  useEffect(() => { walletsRef.current = wallets; }, [wallets]);
+
+  const activeAddressRef = useRef(activeAddress);
+  useEffect(() => { activeAddressRef.current = activeAddress; }, [activeAddress]);
+
+  const authenticatedRef = useRef(authenticated);
+  useEffect(() => { authenticatedRef.current = authenticated; }, [authenticated]);
+
   const signTransactionFn = useCallback(async (tx: Transaction): Promise<Transaction> => {
-    return await signLegacyTransaction(tx, wallets as any[], activeAddress ?? undefined);
-  }, [wallets, activeAddress]);
+    // If authenticated but wallets ref is empty, wait briefly (Privy hydration race)
+    if (authenticatedRef.current && (!walletsRef.current || walletsRef.current.length === 0)) {
+      const start = Date.now();
+      while ((!walletsRef.current || walletsRef.current.length === 0) && Date.now() - start < 4000) {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
+    return await signLegacyTransaction(tx, walletsRef.current as any[], activeAddressRef.current ?? undefined);
+  }, []);
 
   const login = useCallback(() => { privyLogin(); }, [privyLogin]);
   const connectExternalWallet = useCallback(() => {

@@ -10,12 +10,12 @@ import { TrendingUp, Wallet, RefreshCw, Droplets, ArrowDownUp, Info } from 'luci
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import { LiquidityPoolKey, LIQUIDITY_SOL_BUFFER } from '@/services/solana/meteoraLiquidity';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 export const SolanaLiquidityPools = () => {
-  const { isConnected } = useUnifiedWallet();
+  const { isConnected, solBalance, tokens } = useUnifiedWallet();
   const {
     pools,
     isLoading,
@@ -81,6 +81,26 @@ export const SolanaLiquidityPools = () => {
   };
 
   const selectedPoolInfo = selectedPool ? pools.find(p => p.key === selectedPool) : null;
+
+  // Available balance for deposit (SOL needs fee buffer reservation)
+  const getMaxFor = (symbol: string, mint: string): number => {
+    if (symbol === 'SOL') return Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
+    return tokens.find(t => t.mint === mint)?.amount ?? 0;
+  };
+  const getRawBalanceFor = (symbol: string, mint: string): number => {
+    if (symbol === 'SOL') return solBalance;
+    return tokens.find(t => t.mint === mint)?.amount ?? 0;
+  };
+
+  const maxA = selectedPoolInfo ? getMaxFor(selectedPoolInfo.tokenA.symbol, selectedPoolInfo.tokenA.mint) : 0;
+  const maxB = selectedPoolInfo ? getMaxFor(selectedPoolInfo.tokenB.symbol, selectedPoolInfo.tokenB.mint) : 0;
+  const balA = selectedPoolInfo ? getRawBalanceFor(selectedPoolInfo.tokenA.symbol, selectedPoolInfo.tokenA.mint) : 0;
+  const balB = selectedPoolInfo ? getRawBalanceFor(selectedPoolInfo.tokenB.symbol, selectedPoolInfo.tokenB.mint) : 0;
+
+  const numA = parseFloat(amountA) || 0;
+  const numB = parseFloat(amountB) || 0;
+  const exceedsA = numA > maxA + 1e-9;
+  const exceedsB = numB > maxB + 1e-9;
 
   return (
     <div className="space-y-6">
@@ -223,27 +243,70 @@ export const SolanaLiquidityPools = () => {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>{selectedPoolInfo?.tokenA.displayName || 'Token A'}</Label>
-              <Input
-                type="number"
-                placeholder="0,00"
-                value={amountA}
-                onChange={e => setAmountA(e.target.value)}
-              />
+              <div className="flex items-center justify-between mb-1">
+                <Label>{selectedPoolInfo?.tokenA.displayName || 'Token A'}</Label>
+                <span className="text-xs text-muted-foreground">
+                  Disponível: {balA.toFixed(selectedPoolInfo?.tokenA.symbol === 'SOL' ? 4 : 2)} {selectedPoolInfo?.tokenA.displayName}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  placeholder="0,00"
+                  value={amountA}
+                  onChange={e => setAmountA(e.target.value)}
+                  className={exceedsA ? 'border-destructive' : ''}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAmountA(maxA > 0 ? maxA.toFixed(selectedPoolInfo?.tokenA.symbol === 'SOL' ? 6 : 4) : '0')}
+                  disabled={maxA <= 0}
+                >
+                  Máx
+                </Button>
+              </div>
+              {exceedsA && (
+                <p className="text-xs text-destructive mt-1">
+                  Saldo insuficiente {selectedPoolInfo?.tokenA.symbol === 'SOL' ? `(reserva ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxas)` : ''}
+                </p>
+              )}
             </div>
             <div>
-              <Label>{selectedPoolInfo?.tokenB.displayName || 'Token B'}</Label>
-              <Input
-                type="number"
-                placeholder="0,00"
-                value={amountB}
-                onChange={e => setAmountB(e.target.value)}
-              />
+              <div className="flex items-center justify-between mb-1">
+                <Label>{selectedPoolInfo?.tokenB.displayName || 'Token B'}</Label>
+                <span className="text-xs text-muted-foreground">
+                  Disponível: {balB.toFixed(selectedPoolInfo?.tokenB.symbol === 'SOL' ? 4 : 2)} {selectedPoolInfo?.tokenB.displayName}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  placeholder="0,00"
+                  value={amountB}
+                  onChange={e => setAmountB(e.target.value)}
+                  className={exceedsB ? 'border-destructive' : ''}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAmountB(maxB > 0 ? maxB.toFixed(selectedPoolInfo?.tokenB.symbol === 'SOL' ? 6 : 4) : '0')}
+                  disabled={maxB <= 0}
+                >
+                  Máx
+                </Button>
+              </div>
+              {exceedsB && (
+                <p className="text-xs text-destructive mt-1">
+                  Saldo insuficiente {selectedPoolInfo?.tokenB.symbol === 'SOL' ? `(reserva ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxas)` : ''}
+                </p>
+              )}
             </div>
 
             {amountA && amountB && parseFloat(amountA) > 0 && parseFloat(amountB) > 0 && (() => {
               const apy = selectedPoolInfo && selectedPoolInfo.estimatedApy > 0 ? selectedPoolInfo.estimatedApy / 100 : 0.10;
-              // Simplified: treat both token amounts as USD-equivalent for estimation
               const totalUsd = parseFloat(amountA) + parseFloat(amountB);
               const gain1m = totalUsd * (apy / 12);
               const gain6m = totalUsd * (apy / 2);
@@ -285,7 +348,7 @@ export const SolanaLiquidityPools = () => {
               <Button
                 className="flex-1"
                 onClick={handleDeposit}
-                disabled={isDepositing || !amountA || !amountB}
+                disabled={isDepositing || !amountA || !amountB || exceedsA || exceedsB}
               >
                 {isDepositing ? (
                   <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Depositando...</>

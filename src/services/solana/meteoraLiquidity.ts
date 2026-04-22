@@ -1,4 +1,4 @@
-import { Connection, PublicKey, Transaction } from '@solana/web3.js';
+import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { BN } from 'bn.js';
 import DLMM, { StrategyType } from '@meteora-ag/dlmm';
 
@@ -76,9 +76,14 @@ export interface LiquidityPositionValue {
   totalTokenB: number;
 }
 
+// Force Helius RPC for ALL Meteora operations (avoid public RPC 403)
+const HELIUS_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+
 function getConnection(): Connection {
-  const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
-  return new Connection(rpcUrl, 'confirmed');
+  return new Connection(HELIUS_RPC_URL, {
+    commitment: 'confirmed',
+    confirmTransactionInitialTimeout: 60000,
+  });
 }
 
 const dlmmCache: Record<string, DLMM> = {};
@@ -88,9 +93,38 @@ async function getDlmmPool(poolKey: LiquidityPoolKey): Promise<DLMM> {
 
   const pool = LIQUIDITY_POOLS[poolKey];
   const connection = getConnection();
+  // Pass Helius connection explicitly to DLMM SDK
   const dlmmPool = await DLMM.create(connection, new PublicKey(pool.address));
   dlmmCache[poolKey] = dlmmPool;
   return dlmmPool;
+}
+
+// Pre-flight balance validation helpers
+const RENT_BUFFER_SOL = 0.06; // 2 ATAs + DLMM position account rent
+const FEE_BUFFER_SOL = 0.01;  // mem://technical/solana/fee-buffer-policy
+export const LIQUIDITY_SOL_BUFFER = RENT_BUFFER_SOL + FEE_BUFFER_SOL; // ~0.07 SOL
+
+async function getSplTokenBalance(
+  connection: Connection,
+  ownerPubkey: PublicKey,
+  mint: string,
+  decimals: number
+): Promise<number> {
+  try {
+    const accounts = await connection.getParsedTokenAccountsByOwner(ownerPubkey, {
+      mint: new PublicKey(mint),
+    });
+    let total = 0;
+    for (const { account } of accounts.value) {
+      const info = (account.data as any)?.parsed?.info;
+      const amount = Number(info?.tokenAmount?.uiAmount ?? 0);
+      if (Number.isFinite(amount)) total += amount;
+    }
+    return total;
+  } catch (err) {
+    console.warn(`[MeteoraLiquidity] Failed to fetch SPL balance for ${mint}:`, err);
+    return 0;
+  }
 }
 
 // Fetch real APY/TVL data from DexScreener API
@@ -108,8 +142,6 @@ async function fetchDexScreenerData(): Promise<Record<string, { apy: number; tvl
 
       const volume24h = pair.volume?.h24 || 0;
       const liquidity = pair.liquidity?.usd || 0;
-      // Estimate APY: (daily fees / TVL) * 365 * 100
-      // Assume ~0.3% average fee on volume
       const dailyFees = volume24h * 0.003;
       const apy = liquidity > 0 ? (dailyFees / liquidity) * 365 * 100 : 0;
 
@@ -123,8 +155,6 @@ async function fetchDexScreenerData(): Promise<Record<string, { apy: number; tvl
 
 export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
   const pools: LiquidityPoolInfo[] = [];
-
-  // Fetch real market data in parallel with SDK data
   const marketData = await fetchDexScreenerData();
 
   for (const [key, pool] of Object.entries(LIQUIDITY_POOLS)) {
@@ -144,7 +174,6 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
       const lbPair = dlmmPool.lbPair;
       feeRate = lbPair.parameters.baseFactor / 10000;
 
-      // If no DexScreener data, estimate from on-chain fee rate
       if (!dexData) {
         estimatedApy = feeRate * 365 * 100;
       }
@@ -152,7 +181,6 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
       console.log(`[MeteoraLiquidity] ${key}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}%`);
     } catch (err) {
       console.warn(`[MeteoraLiquidity] Pool ${key} SDK unavailable, using market data only:`, err);
-      // Pool is still available for display even if SDK fails momentarily
     }
 
     pools.push({
@@ -185,6 +213,43 @@ export async function addLiquidityToPool(
     const userPubkey = new PublicKey(walletAddress);
 
     console.log(`[MeteoraLiquidity] Adding liquidity to ${poolKey}: ${amountA} ${pool.tokenA.displayName} + ${amountB} ${pool.tokenB.displayName}`);
+
+    // ─── Pre-flight balance validation ───
+    const isASol = pool.tokenA.mint === TOKEN_MINTS.SOL;
+    const isBSol = pool.tokenB.mint === TOKEN_MINTS.SOL;
+
+    const lamports = await connection.getBalance(userPubkey);
+    const userSol = lamports / LAMPORTS_PER_SOL;
+
+    const solNeededForDeposit = (isASol ? amountA : 0) + (isBSol ? amountB : 0);
+    const requiredSol = solNeededForDeposit + LIQUIDITY_SOL_BUFFER;
+
+    if (userSol < requiredSol) {
+      return {
+        success: false,
+        error: `Saldo SOL insuficiente. Você tem ${userSol.toFixed(4)} SOL e precisa de ${requiredSol.toFixed(4)} SOL (incluindo ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxas e aluguel das contas).`,
+      };
+    }
+
+    // Validate non-SOL token balances
+    if (!isASol) {
+      const balA = await getSplTokenBalance(connection, userPubkey, pool.tokenA.mint, pool.tokenA.decimals);
+      if (balA < amountA) {
+        return {
+          success: false,
+          error: `Saldo insuficiente de ${pool.tokenA.displayName}. Você tem ${balA.toFixed(4)} e precisa de ${amountA.toFixed(4)}.`,
+        };
+      }
+    }
+    if (!isBSol) {
+      const balB = await getSplTokenBalance(connection, userPubkey, pool.tokenB.mint, pool.tokenB.decimals);
+      if (balB < amountB) {
+        return {
+          success: false,
+          error: `Saldo insuficiente de ${pool.tokenB.displayName}. Você tem ${balB.toFixed(4)} e precisa de ${amountB.toFixed(4)}.`,
+        };
+      }
+    }
 
     const dlmmPool = await getDlmmPool(poolKey);
     const activeBin = await dlmmPool.getActiveBin();
@@ -236,7 +301,15 @@ export async function addLiquidityToPool(
     return { success: true, txHash: lastTxHash };
   } catch (error: any) {
     console.error('[MeteoraLiquidity] Add liquidity error:', error);
-    return { success: false, error: error.message || 'Falha ao depositar' };
+    const msg = error?.message || 'Falha ao depositar';
+    // Make cryptic on-chain errors more friendly
+    if (msg.includes('insufficient funds') || msg.includes('0x1')) {
+      return {
+        success: false,
+        error: 'Saldo insuficiente para concluir a operação. Verifique o saldo de SOL (taxas + aluguel ~0.07 SOL) e dos tokens depositados.',
+      };
+    }
+    return { success: false, error: msg };
   }
 }
 

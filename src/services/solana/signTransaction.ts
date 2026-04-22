@@ -186,6 +186,14 @@ const signWithExternalProvider = async <T extends Transaction | VersionedTransac
   return await externalProvider.signTransaction(tx);
 };
 
+// When a preferred address looks like Privy (no external matched), give a clear hint
+// instead of falling through to window.solana errors.
+const throwPrivyNotReady = (): never => {
+  throw new Error(
+    'Carteira Whaile (Privy) ainda inicializando. Aguarde alguns segundos e tente novamente.'
+  );
+};
+
 // ─── Public API ───
 
 export const signVersionedTransaction = async (
@@ -215,6 +223,10 @@ export const signVersionedTransaction = async (
     }
 
     // No Privy wallet matched — try external ONLY if address matches
+    const externalProvider = (window as any).solana;
+    if (!externalProvider?.signTransaction && targetAddress) {
+      throwPrivyNotReady();
+    }
     return await signWithExternalProvider(tx, targetAddress);
   } catch (error: any) {
     throw normalizeSigningError(error);
@@ -247,6 +259,10 @@ export const signLegacyTransaction = async (
       }
     }
 
+    const externalProvider = (window as any).solana;
+    if (!externalProvider?.signTransaction && targetAddress) {
+      throwPrivyNotReady();
+    }
     return await signWithExternalProvider(tx, targetAddress);
   } catch (error: any) {
     throw normalizeSigningError(error);
