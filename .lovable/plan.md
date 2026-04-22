@@ -1,66 +1,110 @@
 
 
-## Bug fix: race condition de inicialização do Privy → Alfred
+## Bug fix: Liquidez (Meteora DLMM) — 3 erros encadeados
 
-### Causa raiz
+### Diagnóstico
 
-O Privy passa por **3 estados** ao iniciar: (1) `ready=false, authenticated=false`, (2) `ready=true, authenticated=true` mas `wallets=[]`, (3) `ready=true, authenticated=true, wallets=[...]`. Hoje o `useAlfredChat` só espera quando `authenticatedRef.current === true`. Na 1ª mensagem da sessão, o usuário frequentemente envia ainda no estado (1) — `authenticated` ainda é `false`. A espera é pulada, snapshot vai com `walletStatus="disconnected"`, Alfred responde "conecte sua carteira". Na 2ª, está no (2) → "carteira sem ativos". Na 3ª, tudo resolveu → resposta correta.
+**Erro 1 — `POST https://api.mainnet-beta.solana.com/ 403 (Forbidden)`**
+O Meteora SDK (`DLMM.create`, `getActiveBin`, `getPositionsByUserAndLbPair`) e o `connection.simulateTransaction` interno fazem **muitas chamadas RPC pesadas** (`getProgramAccounts`, `getMultipleAccounts`). Em `src/services/solana/meteoraLiquidity.ts:80`, o `Connection` é criado com `VITE_SOLANA_RPC_URL` (Helius), **mas** o próprio SDK do `@meteora-ag/dlmm` instancia internamente uma `Connection` com o RPC público padrão (`api.mainnet-beta.solana.com`) para alguns endpoints — esse é o 403. Além disso, o método `getEstimatedComputeUnitUsageWithBuffer` chama `simulateTransaction` que também acaba batendo no RPC público em alguns paths.
 
-O `UnifiedWalletContext` **já expõe `isLoading: !ready`**, mas ninguém consome isso no caminho do Alfred.
+**Erro 2 — `Program log: Error: insufficient funds` na instrução `TransferChecked`**
+O fluxo `initializePositionAndAddLiquidityByStrategy` no DLMM:
+1. Cria a posição
+2. Cria os ATAs de SOL/USDT
+3. Faz `SyncNative` (envolve SOL nativo em wSOL **na conta do usuário**)
+4. Tenta `TransferChecked` para mover wSOL para o pool
 
-### Correção
+A conta wSOL recém-criada precisa receber lamports = `amountA` + rent (~0.002 SOL) **antes** do `SyncNative`. O SDK gera essas instruções automaticamente, **mas o Whaile UI não reserva o buffer de fee** (0.01 SOL — `mem://technical/solana/fee-buffer-policy`). Saldo do log = `0.138757549 SOL`. Se o usuário tentou depositar perto do máximo (ex. 0.13 SOL), sobra menos de 0.01 SOL para taxa + rent dos 2 ATAs + rent da posição (~0.057 SOL para a position account do DLMM!) → falta de SOL no momento do `TransferChecked` para o wSOL.
 
-**1. `src/hooks/useAlfredChat.ts` — esperar Privy estar `ready` antes de qualquer outra coisa**
+Não há validação de saldo mínimo, nem aviso ao usuário, nem limite de "max disponível − buffer".
 
-- Consumir `isLoading` (que é `!ready`) do `useUnifiedWallet`.
-- Criar `privyReadyRef` análogo aos outros refs vivos.
-- No início do `sendMessage`, **antes** das esperas de address/balance, adicionar:
-  ```ts
-  // Wait for Privy to finish initializing (ready === true)
-  if (!privyReadyRef.current) {
-    const start = Date.now();
-    while (!privyReadyRef.current && Date.now() - start < 6000) {
-      await new Promise(r => setTimeout(r, 100));
-    }
-  }
-  ```
-- Só **depois** que `privyReadyRef.current === true`, recalcular `authenticatedRef.current` e seguir para a espera de address (até 8s) e balance (até 5s).
-- Recalcular `walletStatus`:
-  - `!privyReadyRef.current` após timeout → `"loading"` (não `"disconnected"`).
-  - `privyReady && !authenticated` → `"disconnected"` (verdade absoluta).
-  - `authenticated && !address` após 8s → `"loading"`.
-  - `address && !isLoadingBalance` → `"connected"`.
+**Erro 3 — `Nenhuma carteira disponível para assinatura`**
+O fluxo do Meteora gera **múltiplas transações** (`Array.isArray(createPositionTx)` em `meteoraLiquidity.ts:212`). O loop assina cada uma sequencialmente. Após o usuário cancelar/falhar a 1ª (por causa do erro 2), o `wallets[]` do Privy momentaneamente fica vazio (race após erro de simulação) e a chamada subsequente cai em `signWithExternalProvider`, que dispara essa mensagem porque não há `window.solana` (usuário usa Privy embedded).
 
-**2. `src/components/alfred/AlfredChat.tsx` — UI honesta enquanto Privy carrega**
+**Causa raiz:** `signLegacyTransaction` em `signTransaction.ts` cai no fallback `signWithExternalProvider` quando `resolveWallet` retorna `null` — e isso acontece se `wallets[]` ainda não está populado **no momento** da chamada (não no momento de montar o callback). O `signTransactionFn` em `UnifiedWalletContext.tsx:331` captura `wallets` via closure no `useCallback`, mas o array de wallets do Privy pode ser substituído por referência nova entre o momento que o usuário clica "Depositar" e o momento que cada uma das N transações do Meteora é assinada.
 
-- Consumir `isLoading` do `useUnifiedWallet` (renomear localmente para `privyLoading` para não conflitar com o `isLoading` do chat).
-- Quando `privyLoading === true`:
-  - Desabilitar o `<Input>` e o botão `Send`.
-  - Trocar o placeholder para `"Carregando sua carteira..."`.
-  - Ocultar os chips de sugestão (eles disparam `sendMessage` imediato).
-- Não bloquear a expansão do chat — só o envio.
+---
 
-**3. Garantia de coerência: snapshot enviado**
+### Correções
 
-Se após todas as esperas `walletStatus === "loading"`, manter o comportamento atual (omitir balances; backend já lida com `[wallet ainda sincronizando]`). Não há mudança no edge function.
+**1. `src/services/solana/meteoraLiquidity.ts` — forçar Helius no SDK**
+
+- Substituir todas as instâncias de `getConnection()` para passar `commitment: 'confirmed'` + `confirmTransactionInitialTimeout: 60000`.
+- Importante: o construtor `DLMM.create(connection, poolAddress, opts?)` aceita um 3º parâmetro com `cluster`/`programId`. Investigar API e — se possível — passar a conexão Helius explicitamente.
+- Adicionar `try/catch` em volta de `simulateTransaction` para não travar com 403; logar e seguir.
+
+**2. `src/services/solana/meteoraLiquidity.ts` — validar saldos antes de montar a tx**
+
+Antes de chamar `initializePositionAndAddLiquidityByStrategy`:
+
+```ts
+const RENT_BUFFER_SOL = 0.06; // 2 ATAs + position account + tx fees
+const FEE_BUFFER_SOL = 0.01;  // mem://technical/solana/fee-buffer-policy
+const userSol = (await connection.getBalance(userPubkey)) / LAMPORTS_PER_SOL;
+
+const requiredSol = (pool.tokenA.symbol === 'SOL' ? amountA : 0) 
+                  + (pool.tokenB.symbol === 'SOL' ? amountB : 0) 
+                  + RENT_BUFFER_SOL + FEE_BUFFER_SOL;
+
+if (userSol < requiredSol) {
+  return {
+    success: false,
+    error: `Saldo SOL insuficiente. Você tem ${userSol.toFixed(4)} SOL e precisa de ${requiredSol.toFixed(4)} SOL (incluindo ~0.07 SOL para taxas e aluguel das contas).`
+  };
+}
+```
+
+Para tokens não-SOL (USDT, USDC, etc.), validar via `getTokenAccountBalance`. Se faltar, retornar erro claro: `"Saldo insuficiente de USDT. Você tem X, precisa de Y."`.
+
+**3. `src/components/earn/SolanaLiquidityPools.tsx` — exibir saldo + botão "Máx"**
+
+No diálogo de depósito:
+- Mostrar saldo disponível de cada token (consumir `solBalance` e `tokens` do `useUnifiedWallet`).
+- Botão "Máx" que para SOL aplica `solBalance − 0.07` (rent + fee buffer); para SPL, aplica saldo total.
+- Bloquear `Confirmar Depósito` se valor > saldo disponível com mensagem inline.
+
+**4. `src/contexts/UnifiedWalletContext.tsx` — `signTransaction` que sempre lê `wallets` atualizado**
+
+- Criar `walletsRef = useRef(wallets)` atualizado em `useEffect`.
+- `signTransactionFn` consome `walletsRef.current` em vez do valor do closure.
+- Antes de chamar `signLegacyTransaction`, esperar até 4s (poll a cada 200ms) por `walletsRef.current.length > 0` quando `authenticated && privyAddress`. Garante que assinaturas sequenciais (caso Meteora) não vejam um wallets vazio momentâneo.
+
+**5. `src/services/solana/signTransaction.ts` — mensagem de erro clara**
+
+- Quando `resolveWallet` retornar `null` E `preferredAddress` é Privy, **não** cair em `signWithExternalProvider`. Em vez disso, lançar:
+  `"Carteira Whaile (Privy) ainda inicializando. Aguarde alguns segundos e tente novamente."`
+- Isso elimina a confusão de "Nenhuma carteira disponível" para usuários Privy.
+
+**6. `src/hooks/useMeteoraLiquidity.ts` — surfacing de erros**
+
+Em vez de `toast.error('Falha ao depositar')` genérico, propagar `result.error` (já retornado pelo service):
+```ts
+if (!result.success) {
+  toast.error(result.error || 'Falha ao depositar', { duration: 8000 });
+  return false;
+}
+```
+Assim usuário vê "Saldo SOL insuficiente..." em vez de mensagem genérica.
+
+---
 
 ### Resultado esperado
 
-| Momento | Antes | Depois |
+| Cenário | Antes | Depois |
 |---|---|---|
-| 1ª msg, Privy ainda não `ready` | "Conecte sua carteira" | Espera até 6s pelo `ready`; depois espera address; responde correto |
-| 1ª msg, Privy `ready` mas `wallets=[]` | "Sem ativos" | Espera até 8s por address; responde correto |
-| Input enquanto Privy inicializa | aceita e dispara errado | desabilitado, placeholder "Carregando sua carteira..." |
-| Usuário de fato sem login | mesma msg que um logado em loading | "Você ainda não conectou uma carteira" (só após `ready`) |
-
-### Observação fora do escopo
-
-O console mostra `Maximum update depth exceeded` em `AssetDistribution.tsx:46`. É independente deste bug, mas posso corrigir em sequência se quiser — basta pedir.
+| Depósito SOL/USDT com saldo apertado | "insufficient funds" cripto + travamento | Validação prévia com mensagem em PT-BR clara |
+| RPC público 403 | SDK quebra silenciosamente | Helius forçado; logs de fallback se algum endpoint do SDK escapar |
+| Múltiplas txs do Meteora | "Nenhuma carteira disponível" no meio | `walletsRef` vivo; espera 4s por wallets se necessário |
+| Erro genérico no toast | "Falha ao depositar" | "Saldo SOL insuficiente. Você tem 0.13, precisa de 0.20." |
+| Botão "Máx" no diálogo | inexistente, usuário chuta valor | Calcula saldo − 0.07 SOL automaticamente |
 
 ### Arquivos alterados
 
-1. `src/hooks/useAlfredChat.ts` — `privyReadyRef`, espera de até 6s pelo `ready` antes do resto, lógica de `walletStatus` ancorada em `privyReady`.
-2. `src/components/alfred/AlfredChat.tsx` — desabilitar input/chips e mudar placeholder enquanto `privyLoading`.
+1. `src/services/solana/meteoraLiquidity.ts` — RPC explícito, validação de saldo SOL/SPL pré-tx, propagação de erros claros.
+2. `src/components/earn/SolanaLiquidityPools.tsx` — exibir saldo + botão "Máx" + validação inline.
+3. `src/contexts/UnifiedWalletContext.tsx` — `walletsRef` vivo + espera curta por wallets no `signTransactionFn`.
+4. `src/services/solana/signTransaction.ts` — mensagem específica para Privy não inicializado em vez de "Nenhuma carteira".
+5. `src/hooks/useMeteoraLiquidity.ts` — repassar `result.error` no toast (não mais genérico).
 
-Sem mudança em backend, banco ou outros componentes.
+Sem mudança em backend, banco, outras telas (Staking, Farming, Lending, RWA), Alfred ou onboarding.
 
