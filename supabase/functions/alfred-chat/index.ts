@@ -836,6 +836,19 @@ async function buildUserAssetsContext(
       posLines.push(`- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)`);
     }
   }
+  // Synthesize staking from on-chain LST balances when missing in positions[]
+  const bSolToken = (assets.tokens || []).find(t => t.mint === BSOL_MINT);
+  const jitoSolToken = (assets.tokens || []).find(t => t.mint === JITOSOL_MINT);
+  const hasClassicInPositions = (p.staking || []).some(s => s.type === "classic" && (s.tokenBalance > 0 || s.solEquivalent > 0));
+  const hasPremiumInPositions = (p.staking || []).some(s => s.type === "premium" && (s.tokenBalance > 0 || s.solEquivalent > 0));
+  if (bSolToken && bSolToken.amount > 0 && !hasClassicInPositions) {
+    const solEq = bSolToken.amount * LST_SOL_RATE[BSOL_MINT];
+    posLines.push(`- Staking Clássico SolBlaze: ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) [derivado do saldo on-chain]`);
+  }
+  if (jitoSolToken && jitoSolToken.amount > 0 && !hasPremiumInPositions) {
+    const solEq = jitoSolToken.amount * LST_SOL_RATE[JITOSOL_MINT];
+    posLines.push(`- Staking Premium Jito: ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) [derivado do saldo on-chain]`);
+  }
   for (const f of p.farming || []) {
     posLines.push(`- Farming ${f.pool}: ${f.amountA} + ${f.amountB}`);
   }
