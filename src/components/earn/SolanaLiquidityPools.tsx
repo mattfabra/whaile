@@ -15,7 +15,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 export const SolanaLiquidityPools = () => {
-  const { isConnected } = useUnifiedWallet();
+  const { isConnected, solBalance, tokens } = useUnifiedWallet();
   const {
     pools,
     isLoading,
@@ -81,6 +81,26 @@ export const SolanaLiquidityPools = () => {
   };
 
   const selectedPoolInfo = selectedPool ? pools.find(p => p.key === selectedPool) : null;
+
+  // Available balance for deposit (SOL needs fee buffer reservation)
+  const getMaxFor = (symbol: string, mint: string): number => {
+    if (symbol === 'SOL') return Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
+    return tokens.find(t => t.mint === mint)?.amount ?? 0;
+  };
+  const getRawBalanceFor = (symbol: string, mint: string): number => {
+    if (symbol === 'SOL') return solBalance;
+    return tokens.find(t => t.mint === mint)?.amount ?? 0;
+  };
+
+  const maxA = selectedPoolInfo ? getMaxFor(selectedPoolInfo.tokenA.symbol, selectedPoolInfo.tokenA.mint) : 0;
+  const maxB = selectedPoolInfo ? getMaxFor(selectedPoolInfo.tokenB.symbol, selectedPoolInfo.tokenB.mint) : 0;
+  const balA = selectedPoolInfo ? getRawBalanceFor(selectedPoolInfo.tokenA.symbol, selectedPoolInfo.tokenA.mint) : 0;
+  const balB = selectedPoolInfo ? getRawBalanceFor(selectedPoolInfo.tokenB.symbol, selectedPoolInfo.tokenB.mint) : 0;
+
+  const numA = parseFloat(amountA) || 0;
+  const numB = parseFloat(amountB) || 0;
+  const exceedsA = numA > maxA + 1e-9;
+  const exceedsB = numB > maxB + 1e-9;
 
   return (
     <div className="space-y-6">
