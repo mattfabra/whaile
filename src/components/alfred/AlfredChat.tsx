@@ -143,8 +143,8 @@ export function AlfredChat() {
             ref={scrollRef}
             className="h-[250px] overflow-y-auto px-4 py-2 space-y-3"
           >
-            {/* Suggestion chips when no user messages */}
-            {!hasUserMessages && (
+            {/* Suggestion chips when no user messages and Privy is ready */}
+            {!hasUserMessages && !privyLoading && (
               <div className="flex flex-wrap gap-2 py-2">
                 {SUGGESTION_CHIPS.map((chip) => (
                   <button
