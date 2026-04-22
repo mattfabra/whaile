@@ -1,80 +1,84 @@
 
 
-## Bug fix: loop infinito "Estou carregando seus ativos"
+## Bug fix: Alfred não enxerga a wallet Privy
 
-### Diagnóstico — por que o loop nunca termina
+### Causa raiz
 
-Três causas combinadas:
+Há **dois `UnifiedWalletContext.Provider`** aninhados em `src/components/app/AppProviders.tsx`:
 
-**1. Bloco "(carteira vazia)" indistinguível de "ainda não carregou"**
-Em `supabase/functions/alfred-chat/index.ts:790`, quando `assets.solBalance=0` e `assets.tokens=[]`, o bloco vira:
+```text
+<UnifiedWalletProvider>          ← injeta FALLBACK (address=null, isConnected=false)
+  <TransactionProvider>
+    <AuthProvider>               ← lê useUnifiedWallet() → recebe FALLBACK ❌
+      <WalletProvider>
+        <InsuranceProvider>
+          <PrivyWrapper>
+            <UnifiedWalletProviderInner>   ← injeta valores REAIS do Privy
+              {children}                    ← Index, AlfredChat veem valores REAIS ✓
 ```
-ATIVOS DO USUÁRIO (tempo real on-chain):
-(carteira vazia)
-TOTAL DO PORTFÓLIO: $0.00 (R$ 0.00)
-```
-A regra do prompt (linha 830) diz: *"Se o bloco ATIVOS DO USUÁRIO NÃO estiver presente OU estiver **vazio**: responda 'Estou carregando seus ativos, tenta de novo em 2 segundos'"*. O LLM lê "(carteira vazia)" como "vazio" e dispara a frase **a cada tentativa** — virou loop.
 
-**2. A espera de 1.5s no frontend não funciona**
-Em `src/hooks/useAlfredChat.ts:309-314`, o `while (isLoadingBalance && ...)` lê uma **closure antiga** de `isLoadingBalance` (capturada quando `sendMessage` foi chamado). React não atualiza a variável dentro do loop — então ou sai imediatamente ou trava o tempo todo, sem nunca enxergar o novo valor.
-
-**3. Sem sinalização de "wallet ausente" vs "wallet vazia de verdade"**
-Se `address=null` (Privy ainda resolvendo, ou usuário sem wallet), o snapshot vai com `solBalance=0` e o LLM não tem como distinguir de uma carteira de fato vazia. Não há flag explícita.
-
----
+Consequências:
+1. **`AuthContext` (linha 35) chama `useUnifiedWallet()` mas está acima do provider real** — recebe `address=null, isConnected=false` permanentemente. Resultado: nunca dispara `createUserProfile`, `user.id` permanece `null` no Alfred.
+2. No `useAlfredChat`, a regra de status (linha 325-326) é: `if (!address) walletStatus = user?.id ? "loading" : "disconnected"`. Como `user` vem nulo da AuthContext quebrada, qualquer instante em que `address` seja momentaneamente `null` (Privy resolvendo `wallets[]`) cai em **`"disconnected"`** → Alfred responde "você não conectou uma carteira".
+3. A resolução de endereço em `UnifiedWalletProviderInner` faz até **5 retries × 2s = 10s**. Se Privy demora mais que isso para popular `wallets[]`, `privyAddress` fica `null` para sempre — sem nenhum mecanismo de re-tentativa quando `wallets` muda depois.
+4. `useAlfredChat.sendMessage` nunca loga claramente o estado do Privy/auth no momento do envio — difícil diagnosticar.
 
 ### Correção
 
-**1. `src/hooks/useAlfredChat.ts` — snapshot honesto + espera funcional**
+**1. `src/components/app/AppProviders.tsx` — eliminar o provider duplicado**
 
-- Trocar o `while` quebrado (linhas 309-314) por uma espera via **ref viva** que enxerga atualizações:
-  - Manter `isLoadingBalanceRef = useRef(isLoadingBalance)` atualizado por `useEffect`.
-  - No `sendMessage`, fazer `while (isLoadingBalanceRef.current && Date.now()-start < 5000)` com `setTimeout(100)` — **timeout de 5s** (não 1.5s).
-- Adicionar campo `walletStatus` ao `UserAssetsSnapshot`:
-  - `"connected"` — `address` existe, `isLoadingBalance=false` → snapshot é a verdade.
-  - `"loading"` — `address` existe mas após 5s ainda `isLoadingBalance=true`, OU `address=null` mas usuário autenticado.
-  - `"disconnected"` — usuário sem `address` e não autenticado.
-- Não enviar `solBalance:0` mascarando "ainda carregando": quando `walletStatus="loading"`, omitir `solBalance` e `tokens` ou enviar `null`, deixando o backend distinguir.
+Remover o `<UnifiedWalletProvider>` (fallback) externo. Mover `AuthProvider`, `TransactionProvider`, `WalletProvider`, `InsuranceProvider` para **dentro** do `UnifiedWalletProviderInner`, garantindo uma única fonte de verdade:
 
-**2. `src/services/alfred/alfredService.ts` — incluir `walletStatus` no tipo `UserAssetsSnapshot`**
-
-Adicionar `walletStatus?: "connected" | "loading" | "disconnected"` no contrato.
-
-**3. `supabase/functions/alfred-chat/index.ts` — distinguir os três estados**
-
-Em `buildUserAssetsContext`:
-- `walletStatus === "disconnected"` → bloco: `ATIVOS DO USUÁRIO: [usuário não conectou carteira]`. Prompt instrui Alfred a pedir conexão.
-- `walletStatus === "loading"` → bloco: `ATIVOS DO USUÁRIO: [wallet ainda sincronizando — saldos indisponíveis no momento]`. Prompt instrui Alfred a dizer **uma vez** "Os saldos ainda estão sincronizando, me dá uns segundos e pergunta de novo" — sem ficar em loop.
-- `walletStatus === "connected"` + `solBalance===0` + `tokens=[]` → bloco normal com `(carteira vazia — nenhum ativo on-chain)`. Esse é o caso real de carteira sem fundos; Alfred deve dizer "Sua carteira está sem ativos no momento. Quer fazer um depósito?" — **nunca mais** "tenta de novo".
-
-Ajustar a regra do prompt (linha 826-870):
-- Substituir a regra única "se vazio → tenta de novo" pelas 3 regras específicas acima, ancoradas no marcador entre colchetes.
-- Adicionar log explícito da edge function: `console.log("[alfred-chat] walletStatus:", walletStatus, "solBalance:", assets?.solBalance, "tokenCount:", assets?.tokens?.length)` — para diagnosticar futuros problemas.
-
-**4. Logs e observabilidade no frontend**
-
-Em `useAlfredChat.sendMessage`, antes de chamar `streamAlfred`, logar:
+```text
+<NotificationsProvider>
+  <PrivyWrapper>
+    <UnifiedWalletProviderInner>
+      <TransactionProvider>
+        <AuthProvider>
+          <WalletProvider>
+            <InsuranceProvider>
+              {children}
 ```
-console.log('[Alfred] Sending snapshot:', { walletStatus, address: address?.slice(0,8), solBalance, tokenCount: tokens.length, isLoadingBalance })
-```
-Assim conseguimos ver se o problema é wallet não resolvida, RPC lento, ou bug de prompt.
 
----
+Renomear `UnifiedWalletProviderInner` para `UnifiedWalletProvider` (e remover o fallback no arquivo do contexto) — ele é o único provider necessário. O `usePrivy()` interno funciona porque está dentro de `PrivyWrapper`. Componentes que precisam ser robustos a "Privy ausente" lidam via `isConnected=false`.
+
+**2. `src/contexts/UnifiedWalletContext.tsx` — resolver wallet de forma reativa, não com retries timeout**
+
+Substituir o `tryResolve()` com `setTimeout` recursivo por um efeito que **reage a mudanças em `wallets`/`user.linkedAccounts`** indefinidamente. Quando Privy popular `wallets[]` (mesmo após 30s), o effect roda de novo e seta `privyAddress`. Sem janela de 10s que falha silenciosamente.
+
+Adicionar log no momento da resolução: `console.log('[UnifiedWallet] State:', { ready, authenticated, walletsCount: wallets.length, linkedCount: user?.linkedAccounts?.length, resolvedPrivy: foundPrivy })`.
+
+**3. `src/hooks/useAlfredChat.ts` — espera robusta + logs claros**
+
+- Antes de enviar, se `authenticated && !address`, esperar até 8s (não só `isLoadingBalance`) por `address` aparecer via ref viva. Já existe `isLoadingBalanceRef`; criar `addressRef` análogo atualizado por effect.
+- Logar **antes** da espera e **depois** dela: `console.log('[Alfred] Pre-send wallet state:', { authenticated, hasAddress: !!address, isLoadingBalance, hasUser: !!user?.id })`.
+- Recalcular `walletStatus` com a fonte correta de "autenticado": usar `isConnected` do `useUnifiedWallet` (que é `authenticated && !!activeAddress`) E `authenticated` do Privy. Se `authenticated=true` mas `address=null` após 8s, status é `"loading"` (não `"disconnected"`), pois sabemos que há sessão Privy ativa.
+- Expor `authenticated` e `isConnected` do `useUnifiedWallet` no escopo do hook para evitar depender de `user?.id` (que pode estar atrasado ou nulo).
+
+**4. `src/services/alfred/alfredService.ts` — log de payload enviado**
+
+Logar no `streamAlfred`: `console.log('[Alfred Service] POST payload:', { hasWalletAddress: !!params.walletAddress, walletStatus: params.userAssets?.walletStatus, hasUserId: !!params.userId })` — confirma que o address chega na requisição.
+
+**5. `supabase/functions/alfred-chat/index.ts` — log do address recebido**
+
+Adicionar no início do handler: `console.log('[alfred-chat] Received:', { hasWallet: !!body.walletAddress, walletStatus: body.userAssets?.walletStatus, hasUserId: !!body.userId })`. Permite confirmar via Supabase logs se o address está chegando ao backend.
 
 ### Resultado esperado
 
 | Cenário | Antes | Depois |
 |---|---|---|
-| Wallet sincronizando (primeiros segundos) | Loop "tenta de novo" infinito | Espera até 5s; se ainda loading, 1 mensagem clara "saldos sincronizando, tenta em alguns segundos" — sem loop |
-| Wallet conectada, sem ativos | Loop "tenta de novo" | "Sua carteira está sem ativos. Quer depositar?" |
-| Wallet conectada, com ativos | (já funciona) | (mantém) |
-| Sem wallet conectada | Loop "tenta de novo" | "Você ainda não conectou uma carteira. Quer conectar?" |
+| Privy autenticado + wallet conectada | "Você não conectou uma carteira" | Alfred lê address e mostra ativos reais |
+| Privy ainda inicializando ao abrir o chat | "disconnected" imediato | Espera até 8s; só depois decide; status correto |
+| `wallets[]` populado após 10s | Nunca resolve | Effect reativo captura assim que aparece |
+| AuthContext consumindo wallet | Sempre `null` (provider duplicado) | Provider único — recebe address real |
 
 ### Arquivos alterados
 
-1. `src/hooks/useAlfredChat.ts` — espera via ref (timeout 5s), cálculo de `walletStatus`, log de snapshot.
-2. `src/services/alfred/alfredService.ts` — adicionar `walletStatus` ao tipo `UserAssetsSnapshot`.
-3. `supabase/functions/alfred-chat/index.ts` — `buildUserAssetsContext` distingue 3 estados; prompt atualizado com 3 regras específicas; log de diagnóstico.
+1. `src/components/app/AppProviders.tsx` — colapsar para um único `UnifiedWalletProvider` dentro do `PrivyWrapper`, com Auth/Transaction/Wallet/Insurance dentro dele.
+2. `src/contexts/UnifiedWalletContext.tsx` — remover `fallbackValue`/`UnifiedWalletProvider` duplicado; renomear `Inner` para o nome canônico; resolução reativa em vez de retries com timeout; log estruturado.
+3. `src/hooks/useAlfredChat.ts` — `addressRef` + espera de 8s baseada em `authenticated`; recalcular `walletStatus` usando `authenticated`/`isConnected`; logs antes/depois.
+4. `src/services/alfred/alfredService.ts` — log do payload enviado.
+5. `supabase/functions/alfred-chat/index.ts` — log do payload recebido.
 
-Sem mudança em outras telas, banco, ou componentes globais.
+Sem alteração em outras telas, banco ou componentes globais. Sem mudança de UX para usuários já conectados — apenas o pipeline de dados é corrigido.
 
