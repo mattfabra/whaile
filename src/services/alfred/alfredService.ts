@@ -24,6 +24,7 @@ async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | und
 
 // ── Stream Alfred via SSE ──
 export interface UserAssetsSnapshot {
+  walletStatus?: "connected" | "loading" | "disconnected";
   solBalance: number;
   tokens: Array<{ mint: string; symbol?: string; amount: number; decimals: number }>;
   positions?: {

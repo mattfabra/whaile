@@ -39,6 +39,12 @@ export function useAlfredChat() {
   const earn = useEarnPositions();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
+  // Live ref so async loops can observe up-to-date loading state
+  const isLoadingBalanceRef = useRef(isLoadingBalance);
+  useEffect(() => {
+    isLoadingBalanceRef.current = isLoadingBalance;
+  }, [isLoadingBalance]);
+
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
   // Welcome message on first open
@@ -306,11 +312,22 @@ export function useAlfredChat() {
 
       // If wallet is still loading on-chain balances, wait briefly so Alfred
       // doesn't receive an empty userAssets snapshot and hallucinate values.
-      if (address && isLoadingBalance) {
+      // Use a live ref to observe state changes inside this async loop.
+      if (address && isLoadingBalanceRef.current) {
         const start = Date.now();
-        while (isLoadingBalance && Date.now() - start < 1500) {
+        while (isLoadingBalanceRef.current && Date.now() - start < 5000) {
           await new Promise((r) => setTimeout(r, 100));
         }
+      }
+
+      // Determine wallet status to send to backend
+      let walletStatus: "connected" | "loading" | "disconnected";
+      if (!address) {
+        walletStatus = user?.id ? "loading" : "disconnected";
+      } else if (isLoadingBalanceRef.current) {
+        walletStatus = "loading";
+      } else {
+        walletStatus = "connected";
       }
 
       // Build conversation history for context
@@ -327,10 +344,15 @@ export function useAlfredChat() {
           : undefined,
       };
 
-      // Build user assets snapshot
+      // Build user assets snapshot — when loading/disconnected, omit balances
+      // so the backend doesn't confuse "still syncing" with "actually empty".
+      const isReady = walletStatus === "connected";
       const userAssets: UserAssetsSnapshot = {
-        solBalance,
-        tokens: tokens.map(t => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals })),
+        walletStatus,
+        solBalance: isReady ? solBalance : 0,
+        tokens: isReady
+          ? tokens.map(t => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals }))
+          : [],
         positions: {
           staking: (earn.stakingPositions || []).map((p: any) => ({
             type: p.type,
@@ -348,6 +370,14 @@ export function useAlfredChat() {
           })),
         },
       };
+
+      console.log('[Alfred] Sending snapshot:', {
+        walletStatus,
+        address: address?.slice(0, 8),
+        solBalance: userAssets.solBalance,
+        tokenCount: userAssets.tokens.length,
+        isLoadingBalance: isLoadingBalanceRef.current,
+      });
 
       try {
         await streamAlfred(
