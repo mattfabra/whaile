@@ -35,15 +35,23 @@ export function useAlfredChat() {
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
-  const { address, solBalance, tokens, isLoadingBalance } = useUnifiedWallet();
+  const { address, solBalance, tokens, isLoadingBalance, isConnected } = useUnifiedWallet();
   const earn = useEarnPositions();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
-  // Live ref so async loops can observe up-to-date loading state
+  // Live refs so async loops can observe up-to-date state
   const isLoadingBalanceRef = useRef(isLoadingBalance);
+  const addressRef = useRef(address);
+  const authenticatedRef = useRef(isConnected || !!user);
   useEffect(() => {
     isLoadingBalanceRef.current = isLoadingBalance;
   }, [isLoadingBalance]);
+  useEffect(() => {
+    addressRef.current = address;
+  }, [address]);
+  useEffect(() => {
+    authenticatedRef.current = isConnected || !!user;
+  }, [isConnected, user]);
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
