@@ -813,6 +813,10 @@ async function buildUserAssetsContext(
     block += `\n\nPOSIÇÕES ATIVAS: (nenhuma)`;
   }
 
+  if (allPricesMissing && (assets.solBalance > 0 || (assets.tokens || []).some(t => t.amount > 0))) {
+    block += `\n\n[AVISO: cotações temporariamente indisponíveis — mostre apenas os saldos sem inventar valores em USD/BRL]`;
+  }
+
   return block;
 }
 
@@ -821,8 +825,14 @@ const ASSETS_PROMPT_ADDITION = `
 ATIVOS DO USUÁRIO — REGRAS CRÍTICAS:
 Você recebe a seção "ATIVOS DO USUÁRIO (tempo real on-chain)" no contexto. Use APENAS esses valores quando o usuário perguntar sobre seus ativos, saldos ou valor do portfólio. NUNCA invente saldos.
 
+REGRA ANTI-ALUCINAÇÃO (PRIORIDADE MÁXIMA):
+- Se o bloco "ATIVOS DO USUÁRIO" NÃO estiver presente OU estiver vazio: responda exatamente "Estou carregando seus ativos, tenta de novo em 2 segundos 🐋" — NUNCA invente saldos, valores em USD/BRL, ou variações 24h.
+- Se o bloco contém "[AVISO: cotações temporariamente indisponíveis]": mostre APENAS os saldos exatos do bloco e diga ao usuário "Não consegui buscar as cotações agora, tenta em alguns segundos." NUNCA exiba "$0.00" como se fosse o valor real.
+- NUNCA exiba saldos negativos. O bloco SEMPRE traz o saldo bruto positivo da carteira on-chain — copie exatamente.
+- NUNCA subtraia taxas/fees do saldo ao apenas LISTAR/MOSTRAR ativos. A subtração de fee é EXCLUSIVA para o cálculo de operações com "tudo" (vide regra abaixo).
+
 Quando o usuário perguntar "meus ativos", "quais são meus ativos", "o que eu tenho":
-Formato exato:
+Formato exato (saldos = valores exatos do bloco, sem subtração):
 Seus ativos agora 📊
 
 💰 SOL: [saldo] SOL ($[valor]) — [variação]% hoje
