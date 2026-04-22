@@ -39,6 +39,7 @@ export function AlfredChat() {
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
   const txToast = useTransactionToast();
+  const { isLoading: privyLoading } = useUnifiedWallet();
 
   // Initialize welcome on expand
   useEffect(() => {
