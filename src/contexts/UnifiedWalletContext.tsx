@@ -200,65 +200,54 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [refreshKey, setRefreshKey] = useState(0);
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
   const [externalAddress, setExternalAddress] = useState<string | null>(null);
-  const retryCountRef = useRef(0);
-  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ─── Resolve wallet addresses separately ───
+  // ─── Reactive wallet address resolution ───
+  // Re-runs whenever Privy populates wallets[] or user.linkedAccounts — no timeout window.
   useEffect(() => {
-    if (!ready && authenticated) return;
+    if (!ready) return;
 
     if (!authenticated) {
       setPrivyAddress(null);
       setExternalAddress(null);
-      retryCountRef.current = 0;
       return;
     }
 
-    const tryResolve = () => {
-      let foundPrivy: string | null = null;
-      let foundExternal: string | null = null;
+    let foundPrivy: string | null = null;
+    let foundExternal: string | null = null;
 
-      // Check wallets array
-      if (wallets && wallets.length > 0) {
-        for (const wallet of wallets) {
-          const addr = getSolanaWalletAddress(wallet);
-          if (!addr) continue;
-          if (isPrivySolanaWallet(wallet)) {
-            foundPrivy = addr;
-          } else if (isExternalSolanaWallet(wallet)) {
-            foundExternal = addr;
-          }
+    if (wallets && wallets.length > 0) {
+      for (const wallet of wallets) {
+        const addr = getSolanaWalletAddress(wallet);
+        if (!addr) continue;
+        if (isPrivySolanaWallet(wallet)) {
+          foundPrivy = addr;
+        } else if (isExternalSolanaWallet(wallet)) {
+          foundExternal = addr;
         }
       }
+    }
 
-      // Fallback: check linkedAccounts for Privy address
-      if (!foundPrivy && user?.linkedAccounts) {
-        const solanaAccount = user.linkedAccounts.find(
-          (account: any) => isSolanaAddress(account?.address) && (account.type === 'solana_wallet' || account.chainType === 'solana')
-        ) as any;
-        if (isSolanaAddress(solanaAccount?.address)) {
-          foundPrivy = solanaAccount.address;
-        }
+    // Fallback: check linkedAccounts for Privy address
+    if (!foundPrivy && user?.linkedAccounts) {
+      const solanaAccount = user.linkedAccounts.find(
+        (account: any) => isSolanaAddress(account?.address) && (account.type === 'solana_wallet' || account.chainType === 'solana')
+      ) as any;
+      if (isSolanaAddress(solanaAccount?.address)) {
+        foundPrivy = solanaAccount.address;
       }
+    }
 
-      if (foundPrivy || foundExternal) {
-        setPrivyAddress(foundPrivy);
-        setExternalAddress(foundExternal);
-        retryCountRef.current = 0;
-        console.log('[UnifiedWallet] ✅ Resolved:', {
-          privy: foundPrivy?.slice(0, 8),
-          external: foundExternal?.slice(0, 8),
-        });
-      } else if (retryCountRef.current < 5) {
-        retryCountRef.current++;
-        retryTimerRef.current = setTimeout(tryResolve, 2000);
-      } else {
-        console.warn('[UnifiedWallet] ❌ Failed to resolve any Solana address');
-      }
-    };
+    console.log('[UnifiedWallet] State:', {
+      ready,
+      authenticated,
+      walletsCount: wallets?.length ?? 0,
+      linkedCount: user?.linkedAccounts?.length ?? 0,
+      resolvedPrivy: foundPrivy?.slice(0, 8) ?? null,
+      resolvedExternal: foundExternal?.slice(0, 8) ?? null,
+    });
 
-    tryResolve();
-    return () => { if (retryTimerRef.current) clearTimeout(retryTimerRef.current); };
+    setPrivyAddress(foundPrivy);
+    setExternalAddress(foundExternal);
   }, [authenticated, ready, wallets, user]);
 
   // ─── Derive active address based on mutual exclusion policy ───
