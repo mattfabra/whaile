@@ -166,7 +166,7 @@ export const useMeteoraLiquidity = () => {
       return true;
     } catch (err: any) {
       console.error('[useMeteoraLiquidity] Deposit error:', err);
-      toast.error('Falha ao depositar');
+      toast.error(err?.message || 'Falha ao depositar', { duration: 8000 });
       return false;
     } finally {
       setIsDepositing(false);
@@ -191,9 +191,9 @@ export const useMeteoraLiquidity = () => {
       toast.success('Resgate realizado com sucesso!');
       await loadUserDeposits();
       return true;
-    } catch (err) {
+    } catch (err: any) {
       console.error('[useMeteoraLiquidity] Withdraw error:', err);
-      toast.error('Falha ao resgatar');
+      toast.error(err?.message || 'Falha ao resgatar', { duration: 8000 });
       return false;
     } finally {
       setIsWithdrawing(false);
