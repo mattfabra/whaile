@@ -1,9 +1,8 @@
 import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { PrivyWrapper } from '@/components/app/PrivyWrapper';
-import { UnifiedWalletProviderInner } from '@/contexts/UnifiedWalletContext';
-import { NetworkProvider } from '@/contexts/NetworkContext';
 import { UnifiedWalletProvider } from '@/contexts/UnifiedWalletContext';
+import { NetworkProvider } from '@/contexts/NetworkContext';
 import { TransactionProvider } from '@/contexts/TransactionContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { WalletProvider } from '@/contexts/WalletContext';
@@ -22,21 +21,19 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
       <MobileProvider>
         <NetworkProvider>
           <NotificationsProvider>
-            <UnifiedWalletProvider>
-              <TransactionProvider>
-                <AuthProvider>
-                  <WalletProvider>
+            <PrivyWrapper>
+              <UnifiedWalletProvider>
+                <TransactionProvider>
+                  <AuthProvider>
+                    <WalletProvider>
                       <InsuranceProvider>
-                        <PrivyWrapper>
-                          <UnifiedWalletProviderInner>
-                            {children}
-                          </UnifiedWalletProviderInner>
-                        </PrivyWrapper>
+                        {children}
                       </InsuranceProvider>
-                  </WalletProvider>
-                </AuthProvider>
-              </TransactionProvider>
-            </UnifiedWalletProvider>
+                    </WalletProvider>
+                  </AuthProvider>
+                </TransactionProvider>
+              </UnifiedWalletProvider>
+            </PrivyWrapper>
           </NotificationsProvider>
         </NetworkProvider>
       </MobileProvider>
