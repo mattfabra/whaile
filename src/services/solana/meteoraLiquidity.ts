@@ -100,9 +100,9 @@ async function getDlmmPool(poolKey: LiquidityPoolKey): Promise<DLMM> {
 // Pre-flight balance validation helpers
 // Calibrated against real Meteora DLMM on-chain costs:
 //   position account rent ~0.057 + 2 ATAs ~0.004 + WSOL wrap ~0.002 + priority fee ~0.012 ≈ 0.075 SOL
-const RENT_BUFFER_SOL = 0.075;
-const FEE_BUFFER_SOL = 0.01;  // mem://technical/solana/fee-buffer-policy
-export const LIQUIDITY_SOL_BUFFER = RENT_BUFFER_SOL + FEE_BUFFER_SOL; // ~0.085 SOL
+const RENT_BUFFER_SOL = 0.058;
+const FEE_BUFFER_SOL = 0.012;  // priority + tx fees + wrap rounding
+export const LIQUIDITY_SOL_BUFFER = RENT_BUFFER_SOL + FEE_BUFFER_SOL; // ~0.07 SOL
 
 /**
  * Fetch SPL token balance covering BOTH token programs (classic + Token-2022).

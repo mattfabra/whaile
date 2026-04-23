@@ -212,9 +212,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                 Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}. {sourceFeeNotice}
               </p>
             )}
+            {source === 'SOL' && solBalance > 0 && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Disponível para depósito: ~{fmtBrl(Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER) * solUsd * usdBrlSafe)} (após reserva de rede).
+              </p>
+            )}
+            {source === 'SOL' && solUsd === 0 && (
+              <p className="text-xs text-warning mt-1 flex items-center gap-1">
+                <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
+              </p>
+            )}
             {exceedsBalance && (
               <p className="text-xs text-destructive mt-1">
-                Saldo de {source} insuficiente. Disponível: {fmtBrl(balancesBrl[source])}.
+                Saldo de {source} insuficiente para esse valor. Disponível bruto: {fmtBrl(balancesBrl[source])}.
               </p>
             )}
           </div>
@@ -322,6 +332,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                 !preview ||
                 belowMin ||
                 exceedsBalance ||
+                (source === 'SOL' && solUsd === 0) ||
                 (preview?.warnings.length ?? 0) > 0
               }
             >

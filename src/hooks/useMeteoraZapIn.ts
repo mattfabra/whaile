@@ -37,8 +37,8 @@ export interface ZapStep {
 }
 
 export const useMeteoraZapIn = () => {
-  const { address, solBalance, tokens, signTransaction } = useUnifiedWallet();
-  const { signVersionedTx } = useSolanaSign();
+  const { address, solBalance, tokens } = useUnifiedWallet();
+  const { signVersionedTx, signLegacyTx } = useSolanaSign();
 
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
@@ -113,7 +113,7 @@ export const useMeteoraZapIn = () => {
         swapAQuote: opts.preview.swapAQuote,
         swapBQuote: opts.preview.swapBQuote,
         signVersionedTx: (tx) => signVersionedTx(tx, address),
-        signLegacyTx: signTransaction,
+        signLegacyTx: (tx: any) => signLegacyTx(tx, address),
         onProgress: (step, state) => {
           setProgress(prev => prev.map(s => (
             s.step === step
@@ -151,7 +151,7 @@ export const useMeteoraZapIn = () => {
     } finally {
       setIsExecuting(false);
     }
-  }, [address, solBalance, usdcBalance, usdtBalance, signTransaction, signVersionedTx]);
+  }, [address, solBalance, usdcBalance, usdtBalance, signLegacyTx, signVersionedTx]);
 
   const suggestSource = useCallback((
     brlAmount: number,

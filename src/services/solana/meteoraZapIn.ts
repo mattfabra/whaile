@@ -198,11 +198,20 @@ export function validateZapInBalance(
   if (sourceAmount <= 0) return { ok: false, error: 'Valor inválido.' };
 
   if (source === 'SOL') {
-    const needed = sourceAmount + LIQUIDITY_SOL_BUFFER;
-    if (solBalance < needed) {
+    // Case 1: not even enough SOL to cover the network/rent buffer
+    if (solBalance < LIQUIDITY_SOL_BUFFER) {
       return {
         ok: false,
-        error: `Você tem ${solBalance.toFixed(4)} SOL. Precisa de ${needed.toFixed(4)} SOL (${sourceAmount.toFixed(4)} para depósito + ${LIQUIDITY_SOL_BUFFER.toFixed(2)} reservados para taxa de rede).`,
+        error: `Você precisa de pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(3)} SOL livre na carteira só para taxa de rede e aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
+      };
+    }
+    // Case 2: buffer ok, but not enough left for the requested deposit
+    const needed = sourceAmount + LIQUIDITY_SOL_BUFFER;
+    if (solBalance < needed) {
+      const maxDepositable = Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
+      return {
+        ok: false,
+        error: `Você tem ${solBalance.toFixed(4)} SOL. Para depositar ${sourceAmount.toFixed(4)} SOL precisaria de ${needed.toFixed(4)} SOL (depósito + ${LIQUIDITY_SOL_BUFFER.toFixed(3)} reservados para rede). Reduza para no máximo ${maxDepositable.toFixed(4)} SOL.`,
       };
     }
     return { ok: true };
@@ -212,7 +221,7 @@ export function validateZapInBalance(
   if (solBalance < LIQUIDITY_SOL_BUFFER) {
     return {
       ok: false,
-      error: `Você precisa de pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL na carteira para pagar a taxa de rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
+      error: `Você precisa de pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(3)} SOL na carteira para pagar a taxa de rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
     };
   }
   const balance = source === 'USDC' ? usdcBalance : usdtBalance;
@@ -449,16 +458,29 @@ export async function executeZapIn(opts: {
     };
   }
 
-  // ─── Add Liquidity ───
+  // ─── Add Liquidity (with retry for transient Privy "initializing" errors) ───
   onProgress?.('add-liquidity', 'start');
-  const addRes = await addLiquidityToPool(signLegacyTx, walletAddress, poolKey, finalA, finalB);
-  if (!addRes.success) {
+  let addRes: Awaited<ReturnType<typeof addLiquidityToPool>> | null = null;
+  const MAX_ATTEMPTS = 3;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    addRes = await addLiquidityToPool(signLegacyTx, walletAddress, poolKey, finalA, finalB);
+    if (addRes.success) break;
+    const errMsg = (addRes.error || '').toLowerCase();
+    const isInitErr = errMsg.includes('inicializando') || errMsg.includes('initializing') || errMsg.includes('not ready');
+    if (isInitErr && attempt < MAX_ATTEMPTS) {
+      console.warn(`[MeteoraZapIn] addLiquidity attempt ${attempt} failed (Privy not ready), retrying in 1s...`);
+      await new Promise(r => setTimeout(r, 1000));
+      continue;
+    }
+    break;
+  }
+  if (!addRes || !addRes.success) {
     return {
       success: false,
       txHashes,
       amountADeposited: finalA,
       amountBDeposited: finalB,
-      error: `Conversões realizadas, mas falha ao depositar na liquidez: ${addRes.error || 'erro desconhecido'}. Os tokens convertidos estão na sua carteira.`,
+      error: `Conversões realizadas, mas falha ao depositar na liquidez: ${addRes?.error || 'erro desconhecido'}. Os tokens convertidos estão na sua carteira.`,
     };
   }
   if (addRes.txHash) txHashes.push(addRes.txHash);
