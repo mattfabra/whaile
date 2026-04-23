@@ -344,6 +344,6 @@ export const useMeteoraFarming = () => {
     withdraw,
     toggleAutoCompound,
     getPoolDeposit,
-    refreshData: loadData,
+    refreshData,
   };
 };
