@@ -41,7 +41,7 @@ export const useMeteoraFarming = () => {
   const [userDeposits, setUserDeposits] = useState<UserFarmingDeposit[]>([]);
   const [autoCompoundSettings, setAutoCompoundSettings] = useState<Record<string, boolean>>({});
   const [poolEarnings, setPoolEarnings] = useState<Record<string, PoolEarnings | null>>({});
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isCompounding, setIsCompounding] = useState(false);
