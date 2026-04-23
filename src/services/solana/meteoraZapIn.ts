@@ -283,6 +283,8 @@ export async function executeZapIn(opts: {
   // Snapshot baseline balances BEFORE any swap (so we measure the real delta)
   const baselineA = (await getSplTokenBalance(conn, userPk, pool.tokenA.mint, pool.tokenA.decimals)) ?? 0;
   const baselineB = (await getSplTokenBalance(conn, userPk, pool.tokenB.mint, pool.tokenB.decimals)) ?? 0;
+  const baselineSolLamports = await conn.getBalance(userPk);
+  const baselineSol = baselineSolLamports / LAMPORTS_PER_SOL;
 
   // ─── Swap A ───
   if (swapAQuote) {
