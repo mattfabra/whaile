@@ -347,32 +347,64 @@ export async function executeZapIn(opts: {
     realBalanceB = (await getSplTokenBalance(conn, userPk, pool.tokenB.mint, pool.tokenB.decimals)) ?? baselineB;
   }
 
+  // ─── Read current SOL balance after swaps (for accurate SOL-leg sizing) ───
+  // Wait briefly for swap settlement before reading SOL balance
+  if (isASol || isBSol || opts.source === 'SOL') {
+    await new Promise(r => setTimeout(r, 2500));
+  }
+  const currentSolLamports = await conn.getBalance(userPk);
+  const currentSol = currentSolLamports / LAMPORTS_PER_SOL;
+
   // ─── Compute deposit amounts ───
-  // For SPL tokens: use the actual delta received from the swap.
-  // For SOL: use the estimated quote output (we can't poll SOL balance reliably mid-flow due to fees).
-  const SAFETY_FACTOR = 0.99; // 1% safety buffer below measured balance
+  // For SPL tokens: use the actual delta received from the swap (with 1% safety).
+  // For SOL: derive from current on-chain balance minus reserved buffer (with 3% safety).
+  const SPL_SAFETY = 0.99;
+  const SOL_SAFETY = 0.97;
+  // Extra reserve for ATA rents + tx fee on the Meteora call (~0.012 SOL)
+  const SOL_EXTRA_RESERVE = 0.015;
+
+  const computeSolLeg = (): number => {
+    // Available SOL after preserving buffer + extra reserve for rents/fees
+    const usable = currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE;
+    return Math.max(0, usable * SOL_SAFETY);
+  };
 
   let finalA: number;
   if (isASol) {
-    finalA = (swapAQuote ? swapAQuote.outputAmount : opts.sourceAmount / 2) * SAFETY_FACTOR;
+    finalA = computeSolLeg();
   } else {
     const deltaA = Math.max(0, realBalanceA - baselineA);
-    finalA = deltaA > 0 ? deltaA * SAFETY_FACTOR : (swapAQuote?.outputAmount ?? opts.sourceAmount / 2) * SAFETY_FACTOR;
+    finalA = deltaA > 0 ? deltaA * SPL_SAFETY : (swapAQuote?.outputAmount ?? opts.sourceAmount / 2) * SPL_SAFETY;
   }
 
   let finalB: number;
   if (isBSol) {
-    finalB = (swapBQuote ? swapBQuote.outputAmount : opts.sourceAmount / 2) * SAFETY_FACTOR;
+    // If both legs are SOL (shouldn't happen) split the available SOL
+    finalB = isASol ? computeSolLeg() / 2 : computeSolLeg();
+    if (isASol) finalA = finalA / 2;
   } else {
     const deltaB = Math.max(0, realBalanceB - baselineB);
-    finalB = deltaB > 0 ? deltaB * SAFETY_FACTOR : (swapBQuote?.outputAmount ?? opts.sourceAmount / 2) * SAFETY_FACTOR;
+    finalB = deltaB > 0 ? deltaB * SPL_SAFETY : (swapBQuote?.outputAmount ?? opts.sourceAmount / 2) * SPL_SAFETY;
   }
 
   console.log('[MeteoraZapIn] Final deposit amounts:', {
     finalA, finalB,
     baselineA, realBalanceA,
     baselineB, realBalanceB,
+    baselineSol, currentSol,
+    isASol, isBSol,
   });
+
+  // Guard: if a SOL leg ended up at zero, surface a friendly error
+  if ((isASol && finalA <= 0) || (isBSol && finalB <= 0)) {
+    return {
+      success: false,
+      txHashes,
+      amountADeposited: 0,
+      amountBDeposited: 0,
+      error: `Após as conversões, não sobrou SOL suficiente para o depósito (saldo atual: ${currentSol.toFixed(4)} SOL, reserva obrigatória: ${(LIQUIDITY_SOL_BUFFER + SOL_EXTRA_RESERVE).toFixed(3)} SOL). Os tokens convertidos estão na sua carteira. Tente um valor menor.`,
+    };
+  }
 
   // ─── Add Liquidity ───
   onProgress?.('add-liquidity', 'start');
