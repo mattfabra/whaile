@@ -259,6 +259,19 @@ export const signLegacyTransaction = async (
       }
     }
 
+    // Fallback: if no wallet matched but Privy wallets exist matching the address,
+    // try legacy getProvider() path (handles mid-rehydration window where provider is missing).
+    if (!wallet && targetAddress && wallets?.length) {
+      const fallbackPrivy = wallets.find(
+        (w) => isPrivySolanaWallet(w) && getWalletAddress(w) === targetAddress
+      );
+      if (fallbackPrivy) {
+        console.log('[Sign] Using legacy getProvider fallback for Privy wallet');
+        const signedTx = await signWithLegacyPrivyWallet(tx, fallbackPrivy);
+        if (signedTx instanceof Transaction) return signedTx;
+      }
+    }
+
     const externalProvider = (window as any).solana;
     if (!externalProvider?.signTransaction && targetAddress) {
       throwPrivyNotReady();
