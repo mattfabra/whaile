@@ -147,35 +147,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!isExecuting) !v && onClose(); }}>
-      <DialogContent
-        className="max-w-md"
-        onPointerDownOutside={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (
-            target?.closest?.('[data-radix-popper-content-wrapper]') ||
-            target?.closest?.('[data-radix-select-content]') ||
-            target?.closest?.('[data-radix-select-viewport]') ||
-            target?.closest?.('[data-radix-select-item]') ||
-            target?.closest?.('[role="listbox"]') ||
-            target?.closest?.('[role="option"]')
-          ) {
-            e.preventDefault();
-          }
-        }}
-        onInteractOutside={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (
-            target?.closest?.('[data-radix-popper-content-wrapper]') ||
-            target?.closest?.('[data-radix-select-content]') ||
-            target?.closest?.('[data-radix-select-viewport]') ||
-            target?.closest?.('[data-radix-select-item]') ||
-            target?.closest?.('[role="listbox"]') ||
-            target?.closest?.('[role="option"]')
-          ) {
-            e.preventDefault();
-          }
-        }}
-      >
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
             Depositar em {pool?.tokenA.displayName}/{pool?.tokenB.displayName}
