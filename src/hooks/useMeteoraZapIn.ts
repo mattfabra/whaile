@@ -1,0 +1,175 @@
+/**
+ * Hook: useMeteoraZapIn
+ *
+ * Orchestrates the BRL-based "Zap-in" flow for the Liquidity tab:
+ *   - Fetches preview quotes from Jupiter for the two halves of the deposit.
+ *   - Validates user balance (source token + 0.07 SOL buffer).
+ *   - Executes the multi-step transaction set (swap A, swap B, addLiquidity)
+ *     using the existing Privy signing primitives.
+ *   - Persists the deposit record in `farming_deposits` (liq-* prefix) so the
+ *     Positions tab and existing withdrawal flow keep working unchanged.
+ */
+import { useCallback, useState } from 'react';
+import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
+import {
+  ZapPoolDescriptor,
+  ZapSourceToken,
+  ZapInPreview,
+  getZapInPreview,
+  validateZapInBalance,
+  executeZapIn,
+  pickDefaultSourceToken,
+  getSourceUsdPrice,
+} from '@/services/solana/meteoraZapIn';
+import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+
+const TOKEN_MINTS = {
+  USDC: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  USDT: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
+};
+
+export interface ZapStep {
+  step: 'swap-a' | 'swap-b' | 'add-liquidity';
+  state: 'pending' | 'running' | 'done' | 'error';
+}
+
+export const useMeteoraZapIn = () => {
+  const { address, solBalance, tokens, signTransaction } = useUnifiedWallet();
+  const { signVersionedTx } = useSolanaSign();
+
+  const [isPreviewing, setIsPreviewing] = useState(false);
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [progress, setProgress] = useState<ZapStep[]>([]);
+
+  const usdcBalance = tokens.find(t => t.mint === TOKEN_MINTS.USDC)?.amount ?? 0;
+  const usdtBalance = tokens.find(t => t.mint === TOKEN_MINTS.USDT)?.amount ?? 0;
+
+  const getSolUsdPrice = useCallback(async () => {
+    return await getSourceUsdPrice('SOL');
+  }, []);
+
+  const buildPreview = useCallback(async (
+    pool: ZapPoolDescriptor,
+    source: ZapSourceToken,
+    sourceAmount: number,
+  ): Promise<ZapInPreview | null> => {
+    if (sourceAmount <= 0) return null;
+    setIsPreviewing(true);
+    try {
+      return await getZapInPreview(pool, source, sourceAmount);
+    } catch (err) {
+      console.error('[useMeteoraZapIn] Preview failed:', err);
+      return null;
+    } finally {
+      setIsPreviewing(false);
+    }
+  }, []);
+
+  const execute = useCallback(async (opts: {
+    poolKey: LiquidityPoolKey;
+    pool: ZapPoolDescriptor;
+    source: ZapSourceToken;
+    sourceAmount: number;
+    preview: ZapInPreview;
+  }): Promise<boolean> => {
+    if (!address) {
+      toast.error('Conecte sua carteira primeiro');
+      return false;
+    }
+
+    // Final balance validation right before signing
+    const validation = validateZapInBalance(
+      opts.source,
+      opts.sourceAmount,
+      solBalance,
+      usdcBalance,
+      usdtBalance,
+    );
+    if (!validation.ok) {
+      toast.error(validation.error || 'Saldo insuficiente');
+      return false;
+    }
+
+    setIsExecuting(true);
+    const initialSteps: ZapStep[] = [];
+    if (opts.preview.swapAQuote) initialSteps.push({ step: 'swap-a', state: 'pending' });
+    if (opts.preview.swapBQuote) initialSteps.push({ step: 'swap-b', state: 'pending' });
+    initialSteps.push({ step: 'add-liquidity', state: 'pending' });
+    setProgress(initialSteps);
+
+    try {
+      const result = await executeZapIn({
+        walletAddress: address,
+        poolKey: opts.poolKey,
+        source: opts.source,
+        sourceAmount: opts.sourceAmount,
+        swapAQuote: opts.preview.swapAQuote,
+        swapBQuote: opts.preview.swapBQuote,
+        signVersionedTx: (tx) => signVersionedTx(tx, address),
+        signLegacyTx: signTransaction,
+        onProgress: (step, state) => {
+          setProgress(prev => prev.map(s => (
+            s.step === step
+              ? { ...s, state: state === 'start' ? 'running' : 'done' }
+              : s
+          )));
+        },
+      });
+
+      if (!result.success) {
+        toast.error(result.error || 'Falha ao depositar', { duration: 8000 });
+        setProgress(prev => prev.map(s => s.state === 'running' ? { ...s, state: 'error' } : s));
+        return false;
+      }
+
+      // Persist deposit so existing positions/withdraw flow keeps working
+      try {
+        await supabase.from('farming_deposits').insert({
+          wallet_address: address,
+          pool: `liq-${opts.poolKey}`,
+          amount_token_a: result.amountADeposited,
+          amount_token_b: result.amountBDeposited,
+          auto_compound: false,
+        });
+      } catch (dbErr) {
+        console.warn('[useMeteoraZapIn] Failed to persist deposit:', dbErr);
+      }
+
+      toast.success('Liquidez depositada com sucesso!');
+      return true;
+    } catch (err: any) {
+      console.error('[useMeteoraZapIn] Execute error:', err);
+      toast.error(err?.message || 'Falha ao depositar', { duration: 8000 });
+      return false;
+    } finally {
+      setIsExecuting(false);
+    }
+  }, [address, solBalance, usdcBalance, usdtBalance, signTransaction, signVersionedTx]);
+
+  const suggestSource = useCallback((
+    brlAmount: number,
+    usdBrlRate: number,
+    solUsdPrice: number,
+  ): ZapSourceToken | null => {
+    return pickDefaultSourceToken(solBalance, usdcBalance, usdtBalance, brlAmount, usdBrlRate, solUsdPrice);
+  }, [solBalance, usdcBalance, usdtBalance]);
+
+  const resetProgress = useCallback(() => setProgress([]), []);
+
+  return {
+    isPreviewing,
+    isExecuting,
+    progress,
+    solBalance,
+    usdcBalance,
+    usdtBalance,
+    buildPreview,
+    execute,
+    suggestSource,
+    resetProgress,
+    getSolUsdPrice,
+  };
+};

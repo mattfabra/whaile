@@ -1,0 +1,336 @@
+/**
+ * Meteora DLMM Zap-In Service
+ *
+ * Allows users to deposit liquidity by providing a single BRL amount paid with
+ * SOL / USDC / USDT. Internally:
+ *   1. Splits BRL value 50/50 between the pool's token A and token B (in USD).
+ *   2. Uses Jupiter to swap from the source token into A and into B (skipping
+ *      a swap when the source already matches one side of the pair).
+ *   3. Calls the existing addLiquidityToPool flow with the resulting amounts.
+ *
+ * Designed to coexist with `meteoraLiquidity.ts` — withdrawals + legacy
+ * positions remain untouched.
+ */
+import { Connection, PublicKey, LAMPORTS_PER_SOL, VersionedTransaction } from '@solana/web3.js';
+import { jupiterService, QuoteResult } from '@/services/solana/jupiterService';
+import {
+  addLiquidityToPool,
+  LiquidityPoolKey,
+  LIQUIDITY_SOL_BUFFER,
+} from '@/services/solana/meteoraLiquidity';
+
+export type ZapSourceToken = 'SOL' | 'USDC' | 'USDT';
+
+export interface ZapPoolDescriptor {
+  tokenA: { symbol: string; displayName: string; mint: string; decimals: number };
+  tokenB: { symbol: string; displayName: string; mint: string; decimals: number };
+}
+
+export interface ZapInPreview {
+  source: ZapSourceToken;
+  sourceAmount: number;             // amount of source token spent (gross, before swaps)
+  amountAEstimated: number;         // estimated amount of token A entering the pool
+  amountBEstimated: number;         // estimated amount of token B entering the pool
+  swapAQuote: QuoteResult | null;   // null when source already equals tokenA
+  swapBQuote: QuoteResult | null;   // null when source already equals tokenB
+  totalPriceImpactPct: number;      // worst-case price impact across the two swaps
+  warnings: string[];
+}
+
+export interface ZapInExecutionResult {
+  success: boolean;
+  txHashes: string[];
+  amountADeposited: number;
+  amountBDeposited: number;
+  error?: string;
+}
+
+const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+
+function getConnection(): Connection {
+  return new Connection(RPC_URL, 'confirmed');
+}
+
+/**
+ * Approximate USD value of 1 unit of the source token.
+ * SOL is fetched live via Jupiter (1 SOL → USDC). Stables assumed at $1.
+ */
+async function getSourceUsdPrice(source: ZapSourceToken): Promise<number> {
+  if (source === 'USDC' || source === 'USDT') return 1;
+  // SOL: derive via Jupiter quote 1 SOL -> USDC
+  try {
+    const q = await jupiterService.getQuote('SOL', 'USDC', 1, 50);
+    if (q && q.outputAmount > 0) return q.outputAmount;
+  } catch (err) {
+    console.warn('[MeteoraZapIn] Failed to derive SOL price from Jupiter:', err);
+  }
+  return 0; // caller will treat as "unknown"
+}
+
+/**
+ * Pick the best source token for a given pool/balance combination.
+ * Priority: SOL > USDC > USDT (configurable in UI later).
+ * Returns null if user has no balance in any of them.
+ */
+export function pickDefaultSourceToken(
+  solBalance: number,
+  usdcBalance: number,
+  usdtBalance: number,
+  brlAmount: number,
+  usdBrlRate: number,
+  solUsdPrice: number
+): ZapSourceToken | null {
+  const usdNeeded = brlAmount / Math.max(usdBrlRate, 0.01);
+  // Reserve SOL buffer (0.07) for tx + rent
+  const solUsable = Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
+  const solUsdAvailable = solUsdPrice > 0 ? solUsable * solUsdPrice : 0;
+
+  if (solUsdAvailable >= usdNeeded && solUsdPrice > 0) return 'SOL';
+  if (usdcBalance >= usdNeeded) return 'USDC';
+  if (usdtBalance >= usdNeeded) return 'USDT';
+  // Fallback: pick the largest USD-equivalent balance even if not enough
+  const candidates: { token: ZapSourceToken; usd: number }[] = [
+    { token: 'SOL' as ZapSourceToken, usd: solUsdAvailable },
+    { token: 'USDC' as ZapSourceToken, usd: usdcBalance },
+    { token: 'USDT' as ZapSourceToken, usd: usdtBalance },
+  ];
+  candidates.sort((a, b) => b.usd - a.usd);
+  return candidates[0].usd > 0 ? candidates[0].token : null;
+}
+
+/**
+ * Build a Zap-in preview: ask Jupiter for the two swaps needed to reach the
+ * pool's pair starting from `source` with `sourceAmount` units.
+ */
+export async function getZapInPreview(
+  pool: ZapPoolDescriptor,
+  source: ZapSourceToken,
+  sourceAmount: number
+): Promise<ZapInPreview> {
+  const warnings: string[] = [];
+  if (sourceAmount <= 0) {
+    return {
+      source,
+      sourceAmount,
+      amountAEstimated: 0,
+      amountBEstimated: 0,
+      swapAQuote: null,
+      swapBQuote: null,
+      totalPriceImpactPct: 0,
+      warnings,
+    };
+  }
+
+  // Half goes to side A, half to side B (in source units)
+  const halfA = sourceAmount / 2;
+  const halfB = sourceAmount - halfA;
+
+  const symA = pool.tokenA.symbol === 'WBTC' ? 'WBTC' : pool.tokenA.symbol === 'WETH' ? 'WETH' : pool.tokenA.symbol;
+  const symB = pool.tokenB.symbol === 'WBTC' ? 'WBTC' : pool.tokenB.symbol === 'WETH' ? 'WETH' : pool.tokenB.symbol;
+
+  let swapAQuote: QuoteResult | null = null;
+  let amountAEstimated = halfA;
+
+  if (source !== symA) {
+    try {
+      swapAQuote = await jupiterService.getQuote(source, symA, halfA, 100);
+      if (!swapAQuote) {
+        warnings.push(`Não foi possível obter cotação ${source} → ${pool.tokenA.displayName}.`);
+      } else {
+        amountAEstimated = swapAQuote.outputAmount;
+        if (swapAQuote.priceImpact > 2) {
+          warnings.push(`Impacto de preço alto na conversão para ${pool.tokenA.displayName}: ${swapAQuote.priceImpact.toFixed(2)}%`);
+        }
+      }
+    } catch (err: any) {
+      warnings.push(`Falha ao cotar ${source} → ${pool.tokenA.displayName}: ${err?.message || 'erro'}`);
+    }
+  }
+
+  let swapBQuote: QuoteResult | null = null;
+  let amountBEstimated = halfB;
+
+  if (source !== symB) {
+    try {
+      swapBQuote = await jupiterService.getQuote(source, symB, halfB, 100);
+      if (!swapBQuote) {
+        warnings.push(`Não foi possível obter cotação ${source} → ${pool.tokenB.displayName}.`);
+      } else {
+        amountBEstimated = swapBQuote.outputAmount;
+        if (swapBQuote.priceImpact > 2) {
+          warnings.push(`Impacto de preço alto na conversão para ${pool.tokenB.displayName}: ${swapBQuote.priceImpact.toFixed(2)}%`);
+        }
+      }
+    } catch (err: any) {
+      warnings.push(`Falha ao cotar ${source} → ${pool.tokenB.displayName}: ${err?.message || 'erro'}`);
+    }
+  }
+
+  const totalPriceImpactPct = Math.max(
+    swapAQuote?.priceImpact || 0,
+    swapBQuote?.priceImpact || 0,
+  );
+
+  return {
+    source,
+    sourceAmount,
+    amountAEstimated,
+    amountBEstimated,
+    swapAQuote,
+    swapBQuote,
+    totalPriceImpactPct,
+    warnings,
+  };
+}
+
+/**
+ * Validate user has enough balance for the zap-in (source amount + SOL buffer).
+ */
+export function validateZapInBalance(
+  source: ZapSourceToken,
+  sourceAmount: number,
+  solBalance: number,
+  usdcBalance: number,
+  usdtBalance: number,
+): { ok: boolean; error?: string } {
+  if (sourceAmount <= 0) return { ok: false, error: 'Valor inválido.' };
+
+  if (source === 'SOL') {
+    const needed = sourceAmount + LIQUIDITY_SOL_BUFFER;
+    if (solBalance < needed) {
+      return {
+        ok: false,
+        error: `Você tem ${solBalance.toFixed(4)} SOL. Precisa de ${needed.toFixed(4)} SOL (${sourceAmount.toFixed(4)} para depósito + ${LIQUIDITY_SOL_BUFFER.toFixed(2)} reservados para taxa de rede).`,
+      };
+    }
+    return { ok: true };
+  }
+
+  // Stablecoin source: still need SOL for tx fees + rent
+  if (solBalance < LIQUIDITY_SOL_BUFFER) {
+    return {
+      ok: false,
+      error: `Você precisa de pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL na carteira para pagar a taxa de rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
+    };
+  }
+  const balance = source === 'USDC' ? usdcBalance : usdtBalance;
+  if (balance < sourceAmount) {
+    return {
+      ok: false,
+      error: `Saldo insuficiente de ${source}. Você tem ${balance.toFixed(2)} e precisa de ${sourceAmount.toFixed(2)}.`,
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Execute the Zap-in: signs and sends up to 2 swaps then the addLiquidity call.
+ * Both signers are needed because Jupiter uses VersionedTransaction while
+ * Meteora SDK still emits legacy Transaction objects.
+ */
+export async function executeZapIn(opts: {
+  walletAddress: string;
+  poolKey: LiquidityPoolKey;
+  source: ZapSourceToken;
+  sourceAmount: number;
+  swapAQuote: QuoteResult | null;
+  swapBQuote: QuoteResult | null;
+  signVersionedTx: (tx: VersionedTransaction) => Promise<VersionedTransaction>;
+  signLegacyTx: (tx: any) => Promise<any>;
+  onProgress?: (step: 'swap-a' | 'swap-b' | 'add-liquidity', state: 'start' | 'done') => void;
+}): Promise<ZapInExecutionResult> {
+  const {
+    walletAddress, poolKey, source, swapAQuote, swapBQuote,
+    signVersionedTx, signLegacyTx, onProgress,
+  } = opts;
+
+  const txHashes: string[] = [];
+  let amountADeposited = swapAQuote?.outputAmount ?? 0;
+  let amountBDeposited = swapBQuote?.outputAmount ?? 0;
+
+  // ─── Swap A ───
+  if (swapAQuote) {
+    onProgress?.('swap-a', 'start');
+    const res = await jupiterService.executeSwap(swapAQuote.rawQuote, walletAddress, signVersionedTx);
+    if (!res.success) {
+      return {
+        success: false,
+        txHashes,
+        amountADeposited: 0,
+        amountBDeposited: 0,
+        error: `Falha na conversão para token A: ${res.error || 'erro desconhecido'}`,
+      };
+    }
+    if (res.txSignature) txHashes.push(res.txSignature);
+    onProgress?.('swap-a', 'done');
+  } else {
+    // Source IS tokenA — half of source amount stays as A
+    amountADeposited = opts.sourceAmount / 2;
+  }
+
+  // Wait briefly for swap A to settle into the wallet before reading balance for swap B
+  if (swapAQuote) await new Promise(r => setTimeout(r, 1500));
+
+  // ─── Swap B ───
+  if (swapBQuote) {
+    onProgress?.('swap-b', 'start');
+    const res = await jupiterService.executeSwap(swapBQuote.rawQuote, walletAddress, signVersionedTx);
+    if (!res.success) {
+      return {
+        success: false,
+        txHashes,
+        amountADeposited,
+        amountBDeposited: 0,
+        error: `Falha na conversão para token B: ${res.error || 'erro desconhecido'}. A primeira conversão pode ter sido executada — verifique sua carteira.`,
+      };
+    }
+    if (res.txSignature) txHashes.push(res.txSignature);
+    onProgress?.('swap-b', 'done');
+  } else {
+    amountBDeposited = opts.sourceAmount / 2;
+  }
+
+  if (swapBQuote) await new Promise(r => setTimeout(r, 1500));
+
+  // ─── Add Liquidity ───
+  onProgress?.('add-liquidity', 'start');
+  // Apply a small safety discount (0.5%) to absorb slippage between estimate and actual on-chain balance
+  const SAFETY_FACTOR = 0.995;
+  const finalA = amountADeposited * SAFETY_FACTOR;
+  const finalB = amountBDeposited * SAFETY_FACTOR;
+
+  const addRes = await addLiquidityToPool(signLegacyTx, walletAddress, poolKey, finalA, finalB);
+  if (!addRes.success) {
+    return {
+      success: false,
+      txHashes,
+      amountADeposited: finalA,
+      amountBDeposited: finalB,
+      error: `Conversões realizadas, mas falha ao depositar na liquidez: ${addRes.error || 'erro desconhecido'}. Os tokens convertidos estão na sua carteira.`,
+    };
+  }
+  if (addRes.txHash) txHashes.push(addRes.txHash);
+  onProgress?.('add-liquidity', 'done');
+
+  return {
+    success: true,
+    txHashes,
+    amountADeposited: finalA,
+    amountBDeposited: finalB,
+  };
+}
+
+/**
+ * Quick helper: read SOL balance in lamports → SOL.
+ */
+export async function fetchSolBalanceForZap(walletAddress: string): Promise<number> {
+  try {
+    const conn = getConnection();
+    const lamports = await conn.getBalance(new PublicKey(walletAddress));
+    return lamports / LAMPORTS_PER_SOL;
+  } catch {
+    return 0;
+  }
+}
+
+export { getSourceUsdPrice };
