@@ -340,10 +340,10 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   useEffect(() => { authenticatedRef.current = authenticated; }, [authenticated]);
 
   const signTransactionFn = useCallback(async (tx: Transaction): Promise<Transaction> => {
-    // If authenticated but wallets ref is empty, wait briefly (Privy hydration race)
+    // If authenticated but wallets ref is empty, wait up to 8s (Privy hydration race for multi-tx flows)
     if (authenticatedRef.current && (!walletsRef.current || walletsRef.current.length === 0)) {
       const start = Date.now();
-      while ((!walletsRef.current || walletsRef.current.length === 0) && Date.now() - start < 4000) {
+      while ((!walletsRef.current || walletsRef.current.length === 0) && Date.now() - start < 8000) {
         await new Promise((r) => setTimeout(r, 200));
       }
     }
