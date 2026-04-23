@@ -52,9 +52,6 @@ interface UnifiedWalletContextType {
 
 const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
 
-const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
-const BALANCE_RPC_URLS = Array.from(new Set([RPC_URL, FALLBACK_RPC_URL].filter(Boolean)));
-
 const parseRawTokenAmount = (rawAmount: string, decimals: number): number => {
   const normalized = rawAmount.replace(/^0+/, '') || '0';
   if (normalized === '0') return 0;
