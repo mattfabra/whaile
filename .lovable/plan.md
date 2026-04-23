@@ -1,62 +1,78 @@
 
 
-## Correção: erro "Privy ainda inicializando" + bloqueio de saldo SOL para depósitos pequenos
+## Correção: erro "Missing signature for public key 11111111111111111111111111111112" no addLiquidity
 
-### Problema 1 — "Carteira Whaile (Privy) ainda inicializando" no `addLiquidity`
+### Causa raiz
 
-**Causa real**: O zap-in faz até 3 transações em sequência (swap A → swap B → addLiquidity). Os swaps usam `useSolanaSign` (hook oficial do Privy via `useSignTransaction`), mas o `addLiquidity` usa o `signTransaction` antigo do `UnifiedWalletContext`, que internamente chama `signLegacyTransaction()` em `signTransaction.ts`.
+O erro **NÃO** é falta de assinatura do System Program. O hash `11111111111111111111111111111112` é o endereço base58 do **placeholder vazio** (32 bytes de zeros) que aparece quando uma `Transaction` legacy é serializada SEM as assinaturas do signatário.
 
-Entre o segundo swap e o `addLiquidity` passam 5–25 segundos (polling de saldo via `pollBalanceIncrease`, `getActiveBin`, criação da posição). Nesse intervalo o array `walletsRef.current` do Privy pode ficar momentaneamente sem o `provider.signTransaction` válido (rehydration do SDK), e `resolveWallet()` retorna `null`. Como o usuário Privy não tem `window.solana`, cai direto em `throwPrivyNotReady()`.
+Em `src/hooks/useSolanaSign.ts > signLegacyTx` (linha 123) estamos fazendo:
 
-A "espera de 8s" existente em `signTransactionFn` só dispara quando `walletsRef.current` está **vazio** — não cobre o caso em que existe wallet mas o `provider` está temporariamente indisponível.
+```ts
+const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
+const result = await signTransaction({ transaction: serialized, wallet });
+return Transaction.from(result.signedTransaction);
+```
 
-**Solução**: Migrar o `addLiquidity` para usar **o mesmo signer oficial do Privy** já usado nos swaps (`useSolanaSign.signLegacyTx`), eliminando a dependência do path legado problemático.
+O problema: o hook `useSignTransaction` do `@privy-io/react-auth/solana` espera o **objeto `Transaction` (ou `VersionedTransaction`) inteiro**, não os bytes serializados. Quando passamos os bytes:
 
-- Adicionar em `useSolanaSign.ts` (se ainda não existir) um helper `signLegacyTx(tx, address)` que serializa uma `Transaction` e chama `signTransaction` do Privy via `@privy-io/react-auth/solana` — análogo ao `signVersionedTx` existente.
-- Em `useMeteoraZapIn.ts`, passar `signLegacyTx` do hook em vez de `signTransaction` do contexto para `executeZapIn({ signLegacyTx: ... })`.
-- Adicionar fallback de retry no executor: se `addLiquidityToPool` falhar especificamente com a mensagem "ainda inicializando", aguardar 1s e tentar novamente até 3x antes de devolver o erro ao usuário.
+1. Privy interpreta os bytes como uma "transação serializada" mas acaba enviando para o embedded wallet uma estrutura onde o slot do signatário fica vazio (placeholder all-zeros = `11111111111111111111111111111112` em base58).
+2. A modal de assinatura abre (por isso essa vez o usuário viu — antes nem chegava aqui), mas o que volta tem a assinatura no lugar errado.
+3. `Transaction.from(signedBytes)` reconstrói uma tx onde o pubkey do signatário foi substituído pelo all-zeros, e na hora de chamar `signedTx.serialize()` em `meteoraLiquidity.ts` (linha 455) — que valida assinaturas — explode com "Missing signature for `1111...112`".
 
-### Problema 2 — "Saldo de SOL insuficiente" com R$ 39,44 disponíveis para depósito de R$ 10
+Para `VersionedTransaction` (`signVersionedTx`) o mesmo padrão funciona porque `tx.serialize()` de uma versioned tx **inclui o placeholder de signatário corretamente** e Privy aceita esse formato. Para legacy, não.
 
-**Causa real**: `validateZapInBalance` (linha 200-208) exige `solBalance ≥ sourceAmount + 0.085 SOL`. Para R$ 10 ≈ 0.025 SOL, precisaria de 0.025 + 0.085 = **0.11 SOL** total. O usuário tem ~0.13 SOL (39,44 BRL), que **deveria passar** — mas o cálculo de `sourceAmount` usa `solUsd` ainda em 0 quando a checagem roda (o `getSolUsdPrice` é assíncrono e pode resolver depois do click), gerando um `sourceAmount` incorreto, OU o saldo real do snapshot já está abaixo do buffer por flutuação de preço.
+### Correção
 
-Além disso, o buffer fixo de 0.085 SOL para depósitos pequenos é **proporcionalmente abusivo**: para R$ 10, exigir R$ 30+ adicionais de SOL livre na carteira é desproporcional. O custo real de rent + fees está mais perto de 0.06 SOL (rent da posição) + ~0.005 SOL (fees + priority).
+#### 1) `src/hooks/useSolanaSign.ts > signLegacyTx`
 
-**Solução**:
+Trocar a serialização manual por passagem direta do objeto `Transaction` ao `signTransaction` do Privy. O SDK do Privy detecta o tipo e cuida da serialização internamente, preservando o slot do signatário:
 
-1. **Recalibrar o buffer**: dividir em dois constantes
-   - `RENT_BUFFER_SOL = 0.058` (mais próximo do rent real cobrado pela posição Meteora)
-   - `FEE_BUFFER_SOL = 0.012` (priority fees + tx fees + wrap rounding)
-   - Total: **~0.07 SOL** (vs 0.085 atual). Reduz em ~R$ 5 a barreira para depósitos pequenos.
-   
-2. **Ajustar mensagem de erro** em `validateZapInBalance` para diferenciar:
-   - Se `solBalance < buffer`: "Você precisa de pelo menos X SOL livre só para taxa/rent."
-   - Se `solBalance >= buffer` mas `solBalance < sourceAmount + buffer`: "Você tem Y SOL. Para depositar R$ N precisa de Z SOL (depósito + reserva)." Hoje a mensagem mistura tudo.
-   
-3. **Garantir `solUsd` carregado antes de habilitar o botão Confirmar** no `LiquidityZapInDialog.tsx` — desabilitar e mostrar "Carregando preço do SOL..." se `solUsd === 0` e `source === 'SOL'`. Hoje, se `solUsd` resolveu como 0 (falha do Jupiter), o `sourceAmount` sai zerado e a validação confunde o usuário.
+```ts
+const result = await signTransaction({
+  transaction: tx,            // objeto Transaction direto
+  wallet: wallet as any,
+});
 
-4. **Sincronizar o cálculo de `sourceBalance` exibido na UI** com o usado em `validateZapInBalance` — hoje a UI mostra saldo bruto e `exceedsBalance` usa saldo - buffer, o que pode mostrar "saldo R$ 39 ✓" mas erro "insuficiente" no submit. Adicionar tooltip/nota: "Disponível para depositar: R$ X (após reserva de rede)."
+// Privy retorna ou um Transaction, ou bytes — normalizar
+const signed = result.signedTransaction;
+if (signed instanceof Transaction) return signed;
+const bytes = signed instanceof Uint8Array ? signed : new Uint8Array(signed);
+return Transaction.from(bytes);
+```
 
-### Arquivos a alterar
+#### 2) Garantia adicional pós-assinatura
 
-- `src/hooks/useSolanaSign.ts` — adicionar/expor `signLegacyTx` se ainda não existir.
-- `src/hooks/useMeteoraZapIn.ts` — usar `signLegacyTx` do hook Privy em vez do `signTransaction` do contexto; adicionar retry específico para erro "ainda inicializando".
-- `src/services/solana/meteoraLiquidity.ts` — recalibrar `RENT_BUFFER_SOL` (0.058) e `FEE_BUFFER_SOL` (0.012); manter export `LIQUIDITY_SOL_BUFFER`.
-- `src/services/solana/meteoraZapIn.ts` — refinar mensagens de `validateZapInBalance` (separar "buffer falta" vs "depósito + buffer falta").
-- `src/components/earn/LiquidityZapInDialog.tsx` — bloquear Confirmar enquanto `solUsd === 0` e `source === 'SOL'`; mostrar "Disponível para depósito" abaixo do saldo bruto quando SOL.
+Antes do `return`, validar que a transação assinada tem ao menos uma assinatura não-nula no slot do feePayer. Se vier zerada (defesa contra futura regressão do Privy), lançar erro claro:
+
+```ts
+const sig = signedTx.signatures.find(s => s.publicKey.equals(tx.feePayer!));
+if (!sig?.signature || sig.signature.every(b => b === 0)) {
+  throw new Error('A carteira retornou uma assinatura inválida. Tente novamente.');
+}
+```
+
+#### 3) Mesmo cuidado em `signVersionedTx` (preventivo)
+
+Trocar também o `signVersionedTx` para passar o objeto `VersionedTransaction` direto em vez de `tx.serialize()`. Já funciona hoje, mas pelo mesmo motivo é a forma correta documentada pela Privy e evita o mesmo bug se o SDK mudar comportamento.
+
+### Por que o modal apareceu agora e antes não?
+
+Antes da migração para `useSolanaSign.signLegacyTx` (mensagem anterior), o `addLiquidity` usava o `signTransaction` legado do `UnifiedWalletContext`, que falhava ANTES de abrir o modal com "Privy ainda inicializando". Agora chega ao modal — o que prova que o caminho até a assinatura está correto, só o formato do payload enviado a Privy está errado.
+
+### Arquivos alterados
+
+- `src/hooks/useSolanaSign.ts` — corrigir `signLegacyTx` (passar objeto `Transaction` direto + validar assinatura) e ajustar `signVersionedTx` por simetria.
 
 ### Sem alterações
 
-- Lógica de execução do zap-in (swaps, polling, addLiquidity SDK calls).
-- `signTransaction.ts` (continua sendo usado por outras partes do app).
-- Dropdown/botões de "Pagar com" (já corrigidos).
-- Withdraw, posições, banco, outras abas.
+- `meteoraLiquidity.ts`, `meteoraZapIn.ts`, `useMeteoraZapIn.ts` — a interface `signLegacyTx(tx) => Promise<Transaction>` continua igual.
+- Swap manual, staking, lending, withdraw, Alfred — usam o mesmo hook e ficam mais robustos pelo caminho.
 
 ### Critério de sucesso
 
-1. Depósito de R$ 10 em SOL/USDT pagando com SOL, com saldo de ~0.10 SOL na carteira: passa pré-validação e executa.
-2. Após dois swaps Jupiter, o `addLiquidity` assina sem cair em "Privy inicializando" (ou se cair, o retry automático resolve nos próximos 1-2s).
-3. Mensagem de saldo insuficiente fica clara sobre o que falta (buffer vs depósito).
-4. Botão Confirmar fica desabilitado com aviso enquanto preço de SOL não carrega.
-5. Withdraw e demais fluxos seguem funcionando inalterados.
+1. Depósito USDT/USDC pagando com USDT (ou qualquer combinação) chega no modal de assinatura, usuário aprova, e o `addLiquidity` confirma sem erro de "Missing signature".
+2. Console mostra `[SolanaSign] Signing legacy tx with: ...` seguido de `[MeteoraLiquidity] Transaction confirmed: <hash>`.
+3. Swaps Jupiter (que usam `signVersionedTx`) continuam funcionando inalterados.
+4. Resgate (`removeLiquidityFromPool`), staking e lending — que também passam por `signLegacyTx` — seguem funcionando.
 
