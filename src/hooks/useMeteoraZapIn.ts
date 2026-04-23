@@ -44,8 +44,12 @@ export const useMeteoraZapIn = () => {
   const [isExecuting, setIsExecuting] = useState(false);
   const [progress, setProgress] = useState<ZapStep[]>([]);
 
-  const usdcBalance = tokens.find(t => t.mint === TOKEN_MINTS.USDC)?.amount ?? 0;
-  const usdtBalance = tokens.find(t => t.mint === TOKEN_MINTS.USDT)?.amount ?? 0;
+  // Aggregate ALL token accounts matching the canonical mint (handles
+  // Token Program + Token-2022 + multiple ATAs / bridged variants).
+  const sumByMint = (mint: string) =>
+    tokens.filter(t => t.mint === mint).reduce((sum, t) => sum + (t.amount || 0), 0);
+  const usdcBalance = sumByMint(TOKEN_MINTS.USDC);
+  const usdtBalance = sumByMint(TOKEN_MINTS.USDT);
 
   const getSolUsdPrice = useCallback(async () => {
     return await getSourceUsdPrice('SOL');
