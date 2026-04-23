@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CheckCircle2, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { LIQUIDITY_SOL_BUFFER, LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
@@ -75,17 +75,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
     return 0;
   }, [brlAmount, source, usdBrlSafe, solUsd]);
 
-  // Available balance for selected source (after SOL buffer)
+  // Available balance for selected source (after SOL buffer for validation)
   const sourceBalance = useMemo(() => {
     if (source === 'SOL') return Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
     if (source === 'USDC') return usdcBalance;
     return usdtBalance;
   }, [source, solBalance, usdcBalance, usdtBalance]);
 
-  const sourceBalanceBrl = useMemo(() => {
-    if (source === 'USDC' || source === 'USDT') return sourceBalance * usdBrlSafe;
-    return sourceBalance * solUsd * usdBrlSafe;
-  }, [sourceBalance, source, usdBrlSafe, solUsd]);
+  // BRL value of each token's GROSS balance (without buffer subtraction) — for UI display
+  const balancesBrl = useMemo(() => ({
+    SOL: solBalance * solUsd * usdBrlSafe,
+    USDC: usdcBalance * usdBrlSafe,
+    USDT: usdtBalance * usdBrlSafe,
+  }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
   const exceedsBalance = sourceAmount > sourceBalance + 1e-9;
 
@@ -145,35 +147,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!isExecuting) !v && onClose(); }}>
-      <DialogContent
-        className="max-w-md"
-        onPointerDownOutside={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (
-            target?.closest?.('[data-radix-popper-content-wrapper]') ||
-            target?.closest?.('[data-radix-select-content]') ||
-            target?.closest?.('[data-radix-select-viewport]') ||
-            target?.closest?.('[data-radix-select-item]') ||
-            target?.closest?.('[role="listbox"]') ||
-            target?.closest?.('[role="option"]')
-          ) {
-            e.preventDefault();
-          }
-        }}
-        onInteractOutside={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (
-            target?.closest?.('[data-radix-popper-content-wrapper]') ||
-            target?.closest?.('[data-radix-select-content]') ||
-            target?.closest?.('[data-radix-select-viewport]') ||
-            target?.closest?.('[data-radix-select-item]') ||
-            target?.closest?.('[role="listbox"]') ||
-            target?.closest?.('[role="option"]')
-          ) {
-            e.preventDefault();
-          }
-        }}
-      >
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
             Depositar em {pool?.tokenA.displayName}/{pool?.tokenB.displayName}
@@ -205,32 +179,42 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
             )}
           </div>
 
-          {/* Source selector */}
+          {/* Source selector — inline buttons (no portal) */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <Label>Pagar com</Label>
-              <span className="text-xs text-muted-foreground">
-                Saldo: {fmtBrl(sourceBalanceBrl)}
-              </span>
+            <Label className="mb-1 block">Pagar com</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {SOURCE_OPTIONS.map(opt => {
+                const isActive = source === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    disabled={isExecuting}
+                    onClick={() => setSource(opt)}
+                    className={cn(
+                      'rounded-md border px-2 py-2 text-center transition-colors',
+                      'disabled:opacity-50 disabled:cursor-not-allowed',
+                      isActive
+                        ? 'border-primary bg-primary/10 text-foreground'
+                        : 'border-border bg-background hover:bg-accent hover:text-accent-foreground',
+                    )}
+                  >
+                    <div className="text-sm font-semibold">{opt}</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">
+                      {fmtBrl(balancesBrl[opt])}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <Select value={source} onValueChange={(v) => setSource(v as ZapSourceToken)} disabled={isExecuting}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SOURCE_OPTIONS.map(opt => (
-                  <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
             {sourceAmount > 0 && (
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-2">
                 Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}. {sourceFeeNotice}
               </p>
             )}
             {exceedsBalance && (
               <p className="text-xs text-destructive mt-1">
-                Saldo de {source} insuficiente. Disponível: {fmtBrl(sourceBalanceBrl)}.
+                Saldo de {source} insuficiente. Disponível: {fmtBrl(balancesBrl[source])}.
               </p>
             )}
           </div>
