@@ -102,25 +102,18 @@ export const useSolanaStaking = (
     return solEquivalent - deposited;
   }, [walletAddress]);
 
-  // Read on-chain balance for a single staking type.
-  // FAST PATH: if UnifiedWalletContext already has the LST balance, skip the duplicate
-  // getParsedTokenAccountsByOwner round-trip and only fetch the exchange rate.
+  // Read on-chain balance for a single staking type. Resilient to transient zeros.
   const readType = useCallback(async (type: StakingType): Promise<{ tokenBalance: number; solEquivalent: number }> => {
     const service = type === 'classic' ? classicStaking : jitoStaking;
     const contextBalance = type === 'classic' ? contextBsolBalance : contextJitoBalance;
     const fallbackRate = type === 'classic' ? 1.02 : 1.03;
 
-    // Fetch rate (Jupiter proxy) — single call per type per refresh.
-    const ratePromise = service.getExchangeRate(connection).catch(() => fallbackRate);
+    const [rpc, rate] = await Promise.all([
+      service.getBalance(connection, walletAddress!).catch(() => ({ tokenBalance: 0, solEquivalent: 0 })),
+      service.getExchangeRate(connection).catch(() => fallbackRate),
+    ]);
 
-    // Only hit RPC if context has no balance (cold start before context populated).
-    let tokenBalance = contextBalance;
-    if (tokenBalance <= 0) {
-      const rpc = await service.getBalance(connection, walletAddress!).catch(() => ({ tokenBalance: 0, solEquivalent: 0 }));
-      tokenBalance = Math.max(contextBalance, rpc.tokenBalance);
-    }
-
-    const rate = await ratePromise;
+    const tokenBalance = Math.max(contextBalance, rpc.tokenBalance);
     return { tokenBalance, solEquivalent: tokenBalance * rate };
   }, [connection, contextBsolBalance, contextJitoBalance, walletAddress]);
 

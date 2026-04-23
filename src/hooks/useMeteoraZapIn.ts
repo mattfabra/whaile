@@ -13,7 +13,6 @@ import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { useOnchainAssets } from '@/hooks/useOnchainAssets';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import {
   ZapPoolDescriptor,
@@ -38,18 +37,15 @@ export interface ZapStep {
 }
 
 export const useMeteoraZapIn = () => {
-  const { address, signTransaction } = useUnifiedWallet();
+  const { address, solBalance, tokens, signTransaction } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
-  // ÚNICA fonte de verdade — alinhada ao Personal Portfolio.
-  const { nativeAsset, getAssetBalanceByMint, refresh: refreshOnchain } = useOnchainAssets();
 
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
   const [progress, setProgress] = useState<ZapStep[]>([]);
 
-  const solBalance = nativeAsset?.amount ?? 0;
-  const usdcBalance = getAssetBalanceByMint(TOKEN_MINTS.USDC);
-  const usdtBalance = getAssetBalanceByMint(TOKEN_MINTS.USDT);
+  const usdcBalance = tokens.find(t => t.mint === TOKEN_MINTS.USDC)?.amount ?? 0;
+  const usdtBalance = tokens.find(t => t.mint === TOKEN_MINTS.USDT)?.amount ?? 0;
 
   const getSolUsdPrice = useCallback(async () => {
     return await getSourceUsdPrice('SOL');
@@ -175,6 +171,5 @@ export const useMeteoraZapIn = () => {
     suggestSource,
     resetProgress,
     getSolUsdPrice,
-    refreshOnchain,
   };
 };

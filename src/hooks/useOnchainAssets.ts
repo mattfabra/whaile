@@ -22,8 +22,6 @@ export interface UseOnchainAssetsResult {
   nativeAsset: OnchainAsset | null;
   tokenAssets: OnchainAsset[];
   getAssetBalance: (symbol: string) => number;
-  getAssetBalanceByMint: (mint: string) => number;
-  getAssetByMint: (mint: string) => OnchainAsset | null;
   isLoading: boolean;
   isRefreshing: boolean;
   error: string | null;
@@ -154,16 +152,6 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     return asset?.amount || 0;
   }, [assets]);
 
-  const getAssetByMint = useCallback((mint: string): OnchainAsset | null => {
-    if (!mint) return null;
-    // Native SOL has no mint address — match by symbol if SOL mint sentinel passed.
-    return assets.find(a => a.address === mint) || null;
-  }, [assets]);
-
-  const getAssetBalanceByMint = useCallback((mint: string): number => {
-    return getAssetByMint(mint)?.amount || 0;
-  }, [getAssetByMint]);
-
   const refresh = useCallback(async () => {
     refreshBalance();
   }, [refreshBalance]);
@@ -173,8 +161,6 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     nativeAsset,
     tokenAssets,
     getAssetBalance,
-    getAssetBalanceByMint,
-    getAssetByMint,
     isLoading: isLoadingBalance,
     isRefreshing,
     error: null,
