@@ -5,6 +5,9 @@ import { toast } from 'sonner';
 import { withTimeoutFallback } from '@/utils/asyncTimeout';
 import {
   getLiquidityPoolsInfo,
+  getLiquidityPoolsSkeleton,
+  fetchLiquidityPoolsIncremental,
+  invalidateLiquidityPoolsInfoCache,
   addLiquidityToPool,
   removeLiquidityFromPool,
   getUserLiquidityPosition,
@@ -28,20 +31,27 @@ export const useMeteoraLiquidity = () => {
   const [pools, setPools] = useState<LiquidityPoolInfo[]>([]);
   const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>([]);
   const [onChainPositions, setOnChainPositions] = useState<Record<string, LiquidityPositionValue | null>>({});
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
-  // Load pools info
+  // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
   const loadPools = useCallback(async () => {
     try {
-      const poolsData = await withTimeoutFallback(getLiquidityPoolsInfo(), REQUEST_TIMEOUT_MS, [], 'liquidity pools');
-      setPools(poolsData);
+      setPools(getLiquidityPoolsSkeleton());
+      await fetchLiquidityPoolsIncremental((pool) => {
+        setPools((prev) => {
+          const idx = prev.findIndex((p) => p.key === pool.key);
+          if (idx === -1) return [...prev, pool];
+          const next = [...prev];
+          next[idx] = pool;
+          return next;
+        });
+      });
     } catch (err) {
       console.error('[useMeteoraLiquidity] Error loading pools:', err);
-      setPools([]);
     }
-  }, [REQUEST_TIMEOUT_MS]);
+  }, []);
 
   // Load user deposits from Supabase (farming_deposits table with liquidity-* pool keys)
   const loadUserDeposits = useCallback(async () => {
