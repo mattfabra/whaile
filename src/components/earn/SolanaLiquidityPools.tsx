@@ -102,6 +102,18 @@ export const SolanaLiquidityPools = () => {
   const exceedsA = numA > maxA + 1e-9;
   const exceedsB = numB > maxB + 1e-9;
 
+  // Minimum deposit thresholds (cover rent + meaningful position)
+  const getMinFor = (symbol: string): number => {
+    if (symbol === 'SOL') return 0.01;
+    if (symbol === 'WBTC') return 0.0001;
+    if (symbol === 'WETH') return 0.005;
+    return 0.5; // USDC, USDT and other stables
+  };
+  const minA = selectedPoolInfo ? getMinFor(selectedPoolInfo.tokenA.symbol) : 0;
+  const minB = selectedPoolInfo ? getMinFor(selectedPoolInfo.tokenB.symbol) : 0;
+  const belowMinA = numA > 0 && numA < minA;
+  const belowMinB = numB > 0 && numB < minB;
+
   return (
     <div className="space-y-6">
       {/* Explanatory text */}
