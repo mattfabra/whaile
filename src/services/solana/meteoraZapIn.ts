@@ -359,14 +359,19 @@ export async function executeZapIn(opts: {
   // For SPL tokens: cap by ACTUAL on-chain balance (with margin) so we never overshoot.
   // For SOL: derive from current on-chain balance minus reserved buffer (with extra safety).
   const SPL_SAFETY = 0.99;
-  const SOL_SAFETY = 0.97;
-  // Extra reserve for ATA rents + tx fee on the Meteora call (~0.012 SOL)
-  const SOL_EXTRA_RESERVE = 0.015;
+  const SOL_SAFETY = 0.95;
+  // Extra reserve for priority fee fluctuation + wrap rounding on top of LIQUIDITY_SOL_BUFFER
+  const SOL_EXTRA_RESERVE = 0.025;
+  // Final fixed cushion (5 milisol) to absorb any last-mile arithmetic drift
+  const SOL_FINAL_CUSHION = 0.005;
+  // Minimum SOL leg accepted by Meteora — anything below is rejected as dust
+  const SOL_MIN_LEG = 0.01;
 
   const computeSolLeg = (): number => {
-    // Available SOL after preserving buffer + extra reserve for rents/fees
-    const usable = currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE;
-    return Math.max(0, usable * SOL_SAFETY);
+    // Subtract ALL absolute reserves first, then apply percentage safety on the remainder
+    const usable = currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE - SOL_FINAL_CUSHION;
+    if (usable <= 0) return 0;
+    return usable * SOL_SAFETY;
   };
 
   // Compute SPL leg = min(planned amount from quote, real on-chain available * margin).
