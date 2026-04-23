@@ -107,40 +107,38 @@ export const useMeteoraFarming = () => {
       return;
     }
 
-    const earnings: Record<string, PoolEarnings | null> = {};
+    const entries = await Promise.all(
+      POOL_KEYS.map(async (poolKey) => {
+        const deposited = userDeposits.filter((d) => d.pool === poolKey);
+        if (deposited.length === 0) return [poolKey, null] as const;
 
-    for (const poolKey of POOL_KEYS) {
-      const deposited = userDeposits.filter(d => d.pool === poolKey);
-      if (deposited.length === 0) {
-        earnings[poolKey] = null;
-        continue;
-      }
+        try {
+          const positionValue = await withTimeoutFallback(
+            getUserPositionValue(address, poolKey),
+            REQUEST_TIMEOUT_MS,
+            null,
+            `farming earnings ${poolKey}`
+          );
+          if (!positionValue) return [poolKey, null] as const;
 
-      try {
-        const positionValue = await withTimeoutFallback(
-          getUserPositionValue(address, poolKey),
-          REQUEST_TIMEOUT_MS,
-          null,
-          `farming earnings ${poolKey}`
-        );
-        if (!positionValue) {
-          earnings[poolKey] = null;
-          continue;
+          const totalDepositedA = deposited.reduce((s, d) => s + d.amountTokenA, 0);
+          const totalDepositedB = deposited.reduce((s, d) => s + d.amountTokenB, 0);
+          return [
+            poolKey,
+            {
+              tokenA: Math.max(0, positionValue.totalTokenA - totalDepositedA),
+              tokenB: Math.max(0, positionValue.totalTokenB - totalDepositedB),
+            },
+          ] as const;
+        } catch (err) {
+          console.warn(`[useMeteoraFarming] Failed to load earnings for ${poolKey}:`, err);
+          return [poolKey, null] as const;
         }
+      })
+    );
 
-        const totalDepositedA = deposited.reduce((s, d) => s + d.amountTokenA, 0);
-        const totalDepositedB = deposited.reduce((s, d) => s + d.amountTokenB, 0);
-
-        earnings[poolKey] = {
-          tokenA: Math.max(0, positionValue.totalTokenA - totalDepositedA),
-          tokenB: Math.max(0, positionValue.totalTokenB - totalDepositedB),
-        };
-      } catch (err) {
-        console.warn(`[useMeteoraFarming] Failed to load earnings for ${poolKey}:`, err);
-        earnings[poolKey] = null;
-      }
-    }
-
+    const earnings: Record<string, PoolEarnings | null> = {};
+    for (const [k, v] of entries) earnings[k] = v;
     setPoolEarnings(earnings);
   }, [REQUEST_TIMEOUT_MS, address, userDeposits]);
 
@@ -204,15 +202,16 @@ export const useMeteoraFarming = () => {
     }
   }, [address, signTransaction, userDeposits, loadUserDeposits]);
 
-  // Load all data
+  // Load all data — non-blocking: skeleton renders immediately
   const loadData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      await Promise.all([loadPools(), loadUserDeposits()]);
-    } finally {
-      setIsLoading(false);
-    }
+    setIsLoading(false); // skeleton paints instantly via loadPools
+    await Promise.all([loadPools(), loadUserDeposits()]);
   }, [loadPools, loadUserDeposits]);
+
+  const refreshData = useCallback(async () => {
+    invalidatePoolsInfoCache();
+    await loadData();
+  }, [loadData]);
 
   // Load earnings after deposits are loaded
   useEffect(() => {
