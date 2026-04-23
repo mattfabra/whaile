@@ -145,7 +145,29 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!isExecuting) !v && onClose(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent
+        className="max-w-md"
+        onPointerDownOutside={(e) => {
+          const target = e.target as Element;
+          if (
+            target.closest('[data-radix-popper-content-wrapper]') ||
+            target.closest('[role="listbox"]') ||
+            target.closest('[role="option"]')
+          ) {
+            e.preventDefault();
+          }
+        }}
+        onInteractOutside={(e) => {
+          const target = e.target as Element;
+          if (
+            target.closest('[data-radix-popper-content-wrapper]') ||
+            target.closest('[role="listbox"]') ||
+            target.closest('[role="option"]')
+          ) {
+            e.preventDefault();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             Depositar em {pool?.tokenA.displayName}/{pool?.tokenB.displayName}
