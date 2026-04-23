@@ -224,6 +224,6 @@ export const useMeteoraLiquidity = () => {
     deposit,
     withdraw,
     getPoolDeposit,
-    refreshData: loadData,
+    refreshData,
   };
 };
