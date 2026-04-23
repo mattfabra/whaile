@@ -1,55 +1,169 @@
 
+## Correção completa da Liquidez: saldos errados, seletor “Pagar com” instável e piscada ao abrir modal
 
-## Correção definitiva do sizing da perna SOL no Zap-in
+### Objetivo
+Arrumar os 3 problemas do fluxo de liquidez sem mexer no restante da plataforma:
+1. saldos mostrados no modal e no Personal Portfolio não batem com o on-chain;
+2. o seletor “Pagar com” abre e fecha rápido demais;
+3. ao abrir o modal, a tela atrás dá uma piscada.
 
-### Diagnóstico
+---
 
-A mensagem `Pre-flight blocked: Após as conversões, não sobrou SOL suficiente...` confirma duas coisas:
+## 1) Unificar a leitura de saldo on-chain de verdade
+### Problema identificado
+Hoje os saldos usados pela liquidez e pelo portfolio nascem do `UnifiedWalletContext`, mas esse contexto ainda:
+- usa RPC própria separada do util centralizado;
+- faz fallback para RPC pública;
+- mistura respostas de múltiplos RPCs;
+- escolhe o maior saldo encontrado por token/SOL.
 
-1. **O diagnóstico está finalmente correto** — o parser identificou que a falha é mesmo na perna SOL/WSOL (via `SyncNative` antes do `TransferChecked`), não mais culpando USDT injustamente. Essa parte do plano anterior funcionou.
-2. **O sizing da perna SOL ainda é otimista demais** — quando o pre-flight simula a transação real, o saldo de SOL não cobre: depósito + WSOL wrap + rent do position account + rent dos 2 ATAs + priority fee do Helius + fee de rede.
+Isso pode inflar ou distorcer o saldo real e explica por que:
+- o modal de liquidez mostra valores errados;
+- o Personal Portfolio também fica divergente;
+- o saldo pode não refletir exatamente a carteira on-chain naquele instante.
 
-A fórmula atual `(currentSol - 0.085) * 0.97` deixa um buffer dinâmico que **falha quando o saldo é apertado**, porque ela presume que 0.085 SOL chega para todos os custos paralelos da Meteora — e na prática a posição DLMM consome próximo de 0.06 SOL só de rent + ~0.01 SOL de priority fee.
+### O que mudar
+**Arquivo:** `src/contexts/UnifiedWalletContext.tsx`
+- remover o fallback para `api.mainnet-beta.solana.com`;
+- parar de usar múltiplos RPCs com merge por “maior valor”;
+- passar a usar a conexão canônica de `src/services/solana/rpc.ts`;
+- manter a leitura de SOL + SPL, mas sempre a partir de uma única fonte RPC.
 
-### Solução: orçamento absoluto, não percentual
+### Ajuste adicional para consistência
+**Arquivo:** `src/hooks/useOnchainAssets.ts`
+- manter `useOnchainAssets` como fonte única de verdade para a UI;
+- adicionar helper por mint/endereço (ex.: `getAssetByAddress` ou `getAssetBalanceByMint`) para módulos que precisam de USDC/USDT por mint, não só por símbolo.
 
-Trocar a heurística de margens percentuais por um **orçamento fixo de custos conhecidos da Meteora**, calibrado pelos próprios logs do erro:
+Resultado esperado:
+- Personal Portfolio, My Wallet e Liquidez passam a olhar o mesmo saldo real;
+- some a divergência entre modal e carteira on-chain.
 
-| Item | Custo estimado |
-|---|---|
-| Position account rent | ~0.057 SOL |
-| 2 ATAs rent (token A + token B) | ~0.004 SOL |
-| WSOL ATA wrap rent | ~0.002 SOL |
-| Network fee (5 sigs aprox) | ~0.001 SOL |
-| Priority fee (Helius dinâmico) | até ~0.015 SOL |
-| **Total reserva Meteora** | **~0.08 SOL** |
+---
 
-Essa reserva fica acima do `LIQUIDITY_SOL_BUFFER` atual (0.07) e separada do "saldo de segurança do usuário".
+## 2) Fazer o modal de liquidez usar a mesma fonte do Portfolio
+### Problema identificado
+O fluxo da liquidez ainda usa `useUnifiedWallet()` diretamente para:
+- `solBalance`
+- `tokens.find(...)` de USDC/USDT
 
-### Mudanças de código
+Enquanto o resto da UI já trata `useOnchainAssets` como fonte oficial.
 
-**`src/services/solana/meteoraLiquidity.ts`**
-- Aumentar `RENT_BUFFER_SOL` de `0.06` para `0.075` (cobre rent da position + ATAs + WSOL wrap + priority fee real).
-- `LIQUIDITY_SOL_BUFFER` passa de ~0.07 para ~0.085 SOL automaticamente.
-- Atualizar mensagem do pre-flight bloqueado para informar o novo valor reservado.
+### O que mudar
+**Arquivo:** `src/hooks/useMeteoraZapIn.ts`
+- parar de derivar `usdcBalance` e `usdtBalance` direto de `tokens.find(...)`;
+- passar a consumir os saldos vindos de `useOnchainAssets` (ou do helper novo por mint).
 
-**`src/services/solana/meteoraZapIn.ts`**
-- Substituir `SOL_EXTRA_RESERVE = 0.015` por `SOL_EXTRA_RESERVE = 0.025` (folga adicional para flutuação de priority fee e arredondamentos de wrap).
-- Mudar `SOL_SAFETY = 0.97` para `SOL_SAFETY = 0.95` (margem maior em pares com SOL).
-- Ajustar `computeSolLeg` para nunca passar mais que `currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE - 0.005` (folga final fixa de 5 milisol).
-- Acrescentar um piso mínimo: se `finalSOL < 0.01 SOL`, retornar erro amigável imediato — abaixo disso a Meteora rejeita por dust.
-- Quando `source === 'SOL'` e o pool tem SOL, o cálculo deve descontar **antes** das duas reservas, em vez de aplicar margem percentual sobre o valor cheio.
+**Arquivo:** `src/components/earn/LiquidityZapInDialog.tsx`
+- usar esses saldos unificados no bloco:
+  - “Saldo: R$ ...”
+  - validação de saldo insuficiente
+  - auto-pick de moeda de pagamento
+- ao abrir o modal, disparar refresh explícito do saldo on-chain antes de exibir o valor selecionável.
 
-**Logs**
-- Adicionar no log `Pre-deposit diagnostics` o cálculo passo-a-passo: `currentSol`, `LIQUIDITY_SOL_BUFFER`, `SOL_EXTRA_RESERVE`, `solUsable`, `finalSOL` — para que, se ainda falhar, fique claro qual reserva está estourando.
+Resultado esperado:
+- o saldo exibido em “Pagar com” bate com o que a wallet realmente tem;
+- o modal bate com o Personal Portfolio.
 
-### Sem alterações
-- Diagnóstico de erro (`parseProgramErrorLogs`) já está correto.
-- RPC central já está unificado.
-- Withdraw, posições antigas, banco, Alfred, outras abas.
+---
 
-### Recomendação ao usuário
-Após o fix, testar **com pares sem SOL primeiro** (USDT/USDC pagando com USDT) para validar o resto do fluxo, depois testar SOL/USDT pagando com USDC (perna SOL vem do swap, mais previsível), e por último SOL/USDT pagando com SOL.
+## 3) Trocar o dropdown “Pagar com” por uma alternativa estável
+### Problema identificado
+O conflito é entre `Radix Dialog` + `Radix Select` em portal, especialmente em mobile. Já houve tentativa de segurar o fechamento via `onPointerDownOutside/onInteractOutside`, mas o comportamento continua ruim.
 
-Se ainda assim falhar com saldo de SOL apertado (< 0.2 SOL), a recomendação será exibir um aviso na UI antes da execução: *"Para depósitos em pares com SOL, recomendamos manter pelo menos 0.15 SOL livre na carteira além do valor a depositar."*
+### Melhor alternativa
+Como existem só 3 opções (`SOL`, `USDC`, `USDT`), o caminho mais robusto é **remover o dropdown** nesse modal e substituir por um seletor direto, sem portal:
+- botões em grupo / segmented control;
+- cada opção mostrando moeda + saldo;
+- seleção visual clara.
 
+### O que mudar
+**Arquivo:** `src/components/earn/LiquidityZapInDialog.tsx`
+- substituir o `Select` atual por um grupo de 3 botões/radio cards;
+- manter desabilitado durante `isExecuting`;
+- mostrar saldo por opção;
+- destacar a opção escolhida com estilo de ativo.
+
+Exemplo de UX:
+```text
+Pagar com
+[ SOL ] [ USDC ] [ USDT ]
+Saldo disponível da opção ativa
+```
+
+Por que isso é melhor:
+- elimina o bug de abrir/fechar rápido;
+- é mais rápido para mobile;
+- evita conflito entre portal do select e portal do dialog;
+- reduz complexidade do modal.
+
+---
+
+## 4) Remover a piscada da tela atrás ao abrir o modal
+### Problema provável
+A piscada ao fundo é compatível com combinação de:
+- mount inicial do dialog;
+- autofocus automático do Radix;
+- animação de overlay/content;
+- repaint da tela ao fundo no mobile.
+
+### O que mudar
+**Arquivo:** `src/components/earn/LiquidityZapInDialog.tsx`
+- impedir autofocus automático ao abrir, se ele estiver provocando repaint/scroll jump;
+- manter abertura do modal mais estável;
+- se necessário, abrir o modal apenas depois do `selectedPool` já estar definido.
+
+**Arquivo:** `src/components/ui/dialog.tsx`
+- sem mudar o comportamento global à força;
+- adicionar suporte opcional e isolado para este modal:
+  - desabilitar animação de overlay/content só nele, ou
+  - usar variante estável para modal de liquidez, ou
+  - permitir `overlayClassName` / `contentClassName` / `disableOpenAnimation`.
+
+### Direção recomendada
+Aplicar a correção de forma isolada ao modal de liquidez:
+- sem alterar todos os outros dialogs do app;
+- remover fade/zoom apenas neste caso se isso for a origem da piscada.
+
+Resultado esperado:
+- ao clicar em “Depositar”, o modal abre sem a tela atrás piscar.
+
+---
+
+## 5) Validação final
+### Conferências que serão feitas após a implementação
+1. Abrir modal de liquidez e comparar saldo de:
+   - SOL
+   - USDC
+   - USDT  
+   com a wallet e o Personal Portfolio.
+
+2. Confirmar que o seletor de pagamento:
+   - não fecha sozinho;
+   - permite trocar entre SOL/USDC/USDT normalmente no mobile.
+
+3. Confirmar que ao abrir “Depositar”:
+   - o fundo não pisca;
+   - o modal entra estável.
+
+4. Confirmar que nada disso altera:
+   - withdraw;
+   - posições;
+   - demais dialogs;
+   - abas fora de Liquidez.
+
+---
+
+## Arquivos a alterar
+- `src/contexts/UnifiedWalletContext.tsx`
+- `src/hooks/useOnchainAssets.ts`
+- `src/hooks/useMeteoraZapIn.ts`
+- `src/components/earn/LiquidityZapInDialog.tsx`
+- `src/components/ui/dialog.tsx` (somente se necessário para variante isolada e sem impacto global)
+
+---
+
+## Resultado esperado depois do ajuste
+- os saldos da liquidez passam a refletir o on-chain real;
+- o Personal Portfolio fica consistente com a wallet real;
+- o “Pagar com” deixa de quebrar porque deixa de depender do dropdown em portal;
+- o modal abre sem a piscada no fundo.
