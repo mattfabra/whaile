@@ -405,6 +405,7 @@ export async function executeZapIn(opts: {
     finalB = computeSplLeg(realBalanceB, baselineB, planned);
   }
 
+  const solUsableRaw = currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE - SOL_FINAL_CUSHION;
   console.log('[MeteoraZapIn] Pre-deposit diagnostics:', {
     poolKey,
     source: opts.source,
@@ -413,20 +414,26 @@ export async function executeZapIn(opts: {
     baselineA, realBalanceA, deltaA: realBalanceA - baselineA,
     baselineB, realBalanceB, deltaB: realBalanceB - baselineB,
     baselineSol, currentSol,
-    requiredSolBuffer: LIQUIDITY_SOL_BUFFER + SOL_EXTRA_RESERVE,
+    LIQUIDITY_SOL_BUFFER,
+    SOL_EXTRA_RESERVE,
+    SOL_FINAL_CUSHION,
+    solUsableRaw,
+    solUsableAfterSafety: Math.max(0, solUsableRaw) * SOL_SAFETY,
     finalA, finalB,
     plannedA: swapAQuote?.outputAmount ?? null,
     plannedB: swapBQuote?.outputAmount ?? null,
   });
 
-  // Guard: if a SOL leg ended up at zero, surface a friendly error
-  if ((isASol && finalA <= 0) || (isBSol && finalB <= 0)) {
+  // Guard: SOL leg below dust minimum — Meteora rejects, fail fast with clear message
+  const solLegTooSmall = (isASol && finalA < SOL_MIN_LEG) || (isBSol && finalB < SOL_MIN_LEG);
+  if (solLegTooSmall) {
+    const totalReserve = LIQUIDITY_SOL_BUFFER + SOL_EXTRA_RESERVE + SOL_FINAL_CUSHION;
     return {
       success: false,
       txHashes,
       amountADeposited: 0,
       amountBDeposited: 0,
-      error: `Após as conversões, não sobrou SOL suficiente para o depósito (saldo atual: ${currentSol.toFixed(4)} SOL, reserva obrigatória: ${(LIQUIDITY_SOL_BUFFER + SOL_EXTRA_RESERVE).toFixed(3)} SOL). Os tokens convertidos estão na sua carteira. Tente um valor menor.`,
+      error: `Após as conversões, não sobrou SOL suficiente para criar a posição e adicionar liquidez (saldo atual: ${currentSol.toFixed(4)} SOL, reserva necessária para rent + taxas: ${totalReserve.toFixed(3)} SOL, mínimo por perna: ${SOL_MIN_LEG} SOL). Os tokens convertidos estão na sua carteira. Reduza o valor ou mantenha mais SOL livre.`,
     };
   }
 
