@@ -120,15 +120,32 @@ export function useSolanaSign() {
     });
 
     try {
-      const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
+      // CRITICAL: Pass the Transaction OBJECT directly to Privy (not serialized bytes).
+      // Serializing a legacy Transaction with requireAllSignatures:false strips/zeros
+      // the feePayer signer slot, causing "Missing signature for 1111...112" later.
       const result = await signTransaction({
-        transaction: serialized,
+        transaction: tx as any,
         wallet: wallet as any,
       });
-      const signedBytes = result.signedTransaction instanceof Uint8Array
-        ? result.signedTransaction
-        : new Uint8Array(result.signedTransaction);
-      return Transaction.from(signedBytes);
+
+      const signed = result.signedTransaction;
+      let signedTx: Transaction;
+      if (signed instanceof Transaction) {
+        signedTx = signed;
+      } else {
+        const bytes = signed instanceof Uint8Array ? signed : new Uint8Array(signed as any);
+        signedTx = Transaction.from(bytes);
+      }
+
+      // Defensive validation: ensure feePayer signature is present and non-zero
+      if (tx.feePayer) {
+        const sig = signedTx.signatures.find(s => s.publicKey.equals(tx.feePayer!));
+        if (!sig?.signature || sig.signature.every(b => b === 0)) {
+          throw new Error('A carteira retornou uma assinatura inválida. Tente novamente.');
+        }
+      }
+
+      return signedTx;
     } catch (error: any) {
       console.error('[SolanaSign] Legacy sign failed:', error);
       throw normalizeWalletError(error);
