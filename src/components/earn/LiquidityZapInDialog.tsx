@@ -75,17 +75,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
     return 0;
   }, [brlAmount, source, usdBrlSafe, solUsd]);
 
-  // Available balance for selected source (after SOL buffer)
+  // Available balance for selected source (after SOL buffer for validation)
   const sourceBalance = useMemo(() => {
     if (source === 'SOL') return Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
     if (source === 'USDC') return usdcBalance;
     return usdtBalance;
   }, [source, solBalance, usdcBalance, usdtBalance]);
 
-  const sourceBalanceBrl = useMemo(() => {
-    if (source === 'USDC' || source === 'USDT') return sourceBalance * usdBrlSafe;
-    return sourceBalance * solUsd * usdBrlSafe;
-  }, [sourceBalance, source, usdBrlSafe, solUsd]);
+  // BRL value of each token's GROSS balance (without buffer subtraction) — for UI display
+  const balancesBrl = useMemo(() => ({
+    SOL: solBalance * solUsd * usdBrlSafe,
+    USDC: usdcBalance * usdBrlSafe,
+    USDT: usdtBalance * usdBrlSafe,
+  }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
   const exceedsBalance = sourceAmount > sourceBalance + 1e-9;
 
