@@ -109,7 +109,7 @@ export const LIQUIDITY_SOL_BUFFER = RENT_BUFFER_SOL + FEE_BUFFER_SOL; // ~0.07 S
  * Fetch SPL token balance covering BOTH token programs (classic + Token-2022).
  * Returns null if RPC fails — caller MUST treat null as "unknown" (do not assume zero).
  */
-async function getSplTokenBalance(
+export async function getSplTokenBalance(
   connection: Connection,
   ownerPubkey: PublicKey,
   mint: string,
