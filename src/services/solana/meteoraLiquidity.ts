@@ -225,59 +225,110 @@ function toAtomicUnits(amount: number, decimals: number): number {
   return Math.floor((amount + Number.EPSILON) * 10 ** decimals);
 }
 
-export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
-  const pools: LiquidityPoolInfo[] = [];
-  const marketData = await fetchDexScreenerData();
+// Module-scope cache for pool info (TTL 60s)
+const POOLS_INFO_TTL_MS = 60_000;
+let poolsInfoCache: { data: LiquidityPoolInfo[]; timestamp: number } | null = null;
 
-  for (const [key, pool] of Object.entries(LIQUIDITY_POOLS)) {
+export function invalidateLiquidityPoolsInfoCache() {
+  poolsInfoCache = null;
+}
+
+/**
+ * Static skeleton (zero RPC) — instant first paint with placeholder APY/TVL.
+ */
+export function getLiquidityPoolsSkeleton(): LiquidityPoolInfo[] {
+  return Object.entries(LIQUIDITY_POOLS).map(([key, pool]) => {
     const poolKey = key as LiquidityPoolKey;
-    const dexData = marketData[key];
-    let estimatedApy = dexData?.apy || 0;
-    let tvl: number | null = dexData?.tvl || null;
-    let feeRate: number | null = null;
-    let activeBinId: number | null = null;
-    let available = true;
-
-    try {
-      const dlmmPool = await getDlmmPool(poolKey);
-      const activeBin = await dlmmPool.getActiveBin();
-      activeBinId = activeBin.binId;
-
-      const lbPair = dlmmPool.lbPair;
-      // baseFactor is fee in basis points × 100 (e.g. 100 = 0.01%, 2000 = 0.2%)
-      // feeRate as a fraction of trade volume (e.g. 0.002 = 0.2%)
-      feeRate = lbPair.parameters.baseFactor / 10000;
-
-      // Recalculate APY using REAL Meteora feeRate (instead of hardcoded 0.3%)
-      if (dexData && feeRate > 0 && dexData.tvl > 0) {
-        const dailyFees = dexData.volume24h * feeRate;
-        estimatedApy = (dailyFees / dexData.tvl) * 365 * 100;
-        estimatedApy = Math.round(estimatedApy * 10) / 10;
-      } else if (!dexData && feeRate > 0) {
-        // No DexScreener data — show fee rate as annualized hint only
-        estimatedApy = 0;
-      }
-
-      console.log(`[MeteoraLiquidity] ${key}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}%`);
-    } catch (err) {
-      console.warn(`[MeteoraLiquidity] Pool ${key} SDK unavailable, using market data only:`, err);
-    }
-
-    pools.push({
+    return {
       key: poolKey,
       name: key,
       address: pool.address,
       tokenA: { ...pool.tokenA },
       tokenB: { ...pool.tokenB },
-      estimatedApy,
-      tvl,
-      feeRate,
-      activeBinId,
-      available,
-    });
+      estimatedApy: 0,
+      tvl: null,
+      feeRate: null,
+      activeBinId: null,
+      available: true,
+    };
+  });
+}
+
+async function fetchLiquidityPoolSingle(
+  poolKey: LiquidityPoolKey,
+  dexData: { apy: number; tvl: number; volume24h: number } | undefined
+): Promise<LiquidityPoolInfo> {
+  const pool = LIQUIDITY_POOLS[poolKey];
+  let estimatedApy = dexData?.apy || 0;
+  const tvl: number | null = dexData?.tvl || null;
+  let feeRate: number | null = null;
+  let activeBinId: number | null = null;
+
+  try {
+    const dlmmPool = await getDlmmPool(poolKey);
+    const activeBin = await dlmmPool.getActiveBin();
+    activeBinId = activeBin.binId;
+    const lbPair = dlmmPool.lbPair;
+    feeRate = lbPair.parameters.baseFactor / 10000;
+
+    if (dexData && feeRate > 0 && dexData.tvl > 0) {
+      const dailyFees = dexData.volume24h * feeRate;
+      estimatedApy = Math.round(((dailyFees / dexData.tvl) * 365 * 100) * 10) / 10;
+    } else if (!dexData && feeRate > 0) {
+      estimatedApy = 0;
+    }
+    console.log(`[MeteoraLiquidity] ${poolKey}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}%`);
+  } catch (err) {
+    console.warn(`[MeteoraLiquidity] Pool ${poolKey} SDK unavailable, using market data only:`, err);
   }
 
-  return pools;
+  return {
+    key: poolKey,
+    name: poolKey,
+    address: pool.address,
+    tokenA: { ...pool.tokenA },
+    tokenB: { ...pool.tokenB },
+    estimatedApy,
+    tvl,
+    feeRate,
+    activeBinId,
+    available: true,
+  };
+}
+
+export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
+  if (poolsInfoCache && Date.now() - poolsInfoCache.timestamp < POOLS_INFO_TTL_MS) {
+    return poolsInfoCache.data;
+  }
+  const marketData = await fetchDexScreenerData();
+  const keys = Object.keys(LIQUIDITY_POOLS) as LiquidityPoolKey[];
+  const results = await Promise.all(keys.map((k) => fetchLiquidityPoolSingle(k, marketData[k])));
+  poolsInfoCache = { data: results, timestamp: Date.now() };
+  return results;
+}
+
+/**
+ * Fetch all pools in parallel, notifying per-pool as they resolve.
+ */
+export async function fetchLiquidityPoolsIncremental(
+  onPool: (pool: LiquidityPoolInfo) => void
+): Promise<LiquidityPoolInfo[]> {
+  if (poolsInfoCache && Date.now() - poolsInfoCache.timestamp < POOLS_INFO_TTL_MS) {
+    poolsInfoCache.data.forEach(onPool);
+    return poolsInfoCache.data;
+  }
+
+  const marketData = await fetchDexScreenerData();
+  const keys = Object.keys(LIQUIDITY_POOLS) as LiquidityPoolKey[];
+  const results = await Promise.all(
+    keys.map(async (k) => {
+      const info = await fetchLiquidityPoolSingle(k, marketData[k]);
+      onPool(info);
+      return info;
+    })
+  );
+  poolsInfoCache = { data: results, timestamp: Date.now() };
+  return results;
 }
 
 export async function addLiquidityToPool(

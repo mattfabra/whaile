@@ -58,51 +58,99 @@ async function getDlmmPool(poolKey: PoolKey): Promise<DLMM> {
   return dlmmPool;
 }
 
-export async function getPoolsInfo(): Promise<FarmingPoolInfo[]> {
-  const pools: FarmingPoolInfo[] = [];
+// Module-scope cache for pool info (TTL 60s)
+const POOLS_INFO_TTL_MS = 60_000;
+let poolsInfoCache: { data: FarmingPoolInfo[]; timestamp: number } | null = null;
 
-  for (const [key, pool] of Object.entries(DLMM_POOLS)) {
+export function invalidatePoolsInfoCache() {
+  poolsInfoCache = null;
+}
+
+/**
+ * Build static skeleton (no RPC) — useful for instant first paint.
+ */
+export function getPoolsInfoSkeleton(): FarmingPoolInfo[] {
+  return Object.entries(DLMM_POOLS).map(([key, pool]) => {
     const poolKey = key as PoolKey;
-    let estimatedApy = 0;
-    let tvl: number | null = null;
-    let feeRate: number | null = null;
-    let activeBinId: number | null = null;
-
-    try {
-      const dlmmPool = await getDlmmPool(poolKey);
-      const activeBin = await dlmmPool.getActiveBin();
-      activeBinId = activeBin.binId;
-
-      // Extract fee rate from the pool's lbPair
-      const lbPair = dlmmPool.lbPair;
-      // Fee rate in basis points → percentage
-      feeRate = lbPair.parameters.baseFactor / 10000;
-
-      // Estimate APY from recent fees (simplified: feeRate * estimated daily volume / TVL * 365)
-      // For now use fee rate as a rough proxy
-      estimatedApy = feeRate * 365 * 100;
-
-      console.log(`[MeteoraFarming] ${key}: activeBin=${activeBinId}, feeRate=${feeRate}`);
-    } catch (err) {
-      console.warn(`[MeteoraFarming] Failed to fetch on-chain data for ${key}:`, err);
-      // Fallback estimates
-      estimatedApy = key === 'SOL/USDC' ? 18.5 : key === 'SOL/USDT' ? 15.2 : 8.7;
-    }
-
-    pools.push({
+    return {
       key: poolKey,
       name: key,
       address: pool.address,
       tokenA: pool.tokenA,
       tokenB: pool.tokenB,
-      estimatedApy,
-      tvl,
-      feeRate,
-      activeBinId,
-    });
+      estimatedApy: key === 'SOL/USDC' ? 18.5 : key === 'SOL/USDT' ? 15.2 : 8.7,
+      tvl: null,
+      feeRate: null,
+      activeBinId: null,
+    };
+  });
+}
+
+async function fetchPoolInfoSingle(poolKey: PoolKey): Promise<FarmingPoolInfo> {
+  const pool = DLMM_POOLS[poolKey];
+  let estimatedApy = 0;
+  let feeRate: number | null = null;
+  let activeBinId: number | null = null;
+
+  try {
+    const dlmmPool = await getDlmmPool(poolKey);
+    const activeBin = await dlmmPool.getActiveBin();
+    activeBinId = activeBin.binId;
+    const lbPair = dlmmPool.lbPair;
+    feeRate = lbPair.parameters.baseFactor / 10000;
+    estimatedApy = feeRate * 365 * 100;
+    console.log(`[MeteoraFarming] ${poolKey}: activeBin=${activeBinId}, feeRate=${feeRate}`);
+  } catch (err) {
+    console.warn(`[MeteoraFarming] Failed to fetch on-chain data for ${poolKey}:`, err);
+    estimatedApy = poolKey === 'SOL/USDC' ? 18.5 : poolKey === 'SOL/USDT' ? 15.2 : 8.7;
   }
 
-  return pools;
+  return {
+    key: poolKey,
+    name: poolKey,
+    address: pool.address,
+    tokenA: pool.tokenA,
+    tokenB: pool.tokenB,
+    estimatedApy,
+    tvl: null,
+    feeRate,
+    activeBinId,
+  };
+}
+
+export async function getPoolsInfo(): Promise<FarmingPoolInfo[]> {
+  if (poolsInfoCache && Date.now() - poolsInfoCache.timestamp < POOLS_INFO_TTL_MS) {
+    return poolsInfoCache.data;
+  }
+
+  const keys = Object.keys(DLMM_POOLS) as PoolKey[];
+  const results = await Promise.all(keys.map(fetchPoolInfoSingle));
+  poolsInfoCache = { data: results, timestamp: Date.now() };
+  return results;
+}
+
+/**
+ * Fetch each pool independently and notify per-pool as they resolve.
+ * Returns a Promise that resolves when all are done.
+ */
+export async function fetchPoolsIncremental(
+  onPool: (pool: FarmingPoolInfo) => void
+): Promise<FarmingPoolInfo[]> {
+  if (poolsInfoCache && Date.now() - poolsInfoCache.timestamp < POOLS_INFO_TTL_MS) {
+    poolsInfoCache.data.forEach(onPool);
+    return poolsInfoCache.data;
+  }
+
+  const keys = Object.keys(DLMM_POOLS) as PoolKey[];
+  const results = await Promise.all(
+    keys.map(async (k) => {
+      const info = await fetchPoolInfoSingle(k);
+      onPool(info);
+      return info;
+    })
+  );
+  poolsInfoCache = { data: results, timestamp: Date.now() };
+  return results;
 }
 
 export async function addLiquidity(
