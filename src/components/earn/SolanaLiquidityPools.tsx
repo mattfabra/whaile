@@ -284,6 +284,11 @@ export const SolanaLiquidityPools = () => {
                   Saldo insuficiente {selectedPoolInfo?.tokenA.symbol === 'SOL' ? `(reserva ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxas)` : ''}
                 </p>
               )}
+              {!exceedsA && belowMinA && (
+                <p className="text-xs text-destructive mt-1">
+                  Valor mínimo: {minA} {selectedPoolInfo?.tokenA.displayName} (necessário para cobrir taxas e aluguel da rede).
+                </p>
+              )}
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
@@ -313,6 +318,11 @@ export const SolanaLiquidityPools = () => {
               {exceedsB && (
                 <p className="text-xs text-destructive mt-1">
                   Saldo insuficiente {selectedPoolInfo?.tokenB.symbol === 'SOL' ? `(reserva ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxas)` : ''}
+                </p>
+              )}
+              {!exceedsB && belowMinB && (
+                <p className="text-xs text-destructive mt-1">
+                  Valor mínimo: {minB} {selectedPoolInfo?.tokenB.displayName} (necessário para cobrir taxas e aluguel da rede).
                 </p>
               )}
             </div>
@@ -360,7 +370,7 @@ export const SolanaLiquidityPools = () => {
               <Button
                 className="flex-1"
                 onClick={handleDeposit}
-                disabled={isDepositing || !amountA || !amountB || exceedsA || exceedsB}
+                disabled={isDepositing || !amountA || !amountB || exceedsA || exceedsB || belowMinA || belowMinB}
               >
                 {isDepositing ? (
                   <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Depositando...</>
