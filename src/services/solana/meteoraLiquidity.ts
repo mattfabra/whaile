@@ -456,6 +456,15 @@ export async function addLiquidityToPool(
       tx.recentBlockhash = blockhash;
       tx.feePayer = userPubkey;
 
+      // Co-sign with the position keypair if it's a required signer on this tx.
+      // Must happen BEFORE the user signs, so the slot is filled correctly.
+      const needsPositionSig = tx.signatures.some(s =>
+        s.publicKey.equals(positionKeypair.publicKey)
+      );
+      if (needsPositionSig) {
+        tx.partialSign(positionKeypair);
+      }
+
       const signedTx = await signTransaction(tx);
       const rawTx = signedTx.serialize();
       const txHash = await connection.sendRawTransaction(rawTx, {
