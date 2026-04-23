@@ -86,16 +86,16 @@ export function useSolanaSign() {
     });
 
     try {
-      // Pass the VersionedTransaction object directly — Privy's SDK handles serialization
-      // internally and preserves signer slots correctly.
+      const serialized = tx.serialize();
       const result = await signTransaction({
-        transaction: tx as any,
+        transaction: serialized,
         wallet: wallet as any,
       });
-      const signed = (result as any).signedTransaction;
-      if (signed instanceof VersionedTransaction) return signed;
-      const bytes = signed instanceof Uint8Array ? signed : new Uint8Array(signed);
-      return VersionedTransaction.deserialize(bytes);
+      return VersionedTransaction.deserialize(
+        result.signedTransaction instanceof Uint8Array
+          ? result.signedTransaction
+          : new Uint8Array(result.signedTransaction)
+      );
     } catch (error: any) {
       console.error('[SolanaSign] Sign failed:', error);
       throw normalizeWalletError(error);
@@ -120,32 +120,15 @@ export function useSolanaSign() {
     });
 
     try {
-      // Pass the Transaction object directly to Privy. Serializing manually with
-      // requireAllSignatures:false zeroes-out the signer slot and the wallet returns
-      // a tx whose signer pubkey becomes the all-zeros placeholder (1111...112),
-      // breaking the subsequent .serialize() call with "Missing signature".
+      const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
       const result = await signTransaction({
-        transaction: tx as any,
+        transaction: serialized,
         wallet: wallet as any,
       });
-      const signed = (result as any).signedTransaction;
-      let signedTx: Transaction;
-      if (signed instanceof Transaction) {
-        signedTx = signed;
-      } else {
-        const bytes = signed instanceof Uint8Array ? signed : new Uint8Array(signed);
-        signedTx = Transaction.from(bytes);
-      }
-
-      // Defensive: ensure the feePayer signature came back non-zero
-      if (tx.feePayer) {
-        const sig = signedTx.signatures.find(s => s.publicKey.equals(tx.feePayer!));
-        if (!sig?.signature || sig.signature.every(b => b === 0)) {
-          throw new Error('A carteira retornou uma assinatura inválida. Tente novamente.');
-        }
-      }
-
-      return signedTx;
+      const signedBytes = result.signedTransaction instanceof Uint8Array
+        ? result.signedTransaction
+        : new Uint8Array(result.signedTransaction);
+      return Transaction.from(signedBytes);
     } catch (error: any) {
       console.error('[SolanaSign] Legacy sign failed:', error);
       throw normalizeWalletError(error);
