@@ -246,9 +246,43 @@ export async function executeZapIn(opts: {
     signVersionedTx, signLegacyTx, onProgress,
   } = opts;
 
+  const conn = getConnection();
+  const userPk = new PublicKey(walletAddress);
+  const pool = getLiquidityPoolByKey(poolKey);
   const txHashes: string[] = [];
-  let amountADeposited = swapAQuote?.outputAmount ?? 0;
-  let amountBDeposited = swapBQuote?.outputAmount ?? 0;
+
+  // Helper: poll until balance increases by `expectedDelta` OR timeout.
+  // Returns the final balance reading (may be lower than expected after timeout).
+  const pollBalanceIncrease = async (
+    mint: string,
+    decimals: number,
+    baselineBalance: number,
+    expectedDelta: number,
+    label: string,
+  ): Promise<number> => {
+    const target = baselineBalance + expectedDelta * 0.95; // accept 5% slippage shortfall
+    const maxWaitMs = 20_000;
+    const intervalMs = 1500;
+    const start = Date.now();
+    let last = baselineBalance;
+    while (Date.now() - start < maxWaitMs) {
+      const bal = await getSplTokenBalance(conn, userPk, mint, decimals);
+      if (bal !== null) {
+        last = bal;
+        if (bal >= target) {
+          console.log(`[MeteoraZapIn] ${label} settled: ${bal} (baseline ${baselineBalance}, target ${target.toFixed(6)})`);
+          return bal;
+        }
+      }
+      await new Promise(r => setTimeout(r, intervalMs));
+    }
+    console.warn(`[MeteoraZapIn] ${label} timed out waiting for settlement. Last balance: ${last}, expected at least ${target.toFixed(6)}`);
+    return last;
+  };
+
+  // Snapshot baseline balances BEFORE any swap (so we measure the real delta)
+  const baselineA = (await getSplTokenBalance(conn, userPk, pool.tokenA.mint, pool.tokenA.decimals)) ?? 0;
+  const baselineB = (await getSplTokenBalance(conn, userPk, pool.tokenB.mint, pool.tokenB.decimals)) ?? 0;
 
   // ─── Swap A ───
   if (swapAQuote) {
@@ -265,13 +299,7 @@ export async function executeZapIn(opts: {
     }
     if (res.txSignature) txHashes.push(res.txSignature);
     onProgress?.('swap-a', 'done');
-  } else {
-    // Source IS tokenA — half of source amount stays as A
-    amountADeposited = opts.sourceAmount / 2;
   }
-
-  // Wait briefly for swap A to settle into the wallet before reading balance for swap B
-  if (swapAQuote) await new Promise(r => setTimeout(r, 1500));
 
   // ─── Swap B ───
   if (swapBQuote) {
@@ -281,26 +309,71 @@ export async function executeZapIn(opts: {
       return {
         success: false,
         txHashes,
-        amountADeposited,
+        amountADeposited: 0,
         amountBDeposited: 0,
         error: `Falha na conversão para token B: ${res.error || 'erro desconhecido'}. A primeira conversão pode ter sido executada — verifique sua carteira.`,
       };
     }
     if (res.txSignature) txHashes.push(res.txSignature);
     onProgress?.('swap-b', 'done');
-  } else {
-    amountBDeposited = opts.sourceAmount / 2;
   }
 
-  if (swapBQuote) await new Promise(r => setTimeout(r, 1500));
+  // ─── Wait for both swaps to settle on-chain (real balance increase) ───
+  // Skip polling for SOL (native, no SPL ATA) — just wait briefly.
+  const isASol = pool.tokenA.symbol === 'SOL';
+  const isBSol = pool.tokenB.symbol === 'SOL';
+
+  let realBalanceA = baselineA;
+  let realBalanceB = baselineB;
+
+  if (swapAQuote && !isASol) {
+    realBalanceA = await pollBalanceIncrease(
+      pool.tokenA.mint, pool.tokenA.decimals,
+      baselineA, swapAQuote.outputAmount, `swap A (${pool.tokenA.symbol})`
+    );
+  } else if (!swapAQuote && !isASol) {
+    // Source already was tokenA — re-read current balance
+    realBalanceA = (await getSplTokenBalance(conn, userPk, pool.tokenA.mint, pool.tokenA.decimals)) ?? baselineA;
+  }
+
+  if (swapBQuote && !isBSol) {
+    realBalanceB = await pollBalanceIncrease(
+      pool.tokenB.mint, pool.tokenB.decimals,
+      baselineB, swapBQuote.outputAmount, `swap B (${pool.tokenB.symbol})`
+    );
+  } else if (!swapBQuote && !isBSol) {
+    realBalanceB = (await getSplTokenBalance(conn, userPk, pool.tokenB.mint, pool.tokenB.decimals)) ?? baselineB;
+  }
+
+  // ─── Compute deposit amounts ───
+  // For SPL tokens: use the actual delta received from the swap.
+  // For SOL: use the estimated quote output (we can't poll SOL balance reliably mid-flow due to fees).
+  const SAFETY_FACTOR = 0.99; // 1% safety buffer below measured balance
+
+  let finalA: number;
+  if (isASol) {
+    finalA = (swapAQuote ? swapAQuote.outputAmount : opts.sourceAmount / 2) * SAFETY_FACTOR;
+  } else {
+    const deltaA = Math.max(0, realBalanceA - baselineA);
+    finalA = deltaA > 0 ? deltaA * SAFETY_FACTOR : (swapAQuote?.outputAmount ?? opts.sourceAmount / 2) * SAFETY_FACTOR;
+  }
+
+  let finalB: number;
+  if (isBSol) {
+    finalB = (swapBQuote ? swapBQuote.outputAmount : opts.sourceAmount / 2) * SAFETY_FACTOR;
+  } else {
+    const deltaB = Math.max(0, realBalanceB - baselineB);
+    finalB = deltaB > 0 ? deltaB * SAFETY_FACTOR : (swapBQuote?.outputAmount ?? opts.sourceAmount / 2) * SAFETY_FACTOR;
+  }
+
+  console.log('[MeteoraZapIn] Final deposit amounts:', {
+    finalA, finalB,
+    baselineA, realBalanceA,
+    baselineB, realBalanceB,
+  });
 
   // ─── Add Liquidity ───
   onProgress?.('add-liquidity', 'start');
-  // Apply a small safety discount (0.5%) to absorb slippage between estimate and actual on-chain balance
-  const SAFETY_FACTOR = 0.995;
-  const finalA = amountADeposited * SAFETY_FACTOR;
-  const finalB = amountBDeposited * SAFETY_FACTOR;
-
   const addRes = await addLiquidityToPool(signLegacyTx, walletAddress, poolKey, finalA, finalB);
   if (!addRes.success) {
     return {
