@@ -8,16 +8,12 @@ import { LazyRoutes } from "@/components/routing/LazyRoutes";
 import { applyThemeFromStorage } from "@/utils/themeUtils";
 import { ThemeManager } from "@/components/theme/ThemeManager";
 import { WelcomeModal } from "@/components/onboarding/WelcomeModal";
-import { useEmailVerification } from "@/hooks/useEmailVerification";
 import { TestnetBanner } from "@/components/layout/TestnetBanner";
 import { NotificationListeners } from "@/components/app/NotificationListeners";
 
 export const AppContent = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  
-  // Monitor email verification globally
-  useEmailVerification();
   
   useEffect(() => {
     // Apply theme on mount
