@@ -162,9 +162,13 @@ function parseProgramErrorLogs(error: any, tokenASymbol: string, tokenBSymbol: s
   const fullText = (Array.isArray(logs) ? logs.join('\n') : String(error?.message || ''));
 
   if (/insufficient funds/i.test(fullText) && /TransferChecked/i.test(fullText)) {
-    // Identify which token transfer failed by looking at instruction order
+    const pairHasSol = tokenASymbol === 'SOL' || tokenBSymbol === 'SOL';
     const transfers = fullText.match(/Instruction: TransferChecked/gi) || [];
-    const failedToken = transfers.length >= 2 ? tokenBSymbol : tokenASymbol;
+    const failedToken = pairHasSol
+      ? (tokenASymbol === 'SOL' ? tokenBSymbol : tokenASymbol)
+      : transfers.length >= 2
+        ? tokenBSymbol
+        : tokenASymbol;
     return `Saldo insuficiente de ${failedToken} na sua carteira no momento da transação. Verifique seu saldo on-chain e tente um valor menor.`;
   }
   if (/InitializePosition/i.test(fullText) && /failed/i.test(fullText)) {
@@ -202,6 +206,11 @@ async function fetchDexScreenerData(): Promise<Record<string, { apy: number; tvl
     console.warn('[MeteoraLiquidity] DexScreener fetch failed:', err);
   }
   return result;
+}
+
+function toAtomicUnits(amount: number, decimals: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return Math.floor((amount + Number.EPSILON) * 10 ** decimals);
 }
 
 export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
@@ -297,14 +306,15 @@ export async function addLiquidityToPool(
       };
     }
 
-    // Validate non-SOL token balances (with 0.5% safety margin)
-    const SAFETY_MARGIN = 1.005;
+    // Validate non-SOL token balances using token atomic units to avoid false positives from float math
     if (!isASol) {
       const balA = await getSplTokenBalance(connection, userPubkey, pool.tokenA.mint, pool.tokenA.decimals);
       if (balA === null) {
         return { success: false, error: `Não foi possível verificar seu saldo de ${pool.tokenA.displayName}. Tente novamente em alguns segundos.` };
       }
-      if (balA < amountA * SAFETY_MARGIN) {
+      const availableAUnits = toAtomicUnits(balA, pool.tokenA.decimals);
+      const requestedAUnits = toAtomicUnits(amountA, pool.tokenA.decimals);
+      if (availableAUnits < requestedAUnits) {
         return {
           success: false,
           error: `Saldo insuficiente de ${pool.tokenA.displayName}. Você tem ${balA.toFixed(4)} e precisa de ${amountA.toFixed(4)}.`,
@@ -316,7 +326,9 @@ export async function addLiquidityToPool(
       if (balB === null) {
         return { success: false, error: `Não foi possível verificar seu saldo de ${pool.tokenB.displayName}. Tente novamente em alguns segundos.` };
       }
-      if (balB < amountB * SAFETY_MARGIN) {
+      const availableBUnits = toAtomicUnits(balB, pool.tokenB.decimals);
+      const requestedBUnits = toAtomicUnits(amountB, pool.tokenB.decimals);
+      if (availableBUnits < requestedBUnits) {
         return {
           success: false,
           error: `Saldo insuficiente de ${pool.tokenB.displayName}. Você tem ${balB.toFixed(4)} e precisa de ${amountB.toFixed(4)}.`,
@@ -362,7 +374,7 @@ export async function addLiquidityToPool(
           pool.tokenB.displayName
         );
         if (friendly) {
-          console.error('[MeteoraLiquidity] Pre-flight simulation failed:', sim.value.err, sim.value.logs);
+          console.warn('[MeteoraLiquidity] Pre-flight blocked:', friendly);
           return { success: false, error: friendly };
         }
         console.warn('[MeteoraLiquidity] Pre-flight returned err but no friendly mapping; proceeding:', sim.value.err);
