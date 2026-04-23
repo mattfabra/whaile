@@ -86,16 +86,16 @@ export function useSolanaSign() {
     });
 
     try {
-      const serialized = tx.serialize();
+      // Pass the VersionedTransaction object directly — Privy's SDK handles serialization
+      // internally and preserves signer slots correctly.
       const result = await signTransaction({
-        transaction: serialized,
+        transaction: tx as any,
         wallet: wallet as any,
       });
-      return VersionedTransaction.deserialize(
-        result.signedTransaction instanceof Uint8Array
-          ? result.signedTransaction
-          : new Uint8Array(result.signedTransaction)
-      );
+      const signed = (result as any).signedTransaction;
+      if (signed instanceof VersionedTransaction) return signed;
+      const bytes = signed instanceof Uint8Array ? signed : new Uint8Array(signed);
+      return VersionedTransaction.deserialize(bytes);
     } catch (error: any) {
       console.error('[SolanaSign] Sign failed:', error);
       throw normalizeWalletError(error);
