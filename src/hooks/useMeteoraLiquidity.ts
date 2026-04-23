@@ -99,27 +99,25 @@ export const useMeteoraLiquidity = () => {
       return;
     }
 
+    const entries = await Promise.all(
+      LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
+        const hasDeposit = userDeposits.some((d) => d.pool === poolKey);
+        if (!hasDeposit) return [poolKey, null] as const;
+        try {
+          const v = await withTimeoutFallback(
+            getUserLiquidityPosition(address, poolKey),
+            REQUEST_TIMEOUT_MS,
+            null,
+            `liquidity position ${poolKey}`
+          );
+          return [poolKey, v] as const;
+        } catch {
+          return [poolKey, null] as const;
+        }
+      })
+    );
     const positions: Record<string, LiquidityPositionValue | null> = {};
-
-    for (const poolKey of LIQUIDITY_POOL_KEYS) {
-      const hasDeposit = userDeposits.some(d => d.pool === poolKey);
-      if (!hasDeposit) {
-        positions[poolKey] = null;
-        continue;
-      }
-
-      try {
-        positions[poolKey] = await withTimeoutFallback(
-          getUserLiquidityPosition(address, poolKey),
-          REQUEST_TIMEOUT_MS,
-          null,
-          `liquidity position ${poolKey}`
-        );
-      } catch {
-        positions[poolKey] = null;
-      }
-    }
-
+    for (const [k, v] of entries) positions[k] = v;
     setOnChainPositions(positions);
   }, [REQUEST_TIMEOUT_MS, address, userDeposits]);
 
