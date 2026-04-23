@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CheckCircle2, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { LIQUIDITY_SOL_BUFFER, LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
@@ -31,6 +31,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
     isPreviewing, isExecuting, progress,
     solBalance, usdcBalance, usdtBalance,
     buildPreview, execute, suggestSource, getSolUsdPrice, resetProgress,
+    refreshOnchain,
   } = useMeteoraZapIn();
   const { rate: usdBrl } = useUsdBrlRate();
 
@@ -42,7 +43,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
 
   const usdBrlSafe = usdBrl ?? 5;
 
-  // Reset on open
+  // Reset on open + refresh on-chain balances so modal matches Personal Portfolio.
   useEffect(() => {
     if (open) {
       setBrlAmount('');
@@ -50,8 +51,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
       setAutoPickedSource(false);
       resetProgress();
       getSolUsdPrice().then(setSolUsd).catch(() => setSolUsd(0));
+      refreshOnchain().catch(() => {});
     }
-  }, [open, getSolUsdPrice, resetProgress]);
+  }, [open, getSolUsdPrice, resetProgress, refreshOnchain]);
 
   // Auto-pick best source on first amount entry
   useEffect(() => {
@@ -143,36 +145,22 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
     ? `Reservaremos ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxa de rede.`
     : `Você precisa ter ao menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL na carteira para a taxa de rede.`;
 
+  // Helpers for per-source balance display in the segmented selector.
+  const balanceFor = (opt: ZapSourceToken): number => {
+    if (opt === 'SOL') return Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
+    if (opt === 'USDC') return usdcBalance;
+    return usdtBalance;
+  };
+  const fmtTokenBalance = (opt: ZapSourceToken): string => {
+    const v = balanceFor(opt);
+    return opt === 'SOL' ? v.toFixed(4) : v.toFixed(2);
+  };
+
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!isExecuting) !v && onClose(); }}>
       <DialogContent
-        className="max-w-md"
-        onPointerDownOutside={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (
-            target?.closest?.('[data-radix-popper-content-wrapper]') ||
-            target?.closest?.('[data-radix-select-content]') ||
-            target?.closest?.('[data-radix-select-viewport]') ||
-            target?.closest?.('[data-radix-select-item]') ||
-            target?.closest?.('[role="listbox"]') ||
-            target?.closest?.('[role="option"]')
-          ) {
-            e.preventDefault();
-          }
-        }}
-        onInteractOutside={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (
-            target?.closest?.('[data-radix-popper-content-wrapper]') ||
-            target?.closest?.('[data-radix-select-content]') ||
-            target?.closest?.('[data-radix-select-viewport]') ||
-            target?.closest?.('[data-radix-select-item]') ||
-            target?.closest?.('[role="listbox"]') ||
-            target?.closest?.('[role="option"]')
-          ) {
-            e.preventDefault();
-          }
-        }}
+        className="max-w-md liquidity-zap-dialog"
+        onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>
           <DialogTitle>
@@ -205,7 +193,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
             )}
           </div>
 
-          {/* Source selector */}
+          {/* Source selector — segmented control (no portal, no flicker, mobile-friendly) */}
           <div>
             <div className="flex items-center justify-between mb-1">
               <Label>Pagar com</Label>
@@ -213,18 +201,33 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                 Saldo: {fmtBrl(sourceBalanceBrl)}
               </span>
             </div>
-            <Select value={source} onValueChange={(v) => setSource(v as ZapSourceToken)} disabled={isExecuting}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SOURCE_OPTIONS.map(opt => (
-                  <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="grid grid-cols-3 gap-2">
+              {SOURCE_OPTIONS.map((opt) => {
+                const active = source === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    disabled={isExecuting}
+                    onClick={() => { setSource(opt); setAutoPickedSource(true); }}
+                    className={cn(
+                      'flex flex-col items-center justify-center gap-0.5 rounded-md border px-2 py-2 text-sm transition-colors',
+                      'disabled:opacity-50 disabled:cursor-not-allowed',
+                      active
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border bg-background hover:bg-muted'
+                    )}
+                  >
+                    <span className="font-semibold">{opt}</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {fmtTokenBalance(opt)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
             {sourceAmount > 0 && (
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-2">
                 Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}. {sourceFeeNotice}
               </p>
             )}
