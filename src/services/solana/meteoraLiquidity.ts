@@ -225,37 +225,23 @@ function toAtomicUnits(amount: number, decimals: number): number {
   return Math.floor((amount + Number.EPSILON) * 10 ** decimals);
 }
 
+/**
+ * Fast pool info — uses ONLY DexScreener (single HTTP request for all 7 pools).
+ * DLMM SDK calls (getActiveBin, lbPair) are skipped here because:
+ *   - They each spawn multiple Helius RPC requests per pool (bin arrays, account loads)
+ *   - The UI cards only display APY/TVL (DexScreener) and a fallback feeRate
+ *   - activeBin is fetched fresh at deposit time anyway (see addLiquidityToPool)
+ * Result: cards render in ~1 round trip instead of ~15+.
+ */
 export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
   const marketData = await fetchDexScreenerData();
 
-  // Fetch all 7 DLMM pools in parallel instead of sequentially (was ~7x slower)
-  const poolPromises = Object.entries(LIQUIDITY_POOLS).map(async ([key, pool]) => {
+  return Object.entries(LIQUIDITY_POOLS).map(([key, pool]) => {
     const poolKey = key as LiquidityPoolKey;
     const dexData = marketData[key];
-    let estimatedApy = dexData?.apy || 0;
-    let tvl: number | null = dexData?.tvl || null;
-    let feeRate: number | null = null;
-    let activeBinId: number | null = null;
-    const available = true;
-
-    try {
-      const dlmmPool = await getDlmmPool(poolKey);
-      const activeBin = await dlmmPool.getActiveBin();
-      activeBinId = activeBin.binId;
-
-      const lbPair = dlmmPool.lbPair;
-      feeRate = lbPair.parameters.baseFactor / 10000;
-
-      if (dexData && feeRate > 0 && dexData.tvl > 0) {
-        const dailyFees = dexData.volume24h * feeRate;
-        estimatedApy = (dailyFees / dexData.tvl) * 365 * 100;
-        estimatedApy = Math.round(estimatedApy * 10) / 10;
-      } else if (!dexData && feeRate > 0) {
-        estimatedApy = 0;
-      }
-    } catch (err) {
-      console.warn(`[MeteoraLiquidity] Pool ${key} SDK unavailable, using market data only:`, err);
-    }
+    // DexScreener APY uses 0.3% as conservative fallback feeRate.
+    // Real Meteora feeRate (typically 0.20–0.30%) is close enough for display.
+    const displayFeeRate = 0.003;
 
     return {
       key: poolKey,
@@ -263,15 +249,13 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
       address: pool.address,
       tokenA: { ...pool.tokenA },
       tokenB: { ...pool.tokenB },
-      estimatedApy,
-      tvl,
-      feeRate,
-      activeBinId,
-      available,
+      estimatedApy: dexData?.apy || 0,
+      tvl: dexData?.tvl || null,
+      feeRate: displayFeeRate,
+      activeBinId: null,
+      available: true,
     } as LiquidityPoolInfo;
   });
-
-  return await Promise.all(poolPromises);
 }
 
 export async function addLiquidityToPool(
