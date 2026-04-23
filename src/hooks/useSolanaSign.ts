@@ -120,11 +120,12 @@ export function useSolanaSign() {
     });
 
     try {
-      // CRITICAL: Pass the Transaction OBJECT directly to Privy (not serialized bytes).
-      // Serializing a legacy Transaction with requireAllSignatures:false strips/zeros
-      // the feePayer signer slot, causing "Missing signature for 1111...112" later.
+      // Privy's useSignTransaction expects serialized bytes (Uint8Array), not the Transaction object.
+      // Use requireAllSignatures:false so we can serialize even when only co-signers (e.g. position
+      // keypair) have partially signed. Privy preserves the feePayer slot and adds its signature.
+      const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
       const result = await signTransaction({
-        transaction: tx as any,
+        transaction: serialized,
         wallet: wallet as any,
       });
 

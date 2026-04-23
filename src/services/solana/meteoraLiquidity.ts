@@ -1,4 +1,4 @@
-import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL, Keypair } from '@solana/web3.js';
 import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddress } from '@solana/spl-token';
 import { BN } from 'bn.js';
 import DLMM, { StrategyType } from '@meteora-ag/dlmm';
@@ -409,8 +409,13 @@ export async function addLiquidityToPool(
     const minBinId = activeBin.binId - TOTAL_RANGE_INTERVAL;
     const maxBinId = activeBin.binId + TOTAL_RANGE_INTERVAL;
 
+    // Generate a real Keypair for the position. The position account must be a co-signer
+    // (System Program creates it). Using PublicKey.unique() leaves the slot zeroed →
+    // serialize fails later with "Missing signature for 1111...112".
+    const positionKeypair = Keypair.generate();
+
     const createPositionTx = await dlmmPool.initializePositionAndAddLiquidityByStrategy({
-      positionPubKey: PublicKey.unique(),
+      positionPubKey: positionKeypair.publicKey,
       user: userPubkey,
       totalXAmount: amountALamports,
       totalYAmount: amountBLamports,
@@ -450,6 +455,15 @@ export async function addLiquidityToPool(
     for (const tx of transactions) {
       tx.recentBlockhash = blockhash;
       tx.feePayer = userPubkey;
+
+      // Co-sign with the position keypair if it's a required signer on this tx.
+      // Must happen BEFORE the user signs, so the slot is filled correctly.
+      const needsPositionSig = tx.signatures.some(s =>
+        s.publicKey.equals(positionKeypair.publicKey)
+      );
+      if (needsPositionSig) {
+        tx.partialSign(positionKeypair);
+      }
 
       const signedTx = await signTransaction(tx);
       const rawTx = signedTx.serialize();
