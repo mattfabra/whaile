@@ -175,5 +175,6 @@ export const useMeteoraZapIn = () => {
     suggestSource,
     resetProgress,
     getSolUsdPrice,
+    refreshOnchain,
   };
 };
