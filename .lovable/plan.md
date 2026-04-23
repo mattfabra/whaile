@@ -1,73 +1,65 @@
 
 
-## Acelerar carregamento das abas Liquidez e Farming
+## Correção: saldos errados no modal de Liquidez + dropdown "Pagar com" abrindo/fechando
 
-### Causa raiz da lentidão
+### Problema 1 — Saldos errados
 
-Investigando `src/services/solana/meteoraFarming.ts` e `src/services/solana/meteoraLiquidity.ts`, identifiquei que **toda listagem é sequencial** e cada pool dispara dezenas de RPC calls pesadas:
+No componente `LiquidityZapInDialog.tsx`, o campo "Saldo" mostra apenas o saldo **da moeda selecionada no momento** (SOL, USDC ou USDT), e ainda aplica regras que confundem o usuário:
 
-1. **`getPoolsInfo` (Farming) e `getLiquidityPoolsInfo` (Liquidez)** rodam um `for ... await` em cima de 3 e 7 pools respectivamente, e dentro de cada iteração chamam:
-   - `DLMM.create(connection, poolAddress)` — que internamente faz **vários `getAccountInfo` + `getMultipleAccounts`** para descobrir bin arrays.
-   - `dlmmPool.getActiveBin()` — outra round-trip RPC.
-   - O `for` espera o pool anterior terminar antes de começar o próximo. Resultado: ~7 pools × ~1–2s cada = **7–15s só para a aba abrir**.
+- **SOL**: o valor exibido é `(solBalance − 0,085 SOL) × preço SOL × USD/BRL`. Se o usuário tem, por exemplo, 0,088 SOL, ele vê "Saldo: R$ 2,84" mesmo tendo R$ ~80 em SOL na carteira — porque o buffer de rede é subtraído ANTES de mostrar o saldo.
+- **USDC/USDT**: o lookup usa `tokens.find(t => t.mint === MINT)` — mas o `tokens` do `UnifiedWalletContext` agrega contas de Token Program **e** Token-2022, e em alguns casos o `symbol` vem do cache Jupiter em vez do mint canônico. Quando há contas duplicadas (ex.: USDC native + USDC bridged), o `find` pega a primeira e ignora o resto, mostrando saldo menor que o real.
+- O modal nunca mostra os 3 saldos juntos — o usuário troca de moeda no dropdown só para descobrir quanto tem de cada uma, e o dropdown está quebrado (problema 2), criando a sensação de que "tudo está errado".
 
-2. **`loadEarnings` (Farming) e `loadOnChainPositions` (Liquidez)** fazem outro `for await` por pool depois que os depósitos chegam, mesmo quando o usuário não tem posição naquele pool. Cada chamada `getUserPositionValue` / `getUserLiquidityPosition` reaproveita o `dlmmCache` (bom), mas ainda chama `getPositionsByUserAndLbPair` de forma sequencial — adiciona mais alguns segundos.
+### Problema 2 — Dropdown "Pagar com" abre e fecha imediatamente
 
-3. **Sem cache entre re-renders**: cada vez que o usuário troca de aba, o hook re-monta e refaz tudo do zero, mesmo que os dados de pool tenham acabado de ser buscados há 5 segundos.
+Os guards atuais em `onPointerDownOutside` / `onInteractOutside` no `DialogContent` **não cobrem todos os casos**: o Radix `Select` dispara `pointerdown` no documento ANTES de o portal renderizar, e em mobile (`viewport 768x754`) o `touchstart` também escapa do guard. Adicionar mais seletores não resolve definitivamente — o componente `Select` em modal tem essa limitação conhecida.
 
-4. **Skeleton bloqueante**: `isLoading` só vira `false` quando **todos** os pools terminam. Não há renderização incremental.
+### Solução
 
-5. **`fetchDexScreenerData` é serial com o resto** — pequeno, mas soma latência.
+#### 1) Substituir o `<Select>` por botões de toggle (3 opções inline, sem portal)
 
-### O que vai mudar
+Como existem apenas 3 fontes (`SOL`, `USDC`, `USDT`), trocar o dropdown por uma linha de 3 botões "pílula" usando `ToggleGroup` (já disponível no projeto via shadcn) ou 3 `<Button>` lado a lado. Sem portal, sem `pointerdown` fora do dialog, sem race condition.
 
-#### 1) Paralelizar todas as buscas de pool (`Promise.all` em vez de `for await`)
-- **`src/services/solana/meteoraFarming.ts > getPoolsInfo`**: trocar o `for` por `Promise.all(Object.entries(...).map(async ...))`. Mantém o `dlmmCache` e o `withTimeoutFallback` por pool (cada pool isolado, um pool lento não trava os outros).
-- **`src/services/solana/meteoraLiquidity.ts > getLiquidityPoolsInfo`**: mesma mudança. Os 7 pools passam a carregar em paralelo. Tempo cai de ~7×t para ~1×t.
-- **`src/hooks/useMeteoraFarming.ts > loadEarnings`** e **`useMeteoraLiquidity.ts > loadOnChainPositions`**: paralelizar com `Promise.all`, e **pular pools sem depósito antes da chamada RPC** (já tem o early-continue, manter).
+Cada botão mostra: símbolo + saldo daquela moeda (em BRL) embaixo. O usuário vê os 3 saldos de uma vez e clica direto no que quer usar.
 
-#### 2) Cache module-scope com TTL para resultados de pool
-- Adicionar em ambos os services um cache de `getPoolsInfo()` / `getLiquidityPoolsInfo()` com TTL de 60s.
-- Resultado: trocar de aba Liquidez → Staking → Liquidez não refaz nada nos primeiros 60s. Idem se o usuário entra em Earn pela primeira vez no dia e troca entre tabs.
-- Cache invalidável manualmente via `refreshData()` (botão de refresh continua funcionando).
+```text
+Pagar com:
+[ SOL          ]  [ USDC         ]  [ USDT         ]
+  R$ 82,40         R$ 12,34         R$ 0,00
+```
 
-#### 3) Render incremental: mostrar pools assim que chegam
-- Em `useMeteoraFarming.ts` e `useMeteoraLiquidity.ts`, em vez de aguardar todos os pools antes de `setPools(...)`, fazer:
-  - Renderizar imediatamente uma lista "esqueleto" dos pools (já sabemos os nomes/pares — vêm do objeto estático `LIQUIDITY_POOLS` / `DLMM_POOLS`).
-  - Atualizar APY/TVL/feeRate de cada card individualmente conforme o `Promise.all` resolve.
-- Implementação: fazer `setPools` com os metadados estáticos + `available: true, estimatedApy: 0` antes do RPC; depois cada `Promise.allSettled` atualiza só o pool correspondente via `setPools(prev => prev.map(...))`.
-- `isLoading` vira `false` imediatamente após o setState inicial — usuário vê os cards e botões "Depositar" funcionais em <100ms.
+#### 2) Corrigir o cálculo de saldo
 
-#### 4) Lazy DexScreener
-- `fetchDexScreenerData()` continua, mas dispara em paralelo com `DLMM.create` (não sequencial). Já fica assim com o `Promise.all` do item 1.
+- **SOL**: mostrar saldo bruto na linha do botão (`solBalance × solUsd × usdBrl`), e exibir o aviso "reservaremos ~0,085 SOL para taxa" apenas como nota abaixo. Não subtrair o buffer do número exibido.
+- **USDC/USDT**: somar **todas** as entradas do array `tokens` cujo `mint` bater com o mint canônico — não apenas a primeira. Isso captura corretamente saldos espalhados entre Token Program e Token-2022, ou múltiplas ATAs.
+- Internamente, o `sourceBalance` usado para validar `exceedsBalance` continua subtraindo o buffer no caso do SOL — só a UI fica honesta.
 
-#### 5) Lazy `getActiveBin` por pool
-- `getActiveBin()` só é necessário para mostrar o `feeRate`/APY no card. Como o card já renderiza com fallback "Rendimento variável", essa chamada vira opcional/diferida e não bloqueia exibição.
+#### 3) Remover os guards `onPointerDownOutside` / `onInteractOutside` agora desnecessários
+
+Como o Select sai, os guards anti-fechamento do Dialog viram código morto e podem ser removidos.
 
 ### Arquivos alterados
 
-- `src/services/solana/meteoraFarming.ts` — paralelizar `getPoolsInfo`, adicionar cache TTL.
-- `src/services/solana/meteoraLiquidity.ts` — paralelizar `getLiquidityPoolsInfo`, adicionar cache TTL.
-- `src/hooks/useMeteoraFarming.ts` — render incremental + paralelização de `loadEarnings`.
-- `src/hooks/useMeteoraLiquidity.ts` — render incremental + paralelização de `loadOnChainPositions`.
+- `src/components/earn/LiquidityZapInDialog.tsx`
+  - Trocar `Select`/`SelectContent`/`SelectItem` por 3 botões inline (`ToggleGroup` ou Button group).
+  - Mostrar os 3 saldos (BRL) na própria linha de seleção.
+  - Remover handlers `onPointerDownOutside` / `onInteractOutside`.
+- `src/hooks/useMeteoraZapIn.ts`
+  - Trocar `tokens.find(...)` por `tokens.filter(...).reduce((s,t)=>s+t.amount,0)` para USDC e USDT, garantindo soma de múltiplas ATAs.
+  - (Sem mudança no `solBalance` — já vem agregado e correto do contexto.)
 
 ### Sem alterações
 
-- `LiquidityZapInDialog.tsx` (modal já corrigido).
-- Lógica de depósito/resgate (`addLiquidity`, `removeLiquidity`, zap-in).
-- Banco, Alfred, Staking, RWA, outras abas.
-- RPC central (`src/services/solana/rpc.ts`) — só será reaproveitado.
-
-### Resultado esperado
-
-- **Antes**: aba Liquidez/Farming demora 7–15s mostrando só skeleton.
-- **Depois**: cards aparecem instantaneamente com nome do par + botão "Depositar" funcional. APY/TVL/rendimento acumulado aparecem de forma incremental (1–2s cada) sem travar a UI. Trocar de aba dentro de 60s não refaz nenhuma chamada.
+- `UnifiedWalletContext` (saldo on-chain já é lido corretamente).
+- Lógica de execução do zap-in (`meteoraZapIn.ts`).
+- Withdraw, posições, banco, Alfred, outras abas.
+- Modal de farming (mesmo dropdown não existe lá).
 
 ### Critério de sucesso
 
-1. Abrir `/earn?tab=liquidity` mostra os 7 cards em <500ms (mesmo sem APY ainda).
-2. Abrir `/earn?tab=farming` mostra os 3 cards em <500ms.
-3. Trocar entre as duas abas é instantâneo dentro de 60s.
-4. Botão de refresh manual continua forçando recarga real.
-5. Depósito e resgate seguem funcionando exatamente como antes.
+1. Abrir o modal "Depositar em SOL/USDT" mostra os três saldos (SOL, USDC, USDT) já visíveis em BRL, sem precisar abrir nenhum dropdown.
+2. Cada saldo bate com o que aparece no Personal Portfolio / wallet on-chain (validar com a aba "Minha Carteira").
+3. Trocar entre as 3 moedas é instantâneo, com 1 clique, sem nada fechando.
+4. O aviso "reservaremos ~0,085 SOL para taxa" continua aparecendo só quando SOL está selecionado.
+5. Depósito segue funcionando normalmente nos 3 modos (pagar com SOL / USDC / USDT).
 
