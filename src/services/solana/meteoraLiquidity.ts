@@ -1,4 +1,5 @@
 import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
 import { BN } from 'bn.js';
 import DLMM, { StrategyType } from '@meteora-ag/dlmm';
 
@@ -104,27 +105,57 @@ const RENT_BUFFER_SOL = 0.06; // 2 ATAs + DLMM position account rent
 const FEE_BUFFER_SOL = 0.01;  // mem://technical/solana/fee-buffer-policy
 export const LIQUIDITY_SOL_BUFFER = RENT_BUFFER_SOL + FEE_BUFFER_SOL; // ~0.07 SOL
 
+/**
+ * Fetch SPL token balance covering BOTH token programs (classic + Token-2022).
+ * Returns null if RPC fails — caller MUST treat null as "unknown" (do not assume zero).
+ */
 async function getSplTokenBalance(
   connection: Connection,
   ownerPubkey: PublicKey,
   mint: string,
-  decimals: number
-): Promise<number> {
-  try {
-    const accounts = await connection.getParsedTokenAccountsByOwner(ownerPubkey, {
-      mint: new PublicKey(mint),
-    });
-    let total = 0;
-    for (const { account } of accounts.value) {
-      const info = (account.data as any)?.parsed?.info;
-      const amount = Number(info?.tokenAmount?.uiAmount ?? 0);
-      if (Number.isFinite(amount)) total += amount;
+  _decimals: number
+): Promise<number | null> {
+  const programs = [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID];
+  let total = 0;
+  let anySuccess = false;
+  for (const programId of programs) {
+    try {
+      const accounts = await connection.getParsedTokenAccountsByOwner(ownerPubkey, { programId });
+      anySuccess = true;
+      for (const { account } of accounts.value) {
+        const info = (account.data as any)?.parsed?.info;
+        if (info?.mint !== mint) continue;
+        const amount = Number(info?.tokenAmount?.uiAmount ?? 0);
+        if (Number.isFinite(amount)) total += amount;
+      }
+    } catch (err) {
+      console.warn(`[MeteoraLiquidity] SPL balance fetch failed for program ${programId.toBase58()}:`, err);
     }
-    return total;
-  } catch (err) {
-    console.warn(`[MeteoraLiquidity] Failed to fetch SPL balance for ${mint}:`, err);
-    return 0;
   }
+  if (!anySuccess) return null;
+  return total;
+}
+
+/**
+ * Parse Solana program logs to find the failing instruction & friendly PT-BR message.
+ */
+function parseProgramErrorLogs(error: any, tokenASymbol: string, tokenBSymbol: string): string | null {
+  const logs: string[] = error?.logs || error?.transactionLogs || [];
+  const fullText = (Array.isArray(logs) ? logs.join('\n') : String(error?.message || ''));
+
+  if (/insufficient funds/i.test(fullText) && /TransferChecked/i.test(fullText)) {
+    // Identify which token transfer failed by looking at instruction order
+    const transfers = fullText.match(/Instruction: TransferChecked/gi) || [];
+    const failedToken = transfers.length >= 2 ? tokenBSymbol : tokenASymbol;
+    return `Saldo insuficiente de ${failedToken} na sua carteira no momento da transação. Verifique seu saldo on-chain e tente um valor menor.`;
+  }
+  if (/InitializePosition/i.test(fullText) && /failed/i.test(fullText)) {
+    return 'Falha ao criar posição na Meteora. Tente reduzir o valor depositado ou tentar novamente em alguns segundos.';
+  }
+  if (/AddLiquidityByStrategy/i.test(fullText) && /failed/i.test(fullText)) {
+    return 'Falha ao adicionar liquidez. Verifique se os valores estão dentro do range do par e tente novamente.';
+  }
+  return null;
 }
 
 // Fetch real APY/TVL data from DexScreener API
@@ -231,10 +262,14 @@ export async function addLiquidityToPool(
       };
     }
 
-    // Validate non-SOL token balances
+    // Validate non-SOL token balances (with 0.5% safety margin)
+    const SAFETY_MARGIN = 1.005;
     if (!isASol) {
       const balA = await getSplTokenBalance(connection, userPubkey, pool.tokenA.mint, pool.tokenA.decimals);
-      if (balA < amountA) {
+      if (balA === null) {
+        return { success: false, error: `Não foi possível verificar seu saldo de ${pool.tokenA.displayName}. Tente novamente em alguns segundos.` };
+      }
+      if (balA < amountA * SAFETY_MARGIN) {
         return {
           success: false,
           error: `Saldo insuficiente de ${pool.tokenA.displayName}. Você tem ${balA.toFixed(4)} e precisa de ${amountA.toFixed(4)}.`,
@@ -243,7 +278,10 @@ export async function addLiquidityToPool(
     }
     if (!isBSol) {
       const balB = await getSplTokenBalance(connection, userPubkey, pool.tokenB.mint, pool.tokenB.decimals);
-      if (balB < amountB) {
+      if (balB === null) {
+        return { success: false, error: `Não foi possível verificar seu saldo de ${pool.tokenB.displayName}. Tente novamente em alguns segundos.` };
+      }
+      if (balB < amountB * SAFETY_MARGIN) {
         return {
           success: false,
           error: `Saldo insuficiente de ${pool.tokenB.displayName}. Você tem ${balB.toFixed(4)} e precisa de ${amountB.toFixed(4)}.`,
@@ -275,8 +313,30 @@ export async function addLiquidityToPool(
 
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
     const transactions = Array.isArray(createPositionTx) ? createPositionTx : [createPositionTx];
-    let lastTxHash = '';
 
+    // ─── Pre-flight simulation on FIRST tx (catch insufficient funds before signing) ───
+    try {
+      const firstTx = transactions[0];
+      firstTx.recentBlockhash = blockhash;
+      firstTx.feePayer = userPubkey;
+      const sim = await connection.simulateTransaction(firstTx);
+      if (sim.value.err) {
+        const friendly = parseProgramErrorLogs(
+          { logs: sim.value.logs, message: JSON.stringify(sim.value.err) },
+          pool.tokenA.displayName,
+          pool.tokenB.displayName
+        );
+        if (friendly) {
+          console.error('[MeteoraLiquidity] Pre-flight simulation failed:', sim.value.err, sim.value.logs);
+          return { success: false, error: friendly };
+        }
+        console.warn('[MeteoraLiquidity] Pre-flight returned err but no friendly mapping; proceeding:', sim.value.err);
+      }
+    } catch (simErr) {
+      console.warn('[MeteoraLiquidity] Pre-flight simulation threw (non-fatal, proceeding):', simErr);
+    }
+
+    let lastTxHash = '';
     for (const tx of transactions) {
       tx.recentBlockhash = blockhash;
       tx.feePayer = userPubkey;
@@ -302,7 +362,11 @@ export async function addLiquidityToPool(
   } catch (error: any) {
     console.error('[MeteoraLiquidity] Add liquidity error:', error);
     const msg = error?.message || 'Falha ao depositar';
-    // Make cryptic on-chain errors more friendly
+
+    // Try parser first for instruction-level errors
+    const friendly = parseProgramErrorLogs(error, pool.tokenA.displayName, pool.tokenB.displayName);
+    if (friendly) return { success: false, error: friendly };
+
     if (msg.includes('insufficient funds') || msg.includes('0x1')) {
       return {
         success: false,
