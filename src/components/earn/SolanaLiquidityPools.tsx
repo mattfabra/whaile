@@ -279,9 +279,16 @@ export const SolanaLiquidityPools = () => {
                   Máx
                 </Button>
               </div>
+              {selectedPoolInfo?.tokenA.symbol === 'SOL' && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Máximo depositável: {maxA.toFixed(4)} SOL (reserva de ~{LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxa de rede e aluguel da posição)
+                </p>
+              )}
               {exceedsA && (
                 <p className="text-xs text-destructive mt-1">
-                  Saldo insuficiente {selectedPoolInfo?.tokenA.symbol === 'SOL' ? `(reserva ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxas)` : ''}
+                  {selectedPoolInfo?.tokenA.symbol === 'SOL'
+                    ? `Valor acima do máximo. Reduza para até ${maxA.toFixed(4)} SOL.`
+                    : `Saldo insuficiente. Você tem ${balA.toFixed(4)} ${selectedPoolInfo?.tokenA.displayName}.`}
                 </p>
               )}
               {!exceedsA && belowMinA && (
@@ -315,9 +322,16 @@ export const SolanaLiquidityPools = () => {
                   Máx
                 </Button>
               </div>
+              {selectedPoolInfo?.tokenB.symbol === 'SOL' && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Máximo depositável: {maxB.toFixed(4)} SOL (reserva de ~{LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxa de rede e aluguel da posição)
+                </p>
+              )}
               {exceedsB && (
                 <p className="text-xs text-destructive mt-1">
-                  Saldo insuficiente {selectedPoolInfo?.tokenB.symbol === 'SOL' ? `(reserva ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxas)` : ''}
+                  {selectedPoolInfo?.tokenB.symbol === 'SOL'
+                    ? `Valor acima do máximo. Reduza para até ${maxB.toFixed(4)} SOL.`
+                    : `Saldo insuficiente. Você tem ${balB.toFixed(4)} ${selectedPoolInfo?.tokenB.displayName}.`}
                 </p>
               )}
               {!exceedsB && belowMinB && (

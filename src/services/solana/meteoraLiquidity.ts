@@ -1,5 +1,5 @@
 import { Connection, PublicKey, Transaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
-import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
+import { TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, getAssociatedTokenAddress } from '@solana/spl-token';
 import { BN } from 'bn.js';
 import DLMM, { StrategyType } from '@meteora-ag/dlmm';
 
@@ -133,6 +133,24 @@ async function getSplTokenBalance(
     }
   }
   if (!anySuccess) return null;
+
+  // Double-check: if total is 0 but RPC said success, verify directly via ATA balance
+  // (catches partial RPC failures where one program returned [] silently)
+  if (total === 0) {
+    for (const programId of programs) {
+      try {
+        const ata = await getAssociatedTokenAddress(new PublicKey(mint), ownerPubkey, false, programId);
+        const bal = await connection.getTokenAccountBalance(ata);
+        const ui = Number(bal?.value?.uiAmount ?? 0);
+        if (Number.isFinite(ui) && ui > 0) {
+          total = ui;
+          break;
+        }
+      } catch {
+        // ATA likely doesn't exist for this program — skip
+      }
+    }
+  }
   return total;
 }
 
@@ -173,6 +191,8 @@ async function fetchDexScreenerData(): Promise<Record<string, { apy: number; tvl
 
       const volume24h = pair.volume?.h24 || 0;
       const liquidity = pair.liquidity?.usd || 0;
+      // Note: APY recalculated below in getLiquidityPoolsInfo using real Meteora feeRate
+      // when SDK is available. This 0.3% is a fallback only.
       const dailyFees = volume24h * 0.003;
       const apy = liquidity > 0 ? (dailyFees / liquidity) * 365 * 100 : 0;
 
@@ -203,10 +223,18 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
       activeBinId = activeBin.binId;
 
       const lbPair = dlmmPool.lbPair;
+      // baseFactor is fee in basis points × 100 (e.g. 100 = 0.01%, 2000 = 0.2%)
+      // feeRate as a fraction of trade volume (e.g. 0.002 = 0.2%)
       feeRate = lbPair.parameters.baseFactor / 10000;
 
-      if (!dexData) {
-        estimatedApy = feeRate * 365 * 100;
+      // Recalculate APY using REAL Meteora feeRate (instead of hardcoded 0.3%)
+      if (dexData && feeRate > 0 && dexData.tvl > 0) {
+        const dailyFees = dexData.volume24h * feeRate;
+        estimatedApy = (dailyFees / dexData.tvl) * 365 * 100;
+        estimatedApy = Math.round(estimatedApy * 10) / 10;
+      } else if (!dexData && feeRate > 0) {
+        // No DexScreener data — show fee rate as annualized hint only
+        estimatedApy = 0;
       }
 
       console.log(`[MeteoraLiquidity] ${key}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}%`);
@@ -256,9 +284,16 @@ export async function addLiquidityToPool(
     const requiredSol = solNeededForDeposit + LIQUIDITY_SOL_BUFFER;
 
     if (userSol < requiredSol) {
+      const maxDepositable = Math.max(0, userSol - LIQUIDITY_SOL_BUFFER);
+      const depositPart = solNeededForDeposit > 0
+        ? `${solNeededForDeposit.toFixed(4)} SOL do depósito + ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL reservados para taxa de rede e aluguel da posição`
+        : `${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL reservados para taxa de rede e aluguel da posição`;
+      const suggestion = solNeededForDeposit > 0 && maxDepositable > 0
+        ? ` Reduza o valor para no máximo ${maxDepositable.toFixed(4)} SOL ou adicione mais SOL na carteira.`
+        : ' Adicione mais SOL na carteira.';
       return {
         success: false,
-        error: `Saldo SOL insuficiente. Você tem ${userSol.toFixed(4)} SOL e precisa de ${requiredSol.toFixed(4)} SOL (incluindo ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxas e aluguel das contas).`,
+        error: `Você tem ${userSol.toFixed(4)} SOL. Precisa de ${requiredSol.toFixed(4)} SOL no total (${depositPart}).${suggestion}`,
       };
     }
 
