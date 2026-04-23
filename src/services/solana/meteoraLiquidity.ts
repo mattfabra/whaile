@@ -77,14 +77,11 @@ export interface LiquidityPositionValue {
   totalTokenB: number;
 }
 
-// Force Helius RPC for ALL Meteora operations (avoid public RPC 403)
-const HELIUS_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+// Centralized Solana RPC (no public fallback — see src/services/solana/rpc.ts)
+import { getSolanaConnection } from './rpc';
 
 function getConnection(): Connection {
-  return new Connection(HELIUS_RPC_URL, {
-    commitment: 'confirmed',
-    confirmTransactionInitialTimeout: 60000,
-  });
+  return getSolanaConnection();
 }
 
 const dlmmCache: Record<string, DLMM> = {};
@@ -159,17 +156,30 @@ export async function getSplTokenBalance(
  */
 function parseProgramErrorLogs(error: any, tokenASymbol: string, tokenBSymbol: string): string | null {
   const logs: string[] = error?.logs || error?.transactionLogs || [];
-  const fullText = (Array.isArray(logs) ? logs.join('\n') : String(error?.message || ''));
+  const fullText = (Array.isArray(logs) ? logs.join('\n') : '') + '\n' + String(error?.message || '');
 
   if (/insufficient funds/i.test(fullText) && /TransferChecked/i.test(fullText)) {
     const pairHasSol = tokenASymbol === 'SOL' || tokenBSymbol === 'SOL';
+
+    // Heuristic: if `SyncNative` appears before the failing TransferChecked,
+    // the failure is on the SOL/WSOL leg (Meteora wraps SOL → WSOL right before the transfer).
+    const idxFail = fullText.search(/Error: insufficient funds/i);
+    const beforeFail = idxFail >= 0 ? fullText.slice(0, idxFail) : fullText;
+    const syncNativeBefore = /Instruction: SyncNative/i.test(beforeFail);
+
+    if (pairHasSol && syncNativeBefore) {
+      return 'Após as conversões, não sobrou SOL suficiente para criar a posição e adicionar liquidez. Reduza o valor ou mantenha mais SOL livre na carteira.';
+    }
+
+    if (pairHasSol) {
+      // Cannot tell with confidence which leg failed — be honest.
+      return `Saldo insuficiente em uma das pernas do depósito (SOL/WSOL ou ${tokenASymbol === 'SOL' ? tokenBSymbol : tokenASymbol}). Reduza o valor e tente novamente. Os tokens convertidos continuam na sua carteira.`;
+    }
+
+    // Pair without SOL — last TransferChecked usually corresponds to token B (Meteora ordering)
     const transfers = fullText.match(/Instruction: TransferChecked/gi) || [];
-    const failedToken = pairHasSol
-      ? (tokenASymbol === 'SOL' ? tokenBSymbol : tokenASymbol)
-      : transfers.length >= 2
-        ? tokenBSymbol
-        : tokenASymbol;
-    return `Saldo insuficiente de ${failedToken} na sua carteira no momento da transação. Verifique seu saldo on-chain e tente um valor menor.`;
+    const failedToken = transfers.length >= 2 ? tokenBSymbol : tokenASymbol;
+    return `Saldo insuficiente de ${failedToken} no momento da transação. Reduza o valor e tente novamente.`;
   }
   if (/InitializePosition/i.test(fullText) && /failed/i.test(fullText)) {
     return 'Falha ao criar posição na Meteora. Tente reduzir o valor depositado ou tentar novamente em alguns segundos.';
