@@ -226,17 +226,17 @@ function toAtomicUnits(amount: number, decimals: number): number {
 }
 
 export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
-  const pools: LiquidityPoolInfo[] = [];
   const marketData = await fetchDexScreenerData();
 
-  for (const [key, pool] of Object.entries(LIQUIDITY_POOLS)) {
+  // Fetch all 7 DLMM pools in parallel instead of sequentially (was ~7x slower)
+  const poolPromises = Object.entries(LIQUIDITY_POOLS).map(async ([key, pool]) => {
     const poolKey = key as LiquidityPoolKey;
     const dexData = marketData[key];
     let estimatedApy = dexData?.apy || 0;
     let tvl: number | null = dexData?.tvl || null;
     let feeRate: number | null = null;
     let activeBinId: number | null = null;
-    let available = true;
+    const available = true;
 
     try {
       const dlmmPool = await getDlmmPool(poolKey);
@@ -244,26 +244,20 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
       activeBinId = activeBin.binId;
 
       const lbPair = dlmmPool.lbPair;
-      // baseFactor is fee in basis points × 100 (e.g. 100 = 0.01%, 2000 = 0.2%)
-      // feeRate as a fraction of trade volume (e.g. 0.002 = 0.2%)
       feeRate = lbPair.parameters.baseFactor / 10000;
 
-      // Recalculate APY using REAL Meteora feeRate (instead of hardcoded 0.3%)
       if (dexData && feeRate > 0 && dexData.tvl > 0) {
         const dailyFees = dexData.volume24h * feeRate;
         estimatedApy = (dailyFees / dexData.tvl) * 365 * 100;
         estimatedApy = Math.round(estimatedApy * 10) / 10;
       } else if (!dexData && feeRate > 0) {
-        // No DexScreener data — show fee rate as annualized hint only
         estimatedApy = 0;
       }
-
-      console.log(`[MeteoraLiquidity] ${key}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}%`);
     } catch (err) {
       console.warn(`[MeteoraLiquidity] Pool ${key} SDK unavailable, using market data only:`, err);
     }
 
-    pools.push({
+    return {
       key: poolKey,
       name: key,
       address: pool.address,
@@ -274,10 +268,10 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
       feeRate,
       activeBinId,
       available,
-    });
-  }
+    } as LiquidityPoolInfo;
+  });
 
-  return pools;
+  return await Promise.all(poolPromises);
 }
 
 export async function addLiquidityToPool(
