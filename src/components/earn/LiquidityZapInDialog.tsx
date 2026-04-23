@@ -148,21 +148,27 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
       <DialogContent
         className="max-w-md"
         onPointerDownOutside={(e) => {
-          const target = e.target as Element;
+          const target = e.target as HTMLElement | null;
           if (
-            target.closest('[data-radix-popper-content-wrapper]') ||
-            target.closest('[role="listbox"]') ||
-            target.closest('[role="option"]')
+            target?.closest?.('[data-radix-popper-content-wrapper]') ||
+            target?.closest?.('[data-radix-select-content]') ||
+            target?.closest?.('[data-radix-select-viewport]') ||
+            target?.closest?.('[data-radix-select-item]') ||
+            target?.closest?.('[role="listbox"]') ||
+            target?.closest?.('[role="option"]')
           ) {
             e.preventDefault();
           }
         }}
         onInteractOutside={(e) => {
-          const target = e.target as Element;
+          const target = e.target as HTMLElement | null;
           if (
-            target.closest('[data-radix-popper-content-wrapper]') ||
-            target.closest('[role="listbox"]') ||
-            target.closest('[role="option"]')
+            target?.closest?.('[data-radix-popper-content-wrapper]') ||
+            target?.closest?.('[data-radix-select-content]') ||
+            target?.closest?.('[data-radix-select-viewport]') ||
+            target?.closest?.('[data-radix-select-item]') ||
+            target?.closest?.('[role="listbox"]') ||
+            target?.closest?.('[role="option"]')
           ) {
             e.preventDefault();
           }
