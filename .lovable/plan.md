@@ -1,90 +1,52 @@
 
 
-## Bug fix: Liquidez (Meteora DLMM) — 3 erros encadeados
+## Diagnóstico atualizado: Liquidez (Meteora DLMM) ainda quebra em 3 pontos
 
-### Diagnóstico
+### O que já está em produção (e funciona)
+- Validação de saldo SOL (~0.07 SOL de buffer) já existe em `meteoraLiquidity.ts`.
+- UI já tem botão "Máx" e exibição de saldo.
+- `walletsRef` já está vivo no `UnifiedWalletContext`.
 
-**Erro 1 — `POST https://api.mainnet-beta.solana.com/ 403 (Forbidden)`**
-O Meteora SDK (`DLMM.create`, `getActiveBin`, `getPositionsByUserAndLbPair`) e o `connection.simulateTransaction` interno fazem **muitas chamadas RPC pesadas** (`getProgramAccounts`, `getMultipleAccounts`). Em `src/services/solana/meteoraLiquidity.ts:80`, o `Connection` é criado com `VITE_SOLANA_RPC_URL` (Helius), **mas** o próprio SDK do `@meteora-ag/dlmm` instancia internamente uma `Connection` com o RPC público padrão (`api.mainnet-beta.solana.com`) para alguns endpoints — esse é o 403. Além disso, o método `getEstimatedComputeUnitUsageWithBuffer` chama `simulateTransaction` que também acaba batendo no RPC público em alguns paths.
+### O que ainda quebra (logs atuais)
 
-**Erro 2 — `Program log: Error: insufficient funds` na instrução `TransferChecked`**
-O fluxo `initializePositionAndAddLiquidityByStrategy` no DLMM:
-1. Cria a posição
-2. Cria os ATAs de SOL/USDT
-3. Faz `SyncNative` (envolve SOL nativo em wSOL **na conta do usuário**)
-4. Tenta `TransferChecked` para mover wSOL para o pool
+**Erro A — `insufficient funds` no `TransferChecked` mesmo com a validação ativa**
+A validação atual cobre saldo de SOL e SPL **separadamente**, mas o usuário está depositando num par **SOL/USDT**. O log mostra que o programa Meteora DLMM falhou na hora de **transferir o SECOND token (USDT)**, não SOL. Inspecionando: `getSplTokenBalance` retorna `0` quando o RPC bate em rate-limit ou quando o usuário **não tem ATA do USDT criado ainda** — e o código aceita silenciosamente "0 < amountB" e retorna erro genérico ANTES de chegar na transação. Mas nos logs atuais a transação **chegou a ser montada e enviada**, o que significa que a validação SPL passou (= retornou ≥ amountB), mas a conta on-chain real não tinha o saldo. **Causa mais provável**: o valor que o usuário digitou em USDT é **maior que o saldo real on-chain**, e `getSplTokenBalance` está somando ATAs vazias OU o usuário tem o saldo em **outro programa de token** (Token-2022 não verificado pela função). A função atual só consulta `TOKEN_PROGRAM_ID` padrão via `getParsedTokenAccountsByOwner({ mint })`, que cobre os dois programas — mas **não diferencia ATA com saldo zero de ATA inexistente**.
 
-A conta wSOL recém-criada precisa receber lamports = `amountA` + rent (~0.002 SOL) **antes** do `SyncNative`. O SDK gera essas instruções automaticamente, **mas o Whaile UI não reserva o buffer de fee** (0.01 SOL — `mem://technical/solana/fee-buffer-policy`). Saldo do log = `0.138757549 SOL`. Se o usuário tentou depositar perto do máximo (ex. 0.13 SOL), sobra menos de 0.01 SOL para taxa + rent dos 2 ATAs + rent da posição (~0.057 SOL para a position account do DLMM!) → falta de SOL no momento do `TransferChecked` para o wSOL.
+**Erro B — `403 Forbidden` em `api.mainnet-beta.solana.com` no `getBalance`**
+Apesar de `getConnection()` no service estar usando Helius, **o Meteora SDK internamente cria sua própria `Connection`** ao chamar `DLMM.create(connection, address)` — em alguns paths do SDK ele ignora a connection passada e instancia uma nova com o RPC default. O 403 vem de dentro do SDK, não do nosso código. Solução: monkey-patch `Connection.prototype` ou (melhor) **passar `cluster: 'mainnet-beta'` + opções customizadas** e validar com a doc do SDK qual parâmetro força o uso da connection externa.
 
-Não há validação de saldo mínimo, nem aviso ao usuário, nem limite de "max disponível − buffer".
-
-**Erro 3 — `Nenhuma carteira disponível para assinatura`**
-O fluxo do Meteora gera **múltiplas transações** (`Array.isArray(createPositionTx)` em `meteoraLiquidity.ts:212`). O loop assina cada uma sequencialmente. Após o usuário cancelar/falhar a 1ª (por causa do erro 2), o `wallets[]` do Privy momentaneamente fica vazio (race após erro de simulação) e a chamada subsequente cai em `signWithExternalProvider`, que dispara essa mensagem porque não há `window.solana` (usuário usa Privy embedded).
-
-**Causa raiz:** `signLegacyTransaction` em `signTransaction.ts` cai no fallback `signWithExternalProvider` quando `resolveWallet` retorna `null` — e isso acontece se `wallets[]` ainda não está populado **no momento** da chamada (não no momento de montar o callback). O `signTransactionFn` em `UnifiedWalletContext.tsx:331` captura `wallets` via closure no `useCallback`, mas o array de wallets do Privy pode ser substituído por referência nova entre o momento que o usuário clica "Depositar" e o momento que cada uma das N transações do Meteora é assinada.
+**Erro C — "Carteira Whaile (Privy) ainda inicializando"**
+O loop `for (const tx of transactions)` em `meteoraLiquidity.ts:280` chama `signTransaction(tx)` sequencialmente. **Após a 1ª tx falhar (erro A)**, o `walletsRef` do Privy é reciclado momentaneamente porque o Privy detecta o erro de simulação e re-hidrata. A 2ª chamada cai no novo `throwPrivyNotReady()`. **A espera de 4s no `signTransactionFn` não cobre esse caso** porque `walletsRef.current` chega a `length > 0` mas **com objeto wallet sem `getProvider`** durante a janela de re-hidratação — `resolveWallet` retorna `null` e cai no `throwPrivyNotReady`.
 
 ---
 
-### Correções
+### Correções step-by-step
 
-**1. `src/services/solana/meteoraLiquidity.ts` — forçar Helius no SDK**
+**Passo 1 — Validação de SPL mais robusta** (`src/services/solana/meteoraLiquidity.ts`)
+- Em `getSplTokenBalance`, somar saldos de **ambos os programas** (`TOKEN_PROGRAM_ID` + `TOKEN_2022_PROGRAM_ID`) e retornar `null` em vez de `0` quando o RPC falha — para nunca aceitar silenciosamente "saldo zero".
+- Se retornar `null`, propagar erro: `"Não foi possível verificar seu saldo de USDT. Tente novamente em alguns segundos."` em vez de prosseguir.
+- Adicionar margem de segurança de 0.5% no valor verificado vs solicitado (cobre casos onde o saldo on-chain mudou entre fetch e tx).
 
-- Substituir todas as instâncias de `getConnection()` para passar `commitment: 'confirmed'` + `confirmTransactionInitialTimeout: 60000`.
-- Importante: o construtor `DLMM.create(connection, poolAddress, opts?)` aceita um 3º parâmetro com `cluster`/`programId`. Investigar API e — se possível — passar a conexão Helius explicitamente.
-- Adicionar `try/catch` em volta de `simulateTransaction` para não travar com 403; logar e seguir.
+**Passo 2 — Forçar Helius dentro do SDK Meteora** (`src/services/solana/meteoraLiquidity.ts`)
+- Investigar API de `DLMM.create` (3º argumento aceita `{ cluster, programId }`). Se a SDK não aceitar connection customizada, adicionar **patch global**: substituir o RPC default da SDK via `globalThis.solanaConnection = getConnection()` ou monkey-patch da `Connection` antes do primeiro `DLMM.create`.
+- Alternativa robusta: envolver chamadas que usam o RPC interno (`getActiveBin`, `getPositionsByUserAndLbPair`, `simulateTransaction`) em `try/catch` com retry usando nossa connection Helius explicitamente.
+- Aumentar timeout de simulação para 60s (já está, manter).
 
-**2. `src/services/solana/meteoraLiquidity.ts` — validar saldos antes de montar a tx**
+**Passo 3 — Pre-flight de simulação manual** (`src/services/solana/meteoraLiquidity.ts`)
+- ANTES de entrar no loop de assinatura, **simular a primeira transação** com nossa connection Helius (`connection.simulateTransaction(tx)`) e se retornar erro `insufficient funds`, abortar com mensagem em PT-BR identificando o token faltante (parser do log de programa).
+- Isso captura o erro **antes** do usuário precisar assinar e antes do `walletsRef` ser reciclado.
 
-Antes de chamar `initializePositionAndAddLiquidityByStrategy`:
+**Passo 4 — Tornar `signTransactionFn` mais tolerante** (`src/contexts/UnifiedWalletContext.tsx`)
+- Aumentar a janela de espera de 4s → **8s** para multi-tx flows.
+- Após a espera, se `resolveWallet` ainda retornar `null` mas `walletsRef.current.length > 0`, **forçar uso do primeiro wallet Privy disponível** mesmo sem `provider.signTransaction` (usar `getProvider()` legacy como fallback explícito) em vez de lançar `throwPrivyNotReady`.
 
-```ts
-const RENT_BUFFER_SOL = 0.06; // 2 ATAs + position account + tx fees
-const FEE_BUFFER_SOL = 0.01;  // mem://technical/solana/fee-buffer-policy
-const userSol = (await connection.getBalance(userPubkey)) / LAMPORTS_PER_SOL;
+**Passo 5 — Mensagem de erro explícita por instrução** (`src/services/solana/meteoraLiquidity.ts`)
+- Parser de log: extrair qual instrução do programa falhou (`InitializePosition`, `AddLiquidityByStrategy2`, `TransferChecked`) e mapear para mensagens em PT-BR específicas:
+  - `TransferChecked` + `insufficient funds` → "Saldo insuficiente do token X. Você precisa ter pelo menos {amount} {symbol} no momento da transação."
+  - `InitializePosition` falha → "Falha ao criar posição na Meteora. Tente reduzir o valor."
 
-const requiredSol = (pool.tokenA.symbol === 'SOL' ? amountA : 0) 
-                  + (pool.tokenB.symbol === 'SOL' ? amountB : 0) 
-                  + RENT_BUFFER_SOL + FEE_BUFFER_SOL;
-
-if (userSol < requiredSol) {
-  return {
-    success: false,
-    error: `Saldo SOL insuficiente. Você tem ${userSol.toFixed(4)} SOL e precisa de ${requiredSol.toFixed(4)} SOL (incluindo ~0.07 SOL para taxas e aluguel das contas).`
-  };
-}
-```
-
-Para tokens não-SOL (USDT, USDC, etc.), validar via `getTokenAccountBalance`. Se faltar, retornar erro claro: `"Saldo insuficiente de USDT. Você tem X, precisa de Y."`.
-
-**3. `src/components/earn/SolanaLiquidityPools.tsx` — exibir saldo + botão "Máx"**
-
-No diálogo de depósito:
-- Mostrar saldo disponível de cada token (consumir `solBalance` e `tokens` do `useUnifiedWallet`).
-- Botão "Máx" que para SOL aplica `solBalance − 0.07` (rent + fee buffer); para SPL, aplica saldo total.
-- Bloquear `Confirmar Depósito` se valor > saldo disponível com mensagem inline.
-
-**4. `src/contexts/UnifiedWalletContext.tsx` — `signTransaction` que sempre lê `wallets` atualizado**
-
-- Criar `walletsRef = useRef(wallets)` atualizado em `useEffect`.
-- `signTransactionFn` consome `walletsRef.current` em vez do valor do closure.
-- Antes de chamar `signLegacyTransaction`, esperar até 4s (poll a cada 200ms) por `walletsRef.current.length > 0` quando `authenticated && privyAddress`. Garante que assinaturas sequenciais (caso Meteora) não vejam um wallets vazio momentâneo.
-
-**5. `src/services/solana/signTransaction.ts` — mensagem de erro clara**
-
-- Quando `resolveWallet` retornar `null` E `preferredAddress` é Privy, **não** cair em `signWithExternalProvider`. Em vez disso, lançar:
-  `"Carteira Whaile (Privy) ainda inicializando. Aguarde alguns segundos e tente novamente."`
-- Isso elimina a confusão de "Nenhuma carteira disponível" para usuários Privy.
-
-**6. `src/hooks/useMeteoraLiquidity.ts` — surfacing de erros**
-
-Em vez de `toast.error('Falha ao depositar')` genérico, propagar `result.error` (já retornado pelo service):
-```ts
-if (!result.success) {
-  toast.error(result.error || 'Falha ao depositar', { duration: 8000 });
-  return false;
-}
-```
-Assim usuário vê "Saldo SOL insuficiente..." em vez de mensagem genérica.
+**Passo 6 — Limite mínimo de depósito** (`src/components/earn/SolanaLiquidityPools.tsx`)
+- Bloquear depósitos muito pequenos que não pagam rent (~$0.50 USD em USDT/USDC, ~0.01 SOL no lado SOL). Mensagem inline: "Valor mínimo: 0.01 SOL + 0.5 USDT (necessário para cobrir taxas da rede)."
 
 ---
 
@@ -92,19 +54,17 @@ Assim usuário vê "Saldo SOL insuficiente..." em vez de mensagem genérica.
 
 | Cenário | Antes | Depois |
 |---|---|---|
-| Depósito SOL/USDT com saldo apertado | "insufficient funds" cripto + travamento | Validação prévia com mensagem em PT-BR clara |
-| RPC público 403 | SDK quebra silenciosamente | Helius forçado; logs de fallback se algum endpoint do SDK escapar |
-| Múltiplas txs do Meteora | "Nenhuma carteira disponível" no meio | `walletsRef` vivo; espera 4s por wallets se necessário |
-| Erro genérico no toast | "Falha ao depositar" | "Saldo SOL insuficiente. Você tem 0.13, precisa de 0.20." |
-| Botão "Máx" no diálogo | inexistente, usuário chuta valor | Calcula saldo − 0.07 SOL automaticamente |
+| Depósito SOL/USDT com USDT abaixo do solicitado | Erro `0x1` cripto após assinar | Pre-flight simula → mensagem "Saldo USDT insuficiente" |
+| RPC público 403 dentro do SDK | Quebra silenciosa em `getActiveBin` | Helius forçado globalmente; retry com fallback |
+| 2ª tx falha por wallets reciclando | "Carteira Whaile inicializando" | Espera 8s + fallback explícito para `getProvider` legacy |
+| Erro de programa específico | Hash de instrução cripto | "Falha em InitializePosition. Tente reduzir o valor." |
+| Depósito ínfimo (rent-poor) | Trava sem erro claro | Bloqueio com valor mínimo sugerido |
 
 ### Arquivos alterados
 
-1. `src/services/solana/meteoraLiquidity.ts` — RPC explícito, validação de saldo SOL/SPL pré-tx, propagação de erros claros.
-2. `src/components/earn/SolanaLiquidityPools.tsx` — exibir saldo + botão "Máx" + validação inline.
-3. `src/contexts/UnifiedWalletContext.tsx` — `walletsRef` vivo + espera curta por wallets no `signTransactionFn`.
-4. `src/services/solana/signTransaction.ts` — mensagem específica para Privy não inicializado em vez de "Nenhuma carteira".
-5. `src/hooks/useMeteoraLiquidity.ts` — repassar `result.error` no toast (não mais genérico).
+1. `src/services/solana/meteoraLiquidity.ts` — `getSplTokenBalance` cobrindo ambos os programas + retorno `null` em falha; pre-flight `simulateTransaction`; parser de log de erro; força Helius via patch.
+2. `src/contexts/UnifiedWalletContext.tsx` — espera ampliada para 8s + fallback explícito `getProvider` quando `resolveWallet` retorna `null`.
+3. `src/components/earn/SolanaLiquidityPools.tsx` — validação de valor mínimo no diálogo.
 
 Sem mudança em backend, banco, outras telas (Staking, Farming, Lending, RWA), Alfred ou onboarding.
 
