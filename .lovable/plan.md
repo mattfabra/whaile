@@ -1,55 +1,73 @@
 
 
-## Correção definitiva do sizing da perna SOL no Zap-in
+## Acelerar carregamento das abas Liquidez e Farming
 
-### Diagnóstico
+### Causa raiz da lentidão
 
-A mensagem `Pre-flight blocked: Após as conversões, não sobrou SOL suficiente...` confirma duas coisas:
+Investigando `src/services/solana/meteoraFarming.ts` e `src/services/solana/meteoraLiquidity.ts`, identifiquei que **toda listagem é sequencial** e cada pool dispara dezenas de RPC calls pesadas:
 
-1. **O diagnóstico está finalmente correto** — o parser identificou que a falha é mesmo na perna SOL/WSOL (via `SyncNative` antes do `TransferChecked`), não mais culpando USDT injustamente. Essa parte do plano anterior funcionou.
-2. **O sizing da perna SOL ainda é otimista demais** — quando o pre-flight simula a transação real, o saldo de SOL não cobre: depósito + WSOL wrap + rent do position account + rent dos 2 ATAs + priority fee do Helius + fee de rede.
+1. **`getPoolsInfo` (Farming) e `getLiquidityPoolsInfo` (Liquidez)** rodam um `for ... await` em cima de 3 e 7 pools respectivamente, e dentro de cada iteração chamam:
+   - `DLMM.create(connection, poolAddress)` — que internamente faz **vários `getAccountInfo` + `getMultipleAccounts`** para descobrir bin arrays.
+   - `dlmmPool.getActiveBin()` — outra round-trip RPC.
+   - O `for` espera o pool anterior terminar antes de começar o próximo. Resultado: ~7 pools × ~1–2s cada = **7–15s só para a aba abrir**.
 
-A fórmula atual `(currentSol - 0.085) * 0.97` deixa um buffer dinâmico que **falha quando o saldo é apertado**, porque ela presume que 0.085 SOL chega para todos os custos paralelos da Meteora — e na prática a posição DLMM consome próximo de 0.06 SOL só de rent + ~0.01 SOL de priority fee.
+2. **`loadEarnings` (Farming) e `loadOnChainPositions` (Liquidez)** fazem outro `for await` por pool depois que os depósitos chegam, mesmo quando o usuário não tem posição naquele pool. Cada chamada `getUserPositionValue` / `getUserLiquidityPosition` reaproveita o `dlmmCache` (bom), mas ainda chama `getPositionsByUserAndLbPair` de forma sequencial — adiciona mais alguns segundos.
 
-### Solução: orçamento absoluto, não percentual
+3. **Sem cache entre re-renders**: cada vez que o usuário troca de aba, o hook re-monta e refaz tudo do zero, mesmo que os dados de pool tenham acabado de ser buscados há 5 segundos.
 
-Trocar a heurística de margens percentuais por um **orçamento fixo de custos conhecidos da Meteora**, calibrado pelos próprios logs do erro:
+4. **Skeleton bloqueante**: `isLoading` só vira `false` quando **todos** os pools terminam. Não há renderização incremental.
 
-| Item | Custo estimado |
-|---|---|
-| Position account rent | ~0.057 SOL |
-| 2 ATAs rent (token A + token B) | ~0.004 SOL |
-| WSOL ATA wrap rent | ~0.002 SOL |
-| Network fee (5 sigs aprox) | ~0.001 SOL |
-| Priority fee (Helius dinâmico) | até ~0.015 SOL |
-| **Total reserva Meteora** | **~0.08 SOL** |
+5. **`fetchDexScreenerData` é serial com o resto** — pequeno, mas soma latência.
 
-Essa reserva fica acima do `LIQUIDITY_SOL_BUFFER` atual (0.07) e separada do "saldo de segurança do usuário".
+### O que vai mudar
 
-### Mudanças de código
+#### 1) Paralelizar todas as buscas de pool (`Promise.all` em vez de `for await`)
+- **`src/services/solana/meteoraFarming.ts > getPoolsInfo`**: trocar o `for` por `Promise.all(Object.entries(...).map(async ...))`. Mantém o `dlmmCache` e o `withTimeoutFallback` por pool (cada pool isolado, um pool lento não trava os outros).
+- **`src/services/solana/meteoraLiquidity.ts > getLiquidityPoolsInfo`**: mesma mudança. Os 7 pools passam a carregar em paralelo. Tempo cai de ~7×t para ~1×t.
+- **`src/hooks/useMeteoraFarming.ts > loadEarnings`** e **`useMeteoraLiquidity.ts > loadOnChainPositions`**: paralelizar com `Promise.all`, e **pular pools sem depósito antes da chamada RPC** (já tem o early-continue, manter).
 
-**`src/services/solana/meteoraLiquidity.ts`**
-- Aumentar `RENT_BUFFER_SOL` de `0.06` para `0.075` (cobre rent da position + ATAs + WSOL wrap + priority fee real).
-- `LIQUIDITY_SOL_BUFFER` passa de ~0.07 para ~0.085 SOL automaticamente.
-- Atualizar mensagem do pre-flight bloqueado para informar o novo valor reservado.
+#### 2) Cache module-scope com TTL para resultados de pool
+- Adicionar em ambos os services um cache de `getPoolsInfo()` / `getLiquidityPoolsInfo()` com TTL de 60s.
+- Resultado: trocar de aba Liquidez → Staking → Liquidez não refaz nada nos primeiros 60s. Idem se o usuário entra em Earn pela primeira vez no dia e troca entre tabs.
+- Cache invalidável manualmente via `refreshData()` (botão de refresh continua funcionando).
 
-**`src/services/solana/meteoraZapIn.ts`**
-- Substituir `SOL_EXTRA_RESERVE = 0.015` por `SOL_EXTRA_RESERVE = 0.025` (folga adicional para flutuação de priority fee e arredondamentos de wrap).
-- Mudar `SOL_SAFETY = 0.97` para `SOL_SAFETY = 0.95` (margem maior em pares com SOL).
-- Ajustar `computeSolLeg` para nunca passar mais que `currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE - 0.005` (folga final fixa de 5 milisol).
-- Acrescentar um piso mínimo: se `finalSOL < 0.01 SOL`, retornar erro amigável imediato — abaixo disso a Meteora rejeita por dust.
-- Quando `source === 'SOL'` e o pool tem SOL, o cálculo deve descontar **antes** das duas reservas, em vez de aplicar margem percentual sobre o valor cheio.
+#### 3) Render incremental: mostrar pools assim que chegam
+- Em `useMeteoraFarming.ts` e `useMeteoraLiquidity.ts`, em vez de aguardar todos os pools antes de `setPools(...)`, fazer:
+  - Renderizar imediatamente uma lista "esqueleto" dos pools (já sabemos os nomes/pares — vêm do objeto estático `LIQUIDITY_POOLS` / `DLMM_POOLS`).
+  - Atualizar APY/TVL/feeRate de cada card individualmente conforme o `Promise.all` resolve.
+- Implementação: fazer `setPools` com os metadados estáticos + `available: true, estimatedApy: 0` antes do RPC; depois cada `Promise.allSettled` atualiza só o pool correspondente via `setPools(prev => prev.map(...))`.
+- `isLoading` vira `false` imediatamente após o setState inicial — usuário vê os cards e botões "Depositar" funcionais em <100ms.
 
-**Logs**
-- Adicionar no log `Pre-deposit diagnostics` o cálculo passo-a-passo: `currentSol`, `LIQUIDITY_SOL_BUFFER`, `SOL_EXTRA_RESERVE`, `solUsable`, `finalSOL` — para que, se ainda falhar, fique claro qual reserva está estourando.
+#### 4) Lazy DexScreener
+- `fetchDexScreenerData()` continua, mas dispara em paralelo com `DLMM.create` (não sequencial). Já fica assim com o `Promise.all` do item 1.
+
+#### 5) Lazy `getActiveBin` por pool
+- `getActiveBin()` só é necessário para mostrar o `feeRate`/APY no card. Como o card já renderiza com fallback "Rendimento variável", essa chamada vira opcional/diferida e não bloqueia exibição.
+
+### Arquivos alterados
+
+- `src/services/solana/meteoraFarming.ts` — paralelizar `getPoolsInfo`, adicionar cache TTL.
+- `src/services/solana/meteoraLiquidity.ts` — paralelizar `getLiquidityPoolsInfo`, adicionar cache TTL.
+- `src/hooks/useMeteoraFarming.ts` — render incremental + paralelização de `loadEarnings`.
+- `src/hooks/useMeteoraLiquidity.ts` — render incremental + paralelização de `loadOnChainPositions`.
 
 ### Sem alterações
-- Diagnóstico de erro (`parseProgramErrorLogs`) já está correto.
-- RPC central já está unificado.
-- Withdraw, posições antigas, banco, Alfred, outras abas.
 
-### Recomendação ao usuário
-Após o fix, testar **com pares sem SOL primeiro** (USDT/USDC pagando com USDT) para validar o resto do fluxo, depois testar SOL/USDT pagando com USDC (perna SOL vem do swap, mais previsível), e por último SOL/USDT pagando com SOL.
+- `LiquidityZapInDialog.tsx` (modal já corrigido).
+- Lógica de depósito/resgate (`addLiquidity`, `removeLiquidity`, zap-in).
+- Banco, Alfred, Staking, RWA, outras abas.
+- RPC central (`src/services/solana/rpc.ts`) — só será reaproveitado.
 
-Se ainda assim falhar com saldo de SOL apertado (< 0.2 SOL), a recomendação será exibir um aviso na UI antes da execução: *"Para depósitos em pares com SOL, recomendamos manter pelo menos 0.15 SOL livre na carteira além do valor a depositar."*
+### Resultado esperado
+
+- **Antes**: aba Liquidez/Farming demora 7–15s mostrando só skeleton.
+- **Depois**: cards aparecem instantaneamente com nome do par + botão "Depositar" funcional. APY/TVL/rendimento acumulado aparecem de forma incremental (1–2s cada) sem travar a UI. Trocar de aba dentro de 60s não refaz nenhuma chamada.
+
+### Critério de sucesso
+
+1. Abrir `/earn?tab=liquidity` mostra os 7 cards em <500ms (mesmo sem APY ainda).
+2. Abrir `/earn?tab=farming` mostra os 3 cards em <500ms.
+3. Trocar entre as duas abas é instantâneo dentro de 60s.
+4. Botão de refresh manual continua forçando recarga real.
+5. Depósito e resgate seguem funcionando exatamente como antes.
 
