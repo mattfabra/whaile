@@ -90,10 +90,11 @@ export function pickDefaultSourceToken(
   if (usdtBalance >= usdNeeded) return 'USDT';
   // Fallback: pick the largest USD-equivalent balance even if not enough
   const candidates: { token: ZapSourceToken; usd: number }[] = [
-    { token: 'SOL', usd: solUsdAvailable },
-    { token: 'USDC', usd: usdcBalance },
-    { token: 'USDT', usd: usdtBalance },
-  ].sort((a, b) => b.usd - a.usd);
+    { token: 'SOL' as ZapSourceToken, usd: solUsdAvailable },
+    { token: 'USDC' as ZapSourceToken, usd: usdcBalance },
+    { token: 'USDT' as ZapSourceToken, usd: usdtBalance },
+  ];
+  candidates.sort((a, b) => b.usd - a.usd);
   return candidates[0].usd > 0 ? candidates[0].token : null;
 }
 
