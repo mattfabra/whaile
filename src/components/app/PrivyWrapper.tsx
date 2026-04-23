@@ -157,10 +157,15 @@ const PrivyOverlayCleanup: React.FC = () => {
 
 export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
   const appId = import.meta.env.VITE_PRIVY_APP_ID;
+  const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL;
 
   if (!appId) {
     console.warn('[PrivyWrapper] VITE_PRIVY_APP_ID not set, rendering without Privy');
     return <>{children}</>;
+  }
+
+  if (!rpcUrl) {
+    console.error('[PrivyWrapper] VITE_SOLANA_RPC_URL not set — Privy will not work correctly without a configured Solana RPC');
   }
 
   return (
@@ -180,9 +185,9 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
         solana: {
           rpcs: {
             'solana:mainnet': {
-              rpc: createSolanaRpc(import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com') as any,
+              rpc: createSolanaRpc(rpcUrl) as any,
               rpcSubscriptions: createSolanaRpcSubscriptions(
-                (import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com').replace('https://', 'wss://')
+                rpcUrl.replace('https://', 'wss://')
               ) as any,
             },
           },
