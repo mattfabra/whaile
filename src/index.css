@@ -272,3 +272,15 @@
     }
   }
 }
+
+/* Liquidity Zap-in dialog: disable open/close animations to remove background flicker on mobile. */
+.liquidity-zap-dialog,
+.liquidity-zap-dialog ~ * {
+  animation: none !important;
+}
+[data-state="open"].liquidity-zap-dialog,
+[data-state="closed"].liquidity-zap-dialog {
+  animation: none !important;
+  transform: translate(-50%, -50%) !important;
+  opacity: 1 !important;
+}
