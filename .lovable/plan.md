@@ -1,65 +1,62 @@
 
 
-## Correção: saldos errados no modal de Liquidez + dropdown "Pagar com" abrindo/fechando
+## Correção: erro "Privy ainda inicializando" + bloqueio de saldo SOL para depósitos pequenos
 
-### Problema 1 — Saldos errados
+### Problema 1 — "Carteira Whaile (Privy) ainda inicializando" no `addLiquidity`
 
-No componente `LiquidityZapInDialog.tsx`, o campo "Saldo" mostra apenas o saldo **da moeda selecionada no momento** (SOL, USDC ou USDT), e ainda aplica regras que confundem o usuário:
+**Causa real**: O zap-in faz até 3 transações em sequência (swap A → swap B → addLiquidity). Os swaps usam `useSolanaSign` (hook oficial do Privy via `useSignTransaction`), mas o `addLiquidity` usa o `signTransaction` antigo do `UnifiedWalletContext`, que internamente chama `signLegacyTransaction()` em `signTransaction.ts`.
 
-- **SOL**: o valor exibido é `(solBalance − 0,085 SOL) × preço SOL × USD/BRL`. Se o usuário tem, por exemplo, 0,088 SOL, ele vê "Saldo: R$ 2,84" mesmo tendo R$ ~80 em SOL na carteira — porque o buffer de rede é subtraído ANTES de mostrar o saldo.
-- **USDC/USDT**: o lookup usa `tokens.find(t => t.mint === MINT)` — mas o `tokens` do `UnifiedWalletContext` agrega contas de Token Program **e** Token-2022, e em alguns casos o `symbol` vem do cache Jupiter em vez do mint canônico. Quando há contas duplicadas (ex.: USDC native + USDC bridged), o `find` pega a primeira e ignora o resto, mostrando saldo menor que o real.
-- O modal nunca mostra os 3 saldos juntos — o usuário troca de moeda no dropdown só para descobrir quanto tem de cada uma, e o dropdown está quebrado (problema 2), criando a sensação de que "tudo está errado".
+Entre o segundo swap e o `addLiquidity` passam 5–25 segundos (polling de saldo via `pollBalanceIncrease`, `getActiveBin`, criação da posição). Nesse intervalo o array `walletsRef.current` do Privy pode ficar momentaneamente sem o `provider.signTransaction` válido (rehydration do SDK), e `resolveWallet()` retorna `null`. Como o usuário Privy não tem `window.solana`, cai direto em `throwPrivyNotReady()`.
 
-### Problema 2 — Dropdown "Pagar com" abre e fecha imediatamente
+A "espera de 8s" existente em `signTransactionFn` só dispara quando `walletsRef.current` está **vazio** — não cobre o caso em que existe wallet mas o `provider` está temporariamente indisponível.
 
-Os guards atuais em `onPointerDownOutside` / `onInteractOutside` no `DialogContent` **não cobrem todos os casos**: o Radix `Select` dispara `pointerdown` no documento ANTES de o portal renderizar, e em mobile (`viewport 768x754`) o `touchstart` também escapa do guard. Adicionar mais seletores não resolve definitivamente — o componente `Select` em modal tem essa limitação conhecida.
+**Solução**: Migrar o `addLiquidity` para usar **o mesmo signer oficial do Privy** já usado nos swaps (`useSolanaSign.signLegacyTx`), eliminando a dependência do path legado problemático.
 
-### Solução
+- Adicionar em `useSolanaSign.ts` (se ainda não existir) um helper `signLegacyTx(tx, address)` que serializa uma `Transaction` e chama `signTransaction` do Privy via `@privy-io/react-auth/solana` — análogo ao `signVersionedTx` existente.
+- Em `useMeteoraZapIn.ts`, passar `signLegacyTx` do hook em vez de `signTransaction` do contexto para `executeZapIn({ signLegacyTx: ... })`.
+- Adicionar fallback de retry no executor: se `addLiquidityToPool` falhar especificamente com a mensagem "ainda inicializando", aguardar 1s e tentar novamente até 3x antes de devolver o erro ao usuário.
 
-#### 1) Substituir o `<Select>` por botões de toggle (3 opções inline, sem portal)
+### Problema 2 — "Saldo de SOL insuficiente" com R$ 39,44 disponíveis para depósito de R$ 10
 
-Como existem apenas 3 fontes (`SOL`, `USDC`, `USDT`), trocar o dropdown por uma linha de 3 botões "pílula" usando `ToggleGroup` (já disponível no projeto via shadcn) ou 3 `<Button>` lado a lado. Sem portal, sem `pointerdown` fora do dialog, sem race condition.
+**Causa real**: `validateZapInBalance` (linha 200-208) exige `solBalance ≥ sourceAmount + 0.085 SOL`. Para R$ 10 ≈ 0.025 SOL, precisaria de 0.025 + 0.085 = **0.11 SOL** total. O usuário tem ~0.13 SOL (39,44 BRL), que **deveria passar** — mas o cálculo de `sourceAmount` usa `solUsd` ainda em 0 quando a checagem roda (o `getSolUsdPrice` é assíncrono e pode resolver depois do click), gerando um `sourceAmount` incorreto, OU o saldo real do snapshot já está abaixo do buffer por flutuação de preço.
 
-Cada botão mostra: símbolo + saldo daquela moeda (em BRL) embaixo. O usuário vê os 3 saldos de uma vez e clica direto no que quer usar.
+Além disso, o buffer fixo de 0.085 SOL para depósitos pequenos é **proporcionalmente abusivo**: para R$ 10, exigir R$ 30+ adicionais de SOL livre na carteira é desproporcional. O custo real de rent + fees está mais perto de 0.06 SOL (rent da posição) + ~0.005 SOL (fees + priority).
 
-```text
-Pagar com:
-[ SOL          ]  [ USDC         ]  [ USDT         ]
-  R$ 82,40         R$ 12,34         R$ 0,00
-```
+**Solução**:
 
-#### 2) Corrigir o cálculo de saldo
+1. **Recalibrar o buffer**: dividir em dois constantes
+   - `RENT_BUFFER_SOL = 0.058` (mais próximo do rent real cobrado pela posição Meteora)
+   - `FEE_BUFFER_SOL = 0.012` (priority fees + tx fees + wrap rounding)
+   - Total: **~0.07 SOL** (vs 0.085 atual). Reduz em ~R$ 5 a barreira para depósitos pequenos.
+   
+2. **Ajustar mensagem de erro** em `validateZapInBalance` para diferenciar:
+   - Se `solBalance < buffer`: "Você precisa de pelo menos X SOL livre só para taxa/rent."
+   - Se `solBalance >= buffer` mas `solBalance < sourceAmount + buffer`: "Você tem Y SOL. Para depositar R$ N precisa de Z SOL (depósito + reserva)." Hoje a mensagem mistura tudo.
+   
+3. **Garantir `solUsd` carregado antes de habilitar o botão Confirmar** no `LiquidityZapInDialog.tsx` — desabilitar e mostrar "Carregando preço do SOL..." se `solUsd === 0` e `source === 'SOL'`. Hoje, se `solUsd` resolveu como 0 (falha do Jupiter), o `sourceAmount` sai zerado e a validação confunde o usuário.
 
-- **SOL**: mostrar saldo bruto na linha do botão (`solBalance × solUsd × usdBrl`), e exibir o aviso "reservaremos ~0,085 SOL para taxa" apenas como nota abaixo. Não subtrair o buffer do número exibido.
-- **USDC/USDT**: somar **todas** as entradas do array `tokens` cujo `mint` bater com o mint canônico — não apenas a primeira. Isso captura corretamente saldos espalhados entre Token Program e Token-2022, ou múltiplas ATAs.
-- Internamente, o `sourceBalance` usado para validar `exceedsBalance` continua subtraindo o buffer no caso do SOL — só a UI fica honesta.
+4. **Sincronizar o cálculo de `sourceBalance` exibido na UI** com o usado em `validateZapInBalance` — hoje a UI mostra saldo bruto e `exceedsBalance` usa saldo - buffer, o que pode mostrar "saldo R$ 39 ✓" mas erro "insuficiente" no submit. Adicionar tooltip/nota: "Disponível para depositar: R$ X (após reserva de rede)."
 
-#### 3) Remover os guards `onPointerDownOutside` / `onInteractOutside` agora desnecessários
+### Arquivos a alterar
 
-Como o Select sai, os guards anti-fechamento do Dialog viram código morto e podem ser removidos.
-
-### Arquivos alterados
-
-- `src/components/earn/LiquidityZapInDialog.tsx`
-  - Trocar `Select`/`SelectContent`/`SelectItem` por 3 botões inline (`ToggleGroup` ou Button group).
-  - Mostrar os 3 saldos (BRL) na própria linha de seleção.
-  - Remover handlers `onPointerDownOutside` / `onInteractOutside`.
-- `src/hooks/useMeteoraZapIn.ts`
-  - Trocar `tokens.find(...)` por `tokens.filter(...).reduce((s,t)=>s+t.amount,0)` para USDC e USDT, garantindo soma de múltiplas ATAs.
-  - (Sem mudança no `solBalance` — já vem agregado e correto do contexto.)
+- `src/hooks/useSolanaSign.ts` — adicionar/expor `signLegacyTx` se ainda não existir.
+- `src/hooks/useMeteoraZapIn.ts` — usar `signLegacyTx` do hook Privy em vez do `signTransaction` do contexto; adicionar retry específico para erro "ainda inicializando".
+- `src/services/solana/meteoraLiquidity.ts` — recalibrar `RENT_BUFFER_SOL` (0.058) e `FEE_BUFFER_SOL` (0.012); manter export `LIQUIDITY_SOL_BUFFER`.
+- `src/services/solana/meteoraZapIn.ts` — refinar mensagens de `validateZapInBalance` (separar "buffer falta" vs "depósito + buffer falta").
+- `src/components/earn/LiquidityZapInDialog.tsx` — bloquear Confirmar enquanto `solUsd === 0` e `source === 'SOL'`; mostrar "Disponível para depósito" abaixo do saldo bruto quando SOL.
 
 ### Sem alterações
 
-- `UnifiedWalletContext` (saldo on-chain já é lido corretamente).
-- Lógica de execução do zap-in (`meteoraZapIn.ts`).
-- Withdraw, posições, banco, Alfred, outras abas.
-- Modal de farming (mesmo dropdown não existe lá).
+- Lógica de execução do zap-in (swaps, polling, addLiquidity SDK calls).
+- `signTransaction.ts` (continua sendo usado por outras partes do app).
+- Dropdown/botões de "Pagar com" (já corrigidos).
+- Withdraw, posições, banco, outras abas.
 
 ### Critério de sucesso
 
-1. Abrir o modal "Depositar em SOL/USDT" mostra os três saldos (SOL, USDC, USDT) já visíveis em BRL, sem precisar abrir nenhum dropdown.
-2. Cada saldo bate com o que aparece no Personal Portfolio / wallet on-chain (validar com a aba "Minha Carteira").
-3. Trocar entre as 3 moedas é instantâneo, com 1 clique, sem nada fechando.
-4. O aviso "reservaremos ~0,085 SOL para taxa" continua aparecendo só quando SOL está selecionado.
-5. Depósito segue funcionando normalmente nos 3 modos (pagar com SOL / USDC / USDT).
+1. Depósito de R$ 10 em SOL/USDT pagando com SOL, com saldo de ~0.10 SOL na carteira: passa pré-validação e executa.
+2. Após dois swaps Jupiter, o `addLiquidity` assina sem cair em "Privy inicializando" (ou se cair, o retry automático resolve nos próximos 1-2s).
+3. Mensagem de saldo insuficiente fica clara sobre o que falta (buffer vs depósito).
+4. Botão Confirmar fica desabilitado com aviso enquanto preço de SOL não carrega.
+5. Withdraw e demais fluxos seguem funcionando inalterados.
 
