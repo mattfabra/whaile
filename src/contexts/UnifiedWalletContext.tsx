@@ -5,10 +5,10 @@ import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { SOLANA_KNOWN_TOKENS } from '@/config/knownTokens';
 import { signLegacyTransaction } from '@/services/solana/signTransaction';
 import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTokenCache';
+import { getSolanaConnection, getSolanaRpcUrl } from '@/services/solana/rpc';
 
 type WalletType = 'whaile' | 'external' | null;
 
-const FALLBACK_RPC_URL = 'https://api.mainnet-beta.solana.com';
 const TOKEN_PROGRAM_IDS = [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID] as const;
 
 interface TokenInfo {
@@ -114,7 +114,8 @@ const parseTokenBalance = (tokenAmount: any, trustedDecimals?: number): { amount
 };
 
 const fetchBalancesFromRpc = async (rpcUrl: string, walletAddress: string) => {
-  const connection = new Connection(rpcUrl, 'confirmed');
+  // Always use the canonical Helius connection — single source of truth.
+  const connection = getSolanaConnection();
   const pubkey = new PublicKey(walletAddress);
   const [lamports, ...accountGroups] = await Promise.all([
     connection.getBalance(pubkey),
@@ -270,50 +271,17 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     console.log('[UnifiedWallet] 🔍 Fetching on-chain balances for active address:', activeAddress, '| type:', activeWalletType);
     setIsLoadingBalance(true);
     try {
-      const results = await Promise.allSettled(
-        BALANCE_RPC_URLS.map((rpcUrl) => fetchBalancesFromRpc(rpcUrl, activeAddress))
-      );
+      // Single canonical RPC read — no merge, no fallback, no "max value" trick.
+      const result = await fetchBalancesFromRpc(getSolanaRpcUrl(), activeAddress);
 
-      const successfulResults = results
-        .filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof fetchBalancesFromRpc>>> => result.status === 'fulfilled')
-        .map(result => result.value);
-
-      if (successfulResults.length === 0) {
-        throw new Error('Nenhum RPC conseguiu carregar os saldos on-chain.');
-      }
-
-      const mergedTokens = new Map<string, TokenInfo>();
-      let nextSolBalance = 0;
-
-      for (const result of successfulResults) {
-        nextSolBalance = Math.max(nextSolBalance, result.solBalance);
-
-        result.tokenMap.forEach((token, mint) => {
-          const existing = mergedTokens.get(mint);
-          if (!existing || token.amount > existing.amount) {
-            mergedTokens.set(mint, token);
-          }
-        });
-      }
-
-      setSolBalance(nextSolBalance);
-      const finalTokens = Array.from(mergedTokens.values()).sort((a, b) => b.amount - a.amount);
+      setSolBalance(result.solBalance);
+      const finalTokens = Array.from(result.tokenMap.values()).sort((a, b) => b.amount - a.amount);
       setTokens(finalTokens);
       console.log('[UnifiedWallet] ✅ Balances loaded:', {
-        sol: nextSolBalance,
+        sol: result.solBalance,
         tokenCount: finalTokens.length,
         mints: finalTokens.map(t => `${t.symbol ?? '?'}=${t.amount}`),
       });
-
-      const rpcDisagreements = successfulResults.filter((result) => {
-        const jitoAmount = result.tokenMap.get('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn')?.amount ?? 0;
-        const mergedJitoAmount = mergedTokens.get('J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn')?.amount ?? 0;
-        return jitoAmount !== mergedJitoAmount;
-      });
-
-      if (rpcDisagreements.length > 0) {
-        console.warn('[UnifiedWallet] RPC divergence detected for SPL balances:', rpcDisagreements.map((item) => item.rpcUrl));
-      }
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
     } finally {
