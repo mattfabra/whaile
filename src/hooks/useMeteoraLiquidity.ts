@@ -121,15 +121,16 @@ export const useMeteoraLiquidity = () => {
     setOnChainPositions(positions);
   }, [REQUEST_TIMEOUT_MS, address, userDeposits]);
 
-  // Load all data
+  // Load all data — non-blocking: skeleton renders immediately
   const loadData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      await Promise.all([loadPools(), loadUserDeposits()]);
-    } finally {
-      setIsLoading(false);
-    }
+    setIsLoading(false);
+    await Promise.all([loadPools(), loadUserDeposits()]);
   }, [loadPools, loadUserDeposits]);
+
+  const refreshData = useCallback(async () => {
+    invalidateLiquidityPoolsInfoCache();
+    await loadData();
+  }, [loadData]);
 
   useEffect(() => {
     if (userDeposits.length > 0 && address) {
