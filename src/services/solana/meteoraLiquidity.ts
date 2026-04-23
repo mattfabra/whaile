@@ -364,7 +364,8 @@ export async function addLiquidityToPool(
     const msg = error?.message || 'Falha ao depositar';
 
     // Try parser first for instruction-level errors
-    const friendly = parseProgramErrorLogs(error, pool.tokenA.displayName, pool.tokenB.displayName);
+    const poolForErr = LIQUIDITY_POOLS[poolKey];
+    const friendly = parseProgramErrorLogs(error, poolForErr.tokenA.displayName, poolForErr.tokenB.displayName);
     if (friendly) return { success: false, error: friendly };
 
     if (msg.includes('insufficient funds') || msg.includes('0x1')) {
