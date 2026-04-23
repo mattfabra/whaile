@@ -4,7 +4,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { withTimeoutFallback } from '@/utils/asyncTimeout';
 import {
-  getPoolsInfo,
   getPoolsInfoSkeleton,
   fetchPoolsIncremental,
   invalidatePoolsInfoCache,
@@ -46,16 +45,23 @@ export const useMeteoraFarming = () => {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isCompounding, setIsCompounding] = useState(false);
 
-  // Load pools info
+  // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
   const loadPools = useCallback(async () => {
     try {
-      const poolsData = await withTimeoutFallback(getPoolsInfo(), REQUEST_TIMEOUT_MS, [], 'farming pools');
-      setPools(poolsData);
+      setPools(getPoolsInfoSkeleton());
+      await fetchPoolsIncremental((pool) => {
+        setPools((prev) => {
+          const idx = prev.findIndex((p) => p.key === pool.key);
+          if (idx === -1) return [...prev, pool];
+          const next = [...prev];
+          next[idx] = pool;
+          return next;
+        });
+      });
     } catch (err) {
       console.error('[useMeteoraFarming] Error loading pools:', err);
-      setPools([]);
     }
-  }, [REQUEST_TIMEOUT_MS]);
+  }, []);
 
   // Load user deposits from Supabase
   const loadUserDeposits = useCallback(async () => {
