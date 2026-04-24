@@ -22,6 +22,10 @@ export const SolanaLiquidityPools = () => {
 
   const [showZapDialog, setShowZapDialog] = useState(false);
   const [selectedPool, setSelectedPool] = useState<LiquidityPoolInfo | null>(null);
+  const [withdrawPool, setWithdrawPool] = useState<LiquidityPoolInfo | null>(null);
+  const { rate: brlRate } = useUsdBrlRate();
+  const { prices } = useCryptoPrices();
+  const solPrice = prices?.SOL?.usd ?? 180;
 
   if (!isConnected) {
     return (
