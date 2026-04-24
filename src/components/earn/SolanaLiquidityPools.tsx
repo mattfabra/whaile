@@ -7,8 +7,11 @@ import { Wallet, RefreshCw, Droplets, ArrowDownUp, Info } from 'lucide-react';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
+import { LiquidityPoolInfo, LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
 import { LiquidityZapInDialog } from './LiquidityZapInDialog';
+import { LiquidityWithdrawDialog } from './LiquidityWithdrawDialog';
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
 
 export const SolanaLiquidityPools = () => {
   const { isConnected } = useUnifiedWallet();
