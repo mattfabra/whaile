@@ -746,3 +746,61 @@ export async function getAllUserLiquidityPositionsOnchain(
   }
 }
 
+/**
+ * Fetch user DLMM positions via Meteora's public REST API.
+ * Endpoint: GET https://dlmm-api.meteora.ag/position/owner/{wallet}
+ * Returns positions across all DLMM pools; we filter to the 7 pairs in our catalog.
+ */
+export async function fetchDlmmPositionsViaApi(
+  walletAddress: string,
+): Promise<OnchainLiquidityDiscovery[]> {
+  try {
+    const res = await fetch(`https://dlmm-api.meteora.ag/position/owner/${walletAddress}`);
+    if (!res.ok) {
+      console.warn('[MeteoraLiquidity] DLMM API returned', res.status);
+      return [];
+    }
+    const raw = await res.json();
+    if (!Array.isArray(raw)) return [];
+
+    // Aggregate by pair_address (a wallet may have multiple positions per pair)
+    const byPair = new Map<string, { totalA: number; totalB: number }>();
+    for (const p of raw) {
+      const pairAddress: string | undefined = p?.pair_address;
+      if (!pairAddress) continue;
+      const poolKey = POOL_ADDRESS_TO_KEY[pairAddress.toLowerCase()];
+      if (!poolKey) continue; // outside our catalog
+
+      const pool = LIQUIDITY_POOLS[poolKey];
+      // The DLMM REST API exposes total deposit amounts as `total_x_amount` / `total_y_amount`
+      // (in raw token units). Some payload variants use `total_x` / `total_y`.
+      const rawX = Number(p?.total_x_amount ?? p?.total_x ?? 0);
+      const rawY = Number(p?.total_y_amount ?? p?.total_y ?? 0);
+      const tokenA = rawX / 10 ** pool.tokenA.decimals;
+      const tokenB = rawY / 10 ** pool.tokenB.decimals;
+
+      const cur = byPair.get(pairAddress) ?? { totalA: 0, totalB: 0 };
+      cur.totalA += tokenA;
+      cur.totalB += tokenB;
+      byPair.set(pairAddress, cur);
+    }
+
+    const out: OnchainLiquidityDiscovery[] = [];
+    for (const [pairAddress, totals] of byPair.entries()) {
+      const poolKey = POOL_ADDRESS_TO_KEY[pairAddress.toLowerCase()];
+      if (!poolKey) continue;
+      if (totals.totalA <= 1e-9 && totals.totalB <= 1e-9) continue;
+      out.push({
+        poolKey,
+        poolAddress: pairAddress,
+        totalTokenA: totals.totalA,
+        totalTokenB: totals.totalB,
+      });
+    }
+    return out;
+  } catch (err) {
+    console.warn('[MeteoraLiquidity] fetchDlmmPositionsViaApi failed:', err);
+    return [];
+  }
+}
+

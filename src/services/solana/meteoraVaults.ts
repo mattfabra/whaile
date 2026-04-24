@@ -61,26 +61,12 @@ export async function buildMeteoraVaultWithdrawTx(
   return VersionedTransaction.deserialize(txBuffer);
 }
 
-export async function getMeteoraVaultBalance(walletAddress: string): Promise<number> {
-  try {
-    const response = await fetch(
-      `https://app.meteora.ag/api/vault/positions?owner=${walletAddress}&mint=${USDC_MINT_ADDRESS}`
-    );
-
-    if (!response.ok) return 0;
-
-    const data = await response.json();
-    if (!data || !Array.isArray(data) || data.length === 0) return 0;
-
-    let total = 0;
-    for (const pos of data) {
-      total += pos.amount || 0;
-    }
-    return total;
-  } catch (error) {
-    console.warn('[MeteoraVault] Failed to fetch balance:', error);
-    return 0;
-  }
+export async function getMeteoraVaultBalance(_walletAddress: string): Promise<number> {
+  // The legacy endpoint `app.meteora.ag/api/vault/positions` returns 404 (it's not a public API).
+  // Vault balances should be derived from the SDK or on-chain accounts. For DLMM liquidity
+  // positions use `getAllUserLiquidityPositionsOnchain` / `fetchDlmmPositionsViaApi` from
+  // `meteoraLiquidity.ts` instead.
+  return 0;
 }
 
 export async function sendMeteoraVaultTransaction(
