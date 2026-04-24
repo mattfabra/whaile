@@ -84,6 +84,70 @@ function getConnection(): Connection {
   return getSolanaConnection();
 }
 
+/**
+ * Confirm a transaction with a hard timeout + polling fallback.
+ * Resolves on `confirmed` OR `finalized`. Rejects on timeout (45s) or on-chain error.
+ * Prevents the UI from getting stuck in "Processing..." when the RPC's WebSocket
+ * subscription never fires.
+ */
+async function confirmWithTimeout(
+  connection: Connection,
+  signature: string,
+  blockhash: string,
+  lastValidBlockHeight: number,
+  timeoutMs = 45_000,
+): Promise<void> {
+  const startedAt = Date.now();
+  let resolved = false;
+
+  // Strategy A: standard subscription-based confirmation
+  const subPromise = connection
+    .confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed')
+    .then((res) => {
+      if (res?.value?.err) {
+        throw new Error(`Transação revertida on-chain: ${JSON.stringify(res.value.err)}`);
+      }
+    });
+
+  // Strategy B: poll getSignatureStatuses every 2s
+  const pollPromise = new Promise<void>((resolve, reject) => {
+    const tick = async () => {
+      if (resolved) return;
+      try {
+        const statuses = await connection.getSignatureStatuses([signature]);
+        const st = statuses?.value?.[0];
+        if (st?.err) {
+          reject(new Error(`Transação revertida on-chain: ${JSON.stringify(st.err)}`));
+          return;
+        }
+        if (st?.confirmationStatus === 'confirmed' || st?.confirmationStatus === 'finalized') {
+          resolve();
+          return;
+        }
+      } catch {
+        // ignore transient RPC errors and keep polling
+      }
+      if (Date.now() - startedAt >= timeoutMs) {
+        reject(new Error(`Confirmação demorou. Verifique no Solscan: ${signature}`));
+        return;
+      }
+      setTimeout(tick, 2000);
+    };
+    setTimeout(tick, 2000);
+  });
+
+  // Hard timeout — even if both strategies hang
+  const timeoutPromise = new Promise<void>((_, reject) =>
+    setTimeout(() => reject(new Error(`Confirmação demorou. Verifique no Solscan: ${signature}`)), timeoutMs),
+  );
+
+  try {
+    await Promise.race([subPromise, pollPromise, timeoutPromise]);
+  } finally {
+    resolved = true;
+  }
+}
+
 const dlmmCache: Record<string, DLMM> = {};
 
 async function getDlmmPool(poolKey: LiquidityPoolKey): Promise<DLMM> {
@@ -500,11 +564,7 @@ export async function addLiquidityToPool(
         preflightCommitment: 'confirmed',
       });
 
-      await connection.confirmTransaction({
-        signature: txHash,
-        blockhash,
-        lastValidBlockHeight,
-      }, 'confirmed');
+      await confirmWithTimeout(connection, txHash, blockhash, lastValidBlockHeight);
 
       lastTxHash = txHash;
       console.log(`[MeteoraLiquidity] Transaction confirmed: ${txHash}`);
@@ -579,11 +639,7 @@ export async function removeLiquidityFromPool(
           preflightCommitment: 'confirmed',
         });
 
-        await connection.confirmTransaction({
-          signature: txHash,
-          blockhash,
-          lastValidBlockHeight,
-        }, 'confirmed');
+        await confirmWithTimeout(connection, txHash, blockhash, lastValidBlockHeight);
 
         lastTxHash = txHash;
       }
@@ -628,3 +684,65 @@ export async function getUserLiquidityPosition(
 export function getLiquidityPoolByKey(poolKey: LiquidityPoolKey) {
   return LIQUIDITY_POOLS[poolKey];
 }
+
+export interface OnchainLiquidityDiscovery {
+  poolKey: LiquidityPoolKey;
+  poolAddress: string;
+  totalTokenA: number;
+  totalTokenB: number;
+}
+
+// Reverse lookup: lbPair address (lowercased) → poolKey
+const POOL_ADDRESS_TO_KEY: Record<string, LiquidityPoolKey> = Object.entries(LIQUIDITY_POOLS).reduce(
+  (acc, [key, pool]) => {
+    acc[pool.address.toLowerCase()] = key as LiquidityPoolKey;
+    return acc;
+  },
+  {} as Record<string, LiquidityPoolKey>,
+);
+
+/**
+ * Discover ALL Meteora DLMM liquidity positions held by a wallet across the 7 known pools.
+ * Uses the static SDK helper that fans out a single getProgramAccounts call.
+ * Positions in pools outside our LIQUIDITY_POOLS catalog are ignored.
+ */
+export async function getAllUserLiquidityPositionsOnchain(
+  walletAddress: string,
+): Promise<OnchainLiquidityDiscovery[]> {
+  try {
+    const connection = getConnection();
+    const userPubkey = new PublicKey(walletAddress);
+    const map = await DLMM.getAllLbPairPositionsByUser(connection, userPubkey);
+
+    const out: OnchainLiquidityDiscovery[] = [];
+    for (const [lbPairAddress, info] of map.entries()) {
+      const poolKey = POOL_ADDRESS_TO_KEY[lbPairAddress.toLowerCase()];
+      if (!poolKey) continue; // pool not in our catalog
+      const pool = LIQUIDITY_POOLS[poolKey];
+
+      let totalTokenA = 0;
+      let totalTokenB = 0;
+      for (const lbPos of info.lbPairPositionsData) {
+        for (const bin of lbPos.positionData.positionBinData) {
+          totalTokenA += Number(bin.positionXAmount) / 10 ** pool.tokenA.decimals;
+          totalTokenB += Number(bin.positionYAmount) / 10 ** pool.tokenB.decimals;
+        }
+      }
+
+      // Only report meaningful balances (avoid dust noise from closed-but-not-cleaned positions)
+      if (totalTokenA > 1e-9 || totalTokenB > 1e-9) {
+        out.push({
+          poolKey,
+          poolAddress: pool.address,
+          totalTokenA,
+          totalTokenB,
+        });
+      }
+    }
+    return out;
+  } catch (err) {
+    console.warn('[MeteoraLiquidity] getAllUserLiquidityPositionsOnchain failed:', err);
+    return [];
+  }
+}
+

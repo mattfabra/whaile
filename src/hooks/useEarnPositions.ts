@@ -19,6 +19,8 @@ export interface EarnSummary {
   totalCurrentUsd: number;
   totalYieldUsd: number;
   totalDailyUsd: number;
+  liquidityCurrentUsd: number;
+  farmingCurrentUsd: number;
 }
 
 export interface StakingPositionItem {
@@ -580,6 +582,8 @@ export const useEarnPositions = () => {
       totalCurrentUsd,
       totalYieldUsd: Math.max(0, totalCurrentUsd - totalInvestedUsd),
       totalDailyUsd,
+      liquidityCurrentUsd,
+      farmingCurrentUsd,
     };
   }, [farmingPositions, liquidityPositions, protectedPosition, rwaPositions, solPrice, stakingPositions]);
 

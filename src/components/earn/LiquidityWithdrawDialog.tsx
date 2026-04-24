@@ -1,0 +1,100 @@
+import React, { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Loader2, Droplets } from 'lucide-react';
+import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+
+interface Position {
+  poolKey: string;
+  tokenASymbol: string;
+  tokenBSymbol: string;
+  currentA: number;
+  currentB: number;
+  earningsA: number;
+  earningsB: number;
+}
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  position: Position | null;
+  onConfirm: (poolKey: LiquidityPoolKey) => Promise<boolean>;
+  solPrice: number;
+  brlRate: number | null;
+}
+
+const fmt = (n: number, d = 4) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: d });
+
+export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, position, onConfirm, solPrice, brlRate }) => {
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+
+  if (!position) return null;
+
+  const tokenUsd = (sym: string, amt: number) => (sym === 'SOL' ? amt * solPrice : amt);
+  const currentUsd = tokenUsd(position.tokenASymbol, position.currentA) + tokenUsd(position.tokenBSymbol, position.currentB);
+  const feesUsd = tokenUsd(position.tokenASymbol, position.earningsA) + tokenUsd(position.tokenBSymbol, position.earningsB);
+  const fmtMoney = (usd: number) =>
+    brlRate ? `R$ ${fmt(usd * brlRate, 2)}` : `$ ${fmt(usd, 2)}`;
+
+  const handleConfirm = async () => {
+    setIsWithdrawing(true);
+    try {
+      const ok = await onConfirm(position.poolKey as LiquidityPoolKey);
+      if (ok) onClose();
+    } finally {
+      setIsWithdrawing(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!isWithdrawing && !v) onClose(); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Droplets className="h-5 w-5 text-primary" />
+            Resgatar liquidez
+          </DialogTitle>
+          <DialogDescription>
+            Os tokens (incluindo os rendimentos acumulados) serão devolvidos à sua carteira.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3 py-2">
+          <div className="rounded-lg border p-3 space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Par</span>
+              <span className="font-semibold">{position.tokenASymbol}/{position.tokenBSymbol}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Saldo atual</span>
+              <span className="font-semibold text-right">
+                {fmt(position.currentA)} {position.tokenASymbol}<br />
+                + {fmt(position.currentB)} {position.tokenBSymbol}
+              </span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Valor estimado</span>
+              <span className="font-semibold">{fmtMoney(currentUsd)}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Rendimento acumulado</span>
+              <span className="font-semibold text-accent">+{fmtMoney(feesUsd)}</span>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Você precisa de ~0,01 SOL livre para a taxa de rede. A confirmação pode levar alguns segundos.
+          </p>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button variant="outline" onClick={onClose} disabled={isWithdrawing} className="flex-1">
+            Cancelar
+          </Button>
+          <Button onClick={handleConfirm} disabled={isWithdrawing} className="flex-1">
+            {isWithdrawing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Resgatando...</>) : 'Confirmar resgate'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
