@@ -187,6 +187,34 @@ export const SolanaLiquidityPools = () => {
           refreshData();
         }}
       />
+
+      {/* Withdraw Dialog */}
+      <LiquidityWithdrawDialog
+        open={!!withdrawPool}
+        onClose={() => setWithdrawPool(null)}
+        position={withdrawPool ? (() => {
+          const dep = getPoolDeposit(withdrawPool.key);
+          const onchain = onChainPositions[withdrawPool.key];
+          const currentA = onchain?.totalTokenA ?? dep?.totalA ?? 0;
+          const currentB = onchain?.totalTokenB ?? dep?.totalB ?? 0;
+          return {
+            poolKey: withdrawPool.key,
+            tokenASymbol: withdrawPool.tokenA.displayName,
+            tokenBSymbol: withdrawPool.tokenB.displayName,
+            currentA,
+            currentB,
+            earningsA: Math.max(0, currentA - (dep?.totalA ?? 0)),
+            earningsB: Math.max(0, currentB - (dep?.totalB ?? 0)),
+          };
+        })() : null}
+        onConfirm={async (key) => {
+          const ok = await withdraw(key as LiquidityPoolKey);
+          if (ok) refreshData();
+          return ok;
+        }}
+        solPrice={solPrice}
+        brlRate={brlRate}
+      />
     </div>
   );
 };
