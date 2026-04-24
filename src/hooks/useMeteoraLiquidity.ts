@@ -46,7 +46,9 @@ const normalizeLiquidityPoolKey = (rawPool: string): LiquidityPoolKey | null => 
 
 export const useMeteoraLiquidity = () => {
   const { address, signTransaction, isConnected } = useUnifiedWallet();
-  const REQUEST_TIMEOUT_MS = 8000;
+  // Per-pool RPC calls are quick; bulk getProgramAccounts on Helius can take 15-30s.
+  const REQUEST_TIMEOUT_MS = 12000;
+  const BULK_DISCOVERY_TIMEOUT_MS = 60000;
 
   const [pools, setPools] = useState<LiquidityPoolInfo[]>([]);
   const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>([]);
