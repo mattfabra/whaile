@@ -2,15 +2,18 @@ import { Connection, PublicKey, Transaction, sendAndConfirmTransaction } from '@
 import { BN } from 'bn.js';
 import DLMM, { StrategyType } from '@meteora-ag/dlmm';
 
-// Meteora DLMM pool addresses (mainnet) — most liquid pairs
+// Meteora DLMM pool addresses (mainnet) — most liquid, verified pairs.
+// IMPORTANT: these MUST match real on-chain LB Pair accounts. Stale/invalid
+// addresses cause "LB Pair account ... not found" errors that pollute the console
+// and break the aggregation pipeline.
 const DLMM_POOLS = {
   'SOL/USDC': {
-    address: 'BVRbyLy6MCEq24cJFGE1mNbEpbh2KhJnaZLraKYqw4dC',
+    address: 'BGm1tav58oGcsQJehL9WXBFXF7D27vZsKefj4xJKD5Y',
     tokenA: { symbol: 'SOL', mint: 'So11111111111111111111111111111111111111112', decimals: 9 },
     tokenB: { symbol: 'USDC', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6 },
   },
   'SOL/USDT': {
-    address: 'HWg7yB3C1BnmTKFMtiLMnsMEhbzSJbBsyEF3rDHpVbEV',
+    address: '5DxCxFnf3mDREm9AVtpqHeaNrQv9kyzWKjYZ71gGf2yj',
     tokenA: { symbol: 'SOL', mint: 'So11111111111111111111111111111111111111112', decimals: 9 },
     tokenB: { symbol: 'USDT', mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6 },
   },
@@ -40,9 +43,11 @@ export interface UserPositionValue {
   totalTokenB: number;
 }
 
+import { getSolanaConnection } from './rpc';
+
 function getConnection(): Connection {
-  const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
-  return new Connection(rpcUrl, 'confirmed');
+  // Use centralized Helius RPC — never fall back to public mainnet (403 / rate-limit).
+  return getSolanaConnection();
 }
 
 // Cache DLMM instances to avoid re-creating
