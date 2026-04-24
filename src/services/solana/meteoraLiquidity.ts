@@ -639,11 +639,7 @@ export async function removeLiquidityFromPool(
           preflightCommitment: 'confirmed',
         });
 
-        await connection.confirmTransaction({
-          signature: txHash,
-          blockhash,
-          lastValidBlockHeight,
-        }, 'confirmed');
+        await confirmWithTimeout(connection, txHash, blockhash, lastValidBlockHeight);
 
         lastTxHash = txHash;
       }
