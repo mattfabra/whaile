@@ -12,6 +12,7 @@ import { InsuredAssets } from "./InsuredAssets";
 import { BalanceBreakdown } from "./BalanceBreakdown";
 import { LockedCollateralSection } from "./LockedCollateralSection";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
+import { LiquidityPositionsBlock } from "./LiquidityPositionsBlock";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 
