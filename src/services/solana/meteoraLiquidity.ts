@@ -456,13 +456,16 @@ export async function addLiquidityToPool(
       tx.recentBlockhash = blockhash;
       tx.feePayer = userPubkey;
 
-      // Co-sign with the position keypair if it's a required signer on this tx.
-      // Must happen BEFORE the user signs, so the slot is filled correctly.
-      const needsPositionSig = tx.signatures.some(s =>
-        s.publicKey.equals(positionKeypair.publicKey)
-      );
-      if (needsPositionSig) {
+      // Try to co-sign with positionKeypair on EVERY tx. partialSign throws if the key
+      // is not actually a required signer for this message — that's expected and safe to ignore.
+      // We can't rely on tx.signatures inspection here because the array is only fully populated
+      // after compileMessage() runs (during partialSign/serialize itself).
+      let positionSignedHere = false;
+      try {
         tx.partialSign(positionKeypair);
+        positionSignedHere = true;
+      } catch (e) {
+        // positionKeypair is not a signer for this tx (e.g. pre-instructions tx) — fine.
       }
 
       // Defensive log: which signers have non-zero signatures BEFORE wallet sign
@@ -470,7 +473,7 @@ export async function addLiquidityToPool(
         pk: s.publicKey.toBase58().slice(0, 8),
         signed: !!s.signature && !s.signature.every(b => b === 0),
       }));
-      console.log('[MeteoraLiquidity] signatures BEFORE wallet sign:', sigsBefore);
+      console.log('[MeteoraLiquidity] signatures BEFORE wallet sign:', sigsBefore, 'positionSignedHere:', positionSignedHere);
 
       const signedTx = await signTransaction(tx);
 
@@ -481,9 +484,8 @@ export async function addLiquidityToPool(
       }));
       console.log('[MeteoraLiquidity] signatures AFTER wallet sign:', sigsAfter);
 
-      // Re-sign with positionKeypair locally if Privy dropped its signature.
-      // We hold the private key in scope, so this is always deterministic and authoritative.
-      if (needsPositionSig) {
+      // Re-apply positionKeypair locally if Privy dropped it during the round-trip.
+      if (positionSignedHere) {
         const posSig = signedTx.signatures.find(s => s.publicKey.equals(positionKeypair.publicKey));
         const isMissing = !posSig?.signature || posSig.signature.every(b => b === 0);
         if (isMissing) {

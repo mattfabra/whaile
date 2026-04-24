@@ -1,40 +1,73 @@
-# Corrigir assinatura perdida da posição na Meteora
+## Problema
 
-## Diagnóstico (confirmado pela leitura dos arquivos)
+Novo erro ao adicionar liquidez no Meteora:
 
-A chave `GmG3JPi7XLhWU7stdYYhQj8yWf7RADS6QdN2XtdibkY6` que aparece no erro **não é a Whaile Wallet** — é o `positionKeypair.publicKey` gerado em `meteoraLiquidity.ts` linha 415 via `Keypair.generate()`. Cada nova tentativa cria uma chave nova, por isso muda a cada erro.
+```
+Missing signature for public key [4aXkGVRLhjQ7XRpBYYjXgr121VUpqbYVoNtNRmypkisp]
+```
 
-A `feePayer` da transação está correta: vem de `walletAddress` (sua Privy `3rYu...4RN2`), passada por `useMeteoraLiquidity` a partir de `useUnifiedWallet().address`, que respeita a política de exclusão mútua (Privy primeiro).
+Essa chave é o **`positionKeypair`** que geramos em `meteoraLiquidity.ts` (`Keypair.generate()`). Cada execução gera uma chave diferente — por isso mudou em relação ao erro anterior (`GmG3...`).
 
-O problema real: o `positionKeypair` precisa **co-assinar** a tx (System Program exige assinatura de quem cria a conta). O fluxo atual:
+## Causa raiz
 
-1. `tx.partialSign(positionKeypair)` preenche o slot da posição.
-2. A tx vai pra `signLegacyTx` (Privy) para o usuário assinar como feePayer.
-3. Privy serializa/deserializa a tx, perdendo a assinatura parcial da posição.
-4. `useSolanaSign` tenta restaurar via snapshot, mas a restauração não está sendo efetiva (o `serialize()` em meteoraLiquidity linha 491 ainda falha com "Missing signature").
+O fluxo atual decide se precisa assinar com `positionKeypair` consultando `tx.signatures.some(...)` **antes** da transação ser compilada. Nesse momento o array `signatures` ainda não está totalmente populado — o web3.js só preenche os slots de signers quando `compileMessage()` é chamado (geralmente durante `serialize`/`partialSign` do wallet).
+
+Resultado: `needsPositionSig` retorna `false` para a transação principal, pulamos o `partialSign(positionKeypair)`, e quando a Privy serializa a transação ela falha porque o slot do position keypair fica zerado.
+
+Adicionalmente, a SDK do Meteora pode retornar **múltiplas transações** (pre-instructions + main + post-instructions). A `position` só é signer da tx principal — mas a detecção atual é frágil entre as txs.
 
 ## Correção
 
-Mover a re-assinatura da posição para **depois** do retorno da Privy, dentro da própria `addLiquidityToPool`, onde o `positionKeypair` original (com chave privada) está em escopo. Isso elimina toda dependência de snapshot/replay no `useSolanaSign`.
+### `src/services/solana/meteoraLiquidity.ts` — função `addLiquidityToPool`
 
-### Mudança em `src/services/solana/meteoraLiquidity.ts`
+Substituir a heurística `tx.signatures.some(...)` por uma tentativa direta de `partialSign`, encapsulada em try/catch (o web3.js lança se a chave não for signer da mensagem — esse comportamento é esperado e seguro):
 
-No loop `for (const tx of transactions)` (linhas 455–505):
+```ts
+for (const tx of transactions) {
+  tx.recentBlockhash = blockhash;
+  tx.feePayer = userPubkey;
 
-- Continuar fazendo `tx.partialSign(positionKeypair)` antes de chamar `signTransaction(tx)` (necessário para a Privy ver o slot esperado).
-- **Após** receber `signedTx` da Privy, verificar se o slot da posição está zerado. Se estiver, chamar `signedTx.partialSign(positionKeypair)` de novo para re-aplicar a assinatura usando a chave privada local.
-- Só então serializar e enviar.
+  // Tenta co-assinar com positionKeypair em TODA tx.
+  // partialSign lança silenciosamente se a chave não é signer — capturamos.
+  let positionSignedHere = false;
+  try {
+    tx.partialSign(positionKeypair);
+    positionSignedHere = true;
+  } catch {
+    // positionKeypair não é signer dessa tx — ok, segue.
+  }
 
-Isso é determinístico: temos a chave privada do `positionKeypair` localmente, então podemos sempre re-assinar.
+  const signedTx = await signTransaction(tx);
 
-### Mudança em `src/hooks/useSolanaSign.ts`
+  // Reaplica localmente se Privy descartou (sempre que assinamos antes).
+  if (positionSignedHere) {
+    const slot = signedTx.signatures.find(s => s.publicKey.equals(positionKeypair.publicKey));
+    const isMissing = !slot?.signature || slot.signature.every(b => b === 0);
+    if (isMissing) {
+      signedTx.partialSign(positionKeypair);
+    }
+  }
 
-A lógica de snapshot/replay introduzida anteriormente continua útil como defesa, mas removeremos a validação final que aborta quando uma sig parcial está faltando — passa a ser responsabilidade do chamador (Meteora) re-assinar com seus próprios keypairs. Mantemos apenas a validação do feePayer.
+  const rawTx = signedTx.serialize();
+  // ...envia
+}
+```
 
-## Escopo
+Isso garante que:
+1. A assinatura do `positionKeypair` sempre será aplicada quando ele realmente for signer (sem depender de inspeção prematura de `tx.signatures`).
+2. Se a Privy descartar essa assinatura no round-trip, reaplicamos localmente — temos o keypair em escopo.
+3. Transações onde `position` não é signer (pre/post) continuam funcionando sem alteração.
 
-Tocaremos apenas:
-- `src/services/solana/meteoraLiquidity.ts > addLiquidityToPool` (re-assinar com `positionKeypair` depois da Privy)
-- `src/hooks/useSolanaSign.ts > signLegacyTx` (afrouxar validação de co-signers)
+Os logs defensivos atuais (`signatures BEFORE/AFTER wallet sign`) são preservados para diagnóstico.
 
-Sem mudanças em: withdraw, swaps, staking, farming, lending, Alfred, UnifiedWalletContext.
+### `src/hooks/useSolanaSign.ts`
+
+Sem mudanças adicionais. O snapshot de partial sigs já implementado continua sendo defesa secundária para outros co-signers que possam aparecer em fluxos futuros.
+
+## Resultado esperado
+
+- O depósito de liquidez no Meteora completa sem erro de "Missing signature".
+- Funciona tanto para pools que retornam uma única transação quanto múltiplas (pre-tx + main).
+- Nenhum impacto em outros módulos (Staking, Farming, Swap) que usam `useSolanaSign` separadamente.
+
+Após aprovação, aplicaremos somente a alteração descrita em `addLiquidityToPool` (≈10 linhas).
