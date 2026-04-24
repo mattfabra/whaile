@@ -722,10 +722,12 @@ export async function getAllUserLiquidityPositionsOnchain(
     const connection = getConnection();
     const userPubkey = new PublicKey(walletAddress);
     const map = await DLMM.getAllLbPairPositionsByUser(connection, userPubkey);
+    console.log('[MeteoraLiquidity] SDK returned', map.size, 'lbPair entries for', walletAddress);
 
     const out: OnchainLiquidityDiscovery[] = [];
     for (const [lbPairAddress, info] of map.entries()) {
       const poolKey = POOL_ADDRESS_TO_KEY[lbPairAddress.toLowerCase()];
+      console.log('[MeteoraLiquidity] entry', lbPairAddress, '→ poolKey:', poolKey, 'positions:', info?.lbPairPositionsData?.length ?? 0);
       if (!poolKey) continue;
       const pool = LIQUIDITY_POOLS[poolKey];
 
@@ -734,15 +736,26 @@ export async function getAllUserLiquidityPositionsOnchain(
       let feeA = 0;
       let feeB = 0;
       for (const lbPos of info.lbPairPositionsData) {
-        for (const bin of lbPos.positionData.positionBinData) {
-          totalTokenA += Number(bin.positionXAmount) / 10 ** pool.tokenA.decimals;
-          totalTokenB += Number(bin.positionYAmount) / 10 ** pool.tokenB.decimals;
+        const pd: any = lbPos.positionData ?? {};
+        // Prefer the aggregated totals (always present); fall back to per-bin if missing.
+        const aggX = pd.totalXAmount;
+        const aggY = pd.totalYAmount;
+        if (aggX != null || aggY != null) {
+          totalTokenA += Number(aggX ?? 0) / 10 ** pool.tokenA.decimals;
+          totalTokenB += Number(aggY ?? 0) / 10 ** pool.tokenB.decimals;
+        } else {
+          for (const bin of pd.positionBinData ?? []) {
+            totalTokenA += Number(bin.positionXAmount) / 10 ** pool.tokenA.decimals;
+            totalTokenB += Number(bin.positionYAmount) / 10 ** pool.tokenB.decimals;
+          }
         }
-        const fX = (lbPos.positionData as any).feeX;
-        const fY = (lbPos.positionData as any).feeY;
+        const fX = pd.feeX;
+        const fY = pd.feeY;
         if (fX) feeA += Number(fX) / 10 ** pool.tokenA.decimals;
         if (fY) feeB += Number(fY) / 10 ** pool.tokenB.decimals;
       }
+
+      console.log('[MeteoraLiquidity] aggregated', poolKey, { totalTokenA, totalTokenB, feeA, feeB });
 
       if (totalTokenA > 1e-9 || totalTokenB > 1e-9 || feeA > 1e-9 || feeB > 1e-9) {
         out.push({
