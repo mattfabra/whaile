@@ -197,7 +197,9 @@ export const useMeteoraLiquidity = () => {
       }
       setOnChainPositions((prev) => ({ ...prev, ...discoveredMap }));
 
-      setUserDeposits(Object.values(aggregated));
+      const finalDeposits = Object.values(aggregated);
+      console.log('[useMeteoraLiquidity] setando userDeposits:', finalDeposits, 'onChainPositions:', discoveredMap);
+      setUserDeposits(finalDeposits);
     } catch (err) {
       console.error('[useMeteoraLiquidity] Error loading deposits:', err);
     }
