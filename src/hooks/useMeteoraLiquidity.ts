@@ -191,6 +191,8 @@ export const useMeteoraLiquidity = () => {
         discoveredMap[pos.poolKey] = {
           totalTokenA: pos.totalTokenA,
           totalTokenB: pos.totalTokenB,
+          feeA: pos.feeA,
+          feeB: pos.feeB,
         };
       }
       setOnChainPositions((prev) => ({ ...prev, ...discoveredMap }));
