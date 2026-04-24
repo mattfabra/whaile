@@ -57,15 +57,28 @@ export const useMeteoraLiquidity = () => {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
   const discoverPositionsWithFallback = useCallback(async (walletAddress: string) => {
+    // Primary source: Meteora's public DLMM REST API (fast, no RPC quota burn)
+    const apiDiscovered = await withTimeoutFallback(
+      fetchDlmmPositionsViaApi(walletAddress),
+      REQUEST_TIMEOUT_MS,
+      [],
+      'DLMM API positions discovery'
+    );
+    if (apiDiscovered.length > 0) {
+      console.info('[useMeteoraLiquidity] DLMM API found positions:', apiDiscovered.map(p => p.poolKey));
+      return apiDiscovered;
+    }
+
+    // Fallback 1: SDK bulk on-chain discovery
     const bulkDiscovered = await withTimeoutFallback(
       getAllUserLiquidityPositionsOnchain(walletAddress),
       REQUEST_TIMEOUT_MS,
       [],
       'all liquidity positions discovery'
     );
-
     if (bulkDiscovered.length > 0) return bulkDiscovered;
 
+    // Fallback 2: per-pool individual checks
     const fallbackDiscovered = await Promise.all(
       LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
         const position = await withTimeoutFallback(
