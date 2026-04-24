@@ -564,11 +564,7 @@ export async function addLiquidityToPool(
         preflightCommitment: 'confirmed',
       });
 
-      await connection.confirmTransaction({
-        signature: txHash,
-        blockhash,
-        lastValidBlockHeight,
-      }, 'confirmed');
+      await confirmWithTimeout(connection, txHash, blockhash, lastValidBlockHeight);
 
       lastTxHash = txHash;
       console.log(`[MeteoraLiquidity] Transaction confirmed: ${txHash}`);
