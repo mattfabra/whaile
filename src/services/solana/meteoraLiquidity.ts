@@ -474,17 +474,21 @@ export async function addLiquidityToPool(
 
       const signedTx = await signTransaction(tx);
 
-      // Defensive log + abort if position signature was lost
+      // Defensive log: signers AFTER wallet sign
       const sigsAfter = signedTx.signatures.map(s => ({
         pk: s.publicKey.toBase58().slice(0, 8),
         signed: !!s.signature && !s.signature.every(b => b === 0),
       }));
       console.log('[MeteoraLiquidity] signatures AFTER wallet sign:', sigsAfter);
 
+      // Re-sign with positionKeypair locally if Privy dropped its signature.
+      // We hold the private key in scope, so this is always deterministic and authoritative.
       if (needsPositionSig) {
         const posSig = signedTx.signatures.find(s => s.publicKey.equals(positionKeypair.publicKey));
-        if (!posSig?.signature || posSig.signature.every(b => b === 0)) {
-          throw new Error('Assinatura da posição foi perdida durante a assinatura da carteira. Tente novamente.');
+        const isMissing = !posSig?.signature || posSig.signature.every(b => b === 0);
+        if (isMissing) {
+          console.log('[MeteoraLiquidity] Re-signing locally with positionKeypair (Privy dropped it)');
+          signedTx.partialSign(positionKeypair);
         }
       }
 
