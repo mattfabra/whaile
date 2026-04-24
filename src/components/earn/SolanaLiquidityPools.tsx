@@ -7,8 +7,11 @@ import { Wallet, RefreshCw, Droplets, ArrowDownUp, Info } from 'lucide-react';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
+import { LiquidityPoolInfo, LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
 import { LiquidityZapInDialog } from './LiquidityZapInDialog';
+import { LiquidityWithdrawDialog } from './LiquidityWithdrawDialog';
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
 
 export const SolanaLiquidityPools = () => {
   const { isConnected } = useUnifiedWallet();
@@ -19,6 +22,10 @@ export const SolanaLiquidityPools = () => {
 
   const [showZapDialog, setShowZapDialog] = useState(false);
   const [selectedPool, setSelectedPool] = useState<LiquidityPoolInfo | null>(null);
+  const [withdrawPool, setWithdrawPool] = useState<LiquidityPoolInfo | null>(null);
+  const { rate: brlRate } = useUsdBrlRate();
+  const { prices } = useCryptoPrices();
+  const solPrice = prices.find((p: any) => p.symbol === 'SOL')?.price ?? 180;
 
   if (!isConnected) {
     return (
@@ -150,7 +157,7 @@ export const SolanaLiquidityPools = () => {
                   <Button
                     variant="outline"
                     className="flex-1"
-                    onClick={() => withdraw(pool.key)}
+                    onClick={() => setWithdrawPool(pool)}
                     disabled={isWithdrawing}
                   >
                     {isWithdrawing ? (
@@ -179,6 +186,34 @@ export const SolanaLiquidityPools = () => {
         onSuccess={() => {
           refreshData();
         }}
+      />
+
+      {/* Withdraw Dialog */}
+      <LiquidityWithdrawDialog
+        open={!!withdrawPool}
+        onClose={() => setWithdrawPool(null)}
+        position={withdrawPool ? (() => {
+          const dep = getPoolDeposit(withdrawPool.key);
+          const onchain = onChainPositions[withdrawPool.key];
+          const currentA = onchain?.totalTokenA ?? dep?.totalA ?? 0;
+          const currentB = onchain?.totalTokenB ?? dep?.totalB ?? 0;
+          return {
+            poolKey: withdrawPool.key,
+            tokenASymbol: withdrawPool.tokenA.displayName,
+            tokenBSymbol: withdrawPool.tokenB.displayName,
+            currentA,
+            currentB,
+            earningsA: Math.max(0, currentA - (dep?.totalA ?? 0)),
+            earningsB: Math.max(0, currentB - (dep?.totalB ?? 0)),
+          };
+        })() : null}
+        onConfirm={async (key) => {
+          const ok = await withdraw(key as LiquidityPoolKey);
+          if (ok) refreshData();
+          return ok;
+        }}
+        solPrice={solPrice}
+        brlRate={brlRate}
       />
     </div>
   );

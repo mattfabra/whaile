@@ -10,6 +10,9 @@ import { useEarnPositions } from "@/hooks/useEarnPositions";
 import { StakingPositionCard } from "./StakingPositionCard";
 import { FarmingPositionCard } from "./FarmingPositionCard";
 import { RwaPositionCard, ProtectedPositionCard } from "./RwaPositionCard";
+import { LiquidityWithdrawDialog } from "./LiquidityWithdrawDialog";
+import { useState } from "react";
+import type { LiquidityPositionItem } from "@/hooks/useEarnPositions";
 
 interface EarnPositionsProps {
   onNavigateTab: (tab: string) => void;
@@ -63,6 +66,8 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     farmingActions,
     liquidityActions,
   } = useEarnPositions();
+
+  const [withdrawTarget, setWithdrawTarget] = useState<LiquidityPositionItem | null>(null);
 
   const hasPositions =
     stakingPositions.length > 0 ||
@@ -193,7 +198,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
                         variant="destructive"
                         className="flex-1"
                         disabled={liquidityActions.isWithdrawing}
-                        onClick={() => liquidityActions.withdraw(position.poolKey as any)}
+                        onClick={() => setWithdrawTarget(position)}
                       >
                         Resgatar tudo
                       </Button>
@@ -274,6 +279,27 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
           )}
         </section>
       )}
+
+      <LiquidityWithdrawDialog
+        open={!!withdrawTarget}
+        onClose={() => setWithdrawTarget(null)}
+        position={withdrawTarget ? {
+          poolKey: withdrawTarget.poolKey,
+          tokenASymbol: withdrawTarget.tokenASymbol,
+          tokenBSymbol: withdrawTarget.tokenBSymbol,
+          currentA: withdrawTarget.currentA,
+          currentB: withdrawTarget.currentB,
+          earningsA: withdrawTarget.earningsA,
+          earningsB: withdrawTarget.earningsB,
+        } : null}
+        onConfirm={async (key) => {
+          const ok = await liquidityActions.withdraw(key as any);
+          if (ok) refreshAll();
+          return ok;
+        }}
+        solPrice={solPrice}
+        brlRate={brlRate}
+      />
     </div>
   );
 };
