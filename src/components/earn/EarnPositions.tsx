@@ -198,7 +198,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
                         variant="destructive"
                         className="flex-1"
                         disabled={liquidityActions.isWithdrawing}
-                        onClick={() => liquidityActions.withdraw(position.poolKey as any)}
+                        onClick={() => setWithdrawTarget(position)}
                       >
                         Resgatar tudo
                       </Button>
