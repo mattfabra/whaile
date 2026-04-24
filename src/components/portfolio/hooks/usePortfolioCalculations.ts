@@ -10,10 +10,16 @@ import { Asset } from "@/types/wallet";
 interface UsePortfolioCalculationsOptions {
   onchainAssets?: Asset[];
   useOnchainOnly?: boolean;
+  /**
+   * Extra USD value to add to the portfolio total (e.g. liquidity + farming positions).
+   * These are NOT subtracted from the portfolio — they represent assets the user still owns
+   * but that aren't visible as fungible balances in their wallet.
+   */
+  extraPositionsUsd?: number;
 }
 
 export const usePortfolioCalculations = (options: UsePortfolioCalculationsOptions = {}) => {
-  const { onchainAssets, useOnchainOnly = false } = options;
+  const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0 } = options;
   const { assets: localAssets, stakingPositions, lendingPositions } = useWallet();
   const { prices, getPriceBySymbol } = useCryptoPrices();
   const [portfolioValue, setPortfolioValue] = useState(0);
