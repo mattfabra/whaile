@@ -84,6 +84,70 @@ function getConnection(): Connection {
   return getSolanaConnection();
 }
 
+/**
+ * Confirm a transaction with a hard timeout + polling fallback.
+ * Resolves on `confirmed` OR `finalized`. Rejects on timeout (45s) or on-chain error.
+ * Prevents the UI from getting stuck in "Processing..." when the RPC's WebSocket
+ * subscription never fires.
+ */
+async function confirmWithTimeout(
+  connection: Connection,
+  signature: string,
+  blockhash: string,
+  lastValidBlockHeight: number,
+  timeoutMs = 45_000,
+): Promise<void> {
+  const startedAt = Date.now();
+  let resolved = false;
+
+  // Strategy A: standard subscription-based confirmation
+  const subPromise = connection
+    .confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed')
+    .then((res) => {
+      if (res?.value?.err) {
+        throw new Error(`Transação revertida on-chain: ${JSON.stringify(res.value.err)}`);
+      }
+    });
+
+  // Strategy B: poll getSignatureStatuses every 2s
+  const pollPromise = new Promise<void>((resolve, reject) => {
+    const tick = async () => {
+      if (resolved) return;
+      try {
+        const statuses = await connection.getSignatureStatuses([signature]);
+        const st = statuses?.value?.[0];
+        if (st?.err) {
+          reject(new Error(`Transação revertida on-chain: ${JSON.stringify(st.err)}`));
+          return;
+        }
+        if (st?.confirmationStatus === 'confirmed' || st?.confirmationStatus === 'finalized') {
+          resolve();
+          return;
+        }
+      } catch {
+        // ignore transient RPC errors and keep polling
+      }
+      if (Date.now() - startedAt >= timeoutMs) {
+        reject(new Error(`Confirmação demorou. Verifique no Solscan: ${signature}`));
+        return;
+      }
+      setTimeout(tick, 2000);
+    };
+    setTimeout(tick, 2000);
+  });
+
+  // Hard timeout — even if both strategies hang
+  const timeoutPromise = new Promise<void>((_, reject) =>
+    setTimeout(() => reject(new Error(`Confirmação demorou. Verifique no Solscan: ${signature}`)), timeoutMs),
+  );
+
+  try {
+    await Promise.race([subPromise, pollPromise, timeoutPromise]);
+  } finally {
+    resolved = true;
+  }
+}
+
 const dlmmCache: Record<string, DLMM> = {};
 
 async function getDlmmPool(poolKey: LiquidityPoolKey): Promise<DLMM> {
