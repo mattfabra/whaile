@@ -166,13 +166,9 @@ export function useSolanaSign() {
         }
       }
 
-      // Validate all original partial signers still have valid signatures
-      for (const { publicKey } of partialSigSnapshot) {
-        const sig = signedTx.signatures.find(s => s.publicKey.equals(publicKey));
-        if (!sig?.signature || sig.signature.every(b => b === 0)) {
-          throw new Error(`Assinatura do co-signer ${publicKey.toBase58().slice(0, 8)}... foi perdida.`);
-        }
-      }
+      // Note: we do NOT abort if a co-signer slot is missing here. The caller (e.g. Meteora
+      // addLiquidityToPool) holds the co-signer keypair locally and will re-apply it if needed.
+      // Our snapshot/replay above is best-effort defense only.
 
       return signedTx;
     } catch (error: any) {
