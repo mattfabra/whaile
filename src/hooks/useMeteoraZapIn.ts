@@ -142,7 +142,7 @@ export const useMeteoraZapIn = () => {
         console.warn('[useMeteoraZapIn] Failed to persist deposit:', dbErr);
       }
 
-      toast.success('Liquidez depositada com sucesso!');
+      toast.success('✅ Investimento de Liquidez realizado! Acompanhe o rendimento em "Posições"', { duration: 7000 });
       return true;
     } catch (err: any) {
       console.error('[useMeteoraZapIn] Execute error:', err);
