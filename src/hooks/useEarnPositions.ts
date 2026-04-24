@@ -19,6 +19,8 @@ export interface EarnSummary {
   totalCurrentUsd: number;
   totalYieldUsd: number;
   totalDailyUsd: number;
+  liquidityCurrentUsd: number;
+  farmingCurrentUsd: number;
 }
 
 export interface StakingPositionItem {
