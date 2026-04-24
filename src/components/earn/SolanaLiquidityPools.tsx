@@ -25,7 +25,7 @@ export const SolanaLiquidityPools = () => {
   const [withdrawPool, setWithdrawPool] = useState<LiquidityPoolInfo | null>(null);
   const { rate: brlRate } = useUsdBrlRate();
   const { prices } = useCryptoPrices();
-  const solPrice = prices?.SOL?.usd ?? 180;
+  const solPrice = prices.find((p: any) => p.symbol === 'SOL')?.price ?? 180;
 
   if (!isConnected) {
     return (
