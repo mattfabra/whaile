@@ -24,6 +24,26 @@ export interface UserLiquidityDeposit {
   createdAt: string;
 }
 
+const LEGACY_POOL_KEY_ALIASES: Record<string, LiquidityPoolKey> = {
+  'BTC/USDC': 'Bitcoin/USDC',
+  'BTC/SOL': 'Bitcoin/SOL',
+  'WBTC/USDC': 'Bitcoin/USDC',
+  'WBTC/SOL': 'Bitcoin/SOL',
+  'ETH/USDC': 'Ethereum/USDC',
+  'ETH/SOL': 'Ethereum/SOL',
+  'WETH/USDC': 'Ethereum/USDC',
+  'WETH/SOL': 'Ethereum/SOL',
+};
+
+const normalizeLiquidityPoolKey = (rawPool: string): LiquidityPoolKey | null => {
+  const cleanPool = rawPool.replace(/^liq-/, '').trim();
+  if ((LIQUIDITY_POOL_KEYS as string[]).includes(cleanPool)) {
+    return cleanPool as LiquidityPoolKey;
+  }
+
+  return LEGACY_POOL_KEY_ALIASES[cleanPool] ?? null;
+};
+
 export const useMeteoraLiquidity = () => {
   const { address, signTransaction, isConnected } = useUnifiedWallet();
   const REQUEST_TIMEOUT_MS = 8000;
@@ -34,6 +54,41 @@ export const useMeteoraLiquidity = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+
+  const discoverPositionsWithFallback = useCallback(async (walletAddress: string) => {
+    const bulkDiscovered = await withTimeoutFallback(
+      getAllUserLiquidityPositionsOnchain(walletAddress),
+      REQUEST_TIMEOUT_MS,
+      [],
+      'all liquidity positions discovery'
+    );
+
+    if (bulkDiscovered.length > 0) return bulkDiscovered;
+
+    const fallbackDiscovered = await Promise.all(
+      LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
+        const position = await withTimeoutFallback(
+          getUserLiquidityPosition(walletAddress, poolKey),
+          REQUEST_TIMEOUT_MS,
+          null,
+          `liquidity discovery fallback ${poolKey}`
+        );
+
+        if (!position || (position.totalTokenA <= 0 && position.totalTokenB <= 0)) {
+          return null;
+        }
+
+        return {
+          poolKey,
+          poolAddress: '',
+          totalTokenA: position.totalTokenA,
+          totalTokenB: position.totalTokenB,
+        };
+      })
+    );
+
+    return fallbackDiscovered.filter(Boolean);
+  }, [REQUEST_TIMEOUT_MS]);
 
   // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
   const loadPools = useCallback(async () => {
@@ -58,6 +113,7 @@ export const useMeteoraLiquidity = () => {
   const loadUserDeposits = useCallback(async () => {
     if (!address) {
       setUserDeposits([]);
+      setOnChainPositions({});
       return;
     }
 
@@ -69,7 +125,7 @@ export const useMeteoraLiquidity = () => {
           .eq('wallet_address', address)
           .like('pool', 'liq-%')
           .order('created_at', { ascending: false }),
-        getAllUserLiquidityPositionsOnchain(address),
+        discoverPositionsWithFallback(address),
       ]);
 
       if (error) throw error;
@@ -77,7 +133,9 @@ export const useMeteoraLiquidity = () => {
       // Aggregate Supabase rows by pool
       const aggregated: Record<string, UserLiquidityDeposit> = {};
       for (const d of data || []) {
-        const poolKey = d.pool.replace('liq-', '');
+        const poolKey = normalizeLiquidityPoolKey(d.pool);
+        if (!poolKey) continue;
+
         if (!aggregated[poolKey]) {
           aggregated[poolKey] = {
             pool: poolKey,
@@ -118,11 +176,20 @@ export const useMeteoraLiquidity = () => {
         }
       }
 
+      const discoveredMap: Record<string, LiquidityPositionValue | null> = {};
+      for (const pos of onchainDiscovered) {
+        discoveredMap[pos.poolKey] = {
+          totalTokenA: pos.totalTokenA,
+          totalTokenB: pos.totalTokenB,
+        };
+      }
+      setOnChainPositions((prev) => ({ ...prev, ...discoveredMap }));
+
       setUserDeposits(Object.values(aggregated));
     } catch (err) {
       console.error('[useMeteoraLiquidity] Error loading deposits:', err);
     }
-  }, [address]);
+  }, [address, discoverPositionsWithFallback]);
 
   // Load on-chain position values
   const loadOnChainPositions = useCallback(async () => {
