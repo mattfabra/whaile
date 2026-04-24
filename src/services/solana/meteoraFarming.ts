@@ -43,9 +43,11 @@ export interface UserPositionValue {
   totalTokenB: number;
 }
 
+import { getSolanaConnection } from './rpc';
+
 function getConnection(): Connection {
-  const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
-  return new Connection(rpcUrl, 'confirmed');
+  // Use centralized Helius RPC — never fall back to public mainnet (403 / rate-limit).
+  return getSolanaConnection();
 }
 
 // Cache DLMM instances to avoid re-creating
