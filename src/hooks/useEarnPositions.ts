@@ -582,6 +582,8 @@ export const useEarnPositions = () => {
       totalCurrentUsd,
       totalYieldUsd: Math.max(0, totalCurrentUsd - totalInvestedUsd),
       totalDailyUsd,
+      liquidityCurrentUsd,
+      farmingCurrentUsd,
     };
   }, [farmingPositions, liquidityPositions, protectedPosition, rwaPositions, solPrice, stakingPositions]);
 
