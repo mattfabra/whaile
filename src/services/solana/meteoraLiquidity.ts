@@ -672,16 +672,25 @@ export async function getUserLiquidityPosition(
     let feeB = 0;
 
     for (const position of userPositions) {
-      for (const binData of position.positionData.positionBinData) {
-        totalTokenA += Number(binData.positionXAmount) / 10 ** pool.tokenA.decimals;
-        totalTokenB += Number(binData.positionYAmount) / 10 ** pool.tokenB.decimals;
+      const pd: any = position.positionData ?? {};
+      const aggX = pd.totalXAmount;
+      const aggY = pd.totalYAmount;
+      if (aggX != null || aggY != null) {
+        totalTokenA += Number(aggX ?? 0) / 10 ** pool.tokenA.decimals;
+        totalTokenB += Number(aggY ?? 0) / 10 ** pool.tokenB.decimals;
+      } else {
+        for (const binData of pd.positionBinData ?? []) {
+          totalTokenA += Number(binData.positionXAmount) / 10 ** pool.tokenA.decimals;
+          totalTokenB += Number(binData.positionYAmount) / 10 ** pool.tokenB.decimals;
+        }
       }
-      const fX = (position.positionData as any).feeX;
-      const fY = (position.positionData as any).feeY;
+      const fX = pd.feeX;
+      const fY = pd.feeY;
       if (fX) feeA += Number(fX) / 10 ** pool.tokenA.decimals;
       if (fY) feeB += Number(fY) / 10 ** pool.tokenB.decimals;
     }
 
+    console.log(`[MeteoraLiquidity] getUserLiquidityPosition ${poolKey}`, { totalTokenA, totalTokenB, feeA, feeB });
     return { totalTokenA, totalTokenB, feeA, feeB };
   } catch (err) {
     console.warn(`[MeteoraLiquidity] Failed to get position for ${poolKey}:`, err);

@@ -197,7 +197,9 @@ export const useMeteoraLiquidity = () => {
       }
       setOnChainPositions((prev) => ({ ...prev, ...discoveredMap }));
 
-      setUserDeposits(Object.values(aggregated));
+      const finalDeposits = Object.values(aggregated);
+      console.log('[useMeteoraLiquidity] setando userDeposits:', finalDeposits, 'onChainPositions:', discoveredMap);
+      setUserDeposits(finalDeposits);
     } catch (err) {
       console.error('[useMeteoraLiquidity] Error loading deposits:', err);
     }
@@ -227,9 +229,30 @@ export const useMeteoraLiquidity = () => {
         }
       })
     );
-    const positions: Record<string, LiquidityPositionValue | null> = {};
-    for (const [k, v] of entries) positions[k] = v;
-    setOnChainPositions(positions);
+    setOnChainPositions((prev) => {
+      const merged: Record<string, LiquidityPositionValue | null> = { ...prev };
+      for (const [k, v] of entries) {
+        const prevVal = prev[k];
+        const prevHasValue =
+          prevVal &&
+          ((prevVal.totalTokenA ?? 0) > 0 ||
+            (prevVal.totalTokenB ?? 0) > 0 ||
+            (prevVal.feeA ?? 0) > 0 ||
+            (prevVal.feeB ?? 0) > 0);
+        const newHasValue =
+          v &&
+          ((v.totalTokenA ?? 0) > 0 ||
+            (v.totalTokenB ?? 0) > 0 ||
+            (v.feeA ?? 0) > 0 ||
+            (v.feeB ?? 0) > 0);
+        // Never overwrite a known-good value with null/zero (per-pool re-fetch can lose data)
+        if (newHasValue || !prevHasValue) {
+          merged[k] = v;
+        }
+      }
+      console.log('[useMeteoraLiquidity] onChainPositions merged:', merged);
+      return merged;
+    });
   }, [REQUEST_TIMEOUT_MS, address, userDeposits]);
 
   // Load all data — non-blocking: skeleton renders immediately
