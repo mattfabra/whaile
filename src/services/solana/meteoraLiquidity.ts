@@ -465,7 +465,29 @@ export async function addLiquidityToPool(
         tx.partialSign(positionKeypair);
       }
 
+      // Defensive log: which signers have non-zero signatures BEFORE wallet sign
+      const sigsBefore = tx.signatures.map(s => ({
+        pk: s.publicKey.toBase58().slice(0, 8),
+        signed: !!s.signature && !s.signature.every(b => b === 0),
+      }));
+      console.log('[MeteoraLiquidity] signatures BEFORE wallet sign:', sigsBefore);
+
       const signedTx = await signTransaction(tx);
+
+      // Defensive log + abort if position signature was lost
+      const sigsAfter = signedTx.signatures.map(s => ({
+        pk: s.publicKey.toBase58().slice(0, 8),
+        signed: !!s.signature && !s.signature.every(b => b === 0),
+      }));
+      console.log('[MeteoraLiquidity] signatures AFTER wallet sign:', sigsAfter);
+
+      if (needsPositionSig) {
+        const posSig = signedTx.signatures.find(s => s.publicKey.equals(positionKeypair.publicKey));
+        if (!posSig?.signature || posSig.signature.every(b => b === 0)) {
+          throw new Error('Assinatura da posição foi perdida durante a assinatura da carteira. Tente novamente.');
+        }
+      }
+
       const rawTx = signedTx.serialize();
       const txHash = await connection.sendRawTransaction(rawTx, {
         skipPreflight: false,

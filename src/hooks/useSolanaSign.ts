@@ -120,6 +120,16 @@ export function useSolanaSign() {
     });
 
     try {
+      // Snapshot any partial signatures already present (e.g. position keypair from Meteora SDK)
+      // BEFORE serializing for Privy. Privy may strip or replace the signatures array, so we'll
+      // re-apply these after the wallet returns.
+      const partialSigSnapshot = tx.signatures
+        .filter(s => s.signature && !s.signature.every(b => b === 0))
+        .filter(s => !tx.feePayer || !s.publicKey.equals(tx.feePayer))
+        .map(s => ({ publicKey: s.publicKey, signature: Buffer.from(s.signature as Uint8Array) }));
+
+      console.log('[SolanaSign] Partial sigs to preserve:', partialSigSnapshot.map(s => s.publicKey.toBase58().slice(0, 8)));
+
       // Privy's useSignTransaction expects serialized bytes (Uint8Array), not the Transaction object.
       // Use requireAllSignatures:false so we can serialize even when only co-signers (e.g. position
       // keypair) have partially signed. Privy preserves the feePayer slot and adds its signature.
@@ -138,11 +148,29 @@ export function useSolanaSign() {
         signedTx = Transaction.from(bytes);
       }
 
+      // Re-apply preserved partial signatures if Privy dropped them during the round-trip.
+      for (const { publicKey, signature } of partialSigSnapshot) {
+        const slot = signedTx.signatures.find(s => s.publicKey.equals(publicKey));
+        const isMissing = !slot?.signature || slot.signature.every(b => b === 0);
+        if (isMissing) {
+          console.log('[SolanaSign] Re-applying lost partial sig for', publicKey.toBase58().slice(0, 8));
+          signedTx.addSignature(publicKey, signature);
+        }
+      }
+
       // Defensive validation: ensure feePayer signature is present and non-zero
       if (tx.feePayer) {
         const sig = signedTx.signatures.find(s => s.publicKey.equals(tx.feePayer!));
         if (!sig?.signature || sig.signature.every(b => b === 0)) {
           throw new Error('A carteira retornou uma assinatura inválida. Tente novamente.');
+        }
+      }
+
+      // Validate all original partial signers still have valid signatures
+      for (const { publicKey } of partialSigSnapshot) {
+        const sig = signedTx.signatures.find(s => s.publicKey.equals(publicKey));
+        if (!sig?.signature || sig.signature.every(b => b === 0)) {
+          throw new Error(`Assinatura do co-signer ${publicKey.toBase58().slice(0, 8)}... foi perdida.`);
         }
       }
 
