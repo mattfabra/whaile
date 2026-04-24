@@ -148,16 +148,21 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
         percentChange
       });
       
-      setPortfolioValue(totalValue);
-      setAvailableValue(totalAvailableValue);
+      // Add extra positions (liquidity + farming) — these are assets the user owns
+      // but don't show as fungible balances. NEVER subtract.
+      const finalTotal = totalValue + (extraPositionsUsd || 0);
+      const finalAvailable = totalAvailableValue + (extraPositionsUsd || 0);
+
+      setPortfolioValue(finalTotal);
+      setAvailableValue(finalAvailable);
       setPortfolioChange(percentChange);
     } else if (assets.length === 0 && (!stakingPositions || stakingPositions.length === 0) && (!lendingPositions || lendingPositions.length === 0)) {
       console.log("🏦 Portfolio Value - No assets, staking, or lending positions, resetting to 0");
-      setPortfolioValue(0);
-      setAvailableValue(0);
+      setPortfolioValue(extraPositionsUsd || 0);
+      setAvailableValue(extraPositionsUsd || 0);
       setPortfolioChange(0);
     }
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, onchainAssets, getPrice, getPriceBySymbol]);
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, onchainAssets, getPrice, getPriceBySymbol, extraPositionsUsd]);
 
   return {
     portfolioValue,
