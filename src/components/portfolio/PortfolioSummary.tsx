@@ -10,6 +10,7 @@ import { usePortfolioCalculations } from "./hooks/usePortfolioCalculations";
 import { usePortfolioRefresh } from "./hooks/usePortfolioRefresh";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
 import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
+import { useEarnPositions } from "@/hooks/useEarnPositions";
 
 export const PortfolioSummary = () => {
   const { assets: localAssets } = useWallet();
