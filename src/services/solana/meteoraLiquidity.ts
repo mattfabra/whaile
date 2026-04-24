@@ -684,3 +684,65 @@ export async function getUserLiquidityPosition(
 export function getLiquidityPoolByKey(poolKey: LiquidityPoolKey) {
   return LIQUIDITY_POOLS[poolKey];
 }
+
+export interface OnchainLiquidityDiscovery {
+  poolKey: LiquidityPoolKey;
+  poolAddress: string;
+  totalTokenA: number;
+  totalTokenB: number;
+}
+
+// Reverse lookup: lbPair address (lowercased) → poolKey
+const POOL_ADDRESS_TO_KEY: Record<string, LiquidityPoolKey> = Object.entries(LIQUIDITY_POOLS).reduce(
+  (acc, [key, pool]) => {
+    acc[pool.address.toLowerCase()] = key as LiquidityPoolKey;
+    return acc;
+  },
+  {} as Record<string, LiquidityPoolKey>,
+);
+
+/**
+ * Discover ALL Meteora DLMM liquidity positions held by a wallet across the 7 known pools.
+ * Uses the static SDK helper that fans out a single getProgramAccounts call.
+ * Positions in pools outside our LIQUIDITY_POOLS catalog are ignored.
+ */
+export async function getAllUserLiquidityPositionsOnchain(
+  walletAddress: string,
+): Promise<OnchainLiquidityDiscovery[]> {
+  try {
+    const connection = getConnection();
+    const userPubkey = new PublicKey(walletAddress);
+    const map = await DLMM.getAllLbPairPositionsByUser(connection, userPubkey);
+
+    const out: OnchainLiquidityDiscovery[] = [];
+    for (const [lbPairAddress, info] of map.entries()) {
+      const poolKey = POOL_ADDRESS_TO_KEY[lbPairAddress.toLowerCase()];
+      if (!poolKey) continue; // pool not in our catalog
+      const pool = LIQUIDITY_POOLS[poolKey];
+
+      let totalTokenA = 0;
+      let totalTokenB = 0;
+      for (const lbPos of info.lbPairPositionsData) {
+        for (const bin of lbPos.positionData.positionBinData) {
+          totalTokenA += Number(bin.positionXAmount) / 10 ** pool.tokenA.decimals;
+          totalTokenB += Number(bin.positionYAmount) / 10 ** pool.tokenB.decimals;
+        }
+      }
+
+      // Only report meaningful balances (avoid dust noise from closed-but-not-cleaned positions)
+      if (totalTokenA > 1e-9 || totalTokenB > 1e-9) {
+        out.push({
+          poolKey,
+          poolAddress: pool.address,
+          totalTokenA,
+          totalTokenB,
+        });
+      }
+    }
+    return out;
+  } catch (err) {
+    console.warn('[MeteoraLiquidity] getAllUserLiquidityPositionsOnchain failed:', err);
+    return [];
+  }
+}
+
