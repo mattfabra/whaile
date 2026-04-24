@@ -75,6 +75,8 @@ export interface LiquidityPoolInfo {
 export interface LiquidityPositionValue {
   totalTokenA: number;
   totalTokenB: number;
+  feeA?: number;
+  feeB?: number;
 }
 
 // Centralized Solana RPC (no public fallback — see src/services/solana/rpc.ts)

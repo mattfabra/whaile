@@ -1,73 +1,96 @@
-## Problema
+## Plano
 
-Novo erro ao adicionar liquidez no Meteora:
+### Objetivo
+Eliminar de vez as chamadas diretas do browser para `dlmm-api.meteora.ag`, buscar posições DLMM prioritariamente via SDK on-chain da Meteora, manter fallback sem CORS, e garantir que a posição USDT/USDC apareça em:
+- Earn → Posições
+- Earn → Liquidez (botão Resgatar no card)
+- Personal Portfolio
+- Portfolio Value
 
-```
-Missing signature for public key [4aXkGVRLhjQ7XRpBYYjXgr121VUpqbYVoNtNRmypkisp]
-```
+### Implementação
 
-Essa chave é o **`positionKeypair`** que geramos em `meteoraLiquidity.ts` (`Keypair.generate()`). Cada execução gera uma chave diferente — por isso mudou em relação ao erro anterior (`GmG3...`).
+1. **Remover a rota REST sem CORS do fluxo principal**
+   - Parar de usar `fetchDlmmPositionsViaApi()` como fonte primária em `useMeteoraLiquidity`.
+   - Garantir que nenhuma chamada client-side a `https://dlmm-api.meteora.ag/...` permaneça ativa.
+   - Manter a descoberta principal exclusivamente via SDK usando o RPC central (`getSolanaConnection`), sem fallback para `api.mainnet-beta.solana.com`.
 
-## Causa raiz
+2. **Fortalecer a descoberta on-chain via SDK da Meteora**
+   - Fazer `getAllUserLiquidityPositionsOnchain(wallet)` ser a fonte principal.
+   - Normalizar corretamente o retorno de `DLMM.getAllLbPairPositionsByUser(...)` para os 7 pares suportados.
+   - Somar, por par:
+     - `positionXAmount` / `positionYAmount` para saldo atual
+     - `feeX` / `feeY` para fees acumuladas
+   - Filtrar posições vazias/dust sem esconder posições reais.
+   - Preservar o fallback por pool (`getUserLiquidityPosition`) caso a busca bulk do SDK falhe.
 
-O fluxo atual decide se precisa assinar com `positionKeypair` consultando `tx.signatures.some(...)` **antes** da transação ser compilada. Nesse momento o array `signatures` ainda não está totalmente populado — o web3.js só preenche os slots de signers quando `compileMessage()` é chamado (geralmente durante `serialize`/`partialSign` do wallet).
+3. **Adicionar fallback sem CORS de forma segura**
+   - Implementar um fallback secundário que não dependa de CORS do browser.
+   - Prioridade de fallback:
+     1. SDK bulk on-chain
+     2. SDK por pool
+     3. proxy server-side/edge function para consultar fonte externa quando necessário
+   - Se a alternativa pública sugerida estiver indisponível, encapsular a consulta em Edge Function para o frontend nunca chamar origem bloqueada por CORS.
+   - Resultado: o frontend falará apenas com RPC/SDK ou com um endpoint próprio com CORS controlado.
 
-Resultado: `needsPositionSig` retorna `false` para a transação principal, pulamos o `partialSign(positionKeypair)`, e quando a Privy serializa a transação ela falha porque o slot do position keypair fica zerado.
+4. **Enriquecer o modelo de posição de liquidez**
+   - Expandir `LiquidityPositionValue` / `OnchainLiquidityDiscovery` para incluir fees acumuladas por token.
+   - Ajustar `useMeteoraLiquidity` para hidratar `onChainPositions` com:
+     - saldo atual
+     - fees
+     - endereço do par, se útil para debug/mapeamento
+   - Continuar reconciliando com `farming_deposits` (`liq-*`) para custo histórico e data de entrada.
 
-Adicionalmente, a SDK do Meteora pode retornar **múltiplas transações** (pre-instructions + main + post-instructions). A `position` só é signer da tx principal — mas a detecção atual é frágil entre as txs.
+5. **Corrigir a lógica de UI em Earn → Liquidez**
+   - Em `SolanaLiquidityPools.tsx`, exibir o bloco de posição e o botão **Resgatar** quando houver:
+     - depósito histórico local, ou
+     - posição on-chain descoberta via SDK
+   - Hoje o card depende demais de `userDeposit`; o ajuste deve usar também a posição on-chain como critério de visibilidade.
+   - Mostrar:
+     - par
+     - saldo atual
+     - valor em USD/BRL
+     - fees acumuladas
+     - botão Resgatar
 
-## Correção
+6. **Corrigir a montagem de posições em Earn → Posições**
+   - Em `useEarnPositions`, montar `liquidityPositions` a partir da união entre:
+     - depósitos do Supabase
+     - posições on-chain descobertas
+   - Para posições existentes só on-chain, criar item mesmo sem registro anterior no banco.
+   - Exibir fees acumuladas separadamente do principal, em vez de estimar tudo apenas como `current - deposited`.
 
-### `src/services/solana/meteoraLiquidity.ts` — função `addLiquidityToPool`
+7. **Garantir exibição em Personal Portfolio e soma no Portfolio Value**
+   - Manter liquidez como valor adicional positivo no `PortfolioSummary`.
+   - Validar o bloco `LiquidityPositionsBlock` para renderizar também posições descobertas on-chain reconciliadas.
+   - Não subtrair liquidez do total em nenhum cálculo.
 
-Substituir a heurística `tx.signatures.some(...)` por uma tentativa direta de `partialSign`, encapsulada em try/catch (o web3.js lança se a chave não for signer da mensagem — esse comportamento é esperado e seguro):
+8. **Robustez do resgate e estados de erro**
+   - Manter o fluxo de `removeLiquidityFromPool` com timeout de confirmação e garantir liberação de loading em todos os erros.
+   - Se a posição existir on-chain mas o resgate falhar, mostrar toast claro e nunca deixar modal preso em “Processando”.
+   - Após resgate bem-sucedido, limpar cache local e recarregar posições.
 
-```ts
-for (const tx of transactions) {
-  tx.recentBlockhash = blockhash;
-  tx.feePayer = userPubkey;
+9. **Verificação final**
+   - Confirmar que não há mais chamadas client-side para `dlmm-api.meteora.ag`.
+   - Confirmar zero erro de CORS no console.
+   - Confirmar que a posição USDT/USDC aparece em:
+     - Earn → Posições
+     - Earn → Liquidez
+     - Personal Portfolio
+   - Confirmar que o Portfolio Value inclui a liquidez.
 
-  // Tenta co-assinar com positionKeypair em TODA tx.
-  // partialSign lança silenciosamente se a chave não é signer — capturamos.
-  let positionSignedHere = false;
-  try {
-    tx.partialSign(positionKeypair);
-    positionSignedHere = true;
-  } catch {
-    // positionKeypair não é signer dessa tx — ok, segue.
-  }
+### Arquivos principais envolvidos
+- `src/services/solana/meteoraLiquidity.ts`
+- `src/hooks/useMeteoraLiquidity.ts`
+- `src/hooks/useEarnPositions.ts`
+- `src/components/earn/SolanaLiquidityPools.tsx`
+- `src/components/earn/EarnPositions.tsx`
+- `src/components/portfolio/LiquidityPositionsBlock.tsx`
+- `src/components/portfolio/PortfolioSummary.tsx`
+- possivelmente `supabase/functions/...` se o fallback precisar de proxy server-side
 
-  const signedTx = await signTransaction(tx);
-
-  // Reaplica localmente se Privy descartou (sempre que assinamos antes).
-  if (positionSignedHere) {
-    const slot = signedTx.signatures.find(s => s.publicKey.equals(positionKeypair.publicKey));
-    const isMissing = !slot?.signature || slot.signature.every(b => b === 0);
-    if (isMissing) {
-      signedTx.partialSign(positionKeypair);
-    }
-  }
-
-  const rawTx = signedTx.serialize();
-  // ...envia
-}
-```
-
-Isso garante que:
-1. A assinatura do `positionKeypair` sempre será aplicada quando ele realmente for signer (sem depender de inspeção prematura de `tx.signatures`).
-2. Se a Privy descartar essa assinatura no round-trip, reaplicamos localmente — temos o keypair em escopo.
-3. Transações onde `position` não é signer (pre/post) continuam funcionando sem alteração.
-
-Os logs defensivos atuais (`signatures BEFORE/AFTER wallet sign`) são preservados para diagnóstico.
-
-### `src/hooks/useSolanaSign.ts`
-
-Sem mudanças adicionais. O snapshot de partial sigs já implementado continua sendo defesa secundária para outros co-signers que possam aparecer em fluxos futuros.
-
-## Resultado esperado
-
-- O depósito de liquidez no Meteora completa sem erro de "Missing signature".
-- Funciona tanto para pools que retornam uma única transação quanto múltiplas (pre-tx + main).
-- Nenhum impacto em outros módulos (Staking, Farming, Swap) que usam `useSolanaSign` separadamente.
-
-Após aprovação, aplicaremos somente a alteração descrita em `addLiquidityToPool` (≈10 linhas).
+### Detalhes técnicos
+- O SDK da Meteora já está instalado e já existe uso de `DLMM.getAllLbPairPositionsByUser(...)`; o principal ajuste é torná-lo a fonte oficial e completa.
+- O projeto já possui RPC centralizado em `src/services/solana/rpc.ts`; a implementação deve reutilizar esse connection provider.
+- O código atual ainda contém `fetch('https://dlmm-api.meteora.ag/position/owner/...')` em `src/services/solana/meteoraLiquidity.ts`; esse trecho deve sair do caminho do browser.
+- Para fees acumuladas, há referência funcional em `meteoraFarming.ts` usando `position.positionData.feeX` e `feeY`; o mesmo padrão pode ser reaproveitado para liquidez.
+- Se o fallback externo for necessário, ele deve ser acessado pelo frontend via endpoint próprio com CORS correto, nunca direto do browser para a origem bloqueada.
