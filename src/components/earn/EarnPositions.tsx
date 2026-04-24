@@ -67,6 +67,8 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
     liquidityActions,
   } = useEarnPositions();
 
+  const [withdrawTarget, setWithdrawTarget] = useState<LiquidityPositionItem | null>(null);
+
   const hasPositions =
     stakingPositions.length > 0 ||
     farmingPositions.length > 0 ||
