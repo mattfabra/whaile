@@ -157,7 +157,7 @@ export const SolanaLiquidityPools = () => {
                   <Button
                     variant="outline"
                     className="flex-1"
-                    onClick={() => withdraw(pool.key)}
+                    onClick={() => setWithdrawPool(pool)}
                     disabled={isWithdrawing}
                   >
                     {isWithdrawing ? (
