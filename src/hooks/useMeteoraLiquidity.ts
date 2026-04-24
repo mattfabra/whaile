@@ -11,7 +11,6 @@ import {
   removeLiquidityFromPool,
   getUserLiquidityPosition,
   getAllUserLiquidityPositionsOnchain,
-  fetchDlmmPositionsViaApi,
   LiquidityPoolInfo,
   LiquidityPoolKey,
   LIQUIDITY_POOL_KEYS,
