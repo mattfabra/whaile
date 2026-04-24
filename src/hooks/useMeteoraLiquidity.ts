@@ -46,7 +46,9 @@ const normalizeLiquidityPoolKey = (rawPool: string): LiquidityPoolKey | null => 
 
 export const useMeteoraLiquidity = () => {
   const { address, signTransaction, isConnected } = useUnifiedWallet();
-  const REQUEST_TIMEOUT_MS = 8000;
+  // Per-pool RPC calls are quick; bulk getProgramAccounts on Helius can take 15-30s.
+  const REQUEST_TIMEOUT_MS = 12000;
+  const BULK_DISCOVERY_TIMEOUT_MS = 60000;
 
   const [pools, setPools] = useState<LiquidityPoolInfo[]>([]);
   const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>([]);
@@ -57,15 +59,19 @@ export const useMeteoraLiquidity = () => {
 
   const discoverPositionsWithFallback = useCallback(async (walletAddress: string) => {
     // Primary source: SDK bulk on-chain discovery (no CORS, single getProgramAccounts).
+    // This call MUST be allowed to take its time — Helius getProgramAccounts on a wallet
+    // with active DLMM positions routinely takes 10-30s. Using a short timeout here drops
+    // the response on the floor and the UI ends up with an empty userDeposits array even
+    // though the position exists on-chain (we previously hit this exact bug).
     const bulkDiscovered = await withTimeoutFallback(
       getAllUserLiquidityPositionsOnchain(walletAddress),
-      REQUEST_TIMEOUT_MS,
+      BULK_DISCOVERY_TIMEOUT_MS,
       [],
       'all liquidity positions discovery'
     );
     if (bulkDiscovered.length > 0) return bulkDiscovered;
 
-    // Fallback: per-pool individual checks via SDK
+    // Fallback: per-pool individual checks via SDK (each pool is fast — single account read).
     const fallbackDiscovered = await Promise.all(
       LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
         const position = await withTimeoutFallback(
@@ -98,7 +104,7 @@ export const useMeteoraLiquidity = () => {
       feeA: number;
       feeB: number;
     }>;
-  }, [REQUEST_TIMEOUT_MS]);
+  }, [BULK_DISCOVERY_TIMEOUT_MS, REQUEST_TIMEOUT_MS]);
 
   // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
   const loadPools = useCallback(async () => {

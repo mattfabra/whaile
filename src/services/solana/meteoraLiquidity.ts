@@ -30,9 +30,10 @@ const LIQUIDITY_POOLS = {
     tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
   },
   'USDT/USDC': {
+    // On-chain pool token order is USDC (X) / USDT (Y) — DO NOT swap or balances will misalign.
     address: 'ARwi1S4DaiTG5DX7S4M4ZsrXqpMD1MrTmbu9ue2tpmEq',
-    tokenA: { symbol: 'USDT', displayName: 'USDT', mint: TOKEN_MINTS.USDT, decimals: 6 },
-    tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
+    tokenA: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
+    tokenB: { symbol: 'USDT', displayName: 'USDT', mint: TOKEN_MINTS.USDT, decimals: 6 },
   },
   'Bitcoin/USDC': {
     address: 'GTWJXE6874pHfKo5cTNCaSDtW9M8FH3xsmWxmBkpMdsB',
