@@ -24,10 +24,14 @@ export const PortfolioSummary = () => {
     refresh: refreshOnchain 
   } = useOnchainAssets();
   const { transactions } = useTransactionHistory();
-  
+  const { summary } = useEarnPositions();
+
   // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;
-  
+
+  // Liquidez + farming entram no Portfolio Value (não saem!)
+  const extraPositionsUsd = (summary?.liquidityCurrentUsd || 0) + (summary?.farmingCurrentUsd || 0);
+
   // Use the extracted calculation hook com suporte a assets on-chain
   const {
     portfolioValue,
@@ -36,7 +40,8 @@ export const PortfolioSummary = () => {
     setRefreshTrigger
   } = usePortfolioCalculations({
     onchainAssets: isConnected ? onchainAssets : undefined,
-    useOnchainOnly: isConnected
+    useOnchainOnly: isConnected,
+    extraPositionsUsd,
   });
 
   // Use the updated chart data hook with real data
