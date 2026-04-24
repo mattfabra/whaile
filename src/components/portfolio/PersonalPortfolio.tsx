@@ -261,6 +261,9 @@ export const PersonalPortfolio: React.FC = () => {
         </CardContent>
       </Card>
       
+      {/* Liquidity positions */}
+      <LiquidityPositionsBlock />
+
       {/* Show locked collateral */}
       <LockedCollateralSection />
       
