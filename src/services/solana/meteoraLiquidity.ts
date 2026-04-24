@@ -668,15 +668,21 @@ export async function getUserLiquidityPosition(
 
     let totalTokenA = 0;
     let totalTokenB = 0;
+    let feeA = 0;
+    let feeB = 0;
 
     for (const position of userPositions) {
       for (const binData of position.positionData.positionBinData) {
         totalTokenA += Number(binData.positionXAmount) / 10 ** pool.tokenA.decimals;
         totalTokenB += Number(binData.positionYAmount) / 10 ** pool.tokenB.decimals;
       }
+      const fX = (position.positionData as any).feeX;
+      const fY = (position.positionData as any).feeY;
+      if (fX) feeA += Number(fX) / 10 ** pool.tokenA.decimals;
+      if (fY) feeB += Number(fY) / 10 ** pool.tokenB.decimals;
     }
 
-    return { totalTokenA, totalTokenB };
+    return { totalTokenA, totalTokenB, feeA, feeB };
   } catch (err) {
     console.warn(`[MeteoraLiquidity] Failed to get position for ${poolKey}:`, err);
     return null;
@@ -692,6 +698,8 @@ export interface OnchainLiquidityDiscovery {
   poolAddress: string;
   totalTokenA: number;
   totalTokenB: number;
+  feeA: number;
+  feeB: number;
 }
 
 // Reverse lookup: lbPair address (lowercased) → poolKey
@@ -705,8 +713,7 @@ const POOL_ADDRESS_TO_KEY: Record<string, LiquidityPoolKey> = Object.entries(LIQ
 
 /**
  * Discover ALL Meteora DLMM liquidity positions held by a wallet across the 7 known pools.
- * Uses the static SDK helper that fans out a single getProgramAccounts call.
- * Positions in pools outside our LIQUIDITY_POOLS catalog are ignored.
+ * Pure on-chain via the SDK — no CORS-blocked REST endpoints.
  */
 export async function getAllUserLiquidityPositionsOnchain(
   walletAddress: string,
@@ -719,89 +726,38 @@ export async function getAllUserLiquidityPositionsOnchain(
     const out: OnchainLiquidityDiscovery[] = [];
     for (const [lbPairAddress, info] of map.entries()) {
       const poolKey = POOL_ADDRESS_TO_KEY[lbPairAddress.toLowerCase()];
-      if (!poolKey) continue; // pool not in our catalog
+      if (!poolKey) continue;
       const pool = LIQUIDITY_POOLS[poolKey];
 
       let totalTokenA = 0;
       let totalTokenB = 0;
+      let feeA = 0;
+      let feeB = 0;
       for (const lbPos of info.lbPairPositionsData) {
         for (const bin of lbPos.positionData.positionBinData) {
           totalTokenA += Number(bin.positionXAmount) / 10 ** pool.tokenA.decimals;
           totalTokenB += Number(bin.positionYAmount) / 10 ** pool.tokenB.decimals;
         }
+        const fX = (lbPos.positionData as any).feeX;
+        const fY = (lbPos.positionData as any).feeY;
+        if (fX) feeA += Number(fX) / 10 ** pool.tokenA.decimals;
+        if (fY) feeB += Number(fY) / 10 ** pool.tokenB.decimals;
       }
 
-      // Only report meaningful balances (avoid dust noise from closed-but-not-cleaned positions)
-      if (totalTokenA > 1e-9 || totalTokenB > 1e-9) {
+      if (totalTokenA > 1e-9 || totalTokenB > 1e-9 || feeA > 1e-9 || feeB > 1e-9) {
         out.push({
           poolKey,
           poolAddress: pool.address,
           totalTokenA,
           totalTokenB,
+          feeA,
+          feeB,
         });
       }
     }
     return out;
   } catch (err) {
     console.warn('[MeteoraLiquidity] getAllUserLiquidityPositionsOnchain failed:', err);
-    return [];
-  }
-}
-
-/**
- * Fetch user DLMM positions via Meteora's public REST API.
- * Endpoint: GET https://dlmm-api.meteora.ag/position/owner/{wallet}
- * Returns positions across all DLMM pools; we filter to the 7 pairs in our catalog.
- */
-export async function fetchDlmmPositionsViaApi(
-  walletAddress: string,
-): Promise<OnchainLiquidityDiscovery[]> {
-  try {
-    const res = await fetch(`https://dlmm-api.meteora.ag/position/owner/${walletAddress}`);
-    if (!res.ok) {
-      console.warn('[MeteoraLiquidity] DLMM API returned', res.status);
-      return [];
-    }
-    const raw = await res.json();
-    if (!Array.isArray(raw)) return [];
-
-    // Aggregate by pair_address (a wallet may have multiple positions per pair)
-    const byPair = new Map<string, { totalA: number; totalB: number }>();
-    for (const p of raw) {
-      const pairAddress: string | undefined = p?.pair_address;
-      if (!pairAddress) continue;
-      const poolKey = POOL_ADDRESS_TO_KEY[pairAddress.toLowerCase()];
-      if (!poolKey) continue; // outside our catalog
-
-      const pool = LIQUIDITY_POOLS[poolKey];
-      // The DLMM REST API exposes total deposit amounts as `total_x_amount` / `total_y_amount`
-      // (in raw token units). Some payload variants use `total_x` / `total_y`.
-      const rawX = Number(p?.total_x_amount ?? p?.total_x ?? 0);
-      const rawY = Number(p?.total_y_amount ?? p?.total_y ?? 0);
-      const tokenA = rawX / 10 ** pool.tokenA.decimals;
-      const tokenB = rawY / 10 ** pool.tokenB.decimals;
-
-      const cur = byPair.get(pairAddress) ?? { totalA: 0, totalB: 0 };
-      cur.totalA += tokenA;
-      cur.totalB += tokenB;
-      byPair.set(pairAddress, cur);
-    }
-
-    const out: OnchainLiquidityDiscovery[] = [];
-    for (const [pairAddress, totals] of byPair.entries()) {
-      const poolKey = POOL_ADDRESS_TO_KEY[pairAddress.toLowerCase()];
-      if (!poolKey) continue;
-      if (totals.totalA <= 1e-9 && totals.totalB <= 1e-9) continue;
-      out.push({
-        poolKey,
-        poolAddress: pairAddress,
-        totalTokenA: totals.totalA,
-        totalTokenB: totals.totalB,
-      });
-    }
-    return out;
-  } catch (err) {
-    console.warn('[MeteoraLiquidity] fetchDlmmPositionsViaApi failed:', err);
     return [];
   }
 }
