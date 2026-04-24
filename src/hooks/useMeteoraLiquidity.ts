@@ -53,7 +53,8 @@ export const useMeteoraLiquidity = () => {
     }
   }, []);
 
-  // Load user deposits from Supabase (farming_deposits table with liquidity-* pool keys)
+  // Load user deposits from Supabase + reconcile with on-chain discovery so existing
+  // positions (created before this code shipped) appear automatically across all 7 pairs.
   const loadUserDeposits = useCallback(async () => {
     if (!address) {
       setUserDeposits([]);
@@ -61,16 +62,19 @@ export const useMeteoraLiquidity = () => {
     }
 
     try {
-      const { data, error } = await supabase
-        .from('farming_deposits')
-        .select('*')
-        .eq('wallet_address', address)
-        .like('pool', 'liq-%')
-        .order('created_at', { ascending: false });
+      const [{ data, error }, onchainDiscovered] = await Promise.all([
+        supabase
+          .from('farming_deposits')
+          .select('*')
+          .eq('wallet_address', address)
+          .like('pool', 'liq-%')
+          .order('created_at', { ascending: false }),
+        getAllUserLiquidityPositionsOnchain(address),
+      ]);
 
       if (error) throw error;
 
-      // Aggregate by pool
+      // Aggregate Supabase rows by pool
       const aggregated: Record<string, UserLiquidityDeposit> = {};
       for (const d of data || []) {
         const poolKey = d.pool.replace('liq-', '');
@@ -84,6 +88,34 @@ export const useMeteoraLiquidity = () => {
         }
         aggregated[poolKey].totalA += Number(d.amount_token_a);
         aggregated[poolKey].totalB += Number(d.amount_token_b);
+      }
+
+      // For any on-chain position without a Supabase row, hydrate the table silently
+      // so cost basis exists for future yield calculations. Fire-and-forget.
+      const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey]);
+      if (missing.length > 0) {
+        for (const m of missing) {
+          aggregated[m.poolKey] = {
+            pool: m.poolKey,
+            totalA: m.totalTokenA,
+            totalB: m.totalTokenB,
+            createdAt: new Date().toISOString(),
+          };
+          supabase
+            .from('farming_deposits')
+            .insert({
+              wallet_address: address,
+              pool: `liq-${m.poolKey}`,
+              amount_token_a: m.totalTokenA,
+              amount_token_b: m.totalTokenB,
+              auto_compound: false,
+            })
+            .then(({ error: insertErr }) => {
+              if (insertErr) {
+                console.warn('[useMeteoraLiquidity] hydrate insert failed:', insertErr);
+              }
+            });
+        }
       }
 
       setUserDeposits(Object.values(aggregated));
