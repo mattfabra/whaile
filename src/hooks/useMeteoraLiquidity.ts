@@ -229,8 +229,22 @@ export const useMeteoraLiquidity = () => {
         return false;
       }
 
-      toast.success('Resgate realizado com sucesso!');
+      // Clean up Supabase rows so the position disappears from the UI immediately
+      // and so the on-chain reconciliation does not re-hydrate it.
+      try {
+        await supabase
+          .from('farming_deposits')
+          .delete()
+          .eq('wallet_address', address)
+          .eq('pool', `liq-${poolKey}`);
+      } catch (delErr) {
+        console.warn('[useMeteoraLiquidity] cleanup delete failed:', delErr);
+      }
+
+      toast.success('✅ Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
       await loadUserDeposits();
+      // Clear stale on-chain cache for this pool so UI doesn't show ghost balance
+      setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
       return true;
     } catch (err: any) {
       console.error('[useMeteoraLiquidity] Withdraw error:', err);
