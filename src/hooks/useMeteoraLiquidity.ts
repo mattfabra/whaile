@@ -10,6 +10,7 @@ import {
   addLiquidityToPool,
   removeLiquidityFromPool,
   getUserLiquidityPosition,
+  getAllUserLiquidityPositionsOnchain,
   LiquidityPoolInfo,
   LiquidityPoolKey,
   LIQUIDITY_POOL_KEYS,
