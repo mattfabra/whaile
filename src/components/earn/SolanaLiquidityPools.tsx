@@ -70,13 +70,20 @@ export const SolanaLiquidityPools = () => {
       {pools.map(pool => {
         const userDeposit = getPoolDeposit(pool.key);
         const onChainPosition = onChainPositions[pool.key];
+        const hasOnchainBalance = !!onChainPosition && (
+          onChainPosition.totalTokenA > 0 ||
+          onChainPosition.totalTokenB > 0 ||
+          (onChainPosition.feeA ?? 0) > 0 ||
+          (onChainPosition.feeB ?? 0) > 0
+        );
+        const hasPosition = !!userDeposit || hasOnchainBalance;
 
         const earningsA = onChainPosition && userDeposit
           ? Math.max(0, onChainPosition.totalTokenA - userDeposit.totalA)
-          : 0;
+          : (onChainPosition?.feeA ?? 0);
         const earningsB = onChainPosition && userDeposit
           ? Math.max(0, onChainPosition.totalTokenB - userDeposit.totalB)
-          : 0;
+          : (onChainPosition?.feeB ?? 0);
 
         return (
           <Card key={pool.key}>
@@ -110,13 +117,13 @@ export const SolanaLiquidityPools = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Active position info */}
-              {userDeposit && (
+              {hasPosition && (
                 <div className="rounded-lg bg-muted/50 p-3 space-y-2">
                   <div className="flex justify-between items-start">
                     <div>
                       <p className="text-xs text-muted-foreground">Depositado</p>
                       <p className="text-sm font-semibold">
-                        {userDeposit.totalA.toFixed(4)} {pool.tokenA.displayName} + {userDeposit.totalB.toFixed(2)} {pool.tokenB.displayName}
+                        {(userDeposit?.totalA ?? onChainPosition?.totalTokenA ?? 0).toFixed(4)} {pool.tokenA.displayName} + {(userDeposit?.totalB ?? onChainPosition?.totalTokenB ?? 0).toFixed(2)} {pool.tokenB.displayName}
                       </p>
                     </div>
                     <div className="text-right">
@@ -136,9 +143,11 @@ export const SolanaLiquidityPools = () => {
                       </p>
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground">
-                    Investido em: {new Date(userDeposit.createdAt).toLocaleDateString('pt-BR')}
-                  </p>
+                  {userDeposit && (
+                    <p className="text-xs text-muted-foreground">
+                      Investido em: {new Date(userDeposit.createdAt).toLocaleDateString('pt-BR')}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -153,7 +162,7 @@ export const SolanaLiquidityPools = () => {
                 >
                   Depositar
                 </Button>
-                {userDeposit && (
+                {hasPosition && (
                   <Button
                     variant="outline"
                     className="flex-1"
