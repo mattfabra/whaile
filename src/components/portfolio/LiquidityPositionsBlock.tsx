@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +14,13 @@ export const LiquidityPositionsBlock: React.FC = () => {
   const { rate: brlRate } = useUsdBrlRate();
   const navigate = useNavigate();
 
+  // Hard cap on skeleton time — never show eternal loading.
+  const [skeletonExpired, setSkeletonExpired] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSkeletonExpired(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
+
   const tokenUsd = (sym: string, amt: number) => (sym === "SOL" ? amt * solPrice : amt);
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate, 2)}` : `$ ${fmt(usd, 2)}`;
@@ -23,7 +30,7 @@ export const LiquidityPositionsBlock: React.FC = () => {
   // While first discovery is running and we have nothing yet, render a compact skeleton
   // so users don't perceive the block "appearing and disappearing".
   if (liquidityPositions.length === 0) {
-    if (isDiscoveringLiquidity) {
+    if (isDiscoveringLiquidity && !skeletonExpired) {
       return (
         <Card className="bg-card shadow-md border-green-800/20">
           <CardHeader className="pb-2">
