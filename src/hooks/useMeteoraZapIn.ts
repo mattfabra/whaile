@@ -157,8 +157,9 @@ export const useMeteoraZapIn = () => {
     brlAmount: number,
     usdBrlRate: number,
     solUsdPrice: number,
+    poolHasSol: boolean = true,
   ): ZapSourceToken | null => {
-    return pickDefaultSourceToken(solBalance, usdcBalance, usdtBalance, brlAmount, usdBrlRate, solUsdPrice);
+    return pickDefaultSourceToken(solBalance, usdcBalance, usdtBalance, brlAmount, usdBrlRate, solUsdPrice, poolHasSol);
   }, [solBalance, usdcBalance, usdtBalance]);
 
   const resetProgress = useCallback(() => setProgress([]), []);
