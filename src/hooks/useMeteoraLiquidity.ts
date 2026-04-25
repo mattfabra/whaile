@@ -326,7 +326,7 @@ export const useMeteoraLiquidity = () => {
   // Load on-chain position values
   const loadOnChainPositions = useCallback(async () => {
     if (!address) {
-      setOnChainPositions({});
+      // Avoid clearing a valid position during wallet hydration races.
       return;
     }
 
@@ -368,6 +368,8 @@ export const useMeteoraLiquidity = () => {
           merged[k] = v;
         }
       }
+      lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...merged };
+      writeLiquidityCache(address, lastValidUserDepositsRef.current, lastValidOnChainPositionsRef.current);
       console.log('[useMeteoraLiquidity] onChainPositions merged:', merged);
       return merged;
     });
