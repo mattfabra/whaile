@@ -30,7 +30,7 @@ export const LiquidityPositionsBlock: React.FC = () => {
   // While first discovery is running and we have nothing yet, render a compact skeleton
   // so users don't perceive the block "appearing and disappearing".
   if (liquidityPositions.length === 0) {
-    if (isDiscoveringLiquidity) {
+    if (isDiscoveringLiquidity && !skeletonExpired) {
       return (
         <Card className="bg-card shadow-md border-green-800/20">
           <CardHeader className="pb-2">
