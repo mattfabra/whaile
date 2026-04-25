@@ -190,10 +190,9 @@ export const useMeteoraLiquidity = () => {
   // positions (created before this code shipped) appear automatically across all 7 pairs.
   const loadUserDeposits = useCallback(async () => {
     if (!address) {
-      setUserDeposits([]);
-      setOnChainPositions({});
-      lastValidUserDepositsRef.current = [];
-      lastValidOnChainPositionsRef.current = {};
+      // Wallet address can be briefly null while Privy hydrates. Do not clear the
+      // last known liquidity state here, otherwise Portfolio/Positions flicker to empty.
+      setIsDiscovering(false);
       return;
     }
 
