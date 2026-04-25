@@ -73,7 +73,7 @@ async function generateTOTP(secret: string, timeStep: number = 30): Promise<stri
 
   const key = await crypto.subtle.importKey(
     'raw',
-    buffer,
+    buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
     { name: 'HMAC', hash: 'SHA-1' },
     false,
     ['sign']
