@@ -93,28 +93,7 @@ export const useMeteoraLiquidity = () => {
   const REQUEST_TIMEOUT_MS = 12000;
   const BULK_DISCOVERY_TIMEOUT_MS = 60000;
 
-  // Session cache key per wallet — hydrates UI instantly on remount/page navigation,
-  // so the user never sees a loading skeleton if positions were detected previously.
-  const cacheKey = address ? `meteora-liq-cache:${address}` : null;
-  const readCache = (): { deposits: UserLiquidityDeposit[]; onchain: Record<string, LiquidityPositionValue | null> } | null => {
-    if (!cacheKey || typeof window === 'undefined') return null;
-    try {
-      const raw = window.sessionStorage.getItem(cacheKey);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  };
-  const writeCache = (deposits: UserLiquidityDeposit[], onchain: Record<string, LiquidityPositionValue | null>) => {
-    if (!cacheKey || typeof window === 'undefined') return;
-    try { window.sessionStorage.setItem(cacheKey, JSON.stringify({ deposits, onchain })); } catch {}
-  };
-
-  const initialCache = (() => {
-    if (!address || typeof window === 'undefined') return null;
-    try {
-      const raw = window.sessionStorage.getItem(`meteora-liq-cache:${address}`);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  })();
+  const initialCache = readLiquidityCache(address);
 
   const [pools, setPools] = useState<LiquidityPoolInfo[]>([]);
   const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>(initialCache?.deposits ?? []);
@@ -314,7 +293,7 @@ export const useMeteoraLiquidity = () => {
           lastValidUserDepositsRef.current = finalDeposits;
           discoveryRetryRef.current = 0;
           // Persist to session cache so the next mount hydrates instantly.
-          writeCache(finalDeposits, { ...lastValidOnChainPositionsRef.current, ...discoveredMap });
+          writeLiquidityCache(address, finalDeposits, { ...lastValidOnChainPositionsRef.current, ...discoveredMap });
         }
       }
     } catch (err) {
@@ -326,7 +305,7 @@ export const useMeteoraLiquidity = () => {
       }
       setIsDiscovering(false);
     }
-  }, [address, discoverPositionsWithFallback, cacheKey]);
+  }, [address, discoverPositionsWithFallback]);
 
   // Load on-chain position values
   const loadOnChainPositions = useCallback(async () => {
