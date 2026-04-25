@@ -69,6 +69,15 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
 
   const [withdrawTarget, setWithdrawTarget] = useState<LiquidityPositionItem | null>(null);
 
+  // Hard cap on the loading skeleton so we never show an eternal spinner if
+  // on-chain discovery is slow. After 2.5s, fall through to the empty state;
+  // when discovery eventually returns positions, they render automatically.
+  const [skeletonExpired, setSkeletonExpired] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSkeletonExpired(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
+
   const hasPositions =
     stakingPositions.length > 0 ||
     farmingPositions.length > 0 ||
@@ -87,7 +96,7 @@ export const EarnPositions = ({ onNavigateTab }: EarnPositionsProps) => {
   }
 
   if (!hasPositions) {
-    if (isLoading) return <PositionLoading />;
+    if (isLoading && !skeletonExpired) return <PositionLoading />;
     return <PositionEmptyState onNavigateTab={onNavigateTab} />;
   }
 
