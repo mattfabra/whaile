@@ -33,7 +33,7 @@ const handler = async (req: Request): Promise<Response> => {
 
       // Generate email verification link
       const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
-        type: 'signup',
+        type: 'magiclink',
         email: email,
         options: {
           redirectTo: `${Deno.env.get('SUPABASE_URL')?.replace('supabase.co', 'lovableproject.com') || 'http://localhost:3000'}/`,
@@ -147,7 +147,7 @@ const handler = async (req: Request): Promise<Response> => {
 
       // Generate new verification link
       const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
-        type: 'signup',
+        type: 'magiclink',
         email: profile?.email || user.email!,
         options: {
           redirectTo: `${Deno.env.get('SUPABASE_URL')?.replace('supabase.co', 'lovableproject.com') || 'http://localhost:3000'}/`,
