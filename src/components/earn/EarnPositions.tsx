@@ -11,7 +11,7 @@ import { StakingPositionCard } from "./StakingPositionCard";
 import { FarmingPositionCard } from "./FarmingPositionCard";
 import { RwaPositionCard, ProtectedPositionCard } from "./RwaPositionCard";
 import { LiquidityWithdrawDialog } from "./LiquidityWithdrawDialog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { LiquidityPositionItem } from "@/hooks/useEarnPositions";
 
 interface EarnPositionsProps {
