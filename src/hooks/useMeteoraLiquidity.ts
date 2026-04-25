@@ -44,34 +44,56 @@ const normalizeLiquidityPoolKey = (rawPool: string): LiquidityPoolKey | null => 
   return LEGACY_POOL_KEY_ALIASES[cleanPool] ?? null;
 };
 
+type LiquidityCache = {
+  deposits: UserLiquidityDeposit[];
+  onchain: Record<string, LiquidityPositionValue | null>;
+};
+
+const liquidityMemoryCache: Record<string, LiquidityCache> = {};
+const LIQUIDITY_CACHE_EVENT = 'whaile-liquidity-cache-updated';
+
+const hasPositionValue = (pos?: LiquidityPositionValue | null) =>
+  !!pos && ((pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0 || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0);
+
+const readLiquidityCache = (walletAddress: string | null): LiquidityCache | null => {
+  if (!walletAddress || typeof window === 'undefined') return null;
+  if (liquidityMemoryCache[walletAddress]) return liquidityMemoryCache[walletAddress];
+
+  const key = `meteora-liq-cache:${walletAddress}`;
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    try {
+      const raw = storage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as LiquidityCache;
+      if (Array.isArray(parsed?.deposits) || parsed?.onchain) {
+        liquidityMemoryCache[walletAddress] = { deposits: parsed.deposits ?? [], onchain: parsed.onchain ?? {} };
+        return liquidityMemoryCache[walletAddress];
+      }
+    } catch {}
+  }
+  return null;
+};
+
+const writeLiquidityCache = (walletAddress: string | null, deposits: UserLiquidityDeposit[], onchain: Record<string, LiquidityPositionValue | null>) => {
+  if (!walletAddress || typeof window === 'undefined') return;
+  const hasData = deposits.length > 0 || Object.values(onchain).some(hasPositionValue);
+  if (!hasData) return;
+
+  const cache: LiquidityCache = { deposits, onchain };
+  const key = `meteora-liq-cache:${walletAddress}`;
+  liquidityMemoryCache[walletAddress] = cache;
+  try { window.localStorage.setItem(key, JSON.stringify(cache)); } catch {}
+  try { window.sessionStorage.setItem(key, JSON.stringify(cache)); } catch {}
+  window.dispatchEvent(new CustomEvent(LIQUIDITY_CACHE_EVENT, { detail: { address: walletAddress } }));
+};
+
 export const useMeteoraLiquidity = () => {
   const { address, signTransaction, isConnected } = useUnifiedWallet();
   // Per-pool RPC calls are quick; bulk getProgramAccounts on Helius can take 15-30s.
   const REQUEST_TIMEOUT_MS = 12000;
   const BULK_DISCOVERY_TIMEOUT_MS = 60000;
 
-  // Session cache key per wallet — hydrates UI instantly on remount/page navigation,
-  // so the user never sees a loading skeleton if positions were detected previously.
-  const cacheKey = address ? `meteora-liq-cache:${address}` : null;
-  const readCache = (): { deposits: UserLiquidityDeposit[]; onchain: Record<string, LiquidityPositionValue | null> } | null => {
-    if (!cacheKey || typeof window === 'undefined') return null;
-    try {
-      const raw = window.sessionStorage.getItem(cacheKey);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  };
-  const writeCache = (deposits: UserLiquidityDeposit[], onchain: Record<string, LiquidityPositionValue | null>) => {
-    if (!cacheKey || typeof window === 'undefined') return;
-    try { window.sessionStorage.setItem(cacheKey, JSON.stringify({ deposits, onchain })); } catch {}
-  };
-
-  const initialCache = (() => {
-    if (!address || typeof window === 'undefined') return null;
-    try {
-      const raw = window.sessionStorage.getItem(`meteora-liq-cache:${address}`);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  })();
+  const initialCache = readLiquidityCache(address);
 
   const [pools, setPools] = useState<LiquidityPoolInfo[]>([]);
   const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>(initialCache?.deposits ?? []);
@@ -89,61 +111,63 @@ export const useMeteoraLiquidity = () => {
   const DISCOVERY_WATCHDOG_MS = 3500;
 
   const discoverPositionsWithFallback = useCallback(async (walletAddress: string) => {
-    // Primary source: SDK bulk on-chain discovery (no CORS, single getProgramAccounts).
-    // This call MUST be allowed to take its time — Helius getProgramAccounts on a wallet
-    // with active DLMM positions routinely takes 10-30s. Using a short timeout here drops
-    // the response on the floor and the UI ends up with an empty userDeposits array even
-    // though the position exists on-chain (we previously hit this exact bug).
+    const runPerPoolFallback = async () => {
+      const fallbackStart = performance.now();
+      const fallbackDiscovered = await Promise.all(
+        LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
+          const position = await withTimeoutFallback(
+            getUserLiquidityPosition(walletAddress, poolKey),
+            REQUEST_TIMEOUT_MS,
+            null,
+            `liquidity discovery fallback ${poolKey}`
+          );
+
+          if (!position || (position.totalTokenA <= 0 && position.totalTokenB <= 0 && (position.feeA ?? 0) <= 0 && (position.feeB ?? 0) <= 0)) {
+            return null;
+          }
+
+          return {
+            poolKey,
+            poolAddress: '',
+            totalTokenA: position.totalTokenA,
+            totalTokenB: position.totalTokenB,
+            feeA: position.feeA ?? 0,
+            feeB: position.feeB ?? 0,
+          };
+        })
+      );
+
+      const filtered = fallbackDiscovered.filter(Boolean) as Array<{
+        poolKey: LiquidityPoolKey;
+        poolAddress: string;
+        totalTokenA: number;
+        totalTokenB: number;
+        feeA: number;
+        feeB: number;
+      }>;
+      console.log(`[useMeteoraLiquidity] per-pool fallback: ${filtered.length} positions in ${Math.round(performance.now() - fallbackStart)}ms`);
+      return filtered;
+    };
+
+    // Run bulk and per-pool discovery concurrently. Return as soon as either source
+    // finds a position; if the first source returns empty, wait for the other one.
     const bulkStart = performance.now();
-    const bulkDiscovered = await withTimeoutFallback(
+    const bulkPromise = withTimeoutFallback(
       getAllUserLiquidityPositionsOnchain(walletAddress),
       BULK_DISCOVERY_TIMEOUT_MS,
       [],
       'all liquidity positions discovery'
-    );
-    const bulkMs = Math.round(performance.now() - bulkStart);
-    console.log(`[useMeteoraLiquidity] bulk discovery: ${bulkDiscovered.length} positions in ${bulkMs}ms`);
-    if (bulkDiscovered.length > 0) return bulkDiscovered;
+    ).then((positions) => {
+      console.log(`[useMeteoraLiquidity] bulk discovery: ${positions.length} positions in ${Math.round(performance.now() - bulkStart)}ms`);
+      return positions;
+    });
+    const fallbackPromise = runPerPoolFallback();
 
-    console.warn('[useMeteoraLiquidity] bulk returned 0 positions — falling back to per-pool checks');
+    const first = await Promise.race([bulkPromise, fallbackPromise]);
+    if (first.length > 0) return first;
 
-    // Fallback: per-pool individual checks via SDK (each pool is fast — single account read).
-    const fallbackStart = performance.now();
-    const fallbackDiscovered = await Promise.all(
-      LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
-        const position = await withTimeoutFallback(
-          getUserLiquidityPosition(walletAddress, poolKey),
-          REQUEST_TIMEOUT_MS,
-          null,
-          `liquidity discovery fallback ${poolKey}`
-        );
-
-        if (!position || (position.totalTokenA <= 0 && position.totalTokenB <= 0 && (position.feeA ?? 0) <= 0 && (position.feeB ?? 0) <= 0)) {
-          return null;
-        }
-
-        return {
-          poolKey,
-          poolAddress: '',
-          totalTokenA: position.totalTokenA,
-          totalTokenB: position.totalTokenB,
-          feeA: position.feeA ?? 0,
-          feeB: position.feeB ?? 0,
-        };
-      })
-    );
-
-    const filtered = fallbackDiscovered.filter(Boolean);
-    console.log(`[useMeteoraLiquidity] per-pool fallback: ${filtered.length} positions in ${Math.round(performance.now() - fallbackStart)}ms`);
-
-    return filtered as Array<{
-      poolKey: LiquidityPoolKey;
-      poolAddress: string;
-      totalTokenA: number;
-      totalTokenB: number;
-      feeA: number;
-      feeB: number;
-    }>;
+    const second = first === (await bulkPromise.catch(() => [])) ? await fallbackPromise : await bulkPromise;
+    return second.length > 0 ? second : first;
   }, [BULK_DISCOVERY_TIMEOUT_MS, REQUEST_TIMEOUT_MS]);
 
   // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
@@ -168,10 +192,9 @@ export const useMeteoraLiquidity = () => {
   // positions (created before this code shipped) appear automatically across all 7 pairs.
   const loadUserDeposits = useCallback(async () => {
     if (!address) {
-      setUserDeposits([]);
-      setOnChainPositions({});
-      lastValidUserDepositsRef.current = [];
-      lastValidOnChainPositionsRef.current = {};
+      // Wallet address can be briefly null while Privy hydrates. Do not clear the
+      // last known liquidity state here, otherwise Portfolio/Positions flicker to empty.
+      setIsDiscovering(false);
       return;
     }
 
@@ -186,15 +209,18 @@ export const useMeteoraLiquidity = () => {
     }, DISCOVERY_WATCHDOG_MS);
 
     try {
-      const [supabaseSettled, onchainSettled] = await Promise.allSettled([
-        supabase
-          .from('farming_deposits')
-          .select('*')
-          .eq('wallet_address', address)
-          .like('pool', 'liq-%')
-          .order('created_at', { ascending: false }),
-        discoverPositionsWithFallback(address),
-      ]);
+      const supabasePromise = supabase
+        .from('farming_deposits')
+        .select('*')
+        .eq('wallet_address', address)
+        .like('pool', 'liq-%')
+        .order('created_at', { ascending: false });
+      const onchainPromise = discoverPositionsWithFallback(address);
+
+      const supabaseSettled = await Promise.resolve(supabasePromise).then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason) => ({ status: 'rejected' as const, reason }),
+      );
 
       const supabaseData =
         supabaseSettled.status === 'fulfilled' && !supabaseSettled.value.error
@@ -202,12 +228,6 @@ export const useMeteoraLiquidity = () => {
           : [];
       if (supabaseSettled.status === 'fulfilled' && supabaseSettled.value.error) {
         console.warn('[useMeteoraLiquidity] supabase select error (non-fatal):', supabaseSettled.value.error);
-      }
-
-      const onchainDiscovered =
-        onchainSettled.status === 'fulfilled' ? onchainSettled.value : [];
-      if (onchainSettled.status === 'rejected') {
-        console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
 
       const aggregated: Record<string, UserLiquidityDeposit> = {};
@@ -219,6 +239,24 @@ export const useMeteoraLiquidity = () => {
         }
         aggregated[poolKey].totalA += Number(d.amount_token_a);
         aggregated[poolKey].totalB += Number(d.amount_token_b);
+      }
+
+      const dbDeposits = Object.values(aggregated);
+      if (dbDeposits.length > 0) {
+        setUserDeposits(dbDeposits);
+        lastValidUserDepositsRef.current = dbDeposits;
+        writeLiquidityCache(address, dbDeposits, lastValidOnChainPositionsRef.current);
+      }
+
+      const onchainSettled = await onchainPromise.then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason) => ({ status: 'rejected' as const, reason }),
+      );
+
+      const onchainDiscovered =
+        onchainSettled.status === 'fulfilled' ? onchainSettled.value : [];
+      if (onchainSettled.status === 'rejected') {
+        console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
 
       const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey]);
@@ -271,7 +309,7 @@ export const useMeteoraLiquidity = () => {
           lastValidUserDepositsRef.current = finalDeposits;
           discoveryRetryRef.current = 0;
           // Persist to session cache so the next mount hydrates instantly.
-          writeCache(finalDeposits, { ...lastValidOnChainPositionsRef.current, ...discoveredMap });
+          writeLiquidityCache(address, finalDeposits, { ...lastValidOnChainPositionsRef.current, ...discoveredMap });
         }
       }
     } catch (err) {
@@ -283,12 +321,12 @@ export const useMeteoraLiquidity = () => {
       }
       setIsDiscovering(false);
     }
-  }, [address, discoverPositionsWithFallback, cacheKey]);
+  }, [address, discoverPositionsWithFallback]);
 
   // Load on-chain position values
   const loadOnChainPositions = useCallback(async () => {
     if (!address) {
-      setOnChainPositions({});
+      // Avoid clearing a valid position during wallet hydration races.
       return;
     }
 
@@ -330,6 +368,8 @@ export const useMeteoraLiquidity = () => {
           merged[k] = v;
         }
       }
+      lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...merged };
+      writeLiquidityCache(address, lastValidUserDepositsRef.current, lastValidOnChainPositionsRef.current);
       console.log('[useMeteoraLiquidity] onChainPositions merged:', merged);
       return merged;
     });
@@ -355,6 +395,29 @@ export const useMeteoraLiquidity = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!address) return;
+
+    const hydrateFromCache = () => {
+      const cached = readLiquidityCache(address);
+      if (!cached) return;
+
+      if (cached.deposits.length > 0) {
+        lastValidUserDepositsRef.current = cached.deposits;
+        setUserDeposits((prev) => (prev.length > 0 ? prev : cached.deposits));
+      }
+
+      if (Object.values(cached.onchain).some(hasPositionValue)) {
+        lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...cached.onchain };
+        setOnChainPositions((prev) => ({ ...cached.onchain, ...prev }));
+      }
+    };
+
+    hydrateFromCache();
+    window.addEventListener(LIQUIDITY_CACHE_EVENT, hydrateFromCache);
+    return () => window.removeEventListener(LIQUIDITY_CACHE_EVENT, hydrateFromCache);
+  }, [address]);
 
   // Deposit liquidity
   const deposit = useCallback(async (poolKey: LiquidityPoolKey, amountA: number, amountB: number) => {
@@ -427,6 +490,14 @@ export const useMeteoraLiquidity = () => {
       // Clear last-valid caches for this pool so the position truly disappears
       lastValidUserDepositsRef.current = lastValidUserDepositsRef.current.filter((d) => d.pool !== poolKey);
       delete lastValidOnChainPositionsRef.current[poolKey];
+      if (address && typeof window !== 'undefined') {
+        const nextDeposits = lastValidUserDepositsRef.current;
+        const nextOnchain = { ...lastValidOnChainPositionsRef.current };
+        liquidityMemoryCache[address] = { deposits: nextDeposits, onchain: nextOnchain };
+        const key = `meteora-liq-cache:${address}`;
+        try { window.localStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
+        try { window.sessionStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
+      }
       await loadUserDeposits();
       // Clear stale on-chain cache for this pool so UI doesn't show ghost balance
       setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));

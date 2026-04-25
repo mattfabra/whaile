@@ -40,3 +40,10 @@
 - Ao abrir EARN > Posições: se cache de sessão tem posições, aparecem instantaneamente. Se não, skeleton por no máximo 2.5s; depois disso ou a posição aparece (descoberta concluída) ou empty state aparece. Nunca loading eterno.
 - Personal Portfolio "Minhas Posições de Liquidez": idêntico — instantâneo do cache, ou skeleton ≤ 2.5s, depois ou aparece o card ou some. Card mostra valor atual + rendimento (fees + impermanent gain) e é clicável para a aba Posições.
 - Aba LIQUIDEZ: mostra card "Sua posição em USDT/USDC" com saldo, rendimento e botão "Resgatar tudo" funcional (executa `removeLiquidityFromPool` on-chain e atualiza UI).
+
+## Ajuste definitivo pós-validação
+
+- O cache de liquidez agora é global por wallet em memória + `localStorage` + `sessionStorage`, compartilhado entre Personal Portfolio, Earn > Posições e Liquidez por evento `whaile-liquidity-cache-updated`.
+- `useMeteoraLiquidity` não limpa mais posições quando a wallet fica `null` momentaneamente durante hidratação do Privy, evitando flicker para vazio.
+- Supabase é aplicado imediatamente como cost basis antes da descoberta on-chain terminar; a descoberta on-chain roda em paralelo com fallback por pool.
+- `useEarnPositions` preserva a última posição válida mesmo após uma descoberta transitória vazia, removendo-a só quando houver sinal explícito de resgate/posição nula.
