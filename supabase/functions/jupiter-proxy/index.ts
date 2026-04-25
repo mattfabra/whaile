@@ -177,9 +177,10 @@ Deno.serve(async (req) => {
         : error.message
 
     console.error(`[jupiter-proxy] Error:`, error.message)
+    // Return 200 with fallback flag so client SDKs don't throw and can degrade gracefully
     return new Response(
-      JSON.stringify({ error: userMessage, raw: error.message }),
-      { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      JSON.stringify({ error: userMessage, raw: error.message, fallback: true }),
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }
 })
