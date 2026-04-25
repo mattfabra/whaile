@@ -405,6 +405,9 @@ export const useMeteoraLiquidity = () => {
       }
 
       toast.success('✅ Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
+      // Clear last-valid caches for this pool so the position truly disappears
+      lastValidUserDepositsRef.current = lastValidUserDepositsRef.current.filter((d) => d.pool !== poolKey);
+      delete lastValidOnChainPositionsRef.current[poolKey];
       await loadUserDeposits();
       // Clear stale on-chain cache for this pool so UI doesn't show ghost balance
       setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
