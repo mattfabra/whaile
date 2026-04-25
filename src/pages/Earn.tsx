@@ -9,7 +9,7 @@ import { EarnStaking } from "@/components/earn/EarnStaking";
 import { EarnLiquidity } from "@/components/earn/EarnLiquidity";
 import { EarnFarming } from "@/components/earn/EarnFarming";
 import { EarnRealYield } from "@/components/earn/EarnRealYield";
-import { EarnPositions } from "@/components/earn/EarnPositions";
+import { Posicoes } from "@/components/earn/Posicoes";
 
 const Earn = () => {
   const navigate = useNavigate();
@@ -68,7 +68,7 @@ const Earn = () => {
         </TabsList>
 
         <TabsContent value="positions">
-          <EarnPositions onNavigateTab={setActiveTab} />
+          <Posicoes onNavigateTab={setActiveTab} />
         </TabsContent>
         <TabsContent value="staking">
           <EarnStaking onNavigateTab={setActiveTab} />

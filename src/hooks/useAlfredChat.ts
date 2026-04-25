@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred/alfredService";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { useEarnPositions } from "@/hooks/useEarnPositions";
+import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";
@@ -36,7 +36,7 @@ export function useAlfredChat() {
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
   const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading } = useUnifiedWallet();
-  const earn = useEarnPositions();
+  const earn = usePositionsSnapshot();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
   // Live refs so async loops can observe up-to-date state
@@ -408,7 +408,7 @@ export function useAlfredChat() {
           staking: (earn.stakingPositions || []).map((p: any) => ({
             type: p.type,
             tokenBalance: p.tokenBalance,
-            solEquivalent: p.currentSolEquivalent,
+            solEquivalent: p.solEquivalent,
           })),
           farming: (earn.farmingPositions || []).map((p: any) => ({
             pool: p.poolKey,
@@ -417,7 +417,7 @@ export function useAlfredChat() {
           })),
           rwa: (earn.rwaPositions || []).map((p: any) => ({
             asset: p.asset || p.id,
-            amountUsdc: p.investedUsdc || 0,
+            amountUsdc: p.balance || 0,
           })),
         },
       };
