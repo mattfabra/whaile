@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -65,8 +65,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     );
   }
 
-  // ─── Liquidity items (independent fetch via useMeteoraLiquidity) ───
-  const liquidityItems = (() => {
+  // ─── Liquidity items: onChainPositions é a fonte primária (confirmada via console).
+  // userDeposits (Supabase) entra como complemento quando não há contraparte on-chain.
+  const liquidityItems = useMemo(() => {
     const seen = new Set<string>();
     const items: Array<{
       poolKey: string; tokenASymbol: string; tokenBSymbol: string;
@@ -74,40 +75,57 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       depositedA: number; depositedB: number;
     }> = [];
 
-    for (const dep of liquidity.userDeposits) {
-      const onchain = liquidity.onChainPositions[dep.pool];
-      const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
-      const currentA = onchain?.totalTokenA ?? dep.totalA;
-      const currentB = onchain?.totalTokenB ?? dep.totalB;
-      if (currentA <= 0 && currentB <= 0 && dep.totalA <= 0 && dep.totalB <= 0) continue;
-      seen.add(dep.pool);
-      items.push({
-        poolKey: dep.pool,
-        tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
-        tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
-        currentA, currentB,
-        earningsA: Math.max(0, currentA - dep.totalA) + (onchain?.feeA ?? 0),
-        earningsB: Math.max(0, currentB - dep.totalB) + (onchain?.feeB ?? 0),
-        depositedA: dep.totalA, depositedB: dep.totalB,
-      });
-    }
-
+    // FONTE PRIMÁRIA: onChainPositions
     for (const [poolKey, pos] of Object.entries(liquidity.onChainPositions)) {
-      if (seen.has(poolKey) || !pos) continue;
-      const has = (pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0 || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0;
+      if (!pos) continue;
+      const has =
+        (pos.totalTokenA ?? 0) > 0 ||
+        (pos.totalTokenB ?? 0) > 0 ||
+        (pos.feeA ?? 0) > 0 ||
+        (pos.feeB ?? 0) > 0;
       if (!has) continue;
       const poolInfo = liquidity.pools.find((p) => p.key === poolKey);
+      const dep = liquidity.userDeposits.find((d) => d.pool === poolKey);
+      seen.add(poolKey);
+      const depA = dep?.totalA ?? pos.totalTokenA;
+      const depB = dep?.totalB ?? pos.totalTokenB;
       items.push({
         poolKey,
         tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split("/")[0],
         tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
-        currentA: pos.totalTokenA, currentB: pos.totalTokenB,
-        earningsA: pos.feeA ?? 0, earningsB: pos.feeB ?? 0,
-        depositedA: pos.totalTokenA, depositedB: pos.totalTokenB,
+        currentA: pos.totalTokenA,
+        currentB: pos.totalTokenB,
+        depositedA: depA,
+        depositedB: depB,
+        earningsA: Math.max(0, pos.totalTokenA - depA) + (pos.feeA ?? 0),
+        earningsB: Math.max(0, pos.totalTokenB - depB) + (pos.feeB ?? 0),
       });
     }
+
+    // FONTE SECUNDÁRIA: deposits do Supabase sem contraparte on-chain
+    for (const dep of liquidity.userDeposits) {
+      if (seen.has(dep.pool)) continue;
+      if (dep.totalA <= 0 && dep.totalB <= 0) continue;
+      const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
+      items.push({
+        poolKey: dep.pool,
+        tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
+        tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
+        currentA: dep.totalA,
+        currentB: dep.totalB,
+        depositedA: dep.totalA,
+        depositedB: dep.totalB,
+        earningsA: 0,
+        earningsB: 0,
+      });
+    }
+
+    console.log("[DEBUG Posicoes] liquidityItems:", items.length, items);
+    console.log("[DEBUG Posicoes] userDeposits:", liquidity.userDeposits);
+    console.log("[DEBUG Posicoes] onChainPositions:", liquidity.onChainPositions);
+    console.log("[DEBUG Posicoes] pools.length:", liquidity.pools.length);
     return items;
-  })();
+  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools]);
 
   // ─── Staking items ───
   const stakingItems: Array<{ type: "classic" | "premium"; title: string; tokenBalance: number; solEquiv: number }> = [];
@@ -207,11 +225,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <Droplets className="h-4 w-4 text-primary" />
           <h3 className="font-semibold">Minha Liquidez</h3>
         </div>
-        {liquidity.isDiscovering && liquidityItems.length === 0 ? (
-          <Skeleton className="h-24 w-full" />
-        ) : liquidityItems.length === 0 ? (
-          <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de liquidez.</Card>
-        ) : (
+        {liquidityItems.length > 0 ? (
           liquidityItems.map(item => {
             const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
             const earnUsd = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
