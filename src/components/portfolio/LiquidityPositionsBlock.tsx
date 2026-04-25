@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,6 +13,13 @@ export const LiquidityPositionsBlock: React.FC = () => {
   const { liquidityPositions, solPrice, isDiscoveringLiquidity } = useEarnPositions();
   const { rate: brlRate } = useUsdBrlRate();
   const navigate = useNavigate();
+
+  // Hard cap on skeleton time — never show eternal loading.
+  const [skeletonExpired, setSkeletonExpired] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSkeletonExpired(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
 
   const tokenUsd = (sym: string, amt: number) => (sym === "SOL" ? amt * solPrice : amt);
   const fmtMoney = (usd: number) =>
