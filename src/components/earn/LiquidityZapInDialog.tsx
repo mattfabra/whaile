@@ -16,6 +16,7 @@ import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { LIQUIDITY_SOL_BUFFER, LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
 import { ZapInPreview, ZapSourceToken } from '@/services/solana/meteoraZapIn';
+import { toast } from 'sonner';
 
 interface Props {
   open: boolean;
@@ -42,6 +43,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
 
   const usdBrlSafe = usdBrl ?? 5;
 
+  // Detect if pool involves SOL on either leg
+  const poolHasSol = useMemo(() => {
+    if (!pool) return false;
+    return pool.tokenA.symbol === 'SOL' || pool.tokenB.symbol === 'SOL';
+  }, [pool]);
+
   // Reset on open
   useEffect(() => {
     if (open) {
@@ -50,20 +57,30 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
       setAutoPickedSource(false);
       resetProgress();
       getSolUsdPrice().then(setSolUsd).catch(() => setSolUsd(0));
+      // Default source preference: stables for stable-stable pools, otherwise SOL
+      if (pool && !poolHasSol) {
+        // Stable-stable: prefer USDC > USDT > SOL
+        if (usdcBalance > 0) setSource('USDC');
+        else if (usdtBalance > 0) setSource('USDT');
+        else setSource('SOL');
+      } else {
+        setSource('SOL');
+      }
     }
-  }, [open, getSolUsdPrice, resetProgress]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // Auto-pick best source on first amount entry
   useEffect(() => {
     const amount = parseFloat(brlAmount);
     if (!autoPickedSource && amount > 0 && solUsd > 0) {
-      const suggested = suggestSource(amount, usdBrlSafe, solUsd);
+      const suggested = suggestSource(amount, usdBrlSafe, solUsd, poolHasSol);
       if (suggested) {
         setSource(suggested);
         setAutoPickedSource(true);
       }
     }
-  }, [brlAmount, autoPickedSource, suggestSource, usdBrlSafe, solUsd]);
+  }, [brlAmount, autoPickedSource, suggestSource, usdBrlSafe, solUsd, poolHasSol]);
 
   // Convert BRL → source token amount
   const sourceAmount = useMemo(() => {
@@ -75,25 +92,33 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
     return 0;
   }, [brlAmount, source, usdBrlSafe, solUsd]);
 
-  // Available balance for selected source (after SOL buffer for validation)
+  // Available balance for the selected source token (token units).
+  // For SOL: subtract the rent/fee buffer. For stables: full balance (SOL is checked separately).
   const sourceBalance = useMemo(() => {
     if (source === 'SOL') return Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
     if (source === 'USDC') return usdcBalance;
     return usdtBalance;
   }, [source, solBalance, usdcBalance, usdtBalance]);
 
-  // BRL value of each token's GROSS balance (without buffer subtraction) — for UI display
+  // BRL value of each token's NET available balance (after buffer for SOL).
   const balancesBrl = useMemo(() => ({
-    SOL: solBalance * solUsd * usdBrlSafe,
+    SOL: Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER) * solUsd * usdBrlSafe,
     USDC: usdcBalance * usdBrlSafe,
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
   const exceedsBalance = sourceAmount > sourceBalance + 1e-9;
 
-  // Debounced preview fetch
+  // ─── PARTE 1: Validate SOL upfront, BEFORE any swap/preview ───
+  // Estimate SOL used by the position itself (only when paying with SOL).
+  // Worst case: assume entire sourceAmount in SOL is spent.
+  const solUsedInPosition = source === 'SOL' ? sourceAmount : 0;
+  const solAfterPosition = solBalance - solUsedInPosition;
+  const solInsufficient = solAfterPosition < LIQUIDITY_SOL_BUFFER - 1e-9;
+
+  // Debounced preview fetch — gated on SOL sufficiency to avoid wasteful Jupiter calls
   useEffect(() => {
-    if (!pool || !sourceAmount || sourceAmount <= 0 || exceedsBalance) {
+    if (!pool || !sourceAmount || sourceAmount <= 0 || exceedsBalance || solInsufficient) {
       setPreview(null);
       return;
     }
@@ -106,10 +131,18 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
       setPreview(p);
     }, 600);
     return () => clearTimeout(handle);
-  }, [pool, source, sourceAmount, exceedsBalance, buildPreview]);
+  }, [pool, source, sourceAmount, exceedsBalance, solInsufficient, buildPreview]);
 
   const handleConfirm = async () => {
     if (!pool || !preview) return;
+    // Defense in depth: re-check SOL right before executing
+    if (solInsufficient) {
+      toast.error(
+        `SOL insuficiente para criar a posição. Você precisa manter pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre na carteira para taxas e rent. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
+        { duration: 8000 }
+      );
+      return;
+    }
     const ok = await execute({
       poolKey: pool.key as LiquidityPoolKey,
       pool: { tokenA: pool.tokenA, tokenB: pool.tokenB },
@@ -158,6 +191,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
         </DialogHeader>
 
         <div className="space-y-4">
+          {/* SOL upfront validation banner */}
+          {solInsufficient && (
+            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
+              <div className="text-xs text-foreground space-y-1">
+                <p className="font-semibold">SOL insuficiente para criar posição</p>
+                <p className="text-muted-foreground">
+                  Você precisa ter pelo menos {LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre {source === 'SOL' ? 'além do valor investido' : 'na carteira para taxas e rent'}. Saldo atual: {solBalance.toFixed(4)} SOL.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* BRL input */}
           <div>
             <Label>Quanto quer investir? (em R$)</Label>
@@ -222,15 +268,15 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                 <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
               </p>
             )}
-            {exceedsBalance && (
+            {exceedsBalance && !solInsufficient && (
               <p className="text-xs text-destructive mt-1">
-                Saldo de {source} insuficiente para esse valor. Disponível bruto: {fmtBrl(balancesBrl[source])}.
+                Saldo de {source} insuficiente para esse valor. Disponível: {fmtBrl(balancesBrl[source])}.
               </p>
             )}
           </div>
 
           {/* Preview card */}
-          {brlNum > 0 && !belowMin && !exceedsBalance && (
+          {brlNum > 0 && !belowMin && !exceedsBalance && !solInsufficient && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               {isPreviewing && !preview && (
                 <div className="flex items-center gap-2 text-muted-foreground">
@@ -332,6 +378,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                 !preview ||
                 belowMin ||
                 exceedsBalance ||
+                solInsufficient ||
                 (source === 'SOL' && solUsd === 0) ||
                 (preview?.warnings.length ?? 0) > 0
               }

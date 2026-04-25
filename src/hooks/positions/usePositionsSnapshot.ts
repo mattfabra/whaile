@@ -1,0 +1,225 @@
+/**
+ * usePositionsSnapshot
+ *
+ * Lightweight read-only aggregator that surfaces position totals to consumers
+ * outside the Posições page (Portfolio summary, Alfred chat). It composes the
+ * existing per-category hooks; each section still owns its own loading/error.
+ *
+ * Replaces the legacy monolithic `useEarnPositions` hook.
+ */
+import { useMemo } from "react";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { useSolanaStaking } from "@/hooks/useSolanaStaking";
+import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
+import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
+import { useUSDYBalance } from "@/hooks/useUSDYBalance";
+import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
+
+export interface LiquidityPositionLite {
+  id: string;
+  poolKey: string;
+  tokenASymbol: string;
+  tokenBSymbol: string;
+  currentA: number;
+  currentB: number;
+  earningsA: number;
+  earningsB: number;
+  depositedA: number;
+  depositedB: number;
+}
+
+export interface PositionsSnapshot {
+  isAuthenticated: boolean;
+  walletAddress: string | null;
+  brlRate: number | null;
+  solPrice: number;
+  isDiscoveringLiquidity: boolean;
+  liquidityPositions: LiquidityPositionLite[];
+  stakingPositions: Array<{
+    id: string;
+    type: "classic" | "premium";
+    title: string;
+    tokenBalance: number;
+    solEquivalent: number;
+  }>;
+  farmingPositions: Array<{
+    id: string;
+    poolKey: string;
+    tokenASymbol: string;
+    tokenBSymbol: string;
+    depositedA: number;
+    depositedB: number;
+  }>;
+  rwaPositions: Array<{ id: string; asset: string; balance: number }>;
+  summary: {
+    totalCurrentUsd: number;
+    liquidityCurrentUsd: number;
+    farmingCurrentUsd: number;
+    stakingCurrentUsd: number;
+    rwaCurrentUsd: number;
+  };
+}
+
+const tokenUsd = (sym: string, amt: number, solPrice: number) =>
+  sym === "SOL" ? amt * solPrice : amt;
+
+export const usePositionsSnapshot = (): PositionsSnapshot => {
+  const { isAuthenticated, address } = useUnifiedWallet();
+  const { rate } = useUsdBrlRate();
+  const solPrice = useSolUsdPrice();
+
+  // Pass nulls for staking sign fns — read-only consumers don't withdraw.
+  const staking = useSolanaStaking(address, null, null);
+  const farming = useMeteoraFarming();
+  const liquidity = useMeteoraLiquidity();
+  const usdy = useUSDYBalance();
+
+  const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
+    const items: LiquidityPositionLite[] = [];
+    const seen = new Set<string>();
+
+    for (const dep of liquidity.userDeposits) {
+      const onchain = liquidity.onChainPositions[dep.pool];
+      const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
+      const currentA = onchain?.totalTokenA ?? dep.totalA;
+      const currentB = onchain?.totalTokenB ?? dep.totalB;
+      if (currentA <= 0 && currentB <= 0 && dep.totalA <= 0 && dep.totalB <= 0) continue;
+      seen.add(dep.pool);
+      items.push({
+        id: `liquidity-${dep.pool}`,
+        poolKey: dep.pool,
+        tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
+        tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
+        currentA,
+        currentB,
+        earningsA: Math.max(0, currentA - dep.totalA),
+        earningsB: Math.max(0, currentB - dep.totalB),
+        depositedA: dep.totalA,
+        depositedB: dep.totalB,
+      });
+    }
+
+    // On-chain positions without a Supabase deposit row
+    for (const [poolKey, pos] of Object.entries(liquidity.onChainPositions)) {
+      if (seen.has(poolKey) || !pos) continue;
+      const hasValue =
+        (pos.totalTokenA ?? 0) > 0 ||
+        (pos.totalTokenB ?? 0) > 0 ||
+        (pos.feeA ?? 0) > 0 ||
+        (pos.feeB ?? 0) > 0;
+      if (!hasValue) continue;
+      const poolInfo = liquidity.pools.find((p) => p.key === poolKey);
+      items.push({
+        id: `liquidity-${poolKey}`,
+        poolKey,
+        tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split("/")[0],
+        tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
+        currentA: pos.totalTokenA,
+        currentB: pos.totalTokenB,
+        earningsA: pos.feeA ?? 0,
+        earningsB: pos.feeB ?? 0,
+        depositedA: pos.totalTokenA,
+        depositedB: pos.totalTokenB,
+      });
+    }
+
+    return items;
+  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools]);
+
+  const stakingPositions = useMemo(() => {
+    const items: PositionsSnapshot["stakingPositions"] = [];
+    if (staking.classicBalance > 1e-6 || staking.classicSolEquivalent > 1e-6) {
+      items.push({
+        id: "staking-classic",
+        type: "classic",
+        title: "Rendimento Clássico",
+        tokenBalance: staking.classicBalance,
+        solEquivalent: staking.classicSolEquivalent,
+      });
+    }
+    if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
+      items.push({
+        id: "staking-premium",
+        type: "premium",
+        title: "Rendimento Premium",
+        tokenBalance: staking.premiumBalance,
+        solEquivalent: staking.premiumSolEquivalent,
+      });
+    }
+    return items;
+  }, [staking.classicBalance, staking.classicSolEquivalent, staking.premiumBalance, staking.premiumSolEquivalent]);
+
+  const farmingPositions = useMemo(() => {
+    const uniquePools = [
+      ...new Set(
+        farming.userDeposits
+          .filter((d) => !d.pool.startsWith("liq-"))
+          .map((d) => d.pool),
+      ),
+    ];
+    return uniquePools
+      .map((poolKey) => {
+        const agg = farming.getPoolDeposit(poolKey);
+        if (!agg || (agg.totalA <= 0 && agg.totalB <= 0)) return null;
+        const [tokenASymbol, tokenBSymbol] = poolKey.split("/");
+        return {
+          id: `farming-${poolKey}`,
+          poolKey,
+          tokenASymbol,
+          tokenBSymbol,
+          depositedA: agg.totalA,
+          depositedB: agg.totalB,
+        };
+      })
+      .filter(Boolean) as PositionsSnapshot["farmingPositions"];
+  }, [farming.userDeposits, farming.getPoolDeposit]);
+
+  const rwaPositions = useMemo(() => {
+    const items: PositionsSnapshot["rwaPositions"] = [];
+    if (usdy.balance > 0) items.push({ id: "rwa-USDY", asset: "USDY", balance: usdy.balance });
+    return items;
+  }, [usdy.balance]);
+
+  const summary = useMemo(() => {
+    const liquidityCurrentUsd = liquidityPositions.reduce(
+      (sum, p) =>
+        sum +
+        tokenUsd(p.tokenASymbol, p.currentA, solPrice) +
+        tokenUsd(p.tokenBSymbol, p.currentB, solPrice),
+      0,
+    );
+    const stakingCurrentUsd = stakingPositions.reduce(
+      (sum, s) => sum + s.solEquivalent * solPrice,
+      0,
+    );
+    const farmingCurrentUsd = farmingPositions.reduce(
+      (sum, p) =>
+        sum +
+        tokenUsd(p.tokenASymbol, p.depositedA, solPrice) +
+        tokenUsd(p.tokenBSymbol, p.depositedB, solPrice),
+      0,
+    );
+    const rwaCurrentUsd = rwaPositions.reduce((sum, r) => sum + r.balance, 0);
+    return {
+      totalCurrentUsd: liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd,
+      liquidityCurrentUsd,
+      farmingCurrentUsd,
+      stakingCurrentUsd,
+      rwaCurrentUsd,
+    };
+  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, solPrice]);
+
+  return {
+    isAuthenticated,
+    walletAddress: address,
+    brlRate: rate,
+    solPrice,
+    isDiscoveringLiquidity: liquidity.isDiscovering,
+    liquidityPositions,
+    stakingPositions,
+    farmingPositions,
+    rwaPositions,
+    summary,
+  };
+};

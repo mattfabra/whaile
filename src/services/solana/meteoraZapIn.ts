@@ -80,12 +80,20 @@ export function pickDefaultSourceToken(
   usdtBalance: number,
   brlAmount: number,
   usdBrlRate: number,
-  solUsdPrice: number
+  solUsdPrice: number,
+  poolHasSol: boolean = true,
 ): ZapSourceToken | null {
   const usdNeeded = brlAmount / Math.max(usdBrlRate, 0.01);
   // Reserve SOL buffer (0.07) for tx + rent
   const solUsable = Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
   const solUsdAvailable = solUsdPrice > 0 ? solUsable * solUsdPrice : 0;
+
+  // For stable-stable pools, prefer stables to avoid touching SOL beyond fees.
+  if (!poolHasSol) {
+    if (usdcBalance >= usdNeeded) return 'USDC';
+    if (usdtBalance >= usdNeeded) return 'USDT';
+    if (solUsdAvailable >= usdNeeded && solUsdPrice > 0) return 'SOL';
+  }
 
   if (solUsdAvailable >= usdNeeded && solUsdPrice > 0) return 'SOL';
   if (usdcBalance >= usdNeeded) return 'USDC';

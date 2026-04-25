@@ -3,18 +3,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Wallet, RefreshCw, Droplets, ArrowDownUp, Info } from 'lucide-react';
+import { Wallet, RefreshCw, Droplets, ArrowDownUp, Info, AlertTriangle } from 'lucide-react';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { LiquidityPoolInfo, LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import { LiquidityPoolInfo, LiquidityPoolKey, LIQUIDITY_SOL_BUFFER } from '@/services/solana/meteoraLiquidity';
 import { LiquidityZapInDialog } from './LiquidityZapInDialog';
 import { LiquidityWithdrawDialog } from './LiquidityWithdrawDialog';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 
 export const SolanaLiquidityPools = () => {
-  const { isConnected } = useUnifiedWallet();
+  const { isConnected, solBalance } = useUnifiedWallet();
   const {
     pools, isLoading, isWithdrawing,
     onChainPositions, withdraw, getPoolDeposit, refreshData,
@@ -26,6 +26,8 @@ export const SolanaLiquidityPools = () => {
   const { rate: brlRate } = useUsdBrlRate();
   const { prices } = useCryptoPrices();
   const solPrice = prices.find((p: any) => p.symbol === 'SOL')?.price ?? 180;
+
+  const solInsufficientForFees = solBalance < LIQUIDITY_SOL_BUFFER;
 
   if (!isConnected) {
     return (
@@ -116,6 +118,17 @@ export const SolanaLiquidityPools = () => {
               )}
             </CardHeader>
             <CardContent className="space-y-4">
+              {solInsufficientForFees && (
+                <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
+                  <p className="text-xs text-foreground">
+                    <span className="font-semibold">SOL insuficiente para criar posição.</span>{' '}
+                    <span className="text-muted-foreground">
+                      Você precisa ter pelo menos {LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre além do valor investido. Saldo atual: {solBalance.toFixed(4)} SOL.
+                    </span>
+                  </p>
+                </div>
+              )}
               {/* Active position info */}
               {hasPosition && (
                 <div className="rounded-lg bg-muted/50 p-3 space-y-2">
@@ -155,6 +168,7 @@ export const SolanaLiquidityPools = () => {
               <div className="flex gap-2">
                 <Button
                   className="flex-1"
+                  disabled={solInsufficientForFees}
                   onClick={() => {
                     setSelectedPool(pool);
                     setShowZapDialog(true);
