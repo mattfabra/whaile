@@ -44,6 +44,49 @@ const normalizeLiquidityPoolKey = (rawPool: string): LiquidityPoolKey | null => 
   return LEGACY_POOL_KEY_ALIASES[cleanPool] ?? null;
 };
 
+type LiquidityCache = {
+  deposits: UserLiquidityDeposit[];
+  onchain: Record<string, LiquidityPositionValue | null>;
+};
+
+const liquidityMemoryCache: Record<string, LiquidityCache> = {};
+const LIQUIDITY_CACHE_EVENT = 'whaile-liquidity-cache-updated';
+
+const hasPositionValue = (pos?: LiquidityPositionValue | null) =>
+  !!pos && ((pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0 || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0);
+
+const readLiquidityCache = (walletAddress: string | null): LiquidityCache | null => {
+  if (!walletAddress || typeof window === 'undefined') return null;
+  if (liquidityMemoryCache[walletAddress]) return liquidityMemoryCache[walletAddress];
+
+  const key = `meteora-liq-cache:${walletAddress}`;
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    try {
+      const raw = storage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as LiquidityCache;
+      if (Array.isArray(parsed?.deposits) || parsed?.onchain) {
+        liquidityMemoryCache[walletAddress] = { deposits: parsed.deposits ?? [], onchain: parsed.onchain ?? {} };
+        return liquidityMemoryCache[walletAddress];
+      }
+    } catch {}
+  }
+  return null;
+};
+
+const writeLiquidityCache = (walletAddress: string | null, deposits: UserLiquidityDeposit[], onchain: Record<string, LiquidityPositionValue | null>) => {
+  if (!walletAddress || typeof window === 'undefined') return;
+  const hasData = deposits.length > 0 || Object.values(onchain).some(hasPositionValue);
+  if (!hasData) return;
+
+  const cache: LiquidityCache = { deposits, onchain };
+  const key = `meteora-liq-cache:${walletAddress}`;
+  liquidityMemoryCache[walletAddress] = cache;
+  try { window.localStorage.setItem(key, JSON.stringify(cache)); } catch {}
+  try { window.sessionStorage.setItem(key, JSON.stringify(cache)); } catch {}
+  window.dispatchEvent(new CustomEvent(LIQUIDITY_CACHE_EVENT, { detail: { address: walletAddress } }));
+};
+
 export const useMeteoraLiquidity = () => {
   const { address, signTransaction, isConnected } = useUnifiedWallet();
   // Per-pool RPC calls are quick; bulk getProgramAccounts on Helius can take 15-30s.
