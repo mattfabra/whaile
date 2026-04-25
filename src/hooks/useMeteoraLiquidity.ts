@@ -175,10 +175,17 @@ export const useMeteoraLiquidity = () => {
       return;
     }
 
+    // Watchdog: never let isDiscovering stay true longer than DISCOVERY_WATCHDOG_MS,
+    // even if the underlying RPC promise is still in flight. The promise continues
+    // in background and updates state when it eventually resolves.
     setIsDiscovering(true);
+    if (discoveryWatchdogRef.current) clearTimeout(discoveryWatchdogRef.current);
+    discoveryWatchdogRef.current = setTimeout(() => {
+      console.warn('[useMeteoraLiquidity] discovery watchdog fired — releasing UI');
+      setIsDiscovering(false);
+    }, DISCOVERY_WATCHDOG_MS);
+
     try {
-      // Run Supabase + on-chain discovery in parallel; isolate failures so one
-      // bad source never wipes the other.
       const [supabaseSettled, onchainSettled] = await Promise.allSettled([
         supabase
           .from('farming_deposits')
@@ -203,27 +210,17 @@ export const useMeteoraLiquidity = () => {
         console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
 
-      // Aggregate Supabase rows by pool
       const aggregated: Record<string, UserLiquidityDeposit> = {};
       for (const d of supabaseData) {
         const poolKey = normalizeLiquidityPoolKey(d.pool);
         if (!poolKey) continue;
-
         if (!aggregated[poolKey]) {
-          aggregated[poolKey] = {
-            pool: poolKey,
-            totalA: 0,
-            totalB: 0,
-            createdAt: d.created_at,
-          };
+          aggregated[poolKey] = { pool: poolKey, totalA: 0, totalB: 0, createdAt: d.created_at };
         }
         aggregated[poolKey].totalA += Number(d.amount_token_a);
         aggregated[poolKey].totalB += Number(d.amount_token_b);
       }
 
-      // For any on-chain position without a Supabase row, hydrate the table silently
-      // so cost basis exists for future yield calculations. NEVER let a Supabase
-      // failure remove the position from the UI — on-chain is the source of truth.
       const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey]);
       for (const m of missing) {
         aggregated[m.poolKey] = {
@@ -232,7 +229,6 @@ export const useMeteoraLiquidity = () => {
           totalB: m.totalTokenB,
           createdAt: new Date().toISOString(),
         };
-        // Fire-and-forget; failure here must not block the UI
         supabase
           .from('farming_deposits')
           .insert({
@@ -257,7 +253,6 @@ export const useMeteoraLiquidity = () => {
         };
       }
 
-      // Merge with last-valid cache so a transient empty result never collapses the UI.
       setOnChainPositions((prev) => {
         const merged: Record<string, LiquidityPositionValue | null> = { ...prev, ...discoveredMap };
         lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...discoveredMap };
@@ -267,30 +262,28 @@ export const useMeteoraLiquidity = () => {
       const finalDeposits = Object.values(aggregated);
       console.log('[useMeteoraLiquidity] setando userDeposits:', finalDeposits, 'onChainPositions:', discoveredMap);
 
-      // If discovery returned 0 AND we previously had positions, keep the last
-      // known list to avoid flicker. Schedule one retry.
       if (finalDeposits.length === 0 && lastValidUserDepositsRef.current.length > 0) {
-        console.warn('[useMeteoraLiquidity] discovery returned empty, preserving last-valid deposits and retrying');
-        if (discoveryRetryRef.current < 1) {
-          discoveryRetryRef.current += 1;
-          setTimeout(() => {
-            loadUserDeposits();
-          }, 2000);
-        }
+        // Preserve last-valid; do NOT auto-retry (avoids loading-loops). Background refresh handles updates.
+        console.warn('[useMeteoraLiquidity] discovery returned empty, preserving last-valid deposits');
       } else {
         setUserDeposits(finalDeposits);
         if (finalDeposits.length > 0) {
           lastValidUserDepositsRef.current = finalDeposits;
           discoveryRetryRef.current = 0;
+          // Persist to session cache so the next mount hydrates instantly.
+          writeCache(finalDeposits, { ...lastValidOnChainPositionsRef.current, ...discoveredMap });
         }
       }
     } catch (err) {
       console.error('[useMeteoraLiquidity] Error loading deposits (non-fatal):', err);
-      // Preserve last-valid state — DO NOT clear userDeposits on error.
     } finally {
+      if (discoveryWatchdogRef.current) {
+        clearTimeout(discoveryWatchdogRef.current);
+        discoveryWatchdogRef.current = null;
+      }
       setIsDiscovering(false);
     }
-  }, [address, discoverPositionsWithFallback]);
+  }, [address, discoverPositionsWithFallback, cacheKey]);
 
   // Load on-chain position values
   const loadOnChainPositions = useCallback(async () => {
