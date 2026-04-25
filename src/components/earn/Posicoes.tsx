@@ -1,0 +1,325 @@
+import { useEffect, useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Wallet, Coins, Droplets, Sprout, Landmark, RefreshCw, TrendingUp } from "lucide-react";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useSolanaStaking } from "@/hooks/useSolanaStaking";
+import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
+import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
+import { useUSDYBalance } from "@/hooks/useUSDYBalance";
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
+import { useSolanaSign } from "@/hooks/useSolanaSign";
+import { LiquidityWithdrawDialog } from "./LiquidityWithdrawDialog";
+import type { LiquidityPoolKey } from "@/services/solana/meteoraLiquidity";
+import { VersionedTransaction } from "@solana/web3.js";
+import { useCallback } from "react";
+
+interface Props {
+  onNavigateTab: (tab: string) => void;
+}
+
+const fmt = (n: number, d = 4) =>
+  n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
+
+const fmtMoney = (usd: number, brl: number | null) =>
+  brl ? `R$ ${(usd * brl).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : `$ ${usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const tokenUsd = (sym: string, amt: number, solPrice: number) =>
+  sym === "SOL" ? amt * solPrice : amt;
+
+export const Posicoes = ({ onNavigateTab }: Props) => {
+  const { isAuthenticated, address, login } = useUnifiedWallet();
+  const { rate: brlRate } = useUsdBrlRate();
+  const solPrice = useSolUsdPrice();
+  const { signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
+
+  const signForStaking = useCallback(
+    async (tx: VersionedTransaction) => signVersionedTx(tx, address ?? undefined),
+    [signVersionedTx, address],
+  );
+  const sendForStaking = useCallback(
+    async (tx: VersionedTransaction) => signAndSendVersionedTx(tx, address ?? undefined),
+    [signAndSendVersionedTx, address],
+  );
+
+  const staking = useSolanaStaking(address, signForStaking, sendForStaking);
+  const liquidity = useMeteoraLiquidity();
+  const farming = useMeteoraFarming();
+  const usdy = useUSDYBalance();
+
+  const [withdrawTarget, setWithdrawTarget] = useState<{
+    poolKey: string; tokenASymbol: string; tokenBSymbol: string;
+    currentA: number; currentB: number; earningsA: number; earningsB: number;
+  } | null>(null);
+
+  if (!isAuthenticated) {
+    return (
+      <Card className="p-8 text-center space-y-4">
+        <Wallet className="h-12 w-12 mx-auto text-muted-foreground" />
+        <h2 className="text-xl font-bold">Conecte sua carteira para ver suas posições</h2>
+        <Button onClick={login} size="lg">Conectar carteira</Button>
+      </Card>
+    );
+  }
+
+  // ─── Liquidity items (independent fetch via useMeteoraLiquidity) ───
+  const liquidityItems = (() => {
+    const seen = new Set<string>();
+    const items: Array<{
+      poolKey: string; tokenASymbol: string; tokenBSymbol: string;
+      currentA: number; currentB: number; earningsA: number; earningsB: number;
+      depositedA: number; depositedB: number;
+    }> = [];
+
+    for (const dep of liquidity.userDeposits) {
+      const onchain = liquidity.onChainPositions[dep.pool];
+      const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
+      const currentA = onchain?.totalTokenA ?? dep.totalA;
+      const currentB = onchain?.totalTokenB ?? dep.totalB;
+      if (currentA <= 0 && currentB <= 0 && dep.totalA <= 0 && dep.totalB <= 0) continue;
+      seen.add(dep.pool);
+      items.push({
+        poolKey: dep.pool,
+        tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
+        tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
+        currentA, currentB,
+        earningsA: Math.max(0, currentA - dep.totalA) + (onchain?.feeA ?? 0),
+        earningsB: Math.max(0, currentB - dep.totalB) + (onchain?.feeB ?? 0),
+        depositedA: dep.totalA, depositedB: dep.totalB,
+      });
+    }
+
+    for (const [poolKey, pos] of Object.entries(liquidity.onChainPositions)) {
+      if (seen.has(poolKey) || !pos) continue;
+      const has = (pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0 || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0;
+      if (!has) continue;
+      const poolInfo = liquidity.pools.find((p) => p.key === poolKey);
+      items.push({
+        poolKey,
+        tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split("/")[0],
+        tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
+        currentA: pos.totalTokenA, currentB: pos.totalTokenB,
+        earningsA: pos.feeA ?? 0, earningsB: pos.feeB ?? 0,
+        depositedA: pos.totalTokenA, depositedB: pos.totalTokenB,
+      });
+    }
+    return items;
+  })();
+
+  // ─── Staking items ───
+  const stakingItems: Array<{ type: "classic" | "premium"; title: string; tokenBalance: number; solEquiv: number }> = [];
+  if (staking.classicBalance > 1e-6 || staking.classicSolEquivalent > 1e-6) {
+    stakingItems.push({ type: "classic", title: "Rendimento Clássico", tokenBalance: staking.classicBalance, solEquiv: staking.classicSolEquivalent });
+  }
+  if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
+    stakingItems.push({ type: "premium", title: "Rendimento Premium", tokenBalance: staking.premiumBalance, solEquiv: staking.premiumSolEquivalent });
+  }
+
+  // ─── Farming items ───
+  const farmingItems = [...new Set(farming.userDeposits.filter(d => !d.pool.startsWith("liq-")).map(d => d.pool))]
+    .map(poolKey => {
+      const agg = farming.getPoolDeposit(poolKey);
+      if (!agg || (agg.totalA <= 0 && agg.totalB <= 0)) return null;
+      const [a, b] = poolKey.split("/");
+      return { poolKey, tokenASymbol: a, tokenBSymbol: b, depositedA: agg.totalA, depositedB: agg.totalB };
+    })
+    .filter(Boolean) as Array<{ poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number }>;
+
+  // ─── Totals ───
+  const stakingUsd = stakingItems.reduce((s, i) => s + i.solEquiv * solPrice, 0);
+  const liquidityUsd = liquidityItems.reduce((s, i) =>
+    s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);
+  const farmingUsd = farmingItems.reduce((s, i) =>
+    s + tokenUsd(i.tokenASymbol, i.depositedA, solPrice) + tokenUsd(i.tokenBSymbol, i.depositedB, solPrice), 0);
+  const rwaUsd = usdy.balance;
+  const totalUsd = stakingUsd + liquidityUsd + farmingUsd + rwaUsd;
+
+  const refreshAll = () => {
+    staking.refreshBalances();
+    liquidity.refreshData();
+    farming.refreshData();
+    usdy.refetch();
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Total */}
+      <Card className="p-5 space-y-3">
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              <h3 className="font-semibold">Resumo Geral</h3>
+            </div>
+            <p className="text-xs text-muted-foreground">Soma de todas as posições ativas.</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={refreshAll}>
+            <RefreshCw className="h-4 w-4 mr-2" /> Atualizar
+          </Button>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Total investido</p>
+          <p className="text-2xl font-bold">{fmtMoney(totalUsd, brlRate)}</p>
+        </div>
+      </Card>
+
+      {/* Staking */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Coins className="h-4 w-4 text-primary" />
+          <h3 className="font-semibold">Meu Rendimento (Staking)</h3>
+        </div>
+        {staking.isLoading && stakingItems.length === 0 ? (
+          <Skeleton className="h-24 w-full" />
+        ) : stakingItems.length === 0 ? (
+          <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de staking.</Card>
+        ) : (
+          stakingItems.map(item => {
+            const usd = item.solEquiv * solPrice;
+            return (
+              <Card key={item.type} className="p-4 space-y-3">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-medium">{item.title}</p>
+                    <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
+                  </div>
+                  <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                </div>
+                <Button
+                  size="sm" variant="destructive" className="w-full"
+                  disabled={staking.isWithdrawing}
+                  onClick={() => staking.withdraw(item.type, item.solEquiv, item.tokenBalance)}
+                >
+                  Resgatar tudo
+                </Button>
+              </Card>
+            );
+          })
+        )}
+      </section>
+
+      {/* Liquidez */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Droplets className="h-4 w-4 text-primary" />
+          <h3 className="font-semibold">Minha Liquidez</h3>
+        </div>
+        {liquidity.isDiscovering && liquidityItems.length === 0 ? (
+          <Skeleton className="h-24 w-full" />
+        ) : liquidityItems.length === 0 ? (
+          <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de liquidez.</Card>
+        ) : (
+          liquidityItems.map(item => {
+            const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
+            const earnUsd = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
+            return (
+              <Card key={item.poolKey} className="p-4 space-y-3">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium">Par {item.poolKey}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {fmt(item.currentA)} {item.tokenASymbol} + {fmt(item.currentB, 2)} {item.tokenBSymbol}
+                    </p>
+                    {(item.earningsA > 0 || item.earningsB > 0) && (
+                      <p className="text-xs text-accent">
+                        Rendimento: +{fmt(item.earningsA, 6)} {item.tokenASymbol} • +{fmt(item.earningsB, 6)} {item.tokenBSymbol}
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                    <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm" variant="destructive" className="flex-1"
+                    disabled={liquidity.isWithdrawing}
+                    onClick={() => setWithdrawTarget(item)}
+                  >
+                    Resgatar tudo
+                  </Button>
+                  <Button size="sm" variant="outline" className="flex-1" onClick={() => onNavigateTab("liquidity")}>
+                    Adicionar mais
+                  </Button>
+                </div>
+              </Card>
+            );
+          })
+        )}
+      </section>
+
+      {/* Farming */}
+      {farmingItems.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Sprout className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold">Meus Grupos de Investimento</h3>
+          </div>
+          {farmingItems.map(item => {
+            const usd = tokenUsd(item.tokenASymbol, item.depositedA, solPrice) + tokenUsd(item.tokenBSymbol, item.depositedB, solPrice);
+            return (
+              <Card key={item.poolKey} className="p-4 space-y-3">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-medium">Par {item.poolKey}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}
+                    </p>
+                  </div>
+                  <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                </div>
+                <Button
+                  size="sm" variant="destructive" className="w-full"
+                  disabled={farming.isWithdrawing}
+                  onClick={() => farming.withdraw(item.poolKey as any)}
+                >
+                  Resgatar tudo
+                </Button>
+              </Card>
+            );
+          })}
+        </section>
+      )}
+
+      {/* RWA */}
+      {usdy.balance > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Landmark className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold">Minha Renda Real</h3>
+          </div>
+          <Card className="p-4 space-y-3">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="font-medium">Títulos do Governo Americano (USDY)</p>
+                <p className="text-xs text-muted-foreground">{fmt(usdy.balance, 2)} USDY</p>
+              </div>
+              <p className="font-semibold">{fmtMoney(usdy.balance, brlRate)}</p>
+            </div>
+            <Button size="sm" variant="outline" className="w-full" onClick={() => onNavigateTab("realyield")}>
+              Gerenciar em Renda Real
+            </Button>
+          </Card>
+        </section>
+      )}
+
+      {/* Withdraw dialog */}
+      <LiquidityWithdrawDialog
+        open={!!withdrawTarget}
+        onClose={() => setWithdrawTarget(null)}
+        position={withdrawTarget}
+        onConfirm={async (key) => {
+          const ok = await liquidity.withdraw(key as LiquidityPoolKey);
+          if (ok) liquidity.refreshData();
+          return ok;
+        }}
+        solPrice={solPrice}
+        brlRate={brlRate}
+      />
+    </div>
+  );
+};
