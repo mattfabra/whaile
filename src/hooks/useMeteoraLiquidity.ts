@@ -54,8 +54,13 @@ export const useMeteoraLiquidity = () => {
   const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>([]);
   const [onChainPositions, setOnChainPositions] = useState<Record<string, LiquidityPositionValue | null>>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isDiscovering, setIsDiscovering] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  // Preserve last-known-good values to prevent UI flicker during refresh
+  const lastValidUserDepositsRef = useRef<UserLiquidityDeposit[]>([]);
+  const lastValidOnChainPositionsRef = useRef<Record<string, LiquidityPositionValue | null>>({});
+  const discoveryRetryRef = useRef(0);
 
   const discoverPositionsWithFallback = useCallback(async (walletAddress: string) => {
     // Primary source: SDK bulk on-chain discovery (no CORS, single getProgramAccounts).
