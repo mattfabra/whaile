@@ -1,6 +1,8 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Droplets } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Droplets, ChevronRight } from "lucide-react";
 import { useEarnPositions } from "@/hooks/useEarnPositions";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 
@@ -8,21 +10,51 @@ const fmt = (n: number, d = 4) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
 
 export const LiquidityPositionsBlock: React.FC = () => {
-  const { liquidityPositions, solPrice } = useEarnPositions();
+  const { liquidityPositions, solPrice, isDiscoveringLiquidity } = useEarnPositions();
   const { rate: brlRate } = useUsdBrlRate();
-
-  if (!liquidityPositions || liquidityPositions.length === 0) return null;
+  const navigate = useNavigate();
 
   const tokenUsd = (sym: string, amt: number) => (sym === "SOL" ? amt * solPrice : amt);
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate, 2)}` : `$ ${fmt(usd, 2)}`;
 
+  const goToPositions = () => navigate("/earn?tab=positions");
+
+  // While first discovery is running and we have nothing yet, render a compact skeleton
+  // so users don't perceive the block "appearing and disappearing".
+  if (liquidityPositions.length === 0) {
+    if (isDiscoveringLiquidity) {
+      return (
+        <Card className="bg-card shadow-md border-green-800/20">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Droplets className="h-4 w-4 text-primary" />
+              Minhas Posições de Liquidez
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-14 w-full rounded-lg" />
+          </CardContent>
+        </Card>
+      );
+    }
+    return null;
+  }
+
   return (
-    <Card className="bg-card shadow-md border-green-800/20">
+    <Card
+      className="bg-card shadow-md border-green-800/20 cursor-pointer hover:border-primary/40 transition-colors"
+      onClick={goToPositions}
+      role="button"
+      aria-label="Ver detalhes em Posições"
+    >
       <CardHeader className="pb-2">
-        <CardTitle className="text-lg flex items-center gap-2">
-          <Droplets className="h-4 w-4 text-primary" />
-          Minhas Posições de Liquidez
+        <CardTitle className="text-lg flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <Droplets className="h-4 w-4 text-primary" />
+            Minhas Posições de Liquidez
+          </span>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -31,22 +63,29 @@ export const LiquidityPositionsBlock: React.FC = () => {
             tokenUsd(p.tokenASymbol, p.currentA) + tokenUsd(p.tokenBSymbol, p.currentB);
           const investedUsd =
             tokenUsd(p.tokenASymbol, p.depositedA) + tokenUsd(p.tokenBSymbol, p.depositedB);
-          const earningsUsd = Math.max(0, currentUsd - investedUsd);
+          const earningsTokenUsd =
+            tokenUsd(p.tokenASymbol, p.earningsA) + tokenUsd(p.tokenBSymbol, p.earningsB);
+          const earningsUsd = Math.max(earningsTokenUsd, currentUsd - investedUsd, 0);
 
           return (
             <div
               key={p.id}
               className="flex items-center justify-between rounded-lg border p-3"
             >
-              <div>
+              <div className="min-w-0">
                 <p className="font-medium text-sm">
                   Liquidez {p.tokenASymbol}/{p.tokenBSymbol}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground truncate">
                   {fmt(p.currentA)} {p.tokenASymbol} + {fmt(p.currentB)} {p.tokenBSymbol}
                 </p>
+                {(p.earningsA > 0 || p.earningsB > 0) && (
+                  <p className="text-[11px] text-accent mt-0.5">
+                    Rendimento: +{fmt(p.earningsA, 6)} {p.tokenASymbol} • +{fmt(p.earningsB, 6)} {p.tokenBSymbol}
+                  </p>
+                )}
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0 ml-3">
                 <p className="font-semibold text-sm">{fmtMoney(currentUsd)}</p>
                 <p className="text-xs text-accent">+{fmtMoney(earningsUsd)}</p>
               </div>

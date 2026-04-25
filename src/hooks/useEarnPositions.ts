@@ -173,6 +173,7 @@ export const useEarnPositions = () => {
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const lastValidStakingSnapshotRef = useRef<StakingSnapshot | null>(null);
   const lastValidStakingPositionsRef = useRef<StakingPositionItem[]>([]);
+  const lastValidLiquidityPositionsRef = useRef<LiquidityPositionItem[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -489,12 +490,15 @@ export const useEarnPositions = () => {
       })
       .filter(Boolean) as LiquidityPositionItem[];
 
-    if (fromDeposits.length > 0) return fromDeposits;
+    if (fromDeposits.length > 0) {
+      lastValidLiquidityPositionsRef.current = fromDeposits;
+      return fromDeposits;
+    }
 
     // Fallback: se userDeposits estiver vazio (Supabase sem cost basis e/ou descoberta on-chain
     // ainda não chegou via aggregated), renderizar direto a partir de onChainPositions.
     // Garante que QUALQUER posição on-chain detectada apareça na UI.
-    return Object.entries(liquidity.onChainPositions)
+    const fromOnchain = Object.entries(liquidity.onChainPositions)
       .filter(([, pos]) => pos && ((pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0 || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0))
       .map(([poolKey, pos]) => {
         const poolInfo = liquidity.pools.find((p) => p.key === poolKey);
@@ -514,7 +518,18 @@ export const useEarnPositions = () => {
           estimatedApy: poolInfo?.estimatedApy ?? 12,
         } satisfies LiquidityPositionItem;
       });
-  }, [liquidity.onChainPositions, liquidity.pools, liquidity.userDeposits]);
+
+    if (fromOnchain.length > 0) {
+      lastValidLiquidityPositionsRef.current = fromOnchain;
+      return fromOnchain;
+    }
+
+    // Both sources empty. If still loading/discovering, preserve last-valid list to avoid flicker.
+    if (liquidity.isDiscovering && lastValidLiquidityPositionsRef.current.length > 0) {
+      return lastValidLiquidityPositionsRef.current;
+    }
+    return fromOnchain;
+  }, [liquidity.isDiscovering, liquidity.onChainPositions, liquidity.pools, liquidity.userDeposits]);
 
   const rwaPositions = useMemo<RwaPositionItem[]>(() => {
     const balanceByAsset = {
@@ -650,9 +665,11 @@ export const useEarnPositions = () => {
     walletAddress,
     brlRate: rate,
     solPrice,
-    // Only show loading on the very first fetch when there's nothing in DB or on-chain yet.
-    // After a withdraw, balances become 0 and we want to show the empty state, not a spinner.
-    isLoading: staking.isLoading && stakingPositions.length === 0,
+    // Show loading on first fetch when there's nothing discovered yet (covers liquidity bulk discovery too).
+    isLoading:
+      (staking.isLoading && stakingPositions.length === 0) ||
+      (liquidity.isDiscovering && liquidityPositions.length === 0),
+    isDiscoveringLiquidity: liquidity.isDiscovering,
     summary,
     stakingPositions,
     farmingPositions,
