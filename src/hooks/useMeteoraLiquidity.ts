@@ -111,61 +111,63 @@ export const useMeteoraLiquidity = () => {
   const DISCOVERY_WATCHDOG_MS = 3500;
 
   const discoverPositionsWithFallback = useCallback(async (walletAddress: string) => {
-    // Primary source: SDK bulk on-chain discovery (no CORS, single getProgramAccounts).
-    // This call MUST be allowed to take its time — Helius getProgramAccounts on a wallet
-    // with active DLMM positions routinely takes 10-30s. Using a short timeout here drops
-    // the response on the floor and the UI ends up with an empty userDeposits array even
-    // though the position exists on-chain (we previously hit this exact bug).
+    const runPerPoolFallback = async () => {
+      const fallbackStart = performance.now();
+      const fallbackDiscovered = await Promise.all(
+        LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
+          const position = await withTimeoutFallback(
+            getUserLiquidityPosition(walletAddress, poolKey),
+            REQUEST_TIMEOUT_MS,
+            null,
+            `liquidity discovery fallback ${poolKey}`
+          );
+
+          if (!position || (position.totalTokenA <= 0 && position.totalTokenB <= 0 && (position.feeA ?? 0) <= 0 && (position.feeB ?? 0) <= 0)) {
+            return null;
+          }
+
+          return {
+            poolKey,
+            poolAddress: '',
+            totalTokenA: position.totalTokenA,
+            totalTokenB: position.totalTokenB,
+            feeA: position.feeA ?? 0,
+            feeB: position.feeB ?? 0,
+          };
+        })
+      );
+
+      const filtered = fallbackDiscovered.filter(Boolean) as Array<{
+        poolKey: LiquidityPoolKey;
+        poolAddress: string;
+        totalTokenA: number;
+        totalTokenB: number;
+        feeA: number;
+        feeB: number;
+      }>;
+      console.log(`[useMeteoraLiquidity] per-pool fallback: ${filtered.length} positions in ${Math.round(performance.now() - fallbackStart)}ms`);
+      return filtered;
+    };
+
+    // Run bulk and per-pool discovery concurrently. Return as soon as either source
+    // finds a position; if the first source returns empty, wait for the other one.
     const bulkStart = performance.now();
-    const bulkDiscovered = await withTimeoutFallback(
+    const bulkPromise = withTimeoutFallback(
       getAllUserLiquidityPositionsOnchain(walletAddress),
       BULK_DISCOVERY_TIMEOUT_MS,
       [],
       'all liquidity positions discovery'
-    );
-    const bulkMs = Math.round(performance.now() - bulkStart);
-    console.log(`[useMeteoraLiquidity] bulk discovery: ${bulkDiscovered.length} positions in ${bulkMs}ms`);
-    if (bulkDiscovered.length > 0) return bulkDiscovered;
+    ).then((positions) => {
+      console.log(`[useMeteoraLiquidity] bulk discovery: ${positions.length} positions in ${Math.round(performance.now() - bulkStart)}ms`);
+      return positions;
+    });
+    const fallbackPromise = runPerPoolFallback();
 
-    console.warn('[useMeteoraLiquidity] bulk returned 0 positions — falling back to per-pool checks');
+    const first = await Promise.race([bulkPromise, fallbackPromise]);
+    if (first.length > 0) return first;
 
-    // Fallback: per-pool individual checks via SDK (each pool is fast — single account read).
-    const fallbackStart = performance.now();
-    const fallbackDiscovered = await Promise.all(
-      LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
-        const position = await withTimeoutFallback(
-          getUserLiquidityPosition(walletAddress, poolKey),
-          REQUEST_TIMEOUT_MS,
-          null,
-          `liquidity discovery fallback ${poolKey}`
-        );
-
-        if (!position || (position.totalTokenA <= 0 && position.totalTokenB <= 0 && (position.feeA ?? 0) <= 0 && (position.feeB ?? 0) <= 0)) {
-          return null;
-        }
-
-        return {
-          poolKey,
-          poolAddress: '',
-          totalTokenA: position.totalTokenA,
-          totalTokenB: position.totalTokenB,
-          feeA: position.feeA ?? 0,
-          feeB: position.feeB ?? 0,
-        };
-      })
-    );
-
-    const filtered = fallbackDiscovered.filter(Boolean);
-    console.log(`[useMeteoraLiquidity] per-pool fallback: ${filtered.length} positions in ${Math.round(performance.now() - fallbackStart)}ms`);
-
-    return filtered as Array<{
-      poolKey: LiquidityPoolKey;
-      poolAddress: string;
-      totalTokenA: number;
-      totalTokenB: number;
-      feeA: number;
-      feeB: number;
-    }>;
+    const second = first === (await bulkPromise.catch(() => [])) ? await fallbackPromise : await bulkPromise;
+    return second.length > 0 ? second : first;
   }, [BULK_DISCOVERY_TIMEOUT_MS, REQUEST_TIMEOUT_MS]);
 
   // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
