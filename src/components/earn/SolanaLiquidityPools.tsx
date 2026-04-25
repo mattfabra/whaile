@@ -168,6 +168,7 @@ export const SolanaLiquidityPools = () => {
               <div className="flex gap-2">
                 <Button
                   className="flex-1"
+                  disabled={solInsufficientForFees}
                   onClick={() => {
                     setSelectedPool(pool);
                     setShowZapDialog(true);
