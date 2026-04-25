@@ -63,15 +63,21 @@ export const useMeteoraLiquidity = () => {
     // with active DLMM positions routinely takes 10-30s. Using a short timeout here drops
     // the response on the floor and the UI ends up with an empty userDeposits array even
     // though the position exists on-chain (we previously hit this exact bug).
+    const bulkStart = performance.now();
     const bulkDiscovered = await withTimeoutFallback(
       getAllUserLiquidityPositionsOnchain(walletAddress),
       BULK_DISCOVERY_TIMEOUT_MS,
       [],
       'all liquidity positions discovery'
     );
+    const bulkMs = Math.round(performance.now() - bulkStart);
+    console.log(`[useMeteoraLiquidity] bulk discovery: ${bulkDiscovered.length} positions in ${bulkMs}ms`);
     if (bulkDiscovered.length > 0) return bulkDiscovered;
 
+    console.warn('[useMeteoraLiquidity] bulk returned 0 positions — falling back to per-pool checks');
+
     // Fallback: per-pool individual checks via SDK (each pool is fast — single account read).
+    const fallbackStart = performance.now();
     const fallbackDiscovered = await Promise.all(
       LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
         const position = await withTimeoutFallback(
@@ -96,7 +102,10 @@ export const useMeteoraLiquidity = () => {
       })
     );
 
-    return fallbackDiscovered.filter(Boolean) as Array<{
+    const filtered = fallbackDiscovered.filter(Boolean);
+    console.log(`[useMeteoraLiquidity] per-pool fallback: ${filtered.length} positions in ${Math.round(performance.now() - fallbackStart)}ms`);
+
+    return filtered as Array<{
       poolKey: LiquidityPoolKey;
       poolAddress: string;
       totalTokenA: number;
@@ -168,28 +177,28 @@ export const useMeteoraLiquidity = () => {
       // so cost basis exists for future yield calculations. Fire-and-forget.
       const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey]);
       if (missing.length > 0) {
-        for (const m of missing) {
-          aggregated[m.poolKey] = {
-            pool: m.poolKey,
-            totalA: m.totalTokenA,
-            totalB: m.totalTokenB,
-            createdAt: new Date().toISOString(),
-          };
-          supabase
-            .from('farming_deposits')
-            .insert({
-              wallet_address: address,
-              pool: `liq-${m.poolKey}`,
-              amount_token_a: m.totalTokenA,
-              amount_token_b: m.totalTokenB,
-              auto_compound: false,
-            })
-            .then(({ error: insertErr }) => {
-              if (insertErr) {
-                console.warn('[useMeteoraLiquidity] hydrate insert failed:', insertErr);
-              }
-            });
-        }
+        await Promise.all(
+          missing.map(async (m) => {
+            aggregated[m.poolKey] = {
+              pool: m.poolKey,
+              totalA: m.totalTokenA,
+              totalB: m.totalTokenB,
+              createdAt: new Date().toISOString(),
+            };
+            const { error: insertErr } = await supabase
+              .from('farming_deposits')
+              .insert({
+                wallet_address: address,
+                pool: `liq-${m.poolKey}`,
+                amount_token_a: m.totalTokenA,
+                amount_token_b: m.totalTokenB,
+                auto_compound: false,
+              });
+            if (insertErr) {
+              console.warn('[useMeteoraLiquidity] hydrate insert failed:', insertErr);
+            }
+          })
+        );
       }
 
       const discoveredMap: Record<string, LiquidityPositionValue | null> = {};

@@ -460,7 +460,7 @@ export const useEarnPositions = () => {
   }, [farming.autoCompoundSettings, farming.getPoolDeposit, farming.poolEarnings, farming.pools, farming.userDeposits]);
 
   const liquidityPositions = useMemo<LiquidityPositionItem[]>(() => {
-    return liquidity.userDeposits
+    const fromDeposits = liquidity.userDeposits
       .map((deposit) => {
         const current = liquidity.onChainPositions[deposit.pool];
         const poolInfo = liquidity.pools.find((pool) => pool.key === deposit.pool);
@@ -488,6 +488,32 @@ export const useEarnPositions = () => {
         } satisfies LiquidityPositionItem;
       })
       .filter(Boolean) as LiquidityPositionItem[];
+
+    if (fromDeposits.length > 0) return fromDeposits;
+
+    // Fallback: se userDeposits estiver vazio (Supabase sem cost basis e/ou descoberta on-chain
+    // ainda não chegou via aggregated), renderizar direto a partir de onChainPositions.
+    // Garante que QUALQUER posição on-chain detectada apareça na UI.
+    return Object.entries(liquidity.onChainPositions)
+      .filter(([, pos]) => pos && ((pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0 || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0))
+      .map(([poolKey, pos]) => {
+        const poolInfo = liquidity.pools.find((p) => p.key === poolKey);
+        return {
+          id: `liquidity-${poolKey}`,
+          category: "liquidity",
+          poolKey,
+          tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split("/")[0],
+          tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
+          depositedA: pos!.totalTokenA,
+          depositedB: pos!.totalTokenB,
+          currentA: pos!.totalTokenA,
+          currentB: pos!.totalTokenB,
+          earningsA: pos!.feeA ?? 0,
+          earningsB: pos!.feeB ?? 0,
+          depositDate: null,
+          estimatedApy: poolInfo?.estimatedApy ?? 12,
+        } satisfies LiquidityPositionItem;
+      });
   }, [liquidity.onChainPositions, liquidity.pools, liquidity.userDeposits]);
 
   const rwaPositions = useMemo<RwaPositionItem[]>(() => {
