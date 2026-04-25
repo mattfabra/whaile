@@ -118,6 +118,17 @@ export const SolanaLiquidityPools = () => {
               )}
             </CardHeader>
             <CardContent className="space-y-4">
+              {solInsufficientForFees && (
+                <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
+                  <p className="text-xs text-foreground">
+                    <span className="font-semibold">SOL insuficiente para criar posição.</span>{' '}
+                    <span className="text-muted-foreground">
+                      Você precisa ter pelo menos {LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre além do valor investido. Saldo atual: {solBalance.toFixed(4)} SOL.
+                    </span>
+                  </p>
+                </div>
+              )}
               {/* Active position info */}
               {hasPosition && (
                 <div className="rounded-lg bg-muted/50 p-3 space-y-2">
