@@ -50,17 +50,43 @@ export const useMeteoraLiquidity = () => {
   const REQUEST_TIMEOUT_MS = 12000;
   const BULK_DISCOVERY_TIMEOUT_MS = 60000;
 
+  // Session cache key per wallet — hydrates UI instantly on remount/page navigation,
+  // so the user never sees a loading skeleton if positions were detected previously.
+  const cacheKey = address ? `meteora-liq-cache:${address}` : null;
+  const readCache = (): { deposits: UserLiquidityDeposit[]; onchain: Record<string, LiquidityPositionValue | null> } | null => {
+    if (!cacheKey || typeof window === 'undefined') return null;
+    try {
+      const raw = window.sessionStorage.getItem(cacheKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  };
+  const writeCache = (deposits: UserLiquidityDeposit[], onchain: Record<string, LiquidityPositionValue | null>) => {
+    if (!cacheKey || typeof window === 'undefined') return;
+    try { window.sessionStorage.setItem(cacheKey, JSON.stringify({ deposits, onchain })); } catch {}
+  };
+
+  const initialCache = (() => {
+    if (!address || typeof window === 'undefined') return null;
+    try {
+      const raw = window.sessionStorage.getItem(`meteora-liq-cache:${address}`);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  })();
+
   const [pools, setPools] = useState<LiquidityPoolInfo[]>([]);
-  const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>([]);
-  const [onChainPositions, setOnChainPositions] = useState<Record<string, LiquidityPositionValue | null>>({});
+  const [userDeposits, setUserDeposits] = useState<UserLiquidityDeposit[]>(initialCache?.deposits ?? []);
+  const [onChainPositions, setOnChainPositions] = useState<Record<string, LiquidityPositionValue | null>>(initialCache?.onchain ?? {});
   const [isLoading, setIsLoading] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   // Preserve last-known-good values to prevent UI flicker during refresh
-  const lastValidUserDepositsRef = useRef<UserLiquidityDeposit[]>([]);
-  const lastValidOnChainPositionsRef = useRef<Record<string, LiquidityPositionValue | null>>({});
+  const lastValidUserDepositsRef = useRef<UserLiquidityDeposit[]>(initialCache?.deposits ?? []);
+  const lastValidOnChainPositionsRef = useRef<Record<string, LiquidityPositionValue | null>>(initialCache?.onchain ?? {});
   const discoveryRetryRef = useRef(0);
+  const discoveryWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Hard ceiling — UI must never wait longer than this for the discovery spinner.
+  const DISCOVERY_WATCHDOG_MS = 3500;
 
   const discoverPositionsWithFallback = useCallback(async (walletAddress: string) => {
     // Primary source: SDK bulk on-chain discovery (no CORS, single getProgramAccounts).
