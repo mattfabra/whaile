@@ -207,15 +207,18 @@ export const useMeteoraLiquidity = () => {
     }, DISCOVERY_WATCHDOG_MS);
 
     try {
-      const [supabaseSettled, onchainSettled] = await Promise.allSettled([
-        supabase
-          .from('farming_deposits')
-          .select('*')
-          .eq('wallet_address', address)
-          .like('pool', 'liq-%')
-          .order('created_at', { ascending: false }),
-        discoverPositionsWithFallback(address),
-      ]);
+      const supabasePromise = supabase
+        .from('farming_deposits')
+        .select('*')
+        .eq('wallet_address', address)
+        .like('pool', 'liq-%')
+        .order('created_at', { ascending: false });
+      const onchainPromise = discoverPositionsWithFallback(address);
+
+      const supabaseSettled = await Promise.resolve(supabasePromise).then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason) => ({ status: 'rejected' as const, reason }),
+      );
 
       const supabaseData =
         supabaseSettled.status === 'fulfilled' && !supabaseSettled.value.error
@@ -223,12 +226,6 @@ export const useMeteoraLiquidity = () => {
           : [];
       if (supabaseSettled.status === 'fulfilled' && supabaseSettled.value.error) {
         console.warn('[useMeteoraLiquidity] supabase select error (non-fatal):', supabaseSettled.value.error);
-      }
-
-      const onchainDiscovered =
-        onchainSettled.status === 'fulfilled' ? onchainSettled.value : [];
-      if (onchainSettled.status === 'rejected') {
-        console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
 
       const aggregated: Record<string, UserLiquidityDeposit> = {};
@@ -240,6 +237,24 @@ export const useMeteoraLiquidity = () => {
         }
         aggregated[poolKey].totalA += Number(d.amount_token_a);
         aggregated[poolKey].totalB += Number(d.amount_token_b);
+      }
+
+      const dbDeposits = Object.values(aggregated);
+      if (dbDeposits.length > 0) {
+        setUserDeposits(dbDeposits);
+        lastValidUserDepositsRef.current = dbDeposits;
+        writeLiquidityCache(address, dbDeposits, lastValidOnChainPositionsRef.current);
+      }
+
+      const onchainSettled = await onchainPromise.then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason) => ({ status: 'rejected' as const, reason }),
+      );
+
+      const onchainDiscovered =
+        onchainSettled.status === 'fulfilled' ? onchainSettled.value : [];
+      if (onchainSettled.status === 'rejected') {
+        console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
 
       const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey]);
