@@ -1,55 +1,53 @@
-## Diagnóstico confirmado
+## Problema
 
-Verifiquei o código atual e o banco. Estado real:
+A posição de liquidez USDT/USDC é detectada on-chain (logs confirmam: `aggregated USDT/USDC totalTokenA: 0.979039, totalTokenB: 0.993149`), mas:
 
-1. **RPC público já não existe** — todo o código de Meteora usa `getSolanaConnection()` (Helius). Nenhuma referência a `api.mainnet-beta.solana.com` no projeto. Não há nada para trocar aqui.
-2. **Hidratação Supabase**: o `loadUserDeposits` já popula `aggregated[poolKey]` em memória ANTES de disparar o insert (linhas 170-193 de `useMeteoraLiquidity.ts`). Ou seja: `setUserDeposits` JÁ recebe a posição descoberta on-chain — o `await` no insert é cosmético, não muda o que aparece na tela.
-3. **Banco vazio**: `SELECT FROM farming_deposits WHERE wallet_address='3rYu1hVgeEGjmsoAcKfd3FS7KpJ77K9YMhZ7AHDv4RN2'` retorna **0 rows**. E não existe NENHUMA row com `pool LIKE 'liq-%'` em todo o sistema. Logo a UI depende 100% da descoberta on-chain.
-4. **`useEarnPositions.liquidityPositions`** (linha 462) só lê de `liquidity.userDeposits`. Se a descoberta on-chain falhar/timeout, mesmo com `onChainPositions` populado, nada aparece.
+1. A aba **Posições** mostra "Você ainda não tem posições ativas".
+2. O bloco **Minhas Posições de Liquidez** no Personal Portfolio aparece e some.
+3. Não há indicação visual de rendimento (fees acumulados de 0.000016 USDT/USDC).
+4. Personal Portfolio não direciona para a aba Posições ao clicar.
 
-**Causa raiz mais provável**: `getAllUserLiquidityPositionsOnchain` está retornando `[]` (timeout de 60s, erro engolido pelo `withTimeoutFallback`, ou o SDK não está encontrando a posição via `getProgramAccounts`). Sem esse retorno, nada hidrata `aggregated` e a UI fica vazia.
+## Causas identificadas
 
-## Correções
+1. **`useMeteoraLiquidity.isLoading` é setado para `false` imediatamente** (`loadData` linha 275), antes da descoberta on-chain terminar. Resultado: `EarnPositions` calcula `hasPositions=false` no primeiro render e mostra empty state. Quando a descoberta termina ~700ms depois, deveria atualizar — mas se houver qualquer erro silencioso no insert do Supabase ou um re-render que limpe `userDeposits`, a posição "some".
 
-### 1. Fallback em `useEarnPositions.ts` (a correção que destrava tudo)
+2. **`loadUserDeposits` pode lançar exceção** se `error` do select Supabase não for nulo (linha 156). A exceção zera silenciosamente o estado e nada é re-tentado.
 
-No `liquidityPositions` useMemo, depois do `.filter(Boolean)`, se o array ficar vazio mas `liquidity.onChainPositions` tiver alguma entrada com saldo > 0, montar os items diretamente a partir dele (com `depositedA/B = currentA/B`, earnings vindos de `feeA/feeB`). Isso garante que QUALQUER posição on-chain detectada apareça, mesmo sem row no Supabase nem registro de cost basis.
+3. **Race condition em `setOnChainPositions`**: `loadOnChainPositions` (linha 224) só busca pools que já estão em `userDeposits`, e pode sobrescrever valores válidos quando re-roda.
 
-### 2. Seed manual da posição USDT/USDC conhecida
+4. **`liquidityPositions` no `useEarnPositions`** já tem fallback para `onChainPositions` (linhas 497-516) — mas se ambos estiverem vazios em algum momento (durante refresh), o estado da UI flicka para empty.
 
-Inserir via migration a row que sabemos que existe on-chain, para que mesmo se o SDK falhar a posição apareça com cost basis correto:
+5. **Personal Portfolio**: `LiquidityPositionsBlock` retorna `null` quando vazio sem affordance de navegação. Não há onClick para ir para a aba Posições.
 
-```sql
-INSERT INTO farming_deposits (wallet_address, pool, amount_token_a, amount_token_b, auto_compound, created_at)
-VALUES ('3rYu1hVgeEGjmsoAcKfd3FS7KpJ77K9YMhZ7AHDv4RN2', 'liq-USDT/USDC', 0.985756, 0.986436, false, NOW());
-```
+## Mudanças
 
-Importante: o pool USDT/USDC no código está com `tokenA=USDC, tokenB=USDT` (ajuste recente). Vou inserir respeitando essa ordem (`amount_token_a = USDC = 0.985756`, `amount_token_b = USDT = 0.986436`).
+### 1. `src/hooks/useMeteoraLiquidity.ts`
+- Adicionar estado `isDiscovering` separado de `isLoading`, exposto no retorno.
+- Em `loadUserDeposits`: envolver insert do Supabase em try/catch individual (não bloquear o set de `userDeposits`); garantir que `userDeposits` seja sempre setado mesmo se Supabase falhar — usando os dados on-chain como fonte de verdade.
+- Cache do último `onChainPositions` válido em `useRef` para nunca colapsar para `{}` durante refresh (igual ao padrão `lastValidStakingSnapshotRef` em `useEarnPositions`).
+- Adicionar retry automático (1x, com 2s de delay) se a descoberta bulk + per-pool retornarem 0 posições mas o wallet estiver conectado.
 
-### 3. Diagnóstico visível (sem mexer no SDK)
+### 2. `src/hooks/useEarnPositions.ts`
+- Incluir `liquidity.isDiscovering` no cálculo de `isLoading` retornado, para que `EarnPositions` mostre skeleton durante a descoberta inicial e não pisque o empty state.
+- Cachear `liquidityPositions` em `useRef` (igual ao staking) para preservar a última lista válida durante refreshes.
 
-Adicionar log explícito em `discoverPositionsWithFallback` mostrando:
-- quantos positions o bulk retornou
-- quanto tempo demorou
-- se caiu no fallback per-pool e quantos esse retornou
+### 3. `src/components/earn/EarnPositions.tsx`
+- Já está OK estruturalmente. Adicionar uma checagem explícita: se `isLoading || liquidity.isDiscovering`, mostrar `PositionLoading` em vez de `PositionEmptyState`.
 
-Isso confirma se o problema é timeout do bulk ou se o SDK simplesmente não encontra. Sem alterar lógica.
+### 4. `src/components/portfolio/LiquidityPositionsBlock.tsx`
+- Tornar o card clicável: ao clicar, navegar para `/earn` com query param `?tab=positions`.
+- Quando `liquidityPositions.length === 0` MAS está carregando, mostrar skeleton compacto em vez de retornar `null` (evita o "some" percebido pelo usuário).
+- Mostrar fees acumulados (`earningsA`/`earningsB`) explicitamente como "Rendimento" abaixo do valor atual, em tokens e em moeda.
 
-### 4. Tornar hidratação síncrona (cosmético, mas pedido)
+### 5. `src/pages/Earn.tsx`
+- Ler `?tab=positions` da URL ao montar e setar a aba ativa correspondente. Permite que o link do Personal Portfolio abra direto na aba certa.
 
-Trocar o `.then()` fire-and-forget por `await` no insert de hidratação. Não muda o que aparece (já mostrei acima), mas remove o aviso da Stack Overflow e evita race condition em refreshes manuais.
-
-## Arquivos alterados
-
-- `src/hooks/useEarnPositions.ts` — adiciona fallback `onChainPositions → liquidityPositions` quando `userDeposits` está vazio
-- `src/hooks/useMeteoraLiquidity.ts` — `await` no insert de hidratação + logs de diagnóstico em `discoverPositionsWithFallback`
-- Nova migration SQL — seed da row `liq-USDT/USDC` para a wallet `3rYu1hVg…RN2`
+### 6. Resgate funcional
+- Já está implementado em `EarnPositions` via `LiquidityWithdrawDialog` + `liquidityActions.withdraw`. Verificar que o callback `onConfirm` realmente chama `removeLiquidityFromPool` e atualiza o estado. Garantir que após resgate bem-sucedido, `refreshAll` é chamado e o card desaparece (já está no código atual — apenas confirmar que continua funcionando após as mudanças acima).
 
 ## Resultado esperado
 
-Depois disso, ao abrir Posições:
-- Se o seed funcionar: posição USDT/USDC aparece **imediatamente** (~$1.97), mesmo offline do RPC
-- Se o RPC funcionar: ganhos/saldo on-chain atualizam por cima do seed
-- Se nem RPC nem Supabase tivessem dados, mas o SDK pegasse algo: o fallback do passo 1 ainda renderizaria
-
-Aprove para eu aplicar as 4 mudanças.
+- Ao entrar em Earn → aba Posições: a posição USDT/USDC aparece imediatamente (com skeleton durante ~700ms se necessário, nunca empty state piscando).
+- O card mostra: depositado, saldo atual, **rendimento acumulado em tokens e em R$** (fees), APY estimado, botão "Resgatar tudo" funcional.
+- No Personal Portfolio: o card "Minhas Posições de Liquidez" aparece de forma persistente, mostra rendimento, e ao clicar navega para `/earn?tab=positions`.
+- Resgate: clicar em "Resgatar tudo" abre o dialog, confirma, executa transação on-chain, e remove o card após sucesso.
