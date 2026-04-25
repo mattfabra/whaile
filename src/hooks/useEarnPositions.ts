@@ -173,6 +173,7 @@ export const useEarnPositions = () => {
   const [isHistoryLoading, setIsHistoryLoading] = useState(false);
   const lastValidStakingSnapshotRef = useRef<StakingSnapshot | null>(null);
   const lastValidStakingPositionsRef = useRef<StakingPositionItem[]>([]);
+  const lastValidLiquidityPositionsRef = useRef<LiquidityPositionItem[]>([]);
 
   useEffect(() => {
     let cancelled = false;
