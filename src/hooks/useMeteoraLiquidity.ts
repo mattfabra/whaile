@@ -378,6 +378,29 @@ export const useMeteoraLiquidity = () => {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!address) return;
+
+    const hydrateFromCache = () => {
+      const cached = readLiquidityCache(address);
+      if (!cached) return;
+
+      if (cached.deposits.length > 0) {
+        lastValidUserDepositsRef.current = cached.deposits;
+        setUserDeposits((prev) => (prev.length > 0 ? prev : cached.deposits));
+      }
+
+      if (Object.values(cached.onchain).some(hasPositionValue)) {
+        lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...cached.onchain };
+        setOnChainPositions((prev) => ({ ...cached.onchain, ...prev }));
+      }
+    };
+
+    hydrateFromCache();
+    window.addEventListener(LIQUIDITY_CACHE_EVENT, hydrateFromCache);
+    return () => window.removeEventListener(LIQUIDITY_CACHE_EVENT, hydrateFromCache);
+  }, [address]);
+
   // Deposit liquidity
   const deposit = useCallback(async (poolKey: LiquidityPoolKey, amountA: number, amountB: number) => {
     if (!address || !signTransaction) {
@@ -449,6 +472,14 @@ export const useMeteoraLiquidity = () => {
       // Clear last-valid caches for this pool so the position truly disappears
       lastValidUserDepositsRef.current = lastValidUserDepositsRef.current.filter((d) => d.pool !== poolKey);
       delete lastValidOnChainPositionsRef.current[poolKey];
+      if (address && typeof window !== 'undefined') {
+        const nextDeposits = lastValidUserDepositsRef.current;
+        const nextOnchain = { ...lastValidOnChainPositionsRef.current };
+        liquidityMemoryCache[address] = { deposits: nextDeposits, onchain: nextOnchain };
+        const key = `meteora-liq-cache:${address}`;
+        try { window.localStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
+        try { window.sessionStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
+      }
       await loadUserDeposits();
       // Clear stale on-chain cache for this pool so UI doesn't show ghost balance
       setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
