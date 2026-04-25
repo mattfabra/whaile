@@ -3,18 +3,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Wallet, RefreshCw, Droplets, ArrowDownUp, Info } from 'lucide-react';
+import { Wallet, RefreshCw, Droplets, ArrowDownUp, Info, AlertTriangle } from 'lucide-react';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
-import { LiquidityPoolInfo, LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import { LiquidityPoolInfo, LiquidityPoolKey, LIQUIDITY_SOL_BUFFER } from '@/services/solana/meteoraLiquidity';
 import { LiquidityZapInDialog } from './LiquidityZapInDialog';
 import { LiquidityWithdrawDialog } from './LiquidityWithdrawDialog';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
 
 export const SolanaLiquidityPools = () => {
-  const { isConnected } = useUnifiedWallet();
+  const { isConnected, solBalance } = useUnifiedWallet();
   const {
     pools, isLoading, isWithdrawing,
     onChainPositions, withdraw, getPoolDeposit, refreshData,
@@ -26,6 +26,8 @@ export const SolanaLiquidityPools = () => {
   const { rate: brlRate } = useUsdBrlRate();
   const { prices } = useCryptoPrices();
   const solPrice = prices.find((p: any) => p.symbol === 'SOL')?.price ?? 180;
+
+  const solInsufficientForFees = solBalance < LIQUIDITY_SOL_BUFFER;
 
   if (!isConnected) {
     return (
