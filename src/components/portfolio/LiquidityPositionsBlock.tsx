@@ -3,14 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Droplets, ChevronRight } from "lucide-react";
-import { useEarnPositions } from "@/hooks/useEarnPositions";
+import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 
 const fmt = (n: number, d = 4) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
 
 export const LiquidityPositionsBlock: React.FC = () => {
-  const { liquidityPositions, solPrice, isDiscoveringLiquidity } = useEarnPositions();
+  const { liquidityPositions, solPrice, isDiscoveringLiquidity } = usePositionsSnapshot();
   const { rate: brlRate } = useUsdBrlRate();
   const navigate = useNavigate();
 

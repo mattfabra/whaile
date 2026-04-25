@@ -10,7 +10,7 @@ import { usePortfolioCalculations } from "./hooks/usePortfolioCalculations";
 import { usePortfolioRefresh } from "./hooks/usePortfolioRefresh";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
 import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
-import { useEarnPositions } from "@/hooks/useEarnPositions";
+import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 
 export const PortfolioSummary = () => {
   const { assets: localAssets } = useWallet();
@@ -24,7 +24,7 @@ export const PortfolioSummary = () => {
     refresh: refreshOnchain 
   } = useOnchainAssets();
   const { transactions } = useTransactionHistory();
-  const { summary } = useEarnPositions();
+  const { summary } = usePositionsSnapshot();
 
   // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;
