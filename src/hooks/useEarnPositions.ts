@@ -524,8 +524,13 @@ export const useEarnPositions = () => {
       return fromOnchain;
     }
 
-    // Both sources empty. If still loading/discovering, preserve last-valid list to avoid flicker.
-    if (liquidity.isDiscovering && lastValidLiquidityPositionsRef.current.length > 0) {
+    // Both sources empty. Preserve last-valid list unless the liquidity hook explicitly
+    // marked positions as null (withdraw/closed). This prevents the Portfolio/Positions
+    // cards from disappearing after a slow or empty transient discovery response.
+    const explicitEmptyAfterWithdraw =
+      liquidity.userDeposits.length === 0 &&
+      Object.values(liquidity.onChainPositions).some((pos) => pos === null);
+    if (!explicitEmptyAfterWithdraw && lastValidLiquidityPositionsRef.current.length > 0) {
       return lastValidLiquidityPositionsRef.current;
     }
     return fromOnchain;
