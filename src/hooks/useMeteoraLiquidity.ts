@@ -428,6 +428,7 @@ export const useMeteoraLiquidity = () => {
     userDeposits,
     onChainPositions,
     isLoading,
+    isDiscovering,
     isDepositing,
     isWithdrawing,
     deposit,
