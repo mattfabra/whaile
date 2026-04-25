@@ -263,6 +263,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               </Card>
             );
           })
+        ) : (liquidity.isDiscovering || liquidity.isLoading) ? (
+          <Skeleton className="h-24 w-full" />
+        ) : (
+          <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de liquidez.</Card>
         )}
       </section>
 
