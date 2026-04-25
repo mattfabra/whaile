@@ -871,7 +871,7 @@ async function buildUserAssetsContext(
     block += `\n\nPOSIÇÕES ATIVAS: (nenhuma)`;
   }
 
-  if (allPricesMissing && (assets.solBalance > 0 || (assets.tokens || []).some(t => t.amount > 0))) {
+  if (allPricesMissing && ((assets.solBalance ?? 0) > 0 || (assets.tokens || []).some((t: any) => t.amount > 0))) {
     block += `\n\n[AVISO: cotações temporariamente indisponíveis — mostre apenas os saldos sem inventar valores em USD/BRL]`;
   }
 
