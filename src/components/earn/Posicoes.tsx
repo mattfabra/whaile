@@ -67,6 +67,30 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
 
   // ─── Liquidity items: onChainPositions é a fonte primária (confirmada via console).
   // userDeposits (Supabase) entra como complemento quando não há contraparte on-chain.
+  // Mantemos uma cópia em ref que NUNCA é sobrescrita por valores vazios — protege contra
+  // re-renders disparados pelo watchdog que poderiam mostrar "Sem posições" indevidamente.
+  const onChainPositionsRef = useRef<typeof liquidity.onChainPositions>({});
+  const userDepositsRef = useRef<typeof liquidity.userDeposits>([]);
+
+  const hasValue = (pos: any) =>
+    pos && ((pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0 || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0);
+
+  // Atualiza o ref apenas quando há dados válidos.
+  if (Object.values(liquidity.onChainPositions).some(hasValue)) {
+    onChainPositionsRef.current = { ...onChainPositionsRef.current, ...liquidity.onChainPositions };
+  }
+  if (liquidity.userDeposits.length > 0) {
+    userDepositsRef.current = liquidity.userDeposits;
+  }
+
+  // Fonte efetiva: state se tiver dados; senão, ref como fallback.
+  const effectiveOnChain =
+    Object.values(liquidity.onChainPositions).some(hasValue)
+      ? liquidity.onChainPositions
+      : onChainPositionsRef.current;
+  const effectiveDeposits =
+    liquidity.userDeposits.length > 0 ? liquidity.userDeposits : userDepositsRef.current;
+
   const liquidityItems = useMemo(() => {
     const seen = new Set<string>();
     const items: Array<{
@@ -75,8 +99,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       depositedA: number; depositedB: number;
     }> = [];
 
-    // FONTE PRIMÁRIA: onChainPositions
-    for (const [poolKey, pos] of Object.entries(liquidity.onChainPositions)) {
+    // FONTE PRIMÁRIA: onChainPositions (com fallback de ref)
+    for (const [poolKey, pos] of Object.entries(effectiveOnChain)) {
       if (!pos) continue;
       const has =
         (pos.totalTokenA ?? 0) > 0 ||
@@ -85,7 +109,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         (pos.feeB ?? 0) > 0;
       if (!has) continue;
       const poolInfo = liquidity.pools.find((p) => p.key === poolKey);
-      const dep = liquidity.userDeposits.find((d) => d.pool === poolKey);
+      const dep = effectiveDeposits.find((d) => d.pool === poolKey);
       seen.add(poolKey);
       const depA = dep?.totalA ?? pos.totalTokenA;
       const depB = dep?.totalB ?? pos.totalTokenB;
@@ -103,7 +127,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     }
 
     // FONTE SECUNDÁRIA: deposits do Supabase sem contraparte on-chain
-    for (const dep of liquidity.userDeposits) {
+    for (const dep of effectiveDeposits) {
       if (seen.has(dep.pool)) continue;
       if (dep.totalA <= 0 && dep.totalB <= 0) continue;
       const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
@@ -120,12 +144,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       });
     }
 
+    console.log("[DEBUG render] onChainPositions(state):", liquidity.onChainPositions);
+    console.log("[DEBUG render] effectiveOnChain:", effectiveOnChain);
     console.log("[DEBUG Posicoes] liquidityItems:", items.length, items);
-    console.log("[DEBUG Posicoes] userDeposits:", liquidity.userDeposits);
-    console.log("[DEBUG Posicoes] onChainPositions:", liquidity.onChainPositions);
-    console.log("[DEBUG Posicoes] pools.length:", liquidity.pools.length);
     return items;
-  }, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools]);
+  }, [effectiveDeposits, effectiveOnChain, liquidity.pools, liquidity.onChainPositions]);
 
   // ─── Staking items ───
   const stakingItems: Array<{ type: "classic" | "premium"; title: string; tokenBalance: number; solEquiv: number }> = [];
