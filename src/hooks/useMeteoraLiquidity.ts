@@ -204,8 +204,22 @@ export const useMeteoraLiquidity = () => {
     setIsDiscovering(true);
     if (discoveryWatchdogRef.current) clearTimeout(discoveryWatchdogRef.current);
     discoveryWatchdogRef.current = setTimeout(() => {
-      console.warn('[useMeteoraLiquidity] discovery watchdog fired — releasing UI');
+      console.warn('[useMeteoraLiquidity] discovery watchdog fired — releasing UI (preserving positions)');
       setIsDiscovering(false);
+      // CRITICAL: never clear onChainPositions here. If state was somehow cleared
+      // but the ref has data, restore it.
+      const refData = lastValidOnChainPositionsRef.current;
+      if (refData && Object.values(refData).some(hasPositionValue)) {
+        setOnChainPositions((prev) => {
+          const prevHas = Object.values(prev).some(hasPositionValue);
+          if (prevHas) return prev;
+          console.warn('[useMeteoraLiquidity] watchdog restored positions from ref');
+          return { ...prev, ...refData };
+        });
+      }
+      if (lastValidUserDepositsRef.current.length > 0) {
+        setUserDeposits((prev) => (prev.length > 0 ? prev : lastValidUserDepositsRef.current));
+      }
     }, DISCOVERY_WATCHDOG_MS);
 
     try {
