@@ -356,6 +356,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         onClose={() => setWithdrawTarget(null)}
         position={withdrawTarget}
         onConfirm={async (key) => {
+          console.log('[DEBUG Posicoes click] address:', wallet.address);
+          console.log('[DEBUG Posicoes click] signTransaction type:', typeof wallet.signTransaction);
+          console.log('[DEBUG Posicoes click] useUnifiedWallet completo:', wallet);
           const ok = await liquidity.withdraw(key as LiquidityPoolKey);
           if (ok) liquidity.refreshData();
           return ok;
