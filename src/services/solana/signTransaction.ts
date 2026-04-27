@@ -67,9 +67,9 @@ const getLegacyTransactionPayer = (tx: Transaction): string | null => {
  */
 const resolveWallet = (wallets: any[], preferredAddress?: string | null): any | null => {
   const solanaWallets = (wallets ?? []).filter((w) => isSolanaAddress(getWalletAddress(w)));
+  const normalizedPreferred = preferredAddress?.trim() || null;
 
-  if (!preferredAddress) {
-    // No preference: try Privy first, then any Solana wallet
+  if (!normalizedPreferred) {
     return (
       solanaWallets.find((w) => isPrivySolanaWallet(w) && hasStandardSignProvider(w)) ??
       solanaWallets.find(isPrivySolanaWallet) ??
@@ -78,16 +78,29 @@ const resolveWallet = (wallets: any[], preferredAddress?: string | null): any | 
     );
   }
 
-  // With preferred address: ONLY match wallets with that exact address
-  const matching = solanaWallets.filter((w) => getWalletAddress(w) === preferredAddress);
-  if (matching.length === 0) return null;
+  const matching = solanaWallets.filter((w) => getWalletAddress(w) === normalizedPreferred);
+  if (matching.length > 0) {
+    return (
+      matching.find((w) => isPrivySolanaWallet(w) && hasStandardSignProvider(w)) ??
+      matching.find(isPrivySolanaWallet) ??
+      matching.find(hasStandardSignProvider) ??
+      matching[0]
+    );
+  }
 
-  return (
-    matching.find((w) => isPrivySolanaWallet(w) && hasStandardSignProvider(w)) ??
-    matching.find(isPrivySolanaWallet) ??
-    matching.find(hasStandardSignProvider) ??
-    matching[0]
-  );
+  // No exact match — fallback to the single Privy embedded wallet of the session
+  // (Privy MPC only ever has one). This handles encoding/casing drift between
+  // activeAddress saved in context and wallet.address fields.
+  const privyOnly = solanaWallets.filter(isPrivySolanaWallet);
+  if (privyOnly.length === 1) {
+    console.warn(
+      '[Sign] address mismatch — usando única wallet Privy disponível',
+      { expected: normalizedPreferred?.slice(0, 8), got: getWalletAddress(privyOnly[0])?.slice(0, 8) }
+    );
+    return privyOnly[0];
+  }
+
+  return null;
 };
 
 // ─── Error Normalization ───
