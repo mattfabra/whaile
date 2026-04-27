@@ -415,6 +415,11 @@ export function useAlfredChat() {
             amountA: p.depositedA,
             amountB: p.depositedB,
           })),
+          liquidity: (earn.liquidityPositions || []).map((p: any) => ({
+            pool: p.poolKey,
+            amountA: p.currentA,
+            amountB: p.currentB,
+          })),
           rwa: (earn.rwaPositions || []).map((p: any) => ({
             asset: p.asset || p.id,
             amountUsdc: p.balance || 0,
