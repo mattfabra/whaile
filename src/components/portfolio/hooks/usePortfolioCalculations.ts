@@ -162,7 +162,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       setAvailableValue(extraPositionsUsd || 0);
       setPortfolioChange(0);
     }
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, onchainAssets, getPrice, getPriceBySymbol, extraPositionsUsd]);
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd]);
 
   return {
     portfolioValue,
