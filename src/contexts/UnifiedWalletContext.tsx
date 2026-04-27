@@ -276,7 +276,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       return addr === activeAddress;
     });
 
-    for (const w of matching) {
+    for (const w of matching as any[]) {
       if (typeof w?.provider?.signTransaction === 'function') return true;
       if (typeof w?.signTransaction === 'function') return true;
       if (typeof w?.getProvider === 'function') return true;
