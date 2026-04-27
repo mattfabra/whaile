@@ -48,6 +48,7 @@ interface UnifiedWalletContextType {
   isExternalConnected: boolean;
   privyAddress: string | null;
   isPrivyConnected: boolean;
+  isWalletReady: boolean;
 }
 
 const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
@@ -378,6 +379,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     isExternalConnected,
     privyAddress,
     isPrivyConnected: authenticated && !!privyAddress,
+    isWalletReady: ready && authenticated && (wallets?.length ?? 0) > 0 && !!activeAddress,
   };
 
   return (
