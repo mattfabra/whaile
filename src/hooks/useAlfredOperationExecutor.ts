@@ -428,20 +428,33 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txHash, actualOutput: amount, outputSymbol: poolKey };
   }, [address, signLegacyTx]);
 
-  // ─── LIQUIDEZ ───
+  // ─── LIQUIDEZ (adicionar) ───
   const executeLiquidez = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para liquidez' };
 
-    const detailsStr = JSON.stringify(data.details || {}).toLowerCase();
-    const poolMatch = detailsStr.match(/(sol\/usdt|sol\/usdc|usdt\/usdc|bitcoin\/usdc|bitcoin\/sol|ethereum\/usdc|ethereum\/sol)/i);
-    const poolKey = poolMatch ? poolMatch[1].toUpperCase() as LiquidityPoolKey : 'SOL/USDT' as LiquidityPoolKey;
+    const d: any = data.details || {};
+    const detailsStr = JSON.stringify(d).toLowerCase();
+    const summaryStr = (data.summary || '').toLowerCase();
+    const haystack = `${detailsStr} ${summaryStr}`;
+
+    // Resolve pool key — accept many spellings
+    const poolKeyRaw = String(d.poolKey || d.pool || d.par || '').trim();
+    let poolKey: LiquidityPoolKey | null = null;
+    const normalized = poolKeyRaw
+      .replace(/btc/i, 'Bitcoin').replace(/eth/i, 'Ethereum')
+      .replace(/\s+/g, '').toUpperCase();
+    const poolMatch = haystack.match(/(sol\/usdt|sol\/usdc|usdt\/usdc|bitcoin\/usdc|bitcoin\/sol|ethereum\/usdc|ethereum\/sol|btc\/usdc|btc\/sol|eth\/usdc|eth\/sol)/i);
+    const candidate = (normalized || (poolMatch ? poolMatch[1] : ''))
+      .replace(/BTC/i, 'Bitcoin').replace(/ETH/i, 'Ethereum').toUpperCase()
+      .replace('BITCOIN', 'Bitcoin').replace('ETHEREUM', 'Ethereum');
+    poolKey = (candidate || 'SOL/USDT') as LiquidityPoolKey;
 
     const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
-    const amountA = data.details?.amountA ? parseFloat(String(data.details.amountA)) : amount / 2;
-    const amountB = data.details?.amountB ? parseFloat(String(data.details.amountB)) : amount / 2;
+    const amountA = d.amountA ? parseFloat(String(d.amountA)) : amount / 2;
+    const amountB = d.amountB ? parseFloat(String(d.amountB)) : amount / 2;
 
     const result = await addLiquidityToPool(legacySign, address, poolKey, amountA, amountB);
     if (!result.success) return { success: false, error: result.error || 'Liquidez falhou' };
@@ -454,6 +467,48 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-liquidez' } }));
     return { success: true, txSignature: result.txHash, actualOutput: amount, outputSymbol: poolKey };
+  }, [address, signLegacyTx]);
+
+  // ─── LIQUIDEZ RESGATE ───
+  const executeLiquidezResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+    if (!address) return { success: false, error: 'Carteira não conectada' };
+
+    const d: any = data.details || {};
+    const detailsStr = JSON.stringify(d).toLowerCase();
+    const summaryStr = (data.summary || '').toLowerCase();
+    const haystack = `${detailsStr} ${summaryStr}`;
+
+    const poolKeyRaw = String(d.poolKey || d.pool || d.par || '').trim();
+    const normalized = poolKeyRaw
+      .replace(/btc/i, 'Bitcoin').replace(/eth/i, 'Ethereum')
+      .replace(/\s+/g, '').toUpperCase();
+    const poolMatch = haystack.match(/(sol\/usdt|sol\/usdc|usdt\/usdc|bitcoin\/usdc|bitcoin\/sol|ethereum\/usdc|ethereum\/sol|btc\/usdc|btc\/sol|eth\/usdc|eth\/sol)/i);
+    const candidate = (normalized || (poolMatch ? poolMatch[1] : ''))
+      .replace(/BTC/i, 'Bitcoin').replace(/ETH/i, 'Ethereum').toUpperCase()
+      .replace('BITCOIN', 'Bitcoin').replace('ETHEREUM', 'Ethereum');
+
+    if (!candidate) {
+      return { success: false, error: 'Não identifiquei o par para resgatar. Diga, por exemplo: "resgatar liquidez do par SOL/USDC".' };
+    }
+    const poolKey = candidate as LiquidityPoolKey;
+
+    const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
+
+    const result = await removeLiquidityFromPool(legacySign, address, poolKey);
+    if (!result.success) return { success: false, error: result.error || 'Resgate de liquidez falhou' };
+
+    // Background cleanup so the UI updates without blocking
+    void (async () => {
+      try {
+        await supabase.from('farming_deposits').delete()
+          .eq('wallet_address', address).eq('pool', `liq-${poolKey}`);
+      } catch (e) { console.warn('[AlfredExecutor] Liquidez DB cleanup failed:', e); }
+    })();
+
+    window.dispatchEvent(new CustomEvent('portfolio-updated', {
+      detail: { timestamp: Date.now(), source: 'alfred-liquidez-resgate', poolKey },
+    }));
+    return { success: true, txSignature: result.txHash, outputSymbol: poolKey };
   }, [address, signLegacyTx]);
 
   // ─── RENDA REAL ───
