@@ -642,7 +642,23 @@ export async function removeLiquidityFromPool(
           preflightCommitment: 'confirmed',
         });
 
-        await confirmWithTimeout(connection, txHash, blockhash, lastValidBlockHeight);
+        // Hard 30s ceiling — never let the UI hang on confirmation. The tx is already
+        // in mempool; if confirmation is slow, return success and let the UI refresh
+        // pick up the on-chain state in the background.
+        try {
+          await Promise.race([
+            confirmWithTimeout(connection, txHash, blockhash, lastValidBlockHeight),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('confirmation-ceiling-30s')), 30_000),
+            ),
+          ]);
+        } catch (confirmErr: any) {
+          if (confirmErr?.message === 'confirmation-ceiling-30s') {
+            console.warn('[MeteoraLiquidity] confirmation 30s ceiling hit — assuming success', txHash);
+          } else {
+            throw confirmErr;
+          }
+        }
 
         lastTxHash = txHash;
       }

@@ -1,64 +1,46 @@
-## Diagnóstico
+# Corrigir fluxo pós-resgate de liquidez
 
-O aviso:
+## Problemas observados
+1. Modal "Resgatar liquidez" fica em **"Resgatando..." infinito** mesmo com a tx já confirmada no Solscan.
+2. Posição continua aparecendo em **Posições** e **Minha Liquidez** depois do resgate.
+3. **Portfolio Value** e saldos da carteira não refletem o resgate até refresh manual.
 
-```text
-[useMeteoraLiquidity] discovery watchdog fired — releasing UI (preserving positions)
-```
+## Causa raiz
+- Em `src/services/solana/meteoraLiquidity.ts > removeLiquidityFromPool`, após `sendRawTransaction` chamamos `confirmWithTimeout` com **45s** e sem teto duro. Quando a confirmação demora ou a subscription do RPC trava (comum no Helius após tx Meteora pesada), a Promise nunca resolve → `withdraw` no hook nunca retorna → o `LiquidityWithdrawDialog` mantém `isWithdrawing=true` para sempre.
+- O hook só limpa `onChainPositions[poolKey]` e dispara `loadUserDeposits()` no caminho de sucesso. Como o caminho nunca completa, a UI mantém o card.
+- O `onConfirm` em `Posicoes.tsx` chama apenas `liquidity.refreshData()` no sucesso. Não toca em saldo SOL/USDT/USDC nem no Portfolio Value.
 
-não parece ser a causa do erro de assinatura. Ele só libera o loading da descoberta de posições quando o RPC demora; as posições continuam preservadas.
+## Mudanças
 
-O erro real continua vindo de `src/services/solana/signTransaction.ts` (`throwPrivyNotReady`). Isso indica que o fluxo atual de resgate ainda assina por um helper manual (`signLegacyTransaction`) que tenta resolver `wallet.provider`, `wallet.getProvider()` ou `window.solana` diretamente. Esse caminho é frágil para Privy MPC.
+### 1. `src/services/solana/meteoraLiquidity.ts`
+- Em `removeLiquidityFromPool`, envolver a chamada `confirmWithTimeout` com um **teto de 30s** via `Promise.race`. Se estourar, **não tratar como erro** — logar warning e continuar (a tx já está em mempool/confirmada). Retornar `{ success: true, txHash }` mesmo assim, com flag opcional `confirmedOnChain: false` para o hook decidir o toast.
+- Manter `confirmWithTimeout` interno como está (ele já tem fallback de polling), só adicionar o teto externo.
 
-O projeto já tem a arquitetura correta documentada e implementada em `src/hooks/useSolanaSign.ts`: usar `@privy-io/react-auth/solana` com `useSignTransaction`, que é o caminho oficial do Privy para Solana.
+### 2. `src/hooks/useMeteoraLiquidity.ts > withdraw`
+Reordenar para que a UI atualize **antes** do refetch:
+1. Após `removeLiquidityFromPool` retornar success:
+   - **Imediatamente** `setOnChainPositions(prev => ({ ...prev, [poolKey]: null }))`.
+   - **Imediatamente** `setUserDeposits(prev => prev.filter(d => d.pool !== poolKey))`.
+   - Limpar refs `lastValidUserDepositsRef` / `lastValidOnChainPositionsRef` para esse pool (já existe).
+   - Reescrever cache local (já existe).
+2. Toast de sucesso (com texto adaptado se `confirmedOnChain === false`: "Resgate enviado — pode levar alguns segundos para aparecer").
+3. Disparar `supabase.delete()` e `loadUserDeposits()` em background (sem `await` bloqueante para a UI). O `setIsWithdrawing(false)` no `finally` libera o modal de imediato.
+4. Garantir que o `try/catch/finally` sempre chame `setIsWithdrawing(false)` — já está, mas validar que nenhum `await` longo fica antes do `return true`.
 
-## Plano de correção
+### 3. `src/components/earn/Posicoes.tsx`
+No `onConfirm` do `LiquidityWithdrawDialog`, após sucesso chamar `refreshAll()` em vez de `liquidity.refreshData()` — isso já recarrega staking, liquidity, farming e USDY (saldo da carteira é recarregado via `staking.refreshBalances()` e demais hooks que leem balances).
 
-### 1. Trocar o signer do resgate de liquidez para o hook oficial
+### 4. `src/components/earn/LiquidityWithdrawDialog.tsx` (defesa em profundidade)
+Adicionar um **timeout local de 35s** no `handleConfirm`: se `onConfirm` não retornar em 35s, forçar `setIsWithdrawing(false)` + `onClose()` + toast informativo "A transação pode ter sido concluída — verifique sua carteira em alguns segundos." Isso garante que o modal **nunca** trave, mesmo que o hook falhe em liberar o estado.
 
-Em `src/hooks/useMeteoraLiquidity.ts`:
+## Comportamento esperado
+- Modal fecha em ≤30s (sucesso) ou ≤35s (timeout duro), nunca eterno.
+- Toast aparece imediatamente após sucesso.
+- Card USDT/USDC some de "Minha Liquidez" e "Posições" assim que `withdraw` retorna (state local atualizado antes de qualquer await).
+- `refreshAll()` recarrega Portfolio Value e saldos.
 
-- Importar `useSolanaSign`.
-- Usar `signLegacyTx` do hook.
-- Criar um callback local para o Meteora:
-
-```ts
-const signForMeteora = useCallback(
-  async (tx: Transaction) => signLegacyTx(tx, address ?? undefined),
-  [signLegacyTx, address]
-);
-```
-
-- Passar `signForMeteora` para `addLiquidityToPool` e `removeLiquidityFromPool` em vez de `signTransaction` vindo do `useUnifiedWallet`.
-
-### 2. Manter o botão baseado em readiness simples
-
-Em `Posicoes.tsx`, manter o botão habilitado por:
-
-```ts
-!!address && typeof signTransaction === 'function'
-```
-
-Mas o clique passará pelo `useMeteoraLiquidity`, que usará o signer oficial do Privy Solana internamente.
-
-### 3. Não mexer em `meteoraLiquidity.ts`
-
-`removeLiquidityFromPool` já está correto no ponto principal: recebe uma função de assinatura por parâmetro e chama apenas essa função.
-
-### 4. Remover dependência do helper manual neste fluxo
-
-Não precisamos corrigir mais `signTransaction.ts` para este caso. Ele pode continuar existindo para compatibilidade, mas o resgate Meteora deve parar de depender dele.
-
-### 5. Limpeza depois da validação
-
-Após confirmar que o modal de assinatura abre e a transação prossegue:
-
-- Remover os logs `[DEBUG hook withdraw]`, `[DEBUG withdraw->service]` e `[DEBUG Posicoes click]`.
-- Manter apenas logs úteis de erro/sucesso.
-
-## Resultado esperado
-
-- Clique em “Resgatar tudo” chama `useSolanaSign.signLegacyTx`.
-- Privy recebe a wallet correta via hook oficial `useSignTransaction`.
-- O erro `ThrowPrivyNotReady` deixa de aparecer nesse fluxo.
-- O watchdog pode continuar aparecendo em RPC lento, mas não bloqueia assinatura nem resgate.
+## Arquivos editados
+- `src/services/solana/meteoraLiquidity.ts`
+- `src/hooks/useMeteoraLiquidity.ts`
+- `src/components/earn/Posicoes.tsx`
+- `src/components/earn/LiquidityWithdrawDialog.tsx`
