@@ -257,6 +257,40 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const activeWalletType: WalletType = privyAddress ? 'whaile' : externalAddress ? 'external' : null;
   const isExternalConnected = Boolean(externalAddress && !privyAddress);
 
+  // ─── Robust signability check ───
+  // A wallet is "ready" when Privy is ready, the user is authenticated, an active
+  // Solana address exists, AND a matching wallet entry has any usable signing path.
+  // This avoids "Aguardando carteira..." getting stuck only because wallets[] is
+  // momentarily empty while Privy hydrates after login/refresh.
+  const walletCanSign = React.useMemo(() => {
+    if (!ready || !authenticated || !activeAddress) return false;
+
+    // External wallets expose window.solana once the extension is connected.
+    if (activeWalletType === 'external') {
+      const ext = (typeof window !== 'undefined' ? (window as any).solana : null);
+      if (ext?.signTransaction) return true;
+    }
+
+    const matching = (wallets ?? []).filter((w: any) => {
+      const addr = w?.address ?? w?.accounts?.[0]?.address;
+      return addr === activeAddress;
+    });
+
+    for (const w of matching) {
+      if (typeof w?.provider?.signTransaction === 'function') return true;
+      if (typeof w?.signTransaction === 'function') return true;
+      if (typeof w?.getProvider === 'function') return true;
+      if (w?.walletClientType === 'privy') return true; // Privy embedded resolves on demand
+    }
+
+    // Privy fallback: if linkedAccounts has the address, assignment is in progress
+    // but signing typically resolves via getProvider on first call — treat as ready
+    // once the address is stable for the Whaile wallet.
+    if (activeWalletType === 'whaile' && privyAddress) return true;
+
+    return false;
+  }, [ready, authenticated, activeAddress, activeWalletType, wallets, privyAddress]);
+
   // Load Jupiter token cache on mount
   useEffect(() => { loadJupiterTokenList(); }, []);
 
