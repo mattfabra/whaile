@@ -90,8 +90,8 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
           <Button variant="outline" onClick={onClose} disabled={isWithdrawing} className="flex-1">
             Cancelar
           </Button>
-          <Button onClick={handleConfirm} disabled={isWithdrawing} className="flex-1">
-            {isWithdrawing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Resgatando...</>) : 'Confirmar resgate'}
+          <Button onClick={handleConfirm} disabled={!isWalletReady || isWithdrawing} className="flex-1">
+            {isWithdrawing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Resgatando...</>) : !isWalletReady ? 'Aguardando carteira...' : 'Confirmar resgate'}
           </Button>
         </DialogFooter>
       </DialogContent>

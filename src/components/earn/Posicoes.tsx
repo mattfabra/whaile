@@ -360,6 +360,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         }}
         solPrice={solPrice}
         brlRate={brlRate}
+        isWalletReady={isWalletReady}
       />
     </div>
   );
