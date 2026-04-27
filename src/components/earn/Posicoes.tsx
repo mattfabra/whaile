@@ -31,7 +31,7 @@ const tokenUsd = (sym: string, amt: number, solPrice: number) =>
   sym === "SOL" ? amt * solPrice : amt;
 
 export const Posicoes = ({ onNavigateTab }: Props) => {
-  const { isAuthenticated, address, login } = useUnifiedWallet();
+  const { isAuthenticated, address, login, isWalletReady } = useUnifiedWallet();
   const { rate: brlRate } = useUsdBrlRate();
   const solPrice = useSolUsdPrice();
   const { signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
@@ -274,10 +274,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                 <div className="flex gap-2">
                   <Button
                     size="sm" variant="destructive" className="flex-1"
-                    disabled={liquidity.isWithdrawing}
+                    disabled={!isWalletReady || liquidity.isWithdrawing}
                     onClick={() => setWithdrawTarget(item)}
                   >
-                    Resgatar tudo
+                    {!isWalletReady ? 'Aguardando carteira...' : liquidity.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
                   </Button>
                   <Button size="sm" variant="outline" className="flex-1" onClick={() => onNavigateTab("liquidity")}>
                     Adicionar mais
