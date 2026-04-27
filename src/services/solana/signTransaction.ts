@@ -208,7 +208,16 @@ const signWithExternalProvider = async <T extends Transaction | VersionedTransac
 
 // When a preferred address looks like Privy (no external matched), give a clear hint
 // instead of falling through to window.solana errors.
-const throwPrivyNotReady = (): never => {
+const throwPrivyNotReady = (wallets?: any[]): never => {
+  console.error('[Sign] throwPrivyNotReady — wallets disponíveis:', {
+    count: wallets?.length ?? 0,
+    summary: (wallets ?? []).map((w) => ({
+      type: w?.walletClientType,
+      addr: getWalletAddress(w)?.slice(0, 8),
+      hasProvider: hasStandardSignProvider(w),
+      isPrivy: isPrivySolanaWallet(w),
+    })),
+  });
   throw new Error(
     'Função de assinatura indisponível no momento. Tente novamente.'
   );
