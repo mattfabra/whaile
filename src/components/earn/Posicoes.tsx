@@ -357,7 +357,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         position={withdrawTarget}
         onConfirm={async (key) => {
           const ok = await liquidity.withdraw(key as LiquidityPoolKey);
-          if (ok) liquidity.refreshData();
+          if (ok) refreshAll();
           return ok;
         }}
         solPrice={solPrice}
