@@ -494,6 +494,8 @@ export const useMeteoraLiquidity = () => {
 
     setIsWithdrawing(true);
     try {
+      console.log('[DEBUG withdraw->service] address:', address);
+      console.log('[DEBUG withdraw->service] signTransaction:', typeof signTransaction);
       const result = await removeLiquidityFromPool(signTransaction, address, poolKey);
       if (!result.success) {
         toast.error(result.error || 'Falha ao resgatar');
