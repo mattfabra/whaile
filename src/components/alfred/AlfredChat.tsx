@@ -237,6 +237,7 @@ export function AlfredChat() {
       {/* Confirmation modal */}
       {confirmationData && (
         <AlfredConfirmationModal
+          key={`${confirmationData.operation || 'op'}-${confirmationData.summary}`}
           data={confirmationData}
           onConfirm={handleConfirm}
           onCancel={cancelOperation}
