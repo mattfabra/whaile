@@ -21,11 +21,18 @@ const toUint8Array = (value: Uint8Array | ArrayLike<number>) => {
 // ─── Wallet Introspection ───
 
 const getWalletAddress = (wallet: any): string | null => {
-  if (isSolanaAddress(wallet?.address)) return wallet.address;
+  if (isSolanaAddress(wallet?.address)) return wallet.address.trim();
   if (Array.isArray(wallet?.accounts)) {
     const account = wallet.accounts.find((a: any) => isSolanaAddress(a?.address));
-    if (account?.address) return account.address;
+    if (account?.address) return account.address.trim();
   }
+  if (isSolanaAddress(wallet?.account?.address)) return wallet.account.address.trim();
+  const pk = wallet?.publicKey;
+  if (pk && typeof pk.toBase58 === 'function') {
+    const s = pk.toBase58();
+    if (isSolanaAddress(s)) return s.trim();
+  }
+  if (isSolanaAddress(wallet?.publicKey)) return String(wallet.publicKey).trim();
   return null;
 };
 
@@ -60,9 +67,9 @@ const getLegacyTransactionPayer = (tx: Transaction): string | null => {
  */
 const resolveWallet = (wallets: any[], preferredAddress?: string | null): any | null => {
   const solanaWallets = (wallets ?? []).filter((w) => isSolanaAddress(getWalletAddress(w)));
+  const normalizedPreferred = preferredAddress?.trim() || null;
 
-  if (!preferredAddress) {
-    // No preference: try Privy first, then any Solana wallet
+  if (!normalizedPreferred) {
     return (
       solanaWallets.find((w) => isPrivySolanaWallet(w) && hasStandardSignProvider(w)) ??
       solanaWallets.find(isPrivySolanaWallet) ??
@@ -71,16 +78,29 @@ const resolveWallet = (wallets: any[], preferredAddress?: string | null): any | 
     );
   }
 
-  // With preferred address: ONLY match wallets with that exact address
-  const matching = solanaWallets.filter((w) => getWalletAddress(w) === preferredAddress);
-  if (matching.length === 0) return null;
+  const matching = solanaWallets.filter((w) => getWalletAddress(w) === normalizedPreferred);
+  if (matching.length > 0) {
+    return (
+      matching.find((w) => isPrivySolanaWallet(w) && hasStandardSignProvider(w)) ??
+      matching.find(isPrivySolanaWallet) ??
+      matching.find(hasStandardSignProvider) ??
+      matching[0]
+    );
+  }
 
-  return (
-    matching.find((w) => isPrivySolanaWallet(w) && hasStandardSignProvider(w)) ??
-    matching.find(isPrivySolanaWallet) ??
-    matching.find(hasStandardSignProvider) ??
-    matching[0]
-  );
+  // No exact match — fallback to the single Privy embedded wallet of the session
+  // (Privy MPC only ever has one). This handles encoding/casing drift between
+  // activeAddress saved in context and wallet.address fields.
+  const privyOnly = solanaWallets.filter(isPrivySolanaWallet);
+  if (privyOnly.length === 1) {
+    console.warn(
+      '[Sign] address mismatch — usando única wallet Privy disponível',
+      { expected: normalizedPreferred?.slice(0, 8), got: getWalletAddress(privyOnly[0])?.slice(0, 8) }
+    );
+    return privyOnly[0];
+  }
+
+  return null;
 };
 
 // ─── Error Normalization ───
@@ -188,7 +208,16 @@ const signWithExternalProvider = async <T extends Transaction | VersionedTransac
 
 // When a preferred address looks like Privy (no external matched), give a clear hint
 // instead of falling through to window.solana errors.
-const throwPrivyNotReady = (): never => {
+const throwPrivyNotReady = (wallets?: any[]): never => {
+  console.error('[Sign] throwPrivyNotReady — wallets disponíveis:', {
+    count: wallets?.length ?? 0,
+    summary: (wallets ?? []).map((w) => ({
+      type: w?.walletClientType,
+      addr: getWalletAddress(w)?.slice(0, 8),
+      hasProvider: hasStandardSignProvider(w),
+      isPrivy: isPrivySolanaWallet(w),
+    })),
+  });
   throw new Error(
     'Função de assinatura indisponível no momento. Tente novamente.'
   );
@@ -222,10 +251,18 @@ export const signVersionedTransaction = async (
       }
     }
 
+    // Last-resort: any Privy wallet in the array (single embedded per session)
+    const anyPrivy = (wallets ?? []).find(isPrivySolanaWallet);
+    if (anyPrivy) {
+      console.log('[Sign] Versioned: last-resort using any Privy wallet');
+      const signedTx = await signWithLegacyPrivyWallet(tx, anyPrivy);
+      if (signedTx instanceof VersionedTransaction) return signedTx;
+    }
+
     // No Privy wallet matched — try external ONLY if address matches
     const externalProvider = (window as any).solana;
     if (!externalProvider?.signTransaction && targetAddress) {
-      throwPrivyNotReady();
+      throwPrivyNotReady(wallets);
     }
     return await signWithExternalProvider(tx, targetAddress);
   } catch (error: any) {
@@ -272,9 +309,18 @@ export const signLegacyTransaction = async (
       }
     }
 
+    // Last-resort: any Privy wallet in the array (single embedded per session).
+    // Handles encoding/casing drift between context.activeAddress and wallet.address.
+    const anyPrivy = (wallets ?? []).find(isPrivySolanaWallet);
+    if (anyPrivy) {
+      console.log('[Sign] Legacy: last-resort using any Privy wallet');
+      const signedTx = await signWithLegacyPrivyWallet(tx, anyPrivy);
+      if (signedTx instanceof Transaction) return signedTx;
+    }
+
     const externalProvider = (window as any).solana;
     if (!externalProvider?.signTransaction && targetAddress) {
-      throwPrivyNotReady();
+      throwPrivyNotReady(wallets);
     }
     return await signWithExternalProvider(tx, targetAddress);
   } catch (error: any) {
