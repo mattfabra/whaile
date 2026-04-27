@@ -90,7 +90,12 @@ const writeLiquidityCache = (walletAddress: string | null, deposits: UserLiquidi
 };
 
 export const useMeteoraLiquidity = () => {
-  const { address, signTransaction, isConnected } = useUnifiedWallet();
+  const { address, isConnected } = useUnifiedWallet();
+  const { signLegacyTx } = useSolanaSign();
+  const signForMeteora = useCallback(
+    async (tx: Transaction) => signLegacyTx(tx, address ?? undefined),
+    [signLegacyTx, address],
+  );
   // Per-pool RPC calls are quick; bulk getProgramAccounts on Helius can take 15-30s.
   const REQUEST_TIMEOUT_MS = 12000;
   const BULK_DISCOVERY_TIMEOUT_MS = 60000;
