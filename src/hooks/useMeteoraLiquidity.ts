@@ -495,20 +495,11 @@ export const useMeteoraLiquidity = () => {
         return false;
       }
 
-      // Clean up Supabase rows so the position disappears from the UI immediately
-      // and so the on-chain reconciliation does not re-hydrate it.
-      try {
-        await supabase
-          .from('farming_deposits')
-          .delete()
-          .eq('wallet_address', address)
-          .eq('pool', `liq-${poolKey}`);
-      } catch (delErr) {
-        console.warn('[useMeteoraLiquidity] cleanup delete failed:', delErr);
-      }
+      // 1. UI update IMMEDIATELY — no awaits before this so the modal/cards refresh fast.
+      setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
+      setUserDeposits((prev) => prev.filter((d) => d.pool !== poolKey));
 
-      toast.success('✅ Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
-      // Clear last-valid caches for this pool so the position truly disappears
+      // 2. Clear last-valid caches for this pool so the position truly disappears.
       lastValidUserDepositsRef.current = lastValidUserDepositsRef.current.filter((d) => d.pool !== poolKey);
       delete lastValidOnChainPositionsRef.current[poolKey];
       if (address && typeof window !== 'undefined') {
@@ -519,9 +510,28 @@ export const useMeteoraLiquidity = () => {
         try { window.localStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
         try { window.sessionStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
       }
-      await loadUserDeposits();
-      // Clear stale on-chain cache for this pool so UI doesn't show ghost balance
-      setOnChainPositions((prev) => ({ ...prev, [poolKey]: null }));
+
+      toast.success('✅ Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
+
+      // 3. Background sync — does not block UI.
+      const walletForBg = address;
+      void (async () => {
+        try {
+          await supabase
+            .from('farming_deposits')
+            .delete()
+            .eq('wallet_address', walletForBg)
+            .eq('pool', `liq-${poolKey}`);
+        } catch (delErr) {
+          console.warn('[useMeteoraLiquidity] cleanup delete failed:', delErr);
+        }
+        try {
+          await loadUserDeposits();
+        } catch (refetchErr) {
+          console.warn('[useMeteoraLiquidity] post-withdraw refetch failed:', refetchErr);
+        }
+      })();
+
       return true;
     } catch (err: any) {
       console.error('[useMeteoraLiquidity] Withdraw error:', err);
