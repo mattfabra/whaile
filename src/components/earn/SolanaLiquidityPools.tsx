@@ -80,12 +80,11 @@ export const SolanaLiquidityPools = () => {
         );
         const hasPosition = !!userDeposit || hasOnchainBalance;
 
-        const earningsA = onChainPosition && userDeposit
-          ? Math.max(0, onChainPosition.totalTokenA - userDeposit.totalA)
-          : (onChainPosition?.feeA ?? 0);
-        const earningsB = onChainPosition && userDeposit
-          ? Math.max(0, onChainPosition.totalTokenB - userDeposit.totalB)
-          : (onChainPosition?.feeB ?? 0);
+        // Rendimento acumulado = APENAS taxas reais retornadas pelo SDK Meteora (feeA/feeB).
+        // NÃO usar (totalAtual - depositado) porque essa diferença reflete também variação
+        // de preço (impermanent loss/gain), não rendimento.
+        const earningsA = onChainPosition?.feeA ?? 0;
+        const earningsB = onChainPosition?.feeB ?? 0;
 
         return (
           <Card key={pool.key}>

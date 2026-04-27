@@ -161,9 +161,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
 
   const apy = pool && pool.estimatedApy > 0 ? pool.estimatedApy / 100 : 0.10;
   const brlNum = parseFloat(brlAmount) || 0;
-  const gain1m = brlNum * (apy / 12);
-  const gain6m = brlNum * (apy / 2);
-  const gain1y = brlNum * apy;
+  // Juros compostos diários (padrão Whaile mem://features/earn/yield-simulation-standard)
+  const dailyRate = apy / 365;
+  const gain1m = brlNum * (Math.pow(1 + dailyRate, 30) - 1);
+  const gain6m = brlNum * (Math.pow(1 + dailyRate, 182) - 1);
+  const gain1y = brlNum * (Math.pow(1 + dailyRate, 365) - 1);
 
   // Min deposit: ~R$5 to cover rent and dust
   const belowMin = brlNum > 0 && brlNum < 5;

@@ -26,6 +26,8 @@ const operationLabels: Record<string, string> = {
   staking: "Staking",
   farming: "Grupo de Investimento",
   liquidez: "Liquidez",
+  liquidez_resgate: "Resgate de Liquidez",
+  resgate_liquidez: "Resgate de Liquidez",
   renda_real: "Renda Real",
   emprestar: "Emprestar",
   pegar_emprestado: "Pegar Emprestado",
@@ -52,6 +54,13 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
   }, [isExecuting]);
+
+  // Reset transient flags whenever a new operation arrives, so sequential
+  // operations always start from a clean state.
+  useEffect(() => {
+    setHasCompleted(false);
+    setTimeoutReached(false);
+  }, [data.summary, data.operation]);
 
   const handleConfirm = async () => {
     setHasCompleted(true);
