@@ -1,55 +1,51 @@
-## Objetivo
+# Plano: Adicionar logs de debug no fluxo de Resgatar liquidez
 
-Eliminar o erro "Sua carteira ainda está conectando" e o botão travado em "Aguardando carteira..." quando a wallet já está conectada. A regra passa a ser: **se `address` existe e `signTransaction` é uma função, a wallet está pronta** — sem checar `privy.ready`, `wallets.length`, providers ou `isWalletReady` derivado.
+Objetivo: instrumentar o fluxo `withdraw` para descobrir por que `signTransaction` aparece como indisponível mesmo com a wallet conectada. Nenhuma correção será aplicada — apenas logs.
 
-## Mudanças
+## Alterações
 
-### 1. `src/hooks/useMeteoraLiquidity.ts` — desacoplar do `isWalletReady`
-
-No `withdraw` (linha ~481):
-- Remover `isWalletReady` da condição de espera e das deps do `useCallback`.
-- Loop curto (até 5s) apenas para `address` e `signTransaction`.
-- Se ainda faltar `signTransaction`, mensagem neutra ("Função de assinatura não disponível. Tente novamente.").
+### 1. `src/hooks/useMeteoraLiquidity.ts` — função `withdraw`
+Adicionar logs no topo da função, antes do loop de espera:
 
 ```ts
-const waitStart = Date.now();
-while ((!address || typeof signTransaction !== 'function') && Date.now() - waitStart < 5000) {
-  await new Promise((r) => setTimeout(r, 200));
-}
-if (!address || typeof signTransaction !== 'function') {
-  toast.error('Função de assinatura não disponível. Tente novamente.');
-  return false;
-}
+const withdraw = useCallback(async (poolKey: LiquidityPoolKey) => {
+  console.log('[DEBUG hook withdraw] address:', address);
+  console.log('[DEBUG hook withdraw] signTransaction:', typeof signTransaction);
+  console.log('[DEBUG hook withdraw] isConnected:', isConnected);
+  // ... resto inalterado
 ```
 
-Aplicar o mesmo no `deposit` (linha ~437) por consistência. Remover `isWalletReady` do destructure de `useUnifiedWallet()` neste hook (linha 91) — não é mais necessário aqui.
+Também adicionar log imediatamente antes da chamada a `removeLiquidityFromPool`:
 
-### 2. `src/components/earn/Posicoes.tsx` — readiness simples
+```ts
+console.log('[DEBUG withdraw->service] address:', address);
+console.log('[DEBUG withdraw->service] signTransaction:', typeof signTransaction);
+const result = await removeLiquidityFromPool(signTransaction, address, poolKey);
+```
 
-- Substituir `isWalletReady` vindo do contexto por:
-  ```ts
-  const { address, signTransaction, isAuthenticated, login } = useUnifiedWallet();
-  const isWalletReady = !!address && typeof signTransaction === 'function';
-  ```
-- Botão "Resgatar tudo" da seção Liquidez (linhas ~252-258) usa esse `isWalletReady` local.
-- Passar o mesmo para `<LiquidityWithdrawDialog isWalletReady={isWalletReady} />`.
+### 2. `src/components/earn/Posicoes.tsx` — handler do botão Resgatar
+Adicionar logs no clique do botão "Resgatar" (e/ou no `onConfirm` passado ao `LiquidityWithdrawDialog`), capturando o objeto inteiro retornado por `useUnifiedWallet()`:
 
-### 3. `src/components/earn/LiquidityWithdrawDialog.tsx`
+```ts
+const wallet = useUnifiedWallet();
+// no handler de click / confirm:
+console.log('[DEBUG Posicoes click] address:', wallet.address);
+console.log('[DEBUG Posicoes click] signTransaction type:', typeof wallet.signTransaction);
+console.log('[DEBUG Posicoes click] useUnifiedWallet completo:', wallet);
+```
 
-Sem mudança estrutural — já recebe `isWalletReady` por prop. Apenas garantir que o label "Aguardando carteira..." só aparece quando a prop for explicitamente `false`.
+> Observação: não é possível chamar `useUnifiedWallet()` dentro de uma função não-componente (regras dos hooks). Por isso o log do "objeto completo" será feito a partir da referência já obtida no topo do componente — equivalente ao que foi solicitado.
 
-### 4. `src/services/solana/signTransaction.ts` — mensagem neutra
+### 3. Sem alterações em
+- `signTransaction.ts`
+- `meteoraLiquidity.ts` (serviço)
+- `LiquidityWithdrawDialog.tsx`
+- `UnifiedWalletContext.tsx`
 
-Substituir a string "Sua carteira ainda está conectando..." (linha 193) por "Função de assinatura indisponível no momento. Tente novamente." A função já tenta múltiplos providers; se nada funcionar, é falha real do signer, não estado de conexão.
+## Resultado esperado
+Ao clicar em "Resgatar", o console mostrará:
+- valor de `address`
+- `typeof signTransaction` (esperamos ver `'function'` ou `'undefined'`)
+- snapshot completo do contexto `useUnifiedWallet` no momento exato do clique
 
-## Não mexer
-
-- `UnifiedWalletContext.tsx` (`isWalletReady` continua exportado para outros consumidores; só deixamos de depender dele em Liquidez).
-- Lógica de descoberta on-chain, agregação de portfolio, hooks de staking/farming.
-- Qualquer outra tela.
-
-## Validação
-
-- Build TS sem erros.
-- Com wallet Privy conectada, botão "Resgatar tudo" da posição USDT/USDC habilita imediatamente.
-- Clique aciona o fluxo de assinatura sem nunca exibir "Sua carteira ainda está conectando".
+Com esses dados decidimos a correção real na próxima rodada.

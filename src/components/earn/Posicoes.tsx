@@ -31,7 +31,8 @@ const tokenUsd = (sym: string, amt: number, solPrice: number) =>
   sym === "SOL" ? amt * solPrice : amt;
 
 export const Posicoes = ({ onNavigateTab }: Props) => {
-  const { isAuthenticated, address, login, signTransaction } = useUnifiedWallet();
+  const wallet = useUnifiedWallet();
+  const { isAuthenticated, address, login, signTransaction } = wallet;
   const isWalletReady = !!address && typeof signTransaction === 'function';
   const { rate: brlRate } = useUsdBrlRate();
   const solPrice = useSolUsdPrice();
@@ -355,6 +356,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         onClose={() => setWithdrawTarget(null)}
         position={withdrawTarget}
         onConfirm={async (key) => {
+          console.log('[DEBUG Posicoes click] address:', wallet.address);
+          console.log('[DEBUG Posicoes click] signTransaction type:', typeof wallet.signTransaction);
+          console.log('[DEBUG Posicoes click] useUnifiedWallet completo:', wallet);
           const ok = await liquidity.withdraw(key as LiquidityPoolKey);
           if (ok) liquidity.refreshData();
           return ok;

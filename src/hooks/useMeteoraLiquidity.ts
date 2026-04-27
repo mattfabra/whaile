@@ -479,6 +479,9 @@ export const useMeteoraLiquidity = () => {
 
   // Withdraw liquidity
   const withdraw = useCallback(async (poolKey: LiquidityPoolKey) => {
+    console.log('[DEBUG hook withdraw] address:', address);
+    console.log('[DEBUG hook withdraw] signTransaction:', typeof signTransaction);
+    console.log('[DEBUG hook withdraw] isConnected:', isConnected);
     // Critério simples: address presente + signTransaction disponível.
     const waitStart = Date.now();
     while ((!address || typeof signTransaction !== 'function') && Date.now() - waitStart < 5000) {
@@ -491,6 +494,8 @@ export const useMeteoraLiquidity = () => {
 
     setIsWithdrawing(true);
     try {
+      console.log('[DEBUG withdraw->service] address:', address);
+      console.log('[DEBUG withdraw->service] signTransaction:', typeof signTransaction);
       const result = await removeLiquidityFromPool(signTransaction, address, poolKey);
       if (!result.success) {
         toast.error(result.error || 'Falha ao resgatar');
