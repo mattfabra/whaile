@@ -21,11 +21,12 @@ interface Props {
   onConfirm: (poolKey: LiquidityPoolKey) => Promise<boolean>;
   solPrice: number;
   brlRate: number | null;
+  isWalletReady?: boolean;
 }
 
 const fmt = (n: number, d = 4) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: d });
 
-export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, position, onConfirm, solPrice, brlRate }) => {
+export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, position, onConfirm, solPrice, brlRate, isWalletReady = true }) => {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
   if (!position) return null;
