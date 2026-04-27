@@ -193,20 +193,25 @@ export function useAlfredOperationExecutor() {
       }
     };
 
+    // Capture signature as soon as it's sent so we can propagate it even
+    // if confirmation later fails or times out (UI shows Solscan link).
+    let lastSignature: string | undefined;
+
     let result;
     try {
-      result = await withTimeout(
-        jupiterService.executeSwap(quote.rawQuote, address, signTransaction, (sig) => {
-          try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] onSignatureSent callback error:', e); }
-        }),
-        SWAP_TIMEOUT_MS,
-        'Execução do swap'
-      );
+      // No outer withTimeout — jupiterService.executeSwap already has a 60s
+      // confirmation poll with graceful "sent but unconfirmed" fallback.
+      // A second timeout here only cuts off legitimate confirmations and
+      // leaves the toast stuck.
+      result = await jupiterService.executeSwap(quote.rawQuote, address, signTransaction, (sig) => {
+        lastSignature = sig;
+        try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] onSignatureSent callback error:', e); }
+      });
     } catch (execErr: any) {
-      return { success: false, error: execErr.message || 'Transação falhou' };
+      return { success: false, error: execErr.message || 'Transação falhou', txSignature: lastSignature };
     }
 
-    if (!result.success) return { success: false, error: result.error || 'Transação falhou' };
+    if (!result.success) return { success: false, error: result.error || 'Transação falhou', txSignature: result.txSignature || lastSignature };
 
     console.log(`✅ [AlfredExecutor] Swap confirmed: ${result.txSignature}`);
 
