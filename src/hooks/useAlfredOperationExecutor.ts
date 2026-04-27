@@ -666,6 +666,9 @@ export function useAlfredOperationExecutor() {
           return await executeUnstaking(data);
         case 'farming': return await executeFarming(data);
         case 'liquidez': return await executeLiquidez(data);
+        case 'liquidez_resgate':
+        case 'resgate_liquidez':
+          return await executeLiquidezResgate(data);
         case 'renda_real': return await executeRendaReal(data);
         case 'emprestar': return await executeEmprestar(data);
         case 'transfer':
