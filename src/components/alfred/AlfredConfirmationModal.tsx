@@ -53,6 +53,13 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     };
   }, [isExecuting]);
 
+  // Reset transient flags whenever a new operation arrives, so sequential
+  // operations always start from a clean state.
+  useEffect(() => {
+    setHasCompleted(false);
+    setTimeoutReached(false);
+  }, [data.summary, data.operation]);
+
   const handleConfirm = async () => {
     setHasCompleted(true);
     onConfirm();
