@@ -9,7 +9,7 @@ import { jupiterService } from '@/services/solana/jupiterService';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
 import { addLiquidity, type PoolKey } from '@/services/solana/meteoraFarming';
-import { addLiquidityToPool, type LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import { addLiquidityToPool, removeLiquidityFromPool, type LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
 import { buildKaminoDepositTx, sendKaminoTransaction } from '@/services/solana/kaminoLending';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
