@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
@@ -27,8 +27,11 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   const [portfolioChange, setPortfolioChange] = useState(0);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  // Usar assets on-chain quando disponíveis, senão local
-  const assets = useOnchainOnly && onchainAssets ? onchainAssets : (onchainAssets || localAssets);
+  // Usar assets on-chain quando disponíveis, senão local — memoizar para deps estáveis
+  const assets = useMemo(
+    () => (useOnchainOnly && onchainAssets ? onchainAssets : (onchainAssets || localAssets)),
+    [useOnchainOnly, onchainAssets, localAssets],
+  );
 
   // Helper para obter preço com fallback
   const getPrice = (symbol: string): number => {
