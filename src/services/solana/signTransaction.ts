@@ -251,10 +251,18 @@ export const signVersionedTransaction = async (
       }
     }
 
+    // Last-resort: any Privy wallet in the array (single embedded per session)
+    const anyPrivy = (wallets ?? []).find(isPrivySolanaWallet);
+    if (anyPrivy) {
+      console.log('[Sign] Versioned: last-resort using any Privy wallet');
+      const signedTx = await signWithLegacyPrivyWallet(tx, anyPrivy);
+      if (signedTx instanceof VersionedTransaction) return signedTx;
+    }
+
     // No Privy wallet matched — try external ONLY if address matches
     const externalProvider = (window as any).solana;
     if (!externalProvider?.signTransaction && targetAddress) {
-      throwPrivyNotReady();
+      throwPrivyNotReady(wallets);
     }
     return await signWithExternalProvider(tx, targetAddress);
   } catch (error: any) {
