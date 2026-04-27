@@ -21,11 +21,18 @@ const toUint8Array = (value: Uint8Array | ArrayLike<number>) => {
 // ─── Wallet Introspection ───
 
 const getWalletAddress = (wallet: any): string | null => {
-  if (isSolanaAddress(wallet?.address)) return wallet.address;
+  if (isSolanaAddress(wallet?.address)) return wallet.address.trim();
   if (Array.isArray(wallet?.accounts)) {
     const account = wallet.accounts.find((a: any) => isSolanaAddress(a?.address));
-    if (account?.address) return account.address;
+    if (account?.address) return account.address.trim();
   }
+  if (isSolanaAddress(wallet?.account?.address)) return wallet.account.address.trim();
+  const pk = wallet?.publicKey;
+  if (pk && typeof pk.toBase58 === 'function') {
+    const s = pk.toBase58();
+    if (isSolanaAddress(s)) return s.trim();
+  }
+  if (isSolanaAddress(wallet?.publicKey)) return String(wallet.publicKey).trim();
   return null;
 };
 

@@ -1,51 +1,59 @@
-# Plano: Adicionar logs de debug no fluxo de Resgatar liquidez
+## Diagnóstico
 
-Objetivo: instrumentar o fluxo `withdraw` para descobrir por que `signTransaction` aparece como indisponível mesmo com a wallet conectada. Nenhuma correção será aplicada — apenas logs.
+A análise confirmou: **não existe segunda validação de `signTransaction` dentro de `meteoraLiquidity.ts`**. O parâmetro `signTransaction` recebido em `removeLiquidityFromPool` (linha 597) é o único usado, e é invocado diretamente em `signedTx = await signTransaction(tx)` (linha 638).
 
-## Alterações
+A mensagem `"Função de assinatura indisponível no momento. Tente novamente."` vem de **`src/services/solana/signTransaction.ts:191-194`** (`throwPrivyNotReady`), que é chamado de dentro de `signLegacyTransaction` (a função que `UnifiedWalletContext.signTransactionFn` invoca por baixo dos panos).
 
-### 1. `src/hooks/useMeteoraLiquidity.ts` — função `withdraw`
-Adicionar logs no topo da função, antes do loop de espera:
+### Causa raiz real
 
-```ts
-const withdraw = useCallback(async (poolKey: LiquidityPoolKey) => {
-  console.log('[DEBUG hook withdraw] address:', address);
-  console.log('[DEBUG hook withdraw] signTransaction:', typeof signTransaction);
-  console.log('[DEBUG hook withdraw] isConnected:', isConnected);
-  // ... resto inalterado
-```
+Em `signLegacyTransaction`:
 
-Também adicionar log imediatamente antes da chamada a `removeLiquidityFromPool`:
+1. `resolveWallet(wallets, targetAddress)` filtra `wallets` exigindo que `getWalletAddress(w) === preferredAddress` **(comparação exata de string)**.
+2. A wallet embedded da Privy frequentemente expõe o endereço apenas em `wallet.accounts[*].address` e/ou em formatos diferentes (caixa, encoding) do que o `activeAddress` salvo no contexto.
+3. Quando nenhuma wallet bate exatamente, `wallet` fica `null`, o fallback `getProvider()` também não acha, e cai em `throwPrivyNotReady()` — mesmo com `signTransactionFn` "existindo" como função no React.
 
-```ts
-console.log('[DEBUG withdraw->service] address:', address);
-console.log('[DEBUG withdraw->service] signTransaction:', typeof signTransaction);
-const result = await removeLiquidityFromPool(signTransaction, address, poolKey);
-```
+Isso explica perfeitamente os logs:
+- ✅ `signTransaction: function` (a função existe — é `signTransactionFn` do contexto)
+- ❌ A função é chamada, mas internamente não consegue resolver a wallet Privy → lança o erro genérico.
 
-### 2. `src/components/earn/Posicoes.tsx` — handler do botão Resgatar
-Adicionar logs no clique do botão "Resgatar" (e/ou no `onConfirm` passado ao `LiquidityWithdrawDialog`), capturando o objeto inteiro retornado por `useUnifiedWallet()`:
+## Plano de correção
 
-```ts
-const wallet = useUnifiedWallet();
-// no handler de click / confirm:
-console.log('[DEBUG Posicoes click] address:', wallet.address);
-console.log('[DEBUG Posicoes click] signTransaction type:', typeof wallet.signTransaction);
-console.log('[DEBUG Posicoes click] useUnifiedWallet completo:', wallet);
-```
+Sem mexer em `meteoraLiquidity.ts` (já está correto). Foco em **`src/services/solana/signTransaction.ts`**:
 
-> Observação: não é possível chamar `useUnifiedWallet()` dentro de uma função não-componente (regras dos hooks). Por isso o log do "objeto completo" será feito a partir da referência já obtida no topo do componente — equivalente ao que foi solicitado.
+### 1. Tornar `resolveWallet` mais permissivo para Privy
 
-### 3. Sem alterações em
-- `signTransaction.ts`
-- `meteoraLiquidity.ts` (serviço)
-- `LiquidityWithdrawDialog.tsx`
-- `UnifiedWalletContext.tsx`
+Quando há `preferredAddress` mas nenhuma wallet bate exatamente:
+- Antes de retornar `null`, tentar localizar **qualquer Privy Solana wallet** (`isPrivySolanaWallet`) — a Privy só tem uma embedded por sessão; se ela está conectada e o usuário está autenticado, é a alvo.
+- Logar `[Sign] address mismatch — usando única wallet Privy disponível` para diagnóstico.
 
-## Resultado esperado
-Ao clicar em "Resgatar", o console mostrará:
-- valor de `address`
-- `typeof signTransaction` (esperamos ver `'function'` ou `'undefined'`)
-- snapshot completo do contexto `useUnifiedWallet` no momento exato do clique
+### 2. Reforçar `getWalletAddress`
 
-Com esses dados decidimos a correção real na próxima rodada.
+- Aceitar também `wallet.address` quando vier de subobjetos (`wallet?.account?.address`, `wallet?.publicKey`).
+- Normalizar comparação (trim) em `resolveWallet`.
+
+### 3. Fallback final mais útil em `signLegacyTransaction`
+
+Antes de `throwPrivyNotReady`:
+- Se `wallets.length > 0` e existe ao menos uma Privy wallet, chamar `signWithLegacyPrivyWallet` na primeira Privy disponível (mesmo que o address não tenha batido), pois é a única embedded da sessão.
+- Só lançar o erro genérico se realmente não há nenhuma wallet utilizável.
+
+### 4. Mensagem de erro mais informativa
+
+Quando `throwPrivyNotReady` for inevitável, incluir no log (não no toast) quantas wallets estavam no array e seus tipos/endereços, para debug futuro.
+
+### 5. Manter logs de debug atuais
+
+Os `[DEBUG hook withdraw]` e `[DEBUG withdraw->service]` ficam por mais um ciclo até confirmarmos a correção; depois removo.
+
+## Arquivos a editar
+
+- `src/services/solana/signTransaction.ts` — único arquivo com mudança funcional.
+
+## Comportamento esperado depois
+
+- Clicar "Resgatar tudo" → `signLegacyTransaction` resolve a Privy wallet mesmo sem match exato de endereço → assina → transação é enviada à Solana → toast de sucesso.
+- Erro "Função de assinatura indisponível" só aparece em cenários reais (nenhuma wallet conectada).
+
+---
+
+**Sua avaliação está 100% correta no espírito** (o erro vem de uma resolução interna que não enxerga a wallet correta), só que o ponto exato não é uma "segunda chamada de signTransaction" dentro de `meteoraLiquidity.ts` — é dentro de `signLegacyTransaction` em `signTransaction.ts`, que falha em casar o endereço Privy. A correção é a mesma em espírito: usar o que já está disponível em vez de exigir match estrito.
