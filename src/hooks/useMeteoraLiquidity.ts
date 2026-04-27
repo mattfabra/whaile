@@ -88,7 +88,7 @@ const writeLiquidityCache = (walletAddress: string | null, deposits: UserLiquidi
 };
 
 export const useMeteoraLiquidity = () => {
-  const { address, signTransaction, isConnected, isWalletReady } = useUnifiedWallet();
+  const { address, signTransaction, isConnected } = useUnifiedWallet();
   // Per-pool RPC calls are quick; bulk getProgramAccounts on Helius can take 15-30s.
   const REQUEST_TIMEOUT_MS = 12000;
   const BULK_DISCOVERY_TIMEOUT_MS = 60000;
@@ -436,11 +436,11 @@ export const useMeteoraLiquidity = () => {
   // Deposit liquidity
   const deposit = useCallback(async (poolKey: LiquidityPoolKey, amountA: number, amountB: number) => {
     const waitStart = Date.now();
-    while ((!address || !signTransaction) && Date.now() - waitStart < 10000) {
-      await new Promise((r) => setTimeout(r, 300));
+    while ((!address || typeof signTransaction !== 'function') && Date.now() - waitStart < 5000) {
+      await new Promise((r) => setTimeout(r, 200));
     }
-    if (!address || !signTransaction) {
-      toast.error('Carteira não está pronta. Aguarde e tente novamente.');
+    if (!address || typeof signTransaction !== 'function') {
+      toast.error('Função de assinatura não disponível. Tente novamente.');
       return false;
     }
 
@@ -479,14 +479,13 @@ export const useMeteoraLiquidity = () => {
 
   // Withdraw liquidity
   const withdraw = useCallback(async (poolKey: LiquidityPoolKey) => {
-    // Aguarda até 10s pela hidratação real da carteira (Privy/External).
-    // Critério: address presente + signTransaction disponível + readiness do contexto.
+    // Critério simples: address presente + signTransaction disponível.
     const waitStart = Date.now();
-    while ((!address || !signTransaction || !isWalletReady) && Date.now() - waitStart < 10000) {
-      await new Promise((r) => setTimeout(r, 250));
+    while ((!address || typeof signTransaction !== 'function') && Date.now() - waitStart < 5000) {
+      await new Promise((r) => setTimeout(r, 200));
     }
-    if (!address || !signTransaction) {
-      toast.error('Sua carteira ainda está conectando. Aguarde alguns segundos e tente de novo.');
+    if (!address || typeof signTransaction !== 'function') {
+      toast.error('Função de assinatura não disponível. Tente novamente.');
       return false;
     }
 
@@ -533,7 +532,7 @@ export const useMeteoraLiquidity = () => {
     } finally {
       setIsWithdrawing(false);
     }
-  }, [address, signTransaction, isWalletReady, loadUserDeposits]);
+  }, [address, signTransaction, loadUserDeposits]);
 
   // Get deposit info for a specific pool
   const getPoolDeposit = useCallback((poolKey: string) => {

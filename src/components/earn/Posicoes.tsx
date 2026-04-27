@@ -31,7 +31,8 @@ const tokenUsd = (sym: string, amt: number, solPrice: number) =>
   sym === "SOL" ? amt * solPrice : amt;
 
 export const Posicoes = ({ onNavigateTab }: Props) => {
-  const { isAuthenticated, address, login, isWalletReady } = useUnifiedWallet();
+  const { isAuthenticated, address, login, signTransaction } = useUnifiedWallet();
+  const isWalletReady = !!address && typeof signTransaction === 'function';
   const { rate: brlRate } = useUsdBrlRate();
   const solPrice = useSolUsdPrice();
   const { signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
