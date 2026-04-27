@@ -21,11 +21,12 @@ interface Props {
   onConfirm: (poolKey: LiquidityPoolKey) => Promise<boolean>;
   solPrice: number;
   brlRate: number | null;
+  isWalletReady?: boolean;
 }
 
 const fmt = (n: number, d = 4) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: d });
 
-export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, position, onConfirm, solPrice, brlRate }) => {
+export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, position, onConfirm, solPrice, brlRate, isWalletReady = true }) => {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
   if (!position) return null;
@@ -90,8 +91,8 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
           <Button variant="outline" onClick={onClose} disabled={isWithdrawing} className="flex-1">
             Cancelar
           </Button>
-          <Button onClick={handleConfirm} disabled={isWithdrawing} className="flex-1">
-            {isWithdrawing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Resgatando...</>) : 'Confirmar resgate'}
+          <Button onClick={handleConfirm} disabled={!isWalletReady || isWithdrawing} className="flex-1">
+            {isWithdrawing ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />Resgatando...</>) : !isWalletReady ? 'Aguardando carteira...' : 'Confirmar resgate'}
           </Button>
         </DialogFooter>
       </DialogContent>

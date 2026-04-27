@@ -1,112 +1,70 @@
-## Objetivo
+## Problema
 
-Garantir que o card "Minha Liquidez" em `Posicoes.tsx` exiba a posição USDT/USDC (e quaisquer outras detectadas on-chain), mesmo quando `userDeposits` (Supabase) está vazio. O SDK e o hook já entregam os dados — o problema é exclusivamente na derivação/render da lista.
+Ao clicar em "Resgatar tudo" na seção **Minha Liquidez** (aba Posições), o sistema dispara o fluxo de assinatura do Meteora antes da carteira Privy estar totalmente hidratada, lançando:
 
-## O que NÃO mudar
-
-- `useMeteoraLiquidity.ts` (discovery, watchdog, cache).
-- `meteoraLiquidity.ts` (SDK).
-- `usePositionsSnapshot.ts`.
-
-## Mudanças em `src/components/earn/Posicoes.tsx`
-
-### 1. Inverter a fonte primária da lista de liquidez
-
-Hoje o cálculo itera primeiro `userDeposits` e usa `onChainPositions` como complemento. Vou inverter: **iterar `onChainPositions` primeiro** (fonte confirmada pelo console), e depois adicionar deposits do Supabase que não tenham contraparte on-chain.
-
-### 2. Envolver em `useMemo`
-
-A lista será memoizada para `[liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools]`, garantindo recomputação quando o hook atualizar.
-
-### 3. Logs de debug temporários
-
-Adicionar (uma única vez por mudança de inputs) console.log com:
-- `liquidity.userDeposits`
-- `liquidity.onChainPositions`
-- `liquidity.pools.length`
-- `liquidityItems.length`
-
-Isso permite confirmar via console se o componente está recebendo os dados.
-
-### 4. Condição de skeleton mais segura
-
-Trocar `liquidity.isDiscovering && liquidityItems.length === 0` por uma condição que **não** mostra "Sem posições" enquanto qualquer dado pode ainda chegar:
-
-- Se `liquidityItems.length > 0` → renderiza cards.
-- Senão se `liquidity.isDiscovering` OR `liquidity.isLoading` → skeleton.
-- Senão → "Sem posições".
-
-### Pseudo-diff
-
-```ts
-const liquidityItems = useMemo(() => {
-  const seen = new Set<string>();
-  const items: LiquidityItem[] = [];
-
-  // FONTE PRIMÁRIA: onChainPositions
-  for (const [poolKey, pos] of Object.entries(liquidity.onChainPositions)) {
-    if (!pos) continue;
-    const has = (pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0
-             || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0;
-    if (!has) continue;
-    const poolInfo = liquidity.pools.find(p => p.key === poolKey);
-    const dep = liquidity.userDeposits.find(d => d.pool === poolKey);
-    seen.add(poolKey);
-    items.push({
-      poolKey,
-      tokenASymbol: poolInfo?.tokenA.symbol ?? poolKey.split('/')[0],
-      tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split('/')[1],
-      currentA: pos.totalTokenA, currentB: pos.totalTokenB,
-      depositedA: dep?.totalA ?? pos.totalTokenA,
-      depositedB: dep?.totalB ?? pos.totalTokenB,
-      earningsA: Math.max(0, pos.totalTokenA - (dep?.totalA ?? pos.totalTokenA)) + (pos.feeA ?? 0),
-      earningsB: Math.max(0, pos.totalTokenB - (dep?.totalB ?? pos.totalTokenB)) + (pos.feeB ?? 0),
-    });
-  }
-
-  // FONTE SECUNDÁRIA: deposits do Supabase sem contraparte on-chain
-  for (const dep of liquidity.userDeposits) {
-    if (seen.has(dep.pool)) continue;
-    if (dep.totalA <= 0 && dep.totalB <= 0) continue;
-    const poolInfo = liquidity.pools.find(p => p.key === dep.pool);
-    items.push({
-      poolKey: dep.pool,
-      tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split('/')[0],
-      tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split('/')[1],
-      currentA: dep.totalA, currentB: dep.totalB,
-      depositedA: dep.totalA, depositedB: dep.totalB,
-      earningsA: 0, earningsB: 0,
-    });
-  }
-
-  console.log('[DEBUG Posicoes] liquidityItems:', items.length, items);
-  console.log('[DEBUG Posicoes] userDeposits:', liquidity.userDeposits);
-  console.log('[DEBUG Posicoes] onChainPositions:', liquidity.onChainPositions);
-  return items;
-}, [liquidity.userDeposits, liquidity.onChainPositions, liquidity.pools]);
+```
+Carteira Whaile (Privy) ainda inicializando. Aguarde alguns segundos e tente novamente.
 ```
 
-E na render:
+A mensagem vem de `src/services/solana/signTransaction.ts` (`throwPrivyNotReady`) quando `wallets[]` da Privy ainda está vazio no momento da chamada.
 
-```tsx
-{liquidityItems.length > 0 ? (
-  liquidityItems.map(...)
-) : (liquidity.isDiscovering || liquidity.isLoading) ? (
-  <Skeleton className="h-24 w-full" />
-) : (
-  <Card className="p-4 ...">Sem posições de liquidez.</Card>
-)}
+## Causa
+
+1. O botão "Resgatar tudo" em `src/components/earn/Posicoes.tsx` não verifica prontidão da carteira — só checa `liquidity.isWithdrawing`.
+2. O `withdraw` em `src/hooks/useMeteoraLiquidity.ts` valida apenas `address` e `signTransaction` truthy, mas **não aguarda** a hidratação dos `wallets` da Privy. Quando o usuário clica logo após abrir a aba, `signTransaction` existe (é uma função estável vinda do contexto) mas internamente o array `wallets` ainda está vazio, e `signLegacyTransaction` falha.
+
+## Correção (escopo isolado — apenas fluxo de Liquidez/Posições)
+
+### 1. Expor prontidão da carteira no `UnifiedWalletContext`
+
+Em `src/contexts/UnifiedWalletContext.tsx`:
+- Derivar `isWalletReady = ready && authenticated && wallets.length > 0 && !!activeAddress`.
+- Adicionar `isWalletReady: boolean` à interface `UnifiedWalletContextType` e ao objeto `value` retornado pelo provider.
+
+Isso evita acoplar componentes diretamente ao `usePrivy()` e respeita a arquitetura existente de wrapper único.
+
+### 2. Gate no botão "Resgatar tudo" da liquidez
+
+Em `src/components/earn/Posicoes.tsx`, na seção **Minha Liquidez**:
+- Consumir `isWalletReady` de `useUnifiedWallet()`.
+- Trocar `disabled={liquidity.isWithdrawing}` por `disabled={!isWalletReady || liquidity.isWithdrawing}`.
+- Texto dinâmico do botão: `'Aguardando carteira...'` quando `!isWalletReady`, `'Resgatando...'` durante withdraw, `'Resgatar tudo'` caso contrário.
+- Aplicar a mesma lógica ao botão **"Confirmar resgate"** do `LiquidityWithdrawDialog` (passar `isWalletReady` por prop e desabilitar quando false).
+
+Não alterar botões de Staking, Farming nem RWA — escopo restrito ao bug reportado.
+
+### 3. Retry de espera no hook (defesa em profundidade)
+
+Em `src/hooks/useMeteoraLiquidity.ts`, dentro de `withdraw` (e por simetria, `deposit`):
+
+```typescript
+const withdraw = useCallback(async (poolKey) => {
+  // Aguarda até 10s pela hidratação da carteira (cobre casos onde
+  // o usuário clicou antes do gate da UI atualizar).
+  const start = Date.now();
+  while ((!address || !signTransaction) && Date.now() - start < 10000) {
+    await new Promise(r => setTimeout(r, 300));
+  }
+  if (!address || !signTransaction) {
+    toast.error('Carteira não está pronta. Aguarde e tente novamente.');
+    return false;
+  }
+  // ... fluxo existente inalterado
+}, [address, signTransaction, loadUserDeposits]);
 ```
 
-## Validação
+Como `address` e `signTransaction` vêm de refs reativas no contexto, o loop captura a hidratação assim que ela ocorre. Não substitui o gate da UI — é fallback.
 
-Após o deploy, abrir aba "Posições" com a carteira que já tem USDT/USDC:
+## Arquivos afetados
 
-- Card esperado: "Par USDT/USDC" • 0.9837 USDT + 0.99 USDC • ~$1.97 • botão "Resgatar tudo".
-- Console deve imprimir `[DEBUG Posicoes] liquidityItems: 1 [...]` com `onChainPositions` populado.
+- `src/contexts/UnifiedWalletContext.tsx` — expor `isWalletReady`.
+- `src/components/earn/Posicoes.tsx` — gate no botão de resgate de liquidez.
+- `src/components/earn/LiquidityWithdrawDialog.tsx` — receber e respeitar `isWalletReady` no botão "Confirmar resgate".
+- `src/hooks/useMeteoraLiquidity.ts` — wait-loop em `withdraw` (e `deposit`).
 
-Se o card ainda não aparecer, os logs vão mostrar exatamente qual campo está vazio (userDeposits, onChainPositions ou pools), e iteramos a partir daí.
+## Comportamento esperado
 
-## Arquivos alterados
-
-- `src/components/earn/Posicoes.tsx` (apenas).
+- Botão "Resgatar tudo" fica desabilitado e mostra "Aguardando carteira..." até a Privy hidratar.
+- Mesmo se o usuário conseguir disparar antes do gate atualizar, o hook aguarda até 10s.
+- Erro "ainda inicializando" deixa de aparecer; em caso de falha real, mensagem amigável "Carteira não está pronta. Aguarde e tente novamente."
+- Nenhuma alteração nas demais seções (Staking, Farming, RWA), na lógica de discovery do Meteora, ou no SDK.

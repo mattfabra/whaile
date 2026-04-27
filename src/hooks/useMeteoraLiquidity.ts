@@ -435,8 +435,12 @@ export const useMeteoraLiquidity = () => {
 
   // Deposit liquidity
   const deposit = useCallback(async (poolKey: LiquidityPoolKey, amountA: number, amountB: number) => {
+    const waitStart = Date.now();
+    while ((!address || !signTransaction) && Date.now() - waitStart < 10000) {
+      await new Promise((r) => setTimeout(r, 300));
+    }
     if (!address || !signTransaction) {
-      toast.error('Conecte sua carteira primeiro');
+      toast.error('Carteira não está pronta. Aguarde e tente novamente.');
       return false;
     }
 
@@ -475,8 +479,13 @@ export const useMeteoraLiquidity = () => {
 
   // Withdraw liquidity
   const withdraw = useCallback(async (poolKey: LiquidityPoolKey) => {
+    // Aguarda até 10s pela hidratação da carteira (Privy pode estar terminando de carregar)
+    const waitStart = Date.now();
+    while ((!address || !signTransaction) && Date.now() - waitStart < 10000) {
+      await new Promise((r) => setTimeout(r, 300));
+    }
     if (!address || !signTransaction) {
-      toast.error('Conecte sua carteira primeiro');
+      toast.error('Carteira não está pronta. Aguarde e tente novamente.');
       return false;
     }
 
