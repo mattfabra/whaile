@@ -1,70 +1,31 @@
-## Problema
+Plano de correção
 
-Ao clicar em "Resgatar tudo" na seção **Minha Liquidez** (aba Posições), o sistema dispara o fluxo de assinatura do Meteora antes da carteira Privy estar totalmente hidratada, lançando:
+1. Corrigir o estado de prontidão da Wallet Whaile
+- Ajustar `src/contexts/UnifiedWalletContext.tsx` para `isWalletReady` não depender apenas de `wallets.length`.
+- Considerar pronta quando Privy estiver `ready`, usuário autenticado, existir `activeAddress` Solana e a carteira correspondente já tiver um método de assinatura disponível.
+- Criar uma checagem mais robusta usando a wallet resolvida por endereço ativo, incluindo `provider.signTransaction`, `getProvider`, `signTransaction` ou wallet Privy conectável.
+- Manter a exclusão mútua Whaile vs externa sem alterar outras telas.
 
-```
-Carteira Whaile (Privy) ainda inicializando. Aguarde alguns segundos e tente novamente.
-```
+2. Evitar “Aguardando carteira...” infinito no resgate
+- Atualizar `src/components/earn/Posicoes.tsx` e `src/components/earn/LiquidityWithdrawDialog.tsx` para o botão depender do readiness robusto.
+- Se o endereço já existe mas a assinatura ainda está hidratando, mostrar estado temporário somente até o contexto resolver, não bloquear indefinidamente por `wallets.length` vazio.
+- Preservar o botão “Resgatar tudo” funcional assim que a Wallet Whaile estiver assinável.
 
-A mensagem vem de `src/services/solana/signTransaction.ts` (`throwPrivyNotReady`) quando `wallets[]` da Privy ainda está vazio no momento da chamada.
+3. Fazer o resgate aguardar a wallet certa antes de chamar o SDK
+- Ajustar `src/hooks/useMeteoraLiquidity.ts` para aguardar uma `signTransaction` realmente funcional por até 10s antes de chamar `removeLiquidityFromPool`.
+- Se a wallet ainda não estiver assinável, retornar `false` com toast amigável, sem expor “Carteira Whaile (Privy) ainda inicializando”.
+- Não alterar SDK Meteora, discovery hook nem agregação on-chain.
 
-## Causa
+4. Somar posição de liquidez ao Portfolio Value de forma estável
+- Corrigir `src/hooks/positions/usePositionsSnapshot.ts` para usar `onChainPositions` como fonte primária também no snapshot, incluindo posições sem linha Supabase.
+- Incluir fees (`feeA`/`feeB`) no cálculo de rendimento da liquidez quando disponíveis.
+- Garantir que `src/components/portfolio/PortfolioSummary.tsx` receba esse valor atualizado em `extraPositionsUsd`, evitando duplicidade e mantendo liquidez + farming somados ao Portfolio Value.
 
-1. O botão "Resgatar tudo" em `src/components/earn/Posicoes.tsx` não verifica prontidão da carteira — só checa `liquidity.isWithdrawing`.
-2. O `withdraw` em `src/hooks/useMeteoraLiquidity.ts` valida apenas `address` e `signTransaction` truthy, mas **não aguarda** a hidratação dos `wallets` da Privy. Quando o usuário clica logo após abrir a aba, `signTransaction` existe (é uma função estável vinda do contexto) mas internamente o array `wallets` ainda está vazio, e `signLegacyTransaction` falha.
+5. Corrigir loop de renderização relacionado ao portfólio
+- Ajustar `src/components/portfolio/hooks/usePortfolioCalculations.ts` para evitar dependências instáveis no `useEffect` causadas por funções recriadas a cada render.
+- Isso deve eliminar o aviso “Maximum update depth exceeded” visto em `AssetDistribution/Portfolio` e estabilizar o cálculo do valor total.
 
-## Correção (escopo isolado — apenas fluxo de Liquidez/Posições)
-
-### 1. Expor prontidão da carteira no `UnifiedWalletContext`
-
-Em `src/contexts/UnifiedWalletContext.tsx`:
-- Derivar `isWalletReady = ready && authenticated && wallets.length > 0 && !!activeAddress`.
-- Adicionar `isWalletReady: boolean` à interface `UnifiedWalletContextType` e ao objeto `value` retornado pelo provider.
-
-Isso evita acoplar componentes diretamente ao `usePrivy()` e respeita a arquitetura existente de wrapper único.
-
-### 2. Gate no botão "Resgatar tudo" da liquidez
-
-Em `src/components/earn/Posicoes.tsx`, na seção **Minha Liquidez**:
-- Consumir `isWalletReady` de `useUnifiedWallet()`.
-- Trocar `disabled={liquidity.isWithdrawing}` por `disabled={!isWalletReady || liquidity.isWithdrawing}`.
-- Texto dinâmico do botão: `'Aguardando carteira...'` quando `!isWalletReady`, `'Resgatando...'` durante withdraw, `'Resgatar tudo'` caso contrário.
-- Aplicar a mesma lógica ao botão **"Confirmar resgate"** do `LiquidityWithdrawDialog` (passar `isWalletReady` por prop e desabilitar quando false).
-
-Não alterar botões de Staking, Farming nem RWA — escopo restrito ao bug reportado.
-
-### 3. Retry de espera no hook (defesa em profundidade)
-
-Em `src/hooks/useMeteoraLiquidity.ts`, dentro de `withdraw` (e por simetria, `deposit`):
-
-```typescript
-const withdraw = useCallback(async (poolKey) => {
-  // Aguarda até 10s pela hidratação da carteira (cobre casos onde
-  // o usuário clicou antes do gate da UI atualizar).
-  const start = Date.now();
-  while ((!address || !signTransaction) && Date.now() - start < 10000) {
-    await new Promise(r => setTimeout(r, 300));
-  }
-  if (!address || !signTransaction) {
-    toast.error('Carteira não está pronta. Aguarde e tente novamente.');
-    return false;
-  }
-  // ... fluxo existente inalterado
-}, [address, signTransaction, loadUserDeposits]);
-```
-
-Como `address` e `signTransaction` vêm de refs reativas no contexto, o loop captura a hidratação assim que ela ocorre. Não substitui o gate da UI — é fallback.
-
-## Arquivos afetados
-
-- `src/contexts/UnifiedWalletContext.tsx` — expor `isWalletReady`.
-- `src/components/earn/Posicoes.tsx` — gate no botão de resgate de liquidez.
-- `src/components/earn/LiquidityWithdrawDialog.tsx` — receber e respeitar `isWalletReady` no botão "Confirmar resgate".
-- `src/hooks/useMeteoraLiquidity.ts` — wait-loop em `withdraw` (e `deposit`).
-
-## Comportamento esperado
-
-- Botão "Resgatar tudo" fica desabilitado e mostra "Aguardando carteira..." até a Privy hidratar.
-- Mesmo se o usuário conseguir disparar antes do gate atualizar, o hook aguarda até 10s.
-- Erro "ainda inicializando" deixa de aparecer; em caso de falha real, mensagem amigável "Carteira não está pronta. Aguarde e tente novamente."
-- Nenhuma alteração nas demais seções (Staking, Farming, RWA), na lógica de discovery do Meteora, ou no SDK.
+6. Validar
+- Rodar checagem TypeScript/build.
+- Confirmar que o botão deixa de ficar eternamente em “Aguardando carteira...”.
+- Confirmar que a posição USDT/USDC (~US$ 1,97) entra no Portfolio Value e segue aparecendo em Posições com botão “Resgatar tudo”.

@@ -190,7 +190,7 @@ const signWithExternalProvider = async <T extends Transaction | VersionedTransac
 // instead of falling through to window.solana errors.
 const throwPrivyNotReady = (): never => {
   throw new Error(
-    'Carteira Whaile (Privy) ainda inicializando. Aguarde alguns segundos e tente novamente.'
+    'Sua carteira ainda está conectando. Aguarde alguns segundos e tente de novo.'
   );
 };
 

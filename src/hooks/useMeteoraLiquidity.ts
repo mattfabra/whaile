@@ -88,7 +88,7 @@ const writeLiquidityCache = (walletAddress: string | null, deposits: UserLiquidi
 };
 
 export const useMeteoraLiquidity = () => {
-  const { address, signTransaction, isConnected } = useUnifiedWallet();
+  const { address, signTransaction, isConnected, isWalletReady } = useUnifiedWallet();
   // Per-pool RPC calls are quick; bulk getProgramAccounts on Helius can take 15-30s.
   const REQUEST_TIMEOUT_MS = 12000;
   const BULK_DISCOVERY_TIMEOUT_MS = 60000;
@@ -479,13 +479,14 @@ export const useMeteoraLiquidity = () => {
 
   // Withdraw liquidity
   const withdraw = useCallback(async (poolKey: LiquidityPoolKey) => {
-    // Aguarda até 10s pela hidratação da carteira (Privy pode estar terminando de carregar)
+    // Aguarda até 10s pela hidratação real da carteira (Privy/External).
+    // Critério: address presente + signTransaction disponível + readiness do contexto.
     const waitStart = Date.now();
-    while ((!address || !signTransaction) && Date.now() - waitStart < 10000) {
-      await new Promise((r) => setTimeout(r, 300));
+    while ((!address || !signTransaction || !isWalletReady) && Date.now() - waitStart < 10000) {
+      await new Promise((r) => setTimeout(r, 250));
     }
     if (!address || !signTransaction) {
-      toast.error('Carteira não está pronta. Aguarde e tente novamente.');
+      toast.error('Sua carteira ainda está conectando. Aguarde alguns segundos e tente de novo.');
       return false;
     }
 
@@ -532,7 +533,7 @@ export const useMeteoraLiquidity = () => {
     } finally {
       setIsWithdrawing(false);
     }
-  }, [address, signTransaction, loadUserDeposits]);
+  }, [address, signTransaction, isWalletReady, loadUserDeposits]);
 
   // Get deposit info for a specific pool
   const getPoolDeposit = useCallback((poolKey: string) => {
