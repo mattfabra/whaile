@@ -26,6 +26,8 @@ const operationLabels: Record<string, string> = {
   staking: "Staking",
   farming: "Grupo de Investimento",
   liquidez: "Liquidez",
+  liquidez_resgate: "Resgate de Liquidez",
+  resgate_liquidez: "Resgate de Liquidez",
   renda_real: "Renda Real",
   emprestar: "Emprestar",
   pegar_emprestado: "Pegar Emprestado",
