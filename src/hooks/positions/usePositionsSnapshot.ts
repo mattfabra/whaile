@@ -79,37 +79,21 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     const items: LiquidityPositionLite[] = [];
     const seen = new Set<string>();
 
-    for (const dep of liquidity.userDeposits) {
-      const onchain = liquidity.onChainPositions[dep.pool];
-      const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
-      const currentA = onchain?.totalTokenA ?? dep.totalA;
-      const currentB = onchain?.totalTokenB ?? dep.totalB;
-      if (currentA <= 0 && currentB <= 0 && dep.totalA <= 0 && dep.totalB <= 0) continue;
-      seen.add(dep.pool);
-      items.push({
-        id: `liquidity-${dep.pool}`,
-        poolKey: dep.pool,
-        tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
-        tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
-        currentA,
-        currentB,
-        earningsA: Math.max(0, currentA - dep.totalA),
-        earningsB: Math.max(0, currentB - dep.totalB),
-        depositedA: dep.totalA,
-        depositedB: dep.totalB,
-      });
-    }
-
-    // On-chain positions without a Supabase deposit row
+    // PRIMARY: on-chain positions (sempre que houver valor real)
     for (const [poolKey, pos] of Object.entries(liquidity.onChainPositions)) {
-      if (seen.has(poolKey) || !pos) continue;
+      if (!pos) continue;
       const hasValue =
         (pos.totalTokenA ?? 0) > 0 ||
         (pos.totalTokenB ?? 0) > 0 ||
         (pos.feeA ?? 0) > 0 ||
         (pos.feeB ?? 0) > 0;
       if (!hasValue) continue;
+
+      const dep = liquidity.userDeposits.find((d) => d.pool === poolKey);
       const poolInfo = liquidity.pools.find((p) => p.key === poolKey);
+      const depA = dep?.totalA ?? pos.totalTokenA;
+      const depB = dep?.totalB ?? pos.totalTokenB;
+      seen.add(poolKey);
       items.push({
         id: `liquidity-${poolKey}`,
         poolKey,
@@ -117,10 +101,29 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
         currentA: pos.totalTokenA,
         currentB: pos.totalTokenB,
-        earningsA: pos.feeA ?? 0,
-        earningsB: pos.feeB ?? 0,
-        depositedA: pos.totalTokenA,
-        depositedB: pos.totalTokenB,
+        earningsA: Math.max(0, pos.totalTokenA - depA) + (pos.feeA ?? 0),
+        earningsB: Math.max(0, pos.totalTokenB - depB) + (pos.feeB ?? 0),
+        depositedA: depA,
+        depositedB: depB,
+      });
+    }
+
+    // SECONDARY: depósitos Supabase sem contraparte on-chain
+    for (const dep of liquidity.userDeposits) {
+      if (seen.has(dep.pool)) continue;
+      if (dep.totalA <= 0 && dep.totalB <= 0) continue;
+      const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
+      items.push({
+        id: `liquidity-${dep.pool}`,
+        poolKey: dep.pool,
+        tokenASymbol: poolInfo?.tokenA.symbol ?? dep.pool.split("/")[0],
+        tokenBSymbol: poolInfo?.tokenB.symbol ?? dep.pool.split("/")[1],
+        currentA: dep.totalA,
+        currentB: dep.totalB,
+        earningsA: 0,
+        earningsB: 0,
+        depositedA: dep.totalA,
+        depositedB: dep.totalB,
       });
     }
 
