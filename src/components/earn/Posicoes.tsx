@@ -123,8 +123,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         currentB: pos.totalTokenB,
         depositedA: depA,
         depositedB: depB,
-        earningsA: Math.max(0, pos.totalTokenA - depA) + (pos.feeA ?? 0),
-        earningsB: Math.max(0, pos.totalTokenB - depB) + (pos.feeB ?? 0),
+        // Rendimento = somente fees reais do SDK (não confundir com variação de preço)
+        earningsA: pos.feeA ?? 0,
+        earningsB: pos.feeB ?? 0,
       });
     }
 
