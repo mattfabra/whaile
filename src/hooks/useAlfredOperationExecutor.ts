@@ -690,7 +690,7 @@ export function useAlfredOperationExecutor() {
     } finally {
       setIsExecuting(false);
     }
-  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeRendaReal, executeEmprestar, executeTransfer]);
+  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeEmprestar, executeTransfer]);
 
   return { execute, isExecuting };
 }
