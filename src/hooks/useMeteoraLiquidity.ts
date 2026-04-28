@@ -114,6 +114,18 @@ export const useMeteoraLiquidity = () => {
   const lastValidOnChainPositionsRef = useRef<Record<string, LiquidityPositionValue | null>>(initialCache?.onchain ?? {});
   const discoveryRetryRef = useRef(0);
   const discoveryWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Pools just withdrawn — suppress re-hydration for 60s while on-chain close propagates.
+  const recentlyWithdrawnRef = useRef<Map<string, number>>(new Map());
+  const RECENTLY_WITHDRAWN_TTL_MS = 60_000;
+  const isRecentlyWithdrawn = useCallback((poolKey: string) => {
+    const ts = recentlyWithdrawnRef.current.get(poolKey);
+    if (!ts) return false;
+    if (Date.now() - ts > RECENTLY_WITHDRAWN_TTL_MS) {
+      recentlyWithdrawnRef.current.delete(poolKey);
+      return false;
+    }
+    return true;
+  }, []);
   // Hard ceiling — UI must never wait longer than this for the discovery spinner.
   const DISCOVERY_WATCHDOG_MS = 3500;
 
