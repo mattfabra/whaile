@@ -483,7 +483,8 @@ export function useAlfredChat() {
               if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
               } else {
-                setConfirmationData(confirmation);
+                // Stamp a unique id so the modal remounts cleanly for each proposal
+                setConfirmationData({ ...confirmation, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
               }
             }
           },
