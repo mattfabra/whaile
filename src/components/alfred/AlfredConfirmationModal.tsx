@@ -81,7 +81,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
 
   return (
     <Dialog open onOpenChange={(open) => {
-      if (!open && !isExecuting && !hasCompleted) onCancel();
+      if (!open && !effectiveExecuting && !hasCompleted) onCancel();
     }}>
       <DialogContent className="max-w-sm mx-auto">
         <DialogHeader>
@@ -172,7 +172,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
           )}
 
           {/* Timeout warning */}
-          {timeoutReached && isExecuting && (
+          {timeoutReached && effectiveExecuting && (
             <div className="flex items-start gap-2 bg-destructive/10 rounded-lg p-3 text-sm">
               <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
               <span className="text-destructive">
@@ -185,11 +185,11 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
         </div>
 
         <DialogFooter className="flex gap-2">
-          <Button variant="outline" onClick={onCancel} className="flex-1" disabled={isExecuting && !timeoutReached}>
+          <Button variant="outline" onClick={onCancel} className="flex-1" disabled={effectiveExecuting && !timeoutReached}>
             <X className="h-4 w-4 mr-1" /> Cancelar
           </Button>
-          <Button onClick={handleConfirm} className="flex-1" disabled={isExecuting}>
-            {isExecuting ? (
+          <Button onClick={handleConfirm} className="flex-1" disabled={effectiveExecuting}>
+            {effectiveExecuting ? (
               <>
                 <span className="inline-flex gap-1 mr-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-bounce" style={{ animationDelay: "0ms" }} />
