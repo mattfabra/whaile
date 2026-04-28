@@ -527,9 +527,14 @@ export const useMeteoraLiquidity = () => {
     }
 
     setIsWithdrawing(true);
+    // Mark this pool as recently withdrawn IMMEDIATELY so any concurrent discovery
+    // (in flight or queued) won't re-hydrate it from on-chain stale state.
+    recentlyWithdrawnRef.current.set(poolKey, Date.now());
     try {
       const result = await removeLiquidityFromPool(signForMeteora, address, poolKey);
       if (!result.success) {
+        // Roll back the suppression so the user can retry without waiting 60s.
+        recentlyWithdrawnRef.current.delete(poolKey);
         toast.error(result.error || 'Falha ao resgatar');
         return false;
       }
@@ -552,7 +557,8 @@ export const useMeteoraLiquidity = () => {
 
       toast.success('✅ Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
 
-      // 3. Background sync — does not block UI.
+      // 3. Background sync — does not block UI. Delay refetch so the on-chain close
+      // has time to propagate; otherwise discovery may "find" the empty position again.
       const walletForBg = address;
       void (async () => {
         try {
@@ -564,6 +570,8 @@ export const useMeteoraLiquidity = () => {
         } catch (delErr) {
           console.warn('[useMeteoraLiquidity] cleanup delete failed:', delErr);
         }
+        // Wait 8s before re-discovery; recentlyWithdrawnRef still suppresses any false positives for 60s.
+        await new Promise((r) => setTimeout(r, 8_000));
         try {
           await loadUserDeposits();
         } catch (refetchErr) {
