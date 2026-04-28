@@ -40,10 +40,25 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
   const { sendOperationNotification, hasWhatsApp } = useAlfredWhatsApp();
   const [timeoutReached, setTimeoutReached] = useState(false);
   const [hasCompleted, setHasCompleted] = useState(false);
+  // Guard: ignore inherited isExecuting=true during the first 300ms after mount,
+  // so a fresh proposal never opens stuck in "Processando" because the previous
+  // operation's setIsExecuting(false) hadn't propagated yet.
+  const [readyToTrack, setReadyToTrack] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Reset transient flags whenever a new proposal arrives (id-based when available)
   useEffect(() => {
-    if (isExecuting) {
+    setHasCompleted(false);
+    setTimeoutReached(false);
+    setReadyToTrack(false);
+    const t = setTimeout(() => setReadyToTrack(true), 300);
+    return () => clearTimeout(t);
+  }, [data.id, data.summary, data.operation]);
+
+  const effectiveExecuting = readyToTrack && isExecuting;
+
+  useEffect(() => {
+    if (effectiveExecuting) {
       setTimeoutReached(false);
       timeoutRef.current = setTimeout(() => setTimeoutReached(true), TIMEOUT_MS);
     } else {
@@ -53,14 +68,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [isExecuting]);
-
-  // Reset transient flags whenever a new operation arrives, so sequential
-  // operations always start from a clean state.
-  useEffect(() => {
-    setHasCompleted(false);
-    setTimeoutReached(false);
-  }, [data.summary, data.operation]);
+  }, [effectiveExecuting]);
 
   const handleConfirm = async () => {
     setHasCompleted(true);
