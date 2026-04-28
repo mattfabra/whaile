@@ -96,7 +96,16 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
   const { address, solBalance, tokens } = useUnifiedWallet();
-  const { signVersionedTx, signLegacyTx } = useSolanaSign();
+  const { signVersionedTx, signLegacyTx, validateSignReady } = useSolanaSign();
+
+  // Shared early-gate: ensures Privy + wallet are ready before showing any
+  // "Processando" toast that would otherwise hang waiting for the signer.
+  const ensureReady = useCallback((): { ok: true } | { ok: false; error: string } => {
+    if (!address) return { ok: false, error: 'Carteira não conectada' };
+    const r = validateSignReady(address);
+    if (!r.ok) return { ok: false, error: r.reason };
+    return { ok: true };
+  }, [address, validateSignReady]);
 
   // ─── SWAP ───
   const executeSwap = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
