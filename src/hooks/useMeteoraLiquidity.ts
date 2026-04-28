@@ -385,6 +385,7 @@ export const useMeteoraLiquidity = () => {
 
     const entries = await Promise.all(
       LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
+        if (isRecentlyWithdrawn(poolKey)) return [poolKey, null] as const;
         const hasDeposit = userDeposits.some((d) => d.pool === poolKey);
         if (!hasDeposit) return [poolKey, null] as const;
         try {
