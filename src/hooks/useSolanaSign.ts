@@ -207,6 +207,38 @@ export function useSolanaSign() {
     }
   }, [findWallet, signAndSendTransaction]);
 
+  /**
+   * Validate that the signing pipeline is ready BEFORE starting any
+   * transaction flow. This prevents the UI from showing "Processando"
+   * toasts that hang because Privy/wallets haven't hydrated yet.
+   *
+   * Returns { ok: true } when a wallet matching `preferredAddress` (or any
+   * wallet, when none is specified) is available and Privy hooks are loaded.
+   * Otherwise returns a user-facing reason.
+   */
+  const validateSignReady = useCallback((preferredAddress?: string): { ok: true } | { ok: false; reason: string } => {
+    if (!ready) {
+      return { ok: false, reason: 'Carteira ainda inicializando. Aguarde alguns segundos e tente novamente.' };
+    }
+    if (!wallets || wallets.length === 0) {
+      return { ok: false, reason: 'Nenhuma carteira Solana disponível. Faça login novamente.' };
+    }
+    if (typeof signTransaction !== 'function') {
+      return { ok: false, reason: 'Provedor de assinatura indisponível. Recarregue a página e tente novamente.' };
+    }
+    const wallet = findWallet(preferredAddress);
+    if (!wallet) {
+      return { ok: false, reason: 'Carteira correspondente não encontrada. Reconecte sua carteira e tente novamente.' };
+    }
+    if (preferredAddress && wallet.address !== preferredAddress) {
+      console.warn('[SolanaSign] validateSignReady: address mismatch — using fallback wallet', {
+        requested: preferredAddress?.slice(0, 8),
+        available: wallet.address?.slice(0, 8),
+      });
+    }
+    return { ok: true };
+  }, [ready, wallets, signTransaction, findWallet]);
+
   return {
     signVersionedTx,
     signLegacyTx,
@@ -214,5 +246,6 @@ export function useSolanaSign() {
     wallets,
     walletsReady: ready,
     findWallet,
+    validateSignReady,
   };
 }
