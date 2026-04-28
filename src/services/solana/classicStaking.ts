@@ -72,7 +72,8 @@ export const classicStaking = {
     connection: Connection,
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     walletAddress: string,
-    amountSOL: number
+    amountSOL: number,
+    onSignatureSent?: (sig: string) => void,
   ): Promise<string> {
     const lamports = Math.floor(amountSOL * LAMPORTS_PER_SOL);
 
@@ -96,8 +97,12 @@ export const classicStaking = {
     const signedTx = await signTransaction(tx);
     const rawTx = signedTx.serialize();
     const txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
-    
-    // Poll for confirmation
+
+    // Notify caller as soon as signature is on the network so UI can dismiss
+    // the modal and switch to a background "Enviando à rede" toast.
+    try { onSignatureSent?.(txId); } catch (e) { console.warn('[classicStaking] onSignatureSent cb error:', e); }
+
+    // Poll for confirmation (best-effort — return txId either way)
     for (let i = 0; i < 30; i++) {
       await new Promise(r => setTimeout(r, 2000));
       const status = await connection.getSignatureStatuses([txId]);
