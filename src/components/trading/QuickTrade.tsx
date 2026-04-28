@@ -12,6 +12,7 @@ export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
+  const [tradeKey, setTradeKey] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const { refreshPrices } = useCryptoPrices();
   
