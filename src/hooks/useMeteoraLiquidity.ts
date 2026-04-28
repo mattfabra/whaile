@@ -114,6 +114,18 @@ export const useMeteoraLiquidity = () => {
   const lastValidOnChainPositionsRef = useRef<Record<string, LiquidityPositionValue | null>>(initialCache?.onchain ?? {});
   const discoveryRetryRef = useRef(0);
   const discoveryWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Pools just withdrawn — suppress re-hydration for 60s while on-chain close propagates.
+  const recentlyWithdrawnRef = useRef<Map<string, number>>(new Map());
+  const RECENTLY_WITHDRAWN_TTL_MS = 60_000;
+  const isRecentlyWithdrawn = useCallback((poolKey: string) => {
+    const ts = recentlyWithdrawnRef.current.get(poolKey);
+    if (!ts) return false;
+    if (Date.now() - ts > RECENTLY_WITHDRAWN_TTL_MS) {
+      recentlyWithdrawnRef.current.delete(poolKey);
+      return false;
+    }
+    return true;
+  }, []);
   // Hard ceiling — UI must never wait longer than this for the discovery spinner.
   const DISCOVERY_WATCHDOG_MS = 3500;
 
@@ -280,7 +292,7 @@ export const useMeteoraLiquidity = () => {
         console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
 
-      const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey]);
+      const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey] && !isRecentlyWithdrawn(p.poolKey));
       for (const m of missing) {
         aggregated[m.poolKey] = {
           pool: m.poolKey,
@@ -302,8 +314,20 @@ export const useMeteoraLiquidity = () => {
           });
       }
 
+      // Drop any aggregated entries for pools the user just withdrew from — even if Supabase
+      // still has stale rows, we don't want them re-appearing in the UI.
+      for (const poolKey of Object.keys(aggregated)) {
+        if (isRecentlyWithdrawn(poolKey)) {
+          delete aggregated[poolKey];
+        }
+      }
+
       const discoveredMap: Record<string, LiquidityPositionValue | null> = {};
       for (const pos of onchainDiscovered) {
+        if (isRecentlyWithdrawn(pos.poolKey)) {
+          discoveredMap[pos.poolKey] = null;
+          continue;
+        }
         discoveredMap[pos.poolKey] = {
           totalTokenA: pos.totalTokenA,
           totalTokenB: pos.totalTokenB,
@@ -314,7 +338,15 @@ export const useMeteoraLiquidity = () => {
 
       setOnChainPositions((prev) => {
         const merged: Record<string, LiquidityPositionValue | null> = { ...prev, ...discoveredMap };
+        // Force-clear recently withdrawn pools regardless of what came back.
+        for (const poolKey of recentlyWithdrawnRef.current.keys()) {
+          merged[poolKey] = null;
+          delete lastValidOnChainPositionsRef.current[poolKey];
+        }
         lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...discoveredMap };
+        for (const poolKey of recentlyWithdrawnRef.current.keys()) {
+          delete lastValidOnChainPositionsRef.current[poolKey];
+        }
         return merged;
       });
 
@@ -342,7 +374,7 @@ export const useMeteoraLiquidity = () => {
       }
       setIsDiscovering(false);
     }
-  }, [address, discoverPositionsWithFallback]);
+  }, [address, discoverPositionsWithFallback, isRecentlyWithdrawn]);
 
   // Load on-chain position values
   const loadOnChainPositions = useCallback(async () => {
@@ -353,6 +385,7 @@ export const useMeteoraLiquidity = () => {
 
     const entries = await Promise.all(
       LIQUIDITY_POOL_KEYS.map(async (poolKey) => {
+        if (isRecentlyWithdrawn(poolKey)) return [poolKey, null] as const;
         const hasDeposit = userDeposits.some((d) => d.pool === poolKey);
         if (!hasDeposit) return [poolKey, null] as const;
         try {
@@ -385,16 +418,22 @@ export const useMeteoraLiquidity = () => {
             (v.feeA ?? 0) > 0 ||
             (v.feeB ?? 0) > 0);
         // Never overwrite a known-good value with null/zero (per-pool re-fetch can lose data)
-        if (newHasValue || !prevHasValue) {
+        // EXCEPT when the pool was just withdrawn — then a null/zero is the desired state.
+        if (isRecentlyWithdrawn(k)) {
+          merged[k] = null;
+        } else if (newHasValue || !prevHasValue) {
           merged[k] = v;
         }
       }
       lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...merged };
+      for (const poolKey of recentlyWithdrawnRef.current.keys()) {
+        delete lastValidOnChainPositionsRef.current[poolKey];
+      }
       writeLiquidityCache(address, lastValidUserDepositsRef.current, lastValidOnChainPositionsRef.current);
       console.log('[useMeteoraLiquidity] onChainPositions merged:', merged);
       return merged;
     });
-  }, [REQUEST_TIMEOUT_MS, address, userDeposits]);
+  }, [REQUEST_TIMEOUT_MS, address, userDeposits, isRecentlyWithdrawn]);
 
   // Load all data — non-blocking: skeleton renders immediately
   const loadData = useCallback(async () => {
@@ -488,9 +527,14 @@ export const useMeteoraLiquidity = () => {
     }
 
     setIsWithdrawing(true);
+    // Mark this pool as recently withdrawn IMMEDIATELY so any concurrent discovery
+    // (in flight or queued) won't re-hydrate it from on-chain stale state.
+    recentlyWithdrawnRef.current.set(poolKey, Date.now());
     try {
       const result = await removeLiquidityFromPool(signForMeteora, address, poolKey);
       if (!result.success) {
+        // Roll back the suppression so the user can retry without waiting 60s.
+        recentlyWithdrawnRef.current.delete(poolKey);
         toast.error(result.error || 'Falha ao resgatar');
         return false;
       }
@@ -513,7 +557,8 @@ export const useMeteoraLiquidity = () => {
 
       toast.success('✅ Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
 
-      // 3. Background sync — does not block UI.
+      // 3. Background sync — does not block UI. Delay refetch so the on-chain close
+      // has time to propagate; otherwise discovery may "find" the empty position again.
       const walletForBg = address;
       void (async () => {
         try {
@@ -525,6 +570,8 @@ export const useMeteoraLiquidity = () => {
         } catch (delErr) {
           console.warn('[useMeteoraLiquidity] cleanup delete failed:', delErr);
         }
+        // Wait 8s before re-discovery; recentlyWithdrawnRef still suppresses any false positives for 60s.
+        await new Promise((r) => setTimeout(r, 8_000));
         try {
           await loadUserDeposits();
         } catch (refetchErr) {

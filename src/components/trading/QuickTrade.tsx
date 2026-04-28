@@ -12,6 +12,7 @@ export const QuickTrade = () => {
   const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
   
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
+  const [tradeKey, setTradeKey] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const { refreshPrices } = useCryptoPrices();
   
@@ -53,6 +54,11 @@ export const QuickTrade = () => {
       return;
     }
     
+    // Bump key BEFORE setting details so the dialog remounts cleanly between trades —
+    // prevents stale refs/timers/toast ids from a previous swap leaking into this one.
+    setTradeKey(k => k + 1);
+    // Dismiss any toasts from a previous operation so they don't pile up.
+    toast.dismiss();
     setTradeDetails(details);
     setIsConfirmDialogOpen(true);
   };
@@ -112,6 +118,7 @@ export const QuickTrade = () => {
 
       {tradeDetails && (
         <TradingConfirmationDialog 
+          key={`trade-${tradeKey}`}
           open={isConfirmDialogOpen}
           onClose={handleCloseDialog}
           tradeDetails={tradeDetails}

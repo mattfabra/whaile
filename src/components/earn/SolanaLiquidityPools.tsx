@@ -96,7 +96,9 @@ export const SolanaLiquidityPools = () => {
                 </CardTitle>
                 <div className="flex items-center gap-1">
                   <Badge variant="secondary" className="text-xs">
-                    {pool.estimatedApy > 0 ? `~${pool.estimatedApy.toFixed(1)}% estimado ao ano` : 'Rendimento variável'}
+                    {pool.estimatedApy > 0 && pool.estimatedApy <= 300
+                      ? `~${pool.estimatedApy.toFixed(1)}% estimado ao ano`
+                      : 'Rendimento variável'}
                   </Badge>
                   <TooltipProvider>
                     <Tooltip>
@@ -110,11 +112,6 @@ export const SolanaLiquidityPools = () => {
                   </TooltipProvider>
                 </div>
               </div>
-              {pool.feeRate && (
-                <p className="text-xs text-muted-foreground">
-                  Ganho por troca: {(pool.feeRate * 100).toFixed(2)}%
-                </p>
-              )}
             </CardHeader>
             <CardContent className="space-y-4">
               {solInsufficientForFees && (

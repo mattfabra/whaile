@@ -183,6 +183,11 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       // GUARANTEED reset, even on unexpected throw paths
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       if (forceCloseTimerRef.current) clearTimeout(forceCloseTimerRef.current);
+      // Safety net: if the progress toast was started but never resolved (rare race
+      // between onSignatureSent and an early throw), dismiss it so it doesn't stick.
+      if (progressToastId !== null) {
+        try { txToast.dismiss(progressToastId); } catch {}
+      }
       setIsExecuting(false);
       setCanForceClose(false);
       setExecutionStep('');

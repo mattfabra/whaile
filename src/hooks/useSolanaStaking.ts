@@ -178,6 +178,17 @@ export const useSolanaStaking = (
     refreshBalances();
   }, [refreshBalances]);
 
+  // When the wallet token list updates and reveals an LST balance, force a refresh
+  // so we never miss displaying the position because the first refresh ran before
+  // tokens were hydrated.
+  useEffect(() => {
+    if (!walletAddress) return;
+    if (contextJitoBalance > EPS || contextBsolBalance > EPS) {
+      refreshBalances();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextJitoBalance, contextBsolBalance, walletAddress]);
+
   const deposit = useCallback(async (type: StakingType, amount: number) => {
     if (!walletAddress || !signTransaction) {
       toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para depositar.' });
@@ -261,8 +272,29 @@ export const useSolanaStaking = (
     }
   }, [walletAddress, signTransaction, signAndSendTransaction, toast, refreshType, connection]);
 
+  // Optimistic fallback: if refreshType failed/never ran but the wallet's token list
+  // shows an LST balance, derive premium/classic balances directly. ~1.27 / ~1.02 are
+  // sane SOL-equivalent rates used only as fallback when the live rate fetch failed.
+  const FALLBACK_JITO_RATE = 1.27;
+  const FALLBACK_BSOL_RATE = 1.02;
+
+  const premiumBalance = balances.premiumBalance > EPS ? balances.premiumBalance : contextJitoBalance;
+  const premiumSolEquivalent =
+    balances.premiumSolEquivalent > EPS
+      ? balances.premiumSolEquivalent
+      : contextJitoBalance * FALLBACK_JITO_RATE;
+  const classicBalance = balances.classicBalance > EPS ? balances.classicBalance : contextBsolBalance;
+  const classicSolEquivalent =
+    balances.classicSolEquivalent > EPS
+      ? balances.classicSolEquivalent
+      : contextBsolBalance * FALLBACK_BSOL_RATE;
+
   return {
     ...balances,
+    classicBalance,
+    classicSolEquivalent,
+    premiumBalance,
+    premiumSolEquivalent,
     isLoading,
     isDepositing,
     isWithdrawing,
