@@ -292,7 +292,7 @@ export const useMeteoraLiquidity = () => {
         console.warn('[useMeteoraLiquidity] on-chain discovery rejected (non-fatal):', onchainSettled.reason);
       }
 
-      const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey]);
+      const missing = onchainDiscovered.filter((p) => !aggregated[p.poolKey] && !isRecentlyWithdrawn(p.poolKey));
       for (const m of missing) {
         aggregated[m.poolKey] = {
           pool: m.poolKey,
@@ -314,8 +314,20 @@ export const useMeteoraLiquidity = () => {
           });
       }
 
+      // Drop any aggregated entries for pools the user just withdrew from — even if Supabase
+      // still has stale rows, we don't want them re-appearing in the UI.
+      for (const poolKey of Object.keys(aggregated)) {
+        if (isRecentlyWithdrawn(poolKey)) {
+          delete aggregated[poolKey];
+        }
+      }
+
       const discoveredMap: Record<string, LiquidityPositionValue | null> = {};
       for (const pos of onchainDiscovered) {
+        if (isRecentlyWithdrawn(pos.poolKey)) {
+          discoveredMap[pos.poolKey] = null;
+          continue;
+        }
         discoveredMap[pos.poolKey] = {
           totalTokenA: pos.totalTokenA,
           totalTokenB: pos.totalTokenB,
@@ -326,7 +338,15 @@ export const useMeteoraLiquidity = () => {
 
       setOnChainPositions((prev) => {
         const merged: Record<string, LiquidityPositionValue | null> = { ...prev, ...discoveredMap };
+        // Force-clear recently withdrawn pools regardless of what came back.
+        for (const poolKey of recentlyWithdrawnRef.current.keys()) {
+          merged[poolKey] = null;
+          delete lastValidOnChainPositionsRef.current[poolKey];
+        }
         lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...discoveredMap };
+        for (const poolKey of recentlyWithdrawnRef.current.keys()) {
+          delete lastValidOnChainPositionsRef.current[poolKey];
+        }
         return merged;
       });
 
