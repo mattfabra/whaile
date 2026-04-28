@@ -418,16 +418,22 @@ export const useMeteoraLiquidity = () => {
             (v.feeA ?? 0) > 0 ||
             (v.feeB ?? 0) > 0);
         // Never overwrite a known-good value with null/zero (per-pool re-fetch can lose data)
-        if (newHasValue || !prevHasValue) {
+        // EXCEPT when the pool was just withdrawn — then a null/zero is the desired state.
+        if (isRecentlyWithdrawn(k)) {
+          merged[k] = null;
+        } else if (newHasValue || !prevHasValue) {
           merged[k] = v;
         }
       }
       lastValidOnChainPositionsRef.current = { ...lastValidOnChainPositionsRef.current, ...merged };
+      for (const poolKey of recentlyWithdrawnRef.current.keys()) {
+        delete lastValidOnChainPositionsRef.current[poolKey];
+      }
       writeLiquidityCache(address, lastValidUserDepositsRef.current, lastValidOnChainPositionsRef.current);
       console.log('[useMeteoraLiquidity] onChainPositions merged:', merged);
       return merged;
     });
-  }, [REQUEST_TIMEOUT_MS, address, userDeposits]);
+  }, [REQUEST_TIMEOUT_MS, address, userDeposits, isRecentlyWithdrawn]);
 
   // Load all data — non-blocking: skeleton renders immediately
   const loadData = useCallback(async () => {
