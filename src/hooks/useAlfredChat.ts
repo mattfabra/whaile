@@ -16,6 +16,8 @@ export interface AlfredMessage {
 }
 
 export interface ConfirmationData {
+  /** Unique id assigned when the proposal is created — used to remount the modal */
+  id?: string;
   type: "confirmation_required" | "conditional_order" | "cancel_order";
   operation?: string;
   orderType?: string;
