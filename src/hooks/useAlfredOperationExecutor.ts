@@ -96,11 +96,20 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
   const { address, solBalance, tokens } = useUnifiedWallet();
-  const { signVersionedTx, signLegacyTx } = useSolanaSign();
+  const { signVersionedTx, signLegacyTx, validateSignReady } = useSolanaSign();
+
+  // Shared early-gate: ensures Privy + wallet are ready before showing any
+  // "Processando" toast that would otherwise hang waiting for the signer.
+  const ensureReady = useCallback((): { ok: true } | { ok: false; error: string } => {
+    if (!address) return { ok: false, error: 'Carteira não conectada' };
+    const r = validateSignReady(address);
+    if (r.ok === false) return { ok: false, error: r.reason };
+    return { ok: true };
+  }, [address, validateSignReady]);
 
   // ─── SWAP ───
   const executeSwap = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     console.log(`🔍 [AlfredExecutor] Raw confirmation data:`, JSON.stringify(data, null, 2));
 
@@ -241,7 +250,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
   }, [address, signVersionedTx, solBalance, tokens]);
   const executeStaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para staking' };
@@ -308,7 +317,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── UNSTAKING (Resgate) ───
   const executeUnstaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d = data.details || {};
     const detailsStr = JSON.stringify(d).toLowerCase();
@@ -432,7 +441,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── FARMING ───
   const executeFarming = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para farming' };
@@ -460,7 +469,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── LIQUIDEZ (adicionar) ───
   const executeLiquidez = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
     const detailsStr = JSON.stringify(d).toLowerCase();
@@ -604,7 +613,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── LIQUIDEZ RESGATE ───
   const executeLiquidezResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
     const detailsStr = JSON.stringify(d).toLowerCase();
@@ -646,7 +655,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── RENDA REAL ───
   const executeRendaReal = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para renda real' };
@@ -692,7 +701,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── EMPRESTAR ───
   const executeEmprestar = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para empréstimo' };
@@ -717,7 +726,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── TRANSFER (envio para endereço externo) ───
   const executeTransfer = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
-    if (!address) return { success: false, error: 'Carteira não conectada' };
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
     const toAddress: string = String(d.toAddress || d.to || d.destino || '').trim();
