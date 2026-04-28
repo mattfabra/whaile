@@ -118,6 +118,7 @@ export const QuickTrade = () => {
 
       {tradeDetails && (
         <TradingConfirmationDialog 
+          key={`trade-${tradeKey}`}
           open={isConfirmDialogOpen}
           onClose={handleCloseDialog}
           tradeDetails={tradeDetails}
