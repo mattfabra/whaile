@@ -67,22 +67,34 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     );
   }
 
-  // ─── Liquidity items: onChainPositions é a fonte primária (confirmada via console).
-  // userDeposits (Supabase) entra como complemento quando não há contraparte on-chain.
-  // Mantemos uma cópia em ref que NUNCA é sobrescrita por valores vazios — protege contra
-  // re-renders disparados pelo watchdog que poderiam mostrar "Sem posições" indevidamente.
+  // ─── Liquidity items: sync com upstream + fallback apenas durante isDiscovering.
+  // Antes, o ref era "additive only" e nunca esquecia uma chave — fazendo posições
+  // resgatadas reaparecerem. Agora, quando upstream perde uma chave (e não estamos
+  // descobrindo), o ref também perde.
   const onChainPositionsRef = useRef<typeof liquidity.onChainPositions>({});
   const userDepositsRef = useRef<typeof liquidity.userDeposits>([]);
 
   const hasValue = (pos: any) =>
     pos && ((pos.totalTokenA ?? 0) > 0 || (pos.totalTokenB ?? 0) > 0 || (pos.feeA ?? 0) > 0 || (pos.feeB ?? 0) > 0);
 
-  // Atualiza o ref apenas quando há dados válidos.
+  // Atualiza o ref quando há dados válidos, mas TAMBÉM remove chaves
+  // que desapareceram do upstream (quando não estamos descobrindo, é a verdade).
   if (Object.values(liquidity.onChainPositions).some(hasValue)) {
     onChainPositionsRef.current = { ...onChainPositionsRef.current, ...liquidity.onChainPositions };
   }
+  if (!liquidity.isDiscovering) {
+    // Drop ref entries that upstream now reports as null/zero/missing.
+    for (const key of Object.keys(onChainPositionsRef.current)) {
+      const upstream = liquidity.onChainPositions[key];
+      if (upstream === null || upstream === undefined || !hasValue(upstream)) {
+        delete onChainPositionsRef.current[key];
+      }
+    }
+  }
   if (liquidity.userDeposits.length > 0) {
     userDepositsRef.current = liquidity.userDeposits;
+  } else if (!liquidity.isDiscovering) {
+    userDepositsRef.current = [];
   }
 
   // Fonte efetiva: state se tiver dados; senão, ref como fallback.
