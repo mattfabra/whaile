@@ -9,7 +9,8 @@ import { jupiterService } from '@/services/solana/jupiterService';
 import { classicStaking } from '@/services/solana/classicStaking';
 import { jitoStaking } from '@/services/solana/jitoStaking';
 import { addLiquidity, type PoolKey } from '@/services/solana/meteoraFarming';
-import { addLiquidityToPool, removeLiquidityFromPool, type LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import { addLiquidityToPool, removeLiquidityFromPool, getLiquidityPoolByKey, LIQUIDITY_SOL_BUFFER, type LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import { getZapInPreview, executeZapIn, validateZapInBalance, type ZapSourceToken } from '@/services/solana/meteoraZapIn';
 import { buildKaminoDepositTx, sendKaminoTransaction } from '@/services/solana/kaminoLending';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
@@ -239,11 +240,21 @@ export function useAlfredOperationExecutor() {
 
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
   }, [address, signVersionedTx, solBalance, tokens]);
-  const executeStaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeStaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para staking' };
+
+    // ─── Pre-validation: SOL balance must cover deposit + fee buffer ───
+    const requiredSol = amount + SOL_FEE_BUFFER;
+    if (solBalance < requiredSol) {
+      const maxStakable = Math.max(0, solBalance - SOL_FEE_BUFFER);
+      return {
+        success: false,
+        error: `Saldo de SOL insuficiente: você tem ${solBalance.toFixed(4)} SOL e precisa de ${requiredSol.toFixed(4)} SOL (${amount.toFixed(4)} do staking + ${SOL_FEE_BUFFER.toFixed(3)} reservados para taxa de rede). Máximo possível: ${maxStakable.toFixed(4)} SOL.`,
+      };
+    }
 
     // Prefer explicit stakingType field, fall back to string match for synonyms.
     const d: any = data.details || {};
@@ -262,7 +273,26 @@ export function useAlfredOperationExecutor() {
     console.log(`🐋 [AlfredExecutor] Staking ${amount} SOL (${isPremium ? 'Jito' : 'SolBlaze'})`);
 
     const stakingService = isPremium ? jitoStaking : classicStaking;
-    const txId = await stakingService.deposit(connection, versionedSign, address, amount);
+
+    // Capture signature so timeouts can still hand the user a Solscan link
+    let lastSignature: string | undefined;
+    const onSig = (sig: string) => {
+      lastSignature = sig;
+      try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] staking onSignatureSent cb error:', e); }
+    };
+
+    let txId: string;
+    try {
+      txId = await stakingService.deposit(connection, versionedSign, address, amount, onSig);
+    } catch (e: any) {
+      if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
+        return { success: false, error: 'Transação cancelada pelo usuário', txSignature: lastSignature };
+      }
+      // If signature was already broadcast, surface as a "timeout-like" result so the
+      // chat layer can show "Enviada — confirmação pendente" with a Solscan link
+      // instead of a hard-failed toast.
+      return { success: false, error: e?.message || 'Staking falhou', txSignature: lastSignature };
+    }
 
     try {
       const rate = await stakingService.getExchangeRate(connection);
@@ -274,7 +304,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-staking' } }));
     return { success: true, txSignature: txId, actualOutput: amount, outputSymbol: isPremium ? 'jitoSOL' : 'bSOL' };
-  }, [address, signLegacyTx]);
+  }, [address, signVersionedTx, solBalance]);
 
   // ─── UNSTAKING (Resgate) ───
   const executeUnstaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -432,17 +462,13 @@ export function useAlfredOperationExecutor() {
   const executeLiquidez = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
-    const amount = extractAmount(data);
-    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para liquidez' };
-
     const d: any = data.details || {};
     const detailsStr = JSON.stringify(d).toLowerCase();
     const summaryStr = (data.summary || '').toLowerCase();
     const haystack = `${detailsStr} ${summaryStr}`;
 
-    // Resolve pool key — accept many spellings
+    // ─── Resolve pool key ───
     const poolKeyRaw = String(d.poolKey || d.pool || d.par || '').trim();
-    let poolKey: LiquidityPoolKey | null = null;
     const normalized = poolKeyRaw
       .replace(/btc/i, 'Bitcoin').replace(/eth/i, 'Ethereum')
       .replace(/\s+/g, '').toUpperCase();
@@ -450,12 +476,119 @@ export function useAlfredOperationExecutor() {
     const candidate = (normalized || (poolMatch ? poolMatch[1] : ''))
       .replace(/BTC/i, 'Bitcoin').replace(/ETH/i, 'Ethereum').toUpperCase()
       .replace('BITCOIN', 'Bitcoin').replace('ETHEREUM', 'Ethereum');
-    poolKey = (candidate || 'SOL/USDT') as LiquidityPoolKey;
+    const poolKey = (candidate || 'SOL/USDT') as LiquidityPoolKey;
+
+    const pool = getLiquidityPoolByKey(poolKey);
+    if (!pool) return { success: false, error: `Par de liquidez "${poolKey}" não encontrado.` };
+
+    // ─── Detect 1-coin (zap-in) vs 2-coin (legacy) flow ───
+    // If the AI provided BOTH amountA and amountB explicitly, use legacy path.
+    const hasExplicitAB = d.amountA && d.amountB
+      && parseFloat(String(d.amountA)) > 0
+      && parseFloat(String(d.amountB)) > 0;
+
+    // ─── ZAP-IN PATH (single source token) ───
+    if (!hasExplicitAB) {
+      // Resolve source token (default to SOL when ambiguous)
+      const sourceRaw = String(d.sourceToken || d.source || d.pagarCom || d.payWith || '').toUpperCase().trim();
+      let source: ZapSourceToken = 'SOL';
+      if (sourceRaw === 'USDC') source = 'USDC';
+      else if (sourceRaw === 'USDT') source = 'USDT';
+      else if (sourceRaw === 'SOL') source = 'SOL';
+      else {
+        // Auto-pick: if pool side is SOL, default SOL; else USDC; else USDT
+        if (pool.tokenA.symbol === 'SOL' || pool.tokenB.symbol === 'SOL') source = 'SOL';
+        else source = 'USDC';
+      }
+
+      // Resolve source amount in source-token units.
+      // Priority: explicit amountToken > extractAmount (when source unit is implied by summary).
+      let sourceAmount = 0;
+      if (d.amountToken) sourceAmount = parseNumeric(d.amountToken);
+      if (!sourceAmount) sourceAmount = extractAmount(data);
+      if (!sourceAmount || sourceAmount <= 0) {
+        return { success: false, error: 'Valor inválido para liquidez. Diga, por exemplo: "adicionar 0.05 SOL no par SOL/USDC".' };
+      }
+
+      // Read on-chain SPL balances for stablecoins
+      const usdcTok = tokens.find(t => (t.symbol || '').toUpperCase() === 'USDC');
+      const usdtTok = tokens.find(t => (t.symbol || '').toUpperCase() === 'USDT');
+      const usdcBal = usdcTok?.amount ?? 0;
+      const usdtBal = usdtTok?.amount ?? 0;
+
+      // ─── Pre-validation BEFORE any signing ───
+      const validation = validateZapInBalance(source, sourceAmount, solBalance, usdcBal, usdtBal);
+      if (!validation.ok) {
+        return { success: false, error: validation.error || 'Saldo insuficiente para esta operação.' };
+      }
+
+      // Build preview (also catches missing Jupiter routes BEFORE signing)
+      const preview = await getZapInPreview(
+        { tokenA: pool.tokenA, tokenB: pool.tokenB },
+        source,
+        sourceAmount,
+      );
+      const blocking = preview.warnings.filter(w => /não foi possível|falha ao cotar/i.test(w));
+      if (blocking.length > 0) {
+        return { success: false, error: `Não foi possível preparar a operação: ${blocking.join(' • ')}` };
+      }
+
+      console.log(`🐋 [AlfredExecutor] Liquidez zap-in ${sourceAmount} ${source} → ${poolKey}`);
+
+      const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
+        await signVersionedTx(tx, address);
+      const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
+
+      const zapResult = await executeZapIn({
+        walletAddress: address,
+        poolKey,
+        source,
+        sourceAmount,
+        swapAQuote: preview.swapAQuote,
+        swapBQuote: preview.swapBQuote,
+        signVersionedTx: versionedSign,
+        signLegacyTx: legacySign,
+      });
+
+      if (!zapResult.success) {
+        return { success: false, error: zapResult.error || 'Adição de liquidez falhou' };
+      }
+
+      try {
+        await supabase.from('farming_deposits').insert({
+          wallet_address: address, pool: `liq-${poolKey}`,
+          amount_token_a: zapResult.amountADeposited, amount_token_b: zapResult.amountBDeposited,
+        });
+      } catch (e) { console.warn('[AlfredExecutor] Liquidez DB save failed:', e); }
+
+      window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-liquidez' } }));
+      const lastTx = zapResult.txHashes[zapResult.txHashes.length - 1];
+      return { success: true, txSignature: lastTx, actualOutput: sourceAmount, outputSymbol: poolKey };
+    }
+
+    // ─── LEGACY 2-COIN PATH (both amounts explicit) ───
+    const amountA = parseFloat(String(d.amountA));
+    const amountB = parseFloat(String(d.amountB));
+
+    // Pre-validate SOL buffer for fees + check token balances
+    if (solBalance < LIQUIDITY_SOL_BUFFER) {
+      return {
+        success: false,
+        error: `Você precisa de pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(3)} SOL livre na carteira para a taxa de rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
+      };
+    }
+    const symA = pool.tokenA.symbol.toUpperCase();
+    const symB = pool.tokenB.symbol.toUpperCase();
+    const balA = symA === 'SOL' ? solBalance - LIQUIDITY_SOL_BUFFER : (tokens.find(t => (t.symbol || '').toUpperCase() === symA)?.amount ?? 0);
+    const balB = symB === 'SOL' ? solBalance - LIQUIDITY_SOL_BUFFER : (tokens.find(t => (t.symbol || '').toUpperCase() === symB)?.amount ?? 0);
+    if (amountA > balA) {
+      return { success: false, error: `Saldo de ${pool.tokenA.displayName} insuficiente: tem ${balA.toFixed(4)}, precisa de ${amountA.toFixed(4)}.` };
+    }
+    if (amountB > balB) {
+      return { success: false, error: `Saldo de ${pool.tokenB.displayName} insuficiente: tem ${balB.toFixed(4)}, precisa de ${amountB.toFixed(4)}.` };
+    }
 
     const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
-    const amountA = d.amountA ? parseFloat(String(d.amountA)) : amount / 2;
-    const amountB = d.amountB ? parseFloat(String(d.amountB)) : amount / 2;
-
     const result = await addLiquidityToPool(legacySign, address, poolKey, amountA, amountB);
     if (!result.success) return { success: false, error: result.error || 'Liquidez falhou' };
 
@@ -466,8 +599,8 @@ export function useAlfredOperationExecutor() {
     } catch (e) { console.warn('[AlfredExecutor] Liquidez DB save failed:', e); }
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-liquidez' } }));
-    return { success: true, txSignature: result.txHash, actualOutput: amount, outputSymbol: poolKey };
-  }, [address, signLegacyTx]);
+    return { success: true, txSignature: result.txHash, actualOutput: amountA + amountB, outputSymbol: poolKey };
+  }, [address, signLegacyTx, signVersionedTx, solBalance, tokens]);
 
   // ─── LIQUIDEZ RESGATE ───
   const executeLiquidezResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -657,7 +790,7 @@ export function useAlfredOperationExecutor() {
     try {
       switch (data.operation) {
         case 'swap': return await executeSwap(data, cb);
-        case 'staking': return await executeStaking(data);
+        case 'staking': return await executeStaking(data, cb);
         case 'unstaking':
         case 'unstake':
         case 'staking_resgate':
