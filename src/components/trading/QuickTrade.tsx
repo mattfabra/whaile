@@ -54,6 +54,11 @@ export const QuickTrade = () => {
       return;
     }
     
+    // Bump key BEFORE setting details so the dialog remounts cleanly between trades —
+    // prevents stale refs/timers/toast ids from a previous swap leaking into this one.
+    setTradeKey(k => k + 1);
+    // Dismiss any toasts from a previous operation so they don't pile up.
+    try { (require('sonner') as any).toast?.dismiss?.(); } catch {}
     setTradeDetails(details);
     setIsConfirmDialogOpen(true);
   };
