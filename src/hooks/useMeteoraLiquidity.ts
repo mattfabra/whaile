@@ -374,7 +374,7 @@ export const useMeteoraLiquidity = () => {
       }
       setIsDiscovering(false);
     }
-  }, [address, discoverPositionsWithFallback]);
+  }, [address, discoverPositionsWithFallback, isRecentlyWithdrawn]);
 
   // Load on-chain position values
   const loadOnChainPositions = useCallback(async () => {
