@@ -321,12 +321,18 @@ export function getLiquidityPoolsSkeleton(): LiquidityPoolInfo[] {
   });
 }
 
+// Realistic ceiling for sustainable APYs. 24h-extrapolated values above this
+// are treated as outliers (volume spike days) and rendered as "variable".
+const APY_REASONABLE_CEILING = 300;
+const APY_VARIABLE_SENTINEL = -1;
+
 async function fetchLiquidityPoolSingle(
   poolKey: LiquidityPoolKey,
   dexData: { apy: number; tvl: number; volume24h: number } | undefined
 ): Promise<LiquidityPoolInfo> {
   const pool = LIQUIDITY_POOLS[poolKey];
-  let estimatedApy = dexData?.apy || 0;
+  // Prefer the API's own APY when present (more stable than 24h extrapolation).
+  let estimatedApy = dexData?.apy && dexData.apy > 0 ? dexData.apy : 0;
   const tvl: number | null = dexData?.tvl || null;
   let feeRate: number | null = null;
   let activeBinId: number | null = null;
@@ -338,10 +344,17 @@ async function fetchLiquidityPoolSingle(
     const lbPair = dlmmPool.lbPair;
     feeRate = lbPair.parameters.baseFactor / 10000;
 
-    if (dexData && feeRate > 0 && dexData.tvl > 0) {
+    // Only fall back to 24h-extrapolation if the API didn't supply an APY.
+    if (estimatedApy <= 0 && dexData && feeRate > 0 && dexData.tvl > 0) {
       const dailyFees = dexData.volume24h * feeRate;
       estimatedApy = Math.round(((dailyFees / dexData.tvl) * 365 * 100) * 10) / 10;
-    } else if (!dexData && feeRate > 0) {
+    }
+
+    // Cap unrealistic values: anything above the ceiling is treated as "variable".
+    if (estimatedApy > APY_REASONABLE_CEILING) {
+      console.warn(`[MeteoraLiquidity] ${poolKey}: APY ${estimatedApy}% exceeds ceiling, marking as variable`);
+      estimatedApy = APY_VARIABLE_SENTINEL;
+    } else if (estimatedApy < 0) {
       estimatedApy = 0;
     }
     console.log(`[MeteoraLiquidity] ${poolKey}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}%`);
