@@ -178,6 +178,17 @@ export const useSolanaStaking = (
     refreshBalances();
   }, [refreshBalances]);
 
+  // When the wallet token list updates and reveals an LST balance, force a refresh
+  // so we never miss displaying the position because the first refresh ran before
+  // tokens were hydrated.
+  useEffect(() => {
+    if (!walletAddress) return;
+    if (contextJitoBalance > EPS || contextBsolBalance > EPS) {
+      refreshBalances();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contextJitoBalance, contextBsolBalance, walletAddress]);
+
   const deposit = useCallback(async (type: StakingType, amount: number) => {
     if (!walletAddress || !signTransaction) {
       toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para depositar.' });
