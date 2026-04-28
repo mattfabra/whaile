@@ -239,11 +239,21 @@ export function useAlfredOperationExecutor() {
 
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
   }, [address, signVersionedTx, solBalance, tokens]);
-  const executeStaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeStaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
 
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para staking' };
+
+    // ─── Pre-validation: SOL balance must cover deposit + fee buffer ───
+    const requiredSol = amount + SOL_FEE_BUFFER;
+    if (solBalance < requiredSol) {
+      const maxStakable = Math.max(0, solBalance - SOL_FEE_BUFFER);
+      return {
+        success: false,
+        error: `Saldo de SOL insuficiente: você tem ${solBalance.toFixed(4)} SOL e precisa de ${requiredSol.toFixed(4)} SOL (${amount.toFixed(4)} do staking + ${SOL_FEE_BUFFER.toFixed(3)} reservados para taxa de rede). Máximo possível: ${maxStakable.toFixed(4)} SOL.`,
+      };
+    }
 
     // Prefer explicit stakingType field, fall back to string match for synonyms.
     const d: any = data.details || {};
@@ -262,7 +272,26 @@ export function useAlfredOperationExecutor() {
     console.log(`🐋 [AlfredExecutor] Staking ${amount} SOL (${isPremium ? 'Jito' : 'SolBlaze'})`);
 
     const stakingService = isPremium ? jitoStaking : classicStaking;
-    const txId = await stakingService.deposit(connection, versionedSign, address, amount);
+
+    // Capture signature so timeouts can still hand the user a Solscan link
+    let lastSignature: string | undefined;
+    const onSig = (sig: string) => {
+      lastSignature = sig;
+      try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] staking onSignatureSent cb error:', e); }
+    };
+
+    let txId: string;
+    try {
+      txId = await stakingService.deposit(connection, versionedSign, address, amount, onSig);
+    } catch (e: any) {
+      if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
+        return { success: false, error: 'Transação cancelada pelo usuário', txSignature: lastSignature };
+      }
+      // If signature was already broadcast, surface as a "timeout-like" result so the
+      // chat layer can show "Enviada — confirmação pendente" with a Solscan link
+      // instead of a hard-failed toast.
+      return { success: false, error: e?.message || 'Staking falhou', txSignature: lastSignature };
+    }
 
     try {
       const rate = await stakingService.getExchangeRate(connection);
@@ -274,7 +303,7 @@ export function useAlfredOperationExecutor() {
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-staking' } }));
     return { success: true, txSignature: txId, actualOutput: amount, outputSymbol: isPremium ? 'jitoSOL' : 'bSOL' };
-  }, [address, signLegacyTx]);
+  }, [address, signVersionedTx, solBalance]);
 
   // ─── UNSTAKING (Resgate) ───
   const executeUnstaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
