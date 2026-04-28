@@ -103,7 +103,7 @@ export function useAlfredOperationExecutor() {
   const ensureReady = useCallback((): { ok: true } | { ok: false; error: string } => {
     if (!address) return { ok: false, error: 'Carteira não conectada' };
     const r = validateSignReady(address);
-    if (!r.ok) return { ok: false, error: r.reason };
+    if (r.ok === false) return { ok: false, error: r.reason };
     return { ok: true };
   }, [address, validateSignReady]);
 
