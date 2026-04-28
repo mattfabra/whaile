@@ -58,7 +58,7 @@ export const QuickTrade = () => {
     // prevents stale refs/timers/toast ids from a previous swap leaking into this one.
     setTradeKey(k => k + 1);
     // Dismiss any toasts from a previous operation so they don't pile up.
-    try { (require('sonner') as any).toast?.dismiss?.(); } catch {}
+    toast.dismiss();
     setTradeDetails(details);
     setIsConfirmDialogOpen(true);
   };
