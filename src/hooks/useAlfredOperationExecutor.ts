@@ -790,7 +790,7 @@ export function useAlfredOperationExecutor() {
     try {
       switch (data.operation) {
         case 'swap': return await executeSwap(data, cb);
-        case 'staking': return await executeStaking(data);
+        case 'staking': return await executeStaking(data, cb);
         case 'unstaking':
         case 'unstake':
         case 'staking_resgate':

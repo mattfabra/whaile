@@ -373,8 +373,10 @@ Para OUTROS produtos (farming, liquidez, renda_real, emprestar, pegar_emprestado
 {"type":"confirmation_required","operation":"farming|liquidez|renda_real|emprestar|pegar_emprestado","summary":"Resumo em português simples","details":{"campo1":"valor1","whaileFee":"valor da taxa","whaileFeeBRL":"R$ VALOR_REAL","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
 
 LIQUIDEZ — pares disponíveis: SOL/USDT, SOL/USDC, USDT/USDC, Bitcoin/USDC, Bitcoin/SOL, Ethereum/USDC, Ethereum/SOL.
-Para ADICIONAR liquidez (usuário diz "adicionar liquidez", "fornecer liquidez", "investir em liquidez X/Y"):
-{"type":"confirmation_required","operation":"liquidez","summary":"Adicionar liquidez no par X/Y com R$N","details":{"poolKey":"X/Y","amountBRL":"R$ N","amountA":"valor numerico do tokenA","amountB":"valor numerico do tokenB","whaileFee":"5% sobre o rendimento","whaileFeeBRL":"R$ 0,00","totalBRL":"R$ N"},"message":"Confira e confirme 👆"}
+IMPORTANTE: o usuário PODE adicionar liquidez pagando com UMA moeda só (SOL, USDC ou USDT). O sistema faz o swap automático para o par. NUNCA diga que precisa das duas moedas — basta indicar a moeda de origem em "sourceToken".
+Para ADICIONAR liquidez (usuário diz "adicionar liquidez", "fornecer liquidez", "investir em liquidez X/Y", "colocar R$N em SOL/USDC pagando com SOL"):
+{"type":"confirmation_required","operation":"liquidez","summary":"Adicionar liquidez no par X/Y com N <moeda>","details":{"poolKey":"X/Y","sourceToken":"SOL|USDC|USDT","amountToken":"valor numerico na moeda de origem","amountBRL":"R$ N","whaileFee":"5% sobre o rendimento","whaileFeeBRL":"R$ 0,00","totalBRL":"R$ N"},"message":"Confira e confirme 👆"}
+Se (e só se) o usuário fornecer EXPLICITAMENTE a quantidade dos dois lados do par, pode incluir também "amountA" e "amountB" — o sistema usará o caminho legado sem swap.
 Para RESGATAR liquidez (usuário diz "resgatar liquidez X/Y", "tirar liquidez de X/Y", "sair do pool X/Y"):
 {"type":"confirmation_required","operation":"liquidez_resgate","summary":"Resgatar liquidez do par X/Y","details":{"poolKey":"X/Y","whaileFee":"0%","whaileFeeBRL":"R$ 0,00","totalBRL":"R$ 0,00"},"message":"Confirme para resgatar toda a sua liquidez deste par 👆"}
 Para LISTAR posições de liquidez (usuário pede "minhas posições de liquidez", "onde tenho liquidez"):
