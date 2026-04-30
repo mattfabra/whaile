@@ -66,6 +66,7 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
       {/* Trading Confirmation Dialog */}
       {showConfirmation && tradeDetails && (
         <TradingConfirmationDialog
+          key={`trade-${tradeKey}`}
           open={showConfirmation}
           onClose={handleConfirmationClose}
           tradeDetails={tradeDetails}
