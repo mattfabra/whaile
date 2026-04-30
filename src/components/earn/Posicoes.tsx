@@ -116,6 +116,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     // FONTE PRIMÁRIA: onChainPositions (com fallback de ref)
     for (const [poolKey, pos] of Object.entries(effectiveOnChain)) {
       if (!pos) continue;
+      // Se o usuário acabou de resgatar este pool, ignorar mesmo se ainda aparece on-chain.
+      if (liquidity.isRecentlyWithdrawn?.(poolKey)) {
+        delete onChainPositionsRef.current[poolKey];
+        continue;
+      }
       const has =
         (pos.totalTokenA ?? 0) > 0 ||
         (pos.totalTokenB ?? 0) > 0 ||
@@ -144,6 +149,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     // FONTE SECUNDÁRIA: deposits do Supabase sem contraparte on-chain
     for (const dep of effectiveDeposits) {
       if (seen.has(dep.pool)) continue;
+      if (liquidity.isRecentlyWithdrawn?.(dep.pool)) {
+        userDepositsRef.current = userDepositsRef.current.filter(d => d.pool !== dep.pool);
+        continue;
+      }
       if (dep.totalA <= 0 && dep.totalB <= 0) continue;
       const poolInfo = liquidity.pools.find((p) => p.key === dep.pool);
       items.push({
@@ -163,7 +172,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     console.log("[DEBUG render] effectiveOnChain:", effectiveOnChain);
     console.log("[DEBUG Posicoes] liquidityItems:", items.length, items);
     return items;
-  }, [effectiveDeposits, effectiveOnChain, liquidity.pools, liquidity.onChainPositions]);
+  }, [effectiveDeposits, effectiveOnChain, liquidity.pools, liquidity.onChainPositions, liquidity.isRecentlyWithdrawn]);
 
   // ─── Staking items ───
   const stakingItems: Array<{ type: "classic" | "premium"; title: string; tokenBalance: number; solEquiv: number }> = [];
