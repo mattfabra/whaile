@@ -80,6 +80,19 @@ export const useSolanaStaking = (
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   // Track which type the user is actively withdrawing — only this type may be zeroed by a refresh
   const withdrawingTypeRef = useRef<StakingType | null>(null);
+  // Suppress context/fallback balances briefly after a withdraw so stale token-list
+  // values don't keep the position visible. TTL 60s; cleared on confirmed zero RPC reads.
+  const recentlyWithdrawnRef = useRef<{ classic?: number; premium?: number }>({});
+  const RECENT_WITHDRAW_TTL_MS = 60_000;
+  const isRecentlyWithdrawn = useCallback((type: StakingType) => {
+    const ts = recentlyWithdrawnRef.current[type];
+    if (!ts) return false;
+    if (Date.now() - ts > RECENT_WITHDRAW_TTL_MS) {
+      delete recentlyWithdrawnRef.current[type];
+      return false;
+    }
+    return true;
+  }, []);
   const balancesRef = useRef<StakingBalances>(balances);
   balancesRef.current = balances;
   const { toast } = useToast();
@@ -113,9 +126,12 @@ export const useSolanaStaking = (
       service.getExchangeRate(connection).catch(() => fallbackRate),
     ]);
 
-    const tokenBalance = Math.max(contextBalance, rpc.tokenBalance);
+    // After a recent withdraw, ignore the (stale) cached context balance and trust on-chain.
+    const tokenBalance = isRecentlyWithdrawn(type)
+      ? rpc.tokenBalance
+      : Math.max(contextBalance, rpc.tokenBalance);
     return { tokenBalance, solEquivalent: tokenBalance * rate };
-  }, [connection, contextBsolBalance, contextJitoBalance, walletAddress]);
+  }, [connection, contextBsolBalance, contextJitoBalance, walletAddress, isRecentlyWithdrawn]);
 
   // Refresh a single type with anti-transient-zero protection.
   const refreshType = useCallback(async (type: StakingType) => {
@@ -128,19 +144,25 @@ export const useSolanaStaking = (
     let read = await readType(type);
 
     // Anti transient-zero: if we had balance and now read 0, retry once after 2s.
-    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type) {
+    // Skip protection when this type was recently withdrawn — zero is the desired state.
+    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type && !isRecentlyWithdrawn(type)) {
       console.warn(`[useSolanaStaking] transient zero detected for ${type}, retrying in 2s`);
       await new Promise(r => setTimeout(r, 2000));
       read = await readType(type);
     }
 
     // If still zero but DB says we have a position AND user did NOT withdraw this type → keep last known.
-    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type) {
+    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type && !isRecentlyWithdrawn(type)) {
       const dbDeposit = await getStoredDeposit(walletAddress, type);
       if (dbDeposit && dbDeposit > EPS) {
         console.warn(`[useSolanaStaking] keeping last known ${type} balance — DB has ${dbDeposit} but on-chain returned 0`);
         return; // do NOT update — preserve previous state
       }
+    }
+
+    // Confirmed zero on-chain → clear the recently-withdrawn suppression flag.
+    if (read.tokenBalance < EPS && isRecentlyWithdrawn(type)) {
+      delete recentlyWithdrawnRef.current[type];
     }
 
     const earnings = await calculateEarnings(read.solEquivalent, type);
@@ -225,18 +247,27 @@ export const useSolanaStaking = (
     }
   }, [walletAddress, signTransaction, toast, refreshType, connection]);
 
-  const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number) => {
+  const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number, forceMax?: boolean) => {
     if (!walletAddress || !signTransaction) {
       toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para resgatar.' });
       return;
     }
-    if (amount <= 0 && (!tokenAmount || tokenAmount <= 0)) {
+    if (!forceMax && amount <= 0 && (!tokenAmount || tokenAmount <= 0)) {
       toast({ variant: 'destructive', title: 'Valor inválido', description: 'Digite um valor válido para resgatar.' });
       return;
     }
 
     setIsWithdrawing(true);
     withdrawingTypeRef.current = type;
+    // Mark as recently withdrawn IMMEDIATELY so context-balance fallbacks don't keep
+    // the position visible. Optimistically zero the displayed balance.
+    recentlyWithdrawnRef.current[type] = Date.now();
+    setBalances(p => ({
+      ...p,
+      ...(type === 'classic'
+        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null }
+        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null }),
+    }));
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;
       const txId = await service.withdraw(
@@ -245,10 +276,12 @@ export const useSolanaStaking = (
         walletAddress,
         amount,
         signAndSendTransaction || undefined,
-        tokenAmount
+        tokenAmount,
+        false,
+        forceMax === true
       );
       await subtractStoredDeposit(walletAddress, type, amount);
-      toast({ title: 'Resgate realizado!', description: `${amount} SOL resgatados com sucesso.` });
+      toast({ title: 'Resgate realizado!', description: forceMax ? 'Posição resgatada por completo.' : `${amount} SOL resgatados com sucesso.` });
       // Only refresh the type that was withdrawn
       await refreshType(type);
       // Deferred reconciliation — confirm propagation. Clear withdrawing flag after the last one.
@@ -261,6 +294,10 @@ export const useSolanaStaking = (
     } catch (error: any) {
       console.error('Withdraw error:', error);
       withdrawingTypeRef.current = null;
+      // Withdraw failed — clear the suppression so the user sees their actual balance again.
+      delete recentlyWithdrawnRef.current[type];
+      // Force a refresh to restore the real balance display.
+      void refreshType(type);
       toast({
         variant: 'destructive',
         title: 'Erro ao resgatar',
@@ -273,21 +310,30 @@ export const useSolanaStaking = (
   }, [walletAddress, signTransaction, signAndSendTransaction, toast, refreshType, connection]);
 
   // Optimistic fallback: if refreshType failed/never ran but the wallet's token list
-  // shows an LST balance, derive premium/classic balances directly. ~1.27 / ~1.02 are
-  // sane SOL-equivalent rates used only as fallback when the live rate fetch failed.
+  // shows an LST balance, derive premium/classic balances directly. Suppressed during
+  // the post-withdraw window so the position truly disappears from the UI.
   const FALLBACK_JITO_RATE = 1.27;
   const FALLBACK_BSOL_RATE = 1.02;
 
-  const premiumBalance = balances.premiumBalance > EPS ? balances.premiumBalance : contextJitoBalance;
+  const premiumWithdrawn = isRecentlyWithdrawn('premium');
+  const classicWithdrawn = isRecentlyWithdrawn('classic');
+
+  const premiumBalance =
+    balances.premiumBalance > EPS
+      ? balances.premiumBalance
+      : premiumWithdrawn ? 0 : contextJitoBalance;
   const premiumSolEquivalent =
     balances.premiumSolEquivalent > EPS
       ? balances.premiumSolEquivalent
-      : contextJitoBalance * FALLBACK_JITO_RATE;
-  const classicBalance = balances.classicBalance > EPS ? balances.classicBalance : contextBsolBalance;
+      : premiumWithdrawn ? 0 : contextJitoBalance * FALLBACK_JITO_RATE;
+  const classicBalance =
+    balances.classicBalance > EPS
+      ? balances.classicBalance
+      : classicWithdrawn ? 0 : contextBsolBalance;
   const classicSolEquivalent =
     balances.classicSolEquivalent > EPS
       ? balances.classicSolEquivalent
-      : contextBsolBalance * FALLBACK_BSOL_RATE;
+      : classicWithdrawn ? 0 : contextBsolBalance * FALLBACK_BSOL_RATE;
 
   return {
     ...balances,
