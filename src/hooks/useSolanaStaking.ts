@@ -80,6 +80,19 @@ export const useSolanaStaking = (
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   // Track which type the user is actively withdrawing — only this type may be zeroed by a refresh
   const withdrawingTypeRef = useRef<StakingType | null>(null);
+  // Suppress context/fallback balances briefly after a withdraw so stale token-list
+  // values don't keep the position visible. TTL 60s; cleared on confirmed zero RPC reads.
+  const recentlyWithdrawnRef = useRef<{ classic?: number; premium?: number }>({});
+  const RECENT_WITHDRAW_TTL_MS = 60_000;
+  const isRecentlyWithdrawn = useCallback((type: StakingType) => {
+    const ts = recentlyWithdrawnRef.current[type];
+    if (!ts) return false;
+    if (Date.now() - ts > RECENT_WITHDRAW_TTL_MS) {
+      delete recentlyWithdrawnRef.current[type];
+      return false;
+    }
+    return true;
+  }, []);
   const balancesRef = useRef<StakingBalances>(balances);
   balancesRef.current = balances;
   const { toast } = useToast();
