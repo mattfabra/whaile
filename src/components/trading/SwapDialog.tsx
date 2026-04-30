@@ -17,8 +17,12 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
 }) => {
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [tradeDetails, setTradeDetails] = useState<TradeDetails | null>(null);
+  const [tradeKey, setTradeKey] = useState(0);
 
   const handleSwapConfirm = (details: TradeDetails) => {
+    // Bump key BEFORE setting details so the confirmation dialog remounts cleanly
+    // between sequential trades — prevents stale refs/timers/toast ids from leaking.
+    setTradeKey(k => k + 1);
     setTradeDetails(details);
     setShowConfirmation(true);
   };
