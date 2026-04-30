@@ -37,7 +37,8 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   const lastParamsRef = useRef<{ input: string; output: string; amount: number } | null>(null);
 
   const { address } = useUnifiedWallet();
-  const { signVersionedTx } = useSolanaSign();
+  const { signVersionedTx, validateSignReady } = useSolanaSign();
+  const executionIdRef = useRef(0);
 
   const solanaAddress = address;
 
@@ -122,13 +123,28 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
   );
 
   const clearQuote = useCallback(() => {
-    setQuote(null); setQuoteError(null); lastParamsRef.current = null;
+    setQuote(null);
+    setQuoteError(null);
+    lastParamsRef.current = null;
+    if (refreshIntervalRef.current) {
+      clearInterval(refreshIntervalRef.current);
+      refreshIntervalRef.current = null;
+    }
   }, []);
 
   const executeSwap = useCallback(async (): Promise<{ success: boolean; txSignature?: string; error?: string }> => {
     if (!quote?.rawQuote) return { success: false, error: 'Nenhuma cotação disponível' };
     if (!solanaAddress) return { success: false, error: 'Conecte sua carteira para realizar a troca' };
 
+    // Pre-flight: ensure Privy/wallet are hydrated so we never hang waiting for a signer.
+    const ready = validateSignReady(solanaAddress);
+    if (ready.ok === false) {
+      return { success: false, error: ready.reason };
+    }
+
+    // Each call gets a unique id; if a stale call resolves later, it must NOT
+    // reset state belonging to a newer call.
+    const myExecutionId = ++executionIdRef.current;
     setIsExecuting(true);
     try {
       const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
@@ -160,7 +176,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         return { success: true, txSignature: result.txSignature };
       }
 
-      return { success: false, error: result.error || 'Algo deu errado, tente novamente' };
+      return { success: false, error: result.error || 'Algo deu errado, tente novamente', txSignature: result.txSignature };
     } catch (error: any) {
       console.error('[Jupiter] Execute swap error:', error);
       if (error.message?.includes('cancelada') || error.message?.includes('rejected')) {
@@ -168,9 +184,13 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
       }
       return { success: false, error: error.message || 'Algo deu errado, tente novamente' };
     } finally {
-      setIsExecuting(false);
+      // Only the latest execution can clear the spinner — prevents a stale
+      // call from forcing isExecuting=false while a newer call is still running.
+      if (executionIdRef.current === myExecutionId) {
+        setIsExecuting(false);
+      }
     }
-  }, [quote, solanaAddress, signVersionedTx]);
+  }, [quote, solanaAddress, signVersionedTx, validateSignReady]);
 
   return {
     quote, isLoadingQuote, isExecuting, quoteError,
