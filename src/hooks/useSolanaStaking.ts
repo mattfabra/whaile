@@ -247,18 +247,27 @@ export const useSolanaStaking = (
     }
   }, [walletAddress, signTransaction, toast, refreshType, connection]);
 
-  const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number) => {
+  const withdraw = useCallback(async (type: StakingType, amount: number, tokenAmount?: number, forceMax?: boolean) => {
     if (!walletAddress || !signTransaction) {
       toast({ variant: 'destructive', title: 'Carteira não conectada', description: 'Conecte sua carteira para resgatar.' });
       return;
     }
-    if (amount <= 0 && (!tokenAmount || tokenAmount <= 0)) {
+    if (!forceMax && amount <= 0 && (!tokenAmount || tokenAmount <= 0)) {
       toast({ variant: 'destructive', title: 'Valor inválido', description: 'Digite um valor válido para resgatar.' });
       return;
     }
 
     setIsWithdrawing(true);
     withdrawingTypeRef.current = type;
+    // Mark as recently withdrawn IMMEDIATELY so context-balance fallbacks don't keep
+    // the position visible. Optimistically zero the displayed balance.
+    recentlyWithdrawnRef.current[type] = Date.now();
+    setBalances(p => ({
+      ...p,
+      ...(type === 'classic'
+        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null }
+        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null }),
+    }));
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;
       const txId = await service.withdraw(
@@ -267,10 +276,12 @@ export const useSolanaStaking = (
         walletAddress,
         amount,
         signAndSendTransaction || undefined,
-        tokenAmount
+        tokenAmount,
+        false,
+        forceMax === true
       );
       await subtractStoredDeposit(walletAddress, type, amount);
-      toast({ title: 'Resgate realizado!', description: `${amount} SOL resgatados com sucesso.` });
+      toast({ title: 'Resgate realizado!', description: forceMax ? 'Posição resgatada por completo.' : `${amount} SOL resgatados com sucesso.` });
       // Only refresh the type that was withdrawn
       await refreshType(type);
       // Deferred reconciliation — confirm propagation. Clear withdrawing flag after the last one.
@@ -283,6 +294,10 @@ export const useSolanaStaking = (
     } catch (error: any) {
       console.error('Withdraw error:', error);
       withdrawingTypeRef.current = null;
+      // Withdraw failed — clear the suppression so the user sees their actual balance again.
+      delete recentlyWithdrawnRef.current[type];
+      // Force a refresh to restore the real balance display.
+      void refreshType(type);
       toast({
         variant: 'destructive',
         title: 'Erro ao resgatar',
@@ -295,21 +310,30 @@ export const useSolanaStaking = (
   }, [walletAddress, signTransaction, signAndSendTransaction, toast, refreshType, connection]);
 
   // Optimistic fallback: if refreshType failed/never ran but the wallet's token list
-  // shows an LST balance, derive premium/classic balances directly. ~1.27 / ~1.02 are
-  // sane SOL-equivalent rates used only as fallback when the live rate fetch failed.
+  // shows an LST balance, derive premium/classic balances directly. Suppressed during
+  // the post-withdraw window so the position truly disappears from the UI.
   const FALLBACK_JITO_RATE = 1.27;
   const FALLBACK_BSOL_RATE = 1.02;
 
-  const premiumBalance = balances.premiumBalance > EPS ? balances.premiumBalance : contextJitoBalance;
+  const premiumWithdrawn = isRecentlyWithdrawn('premium');
+  const classicWithdrawn = isRecentlyWithdrawn('classic');
+
+  const premiumBalance =
+    balances.premiumBalance > EPS
+      ? balances.premiumBalance
+      : premiumWithdrawn ? 0 : contextJitoBalance;
   const premiumSolEquivalent =
     balances.premiumSolEquivalent > EPS
       ? balances.premiumSolEquivalent
-      : contextJitoBalance * FALLBACK_JITO_RATE;
-  const classicBalance = balances.classicBalance > EPS ? balances.classicBalance : contextBsolBalance;
+      : premiumWithdrawn ? 0 : contextJitoBalance * FALLBACK_JITO_RATE;
+  const classicBalance =
+    balances.classicBalance > EPS
+      ? balances.classicBalance
+      : classicWithdrawn ? 0 : contextBsolBalance;
   const classicSolEquivalent =
     balances.classicSolEquivalent > EPS
       ? balances.classicSolEquivalent
-      : contextBsolBalance * FALLBACK_BSOL_RATE;
+      : classicWithdrawn ? 0 : contextBsolBalance * FALLBACK_BSOL_RATE;
 
   return {
     ...balances,
