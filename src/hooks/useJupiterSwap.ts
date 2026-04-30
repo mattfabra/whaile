@@ -176,7 +176,7 @@ export const useJupiterSwap = (): UseJupiterSwapReturn => {
         return { success: true, txSignature: result.txSignature };
       }
 
-      return { success: false, error: result.error || 'Algo deu errado, tente novamente', txSignature: result.txSignature };
+      return { success: false, error: result.error || 'Algo deu errado, tente novamente' };
     } catch (error: any) {
       console.error('[Jupiter] Execute swap error:', error);
       if (error.message?.includes('cancelada') || error.message?.includes('rejected')) {
