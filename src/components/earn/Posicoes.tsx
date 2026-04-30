@@ -247,7 +247,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                 <Button
                   size="sm" variant="destructive" className="w-full"
                   disabled={staking.isWithdrawing}
-                  onClick={() => staking.withdraw(item.type, item.solEquiv, item.tokenBalance)}
+                  onClick={() => staking.withdraw(item.type, item.solEquiv, item.tokenBalance, true)}
                 >
                   Resgatar tudo
                 </Button>
