@@ -80,6 +80,11 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
   };
 
   const handleConfirm = async () => {
+    // Block double-clicks while a swap is already running
+    if (isExecuting) {
+      console.log('[TradingDialog] Already executing — ignoring duplicate click');
+      return;
+    }
     if (!walletAddress) { toast.error("Conecte sua carteira primeiro"); return; }
 
     setIsExecuting(true);
@@ -88,6 +93,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
     forceCloseTimerRef.current = setTimeout(() => setCanForceClose(true), ALLOW_CLOSE_AFTER_MS);
 
     let progressToastId: string | number | null = null;
+    let toastResolved = false; // true once we've called confirm() or fail() — prevents finally from dismissing a success/error toast.
     let modalClosed = false;
 
     try {
@@ -152,6 +158,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
 
         if (progressToastId !== null) {
           txToast.confirm(progressToastId, result.txSignature, 'Troca concluída');
+          toastResolved = true;
         } else {
           // Modal never closed via signature (edge case) — show success directly
           const txLink = result.txSignature ? `https://solscan.io/tx/${result.txSignature}` : '';
@@ -165,6 +172,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       } else {
         if (progressToastId !== null) {
           txToast.fail(progressToastId, result.error || 'Algo deu errado, tente novamente');
+          toastResolved = true;
         } else {
           toast.error(result.error || "Algo deu errado, tente novamente");
         }
@@ -176,6 +184,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         : (error.message || "Algo deu errado, tente novamente");
       if (progressToastId !== null) {
         txToast.fail(progressToastId, msg);
+        toastResolved = true;
       } else {
         toast.error(msg);
       }
@@ -183,9 +192,10 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
       // GUARANTEED reset, even on unexpected throw paths
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       if (forceCloseTimerRef.current) clearTimeout(forceCloseTimerRef.current);
-      // Safety net: if the progress toast was started but never resolved (rare race
-      // between onSignatureSent and an early throw), dismiss it so it doesn't stick.
-      if (progressToastId !== null) {
+      // Safety net: dismiss the progress toast ONLY if it was started but never
+      // resolved as success or error (rare race between onSignatureSent and an
+      // early throw). If it was already resolved, leave it visible to the user.
+      if (progressToastId !== null && !toastResolved) {
         try { txToast.dismiss(progressToastId); } catch {}
       }
       setIsExecuting(false);

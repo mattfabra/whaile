@@ -304,7 +304,14 @@ class JupiterService {
   }
 
   /**
-   * Build and execute a swap transaction via Jupiter API proxy
+   * Build and execute a swap transaction via Jupiter API proxy.
+   *
+   * Reliability rules:
+   *  - Blockhash is ALWAYS fetched fresh per call (never cached).
+   *  - Build / sign / send / confirm are wrapped in dedicated try/catch
+   *    so silent failures become explicit errors.
+   *  - Confirmation has a hard 30s timeout (Promise.race), then a final
+   *    status check before deciding success/failure.
    */
   async executeSwap(
     quote: JupiterQuoteResponse,
@@ -312,6 +319,10 @@ class JupiterService {
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     onSignatureSent?: (txSignature: string) => void
   ): Promise<JupiterSwapResult> {
+    // ── 1) Build transaction via Jupiter proxy ──────────────────────────
+    let transaction: VersionedTransaction;
+    let blockhash: string;
+    let lastValidBlockHeight: number;
     try {
       console.log('🪐 [Jupiter] Building swap transaction...', { userPublicKey });
 
@@ -324,79 +335,120 @@ class JupiterService {
       }, 20000);
 
       const { swapTransaction } = swapData;
-
-      const transactionBuffer = Buffer.from(swapTransaction, 'base64');
-      const transaction = VersionedTransaction.deserialize(transactionBuffer);
-
-      console.log('🪐 [Jupiter] Signing transaction...');
-      let signedTransaction: VersionedTransaction;
-      try {
-        signedTransaction = await signTransaction(transaction);
-      } catch (signErr: any) {
-        console.error('[Jupiter] Signing failed:', signErr);
-        if (signErr.message?.includes('User rejected') || signErr.message?.includes('rejected')) {
-          return { success: false, error: 'Transação cancelada pelo usuário' };
-        }
-        return { success: false, error: `Erro ao assinar: ${signErr.message || 'Tente novamente'}` };
+      if (!swapTransaction) {
+        return { success: false, error: 'Jupiter não retornou transação. Tente novamente.' };
       }
 
+      const transactionBuffer = Buffer.from(swapTransaction, 'base64');
+      transaction = VersionedTransaction.deserialize(transactionBuffer);
+
+      // ── 1b) Replace blockhash with a FRESH one (every attempt) ──────
+      // Jupiter embeds a blockhash, but it can be ~30s old by the time
+      // the user signs. We overwrite it just before signing so the network
+      // never rejects the tx as expired.
+      const fresh = await this.connection.getLatestBlockhash('confirmed');
+      blockhash = fresh.blockhash;
+      lastValidBlockHeight = fresh.lastValidBlockHeight;
+      transaction.message.recentBlockhash = blockhash;
+      console.log(`🪐 [Jupiter] Using fresh blockhash: ${blockhash.slice(0, 8)}…`);
+    } catch (buildErr: any) {
+      console.error('[Jupiter] Build failed:', buildErr);
+      return {
+        success: false,
+        error: buildErr.message?.includes('demorou')
+          ? 'Jupiter demorou para responder. Tente novamente.'
+          : `Não foi possível preparar a transação: ${buildErr.message || 'erro desconhecido'}`,
+      };
+    }
+
+    // ── 2) Sign with Privy ──────────────────────────────────────────────
+    let signedTransaction: VersionedTransaction;
+    try {
+      console.log('🪐 [Jupiter] Signing transaction...');
+      signedTransaction = await signTransaction(transaction);
+    } catch (signErr: any) {
+      console.error('[Jupiter] Signing failed:', signErr);
+      const msg = String(signErr?.message || '').toLowerCase();
+      if (msg.includes('user rejected') || msg.includes('rejected') || msg.includes('cancel')) {
+        return { success: false, error: 'Transação cancelada pelo usuário' };
+      }
+      return { success: false, error: `Erro ao assinar: ${signErr.message || 'tente novamente'}` };
+    }
+
+    // ── 3) Send raw transaction ─────────────────────────────────────────
+    let txSignature: string;
+    try {
       console.log('🪐 [Jupiter] Sending transaction...');
       const rawTransaction = signedTransaction.serialize();
-      const txSignature = await this.connection.sendRawTransaction(rawTransaction, {
+      txSignature = await this.connection.sendRawTransaction(rawTransaction, {
         skipPreflight: true,
         maxRetries: 3,
       });
-
       console.log(`🪐 [Jupiter] Transaction sent: ${txSignature}`);
-      // Notify caller immediately so the UI can transition (modal close → toast)
-      try { onSignatureSent?.(txSignature); } catch (cbErr) { console.warn('[Jupiter] onSignatureSent callback error:', cbErr); }
-
-      // Poll with getSignatureStatuses every 2s for up to 60s
-      const POLL_INTERVAL = 2000;
-      const MAX_POLLS = 30; // 60s total
-      let confirmed = false;
-
-      for (let i = 0; i < MAX_POLLS; i++) {
-        await new Promise(r => setTimeout(r, POLL_INTERVAL));
-        try {
-          const { value } = await this.connection.getSignatureStatuses([txSignature]);
-          const status = value?.[0];
-          if (status) {
-            if (status.err) {
-              console.error('[Jupiter] Transaction failed on-chain:', status.err);
-              const errMsg = parseInstructionError(status.err, txSignature);
-              return { success: false, error: errMsg, txSignature };
-            }
-            if (status.confirmationStatus === 'confirmed' || status.confirmationStatus === 'finalized') {
-              confirmed = true;
-              break;
-            }
-          }
-        } catch (pollErr) {
-          console.warn(`[Jupiter] Poll error (attempt ${i + 1}):`, pollErr);
-        }
+    } catch (sendErr: any) {
+      console.error('[Jupiter] sendRawTransaction failed:', sendErr);
+      const raw = String(sendErr?.message || '');
+      const lower = raw.toLowerCase();
+      if (lower.includes('blockhash not found') || lower.includes('block height exceeded')) {
+        return { success: false, error: 'A janela da transação expirou antes do envio. Tente novamente.' };
       }
+      if (lower.includes('insufficient') || lower.includes('insufficient funds')) {
+        return { success: false, error: 'Saldo insuficiente para completar a troca (incluindo taxas).' };
+      }
+      if (lower.includes('already been processed') || lower.includes('already processed')) {
+        return { success: false, error: 'Transação já processada. Verifique sua carteira.' };
+      }
+      if (lower.includes('failed to fetch') || lower.includes('network')) {
+        return { success: false, error: 'Falha de rede ao enviar transação. Verifique sua conexão.' };
+      }
+      return { success: false, error: `Falha ao enviar transação: ${raw || 'erro desconhecido'}` };
+    }
 
-      if (!confirmed) {
-        // Tx was sent but confirmation timed out — treat as success with warning
-        console.warn(`⚠️ [Jupiter] Confirmation timeout for ${txSignature}`);
-        return { success: true, txSignature };
+    // Notify caller immediately so the UI can transition (modal close → toast)
+    try { onSignatureSent?.(txSignature); } catch (cbErr) { console.warn('[Jupiter] onSignatureSent callback error:', cbErr); }
+
+    // ── 4) Confirm with hard 30s timeout ────────────────────────────────
+    const CONFIRM_TIMEOUT_MS = 30_000;
+    try {
+      const confirmation = await Promise.race([
+        this.connection.confirmTransaction(
+          { signature: txSignature, blockhash, lastValidBlockHeight },
+          'confirmed'
+        ),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('CONFIRM_TIMEOUT')), CONFIRM_TIMEOUT_MS)
+        ),
+      ]);
+
+      if (confirmation && (confirmation as any).value?.err) {
+        const onchainErr = (confirmation as any).value.err;
+        console.error('[Jupiter] Transaction failed on-chain:', onchainErr);
+        return { success: false, error: parseInstructionError(onchainErr, txSignature), txSignature };
       }
 
       console.log(`✅ [Jupiter] Swap confirmed: ${txSignature}`);
       return { success: true, txSignature };
-
-    } catch (error: any) {
-      console.error('[Jupiter] Swap execution error:', error);
-      
-      if (error.message?.includes('User rejected')) {
-        return { success: false, error: 'Transação cancelada pelo usuário' };
+    } catch (confirmErr: any) {
+      // Timeout or RPC error — do a final status check before giving up.
+      console.warn(`[Jupiter] Confirmation issue (${confirmErr.message}), doing final status check...`);
+      try {
+        const { value } = await this.connection.getSignatureStatuses([txSignature]);
+        const status = value?.[0];
+        if (status?.err) {
+          return { success: false, error: parseInstructionError(status.err, txSignature), txSignature };
+        }
+        if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') {
+          console.log(`✅ [Jupiter] Swap confirmed (final check): ${txSignature}`);
+          return { success: true, txSignature };
+        }
+      } catch (statusErr) {
+        console.warn('[Jupiter] Final status check failed:', statusErr);
       }
-      if (error.message?.includes('insufficient funds') || error.message?.includes('Insufficient')) {
-        return { success: false, error: 'Saldo insuficiente para completar a troca' };
-      }
-      
-      return { success: false, error: error.message || 'Algo deu errado, tente novamente' };
+      return {
+        success: false,
+        error: `Transação enviada mas não confirmada em 30s. Verifique no Solscan: https://solscan.io/tx/${txSignature}`,
+        txSignature,
+      };
     }
   }
 }
