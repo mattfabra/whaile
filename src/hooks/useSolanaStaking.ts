@@ -126,9 +126,12 @@ export const useSolanaStaking = (
       service.getExchangeRate(connection).catch(() => fallbackRate),
     ]);
 
-    const tokenBalance = Math.max(contextBalance, rpc.tokenBalance);
+    // After a recent withdraw, ignore the (stale) cached context balance and trust on-chain.
+    const tokenBalance = isRecentlyWithdrawn(type)
+      ? rpc.tokenBalance
+      : Math.max(contextBalance, rpc.tokenBalance);
     return { tokenBalance, solEquivalent: tokenBalance * rate };
-  }, [connection, contextBsolBalance, contextJitoBalance, walletAddress]);
+  }, [connection, contextBsolBalance, contextJitoBalance, walletAddress, isRecentlyWithdrawn]);
 
   // Refresh a single type with anti-transient-zero protection.
   const refreshType = useCallback(async (type: StakingType) => {
@@ -141,19 +144,25 @@ export const useSolanaStaking = (
     let read = await readType(type);
 
     // Anti transient-zero: if we had balance and now read 0, retry once after 2s.
-    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type) {
+    // Skip protection when this type was recently withdrawn — zero is the desired state.
+    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type && !isRecentlyWithdrawn(type)) {
       console.warn(`[useSolanaStaking] transient zero detected for ${type}, retrying in 2s`);
       await new Promise(r => setTimeout(r, 2000));
       read = await readType(type);
     }
 
     // If still zero but DB says we have a position AND user did NOT withdraw this type → keep last known.
-    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type) {
+    if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type && !isRecentlyWithdrawn(type)) {
       const dbDeposit = await getStoredDeposit(walletAddress, type);
       if (dbDeposit && dbDeposit > EPS) {
         console.warn(`[useSolanaStaking] keeping last known ${type} balance — DB has ${dbDeposit} but on-chain returned 0`);
         return; // do NOT update — preserve previous state
       }
+    }
+
+    // Confirmed zero on-chain → clear the recently-withdrawn suppression flag.
+    if (read.tokenBalance < EPS && isRecentlyWithdrawn(type)) {
+      delete recentlyWithdrawnRef.current[type];
     }
 
     const earnings = await calculateEarnings(read.solEquivalent, type);
