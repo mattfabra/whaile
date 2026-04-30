@@ -143,7 +143,8 @@ export const jitoStaking = {
     amountSOL: number,
     signAndSend?: (tx: VersionedTransaction) => Promise<string>,
     tokenAmount?: number,
-    exactSolOut?: boolean
+    exactSolOut?: boolean,
+    forceFullBalance?: boolean
   ): Promise<string> {
     // Read on-chain balance once for clamping/dust checks
     let tokenBalanceLamports = 0;
@@ -157,8 +158,22 @@ export const jitoStaking = {
     const MIN_LAMPORTS = 1_000_000;
     let quote: any;
 
+    // ────── FORCE FULL BALANCE: manual button always withdraws 100% on-chain ──────
+    if (forceFullBalance) {
+      if (tokenBalanceLamports < MIN_LAMPORTS) {
+        throw new Error('Saldo de jitoSOL insuficiente para resgate (dust).');
+      }
+      console.log(`[jitoStaking] forceFullBalance — using full ${tokenBalanceLamports} lamports of jitoSOL`);
+      quote = await callJupiterProxy('quote', {
+        inputMint: JITOSOL_MINT,
+        outputMint: SOL_MINT,
+        amount: tokenBalanceLamports.toString(),
+        slippageBps: 500,
+      });
+    }
+
     // ────── EXACT-OUT path: user wants EXACTLY `amountSOL` SOL out, zero dust ──────
-    if (exactSolOut && amountSOL > 0 && (!tokenAmount || tokenAmount <= 0)) {
+    if (!quote && exactSolOut && amountSOL > 0 && (!tokenAmount || tokenAmount <= 0)) {
       const exactSolLamports = Math.floor(amountSOL * LAMPORTS_PER_SOL);
       console.log(`[jitoStaking] ExactOut withdraw — requesting ${exactSolLamports} lamports SOL out`);
       quote = await callJupiterProxy('quote', {
