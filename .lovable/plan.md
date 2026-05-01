@@ -1,84 +1,71 @@
+Explicar de onde vem o saldo de JitoSOL e tornar o card visível em "Meu Rendimento" mesmo com saldos pequenos
 
-## Contexto
+## De onde vem a informação do JitoSOL
 
-Após resgatar Staking Clássico (bSOL), Premium (JitoSOL) ou Liquidez, a posição continua aparecendo na UI. Além disso, o resgate manual de JitoSOL deixa um resíduo (0.081 jitoSOL) na carteira — o resgate manual deveria sempre zerar a posição.
+O hook `useSolanaStaking.ts` é a única fonte de verdade do saldo Premium (JitoSOL). Ele combina **3 sinais**, nesta ordem:
 
-Investiguei `useSolanaStaking.ts`, `Posicoes.tsx`, `useMeteoraLiquidity.ts`, `jitoStaking.ts` e `classicStaking.ts`. As causas estão claras.
+1. **RPC on-chain (Helius)** — chama `jitoStaking.getBalance()` para ler diretamente o token JitoSOL na sua carteira Solana. Esta é a fonte primária.
+2. **Token list do `UnifiedWalletContext**` (`tokens.find(t => t.mint === JITOSOL_MINT)`) — usado como fallback otimista quando o RPC retorna 0 mas a token list já indexou o saldo.
+3. `**staking_deposits` no Supabase** — guarda o histórico de depósitos para calcular **rendimento acumulado** (não o saldo em si).
 
----
+**Não pega do PersonalPortfolio.** O `PersonalPortfolio` lê do `WalletContext` (carteira simulada/legacy). O staking real lê do `UnifiedWalletContext` (carteira Solana real) + RPC direto.
 
-## Causas raiz
+## Por que o card não aparece em "Meu Rendimento (Staking)"
 
-### Problema 1 — Posições não somem
+Olhando `EarnStaking.tsx` linha 201-231, o card sempre é **renderizado** (não há condição que esconda). O que pode estar acontecendo com 0.081 JitoSOL:
 
-**Staking (bSOL e jitoSOL)**: `useSolanaStaking` lê o saldo combinando RPC com o saldo do `UnifiedWalletContext` (`tokens`):
+- O card **está ali**, mas mostrando `0.0000 SOL` porque `premiumSolEquivalent` chega como 0.
+- Causa provável: a flag `recentlyWithdrawnRef.premium` ainda está ativa (TTL 60s), forçando `premiumSolEquivalent = 0` na linha 338, **mesmo com saldo real on-chain de 0.081**.
+- O override que adicionei em `readType` (linha 134) limpa a flag quando vê saldo > `1e-4` no RPC — mas só roda quando `refreshType` é chamado. Se o RPC inicial retorna 0 (transient) e depois o usuário não dispara refresh, a flag fica.
+- Adicionalmente, o card "Resgatar" não aparece porque o botão `Resgatar` em EarnStaking apenas navega para a aba `positions`, e em `Posicoes.tsx` a condição usa `STAKING_DUST = 1e-7` — deveria pegar 0.081, mas se o `premiumSolEquivalent` é 0 por causa da flag, o card lá também some.
+
+## O que corrigir
+
+### 1. `src/hooks/useSolanaStaking.ts`
+
+Tornar a derivação final (linhas 331-346) **respeitar o token balance bruto on-chain** mesmo quando a flag `recentlyWithdrawn` ainda está ativa, desde que o RPC tenha confirmado um saldo real:
+
+```ts
+// Se temos balance real do RPC (>= EPS), nunca esconder por causa da flag
+const premiumBalance =
+  balances.premiumBalance > EPS
+    ? balances.premiumBalance                    // RPC viu — sempre mostrar
+    : premiumWithdrawn ? 0 : contextJitoBalance; // só zera se RPC viu 0 E withdraw recente
 ```
-tokenBalance = Math.max(contextBalance, rpc.tokenBalance)
+
+A lógica acima já está assim, mas o problema é que `balances.premiumBalance` pode estar 0 porque o `setBalances` otimista do `withdraw` (linha 275-280) zerou o estado e o refresh seguinte ainda não voltou. Adicionar um efeito que, **ao detectar `contextJitoBalance > REAL_BALANCE_THRESHOLD`, força limpeza imediata da flag e refresh**:
+
+```ts
+useEffect(() => {
+  if (contextJitoBalance > REAL_BALANCE_THRESHOLD && recentlyWithdrawnRef.current.premium) {
+    delete recentlyWithdrawnRef.current.premium;
+    void refreshType('premium');
+  }
+  if (contextBsolBalance > REAL_BALANCE_THRESHOLD && recentlyWithdrawnRef.current.classic) {
+    delete recentlyWithdrawnRef.current.classic;
+    void refreshType('classic');
+  }
+}, [contextJitoBalance, contextBsolBalance, refreshType]);
 ```
-Esse `contextBalance` é cacheado e demora para atualizar após o resgate. Pior ainda, o "fallback otimista" (linhas 281–290) força o saldo do contexto sempre que `balances.premiumBalance < EPS`. Resultado: mesmo o RPC retornando 0, a UI continua mostrando jitoSOL/bSOL "fantasma". Não há proteção tipo `recentlyWithdrawn` como existe na liquidez.
 
-**Liquidez**: o hook `useMeteoraLiquidity` já tem a lógica correta (`recentlyWithdrawnRef` + limpeza imediata de estado e cache). Mas em `Posicoes.tsx`, a renderização tem refs próprios (`onChainPositionsRef`, `userDepositsRef`) que mantêm a posição enquanto a chave existir, e a re-descoberta do hook eventualmente re-insere o `farming_deposits` se o on-chain ainda mostrar a posição (propagação). Precisamos garantir o sinal de "acabei de resgatar" também na UI.
+### 2. `src/components/earn/EarnStaking.tsx`
 
-### Problema 2 — Resgate parcial de JitoSOL
+Hoje o card só mostra "Rendimento acumulado" quando `opt.balance > 0`, mas o **saldo é exibido sempre**. Adicionar um indicador visual claro quando há resíduo (ex: "Saldo residual: 0.081 JitoSOL — Resgate disponível") e um botão direto "Resgatar tudo" no próprio card, em vez de obrigar o usuário a navegar para a aba Posições. Isso evita o problema de "não aparece em lugar nenhum".
 
-Em `Posicoes.tsx`:
-```
-staking.withdraw(item.type, item.solEquiv, item.tokenBalance)
-```
-O `item.tokenBalance` vem do hook, que pode estar com valor desatualizado/cacheado. Como `jitoStaking.withdraw` apenas faz **clamp para baixo** (nunca para cima), se a UI passou 0.91 jitoSOL mas a carteira tem 0.99 jitoSOL on-chain, o swap usa 0.91 e sobra 0.08.
+### 3. Verificação
 
-Regra de negócio: **resgate manual sempre = 100% on-chain**. Apenas o Alfred pode resgatar valor parcial.
+Após as mudanças, abrir a aba "Meu Rendimento (Staking)" deve mostrar:
 
----
+- Card Premium com `0.081 JitoSOL ≈ 0.0834 SOL`
+- Botão "Resgatar tudo" funcional ali mesmo, chamando `withdraw('premium', 0, undefined, true)` (forceMax).
 
-## Plano de correção
+## Resposta direta à sua pergunta
 
-### 1. Staking — invalidar saldo imediatamente ao resgatar (`useSolanaStaking.ts`)
+**Não, o staking não pega do PersonalPortfolio.** Ele lê:
 
-- Adicionar `recentlyWithdrawnRef: { classic?: number; premium?: number }` (timestamp).
-- No início de `withdraw()`, **antes de qualquer await**:
-  - Setar `recentlyWithdrawnRef.current[type] = Date.now()`.
-  - Zerar otimisticamente: `setBalances` zerando `${type}Balance`, `${type}SolEquivalent`, `${type}Earnings`.
-- No `readType`/`refreshType`: enquanto `recentlyWithdrawn` estiver ativo (TTL 60s) para esse tipo:
-  - Ignorar o `contextBalance` (não usar `Math.max` com ele).
-  - Não restaurar do "último valor conhecido" se o RPC retornar 0.
-- No "fallback otimista" (linhas 281–290): se `recentlyWithdrawn[type]` ativo, **não** usar `contextJitoBalance`/`contextBsolBalance`; respeitar o zero.
-- TTL: 60s ou até que duas leituras consecutivas do RPC retornem zero.
+1. Direto da blockchain Solana via RPC Helius (fonte primária)
+2. Da lista de tokens do `UnifiedWalletContext` (fallback)
+3. Do Supabase `staking_deposits` (apenas para calcular o rendimento, não o saldo)
 
-### 2. Staking — resgate manual sempre 100% (`useSolanaStaking.ts` + `Posicoes.tsx` + serviços)
-
-- Adicionar parâmetro opcional `forceMax: boolean` em `withdraw` do hook e propagar para `classicStaking.withdraw` / `jitoStaking.withdraw` como `forceFullBalance`.
-- Nos serviços: quando `forceFullBalance === true`:
-  - Ignorar completamente o `tokenAmount` recebido.
-  - Ler `getBalance` on-chain e usar `Math.floor(tokenBalance * LAMPORTS_PER_SOL)` como `bsolLamports`/`jitosolLamports` (sem MIN_LAMPORTS check para resíduos zeráveis, ou manter mas apenas para posições que já são dust).
-- Em `Posicoes.tsx` linha 250: trocar para `staking.withdraw(item.type, item.solEquiv, undefined, /*forceMax*/ true)`.
-- Alfred continua chamando sem `forceMax` → mantém comportamento parcial.
-
-### 3. Liquidez — sincronizar refs locais de `Posicoes.tsx` com sinal de "recém-resgatado"
-
-- Expor do `useMeteoraLiquidity` uma função `wasRecentlyWithdrawn(poolKey)` (já existe internamente como `isRecentlyWithdrawn`).
-- Em `Posicoes.tsx`, ao montar `liquidityItems`, filtrar fora qualquer pool com `wasRecentlyWithdrawn(poolKey) === true`, independente do que `effectiveOnChain` ou `effectiveDeposits` digam.
-- Também limpar `onChainPositionsRef.current[poolKey]` e `userDepositsRef.current` quando o pool for marcado como recém-resgatado.
-
-### 4. Liquidez — bloquear hidratação cruzada do `farming_deposits` durante janela de resgate
-
-No `loadUserDeposits` do `useMeteoraLiquidity`, o bloco de hidratação automática (linhas 295–315) já checa `isRecentlyWithdrawn`. Confirmar que o `delete` do Supabase em `withdraw` (linhas 564–569) ocorre **antes** do `await` de 8s — sim, já está. Apenas adicionar log e garantir que o `aggregated[poolKey]` é deletado mesmo quando vem só do Supabase (linhas 319–323 — já está). Sem mudança aqui, apenas validação.
-
-### 5. Verificação manual após o fix
-
-- Resgatar bSOL → posição some imediatamente da aba Posições e do card Staking Clássico.
-- Resgatar jitoSOL via botão "Resgatar tudo" → carteira fica com 0 jitoSOL (não 0.08).
-- Resgatar liquidez via diálogo → card e posição desaparecem imediatamente sem recarregar.
-- Recarregar a página em até 60s após resgate → posições continuam ausentes.
-
----
-
-## Arquivos afetados
-
-- `src/hooks/useSolanaStaking.ts` — recentlyWithdrawnRef, fallback condicional, parâmetro `forceMax`.
-- `src/services/solana/jitoStaking.ts` — flag `forceFullBalance` no `withdraw`.
-- `src/services/solana/classicStaking.ts` — flag `forceFullBalance` no `withdraw`.
-- `src/components/earn/Posicoes.tsx` — passar `forceMax=true` no resgate manual; filtrar pools recém-resgatados.
-- `src/hooks/useMeteoraLiquidity.ts` — expor `isRecentlyWithdrawn` no retorno do hook.
-
-Posso prosseguir com a implementação?
+O card está sumindo porque uma flag interna de "recém-resgatado" está bloqueando a exibição mesmo com saldo real on-chain. O plano acima corrige isso.
+FACA PEGAR  do PERSONAL PORTFOLIO tambem
