@@ -30,6 +30,8 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   }, [signAndSendVersionedTx, walletAddress]);
 
   const {
+    classicBalance,
+    premiumBalance,
     classicSolEquivalent,
     premiumSolEquivalent,
     classicEarnings,
