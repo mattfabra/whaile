@@ -215,6 +215,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
       <div className="grid gap-4 sm:grid-cols-2">
         {options.map((opt) => {
           const isSelected = selectedType === opt.type;
+          const hasResidual = opt.tokenBalance > RESIDUAL_THRESHOLD;
           return (
             <Card
               key={opt.type}
@@ -233,12 +234,32 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
               <div>
                 <div className="text-xs text-muted-foreground">Saldo depositado</div>
                 <div className="text-xl font-bold">{opt.balance.toFixed(4)} SOL</div>
+                {hasResidual && (
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    {opt.tokenBalance.toFixed(4)} {opt.tokenLabel}
+                  </div>
+                )}
               </div>
               {opt.balance > 0 && (
                 <div className="mt-2">
                   <div className="text-xs text-muted-foreground">Rendimento acumulado</div>
                   {renderEarnings(opt.earnings, opt.balance)}
                 </div>
+              )}
+              {hasResidual && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full mt-3"
+                  disabled={isBusy}
+                  onClick={(e) => { e.stopPropagation(); handleWithdrawAll(opt.type); }}
+                >
+                  {isWithdrawing ? (
+                    <><Loader2 className="mr-2 h-3 w-3 animate-spin" />Resgatando...</>
+                  ) : (
+                    <><ArrowUpFromLine className="mr-2 h-3 w-3" />Resgatar tudo</>
+                  )}
+                </Button>
               )}
             </Card>
           );
