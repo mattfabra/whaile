@@ -212,10 +212,23 @@ export const useSolanaStaking = (
 
   // When the wallet token list updates and reveals an LST balance, force a refresh
   // so we never miss displaying the position because the first refresh ran before
-  // tokens were hydrated.
+  // tokens were hydrated. Also clear any stale "recently withdrawn" suppression flag
+  // when the on-chain context confirms a real residual balance — otherwise a partial
+  // withdraw leaves the user unable to see/redeem the leftover (e.g. 0.081 jitoSOL).
   useEffect(() => {
     if (!walletAddress) return;
-    if (contextJitoBalance > EPS || contextBsolBalance > EPS) {
+    let shouldRefresh = false;
+    if (contextJitoBalance > REAL_BALANCE_THRESHOLD && recentlyWithdrawnRef.current.premium) {
+      console.log('[useSolanaStaking] context jitoSOL > threshold while suppression active — clearing premium flag');
+      delete recentlyWithdrawnRef.current.premium;
+      shouldRefresh = true;
+    }
+    if (contextBsolBalance > REAL_BALANCE_THRESHOLD && recentlyWithdrawnRef.current.classic) {
+      console.log('[useSolanaStaking] context bSOL > threshold while suppression active — clearing classic flag');
+      delete recentlyWithdrawnRef.current.classic;
+      shouldRefresh = true;
+    }
+    if (shouldRefresh || contextJitoBalance > EPS || contextBsolBalance > EPS) {
       refreshBalances();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
