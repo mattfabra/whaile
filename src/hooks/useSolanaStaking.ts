@@ -11,7 +11,10 @@ const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta
 const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
 const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
 
-const EPS = 1e-6;
+// EPS pequeno o suficiente para reconhecer resíduo de resgate parcial (ex: 0.081 jitoSOL)
+// mas alto o suficiente para ignorar dust de 1e-9 que vem de cache do contexto.
+const EPS = 1e-7;
+const REAL_BALANCE_THRESHOLD = 1e-4; // saldos acima disso são "reais" e cancelam supressão pós-resgate
 
 export type StakingType = 'classic' | 'premium';
 
