@@ -129,6 +129,13 @@ export const useSolanaStaking = (
       service.getExchangeRate(connection).catch(() => fallbackRate),
     ]);
 
+    // Se o RPC encontrar saldo real (resíduo de resgate parcial, por ex.), limpar a supressão
+    // de "recém-resgatado" — o usuário precisa ver e poder resgatar esse residual.
+    if (rpc.tokenBalance > REAL_BALANCE_THRESHOLD && isRecentlyWithdrawn(type)) {
+      console.log(`[useSolanaStaking] real ${type} balance ${rpc.tokenBalance} detected on-chain → clearing recentlyWithdrawn flag`);
+      delete recentlyWithdrawnRef.current[type];
+    }
+
     // After a recent withdraw, ignore the (stale) cached context balance and trust on-chain.
     const tokenBalance = isRecentlyWithdrawn(type)
       ? rpc.tokenBalance
