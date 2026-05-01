@@ -11,7 +11,10 @@ const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta
 const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
 const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
 
-const EPS = 1e-6;
+// EPS pequeno o suficiente para reconhecer resíduo de resgate parcial (ex: 0.081 jitoSOL)
+// mas alto o suficiente para ignorar dust de 1e-9 que vem de cache do contexto.
+const EPS = 1e-7;
+const REAL_BALANCE_THRESHOLD = 1e-4; // saldos acima disso são "reais" e cancelam supressão pós-resgate
 
 export type StakingType = 'classic' | 'premium';
 
@@ -125,6 +128,13 @@ export const useSolanaStaking = (
       service.getBalance(connection, walletAddress!).catch(() => ({ tokenBalance: 0, solEquivalent: 0 })),
       service.getExchangeRate(connection).catch(() => fallbackRate),
     ]);
+
+    // Se o RPC encontrar saldo real (resíduo de resgate parcial, por ex.), limpar a supressão
+    // de "recém-resgatado" — o usuário precisa ver e poder resgatar esse residual.
+    if (rpc.tokenBalance > REAL_BALANCE_THRESHOLD && isRecentlyWithdrawn(type)) {
+      console.log(`[useSolanaStaking] real ${type} balance ${rpc.tokenBalance} detected on-chain → clearing recentlyWithdrawn flag`);
+      delete recentlyWithdrawnRef.current[type];
+    }
 
     // After a recent withdraw, ignore the (stale) cached context balance and trust on-chain.
     const tokenBalance = isRecentlyWithdrawn(type)
