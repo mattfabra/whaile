@@ -30,6 +30,8 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   }, [signAndSendVersionedTx, walletAddress]);
 
   const {
+    classicBalance,
+    premiumBalance,
     classicSolEquivalent,
     premiumSolEquivalent,
     classicEarnings,
@@ -145,11 +147,21 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     );
   }
 
+  const RESIDUAL_THRESHOLD = 1e-7;
+
+  const handleWithdrawAll = async (type: StakingType) => {
+    try {
+      await withdraw(type, 0, undefined, true);
+    } catch {}
+  };
+
   const options = [
     {
       type: 'classic' as StakingType,
       title: 'Rendimento Clássico',
       rate: '~7% ao ano',
+      tokenLabel: 'bSOL',
+      tokenBalance: classicBalance,
       balance: classicSolEquivalent,
       earnings: classicEarnings,
       description: 'Opção estável com rendimento consistente'
@@ -158,6 +170,8 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
       type: 'premium' as StakingType,
       title: 'Rendimento Premium',
       rate: '~8% ao ano',
+      tokenLabel: 'JitoSOL',
+      tokenBalance: premiumBalance,
       balance: premiumSolEquivalent,
       earnings: premiumEarnings,
       description: 'Rendimento otimizado com retorno superior'
@@ -201,6 +215,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
       <div className="grid gap-4 sm:grid-cols-2">
         {options.map((opt) => {
           const isSelected = selectedType === opt.type;
+          const hasResidual = opt.tokenBalance > RESIDUAL_THRESHOLD;
           return (
             <Card
               key={opt.type}
@@ -219,12 +234,32 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
               <div>
                 <div className="text-xs text-muted-foreground">Saldo depositado</div>
                 <div className="text-xl font-bold">{opt.balance.toFixed(4)} SOL</div>
+                {hasResidual && (
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    {opt.tokenBalance.toFixed(4)} {opt.tokenLabel}
+                  </div>
+                )}
               </div>
               {opt.balance > 0 && (
                 <div className="mt-2">
                   <div className="text-xs text-muted-foreground">Rendimento acumulado</div>
                   {renderEarnings(opt.earnings, opt.balance)}
                 </div>
+              )}
+              {hasResidual && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full mt-3"
+                  disabled={isBusy}
+                  onClick={(e) => { e.stopPropagation(); handleWithdrawAll(opt.type); }}
+                >
+                  {isWithdrawing ? (
+                    <><Loader2 className="mr-2 h-3 w-3 animate-spin" />Resgatando...</>
+                  ) : (
+                    <><ArrowUpFromLine className="mr-2 h-3 w-3" />Resgatar tudo</>
+                  )}
+                </Button>
               )}
             </Card>
           );
