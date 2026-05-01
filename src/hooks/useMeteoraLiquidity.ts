@@ -314,6 +314,26 @@ export const useMeteoraLiquidity = () => {
           });
       }
 
+      // REVERSE RECONCILIATION: if on-chain discovery succeeded and a pool exists in
+      // Supabase but NOT on-chain, the row is orphaned (e.g. previous withdraw never
+      // got to delete it). Purge it now so the position truly disappears after reload.
+      if (onchainSettled.status === 'fulfilled') {
+        const onchainPoolKeys = new Set<string>(onchainDiscovered.map((p) => p.poolKey as string));
+        const orphanKeys = Object.keys(aggregated).filter((k) => !onchainPoolKeys.has(k));
+        for (const orphanKey of orphanKeys) {
+          console.log('[useMeteoraLiquidity] purging orphan Supabase row:', orphanKey);
+          delete aggregated[orphanKey];
+          supabase
+            .from('farming_deposits')
+            .delete()
+            .eq('wallet_address', address)
+            .like('pool', `liq-${orphanKey}%`)
+            .then(({ error }) => {
+              if (error) console.warn('[useMeteoraLiquidity] orphan delete failed:', error);
+            });
+        }
+      }
+
       // Drop any aggregated entries for pools the user just withdrew from — even if Supabase
       // still has stale rows, we don't want them re-appearing in the UI.
       for (const poolKey of Object.keys(aggregated)) {
@@ -549,28 +569,41 @@ export const useMeteoraLiquidity = () => {
       if (address && typeof window !== 'undefined') {
         const nextDeposits = lastValidUserDepositsRef.current;
         const nextOnchain = { ...lastValidOnChainPositionsRef.current };
-        liquidityMemoryCache[address] = { deposits: nextDeposits, onchain: nextOnchain };
         const key = `meteora-liq-cache:${address}`;
-        try { window.localStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
-        try { window.sessionStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
+        if (nextDeposits.length === 0 && !Object.values(nextOnchain).some(hasPositionValue)) {
+          // Nothing left — purge cache entirely so a reload can't restore stale state.
+          delete liquidityMemoryCache[address];
+          try { window.localStorage.removeItem(key); } catch {}
+          try { window.sessionStorage.removeItem(key); } catch {}
+        } else {
+          liquidityMemoryCache[address] = { deposits: nextDeposits, onchain: nextOnchain };
+          try { window.localStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
+          try { window.sessionStorage.setItem(key, JSON.stringify(liquidityMemoryCache[address])); } catch {}
+        }
+      }
+
+      // 3. CRITICAL: delete from Supabase synchronously BEFORE returning so the row
+      // can never survive a page reload. Use .like() to also catch any historical
+      // duplicate rows for the same pool. If this fails we still consider the
+      // withdraw a success on-chain, but log loudly so we can detect orphans.
+      const walletForBg = address;
+      try {
+        const { error: delErr } = await supabase
+          .from('farming_deposits')
+          .delete()
+          .eq('wallet_address', walletForBg)
+          .like('pool', `liq-${poolKey}%`);
+        if (delErr) {
+          console.error('[useMeteoraLiquidity] Supabase delete failed:', delErr);
+        }
+      } catch (delErr) {
+        console.error('[useMeteoraLiquidity] Supabase delete threw:', delErr);
       }
 
       toast.success('✅ Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
 
-      // 3. Background sync — does not block UI. Delay refetch so the on-chain close
-      // has time to propagate; otherwise discovery may "find" the empty position again.
-      const walletForBg = address;
+      // 4. Background re-discovery to confirm on-chain state. Delayed so the close has time to propagate.
       void (async () => {
-        try {
-          await supabase
-            .from('farming_deposits')
-            .delete()
-            .eq('wallet_address', walletForBg)
-            .eq('pool', `liq-${poolKey}`);
-        } catch (delErr) {
-          console.warn('[useMeteoraLiquidity] cleanup delete failed:', delErr);
-        }
-        // Wait 8s before re-discovery; recentlyWithdrawnRef still suppresses any false positives for 60s.
         await new Promise((r) => setTimeout(r, 8_000));
         try {
           await loadUserDeposits();
