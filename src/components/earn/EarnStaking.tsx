@@ -147,11 +147,21 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     );
   }
 
+  const RESIDUAL_THRESHOLD = 1e-7;
+
+  const handleWithdrawAll = async (type: StakingType) => {
+    try {
+      await withdraw(type, 0, undefined, true);
+    } catch {}
+  };
+
   const options = [
     {
       type: 'classic' as StakingType,
       title: 'Rendimento Clássico',
       rate: '~7% ao ano',
+      tokenLabel: 'bSOL',
+      tokenBalance: classicBalance,
       balance: classicSolEquivalent,
       earnings: classicEarnings,
       description: 'Opção estável com rendimento consistente'
@@ -160,6 +170,8 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
       type: 'premium' as StakingType,
       title: 'Rendimento Premium',
       rate: '~8% ao ano',
+      tokenLabel: 'JitoSOL',
+      tokenBalance: premiumBalance,
       balance: premiumSolEquivalent,
       earnings: premiumEarnings,
       description: 'Rendimento otimizado com retorno superior'
