@@ -318,7 +318,7 @@ export const useMeteoraLiquidity = () => {
       // Supabase but NOT on-chain, the row is orphaned (e.g. previous withdraw never
       // got to delete it). Purge it now so the position truly disappears after reload.
       if (onchainSettled.status === 'fulfilled') {
-        const onchainPoolKeys = new Set(onchainDiscovered.map((p) => p.poolKey));
+        const onchainPoolKeys = new Set<string>(onchainDiscovered.map((p) => p.poolKey as string));
         const orphanKeys = Object.keys(aggregated).filter((k) => !onchainPoolKeys.has(k));
         for (const orphanKey of orphanKeys) {
           console.log('[useMeteoraLiquidity] purging orphan Supabase row:', orphanKey);
