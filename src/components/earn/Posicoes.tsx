@@ -175,11 +175,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   }, [effectiveDeposits, effectiveOnChain, liquidity.pools, liquidity.onChainPositions, liquidity.isRecentlyWithdrawn]);
 
   // ─── Staking items ───
+  // Mostrar card sempre que houver QUALQUER saldo do token na carteira (on-chain é a verdade).
+  // Threshold mínimo (1e-7) só para evitar dust de arredondamento de RPC.
+  const STAKING_DUST = 1e-7;
   const stakingItems: Array<{ type: "classic" | "premium"; title: string; tokenBalance: number; solEquiv: number }> = [];
-  if (staking.classicBalance > 1e-6 || staking.classicSolEquivalent > 1e-6) {
+  if (staking.classicBalance > STAKING_DUST || staking.classicSolEquivalent > STAKING_DUST) {
     stakingItems.push({ type: "classic", title: "Rendimento Clássico", tokenBalance: staking.classicBalance, solEquiv: staking.classicSolEquivalent });
   }
-  if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
+  if (staking.premiumBalance > STAKING_DUST || staking.premiumSolEquivalent > STAKING_DUST) {
     stakingItems.push({ type: "premium", title: "Rendimento Premium", tokenBalance: staking.premiumBalance, solEquiv: staking.premiumSolEquivalent });
   }
 
