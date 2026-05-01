@@ -314,6 +314,26 @@ export const useMeteoraLiquidity = () => {
           });
       }
 
+      // REVERSE RECONCILIATION: if on-chain discovery succeeded and a pool exists in
+      // Supabase but NOT on-chain, the row is orphaned (e.g. previous withdraw never
+      // got to delete it). Purge it now so the position truly disappears after reload.
+      if (onchainSettled.status === 'fulfilled') {
+        const onchainPoolKeys = new Set(onchainDiscovered.map((p) => p.poolKey));
+        const orphanKeys = Object.keys(aggregated).filter((k) => !onchainPoolKeys.has(k));
+        for (const orphanKey of orphanKeys) {
+          console.log('[useMeteoraLiquidity] purging orphan Supabase row:', orphanKey);
+          delete aggregated[orphanKey];
+          supabase
+            .from('farming_deposits')
+            .delete()
+            .eq('wallet_address', address)
+            .like('pool', `liq-${orphanKey}%`)
+            .then(({ error }) => {
+              if (error) console.warn('[useMeteoraLiquidity] orphan delete failed:', error);
+            });
+        }
+      }
+
       // Drop any aggregated entries for pools the user just withdrew from — even if Supabase
       // still has stale rows, we don't want them re-appearing in the UI.
       for (const poolKey of Object.keys(aggregated)) {
