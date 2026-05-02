@@ -1,14 +1,13 @@
-import { useState, Suspense, lazy } from "react";
+import { Suspense, lazy } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Coins, Sprout, Droplets } from "lucide-react";
+import { ArrowLeft, Coins, Droplets } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EarnStaking } from "@/components/earn/EarnStaking";
 
-const FarmingPools = lazy(() => import("@/components/dex/FarmingPools").then(m => ({ default: m.FarmingPools })));
 const SolanaLiquidityPools = lazy(() => import("@/components/earn/SolanaLiquidityPools").then(m => ({ default: m.SolanaLiquidityPools })));
 
 const LoadingFallback = () => (
@@ -23,7 +22,9 @@ const Staking = () => {
   const [searchParams] = useSearchParams();
   const { isAuthenticated } = useUnifiedWallet();
 
-  const initialTab = searchParams.get('tab') || 'staking';
+  // 'farming' foi unificado em 'liquidity' — qualquer link antigo cai em Liquidez.
+  const rawTab = searchParams.get('tab') || 'staking';
+  const initialTab = rawTab === 'farming' ? 'liquidity' : rawTab;
 
   const handleBack = () => {
     navigate(-1);
@@ -57,19 +58,15 @@ const Staking = () => {
       <div className="mb-6">
         <h1 className="text-3xl font-bold mb-2">Earn</h1>
         <p className="text-muted-foreground">
-          Rendimentos, Farming e Liquidez — ganhe com seus ativos
+          Rendimentos e Liquidez — ganhe com seus ativos
         </p>
       </div>
 
       <Tabs defaultValue={initialTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-6">
+        <TabsList className="grid w-full grid-cols-2 mb-6">
           <TabsTrigger value="staking" className="flex items-center gap-2">
             <Coins className="h-4 w-4" />
             <span className="hidden sm:inline">Rendimento</span>
-          </TabsTrigger>
-          <TabsTrigger value="farming" className="flex items-center gap-2">
-            <Sprout className="h-4 w-4" />
-            <span className="hidden sm:inline">Farming</span>
           </TabsTrigger>
           <TabsTrigger value="liquidity" className="flex items-center gap-2">
             <Droplets className="h-4 w-4" />
@@ -79,12 +76,6 @@ const Staking = () => {
 
         <TabsContent value="staking">
           <EarnStaking />
-        </TabsContent>
-
-        <TabsContent value="farming">
-          <Suspense fallback={<LoadingFallback />}>
-            <FarmingPools />
-          </Suspense>
         </TabsContent>
 
         <TabsContent value="liquidity">
