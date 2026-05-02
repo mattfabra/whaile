@@ -12,7 +12,10 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useSolanaSign } from "@/hooks/useSolanaSign";
 import { LiquidityWithdrawDialog } from "./LiquidityWithdrawDialog";
+import { FarmingZapInDialog } from "./FarmingZapInDialog";
+import { Badge } from "@/components/ui/badge";
 import type { LiquidityPoolKey } from "@/services/solana/meteoraLiquidity";
+import type { FarmingPoolInfo } from "@/services/solana/meteoraFarming";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
 
