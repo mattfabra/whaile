@@ -384,7 +384,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                   <p className="text-sm font-medium">Reinvestir rendimento automaticamente</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {autoCompound
-                      ? 'Recomendado. Seus ganhos viram saldo sozinhos — juros sobre juros, sem você fazer nada.'
+                      ? 'Seus ganhos viram saldo sozinhos — juros sobre juros, sem você fazer nada.'
                       : 'Você vai precisar clicar em "Sacar rendimento" manualmente para colher os ganhos.'}
                   </p>
                 </div>
