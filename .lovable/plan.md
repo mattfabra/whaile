@@ -1,71 +1,79 @@
-Explicar de onde vem o saldo de JitoSOL e tornar o card visível em "Meu Rendimento" mesmo com saldos pequenos
+## Diagnóstico atual do Farming
 
-## De onde vem a informação do JitoSOL
+O hook `useMeteoraFarming` e o serviço `meteoraFarming.ts` **já funcionam** on-chain (Meteora DLMM, mesma engine da Liquidez). O que está quebrado é a **experiência de usuário**, não a infra.
 
-O hook `useSolanaStaking.ts` é a única fonte de verdade do saldo Premium (JitoSOL). Ele combina **3 sinais**, nesta ordem:
+### O que já está bom
+- 3 pools DLMM reais e verificadas (SOL/USDC, SOL/USDT, USDT/USDC).
+- `addLiquidity`, `removeLiquidity`, `claimFees`, `getUserPositionValue` funcionando via SDK Meteora.
+- Persistência no Supabase (`farming_deposits`).
+- **Reinvestimento Automático** (claim fees + re-deposit) implementado e disparado quando o usuário abre o app — esse é o diferencial real do Farming vs. Liquidez.
+- Simulação de ganho em BRL no diálogo de depósito.
 
-1. **RPC on-chain (Helius)** — chama `jitoStaking.getBalance()` para ler diretamente o token JitoSOL na sua carteira Solana. Esta é a fonte primária.
-2. **Token list do `UnifiedWalletContext**` (`tokens.find(t => t.mint === JITOSOL_MINT)`) — usado como fallback otimista quando o RPC retorna 0 mas a token list já indexou o saldo.
-3. `**staking_deposits` no Supabase** — guarda o histórico de depósitos para calcular **rendimento acumulado** (não o saldo em si).
+### Os 4 problemas que travam o público da Whaile
+1. **Conceito duplicado**: hoje Farming e Liquidez usam **as mesmas pools DLMM** com a mesma mecânica. O usuário leigo não entende a diferença. A Liquidez ficou ótima porque tem Zap-In (input em BRL → sistema converte). O Farming ainda exige **dois inputs separados** (SOL e USDC), o que é incompreensível para iniciantes.
+2. **Sem buffer de SOL** para taxa de rede — diferente da Liquidez que já valida `LIQUIDITY_SOL_BUFFER`.
+3. **APY inventado no skeleton** (18.5% / 15.2% / 8.7% hardcoded). Quando o RPC volta com `feeRate * 365` o número muda drasticamente — confunde o usuário.
+4. **Sem "Resgate parcial"** — o `withdraw` tira 100% sempre, sem opção de retirar só os juros.
 
-**Não pega do PersonalPortfolio.** O `PersonalPortfolio` lê do `WalletContext` (carteira simulada/legacy). O staking real lê do `UnifiedWalletContext` (carteira Solana real) + RPC direto.
+---
 
-## Por que o card não aparece em "Meu Rendimento (Staking)"
+## Approach recomendado: posicionar Farming como "Cofres Auto-Compostos"
 
-Olhando `EarnStaking.tsx` linha 201-231, o card sempre é **renderizado** (não há condição que esconda). O que pode estar acontecendo com 0.081 JitoSOL:
+A diferença conceitual fica:
 
-- O card **está ali**, mas mostrando `0.0000 SOL` porque `premiumSolEquivalent` chega como 0.
-- Causa provável: a flag `recentlyWithdrawnRef.premium` ainda está ativa (TTL 60s), forçando `premiumSolEquivalent = 0` na linha 338, **mesmo com saldo real on-chain de 0.081**.
-- O override que adicionei em `readType` (linha 134) limpa a flag quando vê saldo > `1e-4` no RPC — mas só roda quando `refreshType` é chamado. Se o RPC inicial retorna 0 (transient) e depois o usuário não dispara refresh, a flag fica.
-- Adicionalmente, o card "Resgatar" não aparece porque o botão `Resgatar` em EarnStaking apenas navega para a aba `positions`, e em `Posicoes.tsx` a condição usa `STAKING_DUST = 1e-7` — deveria pegar 0.081, mas se o `premiumSolEquivalent` é 0 por causa da flag, o card lá também some.
+| Produto | Para quem | Mecânica |
+|---|---|---|
+| **Liquidez** | Quer ver suas duas moedas trabalhando, controla o resgate | Deposita BRL → vira par → ganha fees, **resgata manualmente** |
+| **Farming (novo: "Cofre Automático")** | "Quero deixar rendendo e esquecer" | Deposita BRL → vira par → fees são **reinvestidas sozinhas** toda visita |
 
-## O que corrigir
+Mesma infra técnica, **promessa diferente**. É exatamente o padrão Yearn/Kamino vault vs. LP manual.
 
-### 1. `src/hooks/useSolanaStaking.ts`
+### Mudanças propostas
 
-Tornar a derivação final (linhas 331-346) **respeitar o token balance bruto on-chain** mesmo quando a flag `recentlyWithdrawn` ainda está ativa, desde que o RPC tenha confirmado um saldo real:
+**1. Renomear e reposicionar a UI**
+- Aba: "Farming" → "**Cofres Automáticos**" (mantém slug `farming` na rota).
+- Subtítulo: "Deposite e esqueça. Seu rendimento é reinvestido sozinho — juros sobre juros."
+- Card explicativo destaca o auto-compound como benefício principal e o badge "Reinvestimento ON" sempre visível.
 
-```ts
-// Se temos balance real do RPC (>= EPS), nunca esconder por causa da flag
-const premiumBalance =
-  balances.premiumBalance > EPS
-    ? balances.premiumBalance                    // RPC viu — sempre mostrar
-    : premiumWithdrawn ? 0 : contextJitoBalance; // só zera se RPC viu 0 E withdraw recente
-```
+**2. Adotar Zap-In em BRL (igual à Liquidez)**
+- Reaproveitar `LiquidityZapInDialog` como base → criar `FarmingZapInDialog`.
+- Input único: "Quanto você quer investir? R$ ___".
+- Sistema swappa metade via Jupiter para o token correto e deposita o par balanceado.
+- Reaproveita `useMeteoraZapIn` que já existe.
 
-A lógica acima já está assim, mas o problema é que `balances.premiumBalance` pode estar 0 porque o `setBalances` otimista do `withdraw` (linha 275-280) zerou o estado e o refresh seguinte ainda não voltou. Adicionar um efeito que, **ao detectar `contextJitoBalance > REAL_BALANCE_THRESHOLD`, força limpeza imediata da flag e refresh**:
+**3. Aplicar buffer de SOL**
+- Importar `LIQUIDITY_SOL_BUFFER` (ou criar `FARMING_SOL_BUFFER` = 0.02 SOL pela operação dupla swap+deposit).
+- Bloquear botão Depositar com aviso quando saldo SOL < buffer (mesmo padrão visual da Liquidez).
 
-```ts
-useEffect(() => {
-  if (contextJitoBalance > REAL_BALANCE_THRESHOLD && recentlyWithdrawnRef.current.premium) {
-    delete recentlyWithdrawnRef.current.premium;
-    void refreshType('premium');
-  }
-  if (contextBsolBalance > REAL_BALANCE_THRESHOLD && recentlyWithdrawnRef.current.classic) {
-    delete recentlyWithdrawnRef.current.classic;
-    void refreshType('classic');
-  }
-}, [contextJitoBalance, contextBsolBalance, refreshType]);
-```
+**4. APY honesto**
+- Remover valores hardcoded do skeleton.
+- Mostrar "Calculando rendimento..." até o RPC responder.
+- Quando responder: usar fórmula `feeRate × volume_24h / TVL × 365` em vez de `feeRate × 365` (que superestima). Fallback: badge "Rendimento variável" (mesmo padrão da Liquidez).
 
-### 2. `src/components/earn/EarnStaking.tsx`
+**5. Resgate flexível**
+- No card, dois botões: **"Sacar rendimento"** (só os fees acumulados via `claimFees`) e **"Resgatar tudo"** (atual `removeLiquidity`).
+- Reaproveitar `LiquidityWithdrawDialog` para o "Resgatar tudo" — já é polido.
 
-Hoje o card só mostra "Rendimento acumulado" quando `opt.balance > 0`, mas o **saldo é exibido sempre**. Adicionar um indicador visual claro quando há resíduo (ex: "Saldo residual: 0.081 JitoSOL — Resgate disponível") e um botão direto "Resgatar tudo" no próprio card, em vez de obrigar o usuário a navegar para a aba Posições. Isso evita o problema de "não aparece em lugar nenhum".
+**6. Pool de Cofres diferentes da Liquidez (opcional, fase 2)**
+- Para evitar 100% de sobreposição, sugerir que os Cofres usem **bins mais largos** (estratégia `BidAsk` ou `Curve` da SDK Meteora) — mais passivo, menos eficiente em capital, mas adequado pro perfil "deposita e esquece".
+- Liquidez continua com `Spot` (concentrada, mais ativa).
+- *Decisão técnica encapsulada em `addLiquidity` — fácil de mudar.*
 
-### 3. Verificação
+---
 
-Após as mudanças, abrir a aba "Meu Rendimento (Staking)" deve mostrar:
+## Arquivos a tocar
 
-- Card Premium com `0.081 JitoSOL ≈ 0.0834 SOL`
-- Botão "Resgatar tudo" funcional ali mesmo, chamando `withdraw('premium', 0, undefined, true)` (forceMax).
+- `src/components/dex/FarmingPools.tsx` — refazer UI (Zap-In, dois botões de resgate, badge auto-compound, buffer warning).
+- `src/components/earn/EarnFarming.tsx` — atualizar título/copy para "Cofres Automáticos".
+- `src/components/dex/dialogs/FarmingZapInDialog.tsx` — **novo**, baseado em `LiquidityZapInDialog`.
+- `src/hooks/useMeteoraFarming.ts` — adicionar `claimOnly()` (sacar só fees), expor `solBalance` check, remover APYs hardcoded do retorno.
+- `src/services/solana/meteoraFarming.ts` — remover APYs fake do skeleton, ajustar cálculo de APY pra usar volume quando disponível, exportar `FARMING_SOL_BUFFER`.
+- (opcional fase 2) `src/services/solana/meteoraFarming.ts` — trocar `StrategyType` em `addLiquidity` para `BidAsk`.
 
-## Resposta direta à sua pergunta
+## Comportamento final esperado
 
-**Não, o staking não pega do PersonalPortfolio.** Ele lê:
-
-1. Direto da blockchain Solana via RPC Helius (fonte primária)
-2. Da lista de tokens do `UnifiedWalletContext` (fallback)
-3. Do Supabase `staking_deposits` (apenas para calcular o rendimento, não o saldo)
-
-O card está sumindo porque uma flag interna de "recém-resgatado" está bloqueando a exibição mesmo com saldo real on-chain. O plano acima corrige isso.
-FACA PEGAR  do PERSONAL PORTFOLIO tambem
+- Usuário abre "Cofres Automáticos" → vê 3 cofres com APY real ou "Rendimento variável".
+- Clica Depositar → dialog pede **só um valor em R$** → confirma.
+- Toda vez que abrir o app, o sistema reinveste fees acumuladas automaticamente (já funciona hoje).
+- Pode "Sacar rendimento" sem desfazer a posição, ou "Resgatar tudo".
+- Se SOL < buffer, vê aviso amigável antes de tentar.
