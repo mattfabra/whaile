@@ -46,8 +46,8 @@ export const AppRoutes = () => {
       {/* Redirects - consolidate fragmented routes */}
       <Route path="/staking" element={<Navigate to="/earn?tab=staking" replace />} />
       <Route path="/dex" element={<Navigate to="/earn?tab=liquidity" replace />} />
-      <Route path="/farming" element={<Navigate to="/earn?tab=farming" replace />} />
-      <Route path="/liquidity-mining" element={<Navigate to="/earn?tab=farming" replace />} />
+      <Route path="/farming" element={<Navigate to="/earn?tab=liquidity" replace />} />
+      <Route path="/liquidity-mining" element={<Navigate to="/earn?tab=liquidity" replace />} />
       
       {/* Removed routes - redirect to home */}
       <Route path="/portfolio-analytics" element={<Navigate to="/" replace />} />

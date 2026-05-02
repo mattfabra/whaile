@@ -273,136 +273,139 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         )}
       </section>
 
-      {/* Liquidez */}
+      {/* Liquidez (Liquidez clássica + Cofres Automáticos unificados) */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Droplets className="h-4 w-4 text-primary" />
           <h3 className="font-semibold">Minha Liquidez</h3>
         </div>
-        {liquidityItems.length > 0 ? (
-          liquidityItems.map(item => {
-            const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
-            const earnUsd = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
-            return (
-              <Card key={item.poolKey} className="p-4 space-y-3">
-                <div className="flex justify-between items-start gap-2">
-                  <div className="min-w-0">
-                    <p className="font-medium">Par {item.poolKey}</p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {fmt(item.currentA)} {item.tokenASymbol} + {fmt(item.currentB, 2)} {item.tokenBSymbol}
-                    </p>
-                    {(item.earningsA > 0 || item.earningsB > 0) && (
-                      <p className="text-xs text-accent">
-                        Rendimento: +{fmt(item.earningsA, 6)} {item.tokenASymbol} • +{fmt(item.earningsB, 6)} {item.tokenBSymbol}
+        <p className="text-xs text-muted-foreground -mt-1">
+          Posições com <span className="text-accent font-medium">Auto-reinveste</span> capitalizam os ganhos sozinhas. As demais acumulam rendimento para você sacar quando quiser.
+        </p>
+
+        {(liquidityItems.length > 0 || farmingItems.length > 0) ? (
+          <>
+            {/* Liquidez clássica (sem auto-compound) */}
+            {liquidityItems.map(item => {
+              const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
+              const earnUsd = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
+              const hasEarnings = item.earningsA > 1e-7 || item.earningsB > 1e-7;
+              return (
+                <Card key={`liq-${item.poolKey}`} className="p-4 space-y-3">
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">Par {item.poolKey}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {fmt(item.currentA)} {item.tokenASymbol} + {fmt(item.currentB, 2)} {item.tokenBSymbol}
                       </p>
-                    )}
+                      {hasEarnings && (
+                        <p className="text-xs text-accent">
+                          Rendimento: +{fmt(item.earningsA, 6)} {item.tokenASymbol} • +{fmt(item.earningsB, 6)} {item.tokenBSymbol}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                      {hasEarnings && (
+                        <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
-                    <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" className="flex-1" onClick={() => onNavigateTab("liquidity")}>
+                      Adicionar mais
+                    </Button>
+                    <Button
+                      size="sm" variant="destructive" className="flex-1"
+                      disabled={!isWalletReady || liquidity.isWithdrawing}
+                      onClick={() => setWithdrawTarget(item)}
+                    >
+                      {!isWalletReady ? 'Aguardando carteira...' : liquidity.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
+                    </Button>
                   </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm" variant="destructive" className="flex-1"
-                    disabled={!isWalletReady || liquidity.isWithdrawing}
-                    onClick={() => setWithdrawTarget(item)}
-                  >
-                    {!isWalletReady ? 'Aguardando carteira...' : liquidity.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
-                  </Button>
-                  <Button size="sm" variant="outline" className="flex-1" onClick={() => onNavigateTab("liquidity")}>
-                    Adicionar mais
-                  </Button>
-                </div>
-              </Card>
-            );
-          })
+                </Card>
+              );
+            })}
+
+            {/* Cofres com auto-compound */}
+            {farmingItems.map(item => {
+              const usd = tokenUsd(item.tokenASymbol, item.depositedA, solPrice) + tokenUsd(item.tokenBSymbol, item.depositedB, solPrice);
+              const earn = farming.poolEarnings?.[item.poolKey];
+              const earnA = earn?.tokenA ?? 0;
+              const earnB = earn?.tokenB ?? 0;
+              const earnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
+              const hasEarnings = earnA > 1e-7 || earnB > 1e-7;
+              const poolInfo = farming.pools.find(p => p.key === item.poolKey);
+              const busy = farming.isWithdrawing || farming.isClaiming;
+
+              return (
+                <Card key={`farm-${item.poolKey}`} className="p-4 space-y-3">
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-medium">Par {item.poolKey}</p>
+                        <Badge variant="secondary" className="text-[10px]">
+                          <Sprout className="h-2.5 w-2.5 mr-0.5" />
+                          Auto-reinveste
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}
+                      </p>
+                      {hasEarnings && (
+                        <p className="text-xs text-accent">
+                          Rendimento acumulado: +{fmt(earnA, 6)} {item.tokenASymbol} • +{fmt(earnB, 6)} {item.tokenBSymbol}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                      {hasEarnings && (
+                        <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button
+                      size="sm" variant="outline"
+                      disabled={!isWalletReady || busy || !poolInfo}
+                      onClick={() => poolInfo && setAddMoreFarmingPool(poolInfo)}
+                    >
+                      Adicionar mais
+                    </Button>
+                    <Button
+                      size="sm" variant="outline"
+                      disabled={!isWalletReady || busy || !hasEarnings}
+                      title={!hasEarnings ? 'O reinvestimento automático já está pegando esses ganhos.' : 'Sacar apenas o rendimento sem fechar a posição'}
+                      onClick={async () => {
+                        const ok = await farming.claimOnly(item.poolKey as any);
+                        if (ok) refreshAll();
+                      }}
+                    >
+                      {farming.isClaiming ? 'Sacando...' : 'Sacar rendimento'}
+                    </Button>
+                    <Button
+                      size="sm" variant="destructive"
+                      disabled={!isWalletReady || busy}
+                      onClick={async () => {
+                        const ok = await farming.withdraw(item.poolKey as any);
+                        if (ok) refreshAll();
+                      }}
+                    >
+                      {farming.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </>
         ) : (liquidity.isDiscovering || liquidity.isLoading) ? (
           <Skeleton className="h-24 w-full" />
         ) : (
           <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de liquidez.</Card>
         )}
       </section>
-
-      {/* Cofres Automáticos (Farming) */}
-      {farmingItems.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Sprout className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Meus Cofres Automáticos</h3>
-          </div>
-          <p className="text-xs text-muted-foreground -mt-1">
-            Os rendimentos são reinvestidos sozinhos. Use "Sacar rendimento" para retirar só os ganhos sem fechar o cofre.
-          </p>
-          {farmingItems.map(item => {
-            const usd = tokenUsd(item.tokenASymbol, item.depositedA, solPrice) + tokenUsd(item.tokenBSymbol, item.depositedB, solPrice);
-            const earn = farming.poolEarnings?.[item.poolKey];
-            const earnA = earn?.tokenA ?? 0;
-            const earnB = earn?.tokenB ?? 0;
-            const earnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
-            const hasEarnings = earnA > 1e-7 || earnB > 1e-7;
-            const poolInfo = farming.pools.find(p => p.key === item.poolKey);
-            const busy = farming.isWithdrawing || farming.isClaiming;
-
-            return (
-              <Card key={item.poolKey} className="p-4 space-y-3">
-                <div className="flex justify-between items-start gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-medium">Par {item.poolKey}</p>
-                      <Badge variant="secondary" className="text-[10px]">Auto-reinveste</Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}
-                    </p>
-                    {hasEarnings && (
-                      <p className="text-xs text-accent">
-                        Rendimento acumulado: +{fmt(earnA, 6)} {item.tokenASymbol} • +{fmt(earnB, 6)} {item.tokenBSymbol}
-                      </p>
-                    )}
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
-                    {hasEarnings && (
-                      <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <Button
-                    size="sm" variant="outline"
-                    disabled={!isWalletReady || busy || !poolInfo}
-                    onClick={() => poolInfo && setAddMoreFarmingPool(poolInfo)}
-                  >
-                    Adicionar mais
-                  </Button>
-                  <Button
-                    size="sm" variant="outline"
-                    disabled={!isWalletReady || busy || !hasEarnings}
-                    onClick={async () => {
-                      const ok = await farming.claimOnly(item.poolKey as any);
-                      if (ok) refreshAll();
-                    }}
-                  >
-                    {farming.isClaiming ? 'Sacando...' : 'Sacar rendimento'}
-                  </Button>
-                  <Button
-                    size="sm" variant="destructive"
-                    disabled={!isWalletReady || busy}
-                    onClick={async () => {
-                      const ok = await farming.withdraw(item.poolKey as any);
-                      if (ok) refreshAll();
-                    }}
-                  >
-                    {farming.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
-        </section>
-      )}
 
       {/* RWA */}
       {usdy.balance > 0 && (
