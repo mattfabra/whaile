@@ -20,58 +20,15 @@ interface OnboardingFlowProps {
 export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) => {
   const navigate = useNavigate();
   const { refreshProfile } = useAuth();
-  const { state, isLoading, answerQuestion, goToPreviousQuestion, getCurrentQuestion } = useOnboarding();
-  const [showWelcome, setShowWelcome] = useState(true);
-  const [displayedText, setDisplayedText] = useState('');
-  const [showCompletion, setShowCompletion] = useState(false);
-  
-  // Flow states: welcome → questions → accountCreation → personalization → whatsapp → done
-  const [showAccountCreation, setShowAccountCreation] = useState(false);
+  const { state } = useOnboarding();
+
+  // Flow simplificado: accountCreation → personalization → whatsapp → done
+  // (Questionário inicial do Alfred removido a pedido do produto.)
+  const [showAccountCreation, setShowAccountCreation] = useState(true);
   const [showPersonalization, setShowPersonalization] = useState(false);
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
-  
-  const currentQuestion = getCurrentQuestion();
-
-  const welcomeMessage = "Olá! Antes de entrar na WhAiLe, quero conhecer melhor o seu perfil para oferecer a melhor experiência. Responda a algumas perguntas rápidas 👇";
-
-  // Typing effect for welcome message
-  useEffect(() => {
-    if (showWelcome) {
-      let index = 0;
-      const interval = setInterval(() => {
-        if (index <= welcomeMessage.length) {
-          setDisplayedText(welcomeMessage.slice(0, index));
-          index++;
-        } else {
-          clearInterval(interval);
-        }
-      }, 30);
-      return () => clearInterval(interval);
-    }
-  }, [showWelcome]);
-
-  const handleStartOnboarding = () => {
-    setShowWelcome(false);
-  };
-
-  const handleAnswer = async (answer: string) => {
-    await answerQuestion(answer);
-  };
-
-  // After questionnaire completes → show account creation
-  useEffect(() => {
-    if (state.isComplete && state.userProfile && !showAccountCreation && !showPersonalization) {
-      console.log('✅ [ONBOARDING] Questionário completo, mostrando criação de conta');
-      setShowCompletion(true);
-      const timer = setTimeout(() => {
-        setShowCompletion(false);
-        setShowAccountCreation(true);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [state.isComplete, state.userProfile, showAccountCreation, showPersonalization]);
 
   // After Privy account created → show personalization
   const handleAccountCreated = (address: string) => {
