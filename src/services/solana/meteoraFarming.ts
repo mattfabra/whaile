@@ -67,12 +67,17 @@ async function getDlmmPool(poolKey: PoolKey): Promise<DLMM> {
 const POOLS_INFO_TTL_MS = 60_000;
 let poolsInfoCache: { data: FarmingPoolInfo[]; timestamp: number } | null = null;
 
+// Safety buffer for the 2-step Cofres flow (zap-in swap + addLiquidity).
+// Higher than the simpler liquidity flow because of the extra Jupiter swap leg.
+export const FARMING_SOL_BUFFER = 0.08;
+
 export function invalidatePoolsInfoCache() {
   poolsInfoCache = null;
 }
 
 /**
  * Build static skeleton (no RPC) — useful for instant first paint.
+ * APY starts as 0 ("Calculando...") and is filled by per-pool RPC fetches.
  */
 export function getPoolsInfoSkeleton(): FarmingPoolInfo[] {
   return Object.entries(DLMM_POOLS).map(([key, pool]) => {
@@ -83,7 +88,7 @@ export function getPoolsInfoSkeleton(): FarmingPoolInfo[] {
       address: pool.address,
       tokenA: pool.tokenA,
       tokenB: pool.tokenB,
-      estimatedApy: key === 'SOL/USDC' ? 18.5 : key === 'SOL/USDT' ? 15.2 : 8.7,
+      estimatedApy: 0,
       tvl: null,
       feeRate: null,
       activeBinId: null,
@@ -103,11 +108,13 @@ async function fetchPoolInfoSingle(poolKey: PoolKey): Promise<FarmingPoolInfo> {
     activeBinId = activeBin.binId;
     const lbPair = dlmmPool.lbPair;
     feeRate = lbPair.parameters.baseFactor / 10000;
-    estimatedApy = feeRate * 365 * 100;
+    // Honest fallback: feeRate * 365 superestima muito (assume 100% turnover diário).
+    // Sem volume real, marcamos como 0 ("Rendimento variável" na UI).
+    estimatedApy = 0;
     console.log(`[MeteoraFarming] ${poolKey}: activeBin=${activeBinId}, feeRate=${feeRate}`);
   } catch (err) {
     console.warn(`[MeteoraFarming] Failed to fetch on-chain data for ${poolKey}:`, err);
-    estimatedApy = poolKey === 'SOL/USDC' ? 18.5 : poolKey === 'SOL/USDT' ? 15.2 : 8.7;
+    estimatedApy = 0;
   }
 
   return {
