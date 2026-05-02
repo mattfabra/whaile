@@ -10,8 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CheckCircle2, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { CheckCircle2, Loader2, AlertTriangle, ArrowRight, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Switch } from '@/components/ui/switch';
 import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { LIQUIDITY_SOL_BUFFER, LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
