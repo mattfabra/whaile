@@ -119,5 +119,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         isLoading={isCreatingProfile}
       />
     );
+  }
+
   return null;
 };
