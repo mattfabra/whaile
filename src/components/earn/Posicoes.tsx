@@ -12,7 +12,10 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useSolanaSign } from "@/hooks/useSolanaSign";
 import { LiquidityWithdrawDialog } from "./LiquidityWithdrawDialog";
+import { FarmingZapInDialog } from "./FarmingZapInDialog";
+import { Badge } from "@/components/ui/badge";
 import type { LiquidityPoolKey } from "@/services/solana/meteoraLiquidity";
+import type { FarmingPoolInfo } from "@/services/solana/meteoraFarming";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
 
@@ -56,6 +59,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     poolKey: string; tokenASymbol: string; tokenBSymbol: string;
     currentA: number; currentB: number; earningsA: number; earningsB: number;
   } | null>(null);
+  const [addMoreFarmingPool, setAddMoreFarmingPool] = useState<FarmingPoolInfo | null>(null);
 
   if (!isAuthenticated) {
     return (
@@ -320,33 +324,80 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         )}
       </section>
 
-      {/* Farming */}
+      {/* Cofres Automáticos (Farming) */}
       {farmingItems.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Sprout className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Meus Grupos de Investimento</h3>
+            <h3 className="font-semibold">Meus Cofres Automáticos</h3>
           </div>
+          <p className="text-xs text-muted-foreground -mt-1">
+            Os rendimentos são reinvestidos sozinhos. Use "Sacar rendimento" para retirar só os ganhos sem fechar o cofre.
+          </p>
           {farmingItems.map(item => {
             const usd = tokenUsd(item.tokenASymbol, item.depositedA, solPrice) + tokenUsd(item.tokenBSymbol, item.depositedB, solPrice);
+            const earn = farming.poolEarnings?.[item.poolKey];
+            const earnA = earn?.tokenA ?? 0;
+            const earnB = earn?.tokenB ?? 0;
+            const earnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
+            const hasEarnings = earnA > 1e-7 || earnB > 1e-7;
+            const poolInfo = farming.pools.find(p => p.key === item.poolKey);
+            const busy = farming.isWithdrawing || farming.isClaiming;
+
             return (
               <Card key={item.poolKey} className="p-4 space-y-3">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="font-medium">Par {item.poolKey}</p>
-                    <p className="text-xs text-muted-foreground">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-medium">Par {item.poolKey}</p>
+                      <Badge variant="secondary" className="text-[10px]">Auto-reinveste</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate">
                       {fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}
                     </p>
+                    {hasEarnings && (
+                      <p className="text-xs text-accent">
+                        Rendimento acumulado: +{fmt(earnA, 6)} {item.tokenASymbol} • +{fmt(earnB, 6)} {item.tokenBSymbol}
+                      </p>
+                    )}
                   </div>
-                  <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                  <div className="text-right shrink-0">
+                    <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                    {hasEarnings && (
+                      <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                    )}
+                  </div>
                 </div>
-                <Button
-                  size="sm" variant="destructive" className="w-full"
-                  disabled={farming.isWithdrawing}
-                  onClick={() => farming.withdraw(item.poolKey as any)}
-                >
-                  Resgatar tudo
-                </Button>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    size="sm" variant="outline"
+                    disabled={!isWalletReady || busy || !poolInfo}
+                    onClick={() => poolInfo && setAddMoreFarmingPool(poolInfo)}
+                  >
+                    Adicionar mais
+                  </Button>
+                  <Button
+                    size="sm" variant="outline"
+                    disabled={!isWalletReady || busy || !hasEarnings}
+                    onClick={async () => {
+                      const ok = await farming.claimOnly(item.poolKey as any);
+                      if (ok) refreshAll();
+                    }}
+                  >
+                    {farming.isClaiming ? 'Sacando...' : 'Sacar rendimento'}
+                  </Button>
+                  <Button
+                    size="sm" variant="destructive"
+                    disabled={!isWalletReady || busy}
+                    onClick={async () => {
+                      const ok = await farming.withdraw(item.poolKey as any);
+                      if (ok) refreshAll();
+                    }}
+                  >
+                    {farming.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
+                  </Button>
+                </div>
               </Card>
             );
           })}
@@ -388,6 +439,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         solPrice={solPrice}
         brlRate={brlRate}
         isWalletReady={isWalletReady}
+      />
+
+      <FarmingZapInDialog
+        open={!!addMoreFarmingPool}
+        onClose={() => setAddMoreFarmingPool(null)}
+        pool={addMoreFarmingPool}
+        onSuccess={() => {
+          setAddMoreFarmingPool(null);
+          refreshAll();
+        }}
       />
     </div>
   );
