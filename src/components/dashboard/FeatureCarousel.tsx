@@ -47,7 +47,7 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     return savedPosition ? parseInt(savedPosition, 10) : 0;
   });
   
-  const features: FeatureItem[] = [
+  const allFeatures: FeatureItem[] = [
     { 
       id: "quicktrade", 
       title: "Quick Trade 💰", 
@@ -79,6 +79,10 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
       redirectPath: "/defi-insurance"
     }
   ];
+
+  // Crypto Market temporarily hidden from the carousel (mantido no código).
+  const HIDDEN_FEATURE_IDS = new Set<string>(["trendscrypto"]);
+  const features = allFeatures.filter(f => !HIDDEN_FEATURE_IDS.has(f.id));
   
   // Check for openTrends and openCryptoMarket parameters and auto-open modals
   useEffect(() => {
