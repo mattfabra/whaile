@@ -145,12 +145,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
 
   const handleConfirm = async () => {
     if (!pool || !preview) return;
-    // Defense in depth: re-check SOL right before executing
+    if (exceedsBalance) {
+      toast.error(`Saldo insuficiente. Você tem ${rawBalance.toFixed(source === 'SOL' ? 4 : 2)} ${source} disponível.`);
+      return;
+    }
     if (solInsufficient) {
-      toast.error(
-        `SOL insuficiente para criar a posição. Você precisa manter pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre na carteira para taxas e rent. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
-        { duration: 8000 }
-      );
+      toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre para taxas de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
       return;
     }
     const ok = await execute({
