@@ -78,6 +78,8 @@ export const useMeteoraZapIn = () => {
     source: ZapSourceToken;
     sourceAmount: number;
     preview: ZapInPreview;
+    /** Persistence overrides — used by the Farming "Cofres" flow */
+    persistAs?: { poolName: string; autoCompound: boolean };
   }): Promise<boolean> => {
     if (!address) {
       toast.error('Conecte sua carteira primeiro');
