@@ -59,6 +59,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     poolKey: string; tokenASymbol: string; tokenBSymbol: string;
     currentA: number; currentB: number; earningsA: number; earningsB: number;
   } | null>(null);
+  const [addMoreFarmingPool, setAddMoreFarmingPool] = useState<FarmingPoolInfo | null>(null);
 
   if (!isAuthenticated) {
     return (
