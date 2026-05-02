@@ -33,7 +33,7 @@ export interface PoolEarnings {
 }
 
 export const useMeteoraFarming = () => {
-  const { address, signTransaction, isConnected } = useUnifiedWallet();
+  const { address, signTransaction, isConnected, solBalance } = useUnifiedWallet();
   const REQUEST_TIMEOUT_MS = 8000;
 
   const [pools, setPools] = useState<FarmingPoolInfo[]>([]);
@@ -43,6 +43,7 @@ export const useMeteoraFarming = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [isClaiming, setIsClaiming] = useState(false);
   const [isCompounding, setIsCompounding] = useState(false);
 
   // Load pools info — incremental: skeleton first, per-pool RPC updates in parallel
