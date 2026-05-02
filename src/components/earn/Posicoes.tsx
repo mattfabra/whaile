@@ -440,6 +440,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         brlRate={brlRate}
         isWalletReady={isWalletReady}
       />
+
+      <FarmingZapInDialog
+        open={!!addMoreFarmingPool}
+        onClose={() => setAddMoreFarmingPool(null)}
+        pool={addMoreFarmingPool}
+        onSuccess={() => {
+          setAddMoreFarmingPool(null);
+          refreshAll();
+        }}
+      />
     </div>
   );
 };
