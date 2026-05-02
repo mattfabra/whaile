@@ -41,6 +41,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
   const [solUsd, setSolUsd] = useState<number>(0);
   const [preview, setPreview] = useState<ZapInPreview | null>(null);
   const [autoPickedSource, setAutoPickedSource] = useState(false);
+  // Reinvestimento automático — default ON. O usuário pode desligar se quiser
+  // colher os ganhos manualmente em vez de virarem juros sobre juros.
+  const [autoCompound, setAutoCompound] = useState(true);
 
   const usdBrlSafe = usdBrl ?? 5;
 
