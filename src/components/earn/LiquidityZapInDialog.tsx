@@ -297,9 +297,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                 <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
               </p>
             )}
-            {exceedsBalance && !solInsufficient && (
+            {exceedsBalance && (
               <p className="text-xs text-destructive mt-1">
-                Saldo de {source} insuficiente para esse valor. Disponível: {fmtBrl(balancesBrl[source])}.
+                Saldo insuficiente. Você tem {rawBalance.toFixed(source === 'SOL' ? 4 : 2)} {source} disponível.
               </p>
             )}
           </div>
