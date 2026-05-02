@@ -15,7 +15,9 @@ const Earn = () => {
   const [searchParams] = useSearchParams();
   const { isConnected } = useUnifiedWallet();
 
-  const initialTab = searchParams.get('tab') || 'positions';
+  // 'farming' foi unificado em 'liquidity' — qualquer link antigo cai em Liquidez.
+  const rawTab = searchParams.get('tab') || 'positions';
+  const initialTab = rawTab === 'farming' ? 'liquidity' : rawTab;
   const [activeTab, setActiveTab] = useState(initialTab);
 
   if (!isConnected) {
