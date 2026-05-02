@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Wallet, Coins, Droplets, Sprout, Landmark, RefreshCw, TrendingUp } from "lucide-react";
+import { Wallet, Coins, Droplets, Sprout, Landmark, RefreshCw, TrendingUp, Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
 import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
@@ -289,20 +290,36 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             {liquidityItems.map(item => {
               const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
               const earnUsd = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
-              const hasEarnings = item.earningsA > 1e-7 || item.earningsB > 1e-7;
+              // Same threshold used by the withdraw modal — fees acumuladas via SDK Meteora.
+              const hasEarnings = earnUsd > 0.001;
+              const balanceDiffers =
+                Math.abs(item.currentA - item.depositedA) > 1e-6 ||
+                Math.abs(item.currentB - item.depositedB) > 1e-6;
               return (
                 <Card key={`liq-${item.poolKey}`} className="p-4 space-y-3">
                   <div className="flex justify-between items-start gap-2">
                     <div className="min-w-0">
                       <p className="font-medium">Par {item.poolKey}</p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {fmt(item.currentA)} {item.tokenASymbol} + {fmt(item.currentB, 2)} {item.tokenBSymbol}
+                      <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                        <span>
+                          Saldo atual: {fmt(item.currentA)} {item.tokenASymbol} + {fmt(item.currentB, 2)} {item.tokenBSymbol}
+                        </span>
+                        {balanceDiffers && (
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Info className="h-3 w-3 text-muted-foreground cursor-help shrink-0" />
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-[260px] text-xs">
+                                O saldo pode diferir do depositado ({fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}) devido ao rebalanceamento automático da pool.
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        )}
                       </p>
-                      {hasEarnings && (
-                        <p className="text-xs text-accent">
-                          Rendimento: +{fmt(item.earningsA, 6)} {item.tokenASymbol} • +{fmt(item.earningsB, 6)} {item.tokenBSymbol}
-                        </p>
-                      )}
+                      <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
+                        Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
+                      </p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>

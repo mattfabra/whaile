@@ -112,14 +112,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
-  const exceedsBalance = sourceAmount > sourceBalance + 1e-9;
+  // ─── Distinguishing "no balance" from "no buffer for fees" ───
+  // 1) Did the user type a value > what they actually hold? (raw balance, no buffer)
+  const rawBalance =
+    source === 'SOL' ? solBalance : source === 'USDC' ? usdcBalance : usdtBalance;
+  const exceedsBalance = sourceAmount > rawBalance + 1e-9;
 
-  // ─── PARTE 1: Validate SOL upfront, BEFORE any swap/preview ───
-  // Estimate SOL used by the position itself (only when paying with SOL).
-  // Worst case: assume entire sourceAmount in SOL is spent.
+  // 2) After spending the position amount in SOL (or 0 if paying with stables),
+  //    is there still ≥ buffer free for fees/rent?
   const solUsedInPosition = source === 'SOL' ? sourceAmount : 0;
   const solAfterPosition = solBalance - solUsedInPosition;
-  const solInsufficient = solAfterPosition < LIQUIDITY_SOL_BUFFER - 1e-9;
+  // Only flag the buffer issue when the value itself FITS the balance — otherwise
+  // it's just "saldo insuficiente", not a buffer problem.
+  const solInsufficient = !exceedsBalance && solAfterPosition < LIQUIDITY_SOL_BUFFER - 1e-9;
 
   // Debounced preview fetch — gated on SOL sufficiency to avoid wasteful Jupiter calls
   useEffect(() => {
@@ -140,12 +145,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
 
   const handleConfirm = async () => {
     if (!pool || !preview) return;
-    // Defense in depth: re-check SOL right before executing
+    if (exceedsBalance) {
+      toast.error(`Saldo insuficiente. Você tem ${rawBalance.toFixed(source === 'SOL' ? 4 : 2)} ${source} disponível.`);
+      return;
+    }
     if (solInsufficient) {
-      toast.error(
-        `SOL insuficiente para criar a posição. Você precisa manter pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre na carteira para taxas e rent. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
-        { duration: 8000 }
-      );
+      toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre para taxas de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
       return;
     }
     const ok = await execute({
@@ -204,14 +209,25 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* SOL upfront validation banner */}
-          {solInsufficient && (
+          {/* Balance/buffer banners — distinct messages */}
+          {exceedsBalance && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 flex-shrink-0" />
+              <div className="text-xs text-foreground space-y-1">
+                <p className="font-semibold">Saldo insuficiente</p>
+                <p className="text-muted-foreground">
+                  Você tem {rawBalance.toFixed(source === 'SOL' ? 4 : 2)} {source} disponível.
+                </p>
+              </div>
+            </div>
+          )}
+          {!exceedsBalance && solInsufficient && (
             <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
               <div className="text-xs text-foreground space-y-1">
-                <p className="font-semibold">SOL insuficiente para criar posição</p>
+                <p className="font-semibold">Reserve SOL para taxas de rede</p>
                 <p className="text-muted-foreground">
-                  Você precisa ter pelo menos {LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre {source === 'SOL' ? 'além do valor investido' : 'na carteira para taxas e rent'}. Saldo atual: {solBalance.toFixed(4)} SOL.
+                  Mantenha pelo menos {LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre na carteira para cobrir taxas e rent. Saldo atual: {solBalance.toFixed(4)} SOL.
                 </p>
               </div>
             </div>
@@ -281,9 +297,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                 <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
               </p>
             )}
-            {exceedsBalance && !solInsufficient && (
+            {exceedsBalance && (
               <p className="text-xs text-destructive mt-1">
-                Saldo de {source} insuficiente para esse valor. Disponível: {fmtBrl(balancesBrl[source])}.
+                Saldo insuficiente. Você tem {rawBalance.toFixed(source === 'SOL' ? 4 : 2)} {source} disponível.
               </p>
             )}
           </div>
@@ -368,7 +384,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
                   <p className="text-sm font-medium">Reinvestir rendimento automaticamente</p>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {autoCompound
-                      ? 'Recomendado. Seus ganhos viram saldo sozinhos — juros sobre juros, sem você fazer nada.'
+                      ? 'Seus ganhos viram saldo sozinhos — juros sobre juros, sem você fazer nada.'
                       : 'Você vai precisar clicar em "Sacar rendimento" manualmente para colher os ganhos.'}
                   </p>
                 </div>
