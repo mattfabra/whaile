@@ -59,6 +59,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
       setBrlAmount('');
       setPreview(null);
       setAutoPickedSource(false);
+      setAutoCompound(true);
       resetProgress();
       getSolUsdPrice().then(setSolUsd).catch(() => setSolUsd(0));
       // Default source preference: stables for stable-stable pools, otherwise SOL
