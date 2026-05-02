@@ -63,7 +63,7 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     { 
       id: "earn", 
       title: "Earn 🌱", 
-      description: "Staking, Farming, Liquidez e Renda Real - ganhe rendimentos com seus ativos",
+      description: "Staking, Liquidez e Renda Real - ganhe rendimentos com seus ativos",
       redirectPath: "/earn"
     },
     { 
