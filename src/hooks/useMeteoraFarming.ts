@@ -322,6 +322,41 @@ export const useMeteoraFarming = () => {
     }
   }, [address]);
 
+  // Claim only the accrued fees (rendimento) without unwinding the position
+  const claimOnly = useCallback(async (poolKey: PoolKey) => {
+    if (!address || !signTransaction) {
+      toast.error('Conecte sua carteira primeiro');
+      return false;
+    }
+
+    setIsClaiming(true);
+    const toastId = `claim-${poolKey}`;
+    toast.loading('Sacando rendimento acumulado...', { id: toastId });
+    try {
+      const result = await claimFees(signTransaction, address, poolKey);
+      if (!result.success) {
+        toast.error(result.error || 'Falha ao sacar rendimento', { id: toastId });
+        return false;
+      }
+      if (result.claimedA <= 0 && result.claimedB <= 0) {
+        toast.info('Ainda não há rendimento para sacar neste cofre.', { id: toastId });
+        return false;
+      }
+      toast.success(
+        `Rendimento creditado: +${result.claimedA.toFixed(4)} / +${result.claimedB.toFixed(2)}`,
+        { id: toastId, duration: 6000 },
+      );
+      await loadUserDeposits();
+      return true;
+    } catch (err) {
+      console.error('[useMeteoraFarming] Claim only error:', err);
+      toast.error('Falha ao sacar rendimento', { id: toastId });
+      return false;
+    } finally {
+      setIsClaiming(false);
+    }
+  }, [address, signTransaction, loadUserDeposits]);
+
   // Get aggregated deposit for a pool
   const getPoolDeposit = useCallback((poolKey: string) => {
     const poolDeposits = userDeposits.filter(d => d.pool === poolKey);
