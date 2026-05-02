@@ -91,7 +91,7 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     
     if (openTrends === 'true') {
       // Find CryptoTrends feature (index 1)
-      const cryptoTrendsFeature = features.find(f => f.id === "trendscrypto");
+      const cryptoTrendsFeature = allFeatures.find(f => f.id === "trendscrypto");
       if (cryptoTrendsFeature) {
         setSelectedFeature(cryptoTrendsFeature);
         setActiveFeatureIndex(1); // Set carousel to CryptoTrends position
@@ -105,7 +105,7 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
     
     if (openCryptoMarket === 'true') {
       // Find CryptoMarket feature (index 1)
-      const cryptoMarketFeature = features.find(f => f.id === "trendscrypto");
+      const cryptoMarketFeature = allFeatures.find(f => f.id === "trendscrypto");
       if (cryptoMarketFeature) {
         setSelectedFeature(cryptoMarketFeature);
         setActiveFeatureIndex(1); // Set carousel to CryptoMarket position
