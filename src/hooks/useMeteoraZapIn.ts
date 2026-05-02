@@ -133,18 +133,23 @@ export const useMeteoraZapIn = () => {
 
       // Persist deposit so existing positions/withdraw flow keeps working
       try {
+        const poolName = opts.persistAs?.poolName ?? `liq-${opts.poolKey}`;
+        const autoCompound = opts.persistAs?.autoCompound ?? false;
         await supabase.from('farming_deposits').insert({
           wallet_address: address,
-          pool: `liq-${opts.poolKey}`,
+          pool: poolName,
           amount_token_a: result.amountADeposited,
           amount_token_b: result.amountBDeposited,
-          auto_compound: false,
+          auto_compound: autoCompound,
         });
       } catch (dbErr) {
         console.warn('[useMeteoraZapIn] Failed to persist deposit:', dbErr);
       }
 
-      toast.success('✅ Investimento de Liquidez realizado! Acompanhe o rendimento em "Posições"', { duration: 7000 });
+      const successMsg = opts.persistAs?.autoCompound
+        ? '✅ Depósito no Cofre realizado! Seu rendimento será reinvestido automaticamente.'
+        : '✅ Investimento de Liquidez realizado! Acompanhe o rendimento em "Posições"';
+      toast.success(successMsg, { duration: 7000 });
       return true;
     } catch (err: any) {
       console.error('[useMeteoraZapIn] Execute error:', err);
