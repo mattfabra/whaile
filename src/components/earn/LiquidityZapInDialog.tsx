@@ -112,14 +112,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
-  const exceedsBalance = sourceAmount > sourceBalance + 1e-9;
+  // ─── Distinguishing "no balance" from "no buffer for fees" ───
+  // 1) Did the user type a value > what they actually hold? (raw balance, no buffer)
+  const rawBalance =
+    source === 'SOL' ? solBalance : source === 'USDC' ? usdcBalance : usdtBalance;
+  const exceedsBalance = sourceAmount > rawBalance + 1e-9;
 
-  // ─── PARTE 1: Validate SOL upfront, BEFORE any swap/preview ───
-  // Estimate SOL used by the position itself (only when paying with SOL).
-  // Worst case: assume entire sourceAmount in SOL is spent.
+  // 2) After spending the position amount in SOL (or 0 if paying with stables),
+  //    is there still ≥ buffer free for fees/rent?
   const solUsedInPosition = source === 'SOL' ? sourceAmount : 0;
   const solAfterPosition = solBalance - solUsedInPosition;
-  const solInsufficient = solAfterPosition < LIQUIDITY_SOL_BUFFER - 1e-9;
+  // Only flag the buffer issue when the value itself FITS the balance — otherwise
+  // it's just "saldo insuficiente", not a buffer problem.
+  const solInsufficient = !exceedsBalance && solAfterPosition < LIQUIDITY_SOL_BUFFER - 1e-9;
 
   // Debounced preview fetch — gated on SOL sufficiency to avoid wasteful Jupiter calls
   useEffect(() => {
