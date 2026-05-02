@@ -154,6 +154,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onS
       source,
       sourceAmount,
       preview,
+      // Quando o reinvestimento automático está ON, persistimos sem o prefixo
+      // `liq-` para que o hook do auto-compound encontre a posição. Quando OFF,
+      // mantemos o prefixo padrão (`liq-{poolKey}`) — comportamento clássico de Liquidez.
+      persistAs: autoCompound
+        ? { poolName: pool.key, autoCompound: true }
+        : undefined,
     });
     if (ok) {
       onSuccess();
