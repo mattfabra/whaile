@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Coins, Droplets, Sprout, Landmark, LayoutDashboard } from "lucide-react";
+import { ArrowLeft, Coins, Droplets, Landmark, LayoutDashboard } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WalletGate } from "@/components/earn/WalletGate";
 import { EarnStaking } from "@/components/earn/EarnStaking";
 import { EarnLiquidity } from "@/components/earn/EarnLiquidity";
-import { EarnFarming } from "@/components/earn/EarnFarming";
 import { EarnRealYield } from "@/components/earn/EarnRealYield";
 import { Posicoes } from "@/components/earn/Posicoes";
 
