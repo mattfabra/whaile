@@ -1577,6 +1577,7 @@ export type Database = {
       }
       get_user_voting_power: { Args: { p_user_id: string }; Returns: number }
       is_email_verified: { Args: { p_user_id: string }; Returns: boolean }
+      is_owner_wallet: { Args: { p_wallet: string }; Returns: boolean }
       verify_wallet_ownership: {
         Args: {
           p_message: string
