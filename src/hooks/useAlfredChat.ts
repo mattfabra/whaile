@@ -400,6 +400,72 @@ export function useAlfredChat() {
       // Build user assets snapshot — when loading/disconnected, omit balances
       // so the backend doesn't confuse "still syncing" with "actually empty".
       const isReady = walletStatus === "connected";
+      const solPrice = earn.solPrice || 0;
+      const brlRate = earn.brlRate || 0;
+      const tokenUsd = (sym: string, amt: number) =>
+        sym === "SOL" ? amt * solPrice : amt; // stablecoins ≈ USD
+      const STAKING_APY: Record<string, number> = { classic: 6.8, premium: 7.2 };
+      const FARMING_APY = 12;
+      const LIQUIDITY_APY = 9;
+      const RWA_APY = 5.2;
+
+      const stakingEnriched = (earn.stakingPositions || []).map((p) => {
+        const valueUsd = p.solEquivalent * solPrice;
+        return {
+          type: p.type,
+          tokenBalance: p.tokenBalance,
+          solEquivalent: p.solEquivalent,
+          apy: STAKING_APY[p.type] ?? 7,
+          valueUsd,
+          valueBrl: valueUsd * brlRate,
+        };
+      });
+      const farmingEnriched = (earn.farmingPositions || []).map((p) => {
+        const valueUsd =
+          tokenUsd(p.tokenASymbol, p.depositedA) +
+          tokenUsd(p.tokenBSymbol, p.depositedB);
+        return {
+          pool: p.poolKey,
+          tokenASymbol: p.tokenASymbol,
+          tokenBSymbol: p.tokenBSymbol,
+          amountA: p.depositedA,
+          amountB: p.depositedB,
+          apy: FARMING_APY,
+          valueUsd,
+          valueBrl: valueUsd * brlRate,
+        };
+      });
+      const liquidityEnriched = (earn.liquidityPositions || []).map((p) => {
+        const valueUsd =
+          tokenUsd(p.tokenASymbol, p.currentA) +
+          tokenUsd(p.tokenBSymbol, p.currentB);
+        return {
+          pool: p.poolKey,
+          tokenASymbol: p.tokenASymbol,
+          tokenBSymbol: p.tokenBSymbol,
+          amountA: p.currentA,
+          amountB: p.currentB,
+          depositedA: p.depositedA,
+          depositedB: p.depositedB,
+          feesA: p.earningsA,
+          feesB: p.earningsB,
+          apy: LIQUIDITY_APY,
+          valueUsd,
+          valueBrl: valueUsd * brlRate,
+        };
+      });
+      const rwaEnriched = (earn.rwaPositions || []).map((r) => ({
+        asset: r.asset,
+        amountUsdc: r.balance,
+        apy: RWA_APY,
+      }));
+
+      const walletUsd = isReady
+        ? solBalance * solPrice +
+          tokens.reduce((s, t) => s + tokenUsd(t.symbol || "", t.amount), 0)
+        : 0;
+      const positionsUsd = earn.summary.totalCurrentUsd;
+
       const userAssets: UserAssetsSnapshot = {
         walletStatus,
         solBalance: isReady ? solBalance : 0,
@@ -407,25 +473,18 @@ export function useAlfredChat() {
           ? tokens.map(t => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals }))
           : [],
         positions: {
-          staking: (earn.stakingPositions || []).map((p: any) => ({
-            type: p.type,
-            tokenBalance: p.tokenBalance,
-            solEquivalent: p.solEquivalent,
-          })),
-          farming: (earn.farmingPositions || []).map((p: any) => ({
-            pool: p.poolKey,
-            amountA: p.depositedA,
-            amountB: p.depositedB,
-          })),
-          liquidity: (earn.liquidityPositions || []).map((p: any) => ({
-            pool: p.poolKey,
-            amountA: p.currentA,
-            amountB: p.currentB,
-          })),
-          rwa: (earn.rwaPositions || []).map((p: any) => ({
-            asset: p.asset || p.id,
-            amountUsdc: p.balance || 0,
-          })),
+          staking: stakingEnriched,
+          farming: farmingEnriched,
+          liquidity: liquidityEnriched,
+          rwa: rwaEnriched,
+        },
+        portfolioTotals: {
+          walletUsd,
+          walletBrl: walletUsd * brlRate,
+          positionsUsd,
+          positionsBrl: positionsUsd * brlRate,
+          totalUsd: walletUsd + positionsUsd,
+          totalBrl: (walletUsd + positionsUsd) * brlRate,
         },
       };
 
