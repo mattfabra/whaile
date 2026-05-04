@@ -687,10 +687,15 @@ interface UserAssetsSnapshot {
   solBalance?: number;
   tokens?: Array<{ mint: string; symbol?: string; amount: number; decimals: number }>;
   positions?: {
-    staking?: Array<{ type: string; tokenBalance: number; solEquivalent: number }>;
-    farming?: Array<{ pool: string; amountA: number; amountB: number }>;
-    liquidity?: Array<{ pool: string; amountA: number; amountB: number }>;
-    rwa?: Array<{ asset: string; amountUsdc: number }>;
+    staking?: Array<{ type: string; tokenBalance: number; solEquivalent: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
+    farming?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; apy?: number; valueUsd?: number; valueBrl?: number }>;
+    liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
+    rwa?: Array<{ asset: string; amountUsdc: number; apy?: number }>;
+  };
+  portfolioTotals?: {
+    walletUsd?: number; walletBrl?: number;
+    positionsUsd?: number; positionsBrl?: number;
+    totalUsd?: number; totalBrl?: number;
   };
 }
 
