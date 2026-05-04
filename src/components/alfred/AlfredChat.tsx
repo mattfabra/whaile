@@ -291,8 +291,23 @@ export function AlfredChat() {
         </div>
       </div>
 
-      {/* Confirmation modal */}
-      {confirmationData && (
+      {/* Confirmation modal — Liquidity uses the rich Earn dialog; everything else uses Alfred's generic confirm */}
+      {confirmationData && isLiquidityFlow && liquidityIntent && (
+        <LiquidityZapInDialog
+          key={confirmationData.id || `liq-${confirmationData.summary}`}
+          open={true}
+          pool={liquidityIntent.pool}
+          initialSource={liquidityIntent.initialSource}
+          initialSourceAmount={liquidityIntent.initialSourceAmount}
+          initialBrlAmount={liquidityIntent.initialBrlAmount}
+          onClose={() => cancelOperation()}
+          onSuccess={() => {
+            // Dialog handled signing + toast; just record extrato in chat and clear state.
+            void confirmOperation({ success: true });
+          }}
+        />
+      )}
+      {confirmationData && !isLiquidityFlow && (
         <AlfredConfirmationModal
           key={confirmationData.id || `${confirmationData.operation || 'op'}-${confirmationData.summary}`}
           data={confirmationData}
