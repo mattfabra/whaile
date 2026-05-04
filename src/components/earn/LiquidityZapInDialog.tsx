@@ -70,10 +70,28 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       setAutoPickedSource(false);
       setAutoCompound(true);
       resetProgress();
-      getSolUsdPrice().then(setSolUsd).catch(() => setSolUsd(0));
-      // Default source preference: stables for stable-stable pools, otherwise SOL
-      if (pool && !poolHasSol) {
-        // Stable-stable: prefer USDC > USDT > SOL
+      getSolUsdPrice().then((price) => {
+        setSolUsd(price);
+        // Apply Alfred pre-fills once SOL price is known (needed for SOL→BRL conv)
+        if (initialBrlAmount) {
+          setBrlAmount(initialBrlAmount);
+          setAutoPickedSource(true);
+        } else if (initialSourceAmount && initialSourceAmount > 0) {
+          const src = initialSource || 'SOL';
+          let brl = 0;
+          if (src === 'SOL' && price > 0) brl = initialSourceAmount * price * usdBrlSafe;
+          else if (src === 'USDC' || src === 'USDT') brl = initialSourceAmount * usdBrlSafe;
+          if (brl > 0) {
+            setBrlAmount(brl.toFixed(2));
+            setAutoPickedSource(true);
+          }
+        }
+      }).catch(() => setSolUsd(0));
+      // Source: explicit prefill > stable-stable preference > SOL
+      if (initialSource) {
+        setSource(initialSource);
+        setAutoPickedSource(true);
+      } else if (pool && !poolHasSol) {
         if (usdcBalance > 0) setSource('USDC');
         else if (usdtBalance > 0) setSource('USDT');
         else setSource('SOL');
