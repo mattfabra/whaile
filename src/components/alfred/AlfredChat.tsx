@@ -33,6 +33,7 @@ export function AlfredChat() {
   const [inputValue, setInputValue] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const liquiditySucceededRef = useRef(false);
 
   const {
     messages,
