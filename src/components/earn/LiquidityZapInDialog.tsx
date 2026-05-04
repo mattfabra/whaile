@@ -24,11 +24,20 @@ interface Props {
   onClose: () => void;
   pool: LiquidityPoolInfo | null;
   onSuccess: () => void;
+  /** Optional pre-fill: source token (used when opened from Alfred) */
+  initialSource?: ZapSourceToken;
+  /** Optional pre-fill: amount in source-token units (e.g. 0.05 SOL). Converted to BRL on open. */
+  initialSourceAmount?: number;
+  /** Optional pre-fill: BRL string (e.g. "100"). Takes precedence over initialSourceAmount. */
+  initialBrlAmount?: string;
 }
 
 const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 
-export const LiquidityZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuccess }) => {
+export const LiquidityZapInDialog: React.FC<Props> = ({
+  open, onClose, pool, onSuccess,
+  initialSource, initialSourceAmount, initialBrlAmount,
+}) => {
   const {
     isPreviewing, isExecuting, progress,
     solBalance, usdcBalance, usdtBalance,
