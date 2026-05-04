@@ -300,9 +300,17 @@ export function AlfredChat() {
           initialSource={liquidityIntent.initialSource}
           initialSourceAmount={liquidityIntent.initialSourceAmount}
           initialBrlAmount={liquidityIntent.initialBrlAmount}
-          onClose={() => cancelOperation()}
+          onClose={() => {
+            // If success already fired, the dialog also calls onClose right after — skip cancel msg.
+            if (liquiditySucceededRef.current) {
+              liquiditySucceededRef.current = false;
+              return;
+            }
+            cancelOperation();
+          }}
           onSuccess={() => {
-            // Dialog handled signing + toast; just record extrato in chat and clear state.
+            liquiditySucceededRef.current = true;
+            // Dialog handled signing + its own toast; just record extrato in chat.
             void confirmOperation({ success: true });
           }}
         />
