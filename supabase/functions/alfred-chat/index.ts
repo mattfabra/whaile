@@ -852,10 +852,19 @@ async function buildUserAssetsContext(
   // Active positions
   const posLines: string[] = [];
   const p = assets.positions || {};
+  const fmtVal = (usd?: number, brl?: number) => {
+    if (usd == null) return "";
+    const brlStr = brl != null ? ` / ${fmtBrl(brl)}` : "";
+    return ` = ${fmtUsd(usd)}${brlStr}`;
+  };
+  const fmtApy = (apy?: number) => (apy != null ? ` | APY ~${apy.toFixed(1)}%` : "");
+
   for (const s of p.staking || []) {
     if (s.tokenBalance > 0 || s.solEquivalent > 0) {
-      const label = s.type === "premium" ? "Staking Premium Jito" : "Staking Clássico SolBlaze";
-      posLines.push(`- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)`);
+      const label = s.type === "premium" ? "Staking Premium Jito (jitoSOL)" : "Staking Clássico SolBlaze (bSOL)";
+      posLines.push(
+        `- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)${fmtVal(s.valueUsd, s.valueBrl)}${fmtApy(s.apy)}`
+      );
     }
   }
   // Synthesize staking from on-chain LST balances when missing in positions[]
@@ -865,25 +874,40 @@ async function buildUserAssetsContext(
   const hasPremiumInPositions = (p.staking || []).some(s => s.type === "premium" && (s.tokenBalance > 0 || s.solEquivalent > 0));
   if (bSolToken && bSolToken.amount > 0 && !hasClassicInPositions) {
     const solEq = bSolToken.amount * LST_SOL_RATE[BSOL_MINT];
-    posLines.push(`- Staking Clássico SolBlaze: ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) [derivado do saldo on-chain]`);
+    posLines.push(`- Staking Clássico SolBlaze: ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~6.8% [derivado do saldo on-chain]`);
   }
   if (jitoSolToken && jitoSolToken.amount > 0 && !hasPremiumInPositions) {
     const solEq = jitoSolToken.amount * LST_SOL_RATE[JITOSOL_MINT];
-    posLines.push(`- Staking Premium Jito: ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) [derivado do saldo on-chain]`);
+    posLines.push(`- Staking Premium Jito: ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~7.2% [derivado do saldo on-chain]`);
   }
   for (const f of p.farming || []) {
-    posLines.push(`- Farming ${f.pool}: ${f.amountA} + ${f.amountB}`);
+    const a = f.tokenASymbol || "A"; const b = f.tokenBSymbol || "B";
+    posLines.push(`- Farming ${f.pool}: ${f.amountA.toFixed(6)} ${a} + ${f.amountB.toFixed(6)} ${b}${fmtVal(f.valueUsd, f.valueBrl)}${fmtApy(f.apy)}`);
   }
   for (const l of p.liquidity || []) {
-    posLines.push(`- Liquidez ${l.pool}: ${l.amountA} + ${l.amountB}`);
+    const a = l.tokenASymbol || "A"; const b = l.tokenBSymbol || "B";
+    let line = `- Liquidez ${l.pool}: ${l.amountA.toFixed(6)} ${a} + ${l.amountB.toFixed(6)} ${b}${fmtVal(l.valueUsd, l.valueBrl)}${fmtApy(l.apy)}`;
+    if ((l.feesA ?? 0) > 0 || (l.feesB ?? 0) > 0) {
+      line += ` | Taxas acumuladas: ${(l.feesA ?? 0).toFixed(6)} ${a} + ${(l.feesB ?? 0).toFixed(6)} ${b}`;
+    }
+    posLines.push(line);
   }
   for (const r of p.rwa || []) {
-    posLines.push(`- Renda Real ${r.asset}: $${r.amountUsdc.toFixed(2)} USDC`);
+    posLines.push(`- Renda Real ${r.asset}: $${r.amountUsdc.toFixed(2)} USDC${fmtApy(r.apy)}`);
   }
   if (posLines.length) {
     block += `\n\nPOSIÇÕES ATIVAS:\n${posLines.join("\n")}`;
   } else {
     block += `\n\nPOSIÇÕES ATIVAS: (nenhuma)`;
+  }
+
+  // Consolidated portfolio totals (wallet + positions)
+  const totals = (assets as any).portfolioTotals;
+  if (totals && (totals.totalUsd ?? 0) > 0) {
+    block += `\n\nPORTFÓLIO CONSOLIDADO:`;
+    block += `\n- Carteira: ${fmtUsd(totals.walletUsd ?? 0)} (${fmtBrl(totals.walletBrl ?? 0)})`;
+    block += `\n- Posições ativas: ${fmtUsd(totals.positionsUsd ?? 0)} (${fmtBrl(totals.positionsBrl ?? 0)})`;
+    block += `\n- TOTAL: ${fmtUsd(totals.totalUsd ?? 0)} (${fmtBrl(totals.totalBrl ?? 0)})`;
   }
 
   if (allPricesMissing && ((assets.solBalance ?? 0) > 0 || (assets.tokens || []).some((t: any) => t.amount > 0))) {
