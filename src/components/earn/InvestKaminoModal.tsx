@@ -96,9 +96,9 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Investir em Renda em Dólar</DialogTitle>
+          <DialogTitle>Investir em Dólar Rendendo</DialogTitle>
           <DialogDescription>
-            Seu dinheiro é emprestado para traders profissionais. Rendimento estimado de 10% ao ano em dólar.
+            Seu dólar trabalhando com segurança, como uma poupança em dólar. Rendimento estimado de 5–8% ao ano.
           </DialogDescription>
         </DialogHeader>
 
