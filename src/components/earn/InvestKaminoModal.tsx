@@ -29,8 +29,8 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
   const formatBrl = (value: number) =>
     value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  const yield6m = numAmount * 0.05;
-  const yield1y = numAmount * 0.10;
+  const yield6m = numAmount * 0.0325;
+  const yield1y = numAmount * 0.065;
   const total1y = numAmount + yield1y;
 
   useEffect(() => {
