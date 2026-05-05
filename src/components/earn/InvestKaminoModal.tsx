@@ -62,7 +62,7 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Investir em Renda em Dólar</DialogTitle>
+            <DialogTitle>Investir em Dólar Rendendo</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-6 text-center">
             <Info className="h-10 w-10 text-muted-foreground" />
