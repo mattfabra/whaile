@@ -83,7 +83,7 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
           <div className="flex flex-col items-center gap-4 py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-500" />
             <p className="text-sm text-muted-foreground">
-              Investimento realizado com sucesso! Seu dinheiro já está rendendo em dólar.
+              Investimento realizado com sucesso! Seu dólar já está rendendo todo dia.
             </p>
             <Button onClick={() => onOpenChange(false)} className="w-full">Fechar</Button>
           </div>
