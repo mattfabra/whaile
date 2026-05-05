@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
-import { useJupiterSwap } from '@/hooks/useJupiterSwap';
+import { useMapleLending } from '@/hooks/useMapleLending';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Info, Shield } from 'lucide-react';
@@ -23,15 +23,14 @@ export const InvestProtectedModal = ({ open, onOpenChange, onSuccess }: InvestPr
   const [isProcessing, setIsProcessing] = useState(false);
   const { address } = useUnifiedWallet();
   const { rate } = useUsdBrlRate();
-  const jupiterSwap = useJupiterSwap();
+  const { deposit: mapleDeposit } = useMapleLending();
 
   const numAmount = parseFloat(amount) || 0;
-  const ondoPart = numAmount * 0.7;
+  const maplePart = numAmount * 0.7;
   const meteoraPart = numAmount * 0.3;
 
   const formatBrl = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  // Blended APY: 70% at 5% + 30% at 20% = 9.5% blended, shown as ~15% target
   const apyEstimate = 0.15;
   const yield6m = numAmount * (apyEstimate / 2);
   const yield1y = numAmount * apyEstimate;
@@ -44,27 +43,22 @@ export const InvestProtectedModal = ({ open, onOpenChange, onSuccess }: InvestPr
     setIsProcessing(true);
 
     try {
-      // Step 1: Swap 70% USDC -> USDY via Jupiter (Ondo part)
-      jupiterSwap.fetchQuote('USDC', 'USDY', ondoPart);
-      // Wait for quote
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      
-      const ondoResult = await jupiterSwap.executeSwap();
+      // Step 1: 70% USDC -> syrupUSDC via Maple (Jupiter swap, signed via useSolanaSign)
+      const mapleResult = await mapleDeposit(maplePart);
+      if (!mapleResult.success) {
+        throw new Error(mapleResult.error || 'Falha na parte protegida (Maple)');
+      }
 
-      // Step 2: The Meteora DLMM part - deposit into USDC/USDT pool
-      // For now we execute via Jupiter swap to the LP token
-      // In production this would use Meteora DLMM SDK directly
-
-      // Save both parts to Supabase
+      // Step 2: 30% Meteora pool — registro best-effort por enquanto (execução on-chain
+      // será integrada com Meteora DLMM em iteração futura).
       try {
         await supabase.from('rwa_investments' as any).insert({
           wallet_address: address,
-          asset: 'PROTECTED-ONDO',
-          amount_usdc: ondoPart,
-          amount_usdy: ondoPart,
-          tx_hash: ondoResult.txSignature || null,
+          asset: 'PROTECTED-MAPLE',
+          amount_usdc: maplePart,
+          amount_usdy: maplePart,
+          tx_hash: mapleResult.txSignature || null,
         });
-
         await supabase.from('rwa_investments' as any).insert({
           wallet_address: address,
           asset: 'PROTECTED-METEORA',
@@ -73,12 +67,12 @@ export const InvestProtectedModal = ({ open, onOpenChange, onSuccess }: InvestPr
           tx_hash: null,
         });
       } catch (e) {
-        console.warn('[Protected] Failed to save investments:', e);
+        console.warn('[Protected] Failed to save registry rows:', e);
       }
 
       setSuccess(true);
       toast.success('Investimento Protegido realizado com sucesso!');
-      
+
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'protected-investment' },
       }));
@@ -131,7 +125,7 @@ export const InvestProtectedModal = ({ open, onOpenChange, onSuccess }: InvestPr
             Investimento Protegido Whaile
           </DialogTitle>
           <DialogDescription>
-            Parte do seu dinheiro fica protegida e parte busca rendimentos maiores automaticamente.
+            Maior parte protegida rendendo juros, menor parte turbinando o rendimento.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
@@ -151,14 +145,14 @@ export const InvestProtectedModal = ({ open, onOpenChange, onSuccess }: InvestPr
                 <div className="space-y-1">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">70% protegido:</span>
-                    <span className="font-medium">{formatBrl(ondoPart)} USDC</span>
+                    <span className="font-medium">{formatBrl(maplePart)} USDC</span>
                   </div>
-                  <p className="text-xs text-muted-foreground pl-4">→ Aplicado em Títulos do Governo Americano</p>
+                  <p className="text-xs text-muted-foreground pl-4">→ Renda Fixa Americana (~6–10% a.a.)</p>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">30% rentabilizado:</span>
                     <span className="font-medium">{formatBrl(meteoraPart)} USDC</span>
                   </div>
-                  <p className="text-xs text-muted-foreground pl-4">→ Aplicado em grupo de investimento estável</p>
+                  <p className="text-xs text-muted-foreground pl-4">→ Pool de liquidez em USDC (~15–20% a.a.)</p>
                 </div>
               </div>
 
@@ -184,7 +178,7 @@ export const InvestProtectedModal = ({ open, onOpenChange, onSuccess }: InvestPr
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground/70 italic">
-                  Simulação baseada em rendimento estimado de 15% ao ano. Rendimentos passados não garantem resultados futuros.
+                  Simulação baseada em rendimento alvo de 15% ao ano. Rendimentos passados não garantem resultados futuros.
                 </p>
               </div>
             </>

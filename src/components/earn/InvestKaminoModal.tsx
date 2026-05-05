@@ -29,8 +29,8 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
   const formatBrl = (value: number) =>
     value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  const yield6m = numAmount * 0.05;
-  const yield1y = numAmount * 0.10;
+  const yield6m = numAmount * 0.0325;
+  const yield1y = numAmount * 0.065;
   const total1y = numAmount + yield1y;
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Investir em Renda em Dólar</DialogTitle>
+            <DialogTitle>Investir em Dólar Rendendo</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-6 text-center">
             <Info className="h-10 w-10 text-muted-foreground" />
@@ -83,7 +83,7 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
           <div className="flex flex-col items-center gap-4 py-6 text-center">
             <CheckCircle2 className="h-12 w-12 text-green-500" />
             <p className="text-sm text-muted-foreground">
-              Investimento realizado com sucesso! Seu dinheiro já está rendendo em dólar.
+              Investimento realizado com sucesso! Seu dólar já está rendendo todo dia.
             </p>
             <Button onClick={() => onOpenChange(false)} className="w-full">Fechar</Button>
           </div>
@@ -96,9 +96,9 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Investir em Renda em Dólar</DialogTitle>
+          <DialogTitle>Investir em Dólar Rendendo</DialogTitle>
           <DialogDescription>
-            Seu dinheiro é emprestado para traders profissionais. Rendimento estimado de 10% ao ano em dólar.
+            Seu dólar trabalhando com segurança, como uma poupança em dólar. Rendimento estimado de 5–8% ao ano.
           </DialogDescription>
         </DialogHeader>
 
@@ -137,7 +137,7 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
                 )}
               </div>
               <p className="text-xs text-muted-foreground/70 italic">
-                Simulação baseada no rendimento estimado de 10% ao ano. Rendimentos passados não garantem resultados futuros.
+                Simulação baseada no rendimento estimado de 6,5% ao ano. Rendimentos passados não garantem resultados futuros.
               </p>
             </div>
           )}
@@ -145,7 +145,7 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
           <div className="flex items-start gap-2 rounded-lg bg-muted/30 p-3">
             <Info className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
             <p className="text-xs text-muted-foreground">
-              Seu investimento é aplicado em empréstimos para traders profissionais. O rendimento é creditado diariamente.
+              Seu USDC é depositado em pools de empréstimo seguras (Kamino) e o rendimento é creditado diariamente.
             </p>
           </div>
 
