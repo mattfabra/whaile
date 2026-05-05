@@ -145,7 +145,7 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
           <div className="flex items-start gap-2 rounded-lg bg-muted/30 p-3">
             <Info className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
             <p className="text-xs text-muted-foreground">
-              Seu investimento é aplicado em empréstimos para traders profissionais. O rendimento é creditado diariamente.
+              Seu USDC é depositado em pools de empréstimo seguras (Kamino) e o rendimento é creditado diariamente.
             </p>
           </div>
 
