@@ -137,7 +137,7 @@ export const InvestKaminoModal = ({ open, onOpenChange, onSuccess }: InvestKamin
                 )}
               </div>
               <p className="text-xs text-muted-foreground/70 italic">
-                Simulação baseada no rendimento estimado de 10% ao ano. Rendimentos passados não garantem resultados futuros.
+                Simulação baseada no rendimento estimado de 6,5% ao ano. Rendimentos passados não garantem resultados futuros.
               </p>
             </div>
           )}
