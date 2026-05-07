@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 // AI Chat removed
 import { Header } from "@/components/layout/Header";
-import { AlfredCompactLauncher } from "@/components/home/AlfredCompactLauncher";
+import { HomeAlfredChat } from "@/components/home/HomeAlfredChat";
 import { HomeGrid } from "@/components/home/HomeGrid";
 import { HomeGreeting } from "@/components/home/HomeGreeting";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarouselWrapper";
@@ -9,7 +9,6 @@ import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Dialog } from "@/components/ui/dialog";
 import { useLocation } from "react-router-dom";
 import { useWallet } from "@/contexts/WalletContext";
-import { AlfredChat } from "@/components/alfred/AlfredChat";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOnboarding } from "@/hooks/useOnboarding";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
@@ -110,7 +109,7 @@ const Index = () => {
         )}
         <div className="max-w-md mx-auto">
           <HomeGreeting />
-          <AlfredCompactLauncher />
+          <HomeAlfredChat />
           <HomeGrid />
           <div className="mx-auto">
             <FeatureCarousel onShowInsurance={handleShowInsurance} />
@@ -125,8 +124,6 @@ const Index = () => {
         </Dialog>
       )}
 
-      {/* Alfred AI Chat */}
-      <AlfredChat />
     </div>
   );
 };
