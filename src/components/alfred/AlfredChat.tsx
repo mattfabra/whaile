@@ -94,6 +94,26 @@ export function AlfredChat() {
     }
   }, [isExpanded, initializeWelcome]);
 
+  // Allow external launchers (e.g., Home compact bar) to open Alfred and optionally send a message
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
+      setIsExpanded(true);
+      const msg: string | undefined = detail.message;
+      const send: boolean = !!detail.send;
+      if (msg) {
+        if (send) {
+          setTimeout(() => sendMessage(msg), 50);
+        } else {
+          setInputValue(msg);
+          setTimeout(() => inputRef.current?.focus(), 100);
+        }
+      }
+    };
+    window.addEventListener('alfred:open', handler as EventListener);
+    return () => window.removeEventListener('alfred:open', handler as EventListener);
+  }, [sendMessage]);
+
   // Auto-scroll on new messages
   useEffect(() => {
     if (scrollRef.current) {
