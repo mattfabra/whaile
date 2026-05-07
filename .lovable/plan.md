@@ -1,76 +1,84 @@
-## Objetivo
+# Redesign da Home (apenas layout)
 
-Reorganizar a aba **Renda Real** do Earn Hub em exatamente **3 cards** com narrativa em PT-BR, removendo a dependência de Ondo USDY (restrição geográfica para brasileiros) e aproveitando os hooks já existentes (`useMapleLending`, `useKaminoLending`, mais a parte Meteora).
+Mudança puramente visual em `src/pages/Index.tsx` e novos componentes de apresentação. Nenhum hook, contexto, fluxo de operação ou componente de outras telas será alterado. Header, cores, fontes e símbolos permanecem idênticos.
 
-## Estrutura final da aba Renda Real
+## Nova estrutura da Home
 
 ```text
-Renda Real
-├── 🇺🇸 Renda Fixa Americana   → Maple Finance (syrupUSDC)
-├── 💵 Dólar Rendendo           → Kamino USDC lending
-└── 🛡️  Investimento Protegido → 70% Maple + 30% Meteora USDC (exclusivo Whaile)
+┌─────────────────────────────────────┐
+│ Header (inalterado)                 │
+├─────────────────────────────────────┤
+│ Alfred compacto (input + chips)     │
+├─────────────────┬───────────────────┤
+│ Portfolio Value │ Personal Portfolio│
+├─────────────────┼───────────────────┤
+│ Asset Distrib.  │ Posições Ativas   │
+├─────────────────┴───────────────────┤
+│  Carrossel (Swap/Staking/Liq/...)   │
+└─────────────────────────────────────┘
 ```
 
-Toda a estrutura antiga de "Conservador / Moderado / Arrojado" sai. O `MarginfiCard` e o `MeteoraVaultCard` deixam de aparecer aqui (continuam existindo no código, mas fora desta aba).
+## O que será reposicionado (componentes existentes)  
+  
+  
+  
+  
+  
+0,5. **Contexto:** Na tela Home, logo abaixo do header existente e acima do input do Alfred, adicionar uma saudação personalizada com resumo do portfolio.
 
-## Mudanças por arquivo
+**O que adicionar:**
 
-### 1. `src/components/earn/EarnRealYield.tsx` (reescrita)
-- Remover `ConservadorSection`, `ModeradoSection`, `ArrojadoSection`, `ProtectedInvestmentSection`.
-- Renderizar diretamente, na ordem:
-  1. `<RendaFixaAmericanaCard />`
-  2. `<DolarRendendoCard />`
-  3. `<InvestimentoProtegidoCard />`
-- Manter o cabeçalho "Renda Real" e o footer "Tesouro Selic tokenizado — Em breve".
+Três linhas centralizadas na tela:
 
-### 2. `src/components/earn/RendaFixaAmericanaCard.tsx` (novo)
-- Baseado em `MapleCard.tsx`, mas com nova narrativa:
-  - Título: **"Renda Fixa Americana"**
-  - Descrição: *"Empreste seu dólar para instituições e receba juros mensais."*
-  - Rendimento exibido: **~6–10% a.a. em USDC** (usar 8% a.a. nas simulações).
-- Mostra saldo via `useMapleLending().balance` (já é syrupUSDC convertido em USDC).
-- Mostra rendimento estimado em USDC **e** equivalente em R$ (via `useUsdBrlRate`).
-- Botões "Investir agora" / "Resgatar" usam `GenericInvestModal` / `GenericRedeemModal` já existentes (que já usam `deposit`/`withdraw` do hook → assinam via `useUnifiedWallet`/`useSolanaSign`, fecham com toast e disparam `portfolio-updated`).
+1. Saudação com nome e avatar do usuário — ex: "Boa tarde, Marcos 🦈" — fonte pequena, cor secundária
+2. Valor total do portfolio em BRL em fonte grande e destaque — ex: "R$ 487,32"
+3. Variação do dia em BRL e percentual — ex: "+R$ 8,42 hoje (+1.76%)" — verde se positivo, vermelho se negativo
 
-### 3. `src/components/earn/DolarRendendoCard.tsx` (novo)
-- Baseado no card Kamino dentro de `ModeradoSection.tsx`, com narrativa nova:
-  - Título: **"Dólar Rendendo"**
-  - Descrição: *"Seu dólar trabalhando com segurança, como uma poupança em dólar."*
-  - Rendimento exibido: **~5–8% a.a. em USDC** (usar 6,5% a.a. nas simulações).
-- `useKaminoLending` para saldo, depósito e resgate.
-- Reutiliza `InvestKaminoModal` e `RedeemKaminoModal` (já fecham após confirmação on-chain e disparam `portfolio-updated`). Ajustar apenas a APY exibida nesses modais para refletir a faixa nova.
+**Fonte dos dados:**
 
-### 4. `src/components/earn/InvestimentoProtegidoCard.tsx` (novo, substitui `ProtectedInvestmentSection.tsx`)
-- Card "Exclusivo Whaile" com narrativa:
-  - *"Maior parte protegida rendendo juros, menor parte turbinando o rendimento."*
-  - Rendimento alvo: **~12–18% a.a.** (usar 15% nas simulações).
-- Saldo lido de `rwa_investments` filtrando os assets **`PROTECTED-MAPLE`** e **`PROTECTED-METEORA`** (não mais `PROTECTED-ONDO`).
-- Abre um novo modal `InvestProtectedModal` (ver passo 5).
+- Nome e avatar: perfil salvo do usuário (já existe no sistema)
+- Valor total do portfolio em BRL: já calculado e disponível no componente de Portfolio Value existente — apenas reutilizar
+- Variação do dia: já disponível nos dados de preço existentes — apenas reutilizar
+- Saudação (Bom dia/Boa tarde/Boa noite): baseada no horário local do usuário
 
-### 5. `src/components/earn/InvestProtectedModal.tsx` (refatorar)
-- Trocar a etapa de Ondo (`USDC → USDY`) pela etapa Maple:
-  - 70% do valor → `useMapleLending().deposit(ondoPart)` (faz o swap USDC → syrupUSDC via Jupiter, já com assinatura correta e refetch).
-  - 30% do valor → permanece em USDC para a Meteora pool. Manter o registro em `rwa_investments` como `PROTECTED-METEORA`.
-  - Substituir a inserção `PROTECTED-ONDO` por `PROTECTED-MAPLE` (com `tx_hash` retornado pelo deposit).
-- Modal só fecha (mostra `success`) quando o `deposit` retorna `success: true`. Toast de sucesso permanece. Disparar `portfolio-updated`.
-- Se a parte Maple falhar, mostrar erro e não persistir nada.
+**Regra absoluta:** Não criar nenhuma nova chamada de dados. Tudo vem de fontes que já existem no projeto. É apenas exibição visual de dados já disponíveis.  
 
-### 6. Arquivos a remover do uso (não precisam ser apagados, apenas desreferenciados)
-- `ConservadorSection.tsx`, `InvestUSDYModal.tsx`, `RedeemUSDYModal.tsx`, `useUSDYBalance.ts`: deixam de ser importados em `EarnRealYield`. Podem ser removidos do projeto se confirmado que não são referenciados em mais nenhum lugar (verificar com `rg` antes de deletar).
-- `ModeradoSection.tsx`, `ArrojadoSection.tsx`, `ProtectedInvestmentSection.tsx`: substituídos pelos novos cards.
 
-## Garantias de UX em todos os 3 cards
+1. **Alfred compacto (novo wrapper visual)**
+  - Novo componente `AlfredCompactLauncher` apenas de UI: campo de texto com placeholder "Fale com o Alfred..." + as 5 pills já usadas hoje (`📊 Ver meu portfólio`, `💰 Meu rendimento`, `🔄 Trocar moedas`, `📈 Quero investir`, `❓ Produtos`).
+  - Não implementa chat. Ao clicar/enviar, abre o `AlfredChat` existente disparando o mesmo evento que o FAB já usa hoje (custom event / state global do AlfredChat). As pills sempre permanecem visíveis.
+  - O `AlfredChat` continua montado no fim da página exatamente como hoje (apenas o launcher flutuante pode ser ocultado se o compacto cobrir a função — a decidir abaixo).
+2. **Grid 2x2 de widgets** — substitui o `MainBento` atual usando os mesmos componentes:
+  - `PortfolioSummary` (Portfolio Value)
+  - `PersonalPortfolio`
+  - `AssetDistribution`
+  - **Posições Ativas com rendimento acumulado**: reusar o componente já existente do Earm "My Positions" (ex.: `LendingBorrowPositionCards` + dados de `usePositionsSnapshot`). Usaremos um wrapper visual `HomeActivePositionsCard` que apenas renderiza um resumo compacto consumindo `usePositionsSnapshot` (hook já existente, sem alterações).
+  - Os 4 ficam em `grid grid-cols-2 gap-3` no mobile e desktop. Cada card mantém seu conteúdo atual; só ajustamos paddings/altura para caberem lado a lado.
+3. **Carrossel de acesso rápido**
+  - Reutilizar `FeatureCarousel` existente (Swap, Staking, Liquidez, Renda Real, Lending & Borrow) abaixo do grid, centralizado (`mx-auto`, largura limitada). Sem mudanças na lógica do carrossel.
 
-- **Equivalente em R$**: usar `useUsdBrlRate().rate` em saldo e simulações de 6m/1a.
-- **Assinatura**: deposit/withdraw já passam por `useSolanaSign` (Maple via `useJupiterSwap`, Kamino via `sendKaminoTransaction`), que usa `useUnifiedWallet` — mesmo padrão de Liquidez/Staking.
-- **Modal fecha após confirmação on-chain**: os modais genéricos/Kamino/Protegido só setam `success=true` após o `deposit/withdraw` retornar `success: true` (já é o comportamento atual).
-- **Toast de sucesso**: usar `toast.success` do `sonner` (já em uso).
-- **Saldo atualiza sem reload**: cada hook (`useMapleLending`, `useKaminoLending`) faz `refetch` no evento `portfolio-updated`, disparado pelos próprios deposits/withdraws. O Protegido escuta o mesmo evento.
+## Arquivos afetados
 
-## Observação sobre o Investimento Protegido
+- **Editar** `src/pages/Index.tsx`: trocar `<MainBento />` por novo layout (Alfred compacto + grid 2x2 + carrossel). Manter `<Header />`, `OnboardingFlow`, `InsuranceOptions` Dialog e `<AlfredChat />`.
+- **Criar** `src/components/home/AlfredCompactLauncher.tsx` (apresentação apenas; abre o AlfredChat existente).
+- **Criar** `src/components/home/HomeGrid.tsx` (grid 2x2 com os 4 cards já existentes).
+- **Criar** `src/components/home/HomeActivePositionsCard.tsx` (lê `usePositionsSnapshot` e mostra resumo — somente leitura).
+- **Não alterar**: `MainBento.tsx` (deixado intacto caso outra tela use; ou removido apenas do Index), `PortfolioSummary`, `PersonalPortfolio`, `AssetDistribution`, `FeatureCarousel`, `AlfredChat`, hooks, contextos, edge functions.
 
-A parte Meteora hoje só registra um row em `rwa_investments` sem executar transação on-chain (o código atual já faz isso). Manter esse comportamento por enquanto — o ajuste para integrar Meteora DLMM real fica fora deste escopo, mas o card já está preparado para receber essa execução no futuro (mesmo padrão dos outros: hook → assinatura → refetch).
+## Detalhes técnicos
 
-## Sem migração de banco
+- O launcher compacto dispara o chat via o mesmo mecanismo já usado hoje para abrir o `AlfredChat` (estado interno do componente / evento). Validar lendo `AlfredChat.tsx` para escolher entre:
+(a) custom event `window.dispatchEvent(new CustomEvent('alfred:open', { detail: { message } }))`, ou
+(b) extrair um pequeno `useAlfredLauncher` apenas se o `AlfredChat` já expuser API. Se nenhum existir, a opção menos invasiva é adicionar listener de evento dentro do `AlfredChat` (única alteração permitida lá: ouvir um evento para abrir/pré-preencher input — sem mudar lógica de chat).
+- O grid 2x2 usa apenas Tailwind/`Card`. Cada widget mantém sua própria fonte de dados (sem props novas).
+- `HomeActivePositionsCard` consome `summary` de `usePositionsSnapshot` (já em uso no `PortfolioSummary`) — zero novo fetch.
 
-A tabela `rwa_investments` já aceita qualquer string em `asset`. Apenas mudamos os valores gravados de `PROTECTED-ONDO` para `PROTECTED-MAPLE`. Posições antigas com `PROTECTED-ONDO` deixarão de aparecer no novo card; se necessário, posso adicionar uma leitura legacy que soma `PROTECTED-ONDO` ao saldo "protegido" para não quebrar quem já investiu — confirmar se quer essa retrocompatibilidade.
+## Riscos de quebrar funcionalidade
+
+- **Baixo.** Componentes reposicionados continuam montados e recebendo os mesmos contextos (`WalletContext`, `UnifiedWalletContext`, `AuthContext`).
+- Único ponto sensível: integração do launcher compacto com o `AlfredChat`. Mitigação: usar evento global e não tocar na lógica interna de mensagens/operações.
+- Layout 2x2 em telas estreitas pode apertar gráficos (`PortfolioChartSection`, donut do `AssetDistribution`). Mitigação: reduzir alturas e esconder elementos secundários via `className`, sem mudar os componentes em si (passar via wrapper/`<div className="...">` em volta) — se necessário, aceitar quebra para `grid-cols-1` abaixo de um breakpoint pequeno.
+
+## Fora do escopo
+
+- Cores, fontes, ícones, header, qualquer hook/contexto, fluxos de operação, outras telas.
