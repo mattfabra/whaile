@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 // AI Chat removed
 import { Header } from "@/components/layout/Header";
-import { MainBento } from "@/components/dashboard/MainBento";
+import { AlfredCompactLauncher } from "@/components/home/AlfredCompactLauncher";
+import { HomeGrid } from "@/components/home/HomeGrid";
+import { HomeGreeting } from "@/components/home/HomeGreeting";
 import { FeatureCarousel } from "@/components/dashboard/FeatureCarouselWrapper";
 import { InsuranceOptions } from "@/components/insurance/InsuranceOptions";
 import { Dialog } from "@/components/ui/dialog";
@@ -107,8 +109,12 @@ const Index = () => {
           </div>
         )}
         <div className="max-w-md mx-auto">
-          <MainBento />
-          <FeatureCarousel onShowInsurance={handleShowInsurance} />
+          <HomeGreeting />
+          <AlfredCompactLauncher />
+          <HomeGrid />
+          <div className="mx-auto">
+            <FeatureCarousel onShowInsurance={handleShowInsurance} />
+          </div>
         </div>
       </main>
 
