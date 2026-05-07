@@ -1,0 +1,69 @@
+import React, { useState } from "react";
+import { Send } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+
+const SUGGESTION_CHIPS = [
+  { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
+  { label: "💰 Meu rendimento", message: "Como está meu rendimento?" },
+  { label: "🔄 Trocar moedas", message: "Quero trocar moedas" },
+  { label: "📈 Quero investir", message: "Quero investir" },
+  { label: "❓ Produtos", message: "Me explica os produtos da Whaile" },
+];
+
+const openAlfred = (message?: string, send = false) => {
+  window.dispatchEvent(
+    new CustomEvent("alfred:open", { detail: { message, send } })
+  );
+};
+
+export const AlfredCompactLauncher: React.FC = () => {
+  const [value, setValue] = useState("");
+
+  const handleSubmit = () => {
+    const text = value.trim();
+    openAlfred(text || undefined, !!text);
+    setValue("");
+  };
+
+  return (
+    <Card className="p-3 mb-4 border-primary/20">
+      <div className="flex items-center gap-2">
+        <span className="text-lg" aria-hidden>🐋</span>
+        <Input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              handleSubmit();
+            }
+          }}
+          onFocus={() => openAlfred()}
+          placeholder="Fale com o Alfred..."
+          className="flex-1 h-9 text-sm bg-muted/50 border-border"
+        />
+        <Button
+          size="icon"
+          className="h-9 w-9 shrink-0"
+          onClick={handleSubmit}
+          aria-label="Abrir Alfred"
+        >
+          <Send className="h-4 w-4" />
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2 mt-3">
+        {SUGGESTION_CHIPS.map((chip) => (
+          <button
+            key={chip.label}
+            onClick={() => openAlfred(chip.message, true)}
+            className="text-xs px-3 py-1.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+};
