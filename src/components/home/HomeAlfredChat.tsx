@@ -134,24 +134,34 @@ export const HomeAlfredChat: React.FC = () => {
     if (!confirmationData) return;
     let progressToastId: string | number | null = null;
     let capturedSignature: string | undefined;
+    let toastResolved = false;
     const handleSignatureSent = (sig: string) => {
       capturedSignature = sig;
       progressToastId = txToast.start("Enviando à rede Solana");
       dismissConfirmation();
     };
-    const result = await execute(confirmationData, { onSignatureSent: handleSignatureSent });
-    await confirmOperation(result);
-    const sigToShow = result.txSignature || capturedSignature;
-    const isTimeoutError = !result.success && /demorou|timeout|confirmação/i.test(result.error || "");
-    if (result.success) {
-      if (progressToastId !== null) txToast.confirm(progressToastId, sigToShow, "Operação concluída");
-      else toast.success("Operação realizada com sucesso! ✅");
-    } else if (isTimeoutError && sigToShow) {
-      if (progressToastId !== null) txToast.confirm(progressToastId, sigToShow, "Enviada — confirmação pendente");
-      else toast.success("Transação enviada — confirmação pendente. Verifique no Solscan.");
-    } else {
-      if (progressToastId !== null) txToast.fail(progressToastId, result.error || "Operação falhou");
-      else toast.error(result.error || "Operação falhou");
+    try {
+      const result = await execute(confirmationData, { onSignatureSent: handleSignatureSent });
+      await confirmOperation(result);
+      const sigToShow = result.txSignature || capturedSignature;
+      const isTimeoutError = !result.success && /demorou|timeout|confirmação/i.test(result.error || "");
+      if (result.success) {
+        if (progressToastId !== null) { txToast.confirm(progressToastId, sigToShow, "Operação concluída"); toastResolved = true; }
+        else toast.success("Operação realizada com sucesso! ✅");
+      } else if (isTimeoutError && sigToShow) {
+        if (progressToastId !== null) { txToast.confirm(progressToastId, sigToShow, "Enviada — confirmação pendente"); toastResolved = true; }
+        else toast.success("Transação enviada — confirmação pendente. Verifique no Solscan.");
+      } else {
+        if (progressToastId !== null) { txToast.fail(progressToastId, result.error || "Operação falhou"); toastResolved = true; }
+        else toast.error(result.error || "Operação falhou");
+      }
+    } catch (err: any) {
+      console.error("[HomeAlfredChat] handleConfirm error:", err);
+      if (progressToastId !== null) { txToast.fail(progressToastId, err?.message || "Erro inesperado"); toastResolved = true; }
+      else toast.error(err?.message || "Erro inesperado");
+    } finally {
+      if (progressToastId !== null && !toastResolved) txToast.dismiss(progressToastId);
+      dismissConfirmation();
     }
   };
 
