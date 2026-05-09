@@ -796,10 +796,20 @@ export function useAlfredOperationExecutor() {
     // Always allow new execution — reset state for sequential operations
     setIsExecuting(true);
 
+    // Wrap the caller's onSignatureSent so isExecuting is released as soon as
+    // the tx signature is broadcast. Confirmation polling continues in the
+    // background but the next operation can already start with a clean state.
+    const wrappedCb: ExecutionCallbacks = {
+      onSignatureSent: (sig: string) => {
+        setIsExecuting(false);
+        try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] wrapped onSignatureSent cb error:', e); }
+      },
+    };
+
     try {
       switch (data.operation) {
-        case 'swap': return await executeSwap(data, cb);
-        case 'staking': return await executeStaking(data, cb);
+        case 'swap': return await executeSwap(data, wrappedCb);
+        case 'staking': return await executeStaking(data, wrappedCb);
         case 'unstaking':
         case 'unstake':
         case 'staking_resgate':
@@ -830,6 +840,7 @@ export function useAlfredOperationExecutor() {
       }
       return { success: false, error: err.message || 'Erro inesperado' };
     } finally {
+      // Safety net — idempotent. Already false if onSignatureSent fired.
       setIsExecuting(false);
     }
   }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeEmprestar, executeTransfer]);
