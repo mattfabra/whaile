@@ -51,7 +51,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     setHasCompleted(false);
     setTimeoutReached(false);
     setReadyToTrack(false);
-    const t = setTimeout(() => setReadyToTrack(true), 300);
+    const t = setTimeout(() => setReadyToTrack(true), 500);
     return () => clearTimeout(t);
   }, [data.id, data.summary, data.operation]);
 
