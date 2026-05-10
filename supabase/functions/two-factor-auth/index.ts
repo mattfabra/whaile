@@ -258,12 +258,20 @@ const handler = async (req: Request): Promise<Response> => {
 
     // DISABLE - Disable 2FA
     if (action === 'disable') {
+      // Remove secret from dedicated table
+      const { error: deleteError } = await supabase
+        .from('user_2fa_secrets')
+        .delete()
+        .eq('user_id', user.id);
+
+      if (deleteError) {
+        throw deleteError;
+      }
+
       const { error: updateError } = await supabase
         .from('profiles')
         .update({
           two_factor_enabled: false,
-          two_factor_secret: null,
-          backup_codes: null,
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', user.id);
@@ -285,7 +293,7 @@ const handler = async (req: Request): Promise<Response> => {
       const backupCodes = generateBackupCodes();
 
       const { error: updateError } = await supabase
-        .from('profiles')
+        .from('user_2fa_secrets')
         .update({
           backup_codes: backupCodes,
           updated_at: new Date().toISOString(),
