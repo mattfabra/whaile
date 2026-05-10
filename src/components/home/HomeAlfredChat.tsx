@@ -132,12 +132,19 @@ export const HomeAlfredChat: React.FC = () => {
 
   const handleConfirm = async () => {
     if (!confirmationData) return;
-    let progressToastId: string | number | null = null;
+    // Generate a stable, operation-local toast id up front so it never
+    // collides with ids from prior sequential operations.
+    const progressToastId: string | number =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `tx-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     let capturedSignature: string | undefined;
     let toastResolved = false;
+    let toastStarted = false;
     const handleSignatureSent = (sig: string) => {
       capturedSignature = sig;
-      progressToastId = txToast.start("Enviando à rede Solana");
+      txToast.start("Enviando à rede Solana", progressToastId);
+      toastStarted = true;
       dismissConfirmation();
     };
     try {
