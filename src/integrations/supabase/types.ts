@@ -1007,7 +1007,6 @@ export type Database = {
         Row: {
           auth_method: string | null
           avatar_url: string | null
-          backup_codes: string[] | null
           bio: string | null
           created_at: string | null
           display_name: string | null
@@ -1023,7 +1022,6 @@ export type Database = {
           terms_accepted_at: string | null
           trusted_devices: Json | null
           two_factor_enabled: boolean | null
-          two_factor_secret: string | null
           updated_at: string | null
           user_id: string
           username: string | null
@@ -1034,7 +1032,6 @@ export type Database = {
         Insert: {
           auth_method?: string | null
           avatar_url?: string | null
-          backup_codes?: string[] | null
           bio?: string | null
           created_at?: string | null
           display_name?: string | null
@@ -1050,7 +1047,6 @@ export type Database = {
           terms_accepted_at?: string | null
           trusted_devices?: Json | null
           two_factor_enabled?: boolean | null
-          two_factor_secret?: string | null
           updated_at?: string | null
           user_id: string
           username?: string | null
@@ -1061,7 +1057,6 @@ export type Database = {
         Update: {
           auth_method?: string | null
           avatar_url?: string | null
-          backup_codes?: string[] | null
           bio?: string | null
           created_at?: string | null
           display_name?: string | null
@@ -1077,7 +1072,6 @@ export type Database = {
           terms_accepted_at?: string | null
           trusted_devices?: Json | null
           two_factor_enabled?: boolean | null
-          two_factor_secret?: string | null
           updated_at?: string | null
           user_id?: string
           username?: string | null
@@ -1406,6 +1400,30 @@ export type Database = {
           transaction_type?: Database["public"]["Enums"]["transaction_type"]
           tx_hash?: string | null
           updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_2fa_secrets: {
+        Row: {
+          backup_codes: string[] | null
+          created_at: string
+          two_factor_secret: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          backup_codes?: string[] | null
+          created_at?: string
+          two_factor_secret?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          backup_codes?: string[] | null
+          created_at?: string
+          two_factor_secret?: string | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
