@@ -170,12 +170,25 @@ const handler = async (req: Request): Promise<Response> => {
       const isValid = code === expectedCode;
 
       if (isValid) {
-        // Enable 2FA for user
+        // Store secret in dedicated table (service-role only access)
+        const { error: secretError } = await supabase
+          .from('user_2fa_secrets')
+          .upsert({
+            user_id: user.id,
+            two_factor_secret: secret,
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'user_id' });
+
+        if (secretError) {
+          console.error('Error storing 2FA secret:', secretError);
+          throw secretError;
+        }
+
+        // Flip the public flag on the profile
         const { error: updateError } = await supabase
           .from('profiles')
           .update({
             two_factor_enabled: true,
-            two_factor_secret: secret,
             updated_at: new Date().toISOString(),
           })
           .eq('user_id', user.id);
@@ -201,7 +214,7 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const { data: profile, error: profileError } = await supabase
-        .from('profiles')
+        .from('user_2fa_secrets')
         .select('two_factor_secret, backup_codes')
         .eq('user_id', user.id)
         .single();
@@ -229,8 +242,8 @@ const handler = async (req: Request): Promise<Response> => {
           // Remove used backup code
           const newBackupCodes = backupCodes.filter((_, i) => i !== codeIndex);
           await supabase
-            .from('profiles')
-            .update({ backup_codes: newBackupCodes })
+            .from('user_2fa_secrets')
+            .update({ backup_codes: newBackupCodes, updated_at: new Date().toISOString() })
             .eq('user_id', user.id);
         }
       }
@@ -245,12 +258,20 @@ const handler = async (req: Request): Promise<Response> => {
 
     // DISABLE - Disable 2FA
     if (action === 'disable') {
+      // Remove secret from dedicated table
+      const { error: deleteError } = await supabase
+        .from('user_2fa_secrets')
+        .delete()
+        .eq('user_id', user.id);
+
+      if (deleteError) {
+        throw deleteError;
+      }
+
       const { error: updateError } = await supabase
         .from('profiles')
         .update({
           two_factor_enabled: false,
-          two_factor_secret: null,
-          backup_codes: null,
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', user.id);
@@ -272,7 +293,7 @@ const handler = async (req: Request): Promise<Response> => {
       const backupCodes = generateBackupCodes();
 
       const { error: updateError } = await supabase
-        .from('profiles')
+        .from('user_2fa_secrets')
         .update({
           backup_codes: backupCodes,
           updated_at: new Date().toISOString(),
