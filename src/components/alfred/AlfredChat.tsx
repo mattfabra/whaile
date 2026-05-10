@@ -141,14 +141,21 @@ export function AlfredChat() {
   const handleConfirm = async () => {
     if (!confirmationData) return;
 
-    let progressToastId: string | number | null = null;
+    // Pre-generate a stable, operation-local toast id (UUID) so it can never
+    // collide with ids from prior sequential operations.
+    const progressToastId: string | number =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `tx-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     let capturedSignature: string | undefined;
     let toastResolved = false;
+    let toastStarted = false;
 
     const handleSignatureSent = (sig: string) => {
       console.log(`✍️ [AlfredChat] Signature received (${sig.slice(0, 8)}…), dismissing modal.`);
       capturedSignature = sig;
-      progressToastId = txToast.start('Enviando à rede Solana');
+      txToast.start('Enviando à rede Solana', progressToastId);
+      toastStarted = true;
       dismissConfirmation();
     };
 
@@ -160,21 +167,21 @@ export function AlfredChat() {
       const isTimeoutError = !result.success && /demorou|timeout|confirmação/i.test(result.error || '');
 
       if (result.success) {
-        if (progressToastId !== null) {
+        if (toastStarted) {
           txToast.confirm(progressToastId, sigToShow, 'Operação concluída');
           toastResolved = true;
         } else {
           toast.success('Operação realizada com sucesso! ✅');
         }
       } else if (isTimeoutError && sigToShow) {
-        if (progressToastId !== null) {
+        if (toastStarted) {
           txToast.confirm(progressToastId, sigToShow, 'Enviada — confirmação pendente');
           toastResolved = true;
         } else {
           toast.success('Transação enviada — confirmação pendente. Verifique no Solscan.');
         }
       } else {
-        if (progressToastId !== null) {
+        if (toastStarted) {
           txToast.fail(progressToastId, result.error || 'Operação falhou');
           toastResolved = true;
         } else {
@@ -183,7 +190,7 @@ export function AlfredChat() {
       }
     } catch (err: any) {
       console.error('[AlfredChat] handleConfirm unexpected error:', err);
-      if (progressToastId !== null) {
+      if (toastStarted) {
         txToast.fail(progressToastId, err?.message || 'Erro inesperado');
         toastResolved = true;
       } else {
@@ -191,7 +198,7 @@ export function AlfredChat() {
       }
     } finally {
       // Safety net: never leave the "Enviando à rede Solana..." toast (duration: Infinity) hanging.
-      if (progressToastId !== null && !toastResolved) {
+      if (toastStarted && !toastResolved) {
         txToast.dismiss(progressToastId);
       }
       dismissConfirmation();
