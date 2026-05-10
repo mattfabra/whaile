@@ -214,7 +214,7 @@ const handler = async (req: Request): Promise<Response> => {
       }
 
       const { data: profile, error: profileError } = await supabase
-        .from('profiles')
+        .from('user_2fa_secrets')
         .select('two_factor_secret, backup_codes')
         .eq('user_id', user.id)
         .single();
@@ -242,8 +242,8 @@ const handler = async (req: Request): Promise<Response> => {
           // Remove used backup code
           const newBackupCodes = backupCodes.filter((_, i) => i !== codeIndex);
           await supabase
-            .from('profiles')
-            .update({ backup_codes: newBackupCodes })
+            .from('user_2fa_secrets')
+            .update({ backup_codes: newBackupCodes, updated_at: new Date().toISOString() })
             .eq('user_id', user.id);
         }
       }
