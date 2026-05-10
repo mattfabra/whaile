@@ -1,59 +1,68 @@
+## Diagnóstico
 
-## Diagnóstico — onde está o estado compartilhado
+Tracei o ciclo do toast "Enviando à rede Solana...":
 
-Investiguei os arquivos do fluxo Alfred. Existem **dois pontos de estado compartilhado** entre operações:
+1. `useTransactionToast.start()` chama `toast.loading("Enviando à rede Solana...", { duration: Infinity })` — **deixa o sonner gerar o id**, devolve esse id.
+2. `HomeAlfredChat.handleConfirm` (e `AlfredChat.handleConfirm`) guarda esse id em `progressToastId` no escopo da chamada.
+3. Quando a tx confirma, chama `txToast.confirm(progressToastId, sig, "...")`, que faz `toast.success(msg, { id: progressToastId })` — atualiza o loading no lugar.
 
-### 1. `isExecuting` em `useAlfredOperationExecutor.ts` (linha 97)
-- É um único `useState` no hook. O `execute()` faz `setIsExecuting(true)` no início e `setIsExecuting(false)` no `finally` (linhas 797 e 833) — isso já existe e funciona.
-- **Mas**: a promise de `execute()` só resolve depois da **confirmação completa** da tx (Jupiter faz polling de até 60s). Se o usuário pede outra operação enquanto a primeira ainda está confirmando em background, o `isExecuting` permanece `true`. Quando o novo `AlfredConfirmationModal` da op 2 monta, ele lê esse flag e — passados os 300ms do `readyToTrack` (linha 50 do modal) — mostra "Processando..." direto, com o botão desabilitado, sem o usuário ter clicado em nada. **Esse é o bug do modal travado.**
+**Por que falha na 2ª operação**: o padrão "deixar o sonner gerar o id e depois atualizar com `{ id }`" é frágil quando combinado com `duration: Infinity` em chamadas sequenciais rápidas. Cenários observados em sonner 1.5:
 
-### 2. `progressToastId` em `HomeAlfredChat.handleConfirm` (linha 135)
-- É local por chamada, então em teoria não vaza. Mas o ciclo é frágil:
-  - `handleSignatureSent` chama `txToast.start(...)` e guarda o id.
-  - Se o `execute()` der throw em uma path não prevista (ou se o `confirmOperation()` lançar), a função sai sem chamar `txToast.confirm/fail/dismiss` no toast aberto → toast "Enviando à rede Solana..." fica preso para sempre (duration: Infinity, linha 14 de `useTransactionToast.ts`).
-  - Não há bloco `try/finally` em volta de `execute() + confirmOperation()` para garantir o dismiss.
+- Se o toast de sucesso da op1 (ainda visível com `duration: 8000`) e o `toast.loading` da op2 são criados em janelas próximas, o `toast.success({ id: idDoLoadingDaOp2 })` chamado depois às vezes **cria um novo toast** em vez de atualizar — porque o sonner internamente já moveu o id para outro slot. O loading com `duration: Infinity` fica órfão.
+- Mais importante: como o id da op1 e o id da op2 são gerados pela mesma sequência incremental do sonner, **se algum dos handlers da op1 chamar `toast.dismiss(idAntigo)` tarde** (ex.: callback de confirmação on-chain que continua rodando em background depois do `setIsExecuting(false)` no `onSignatureSent`), o dismiss pode atingir o id que agora pertence ao loading da op2, deixando-o sem referência.
 
-Mesmo `AlfredChat` (rodapé das outras telas) tem o mesmo padrão — mesma fragilidade.
+A confirmação on-chain do swap/staking continua em background **depois** que `onSignatureSent` libera o `isExecuting` — exatamente o cenário que abre janela para essa colisão.
 
-## Correção (apenas estado/limpeza, sem mexer em lógica de assinatura/envio)
+## Correção
 
-### A. `HomeAlfredChat.tsx` → blindar `handleConfirm` com `try/finally`
+Tirar o sonner da escolha do id. Gerar um id próprio único por operação e passá-lo explicitamente em **todas** as chamadas de `toast.*`. Sonner respeita ids customizados e nunca os recicla entre operações distintas.
 
-Envolver o corpo de `handleConfirm` em `try/finally`. No `finally`:
-- Se `progressToastId` foi criado e nenhum `confirm/fail` rodou (rastrear com flag local `toastResolved = false`), chamar `txToast.dismiss(progressToastId)`.
-- Garantir que `dismissConfirmation()` foi chamado (idempotente).
+### Arquivo único a tocar: `src/hooks/useTransactionToast.ts`
 
-Ajuste mínimo, ~10 linhas. Mesma alteração precisa ser replicada em `src/components/alfred/AlfredChat.tsx` (mesmo `handleConfirm`).
+Mudanças:
 
-### B. `useAlfredOperationExecutor.ts` → liberar `isExecuting` assim que a assinatura for enviada (não esperar confirmação)
+1. `start(label)` passa a aceitar um id opcional. Se não vier, gera `crypto.randomUUID()`. Chama `toast.loading(msg, { id: novoId, duration: Infinity })` e devolve esse id.
+2. `confirm(toastId, ...)` faz **dois passos** em vez de tentar atualizar: `toast.dismiss(toastId)` e em seguida `toast.success(...)` **sem reutilizar o id** (id novo para o success). Isso garante que o loading some, independente do estado interno do sonner.
+3. `fail(toastId, ...)` mesma lógica: `toast.dismiss(toastId)` + `toast.error(...)` com id novo.
+4. `dismiss(toastId)` continua igual.
 
-A flag `isExecuting` só serve para o modal mostrar "Processando" enquanto a Privy abre e enquanto a tx aguarda assinatura. Depois da assinatura enviada, o usuário já pode iniciar outra operação — a confirmação on-chain segue em background. Atualmente o `setIsExecuting(false)` só roda quando a promise inteira resolve.
+Resultado: cada operação tem seu id próprio (UUID v4), nunca colidindo com ids de outra operação. O loading sempre é dismissado antes de mostrar success/error, garantindo que nunca fica órfão.
 
-Mudança:
-- Adicionar um segundo estado `isAwaitingSignature` (ou reaproveitar `isExecuting` mudando a semântica).
-- Setar `false` no callback `onSignatureSent` (que já existe e é chamado por swap e staking) — não esperar `finally`.
-- Manter `setIsExecuting(false)` no `finally` como segurança (idempotente).
+### Arquivos consumidores: `src/components/home/HomeAlfredChat.tsx` e `src/components/alfred/AlfredChat.tsx`
 
-Resultado: ao iniciar a op 2, `isExecuting` já é `false` → o novo modal abre limpo, com "Confirmar" habilitado.
+**Mudança mínima**: gerar o id ANTES de chamar `txToast.start`, no início de `handleConfirm`, e passá-lo explicitamente. Isso garante que o id existe no escopo local desde o primeiro instante e não depende do retorno do `start()`.
 
-### C. `AlfredConfirmationModal.tsx` → reset defensivo extra
+```ts
+const handleConfirm = async () => {
+  if (!confirmationData) return;
+  const progressToastId = crypto.randomUUID();   // id local, único, definitivo
+  let toastResolved = false;
+  let capturedSignature: string | undefined;
 
-O modal já tem o guard `readyToTrack` de 300ms (linhas 47-54). Vou estender o reset para também limpar `hasCompleted` e `timeoutReached` quando `data.id` muda — isso já existe (linha 49). **Nenhuma mudança necessária aqui** se A+B forem aplicadas, mas vou aumentar o guard de 300 → 500ms só como margem extra contra race conditions.
+  const handleSignatureSent = (sig: string) => {
+    capturedSignature = sig;
+    txToast.start("Enviando à rede Solana", progressToastId);
+    dismissConfirmation();
+  };
+  // resto igual; sempre passar progressToastId nas chamadas de confirm/fail/dismiss
+};
+```
 
-## Arquivos a tocar
-
-1. `src/components/home/HomeAlfredChat.tsx` — `handleConfirm` com `try/finally` + flag `toastResolved`.
-2. `src/components/alfred/AlfredChat.tsx` — mesma correção no `handleConfirm`.
-3. `src/hooks/useAlfredOperationExecutor.ts` — chamar `setIsExecuting(false)` dentro do `onSignatureSent` callback (no `executeSwap` e `executeStaking`); manter `finally` como rede de segurança.
-4. (Opcional) `src/components/alfred/AlfredConfirmationModal.tsx` — guard 300→500ms.
+Resto do corpo (`try/catch/finally`, branches success/timeout/fail, `confirmOperation(result)`) **fica idêntico**.
 
 ## O que NÃO muda
 
-- Nenhuma lógica de Jupiter, staking, liquidez, Privy, assinatura, RPC, ou envio de transação.
-- Nenhuma alteração nas DB writes, eventos `portfolio-updated`, ou no fluxo de `confirmOperation`/`cancelOperation`.
-- Nenhum componente fora do escopo Alfred.
+- Nenhuma lógica de `useAlfredOperationExecutor`, Jupiter, staking, Privy, assinatura, RPC ou envio de tx.
+- Nenhuma alteração em `confirmOperation`, `dismissConfirmation`, modal, ou `isExecuting`.
+- Nenhuma mudança em outras partes do app que usem toasts genéricos (sonner direto continua funcionando como antes).
 
 ## Resposta direta às suas perguntas
 
-- **Onde está o estado compartilhado?** Em dois lugares: `isExecuting` (hook executor) e o ciclo do `progressToastId` no `handleConfirm` (componente do chat).
-- **Por que o `finally` não limpa tudo?** O `finally` do executor só roda quando a confirmação on-chain termina (até 60s depois) — não quando a assinatura é enviada. E o `handleConfirm` do chat **não tem** `finally` em volta do toast, então qualquer throw inesperado deixa o toast preso.
+- **Como o toastId é gerado e armazenado?** Hoje: gerado pelo sonner dentro de `txToast.start()` e devolvido. Armazenado em `let progressToastId` local em `handleConfirm` (escopo correto, fresh por operação). O problema **não é o JavaScript reaproveitando a variável** — é o sonner internamente reciclando ids quando `duration: Infinity` + chamadas sequenciais rápidas + dismisses tardios da op anterior se cruzam.
+- **Conserto**: passar a controlar o id nós mesmos (UUID), e usar **dismiss + novo toast** em vez de update in-place — eliminando completamente a janela de colisão.
+
+## Arquivos a tocar
+
+1. `src/hooks/useTransactionToast.ts` — aceitar id customizado em `start`; usar dismiss+create em `confirm`/`fail`.
+2. `src/components/home/HomeAlfredChat.tsx` — gerar UUID local e passar para `txToast.start`.
+3. `src/components/alfred/AlfredChat.tsx` — mesma mudança.
