@@ -132,12 +132,19 @@ export const HomeAlfredChat: React.FC = () => {
 
   const handleConfirm = async () => {
     if (!confirmationData) return;
-    let progressToastId: string | number | null = null;
+    // Generate a stable, operation-local toast id up front so it never
+    // collides with ids from prior sequential operations.
+    const progressToastId: string | number =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `tx-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     let capturedSignature: string | undefined;
     let toastResolved = false;
+    let toastStarted = false;
     const handleSignatureSent = (sig: string) => {
       capturedSignature = sig;
-      progressToastId = txToast.start("Enviando à rede Solana");
+      txToast.start("Enviando à rede Solana", progressToastId);
+      toastStarted = true;
       dismissConfirmation();
     };
     try {
@@ -146,21 +153,21 @@ export const HomeAlfredChat: React.FC = () => {
       const sigToShow = result.txSignature || capturedSignature;
       const isTimeoutError = !result.success && /demorou|timeout|confirmação/i.test(result.error || "");
       if (result.success) {
-        if (progressToastId !== null) { txToast.confirm(progressToastId, sigToShow, "Operação concluída"); toastResolved = true; }
+        if (toastStarted) { txToast.confirm(progressToastId, sigToShow, "Operação concluída"); toastResolved = true; }
         else toast.success("Operação realizada com sucesso! ✅");
       } else if (isTimeoutError && sigToShow) {
-        if (progressToastId !== null) { txToast.confirm(progressToastId, sigToShow, "Enviada — confirmação pendente"); toastResolved = true; }
+        if (toastStarted) { txToast.confirm(progressToastId, sigToShow, "Enviada — confirmação pendente"); toastResolved = true; }
         else toast.success("Transação enviada — confirmação pendente. Verifique no Solscan.");
       } else {
-        if (progressToastId !== null) { txToast.fail(progressToastId, result.error || "Operação falhou"); toastResolved = true; }
+        if (toastStarted) { txToast.fail(progressToastId, result.error || "Operação falhou"); toastResolved = true; }
         else toast.error(result.error || "Operação falhou");
       }
     } catch (err: any) {
       console.error("[HomeAlfredChat] handleConfirm error:", err);
-      if (progressToastId !== null) { txToast.fail(progressToastId, err?.message || "Erro inesperado"); toastResolved = true; }
+      if (toastStarted) { txToast.fail(progressToastId, err?.message || "Erro inesperado"); toastResolved = true; }
       else toast.error(err?.message || "Erro inesperado");
     } finally {
-      if (progressToastId !== null && !toastResolved) txToast.dismiss(progressToastId);
+      if (toastStarted && !toastResolved) txToast.dismiss(progressToastId);
       dismissConfirmation();
     }
   };
