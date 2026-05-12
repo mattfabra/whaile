@@ -618,6 +618,7 @@ export function useAlfredChat() {
               )
             );
             setIsLoading(false);
+            void persistMessage('assistant', displayText);
 
             if (confirmation) {
               if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
