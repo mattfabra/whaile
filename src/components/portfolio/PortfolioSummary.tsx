@@ -1,7 +1,7 @@
 import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
-import { PortfolioValueHeader } from "./PortfolioValueHeader";
+
 import { PortfolioChartSection } from "./PortfolioChartSection";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
