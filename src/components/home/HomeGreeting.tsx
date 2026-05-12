@@ -32,8 +32,8 @@ export const HomeGreeting: React.FC = () => {
     extraPositionsUsd,
   });
 
-  const name = profile?.username || profile?.display_name || "Investidor";
-  const avatar = profile?.avatar || "🐋";
+  const name = profile?.display_name || profile?.username || "Investidor";
+  const avatar = profile?.avatar_url || (profile?.preferences as any)?.emoji || "🐋";
 
   const valueBrl = portfolioValue * (brlRate || 0);
   const dayChangeBrl = (valueBrl * (portfolioChange || 0)) / 100;

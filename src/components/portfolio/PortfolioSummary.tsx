@@ -1,7 +1,7 @@
 import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
-import { PortfolioValueHeader } from "./PortfolioValueHeader";
+
 import { PortfolioChartSection } from "./PortfolioChartSection";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
@@ -74,11 +74,6 @@ export const PortfolioSummary = () => {
     setRefreshTrigger
   });
 
-  // Format the portfolio values to Brazilian number format
-  const formattedPortfolioValue = formatBrazilianCurrency(portfolioValue);
-  const formattedAvailableValue = formatBrazilianCurrency(availableValue);
-  const lockedValue = portfolioValue - availableValue;
-
   const isLoading = isLoadingChart || isLoadingOnchain;
 
   return (
@@ -90,16 +85,6 @@ export const PortfolioSummary = () => {
           onRefresh={refreshOnchain}
         />
       </div>
-      <PortfolioValueHeader
-        portfolioValue={portfolioValue}
-        portfolioChange={portfolioChange}
-        onRefresh={handleRefresh}
-        isLoading={isLoading}
-        formattedPortfolioValue={formattedPortfolioValue}
-        availableValue={availableValue}
-        formattedAvailableValue={formattedAvailableValue}
-        lockedValue={lockedValue}
-      />
       <PortfolioChartSection data={chartData} isLoading={isLoading} />
     </div>
   );

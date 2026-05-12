@@ -7,7 +7,7 @@ import { RouteLogger } from "@/components/routing/RouteLogger";
 import { LazyRoutes } from "@/components/routing/LazyRoutes";
 import { applyThemeFromStorage } from "@/utils/themeUtils";
 import { ThemeManager } from "@/components/theme/ThemeManager";
-import { WelcomeModal } from "@/components/onboarding/WelcomeModal";
+
 import { TestnetBanner } from "@/components/layout/TestnetBanner";
 import { NotificationListeners } from "@/components/app/NotificationListeners";
 
@@ -33,7 +33,7 @@ export const AppContent = () => {
     <ErrorBoundary>
       <ThemeManager />
       <RouteLogger />
-      <WelcomeModal />
+      
       <NotificationListeners />
       <div className="container mx-auto px-4 py-4">
         <TestnetBanner />

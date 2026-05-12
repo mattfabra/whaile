@@ -41,6 +41,10 @@ export function useAlfredChat() {
   const earn = usePositionsSnapshot();
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
+  // Persistence: session id for the current user's Alfred conversation
+  const sessionIdRef = useRef<string | null>(null);
+  const historyLoadedRef = useRef<string | null>(null); // user id we've loaded for
+
   // Live refs so async loops can observe up-to-date state
   const isLoadingBalanceRef = useRef(isLoadingBalance);
   const addressRef = useRef(address);
@@ -61,7 +65,83 @@ export function useAlfredChat() {
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
-  // Welcome message on first open
+  // Load existing conversation from Supabase (or create a session) once user is known
+  useEffect(() => {
+    const userId = user?.id;
+    if (!userId) return;
+    if (historyLoadedRef.current === userId) return;
+    historyLoadedRef.current = userId;
+
+    (async () => {
+      try {
+        // Get most recent session for this user (or create one)
+        const { data: existingSessions } = await supabase
+          .from('conversation_sessions')
+          .select('id')
+          .eq('user_id', userId)
+          .order('updated_at', { ascending: false })
+          .limit(1);
+
+        let sessionId = existingSessions?.[0]?.id as string | undefined;
+
+        if (!sessionId) {
+          const { data: created, error: createErr } = await supabase
+            .from('conversation_sessions')
+            .insert({ user_id: userId, wallet_address: addressRef.current || null } as any)
+            .select('id')
+            .single();
+          if (createErr) throw createErr;
+          sessionId = created.id;
+        }
+
+        sessionIdRef.current = sessionId!;
+
+        // Load messages
+        const { data: msgs } = await supabase
+          .from('conversation_messages')
+          .select('id, role, content, created_at')
+          .eq('session_id', sessionId)
+          .order('created_at', { ascending: true });
+
+        if (msgs && msgs.length > 0) {
+          setMessages(
+            msgs
+              .filter((m: any) => m.role === 'user' || m.role === 'assistant')
+              .map((m: any) => ({
+                id: m.id,
+                role: m.role as 'user' | 'assistant',
+                content: m.content || '',
+                timestamp: new Date(m.created_at),
+              }))
+          );
+        }
+      } catch (e) {
+        console.error('[Alfred] Failed to load conversation history:', e);
+      }
+    })();
+  }, [user?.id]);
+
+  // Persist a single message (best effort)
+  const persistMessage = useCallback(async (role: 'user' | 'assistant', content: string) => {
+    const sid = sessionIdRef.current;
+    if (!sid || !content?.trim()) return;
+    try {
+      await supabase.from('conversation_messages').insert({
+        session_id: sid,
+        role,
+        content,
+      } as any);
+      // Bump session updated_at
+      await supabase
+        .from('conversation_sessions')
+        .update({ updated_at: new Date().toISOString() } as any)
+        .eq('id', sid);
+    } catch (e) {
+      console.warn('[Alfred] Failed to persist message:', e);
+    }
+  }, []);
+
+  // Welcome message on first open (only when no history exists)
   const initializeWelcome = useCallback(() => {
     if (messages.length > 0) return;
 
@@ -323,6 +403,7 @@ export function useAlfredChat() {
 
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setIsLoading(true);
+      void persistMessage('user', userMsg.content);
 
       console.log('[Alfred] Pre-send wallet state:', {
         privyReady: privyReadyRef.current,
@@ -537,6 +618,7 @@ export function useAlfredChat() {
               )
             );
             setIsLoading(false);
+            void persistMessage('assistant', displayText);
 
             if (confirmation) {
               if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
@@ -579,7 +661,7 @@ export function useAlfredChat() {
         setIsLoading(false);
       }
     },
-    [isLoading, messages, profile, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder]
+    [isLoading, messages, profile, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage]
   );
 
   const confirmOperation = useCallback(async (executionResult?: { success: boolean; txSignature?: string; error?: string; actualOutput?: number; outputSymbol?: string }) => {

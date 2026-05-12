@@ -30,10 +30,50 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
 
-  // After Privy account created → show personalization
-  const handleAccountCreated = (address: string) => {
+  // After Privy account created → look up prior profile by wallet; if found, restore and skip personalization
+  const handleAccountCreated = async (address: string) => {
     console.log('✅ [ONBOARDING] Conta criada, wallet:', address);
     setWalletAddress(address);
+
+    try {
+      // Check whether a previous profile exists for this Privy wallet (deterministic per email)
+      const { data: priorProfile } = await supabase
+        .rpc('get_public_profile_by_wallet', { p_wallet_address: address })
+        .maybeSingle();
+
+      if (priorProfile?.display_name) {
+        console.log('♻️ [ONBOARDING] Perfil anterior encontrado, restaurando...', priorProfile);
+        setIsCreatingProfile(true);
+        const user = await ensureSupabaseUser();
+        if (user) {
+          await supabase
+            .from('profiles')
+            .upsert({
+              user_id: user.id,
+              username: priorProfile.display_name,
+              display_name: priorProfile.display_name,
+              avatar_url: priorProfile.avatar_url,
+              auth_method: 'privy',
+              wallet_address: address,
+              preferences: {
+                emoji: priorProfile.avatar_url,
+                onboardingCompleted: true,
+              },
+            } as any, { onConflict: 'user_id' });
+          await refreshProfile(user.id);
+        }
+        localStorage.setItem('onboardingCompleted', 'true');
+        localStorage.setItem('whAileUsername', priorProfile.display_name);
+        setIsCreatingProfile(false);
+        // Jump straight to WhatsApp step (or complete if you prefer)
+        setShowAccountCreation(false);
+        setShowWhatsApp(true);
+        return;
+      }
+    } catch (e) {
+      console.warn('[ONBOARDING] Falha ao buscar perfil anterior:', e);
+    }
+
     setShowAccountCreation(false);
     setShowPersonalization(true);
   };
