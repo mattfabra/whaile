@@ -74,11 +74,6 @@ export const PortfolioSummary = () => {
     setRefreshTrigger
   });
 
-  // Format the portfolio values to Brazilian number format
-  const formattedPortfolioValue = formatBrazilianCurrency(portfolioValue);
-  const formattedAvailableValue = formatBrazilianCurrency(availableValue);
-  const lockedValue = portfolioValue - availableValue;
-
   const isLoading = isLoadingChart || isLoadingOnchain;
 
   return (
