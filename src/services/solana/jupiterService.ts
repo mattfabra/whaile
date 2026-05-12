@@ -83,6 +83,8 @@ const TOKEN_MINTS: Record<string, string> = {
   'JITOSOL': 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn',
   'bSOL': 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1',
   'BSOL': 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1',
+  'syrupUSDC': 'FKobT5gZa8C7KBBkBDMRdBT4ixRraznBzFCvRDMYZmPe',
+  'SYRUPUSDC': 'FKobT5gZa8C7KBBkBDMRdBT4ixRraznBzFCvRDMYZmPe',
 };
 
 /**
@@ -221,7 +223,7 @@ class JupiterService {
       
       const KNOWN_DECIMALS: Record<string, number> = {
         SOL: 9, USDC: 6, USDT: 6, WBTC: 8, BTC: 8, WETH: 8, ETH: 8,
-        BONK: 5, JUP: 6, RAY: 6, PYTH: 6, RNDR: 8,
+        BONK: 5, JUP: 6, RAY: 6, PYTH: 6, RNDR: 8, SYRUPUSDC: 6,
       };
       return {
         address: knownMint,
