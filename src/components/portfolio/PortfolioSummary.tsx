@@ -90,16 +90,6 @@ export const PortfolioSummary = () => {
           onRefresh={refreshOnchain}
         />
       </div>
-      <PortfolioValueHeader
-        portfolioValue={portfolioValue}
-        portfolioChange={portfolioChange}
-        onRefresh={handleRefresh}
-        isLoading={isLoading}
-        formattedPortfolioValue={formattedPortfolioValue}
-        availableValue={availableValue}
-        formattedAvailableValue={formattedAvailableValue}
-        lockedValue={lockedValue}
-      />
       <PortfolioChartSection data={chartData} isLoading={isLoading} />
     </div>
   );
