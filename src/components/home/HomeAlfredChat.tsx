@@ -21,10 +21,11 @@ import { useTransactionToast } from "@/hooks/useTransactionToast";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 
 const SUGGESTION_CHIPS = [
-  { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
   { label: "💰 Meu rendimento", message: "Como está meu rendimento?" },
   { label: "🔄 Trocar moedas", message: "Quero trocar moedas" },
   { label: "📈 Quero investir", message: "Quero investir" },
+  { label: "🪙 Fazer staking", message: "Quero fazer staking" },
+  { label: "📚 Me ensine sobre...", message: "Me ensine sobre " },
   { label: "❓ Produtos", message: "Me explica os produtos da Whaile" },
 ];
 
