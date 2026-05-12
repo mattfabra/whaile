@@ -83,6 +83,8 @@ const TOKEN_MINTS: Record<string, string> = {
   'JITOSOL': 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn',
   'bSOL': 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1',
   'BSOL': 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1',
+  'syrupUSDC': 'FKobT5gZa8C7KBBkBDMRdBT4ixRraznBzFCvRDMYZmPe',
+  'SYRUPUSDC': 'FKobT5gZa8C7KBBkBDMRdBT4ixRraznBzFCvRDMYZmPe',
 };
 
 /**
