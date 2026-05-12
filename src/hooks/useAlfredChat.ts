@@ -661,7 +661,7 @@ export function useAlfredChat() {
         setIsLoading(false);
       }
     },
-    [isLoading, messages, profile, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder]
+    [isLoading, messages, profile, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage]
   );
 
   const confirmOperation = useCallback(async (executionResult?: { success: boolean; txSignature?: string; error?: string; actualOutput?: number; outputSymbol?: string }) => {
