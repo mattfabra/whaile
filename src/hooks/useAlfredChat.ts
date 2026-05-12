@@ -403,6 +403,7 @@ export function useAlfredChat() {
 
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setIsLoading(true);
+      void persistMessage('user', userMsg.content);
 
       console.log('[Alfred] Pre-send wallet state:', {
         privyReady: privyReadyRef.current,
