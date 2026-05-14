@@ -10,6 +10,10 @@ import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 
 const KAMINO_MAIN_MARKET = '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF';
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+// USDC reserve collateral mint (cToken) on Kamino main market.
+// Holding this token in the wallet means the user has an active deposit position.
+const KAMINO_USDC_COLLATERAL_MINT = 'B8V6WVjPxW1UGwVDfxH2d2r8SyT4cqn7dQRK6XneVa7D';
+const TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
@@ -120,32 +124,35 @@ export async function buildKaminoWithdrawTx(
 }
 
 /**
- * Get user's deposited USDC balance in Kamino lending.
+ * Get user's Kamino USDC lending position.
+ *
+ * Source of truth: on-chain SPL token balance of the USDC reserve collateral
+ * mint (cToken). When the user deposits USDC into Kamino, they receive this
+ * collateral token. Holding it = active position.
+ *
+ * The collateral token has a 1:1+ exchange rate to USDC (slowly grows as
+ * interest accrues), so for display purposes we use the raw cToken UI amount
+ * which is a close approximation of the redeemable USDC.
  */
 export async function getKaminoBalance(walletAddress: string): Promise<number> {
   try {
-    const data = await callKaminoProxy<any>({
-      path: `/kamino-market/${KAMINO_MAIN_MARKET}/obligations`,
-      query: { wallet: walletAddress },
-      retries: 1,
-    });
-    if (!data || !Array.isArray(data) || data.length === 0) return 0;
+    const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
+    const owner = new PublicKey(walletAddress);
+    const mint = new PublicKey(KAMINO_USDC_COLLATERAL_MINT);
 
-    for (const obligation of data) {
-      if (obligation.deposits) {
-        for (const deposit of obligation.deposits) {
-          if (deposit.mintAddress === USDC_MINT) {
-            return deposit.amount || 0;
-          }
-        }
-      }
+    const res = await connection.getParsedTokenAccountsByOwner(owner, { mint });
+    let total = 0;
+    for (const acc of res.value) {
+      const ui = acc.account.data?.parsed?.info?.tokenAmount?.uiAmount;
+      if (typeof ui === 'number') total += ui;
     }
-    return 0;
+    return total;
   } catch (error) {
-    console.warn('[Kamino] Failed to fetch balance:', error);
+    console.warn('[Kamino] Failed to fetch on-chain collateral balance:', error);
     return 0;
   }
 }
+
 
 /**
  * Send and confirm a signed transaction.
