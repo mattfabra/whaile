@@ -26,12 +26,12 @@ export const ProtectedInvestmentSection = () => {
         .from('rwa_investments' as any)
         .select('asset, amount_usdc')
         .eq('wallet_address', address)
-        .in('asset', ['PROTECTED-ONDO', 'PROTECTED-METEORA']);
+        .in('asset', ['PROTECTED-MAPLE', 'PROTECTED-ONDO', 'PROTECTED-METEORA']);
 
       let pBal = 0, yBal = 0;
       if (data) {
         for (const row of data as any[]) {
-          if (row.asset === 'PROTECTED-ONDO') pBal += Number(row.amount_usdc) || 0;
+          if (row.asset === 'PROTECTED-MAPLE' || row.asset === 'PROTECTED-ONDO') pBal += Number(row.amount_usdc) || 0;
           if (row.asset === 'PROTECTED-METEORA') yBal += Number(row.amount_usdc) || 0;
         }
       }
