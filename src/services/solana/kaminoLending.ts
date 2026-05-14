@@ -10,6 +10,10 @@ import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 
 const KAMINO_MAIN_MARKET = '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF';
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+// USDC reserve collateral mint (cToken) on Kamino main market.
+// Holding this token in the wallet means the user has an active deposit position.
+const KAMINO_USDC_COLLATERAL_MINT = 'B8V6WVjPxW1UGwVDfxH2d2r8SyT4cqn7dQRK6XneVa7D';
+const TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
