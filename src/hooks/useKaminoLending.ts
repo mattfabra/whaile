@@ -15,11 +15,13 @@ export const useKaminoLending = () => {
   const { signVersionedTx } = useSolanaSign();
 
   const fetchBalance = useCallback(async () => {
+    console.log('[KaminoLending] hook iniciado, wallet:', address);
     if (!address) { setBalance(0); return; }
     setIsLoading(true);
+    console.log('[KaminoLending] buscando posição...');
     let onchain = 0;
     try { onchain = await getKaminoBalance(address); }
-    catch (e) { console.warn('[Kamino] On-chain balance fetch error:', e); }
+    catch (e) { console.warn('[KaminoLending] On-chain balance fetch error:', e); }
 
     // Supabase fallback: sum of all recorded deposits (positive) and withdrawals (negative)
     let dbBalance = 0;
@@ -29,15 +31,16 @@ export const useKaminoLending = () => {
         .select('amount_usdc')
         .eq('wallet_address', address)
         .eq('asset', 'KAMINO-USDC');
+      console.log('[KaminoLending] resultado Supabase:', { data, error });
       if (!error && Array.isArray(data)) {
         dbBalance = data.reduce((sum, row: any) => sum + Number(row?.amount_usdc || 0), 0);
         if (dbBalance < 0) dbBalance = 0;
       }
-    } catch (e) { console.warn('[Kamino] DB balance fallback error:', e); }
+    } catch (e) { console.warn('[KaminoLending] DB balance fallback error:', e); }
 
-    // Use the larger of the two — on-chain is source of truth when it detects the position,
-    // DB serves as a safety net when on-chain detection fails (e.g. obligation-based deposits).
-    setBalance(Math.max(onchain, dbBalance));
+    const finalBalance = Math.max(onchain, dbBalance);
+    console.log('[KaminoLending] balance:', { onchain, dbBalance, finalBalance });
+    setBalance(finalBalance);
     setIsLoading(false);
   }, [address]);
 
