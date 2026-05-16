@@ -14,6 +14,7 @@ import { useSolanaStaking } from "@/hooks/useSolanaStaking";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
 import { useUSDYBalance } from "@/hooks/useUSDYBalance";
+import { useKaminoLending } from "@/hooks/useKaminoLending";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 
 export interface LiquidityPositionLite {
