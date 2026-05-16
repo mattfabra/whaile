@@ -77,6 +77,14 @@ export const useKaminoLending = () => {
       const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoTransaction(signedTx);
       if (result.success) {
+        // Record withdrawal as negative amount so DB fallback stays in sync
+        try {
+          await supabase.from('rwa_investments' as any).insert({
+            wallet_address: address, asset: 'KAMINO-USDC',
+            amount_usdc: -Math.abs(amountUsdc), amount_usdy: 0,
+            tx_hash: result.txSignature || null,
+          });
+        } catch (e) { console.warn('[Kamino] Failed to save withdrawal:', e); }
         window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'kamino-withdraw' } }));
       }
       return result;
