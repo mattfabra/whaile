@@ -29,7 +29,7 @@ export async function sendWhaileFeeSOL(
   try {
     if (amountSol <= 0) return { success: true };
 
-    const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+    const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
     const connection = new Connection(rpcUrl);
     const fromPubkey = new PublicKey(fromAddress);
     const toPubkey = new PublicKey(WHAILE_FEE_WALLET);

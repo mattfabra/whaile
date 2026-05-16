@@ -3,7 +3,7 @@ import { Connection, PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 
 const USDY_MINT = 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6';
-const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
 
 export const useUSDYBalance = () => {
   const [balance, setBalance] = useState<number>(0);

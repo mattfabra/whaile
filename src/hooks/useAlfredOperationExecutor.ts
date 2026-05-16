@@ -23,7 +23,7 @@ import { resolveToken } from '@/services/solana/jupiterTokenCache';
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0.001;
 const SOL_FEE_BUFFER = 0.01;
-const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
 const SWAP_TIMEOUT_MS = 90000; // 90s — includes signing + send + confirmation
 
 export interface ExecutionResult {
