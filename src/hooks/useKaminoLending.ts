@@ -17,9 +17,28 @@ export const useKaminoLending = () => {
   const fetchBalance = useCallback(async () => {
     if (!address) { setBalance(0); return; }
     setIsLoading(true);
-    try { setBalance(await getKaminoBalance(address)); }
-    catch (e) { console.warn('[Kamino] Balance fetch error:', e); setBalance(0); }
-    finally { setIsLoading(false); }
+    let onchain = 0;
+    try { onchain = await getKaminoBalance(address); }
+    catch (e) { console.warn('[Kamino] On-chain balance fetch error:', e); }
+
+    // Supabase fallback: sum of all recorded deposits (positive) and withdrawals (negative)
+    let dbBalance = 0;
+    try {
+      const { data, error } = await supabase
+        .from('rwa_investments' as any)
+        .select('amount_usdc')
+        .eq('wallet_address', address)
+        .eq('asset', 'KAMINO-USDC');
+      if (!error && Array.isArray(data)) {
+        dbBalance = data.reduce((sum, row: any) => sum + Number(row?.amount_usdc || 0), 0);
+        if (dbBalance < 0) dbBalance = 0;
+      }
+    } catch (e) { console.warn('[Kamino] DB balance fallback error:', e); }
+
+    // Use the larger of the two — on-chain is source of truth when it detects the position,
+    // DB serves as a safety net when on-chain detection fails (e.g. obligation-based deposits).
+    setBalance(Math.max(onchain, dbBalance));
+    setIsLoading(false);
   }, [address]);
 
   useEffect(() => { fetchBalance(); }, [fetchBalance]);
