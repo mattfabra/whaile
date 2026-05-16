@@ -183,8 +183,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const rwaPositions = useMemo(() => {
     const items: PositionsSnapshot["rwaPositions"] = [];
     if (usdy.balance > 0) items.push({ id: "rwa-USDY", asset: "USDY", balance: usdy.balance });
+    if (kamino.balance > 0) items.push({ id: "rwa-KAMINO-USDC", asset: "Dólar Rendendo", balance: kamino.balance });
     return items;
-  }, [usdy.balance]);
+  }, [usdy.balance, kamino.balance]);
 
   const summary = useMemo(() => {
     const liquidityCurrentUsd = liquidityPositions.reduce(
