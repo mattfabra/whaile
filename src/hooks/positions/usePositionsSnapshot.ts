@@ -75,6 +75,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const farming = useMeteoraFarming();
   const liquidity = useMeteoraLiquidity();
   const usdy = useUSDYBalance();
+  const kamino = useKaminoLending();
 
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
     const items: LiquidityPositionLite[] = [];
