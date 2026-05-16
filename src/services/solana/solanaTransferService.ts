@@ -15,7 +15,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
 } from '@solana/spl-token';
 
-const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
 
 export interface TransferResult {
   success: boolean;

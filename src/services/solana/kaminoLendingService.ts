@@ -5,7 +5,7 @@
 
 import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 
-const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
 const KAMINO_MAIN_MARKET = '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF';
 const KAMINO_API_BASE = 'https://api.kamino.finance';
 

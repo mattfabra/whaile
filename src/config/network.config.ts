@@ -31,7 +31,7 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     name: 'Solana',
     displayName: 'Solana',
     chain: 'solana',
-    rpcUrl: import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com',
+    rpcUrl: import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana',
     explorerUrl: 'https://solscan.io',
     explorerName: 'Solscan',
     nativeCurrency: {

@@ -14,6 +14,7 @@ import { useSolanaStaking } from "@/hooks/useSolanaStaking";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
 import { useUSDYBalance } from "@/hooks/useUSDYBalance";
+import { useKaminoLending } from "@/hooks/useKaminoLending";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 
 export interface LiquidityPositionLite {
@@ -74,6 +75,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const farming = useMeteoraFarming();
   const liquidity = useMeteoraLiquidity();
   const usdy = useUSDYBalance();
+  const kamino = useKaminoLending();
 
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
     const items: LiquidityPositionLite[] = [];
@@ -181,8 +183,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const rwaPositions = useMemo(() => {
     const items: PositionsSnapshot["rwaPositions"] = [];
     if (usdy.balance > 0) items.push({ id: "rwa-USDY", asset: "USDY", balance: usdy.balance });
+    if (kamino.balance > 0) items.push({ id: "rwa-KAMINO-USDC", asset: "Dólar Rendendo", balance: kamino.balance });
     return items;
-  }, [usdy.balance]);
+  }, [usdy.balance, kamino.balance]);
 
   const summary = useMemo(() => {
     const liquidityCurrentUsd = liquidityPositions.reduce(
