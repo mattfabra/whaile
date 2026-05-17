@@ -1,68 +1,92 @@
-## Diagnóstico
+## Recomendação de arquitetura
 
-Tracei o ciclo do toast "Enviando à rede Solana...":
+**Opção B — nova edge function `kamino-ktx`** (proxy limpo para a KTX REST API do Kamino).
 
-1. `useTransactionToast.start()` chama `toast.loading("Enviando à rede Solana...", { duration: Infinity })` — **deixa o sonner gerar o id**, devolve esse id.
-2. `HomeAlfredChat.handleConfirm` (e `AlfredChat.handleConfirm`) guarda esse id em `progressToastId` no escopo da chamada.
-3. Quando a tx confirma, chama `txToast.confirm(progressToastId, sig, "...")`, que faz `toast.success(msg, { id: progressToastId })` — atualiza o loading no lugar.
+Por quê e não as outras:
+- **SDK no front (A)**: `@kamino-finance/klend-sdk` + Anchor + IDL = ~500KB+ no bundle, build mais lento, ainda precisa de RPC pago pra cálculos de obligation. Overkill pra 1 produto.
+- **Manter `kamino-proxy` (C)**: o código atual mistura paths arbitrários, retry fraco, sem warmup, sem timeout claro. Mais barato reescrever limpo do que remendar.
+- **Nova `kamino-ktx` (B)**: endpoints específicos (`/deposit`, `/withdraw`, `/obligation/:wallet`), timeout 20s, retry com backoff exponencial (3 tentativas), CORS correto. Resolve o 502 transitório e o histórico de problemas de uma vez. Não fica órfã: o `kamino-proxy` antigo é deletado.
 
-**Por que falha na 2ª operação**: o padrão "deixar o sonner gerar o id e depois atualizar com `{ id }`" é frágil quando combinado com `duration: Infinity` em chamadas sequenciais rápidas. Cenários observados em sonner 1.5:
+---
 
-- Se o toast de sucesso da op1 (ainda visível com `duration: 8000`) e o `toast.loading` da op2 são criados em janelas próximas, o `toast.success({ id: idDoLoadingDaOp2 })` chamado depois às vezes **cria um novo toast** em vez de atualizar — porque o sonner internamente já moveu o id para outro slot. O loading com `duration: Infinity` fica órfão.
-- Mais importante: como o id da op1 e o id da op2 são gerados pela mesma sequência incremental do sonner, **se algum dos handlers da op1 chamar `toast.dismiss(idAntigo)` tarde** (ex.: callback de confirmação on-chain que continua rodando em background depois do `setIsExecuting(false)` no `onSignatureSent`), o dismiss pode atingir o id que agora pertence ao loading da op2, deixando-o sem referência.
+## Plano de rebuild de Renda Real
 
-A confirmação on-chain do swap/staking continua em background **depois** que `onSignatureSent` libera o `isExecuting` — exatamente o cenário que abre janela para essa colisão.
+### 1. Apagar (código morto)
 
-## Correção
+**Componentes:**
+- `EarnRealYield.tsx`, `DolarRendendoCard.tsx`, `RendaFixaAmericanaCard.tsx`, `InvestimentoProtegidoCard.tsx`, `MapleCard.tsx`, `MarginfiCard.tsx`, `MeteoraVaultCard.tsx`
+- `InvestKaminoModal.tsx`, `RedeemKaminoModal.tsx`, `InvestUSDYModal.tsx`, `RedeemUSDYModal.tsx`, `InvestProtectedModal.tsx`, `ProtectedInvestmentSection.tsx`, `GenericInvestModal.tsx`, `GenericRedeemModal.tsx`
 
-Tirar o sonner da escolha do id. Gerar um id próprio único por operação e passá-lo explicitamente em **todas** as chamadas de `toast.*`. Sonner respeita ids customizados e nunca os recicla entre operações distintas.
+**Hooks:** `useUSDYBalance`, `useKaminoLending`, `useMapleLending`, `useMarginfiLending`, `useMeteoraVault`
 
-### Arquivo único a tocar: `src/hooks/useTransactionToast.ts`
+**Services:** `kaminoLending.ts`, `kaminoLendingService.ts`, `marginfiLending.ts`, `meteoraVaults.ts`
 
-Mudanças:
+**Edge function:** `kamino-proxy` (deletada via tool após swap)
 
-1. `start(label)` passa a aceitar um id opcional. Se não vier, gera `crypto.randomUUID()`. Chama `toast.loading(msg, { id: novoId, duration: Infinity })` e devolve esse id.
-2. `confirm(toastId, ...)` faz **dois passos** em vez de tentar atualizar: `toast.dismiss(toastId)` e em seguida `toast.success(...)` **sem reutilizar o id** (id novo para o success). Isso garante que o loading some, independente do estado interno do sonner.
-3. `fail(toastId, ...)` mesma lógica: `toast.dismiss(toastId)` + `toast.error(...)` com id novo.
-4. `dismiss(toastId)` continua igual.
+**Manter intacto:** tabela `rwa_investments`, `useUnifiedWallet`, `useSolanaSign`, `useMeteoraLiquidity` (reusado pelo Protegido), Liquidez, Staking, Lending Page (que usa Kamino borrow, separado).
 
-Resultado: cada operação tem seu id próprio (UUID v4), nunca colidindo com ids de outra operação. O loading sempre é dismissado antes de mostrar success/error, garantindo que nunca fica órfão.
+### 2. Nova edge function `kamino-ktx`
 
-### Arquivos consumidores: `src/components/home/HomeAlfredChat.tsx` e `src/components/alfred/AlfredChat.tsx`
+Endpoints internos:
+- `POST /deposit` → `{wallet, amountUsdc}` → retorna `serializedTx` (base64)
+- `POST /withdraw` → `{wallet, amountUsdc | "all"}` → retorna `serializedTx`
+- `GET  /obligation?wallet=...` → retorna `{depositedUsdc, reserveAddress}`
 
-**Mudança mínima**: gerar o id ANTES de chamar `txToast.start`, no início de `handleConfirm`, e passá-lo explicitamente. Isso garante que o id existe no escopo local desde o primeiro instante e não depende do retorno do `start()`.
+Cada handler chama `api.kamino.finance` (KTX REST) com timeout 20s + 3 retries exponenciais (500ms / 1.5s / 4s). CORS via `npm:@supabase/supabase-js@2/cors`. Validação Zod no body. Erros retornam `{error, transient: boolean}` pro front saber se é caso de fallback DB.
 
-```ts
-const handleConfirm = async () => {
-  if (!confirmationData) return;
-  const progressToastId = crypto.randomUUID();   // id local, único, definitivo
-  let toastResolved = false;
-  let capturedSignature: string | undefined;
+### 3. Novos hooks (`src/hooks/rwa/`)
 
-  const handleSignatureSent = (sig: string) => {
-    capturedSignature = sig;
-    txToast.start("Enviando à rede Solana", progressToastId);
-    dismissConfirmation();
-  };
-  // resto igual; sempre passar progressToastId nas chamadas de confirm/fail/dismiss
-};
-```
+- `useKaminoUsdc.ts` — Produto 1
+  - `fetchBalance()`: chama `/obligation`; se falhar/0 → fallback `SELECT amount_usdc FROM rwa_investments WHERE asset='KAMINO-USDC' AND wallet_address=...`
+  - `deposit(amount)`: `/deposit` → `useSolanaSign.signAndSend` → `INSERT` row
+  - `withdraw()`: `/withdraw all` → assina → `DELETE` rows da wallet
+- `useMapleSyrup.ts` — Produto 2
+  - Mint: `AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj` (validado em Jupiter)
+  - `fetchBalance()`: `getParsedTokenAccountsByOwner` no mint syrupUSDC; fallback `asset='MAPLE-SYRUPUSDC'`
+  - `deposit(amount)`: Jupiter swap USDC→syrupUSDC via `jupiter-proxy` existente → assina → `INSERT`
+  - `withdraw()`: Jupiter swap syrupUSDC→USDC do balance total → assina → `DELETE`
+- `useProtectedInvestment.ts` — Produto 3
+  - Agrega `useKaminoUsdc` (70%) + `useMeteoraLiquidity` (30%, par USDC-USDT existente)
+  - `deposit(amount)`: dispara as duas operações sequenciais; `INSERT` `PROTECTED-KAMINO` (0.7×) e `PROTECTED-METEORA` (0.3×)
+  - `withdraw()`: resgata Kamino → resgata Meteora → `DELETE` ambas rows
+  - `balance` = soma dos dois
 
-Resto do corpo (`try/catch/finally`, branches success/timeout/fail, `confirmOperation(result)`) **fica idêntico**.
+Todos os hooks expõem `{balance, status: 'idle'|'loading'|'depositing'|'withdrawing'|'success'|'error', error, deposit, withdraw, refresh}`. Reset automático de `status` 3s após terminal.
 
-## O que NÃO muda
+### 4. Nova UI (`src/components/earn/rwa/`)
 
-- Nenhuma lógica de `useAlfredOperationExecutor`, Jupiter, staking, Privy, assinatura, RPC ou envio de tx.
-- Nenhuma alteração em `confirmOperation`, `dismissConfirmation`, modal, ou `isExecuting`.
-- Nenhuma mudança em outras partes do app que usem toasts genéricos (sonner direto continua funcionando como antes).
+- `RwaSection.tsx` — orquestra os 3 cards (substitui `EarnRealYield`)
+- `RwaCard.tsx` — card genérico (título, APY estimado, saldo, botões Investir/Resgatar)
+- `RwaInvestModal.tsx` — modal genérico parametrizado pelo produto
+- `RwaRedeemModal.tsx` — idem
 
-## Resposta direta às suas perguntas
+Cada modal:
+- Botão fecha sempre habilitado
+- Timeout de 30s no signing → erro + close + toast
+- Em `success`: toast + `onSuccess()` (refetch saldo + close)
+- Em `error`: toast + close
 
-- **Como o toastId é gerado e armazenado?** Hoje: gerado pelo sonner dentro de `txToast.start()` e devolvido. Armazenado em `let progressToastId` local em `handleConfirm` (escopo correto, fresh por operação). O problema **não é o JavaScript reaproveitando a variável** — é o sonner internamente reciclando ids quando `duration: Infinity` + chamadas sequenciais rápidas + dismisses tardios da op anterior se cruzam.
-- **Conserto**: passar a controlar o id nós mesmos (UUID), e usar **dismiss + novo toast** em vez de update in-place — eliminando completamente a janela de colisão.
+### 5. Wiring de posições
 
-## Arquivos a tocar
+- `usePositionsSnapshot.ts` — substituir o import atual de `useKaminoLending` por `useKaminoUsdc` + `useMapleSyrup` + `useProtectedInvestment`. Cada um vira uma entry em `rwaPositions` com label correto.
+- Alfred: atualizar mapping `KAMINO-USDC → "Dólar Rendendo"`, `MAPLE-SYRUPUSDC → "Renda Fixa Americana"`, `PROTECTED-* → "Investimento Protegido"` em `useAlfredOperationExecutor` e `alfred-chat` edge function.
 
-1. `src/hooks/useTransactionToast.ts` — aceitar id customizado em `start`; usar dismiss+create em `confirm`/`fail`.
-2. `src/components/home/HomeAlfredChat.tsx` — gerar UUID local e passar para `txToast.start`.
-3. `src/components/alfred/AlfredChat.tsx` — mesma mudança.
+### 6. Garantias técnicas
+
+- RPC: `https://rpc.ankr.com/solana` (já corrigido globalmente)
+- Assinatura: `useUnifiedWallet().signTransaction` em todos os fluxos
+- Posição existente (2 USDC `KAMINO-USDC`) aparece imediatamente via fallback DB
+- Sem `kamino-proxy` no código novo
+
+### 7. Checklist de validação
+
+- [ ] 2 USDC do `KAMINO-USDC` aparecem em "Dólar Rendendo" + Posições + Personal Portfolio sem nova tx
+- [ ] Investir e resgatar cada um dos 3 produtos ponta a ponta
+- [ ] Alfred reconhece os 3 assets
+- [ ] Console: 0 erros 403, 0 erros `kamino-proxy`
+- [ ] Modal sempre fecha (sucesso, erro, timeout 30s)
+- [ ] 2 operações seguidas sem travar "Processando"
+
+---
+
+**Próximo passo:** ao aprovar, executo na ordem 2 → 3 → 4 → 5 → 6, e por último apago a edge function `kamino-proxy` + arquivos legados.
