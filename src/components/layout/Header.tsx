@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { GraduationCap, Users, LogOut, Book, Download, Settings, Lock, Wallet, ExternalLink } from "lucide-react";
-import { useCallback } from "react";
+import { LogOut, Settings, Lock, Wallet, ExternalLink } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
@@ -156,42 +155,6 @@ export const Header = () => {
         </div>
 
         <div className="flex justify-center items-center gap-2 mt-3 flex-wrap">
-          <Button
-            onClick={() => navigate('/install')}
-            variant="default"
-            className={`gap-1 px-3 py-1 ${location.pathname === '/install' ? 'bg-primary/90' : ''}`}
-            size="sm"
-          >
-            <Download className="h-4 w-4" />
-            <span className="text-xs">Install App</span>
-          </Button>
-          <Button
-            onClick={() => navigate('/education')}
-            variant="outline"
-            className={`gap-1 px-3 py-1 ${location.pathname === '/education' ? 'bg-accent text-accent-foreground' : ''}`}
-            size="sm"
-          >
-            <GraduationCap className="h-4 w-4" />
-            <span className="text-xs">Education</span>
-          </Button>
-          <Button
-            onClick={() => navigate('/community')}
-            variant="outline"
-            className={`gap-1 px-3 py-1 ${location.pathname === '/community' ? 'bg-accent text-accent-foreground' : ''}`}
-            size="sm"
-          >
-            <Users className="h-4 w-4" />
-            <span className="text-xs">Community</span>
-          </Button>
-          <Button
-            onClick={() => navigate('/docs')}
-            variant="outline"
-            className={`gap-1 px-3 py-1 ${location.pathname === '/docs' || location.pathname === '/documentation' ? 'bg-accent text-accent-foreground' : ''}`}
-            size="sm"
-          >
-            <Book className="h-4 w-4" />
-            <span className="text-xs">Docs</span>
-          </Button>
           <Button
             onClick={() => navigate('/settings')}
             variant="outline"
