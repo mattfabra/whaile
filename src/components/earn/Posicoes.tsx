@@ -211,14 +211,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);
   const farmingUsd = farmingItems.reduce((s, i) =>
     s + tokenUsd(i.tokenASymbol, i.depositedA, solPrice) + tokenUsd(i.tokenBSymbol, i.depositedB, solPrice), 0);
-  const rwaUsd = usdy.balance;
+  const rwaUsd = kamino.balance + maple.balance + protectedInv.balance;
   const totalUsd = stakingUsd + liquidityUsd + farmingUsd + rwaUsd;
 
   const refreshAll = () => {
     staking.refreshBalances();
     liquidity.refreshData();
     farming.refreshData();
-    usdy.refetch();
+    kamino.refresh();
+    maple.refresh();
+    protectedInv.refresh();
   };
 
   return (
