@@ -56,7 +56,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const staking = useSolanaStaking(address, signForStaking, sendForStaking);
   const liquidity = useMeteoraLiquidity();
   const farming = useMeteoraFarming();
-  const usdy = useUSDYBalance();
+  const kamino = useKaminoUsdc();
+  const maple = useMapleSyrup();
+  const protectedInv = useProtectedRwa();
 
   const [withdrawTarget, setWithdrawTarget] = useState<{
     poolKey: string; tokenASymbol: string; tokenBSymbol: string;
