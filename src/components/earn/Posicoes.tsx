@@ -431,7 +431,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       </section>
 
       {/* RWA */}
-      {usdy.balance > 0 && (
+      {rwaUsd > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Landmark className="h-4 w-4 text-primary" />
@@ -440,10 +440,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <Card className="p-4 space-y-3">
             <div className="flex justify-between items-start">
               <div>
-                <p className="font-medium">Títulos do Governo Americano (USDY)</p>
-                <p className="text-xs text-muted-foreground">{fmt(usdy.balance, 2)} USDY</p>
+                <p className="font-medium">Posições RWA (Dólar Rendendo, Renda Fixa, Protegido)</p>
+                <p className="text-xs text-muted-foreground">${fmt(rwaUsd, 2)} USD investidos</p>
               </div>
-              <p className="font-semibold">{fmtMoney(usdy.balance, brlRate)}</p>
+              <p className="font-semibold">{fmtMoney(rwaUsd, brlRate)}</p>
             </div>
             <Button size="sm" variant="outline" className="w-full" onClick={() => onNavigateTab("realyield")}>
               Gerenciar em Renda Real
