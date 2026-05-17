@@ -8,7 +8,9 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
 import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
-import { useUSDYBalance } from "@/hooks/useUSDYBalance";
+import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
+import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
+import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useSolanaSign } from "@/hooks/useSolanaSign";
@@ -54,7 +56,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const staking = useSolanaStaking(address, signForStaking, sendForStaking);
   const liquidity = useMeteoraLiquidity();
   const farming = useMeteoraFarming();
-  const usdy = useUSDYBalance();
+  const kamino = useKaminoUsdc();
+  const maple = useMapleSyrup();
+  const protectedInv = useProtectedRwa();
 
   const [withdrawTarget, setWithdrawTarget] = useState<{
     poolKey: string; tokenASymbol: string; tokenBSymbol: string;
@@ -207,14 +211,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);
   const farmingUsd = farmingItems.reduce((s, i) =>
     s + tokenUsd(i.tokenASymbol, i.depositedA, solPrice) + tokenUsd(i.tokenBSymbol, i.depositedB, solPrice), 0);
-  const rwaUsd = usdy.balance;
+  const rwaUsd = kamino.balance + maple.balance + protectedInv.balance;
   const totalUsd = stakingUsd + liquidityUsd + farmingUsd + rwaUsd;
 
   const refreshAll = () => {
     staking.refreshBalances();
     liquidity.refreshData();
     farming.refreshData();
-    usdy.refetch();
+    kamino.refresh();
+    maple.refresh();
+    protectedInv.refresh();
   };
 
   return (
@@ -425,7 +431,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       </section>
 
       {/* RWA */}
-      {usdy.balance > 0 && (
+      {rwaUsd > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Landmark className="h-4 w-4 text-primary" />
@@ -434,10 +440,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <Card className="p-4 space-y-3">
             <div className="flex justify-between items-start">
               <div>
-                <p className="font-medium">Títulos do Governo Americano (USDY)</p>
-                <p className="text-xs text-muted-foreground">{fmt(usdy.balance, 2)} USDY</p>
+                <p className="font-medium">Posições RWA (Dólar Rendendo, Renda Fixa, Protegido)</p>
+                <p className="text-xs text-muted-foreground">${fmt(rwaUsd, 2)} USD investidos</p>
               </div>
-              <p className="font-semibold">{fmtMoney(usdy.balance, brlRate)}</p>
+              <p className="font-semibold">{fmtMoney(rwaUsd, brlRate)}</p>
             </div>
             <Button size="sm" variant="outline" className="w-full" onClick={() => onNavigateTab("realyield")}>
               Gerenciar em Renda Real

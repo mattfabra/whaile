@@ -11,7 +11,7 @@ import { jitoStaking } from '@/services/solana/jitoStaking';
 import { addLiquidity, type PoolKey } from '@/services/solana/meteoraFarming';
 import { addLiquidityToPool, removeLiquidityFromPool, getLiquidityPoolByKey, LIQUIDITY_SOL_BUFFER, type LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
 import { getZapInPreview, executeZapIn, validateZapInBalance, type ZapSourceToken } from '@/services/solana/meteoraZapIn';
-import { buildKaminoDepositTx, sendKaminoTransaction } from '@/services/solana/kaminoLending';
+import { buildKaminoDeposit as buildKaminoDepositTx, sendSignedTx as sendKaminoTransaction } from '@/services/solana/kaminoKtx';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
