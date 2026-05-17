@@ -13,8 +13,9 @@ import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
-import { useUSDYBalance } from "@/hooks/useUSDYBalance";
-import { useKaminoLending } from "@/hooks/useKaminoLending";
+import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
+import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
+import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 
 export interface LiquidityPositionLite {
@@ -74,8 +75,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const staking = useSolanaStaking(address, null, null);
   const farming = useMeteoraFarming();
   const liquidity = useMeteoraLiquidity();
-  const usdy = useUSDYBalance();
-  const kamino = useKaminoLending();
+  const kamino = useKaminoUsdc();
+  const maple = useMapleSyrup();
+  const protectedRwa = useProtectedRwa();
 
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
     const items: LiquidityPositionLite[] = [];
@@ -182,10 +184,11 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
 
   const rwaPositions = useMemo(() => {
     const items: PositionsSnapshot["rwaPositions"] = [];
-    if (usdy.balance > 0) items.push({ id: "rwa-USDY", asset: "USDY", balance: usdy.balance });
     if (kamino.balance > 0) items.push({ id: "rwa-KAMINO-USDC", asset: "Dólar Rendendo", balance: kamino.balance });
+    if (maple.balance > 0) items.push({ id: "rwa-MAPLE-SYRUPUSDC", asset: "Renda Fixa Americana", balance: maple.balance });
+    if (protectedRwa.balance > 0) items.push({ id: "rwa-PROTECTED", asset: "Investimento Protegido", balance: protectedRwa.balance });
     return items;
-  }, [usdy.balance, kamino.balance]);
+  }, [kamino.balance, maple.balance, protectedRwa.balance]);
 
   const summary = useMemo(() => {
     const liquidityCurrentUsd = liquidityPositions.reduce(
