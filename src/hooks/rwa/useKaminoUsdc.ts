@@ -1,0 +1,149 @@
+/**
+ * useKaminoUsdc — "Dólar Rendendo" (Produto 1 / Renda Real)
+ *
+ * Fonte de saldo: kamino-ktx/obligation (on-chain via edge function).
+ * Fallback: soma de rwa_investments.amount_usdc onde asset='KAMINO-USDC'.
+ *
+ * Depósito/Resgate via Kamino KTX REST (sem dependência do legado kamino-proxy),
+ * assinatura via useSolanaSign (Privy).
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { PublicKey } from '@solana/web3.js';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { supabase } from '@/integrations/supabase/client';
+import {
+  buildKaminoDeposit,
+  buildKaminoWithdraw,
+  fetchKaminoObligation,
+  sendSignedTx,
+} from '@/services/solana/kaminoKtx';
+
+export type RwaStatus = 'idle' | 'loading' | 'depositing' | 'withdrawing' | 'success' | 'error';
+
+export interface UseRwaProduct {
+  balance: number;
+  status: RwaStatus;
+  error: string | null;
+  deposit: (amountUsdc: number) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
+  withdraw: () => Promise<{ success: boolean; error?: string; txSignature?: string }>;
+  refresh: () => Promise<void>;
+}
+
+const KAMINO_ASSET = 'KAMINO-USDC';
+
+export const useKaminoUsdc = (): UseRwaProduct => {
+  const { address } = useUnifiedWallet();
+  const { signVersionedTx } = useSolanaSign();
+  const [balance, setBalance] = useState(0);
+  const [status, setStatus] = useState<RwaStatus>('idle');
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!address) { setBalance(0); return; }
+    setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
+
+    // Run on-chain + DB in parallel
+    const [obligation, dbRows] = await Promise.all([
+      fetchKaminoObligation(address),
+      supabase
+        .from('rwa_investments' as any)
+        .select('amount_usdc')
+        .eq('wallet_address', address)
+        .eq('asset', KAMINO_ASSET),
+    ]);
+
+    let dbBalance = 0;
+    if (!dbRows.error && Array.isArray(dbRows.data)) {
+      dbBalance = dbRows.data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
+      if (dbBalance < 0) dbBalance = 0;
+    }
+    const onchain = obligation.depositedUsdc || 0;
+    const finalBal = Math.max(onchain, dbBalance);
+    console.log('[useKaminoUsdc] refresh', { onchain, dbBalance, finalBal });
+    setBalance(finalBal);
+    setStatus('idle');
+  }, [address]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const h = () => { setTimeout(() => void refresh(), 2500); };
+    window.addEventListener('portfolio-updated', h);
+    return () => window.removeEventListener('portfolio-updated', h);
+  }, [refresh]);
+
+  const deposit = useCallback(
+    async (amountUsdc: number) => {
+      if (!address) return { success: false, error: 'Carteira não conectada' };
+      setStatus('depositing');
+      setError(null);
+      try {
+        const tx = await buildKaminoDeposit(new PublicKey(address), amountUsdc);
+        const signed = await signVersionedTx(tx, address);
+        const result = await sendSignedTx(signed);
+        if (!result.success) throw new Error(result.error || 'Erro ao depositar');
+
+        await supabase.from('rwa_investments' as any).insert({
+          wallet_address: address,
+          asset: KAMINO_ASSET,
+          amount_usdc: amountUsdc,
+          amount_usdy: amountUsdc,
+          tx_hash: result.txSignature || null,
+        });
+
+        window.dispatchEvent(new CustomEvent('portfolio-updated', {
+          detail: { timestamp: Date.now(), source: 'kamino-usdc-deposit' },
+        }));
+        setStatus('success');
+        setTimeout(() => setStatus('idle'), 3000);
+        await refresh();
+        return { success: true, txSignature: result.txSignature };
+      } catch (e: any) {
+        const msg = e?.message || 'Erro ao depositar';
+        setError(msg);
+        setStatus('error');
+        setTimeout(() => setStatus('idle'), 3000);
+        return { success: false, error: msg };
+      }
+    },
+    [address, signVersionedTx, refresh],
+  );
+
+  const withdraw = useCallback(async () => {
+    if (!address) return { success: false, error: 'Carteira não conectada' };
+    setStatus('withdrawing');
+    setError(null);
+    try {
+      const tx = await buildKaminoWithdraw(new PublicKey(address), 'all');
+      const signed = await signVersionedTx(tx, address);
+      const result = await sendSignedTx(signed);
+      if (!result.success) throw new Error(result.error || 'Erro ao resgatar');
+
+      // Delete DB rows so fallback stays in sync (best-effort)
+      try {
+        await supabase
+          .from('rwa_investments' as any)
+          .delete()
+          .eq('wallet_address', address)
+          .eq('asset', KAMINO_ASSET);
+      } catch (e) { console.warn('[useKaminoUsdc] DB delete failed:', e); }
+
+      window.dispatchEvent(new CustomEvent('portfolio-updated', {
+        detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw' },
+      }));
+      setStatus('success');
+      setTimeout(() => setStatus('idle'), 3000);
+      setBalance(0);
+      void refresh();
+      return { success: true, txSignature: result.txSignature };
+    } catch (e: any) {
+      const msg = e?.message || 'Erro ao resgatar';
+      setError(msg);
+      setStatus('error');
+      setTimeout(() => setStatus('idle'), 3000);
+      return { success: false, error: msg };
+    }
+  }, [address, signVersionedTx, refresh]);
+
+  return { balance, status, error, deposit, withdraw, refresh };
+};
