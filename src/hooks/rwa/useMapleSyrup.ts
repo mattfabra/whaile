@@ -1,0 +1,165 @@
+/**
+ * useMapleSyrup — "Renda Fixa Americana" (Produto 2 / Renda Real)
+ *
+ * Fonte de saldo: token SPL syrupUSDC na wallet do usuário (on-chain).
+ * Fallback: soma de rwa_investments.amount_usdc onde asset='MAPLE-SYRUPUSDC'.
+ *
+ * Depósito: swap USDC → syrupUSDC via Jupiter (mint validado:
+ *   AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj).
+ * Resgate: swap syrupUSDC → USDC do saldo total.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { Connection, PublicKey } from '@solana/web3.js';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { supabase } from '@/integrations/supabase/client';
+import { jupiterService } from '@/services/solana/jupiterService';
+import type { UseRwaProduct } from './useKaminoUsdc';
+
+const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
+const ASSET = 'MAPLE-SYRUPUSDC';
+const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
+
+async function fetchSyrupBalance(wallet: string): Promise<number> {
+  try {
+    const conn = new Connection(SOLANA_RPC_URL, 'confirmed');
+    const res = await conn.getParsedTokenAccountsByOwner(new PublicKey(wallet), {
+      mint: new PublicKey(SYRUP_MINT),
+    });
+    let total = 0;
+    for (const acc of res.value) {
+      const ui = acc.account.data?.parsed?.info?.tokenAmount?.uiAmount;
+      if (typeof ui === 'number') total += ui;
+    }
+    return total;
+  } catch (e) {
+    console.warn('[useMapleSyrup] on-chain balance error:', e);
+    return 0;
+  }
+}
+
+export const useMapleSyrup = (): UseRwaProduct => {
+  const { address } = useUnifiedWallet();
+  const { signVersionedTx } = useSolanaSign();
+  const [balance, setBalance] = useState(0);
+  const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!address) { setBalance(0); return; }
+    setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
+    const [onchain, dbRows] = await Promise.all([
+      fetchSyrupBalance(address),
+      supabase
+        .from('rwa_investments' as any)
+        .select('amount_usdc')
+        .eq('wallet_address', address)
+        .eq('asset', ASSET),
+    ]);
+    let dbBalance = 0;
+    if (!dbRows.error && Array.isArray(dbRows.data)) {
+      dbBalance = dbRows.data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
+      if (dbBalance < 0) dbBalance = 0;
+    }
+    const finalBal = Math.max(onchain, dbBalance);
+    console.log('[useMapleSyrup] refresh', { onchain, dbBalance, finalBal });
+    setBalance(finalBal);
+    setStatus('idle');
+  }, [address]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const h = () => { setTimeout(() => void refresh(), 2500); };
+    window.addEventListener('portfolio-updated', h);
+    return () => window.removeEventListener('portfolio-updated', h);
+  }, [refresh]);
+
+  const deposit = useCallback(
+    async (amountUsdc: number) => {
+      if (!address) return { success: false, error: 'Carteira não conectada' };
+      setStatus('depositing');
+      setError(null);
+      try {
+        const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', amountUsdc, 100);
+        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC → syrupUSDC');
+        const signFn = async (tx: any) => signVersionedTx(tx, address);
+        const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+        if (!result.success) throw new Error(result.error || 'Falha no swap');
+
+        await supabase.from('rwa_investments' as any).insert({
+          wallet_address: address,
+          asset: ASSET,
+          amount_usdc: amountUsdc,
+          amount_usdy: quote.outputAmount,
+          tx_hash: result.txSignature || null,
+        });
+
+        window.dispatchEvent(new CustomEvent('portfolio-updated', {
+          detail: { timestamp: Date.now(), source: 'maple-syrup-deposit' },
+        }));
+        setStatus('success');
+        setTimeout(() => setStatus('idle'), 3000);
+        await refresh();
+        return { success: true, txSignature: result.txSignature };
+      } catch (e: any) {
+        const msg = e?.message || 'Erro ao investir';
+        setError(msg);
+        setStatus('error');
+        setTimeout(() => setStatus('idle'), 3000);
+        return { success: false, error: msg };
+      }
+    },
+    [address, signVersionedTx, refresh],
+  );
+
+  const withdraw = useCallback(async () => {
+    if (!address) return { success: false, error: 'Carteira não conectada' };
+    setStatus('withdrawing');
+    setError(null);
+    try {
+      const onchainBal = await fetchSyrupBalance(address);
+      if (onchainBal <= 0) {
+        // Nothing on-chain to swap, just clean DB rows.
+        await supabase
+          .from('rwa_investments' as any)
+          .delete()
+          .eq('wallet_address', address)
+          .eq('asset', ASSET);
+        setStatus('success');
+        setBalance(0);
+        setTimeout(() => setStatus('idle'), 3000);
+        return { success: true };
+      }
+      const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', onchainBal, 100);
+      if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação syrupUSDC → USDC');
+      const signFn = async (tx: any) => signVersionedTx(tx, address);
+      const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+      if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');
+
+      try {
+        await supabase
+          .from('rwa_investments' as any)
+          .delete()
+          .eq('wallet_address', address)
+          .eq('asset', ASSET);
+      } catch (e) { console.warn('[useMapleSyrup] DB delete failed:', e); }
+
+      window.dispatchEvent(new CustomEvent('portfolio-updated', {
+        detail: { timestamp: Date.now(), source: 'maple-syrup-withdraw' },
+      }));
+      setStatus('success');
+      setTimeout(() => setStatus('idle'), 3000);
+      setBalance(0);
+      void refresh();
+      return { success: true, txSignature: result.txSignature };
+    } catch (e: any) {
+      const msg = e?.message || 'Erro ao resgatar';
+      setError(msg);
+      setStatus('error');
+      setTimeout(() => setStatus('idle'), 3000);
+      return { success: false, error: msg };
+    }
+  }, [address, signVersionedTx, refresh]);
+
+  return { balance, status, error, deposit, withdraw, refresh };
+};

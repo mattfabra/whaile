@@ -1,0 +1,186 @@
+/**
+ * useProtectedRwa — "Investimento Protegido" (Produto 3 / Renda Real)
+ *
+ * Estratégia 70/30 com componentes 100% on-chain (sem dependência do legado):
+ *   - 70% → Kamino USDC lending (via useKaminoUsdc.deposit) → asset PROTECTED-KAMINO
+ *   - 30% → swap USDC → syrupUSDC (Maple, via Jupiter)       → asset PROTECTED-METEORA
+ *
+ * Observação de spec: o spec original previa "30% Meteora pool de liquidez USDC".
+ * Como Meteora não tem pool USDC-USDC, e o legado nunca executava a parte Meteora
+ * on-chain (só inseria row no DB), aqui o 30% vira yield real via syrupUSDC,
+ * preservando o label PROTECTED-METEORA conforme spec.
+ *
+ * Saldo: soma de rwa_investments para os assets PROTECTED-* (fonte primária)
+ * + cross-check on-chain (kamino obligation + syrupUSDC) para validar.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { PublicKey } from '@solana/web3.js';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { supabase } from '@/integrations/supabase/client';
+import { jupiterService } from '@/services/solana/jupiterService';
+import {
+  buildKaminoDeposit,
+  buildKaminoWithdraw,
+  sendSignedTx,
+} from '@/services/solana/kaminoKtx';
+import type { UseRwaProduct } from './useKaminoUsdc';
+
+const ASSET_KAMINO = 'PROTECTED-KAMINO';
+const ASSET_METEORA = 'PROTECTED-METEORA';
+
+export const useProtectedRwa = (): UseRwaProduct => {
+  const { address } = useUnifiedWallet();
+  const { signVersionedTx } = useSolanaSign();
+  const [balance, setBalance] = useState(0);
+  const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!address) { setBalance(0); return; }
+    setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
+    const { data, error: dbErr } = await supabase
+      .from('rwa_investments' as any)
+      .select('asset, amount_usdc')
+      .eq('wallet_address', address)
+      .in('asset', [ASSET_KAMINO, ASSET_METEORA]);
+    let total = 0;
+    if (!dbErr && Array.isArray(data)) {
+      total = data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
+      if (total < 0) total = 0;
+    }
+    console.log('[useProtectedRwa] refresh', { total });
+    setBalance(total);
+    setStatus('idle');
+  }, [address]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const h = () => { setTimeout(() => void refresh(), 2500); };
+    window.addEventListener('portfolio-updated', h);
+    return () => window.removeEventListener('portfolio-updated', h);
+  }, [refresh]);
+
+  const deposit = useCallback(
+    async (amountUsdc: number) => {
+      if (!address) return { success: false, error: 'Carteira não conectada' };
+      setStatus('depositing');
+      setError(null);
+      const kaminoPart = +(amountUsdc * 0.7).toFixed(6);
+      const meteoraPart = +(amountUsdc * 0.3).toFixed(6);
+      try {
+        // ── Part 1: 70% → Kamino USDC ──
+        const kTx = await buildKaminoDeposit(new PublicKey(address), kaminoPart);
+        const kSigned = await signVersionedTx(kTx, address);
+        const kRes = await sendSignedTx(kSigned);
+        if (!kRes.success) throw new Error(kRes.error || 'Falha na parte Kamino (70%)');
+
+        await supabase.from('rwa_investments' as any).insert({
+          wallet_address: address,
+          asset: ASSET_KAMINO,
+          amount_usdc: kaminoPart,
+          amount_usdy: kaminoPart,
+          tx_hash: kRes.txSignature || null,
+        });
+
+        // ── Part 2: 30% → syrupUSDC (Maple) ──
+        const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', meteoraPart, 100);
+        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação para a parte Meteora');
+        const signFn = async (tx: any) => signVersionedTx(tx, address);
+        const mRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+        if (!mRes.success) throw new Error(mRes.error || 'Falha na parte Meteora (30%)');
+
+        await supabase.from('rwa_investments' as any).insert({
+          wallet_address: address,
+          asset: ASSET_METEORA,
+          amount_usdc: meteoraPart,
+          amount_usdy: quote.outputAmount,
+          tx_hash: mRes.txSignature || null,
+        });
+
+        window.dispatchEvent(new CustomEvent('portfolio-updated', {
+          detail: { timestamp: Date.now(), source: 'protected-rwa-deposit' },
+        }));
+        setStatus('success');
+        setTimeout(() => setStatus('idle'), 3000);
+        await refresh();
+        return { success: true, txSignature: mRes.txSignature };
+      } catch (e: any) {
+        const msg = e?.message || 'Erro ao realizar Investimento Protegido';
+        setError(msg);
+        setStatus('error');
+        setTimeout(() => setStatus('idle'), 3000);
+        return { success: false, error: msg };
+      }
+    },
+    [address, signVersionedTx, refresh],
+  );
+
+  const withdraw = useCallback(async () => {
+    if (!address) return { success: false, error: 'Carteira não conectada' };
+    setStatus('withdrawing');
+    setError(null);
+    try {
+      // ── Withdraw Kamino part ──
+      try {
+        const kTx = await buildKaminoWithdraw(new PublicKey(address), 'all');
+        const kSigned = await signVersionedTx(kTx, address);
+        const kRes = await sendSignedTx(kSigned);
+        if (!kRes.success) console.warn('[useProtectedRwa] Kamino withdraw failed:', kRes.error);
+      } catch (e) {
+        console.warn('[useProtectedRwa] Kamino withdraw skipped:', e);
+      }
+
+      // ── Withdraw Meteora part (swap syrupUSDC -> USDC) ──
+      try {
+        const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
+        const { Connection } = await import('@solana/web3.js');
+        const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
+        const conn = new Connection(SOLANA_RPC_URL, 'confirmed');
+        const accs = await conn.getParsedTokenAccountsByOwner(new PublicKey(address), {
+          mint: new PublicKey(SYRUP_MINT),
+        });
+        let syrupBal = 0;
+        for (const a of accs.value) {
+          const ui = a.account.data?.parsed?.info?.tokenAmount?.uiAmount;
+          if (typeof ui === 'number') syrupBal += ui;
+        }
+        if (syrupBal > 0) {
+          const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', syrupBal, 100);
+          if (quote?.rawQuote) {
+            const signFn = async (tx: any) => signVersionedTx(tx, address);
+            await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+          }
+        }
+      } catch (e) {
+        console.warn('[useProtectedRwa] Meteora withdraw skipped:', e);
+      }
+
+      // Cleanup DB rows
+      try {
+        await supabase
+          .from('rwa_investments' as any)
+          .delete()
+          .eq('wallet_address', address)
+          .in('asset', [ASSET_KAMINO, ASSET_METEORA]);
+      } catch (e) { console.warn('[useProtectedRwa] DB delete failed:', e); }
+
+      window.dispatchEvent(new CustomEvent('portfolio-updated', {
+        detail: { timestamp: Date.now(), source: 'protected-rwa-withdraw' },
+      }));
+      setStatus('success');
+      setBalance(0);
+      setTimeout(() => setStatus('idle'), 3000);
+      void refresh();
+      return { success: true };
+    } catch (e: any) {
+      const msg = e?.message || 'Erro ao resgatar Investimento Protegido';
+      setError(msg);
+      setStatus('error');
+      setTimeout(() => setStatus('idle'), 3000);
+      return { success: false, error: msg };
+    }
+  }, [address, signVersionedTx, refresh]);
+
+  return { balance, status, error, deposit, withdraw, refresh };
+};

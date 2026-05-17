@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+
+const TIMEOUT_MS = 30_000;
+
+export const RwaInvestModal = ({
+  open,
+  onOpenChange,
+  title,
+  product,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  title: string;
+  product: UseRwaProduct;
+}) => {
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { rate } = useUsdBrlRate();
+
+  useEffect(() => { if (!open) { setAmount(''); setBusy(false); } }, [open]);
+
+  const onConfirm = async () => {
+    const n = parseFloat(amount);
+    if (!n || n <= 0) return;
+    setBusy(true);
+    try {
+      const res = await Promise.race([
+        product.deposit(n),
+        new Promise<{ success: false; error: string }>((_, rej) =>
+          setTimeout(() => rej(new Error('Tempo esgotado (30s). Tente novamente.')), TIMEOUT_MS),
+        ),
+      ]);
+      if (res.success) {
+        toast.success(`Investimento em ${title} confirmado!`);
+        onOpenChange(false);
+      } else {
+        toast.error(res.error || 'Falha no investimento');
+        onOpenChange(false);
+      }
+    } catch (e: any) {
+      toast.error(e?.message || 'Falha no investimento');
+      onOpenChange(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const n = parseFloat(amount) || 0;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Investir em {title}</DialogTitle>
+          <DialogDescription>Informe quanto deseja aplicar em USDC.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Valor em USDC</label>
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="0.00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              disabled={busy}
+            />
+            {n > 0 && rate && (
+              <p className="text-xs text-muted-foreground">
+                ≈ R$ {(n * rate).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+            )}
+          </div>
+          <Button onClick={onConfirm} disabled={busy || n <= 0} className="w-full">
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</> : 'Confirmar investimento'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
