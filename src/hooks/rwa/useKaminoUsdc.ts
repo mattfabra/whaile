@@ -25,12 +25,15 @@ export interface UseRwaProduct {
   balance: number;
   status: RwaStatus;
   error: string | null;
+  firstDepositAt: string | null;
+  apy: number;
   deposit: (amountUsdc: number) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
   withdraw: () => Promise<{ success: boolean; error?: string; txSignature?: string }>;
   refresh: () => Promise<void>;
 }
 
 const KAMINO_ASSET = 'KAMINO-USDC';
+const KAMINO_APY = 6; // % a.a.
 
 export const useKaminoUsdc = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
