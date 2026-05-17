@@ -25,43 +25,50 @@ export interface UseRwaProduct {
   balance: number;
   status: RwaStatus;
   error: string | null;
+  firstDepositAt: string | null;
+  apy: number;
   deposit: (amountUsdc: number) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
   withdraw: () => Promise<{ success: boolean; error?: string; txSignature?: string }>;
   refresh: () => Promise<void>;
 }
 
 const KAMINO_ASSET = 'KAMINO-USDC';
+const KAMINO_APY = 6; // % a.a.
 
 export const useKaminoUsdc = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const [balance, setBalance] = useState(0);
+  const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<RwaStatus>('idle');
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!address) { setBalance(0); return; }
+    if (!address) { setBalance(0); setFirstDepositAt(null); return; }
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
 
-    // Run on-chain + DB in parallel
     const [obligation, dbRows] = await Promise.all([
       fetchKaminoObligation(address),
       supabase
         .from('rwa_investments' as any)
-        .select('amount_usdc')
+        .select('amount_usdc, created_at')
         .eq('wallet_address', address)
-        .eq('asset', KAMINO_ASSET),
+        .eq('asset', KAMINO_ASSET)
+        .order('created_at', { ascending: true }),
     ]);
 
     let dbBalance = 0;
+    let earliest: string | null = null;
     if (!dbRows.error && Array.isArray(dbRows.data)) {
       dbBalance = dbRows.data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
       if (dbBalance < 0) dbBalance = 0;
+      earliest = (dbRows.data[0] as any)?.created_at || null;
     }
     const onchain = obligation.depositedUsdc || 0;
     const finalBal = Math.max(onchain, dbBalance);
-    console.log('[useKaminoUsdc] refresh', { onchain, dbBalance, finalBal });
+    console.log('[useKaminoUsdc] refresh', { wallet: address, onchain, dbBalance, finalBal, earliest });
     setBalance(finalBal);
+    setFirstDepositAt(earliest);
     setStatus('idle');
   }, [address]);
 
@@ -145,5 +152,5 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, status, error, deposit, withdraw, refresh };
+  return { balance, status, error, firstDepositAt, apy: KAMINO_APY, deposit, withdraw, refresh };
 };

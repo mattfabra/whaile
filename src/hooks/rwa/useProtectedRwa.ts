@@ -33,24 +33,29 @@ export const useProtectedRwa = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const [balance, setBalance] = useState(0);
+  const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!address) { setBalance(0); return; }
+    if (!address) { setBalance(0); setFirstDepositAt(null); return; }
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
     const { data, error: dbErr } = await supabase
       .from('rwa_investments' as any)
-      .select('asset, amount_usdc')
+      .select('asset, amount_usdc, created_at')
       .eq('wallet_address', address)
-      .in('asset', [ASSET_KAMINO, ASSET_METEORA]);
+      .in('asset', [ASSET_KAMINO, ASSET_METEORA])
+      .order('created_at', { ascending: true });
     let total = 0;
+    let earliest: string | null = null;
     if (!dbErr && Array.isArray(data)) {
       total = data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
       if (total < 0) total = 0;
+      earliest = (data[0] as any)?.created_at || null;
     }
-    console.log('[useProtectedRwa] refresh', { total });
+    console.log('[useProtectedRwa] refresh', { wallet: address, total, earliest });
     setBalance(total);
+    setFirstDepositAt(earliest);
     setStatus('idle');
   }, [address]);
 
@@ -182,5 +187,5 @@ export const useProtectedRwa = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, status, error, deposit, withdraw, refresh };
+  return { balance, status, error, firstDepositAt, apy: 15, deposit, withdraw, refresh };
 };
