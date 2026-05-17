@@ -2,7 +2,7 @@
  * Hook: useMapleLending
  * 
  * Maple Finance integration via Jupiter swap USDC ↔ syrupUSDC.
- * syrupUSDC mint: FKobT5gZa8C7KBBkBDMRdBT4ixRraznBzFCvRDMYZmPe
+ * syrupUSDC mint: AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj
  * Yield is embedded in the token (~6.5% a.a.)
  */
 import { useState, useEffect, useCallback } from 'react';
@@ -11,7 +11,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useJupiterSwap } from '@/hooks/useJupiterSwap';
 import { supabase } from '@/integrations/supabase/client';
 
-const SYRUP_USDC_MINT = 'FKobT5gZa8C7KBBkBDMRdBT4ixRraznBzFCvRDMYZmPe';
+const SYRUP_USDC_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
 const HELIUS_RPC = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=59e79288-cd15-4e42-8a08-4d38cfef6ed2';
 
 export const useMapleLending = () => {
