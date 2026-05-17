@@ -113,22 +113,24 @@ async function handleWithdraw(body: any) {
 async function handleObligation(wallet: string) {
   if (!wallet || wallet.length < 32) return json(400, { error: 'Invalid wallet' });
   try {
-    const data = await callKaminoWithRetry(
-      `/kamino-market/${MAIN_MARKET}/obligations/by-user/${wallet}?env=mainnet-beta`,
-    );
-    // Response is an array of obligations; sum USDC deposits across them.
+    // Correct endpoint: /kamino-market/{market}/users/{wallet}/obligations
+    // Returns array of obligations with deposits[].depositReserve + depositedAmount (raw base units).
+    const [data, reserveAddr] = await Promise.all([
+      callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations`),
+      getUsdcReserve(),
+    ]);
     let depositedUsdc = 0;
     const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
     for (const ob of obligations) {
-      const deposits = ob?.deposits || ob?.deposit || [];
+      const deposits = ob?.state?.deposits || ob?.deposits || [];
       for (const d of deposits) {
-        const mint = d?.mintAddress || d?.mintPubkey || d?.reserve?.liquidity?.mintPubkey;
-        if (mint === USDC_MINT) {
-          const ui = Number(d?.amount ?? d?.amountUi ?? d?.uiAmount ?? 0);
-          if (Number.isFinite(ui) && ui > 0) depositedUsdc += ui;
-        }
+        const reserve = d?.depositReserve || d?.reserve;
+        if (reserve !== reserveAddr) continue;
+        const raw = Number(d?.depositedAmount ?? d?.amount ?? 0);
+        if (Number.isFinite(raw) && raw > 0) depositedUsdc += raw / 1e6; // USDC = 6 decimals
       }
     }
+    console.log('[kamino-ktx] obligation', { wallet, depositedUsdc, obligations: obligations.length });
     return json(200, { depositedUsdc });
   } catch (e: any) {
     // Position lookup is non-critical — return 0 so DB fallback kicks in.
