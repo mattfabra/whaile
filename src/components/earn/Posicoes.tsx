@@ -430,25 +430,62 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         )}
       </section>
 
-      {/* RWA */}
-      {rwaUsd > 0 && (
+      {/* RWA — Minha Renda Real (detalhado por produto) */}
+      {(kamino.balance > 0 || maple.balance > 0 || protectedInv.balance > 0) && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Landmark className="h-4 w-4 text-primary" />
             <h3 className="font-semibold">Minha Renda Real</h3>
           </div>
-          <Card className="p-4 space-y-3">
-            <div className="flex justify-between items-start">
-              <div>
-                <p className="font-medium">Posições RWA (Dólar Rendendo, Renda Fixa, Protegido)</p>
-                <p className="text-xs text-muted-foreground">${fmt(rwaUsd, 2)} USD investidos</p>
-              </div>
-              <p className="font-semibold">{fmtMoney(rwaUsd, brlRate)}</p>
-            </div>
-            <Button size="sm" variant="outline" className="w-full" onClick={() => onNavigateTab("realyield")}>
-              Gerenciar em Renda Real
-            </Button>
-          </Card>
+          {([
+            { key: 'kamino', name: 'Dólar Rendendo', hook: kamino },
+            { key: 'maple',  name: 'Renda Fixa Americana', hook: maple },
+            { key: 'protected', name: 'Investimento Protegido', hook: protectedInv },
+          ] as const).filter(p => p.hook.balance > 0).map(({ key, name, hook }) => {
+            const days = hook.firstDepositAt
+              ? (Date.now() - new Date(hook.firstDepositAt).getTime()) / (1000 * 60 * 60 * 24)
+              : 0;
+            const yieldUsd = hook.balance * (hook.apy / 100) / 365 * days;
+            const totalUsd = hook.balance + yieldUsd;
+            const busy = hook.status === 'withdrawing' || hook.status === 'depositing' || hook.status === 'loading';
+            return (
+              <Card key={key} className="p-4 space-y-3">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium">{name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Investido: {fmtMoney(hook.balance, brlRate)} • {hook.apy}% a.a.
+                    </p>
+                    <p className="text-xs text-accent">
+                      Rendimento acumulado: +{fmtMoney(yieldUsd, brlRate)} ({days.toFixed(1)} dias)
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-semibold">{fmtMoney(totalUsd, brlRate)}</p>
+                    <p className="text-[11px] text-muted-foreground">${fmt(totalUsd, 2)}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm" variant="outline" className="flex-1"
+                    onClick={() => onNavigateTab('realyield')}
+                  >
+                    Adicionar mais
+                  </Button>
+                  <Button
+                    size="sm" variant="destructive" className="flex-1"
+                    disabled={!isWalletReady || busy}
+                    onClick={async () => {
+                      const res = await hook.withdraw();
+                      if (res.success) refreshAll();
+                    }}
+                  >
+                    {hook.status === 'withdrawing' ? 'Resgatando...' : 'Resgatar'}
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
         </section>
       )}
 
