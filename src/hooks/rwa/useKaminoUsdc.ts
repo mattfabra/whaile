@@ -152,5 +152,5 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, status, error, deposit, withdraw, refresh };
+  return { balance, status, error, firstDepositAt, apy: KAMINO_APY, deposit, withdraw, refresh };
 };
