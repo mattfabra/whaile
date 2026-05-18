@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Coins, Droplets, Landmark, LayoutDashboard } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -19,6 +19,12 @@ const Earn = () => {
   const rawTab = searchParams.get('tab') || 'positions';
   const initialTab = rawTab === 'farming' ? 'liquidity' : rawTab;
   const [activeTab, setActiveTab] = useState(initialTab);
+
+  // Sync tab when URL changes (e.g. Alfred navigating cross-page)
+  useEffect(() => {
+    const t = rawTab === 'farming' ? 'liquidity' : rawTab;
+    setActiveTab(t);
+  }, [rawTab]);
 
   if (!isConnected) {
     return (

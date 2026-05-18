@@ -13,6 +13,7 @@ import { addLiquidityToPool, removeLiquidityFromPool, getLiquidityPoolByKey, LIQ
 import { getZapInPreview, executeZapIn, validateZapInBalance, type ZapSourceToken } from '@/services/solana/meteoraZapIn';
 import { buildKaminoDeposit as buildKaminoDepositTx, sendSignedTx as sendKaminoTransaction } from '@/services/solana/kaminoKtx';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useNavigate } from 'react-router-dom';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
@@ -97,6 +98,7 @@ export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
   const { address, solBalance, tokens } = useUnifiedWallet();
   const { signVersionedTx, signLegacyTx, validateSignReady } = useSolanaSign();
+  const navigate = useNavigate();
 
   // Shared early-gate: ensures Privy + wallet are ready before showing any
   // "Processando" toast that would otherwise hang waiting for the signer.
@@ -677,7 +679,12 @@ export function useAlfredOperationExecutor() {
     }
 
     if (!window.location.pathname.startsWith('/earn')) {
-      window.location.assign(`/earn?tab=realyield&rwa=${target}&action=invest&amount=${amount}`);
+      navigate(`/earn?tab=realyield&rwa=${target}&action=invest&amount=${amount}`);
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
+          detail: { product: target, action: 'invest', amountUsdc: amount },
+        }));
+      }, 250);
     } else {
       window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
         detail: { product: target, action: 'invest', amountUsdc: amount },
@@ -689,7 +696,7 @@ export function useAlfredOperationExecutor() {
       actualOutput: amount,
       outputSymbol: target === 'kamino' ? 'USDC (Kamino)' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
     };
-  }, [address, signVersionedTx, ensureReady]);
+  }, [address, signVersionedTx, ensureReady, navigate]);
 
   // ─── RENDA REAL — resgate (open modal) ───
   const executeRendaRealResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -709,14 +716,19 @@ export function useAlfredOperationExecutor() {
     }
 
     if (!window.location.pathname.startsWith('/earn')) {
-      window.location.assign(`/earn?tab=realyield&rwa=${target}&action=withdraw`);
+      navigate(`/earn?tab=realyield&rwa=${target}&action=withdraw`);
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
+          detail: { product: target, action: 'withdraw' },
+        }));
+      }, 250);
     } else {
       window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
         detail: { product: target, action: 'withdraw' },
       }));
     }
     return { success: true, outputSymbol: target };
-  }, [ensureReady]);
+  }, [ensureReady, navigate]);
 
   // ─── EMPRESTAR ───
   const executeEmprestar = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
