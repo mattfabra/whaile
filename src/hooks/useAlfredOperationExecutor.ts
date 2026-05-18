@@ -676,9 +676,13 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
     }
 
-    window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
-      detail: { product: target, action: 'invest', amountUsdc: amount },
-    }));
+    if (!window.location.pathname.startsWith('/earn')) {
+      window.location.assign(`/earn?tab=realyield&rwa=${target}&action=invest&amount=${amount}`);
+    } else {
+      window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
+        detail: { product: target, action: 'invest', amountUsdc: amount },
+      }));
+    }
 
     return {
       success: true,
@@ -704,9 +708,13 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
     }
 
-    window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
-      detail: { product: target, action: 'withdraw' },
-    }));
+    if (!window.location.pathname.startsWith('/earn')) {
+      window.location.assign(`/earn?tab=realyield&rwa=${target}&action=withdraw`);
+    } else {
+      window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
+        detail: { product: target, action: 'withdraw' },
+      }));
+    }
     return { success: true, outputSymbol: target };
   }, [ensureReady]);
 
