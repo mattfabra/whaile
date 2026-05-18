@@ -184,11 +184,11 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
 
   const rwaPositions = useMemo(() => {
     const items: PositionsSnapshot["rwaPositions"] = [];
-    if (kamino.balance > 0) items.push({ id: "rwa-KAMINO-USDC", asset: "Dólar Rendendo", balance: kamino.balance });
-    if (maple.balance > 0) items.push({ id: "rwa-MAPLE-SYRUPUSDC", asset: "Renda Fixa Americana", balance: maple.balance });
-    if (protectedRwa.balance > 0) items.push({ id: "rwa-PROTECTED", asset: "Investimento Protegido", balance: protectedRwa.balance });
+    if (kamino.balance > 0) items.push({ id: "rwa-KAMINO-USDC", asset: "Dólar Rendendo", balance: kamino.balance, apy: kamino.apy, firstDepositAt: kamino.firstDepositAt });
+    if (maple.balance > 0) items.push({ id: "rwa-MAPLE-SYRUPUSDC", asset: "Renda Fixa Americana", balance: maple.balance, apy: maple.apy, firstDepositAt: maple.firstDepositAt });
+    if (protectedRwa.balance > 0) items.push({ id: "rwa-PROTECTED", asset: "Investimento Protegido", balance: protectedRwa.balance, apy: protectedRwa.apy, firstDepositAt: protectedRwa.firstDepositAt });
     return items;
-  }, [kamino.balance, maple.balance, protectedRwa.balance]);
+  }, [kamino.balance, kamino.apy, kamino.firstDepositAt, maple.balance, maple.apy, maple.firstDepositAt, protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt]);
 
   const summary = useMemo(() => {
     const liquidityCurrentUsd = liquidityPositions.reduce(
