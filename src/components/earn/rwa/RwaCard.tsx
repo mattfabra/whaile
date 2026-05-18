@@ -83,7 +83,7 @@ export const RwaCard = ({
         </div>
       </Card>
 
-      <RwaInvestModal open={investOpen} onOpenChange={setInvestOpen} title={title} product={product} />
+      <RwaInvestModal open={investOpen} onOpenChange={setInvestOpen} title={title} product={product} defaultAmount={defaultInvestAmount} />
       <RwaRedeemModal open={redeemOpen} onOpenChange={setRedeemOpen} title={title} balance={balance} product={product} />
     </div>
   );
