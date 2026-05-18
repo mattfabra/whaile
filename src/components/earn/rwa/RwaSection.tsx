@@ -33,6 +33,17 @@ export const RwaSection = () => {
       }));
     };
     window.addEventListener('alfred-open-rwa', h);
+    // Also honor URL params (?rwa=kamino&action=invest&amount=10) from cross-page navigation.
+    const sp = new URLSearchParams(window.location.search);
+    const product = sp.get('rwa') as ProductKey | null;
+    const action = sp.get('action') as 'invest' | 'withdraw' | null;
+    const amount = sp.get('amount');
+    if (product && action && ['kamino', 'maple', 'protected'].includes(product)) {
+      setOpenState((s) => ({
+        ...s,
+        [product]: { invest: action === 'invest', redeem: action === 'withdraw', amount: amount ? Number(amount) : undefined },
+      }));
+    }
     return () => window.removeEventListener('alfred-open-rwa', h);
   }, []);
 
