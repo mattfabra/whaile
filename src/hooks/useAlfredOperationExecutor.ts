@@ -13,6 +13,7 @@ import { addLiquidityToPool, removeLiquidityFromPool, getLiquidityPoolByKey, LIQ
 import { getZapInPreview, executeZapIn, validateZapInBalance, type ZapSourceToken } from '@/services/solana/meteoraZapIn';
 import { buildKaminoDeposit as buildKaminoDepositTx, sendSignedTx as sendKaminoTransaction } from '@/services/solana/kaminoKtx';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useNavigate } from 'react-router-dom';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
