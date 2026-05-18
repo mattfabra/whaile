@@ -488,7 +488,6 @@ export function useAlfredChat() {
       const STAKING_APY: Record<string, number> = { classic: 6.8, premium: 7.2 };
       const FARMING_APY = 12;
       const LIQUIDITY_APY = 9;
-      const RWA_APY = 5.2;
 
       const stakingEnriched = (earn.stakingPositions || []).map((p) => {
         const valueUsd = p.solEquivalent * solPrice;
@@ -537,8 +536,14 @@ export function useAlfredChat() {
       });
       const rwaEnriched = (earn.rwaPositions || []).map((r) => ({
         asset: r.asset,
+        productKey: r.productKey,
         amountUsdc: r.balance,
-        apy: RWA_APY,
+        amountBrl: r.balance * brlRate,
+        apy: r.apy,
+        firstDepositAt: r.firstDepositAt,
+        daysActive: r.daysActive,
+        yieldUsd: r.yieldUsd,
+        yieldBrl: r.yieldUsd * brlRate,
       }));
 
       const walletUsd = isReady
