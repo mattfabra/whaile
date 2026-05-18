@@ -60,7 +60,17 @@ export interface UserAssetsSnapshot {
       valueUsd?: number;
       valueBrl?: number;
     }>;
-    rwa?: Array<{ asset: string; amountUsdc: number; apy?: number }>;
+    rwa?: Array<{
+      asset: string;
+      productKey?: "kamino" | "maple" | "protected";
+      amountUsdc: number;
+      amountBrl?: number;
+      apy?: number;
+      firstDepositAt?: string | null;
+      daysActive?: number;
+      yieldUsd?: number;
+      yieldBrl?: number;
+    }>;
   };
   portfolioTotals?: {
     walletUsd?: number;
