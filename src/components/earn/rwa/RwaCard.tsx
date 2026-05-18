@@ -19,6 +19,20 @@ export interface RwaCardProps {
   onInvestOpenChange?: (v: boolean) => void;
   redeemOpen?: boolean;
   onRedeemOpenChange?: (v: boolean) => void;
+  defaultInvestAmount?: number;
+}
+
+const _orig_export = true;
+  emoji: string;
+  title: string;
+  description: string;
+  apyText: string;
+  profile: string;
+  product: UseRwaProduct;
+  investOpen?: boolean;
+  onInvestOpenChange?: (v: boolean) => void;
+  redeemOpen?: boolean;
+  onRedeemOpenChange?: (v: boolean) => void;
 }
 
 export const RwaCard = ({
