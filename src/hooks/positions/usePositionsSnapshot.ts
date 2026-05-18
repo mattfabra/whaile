@@ -193,11 +193,29 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
 
   const rwaPositions = useMemo(() => {
     const items: PositionsSnapshot["rwaPositions"] = [];
-    if (kamino.balance > 0) items.push({ id: "rwa-KAMINO-USDC", asset: "Dólar Rendendo", balance: kamino.balance });
-    if (maple.balance > 0) items.push({ id: "rwa-MAPLE-SYRUPUSDC", asset: "Renda Fixa Americana", balance: maple.balance });
-    if (protectedRwa.balance > 0) items.push({ id: "rwa-PROTECTED", asset: "Investimento Protegido", balance: protectedRwa.balance });
+    const mk = (
+      id: string,
+      productKey: "kamino" | "maple" | "protected",
+      asset: string,
+      balance: number,
+      apy: number,
+      firstDepositAt: string | null,
+    ) => {
+      const days = firstDepositAt
+        ? Math.max(0, (Date.now() - new Date(firstDepositAt).getTime()) / (1000 * 60 * 60 * 24))
+        : 0;
+      const yieldUsd = balance * (apy / 100) / 365 * days;
+      items.push({ id, productKey, asset, balance, apy, firstDepositAt, daysActive: days, yieldUsd });
+    };
+    if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo", kamino.balance, kamino.apy, kamino.firstDepositAt);
+    if (maple.balance > 0) mk("rwa-MAPLE-SYRUPUSDC", "maple", "Renda Fixa Americana", maple.balance, maple.apy, maple.firstDepositAt);
+    if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt);
     return items;
-  }, [kamino.balance, maple.balance, protectedRwa.balance]);
+  }, [
+    kamino.balance, kamino.apy, kamino.firstDepositAt,
+    maple.balance, maple.apy, maple.firstDepositAt,
+    protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt,
+  ]);
 
   const summary = useMemo(() => {
     const liquidityCurrentUsd = liquidityPositions.reduce(
