@@ -22,23 +22,11 @@ export interface RwaCardProps {
   defaultInvestAmount?: number;
 }
 
-const _orig_export = true;
-  emoji: string;
-  title: string;
-  description: string;
-  apyText: string;
-  profile: string;
-  product: UseRwaProduct;
-  investOpen?: boolean;
-  onInvestOpenChange?: (v: boolean) => void;
-  redeemOpen?: boolean;
-  onRedeemOpenChange?: (v: boolean) => void;
-}
-
 export const RwaCard = ({
   emoji, title, description, apyText, profile, product,
   investOpen: investOpenProp, onInvestOpenChange,
   redeemOpen: redeemOpenProp, onRedeemOpenChange,
+  defaultInvestAmount,
 }: RwaCardProps) => {
   const [investOpenLocal, setInvestOpenLocal] = useState(false);
   const [redeemOpenLocal, setRedeemOpenLocal] = useState(false);
