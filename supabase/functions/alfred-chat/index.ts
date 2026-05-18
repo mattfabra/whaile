@@ -888,7 +888,16 @@ async function buildUserAssetsContext(
     posLines.push(line);
   }
   for (const r of p.rwa || []) {
-    posLines.push(`- Renda Real ${r.asset}: $${r.amountUsdc.toFixed(2)} USDC${fmtApy(r.apy)}`);
+    const principalUsd = r.amountUsdc;
+    const yieldUsd = r.yieldUsd ?? 0;
+    const totalUsd = principalUsd + yieldUsd;
+    const totalBrl = totalUsd * usdBrlRate;
+    const principalBrl = principalUsd * usdBrlRate;
+    const yieldBrl = yieldUsd * usdBrlRate;
+    const days = r.daysInvested != null ? ` | ${r.daysInvested.toFixed(1)} dias ativos` : "";
+    posLines.push(
+      `- Renda Real "${r.asset}": investido ${fmtUsd(principalUsd)} (${fmtBrl(principalBrl)}) | rendimento acumulado +${fmtUsd(yieldUsd)} (+${fmtBrl(yieldBrl)}) | total ${fmtUsd(totalUsd)} (${fmtBrl(totalBrl)})${fmtApy(r.apy)}${days}`,
+    );
   }
   if (posLines.length) {
     block += `\n\nPOSIÇÕES ATIVAS:\n${posLines.join("\n")}`;
