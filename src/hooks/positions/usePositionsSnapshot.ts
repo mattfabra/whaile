@@ -53,7 +53,16 @@ export interface PositionsSnapshot {
     depositedA: number;
     depositedB: number;
   }>;
-  rwaPositions: Array<{ id: string; asset: string; balance: number }>;
+  rwaPositions: Array<{
+    id: string;
+    asset: string;
+    productKey: "kamino" | "maple" | "protected";
+    balance: number;
+    apy: number;
+    firstDepositAt: string | null;
+    daysActive: number;
+    yieldUsd: number;
+  }>;
   summary: {
     totalCurrentUsd: number;
     liquidityCurrentUsd: number;
