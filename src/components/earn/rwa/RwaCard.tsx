@@ -15,11 +15,23 @@ export interface RwaCardProps {
   apyText: string;
   profile: string;
   product: UseRwaProduct;
+  investOpen?: boolean;
+  onInvestOpenChange?: (v: boolean) => void;
+  redeemOpen?: boolean;
+  onRedeemOpenChange?: (v: boolean) => void;
 }
 
-export const RwaCard = ({ emoji, title, description, apyText, profile, product }: RwaCardProps) => {
-  const [investOpen, setInvestOpen] = useState(false);
-  const [redeemOpen, setRedeemOpen] = useState(false);
+export const RwaCard = ({
+  emoji, title, description, apyText, profile, product,
+  investOpen: investOpenProp, onInvestOpenChange,
+  redeemOpen: redeemOpenProp, onRedeemOpenChange,
+}: RwaCardProps) => {
+  const [investOpenLocal, setInvestOpenLocal] = useState(false);
+  const [redeemOpenLocal, setRedeemOpenLocal] = useState(false);
+  const investOpen = investOpenProp ?? investOpenLocal;
+  const setInvestOpen = onInvestOpenChange ?? setInvestOpenLocal;
+  const redeemOpen = redeemOpenProp ?? redeemOpenLocal;
+  const setRedeemOpen = onRedeemOpenChange ?? setRedeemOpenLocal;
   const { rate } = useUsdBrlRate();
   const { balance, status } = product;
 
