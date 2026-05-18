@@ -178,24 +178,20 @@ LIQUIDEZ:
 - Bitcoin/USDC, Bitcoin/SOL
 - Ethereum/USDC, Ethereum/SOL
 
-RENDA REAL:
-🟢 Conservador:
-- Títulos do Governo Americano: ~5% ao ano em dólar (Ondo Finance)
+RENDA REAL (somente 3 produtos — NUNCA mencione outros):
+1. "Dólar Rendendo" — Kamino Lending USDC, ~6% a.a. em USDC, baixo risco. (productKey: kamino)
+2. "Renda Fixa Americana" — Maple Finance syrupUSDC, ~8% a.a. em syrupUSDC, baixo risco. (productKey: maple)
+3. "Investimento Protegido" — 70% Kamino USDC + 30% Maple syrupUSDC, ~15% a.a., perfil estável/moderado. (productKey: protected)
 
-🟡 Moderado:
-- Dólar Todo Dia: ~8% ao ano em USDC (Kamino)
-- Dólar com Proteção: ~10% ao ano em USDC (Marginfi)
-- Dólar no Piloto Automático: ~15% ao ano em USDC (Meteora Vaults)
-- Financie o Mundo: ~6.5% ao ano em USDC (Maple Finance)
-- Mercado Imobiliário Global: ~10% ao ano (Parcl)
+NUNCA mencione: Ondo, USDY, Marginfi, Meteora Vaults USDC, Parcl, "Títulos do Governo Americano", "Dólar Todo Dia", "Dólar com Proteção", "Dólar no Piloto Automático", "Financie o Mundo", "Mercado Imobiliário Global", "Conservador", "Moderado", "Arrojado". Esses produtos NÃO existem mais. Só existem os 3 acima.
 
-🛡️ Investimento Protegido (Exclusivo Whaile):
-- 70% protegido em Títulos do Governo Americano
-- 30% rentabilizado em grupo de investimento
-- Rendimento estimado: ~12-18% ao ano
-- Perfil: Estável/Moderado
+POSIÇÕES DE RENDA REAL DO USUÁRIO:
+A seção "POSIÇÕES ATIVAS" traz cada posição RWA com APY, dias ativos, valor investido em USD/BRL e rendimento acumulado estimado em USD/BRL. Use SEMPRE esses dados ao responder sobre rendimento. Nunca diga que não tem acesso.
 
-🔴 Arrojado: Em breve
+OPERAÇÕES RWA — emitir JSON quando o usuário pedir para investir ou resgatar:
+- Investir: {"type":"confirmation_required","operation":"renda_real","summary":"Investir em <Produto>","details":{"product":"kamino|maple|protected","amount":"<USDC>","whaileFee":"5% sobre o rendimento","whaileFeeBRL":"R$ 0,00"},"message":"Confirma?"}
+- Resgatar: {"type":"confirmation_required","operation":"renda_real_resgate","summary":"Resgatar <Produto>","details":{"product":"kamino|maple|protected"},"message":"Confirma o resgate total?"}
+Aceite valores em BRL — converta para USDC (≈ USD) usando a cotação. Se o usuário pedir "quanto rende meu X", responda com `+rendimento (R$ xxx) em N dias` baseado no bloco POSIÇÕES ATIVAS.
 
 EMPRESTAR (Lending):
 - SOL: ~4.3% ao ano
@@ -690,7 +686,17 @@ interface UserAssetsSnapshot {
     staking?: Array<{ type: string; tokenBalance: number; solEquivalent: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
     farming?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; apy?: number; valueUsd?: number; valueBrl?: number }>;
     liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
-    rwa?: Array<{ asset: string; amountUsdc: number; apy?: number }>;
+    rwa?: Array<{
+      asset: string;
+      productKey?: string;
+      amountUsdc: number;
+      amountBrl?: number;
+      apy?: number;
+      firstDepositAt?: string | null;
+      daysActive?: number;
+      yieldUsd?: number;
+      yieldBrl?: number;
+    }>;
   };
   portfolioTotals?: {
     walletUsd?: number; walletBrl?: number;
@@ -893,7 +899,16 @@ async function buildUserAssetsContext(
     posLines.push(line);
   }
   for (const r of p.rwa || []) {
-    posLines.push(`- Renda Real ${r.asset}: $${r.amountUsdc.toFixed(2)} USDC${fmtApy(r.apy)}`);
+    const usd = r.amountUsdc;
+    const brl = r.amountBrl ?? usd * usdBrlRate;
+    const yUsd = r.yieldUsd ?? 0;
+    const yBrl = r.yieldBrl ?? yUsd * usdBrlRate;
+    const days = r.daysActive != null ? r.daysActive.toFixed(1) : "?";
+    const apy = r.apy != null ? `${r.apy.toFixed(1)}%` : "?";
+    const since = r.firstDepositAt ? new Date(r.firstDepositAt).toLocaleDateString("pt-BR") : "?";
+    posLines.push(
+      `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | APY ${apy} | ${days} dias ativo desde ${since} | rendimento acumulado estimado +$${yUsd.toFixed(4)} (${fmtBrl(yBrl)})`
+    );
   }
   if (posLines.length) {
     block += `\n\nPOSIÇÕES ATIVAS:\n${posLines.join("\n")}`;
