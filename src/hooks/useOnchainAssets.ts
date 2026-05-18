@@ -67,7 +67,8 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
       // Use token.symbol from context (already resolved via jupiterTokenCache)
       // Fall back to resolveToken for name
       const cached = resolveToken(token.mint);
-      const symbol = token.symbol || known?.symbol || cached.symbol;
+      // Known mapping wins over Jupiter cache (so we can rename e.g. syrupUSDC → "Renda Fixa Americana")
+      const symbol = known?.symbol || token.symbol || cached.symbol;
       const name = known?.name || (cached.name !== 'Unknown Token' ? cached.name : symbol);
       const decimals = known?.decimals || token.decimals;
       const price = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase())?.price 
