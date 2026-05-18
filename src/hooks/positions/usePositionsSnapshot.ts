@@ -53,7 +53,7 @@ export interface PositionsSnapshot {
     depositedA: number;
     depositedB: number;
   }>;
-  rwaPositions: Array<{ id: string; asset: string; balance: number }>;
+  rwaPositions: Array<{ id: string; asset: string; balance: number; apy: number; firstDepositAt: string | null }>;
   summary: {
     totalCurrentUsd: number;
     liquidityCurrentUsd: number;
