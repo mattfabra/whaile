@@ -716,14 +716,19 @@ export function useAlfredOperationExecutor() {
     }
 
     if (!window.location.pathname.startsWith('/earn')) {
-      window.location.assign(`/earn?tab=realyield&rwa=${target}&action=withdraw`);
+      navigate(`/earn?tab=realyield&rwa=${target}&action=withdraw`);
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
+          detail: { product: target, action: 'withdraw' },
+        }));
+      }, 250);
     } else {
       window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
         detail: { product: target, action: 'withdraw' },
       }));
     }
     return { success: true, outputSymbol: target };
-  }, [ensureReady]);
+  }, [ensureReady, navigate]);
 
   // ─── EMPRESTAR ───
   const executeEmprestar = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
