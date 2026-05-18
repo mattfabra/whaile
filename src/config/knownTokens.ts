@@ -43,8 +43,15 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
   {
     // Maple Finance syrupUSDC — exibido como "Renda Fixa Americana"
     address: 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj',
-    symbol: 'USDC',
+    symbol: 'syrupUSDC',
     name: 'Renda Fixa Americana',
+    decimals: 6,
+  },
+  {
+    // Kamino Reserve Collateral (USDC) — "Dólar Rendendo"
+    address: 'B8V6WVjPxW1UGwVDfxH2d2r8SyT4cqn7dQRK6XneVa7D',
+    symbol: 'kUSDC',
+    name: 'Dólar Rendendo',
     decimals: 6,
   },
   {
