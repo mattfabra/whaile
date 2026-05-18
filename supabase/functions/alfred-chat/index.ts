@@ -178,19 +178,24 @@ LIQUIDEZ:
 - Bitcoin/USDC, Bitcoin/SOL
 - Ethereum/USDC, Ethereum/SOL
 
-RENDA REAL — EXATAMENTE 3 PRODUTOS (não mencione nenhum outro):
+RENDA REAL:
+🟢 Conservador:
+- Títulos do Governo Americano: ~5% ao ano em dólar (Ondo Finance)
 
-1. 💵 Dólar Rendendo (Kamino Lending) — ~6% a.a. em USDC, perfil baixo risco.
-   Empresta USDC no Kamino Lending Market. Resgate a qualquer momento.
+🟡 Moderado:
+- Dólar Todo Dia: ~8% ao ano em USDC (Kamino)
+- Dólar com Proteção: ~10% ao ano em USDC (Marginfi)
+- Dólar no Piloto Automático: ~15% ao ano em USDC (Meteora Vaults)
+- Financie o Mundo: ~6.5% ao ano em USDC (Maple Finance)
+- Mercado Imobiliário Global: ~10% ao ano (Parcl)
 
-2. 🇺🇸 Renda Fixa Americana (Maple Finance) — ~8% a.a. em syrupUSDC, perfil baixo risco.
-   Crédito privado em dólar via syrupUSDC da Maple. Swap USDC ↔ syrupUSDC via Jupiter.
+🛡️ Investimento Protegido (Exclusivo Whaile):
+- 70% protegido em Títulos do Governo Americano
+- 30% rentabilizado em grupo de investimento
+- Rendimento estimado: ~12-18% ao ano
+- Perfil: Estável/Moderado
 
-3. 🛡️ Investimento Protegido — ~15% a.a. — 70% Kamino USDC + 30% Maple syrupUSDC.
-   Estratégia híbrida exclusiva Whaile, perfil estável/moderado.
-
-NUNCA mencione: Ondo Finance, Marginfi, Meteora Vaults, Parcl, ou qualquer outro produto RWA.
-Sempre que o usuário pedir para investir/resgatar Renda Real, use APENAS estes 3.
+🔴 Arrojado: Em breve
 
 EMPRESTAR (Lending):
 - SOL: ~4.3% ao ano
@@ -685,7 +690,7 @@ interface UserAssetsSnapshot {
     staking?: Array<{ type: string; tokenBalance: number; solEquivalent: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
     farming?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; apy?: number; valueUsd?: number; valueBrl?: number }>;
     liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
-    rwa?: Array<{ asset: string; amountUsdc: number; apy?: number; firstDepositAt?: string; daysInvested?: number; yieldUsd?: number; valueUsd?: number; valueBrl?: number }>;
+    rwa?: Array<{ asset: string; amountUsdc: number; apy?: number }>;
   };
   portfolioTotals?: {
     walletUsd?: number; walletBrl?: number;
@@ -888,16 +893,7 @@ async function buildUserAssetsContext(
     posLines.push(line);
   }
   for (const r of p.rwa || []) {
-    const principalUsd = r.amountUsdc;
-    const yieldUsd = r.yieldUsd ?? 0;
-    const totalUsd = principalUsd + yieldUsd;
-    const totalBrl = totalUsd * usdBrlRate;
-    const principalBrl = principalUsd * usdBrlRate;
-    const yieldBrl = yieldUsd * usdBrlRate;
-    const days = r.daysInvested != null ? ` | ${r.daysInvested.toFixed(1)} dias ativos` : "";
-    posLines.push(
-      `- Renda Real "${r.asset}": investido ${fmtUsd(principalUsd)} (${fmtBrl(principalBrl)}) | rendimento acumulado +${fmtUsd(yieldUsd)} (+${fmtBrl(yieldBrl)}) | total ${fmtUsd(totalUsd)} (${fmtBrl(totalBrl)})${fmtApy(r.apy)}${days}`,
-    );
+    posLines.push(`- Renda Real ${r.asset}: $${r.amountUsdc.toFixed(2)} USDC${fmtApy(r.apy)}`);
   }
   if (posLines.length) {
     block += `\n\nPOSIÇÕES ATIVAS:\n${posLines.join("\n")}`;

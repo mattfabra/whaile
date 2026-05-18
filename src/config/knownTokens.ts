@@ -48,12 +48,10 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     decimals: 6,
   },
   {
-    // Kamino Reserve Collateral (USDC) — "Dólar Rendendo".
-    // A obrigação Kamino é off-token; este mint normalmente não aparece na wallet,
-    // mas se aparecer, mostramos como USDC (nunca converter pra outro símbolo).
+    // Kamino Reserve Collateral (USDC) — "Dólar Rendendo"
     address: 'B8V6WVjPxW1UGwVDfxH2d2r8SyT4cqn7dQRK6XneVa7D',
-    symbol: 'USDC',
-    name: 'USD Coin',
+    symbol: 'kUSDC',
+    name: 'Dólar Rendendo',
     decimals: 6,
   },
   {

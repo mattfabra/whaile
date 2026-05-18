@@ -32,7 +32,7 @@ export const RwaRedeemModal = ({
         ),
       ]);
       if (res.success) {
-        toast.success('✅ Resgate realizado! Os valores foram devolvidos à sua carteira.');
+        toast.success(`Resgate de ${title} confirmado!`);
       } else {
         toast.error(res.error || 'Falha no resgate');
       }

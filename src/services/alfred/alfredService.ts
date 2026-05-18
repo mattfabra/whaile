@@ -60,7 +60,7 @@ export interface UserAssetsSnapshot {
       valueUsd?: number;
       valueBrl?: number;
     }>;
-    rwa?: Array<{ asset: string; amountUsdc: number; apy?: number; firstDepositAt?: string; daysInvested?: number; yieldUsd?: number; valueUsd?: number; valueBrl?: number }>;
+    rwa?: Array<{ asset: string; amountUsdc: number; apy?: number }>;
   };
   portfolioTotals?: {
     walletUsd?: number;
