@@ -488,7 +488,7 @@ export function useAlfredChat() {
       const STAKING_APY: Record<string, number> = { classic: 6.8, premium: 7.2 };
       const FARMING_APY = 12;
       const LIQUIDITY_APY = 9;
-      const RWA_APY = 5.2;
+      // RWA APYs vêm direto de cada hook (kamino=6, maple=8, protectedRwa=15).
 
       const stakingEnriched = (earn.stakingPositions || []).map((p) => {
         const valueUsd = p.solEquivalent * solPrice;
