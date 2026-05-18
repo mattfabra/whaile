@@ -653,51 +653,70 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txHash, outputSymbol: poolKey };
   }, [address, signLegacyTx]);
 
-  // ─── RENDA REAL ───
+  // ─── RENDA REAL — invest ───
   const executeRendaReal = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
-    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para renda real' };
+    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para Renda Real' };
 
-    const detailsStr = JSON.stringify(data.details || {}).toLowerCase();
+    const d: any = data.details || {};
+    const productKey = String(d.product || d.productKey || '').toLowerCase();
+    const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
 
-    if (detailsStr.includes('kamino') || detailsStr.includes('moderado')) {
-      const userPubkey = new PublicKey(address);
-      const tx = await buildKaminoDepositTx(userPubkey, amount);
-      const signedTx = await signVersionedTx(tx, address);
-      const result = await sendKaminoTransaction(signedTx);
-      if (!result.success) return { success: false, error: result.error || 'Depósito Kamino falhou' };
+    const isProtected = productKey === 'protected' || /protegid|protected/.test(haystack);
+    const isMaple = !isProtected && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
+    const isKamino = !isProtected && !isMaple && (productKey === 'kamino' || /kamino|dolar rendendo|dólar rendendo/.test(haystack));
 
-      try {
-        await supabase.from('rwa_investments').insert({
-          wallet_address: address, asset: 'KAMINO-USDC',
-          amount_usdc: amount, amount_usdy: 0, tx_hash: result.txSignature || null,
-        });
-      } catch (e) { console.warn('[AlfredExecutor] RWA DB save failed:', e); }
-
-      window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-renda-real' } }));
-      return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: 'USDC (Kamino)' };
+    // Dispatch a UI event so the Renda Real modal opens pre-filled. The actual
+    // on-chain deposit runs through the product hook in that modal — Alfred only
+    // confirms intent here. This avoids signing twice and keeps the modal UX.
+    const target = isProtected ? 'protected' : isMaple ? 'maple' : isKamino ? 'kamino' : null;
+    if (!target) {
+      return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
     }
 
-    // Default: USDY
-    const quote = await jupiterService.getQuote('USDC', 'USDY', amount);
-    if (!quote || !quote.rawQuote) return { success: false, error: 'Não foi possível obter cotação USDC → USDY' };
+    if (!window.location.pathname.startsWith('/earn')) {
+      window.location.assign(`/earn?tab=realyield&rwa=${target}&action=invest&amount=${amount}`);
+    } else {
+      window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
+        detail: { product: target, action: 'invest', amountUsdc: amount },
+      }));
+    }
 
-    const signTx = async (tx: VersionedTransaction) => signVersionedTx(tx, address);
-    const result = await jupiterService.executeSwap(quote.rawQuote, address, signTx);
-    if (!result.success) return { success: false, error: result.error || 'Swap USDC → USDY falhou' };
+    return {
+      success: true,
+      actualOutput: amount,
+      outputSymbol: target === 'kamino' ? 'USDC (Kamino)' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
+    };
+  }, [address, signVersionedTx, ensureReady]);
 
-    try {
-      await supabase.from('rwa_investments').insert({
-        wallet_address: address, asset: 'USDY',
-        amount_usdc: amount, amount_usdy: quote.outputAmount, tx_hash: result.txSignature || null,
-      });
-    } catch (e) { console.warn('[AlfredExecutor] RWA DB save failed:', e); }
+  // ─── RENDA REAL — resgate (open modal) ───
+  const executeRendaRealResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
-    window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-renda-real' } }));
-    return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: 'USDY' };
-  }, [address, signVersionedTx]);
+    const d: any = data.details || {};
+    const productKey = String(d.product || d.productKey || '').toLowerCase();
+    const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
+
+    const isProtected = productKey === 'protected' || /protegid|protected/.test(haystack);
+    const isMaple = !isProtected && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
+    const isKamino = !isProtected && !isMaple && (productKey === 'kamino' || /kamino|dolar rendendo|dólar rendendo/.test(haystack));
+    const target = isProtected ? 'protected' : isMaple ? 'maple' : isKamino ? 'kamino' : null;
+
+    if (!target) {
+      return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
+    }
+
+    if (!window.location.pathname.startsWith('/earn')) {
+      window.location.assign(`/earn?tab=realyield&rwa=${target}&action=withdraw`);
+    } else {
+      window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
+        detail: { product: target, action: 'withdraw' },
+      }));
+    }
+    return { success: true, outputSymbol: target };
+  }, [ensureReady]);
 
   // ─── EMPRESTAR ───
   const executeEmprestar = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
@@ -822,6 +841,10 @@ export function useAlfredOperationExecutor() {
         case 'resgate_liquidez':
           return await executeLiquidezResgate(data);
         case 'renda_real': return await executeRendaReal(data);
+        case 'renda_real_resgate':
+        case 'rwa_resgate':
+        case 'resgate_renda_real':
+          return await executeRendaRealResgate(data);
         case 'emprestar': return await executeEmprestar(data);
         case 'transfer':
         case 'transferencia':
@@ -843,7 +866,7 @@ export function useAlfredOperationExecutor() {
       // Safety net — idempotent. Already false if onSignatureSent fired.
       setIsExecuting(false);
     }
-  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeEmprestar, executeTransfer]);
+  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeRendaRealResgate, executeEmprestar, executeTransfer]);
 
   return { execute, isExecuting };
 }

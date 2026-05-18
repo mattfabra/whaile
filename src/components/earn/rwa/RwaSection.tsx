@@ -1,12 +1,54 @@
+import { useEffect, useState } from 'react';
 import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { RwaCard } from './RwaCard';
 
+type ProductKey = 'kamino' | 'maple' | 'protected';
+type AlfredRwaEvent = CustomEvent<{ product: ProductKey; action: 'invest' | 'withdraw'; amountUsdc?: number }>;
+
 export const RwaSection = () => {
   const kamino = useKaminoUsdc();
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
+
+  const [openState, setOpenState] = useState<Record<ProductKey, { invest: boolean; redeem: boolean; amount?: number }>>({
+    kamino: { invest: false, redeem: false },
+    maple: { invest: false, redeem: false },
+    protected: { invest: false, redeem: false },
+  });
+
+  useEffect(() => {
+    const h = (e: Event) => {
+      const ce = e as AlfredRwaEvent;
+      const { product, action, amountUsdc } = ce.detail || ({} as any);
+      if (!product) return;
+      setOpenState((s) => ({
+        ...s,
+        [product]: {
+          invest: action === 'invest',
+          redeem: action === 'withdraw',
+          amount: amountUsdc,
+        },
+      }));
+    };
+    window.addEventListener('alfred-open-rwa', h);
+    // Also honor URL params (?rwa=kamino&action=invest&amount=10) from cross-page navigation.
+    const sp = new URLSearchParams(window.location.search);
+    const product = sp.get('rwa') as ProductKey | null;
+    const action = sp.get('action') as 'invest' | 'withdraw' | null;
+    const amount = sp.get('amount');
+    if (product && action && ['kamino', 'maple', 'protected'].includes(product)) {
+      setOpenState((s) => ({
+        ...s,
+        [product]: { invest: action === 'invest', redeem: action === 'withdraw', amount: amount ? Number(amount) : undefined },
+      }));
+    }
+    return () => window.removeEventListener('alfred-open-rwa', h);
+  }, []);
+
+  const setOpen = (key: ProductKey, kind: 'invest' | 'redeem', v: boolean) =>
+    setOpenState((s) => ({ ...s, [key]: { ...s[key], [kind]: v } }));
 
   return (
     <div className="space-y-8">
@@ -19,9 +61,14 @@ export const RwaSection = () => {
         emoji="💵"
         title="Dólar Rendendo"
         description="Seu dinheiro emprestado para traders profissionais via Kamino e gerando rendimento em dólar todos os dias."
-        apyText="~10% a.a."
+        apyText="~6% a.a."
         profile="Moderado"
         product={kamino}
+        investOpen={openState.kamino.invest}
+        onInvestOpenChange={(v) => setOpen('kamino', 'invest', v)}
+        redeemOpen={openState.kamino.redeem}
+        onRedeemOpenChange={(v) => setOpen('kamino', 'redeem', v)}
+        defaultInvestAmount={openState.kamino.amount}
       />
 
       <RwaCard
@@ -31,15 +78,25 @@ export const RwaSection = () => {
         apyText="~8% a.a."
         profile="Estável"
         product={maple}
+        investOpen={openState.maple.invest}
+        onInvestOpenChange={(v) => setOpen('maple', 'invest', v)}
+        redeemOpen={openState.maple.redeem}
+        onRedeemOpenChange={(v) => setOpen('maple', 'redeem', v)}
+        defaultInvestAmount={openState.maple.amount}
       />
 
       <RwaCard
         emoji="🛡️"
         title="Investimento Protegido"
         description="70% protegido em Kamino USDC + 30% rentabilizado via Maple syrupUSDC. Equilíbrio entre proteção e rendimento."
-        apyText="~12% a.a."
+        apyText="~15% a.a."
         profile="Misto"
         product={protectedRwa}
+        investOpen={openState.protected.invest}
+        onInvestOpenChange={(v) => setOpen('protected', 'invest', v)}
+        redeemOpen={openState.protected.redeem}
+        onRedeemOpenChange={(v) => setOpen('protected', 'redeem', v)}
+        defaultInvestAmount={openState.protected.amount}
       />
     </div>
   );
