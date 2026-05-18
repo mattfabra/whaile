@@ -679,7 +679,12 @@ export function useAlfredOperationExecutor() {
     }
 
     if (!window.location.pathname.startsWith('/earn')) {
-      window.location.assign(`/earn?tab=realyield&rwa=${target}&action=invest&amount=${amount}`);
+      navigate(`/earn?tab=realyield&rwa=${target}&action=invest&amount=${amount}`);
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
+          detail: { product: target, action: 'invest', amountUsdc: amount },
+        }));
+      }, 250);
     } else {
       window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
         detail: { product: target, action: 'invest', amountUsdc: amount },
@@ -691,7 +696,7 @@ export function useAlfredOperationExecutor() {
       actualOutput: amount,
       outputSymbol: target === 'kamino' ? 'USDC (Kamino)' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
     };
-  }, [address, signVersionedTx, ensureReady]);
+  }, [address, signVersionedTx, ensureReady, navigate]);
 
   // ─── RENDA REAL — resgate (open modal) ───
   const executeRendaRealResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
