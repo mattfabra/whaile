@@ -98,6 +98,7 @@ export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
   const { address, solBalance, tokens } = useUnifiedWallet();
   const { signVersionedTx, signLegacyTx, validateSignReady } = useSolanaSign();
+  const navigate = useNavigate();
 
   // Shared early-gate: ensures Privy + wallet are ready before showing any
   // "Processando" toast that would otherwise hang waiting for the signer.
