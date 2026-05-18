@@ -833,6 +833,10 @@ export function useAlfredOperationExecutor() {
         case 'resgate_liquidez':
           return await executeLiquidezResgate(data);
         case 'renda_real': return await executeRendaReal(data);
+        case 'renda_real_resgate':
+        case 'rwa_resgate':
+        case 'resgate_renda_real':
+          return await executeRendaRealResgate(data);
         case 'emprestar': return await executeEmprestar(data);
         case 'transfer':
         case 'transferencia':
@@ -854,7 +858,7 @@ export function useAlfredOperationExecutor() {
       // Safety net — idempotent. Already false if onSignatureSent fired.
       setIsExecuting(false);
     }
-  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeEmprestar, executeTransfer]);
+  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeRendaRealResgate, executeEmprestar, executeTransfer]);
 
   return { execute, isExecuting };
 }
