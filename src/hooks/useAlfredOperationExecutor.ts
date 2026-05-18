@@ -17,7 +17,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
 import { ConfirmationData } from '@/hooks/useAlfredChat';
-import { sendSolTransfer, sendSplTransfer, isValidSolanaAddress } from '@/services/solana/solanaTransferService';
+import { isValidSolanaAddress } from '@/services/solana/solanaTransferService';
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
@@ -744,6 +744,10 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx]);
 
   // ─── TRANSFER (envio para endereço externo) ───
+  // Por segurança, Alfred NÃO executa o envio diretamente. Ele valida os dados
+  // e abre o modal "Enviar" pré-preenchido em My Wallet para o usuário revisar
+  // e assinar via Privy. Envio é a operação de maior risco — sempre passa pela
+  // tela de revisão.
   const executeTransfer = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -754,61 +758,58 @@ export function useAlfredOperationExecutor() {
       'TETHER': 'USDT', 'BITCOIN': 'BTC', 'ETHEREUM': 'ETH', 'SOLANA': 'SOL',
     };
     const tokenSymbol = tokenAliases[tokenSymbolRaw] || tokenSymbolRaw;
-    let amount = extractAmount(data);
+    const amount = extractAmount(data);
 
-    if (!toAddress || !isValidSolanaAddress(toAddress)) {
+    if (!toAddress) {
+      return { success: false, error: 'Informe o endereço de destino para continuar.' };
+    }
+    if (!isValidSolanaAddress(toAddress)) {
       return { success: false, error: 'Endereço de destino inválido. Verifique se é um endereço Solana válido.' };
     }
+    if (toAddress === address) {
+      return { success: false, error: 'Você não pode enviar para o seu próprio endereço.' };
+    }
     if (!amount || amount <= 0) {
-      return { success: false, error: 'Valor inválido para transferência.' };
+      return { success: false, error: 'Informe um valor válido para o envio.' };
     }
 
-    const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
-
+    // Resolve mint (para SPL) e valida saldo
+    let mint: string | null = null;
     if (tokenSymbol === 'SOL') {
       const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
       if (amount > maxSendable) {
-        console.log(`[AlfredExecutor] Transfer SOL clamp ${amount} → ${maxSendable}`);
-        amount = maxSendable;
+        return { success: false, error: `Saldo insuficiente. Máximo disponível: ${maxSendable.toFixed(6)} SOL (reserva 0.01 SOL para taxa).` };
       }
-      if (amount <= 0) {
-        return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
+    } else {
+      const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === tokenSymbol);
+      mint = (d.mint as string | undefined) || matchingToken?.mint || null;
+      if (!mint) {
+        return { success: false, error: `Não encontrei o token ${tokenSymbol} na sua carteira.` };
       }
-      const result = await sendSolTransfer(address, toAddress, amount, legacySign);
-      if (!result.success) return { success: false, error: result.error };
-
-      window.dispatchEvent(new CustomEvent('portfolio-updated', {
-        detail: { timestamp: Date.now(), source: 'alfred-transfer' }
-      }));
-      return { success: true, txSignature: result.signature, actualOutput: amount, outputSymbol: 'SOL' };
+      if (matchingToken && amount > matchingToken.amount) {
+        return { success: false, error: `Saldo de ${tokenSymbol} insuficiente. Disponível: ${matchingToken.amount}.` };
+      }
     }
 
-    // SPL token transfer — locate mint
-    const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === tokenSymbol);
-    let mint = d.mint as string | undefined;
-    if (!mint && matchingToken) mint = matchingToken.mint;
-    if (!mint) {
-      // Last-resort: scan jupiter cache by symbol
-      // (resolveToken is mint→info; we don't have a reverse map here)
-      return { success: false, error: `Não encontrei o token ${tokenSymbol} na sua carteira.` };
-    }
-
-    if (matchingToken && amount > matchingToken.amount) {
-      console.log(`[AlfredExecutor] Transfer ${tokenSymbol} clamp ${amount} → ${matchingToken.amount}`);
-      amount = matchingToken.amount;
-    }
-    if (amount <= 0) {
-      return { success: false, error: `Saldo de ${tokenSymbol} insuficiente.` };
-    }
-
-    const result = await sendSplTransfer(address, toAddress, mint, amount, legacySign);
-    if (!result.success) return { success: false, error: result.error };
-
-    window.dispatchEvent(new CustomEvent('portfolio-updated', {
-      detail: { timestamp: Date.now(), source: 'alfred-transfer' }
+    // Abre o modal "Enviar" pré-preenchido e já na tela de revisão.
+    // O usuário precisa confirmar e assinar via Privy.
+    window.dispatchEvent(new CustomEvent('alfred-open-transfer', {
+      detail: {
+        to: toAddress,
+        amount,
+        token: tokenSymbol,
+        mint,
+        autoReview: true,
+      },
     }));
-    return { success: true, txSignature: result.signature, actualOutput: amount, outputSymbol: tokenSymbol };
-  }, [address, signLegacyTx, solBalance, tokens]);
+
+    return {
+      success: true,
+      actualOutput: amount,
+      outputSymbol: tokenSymbol,
+      // Sem txSignature — a transação ainda precisa ser assinada pelo usuário no modal.
+    };
+  }, [address, solBalance, tokens]);
 
   // ─── MAIN EXECUTOR ───
   const execute = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {

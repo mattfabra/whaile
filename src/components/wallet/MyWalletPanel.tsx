@@ -1,32 +1,58 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, LogOut } from 'lucide-react';
+import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, LogOut, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { QRCodeSVG } from 'qrcode.react';
-import { sendSolTransfer } from '@/services/solana/solanaTransferService';
+import { sendSolTransfer, sendSplTransfer, isValidSolanaAddress } from '@/services/solana/solanaTransferService';
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
+import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 
 interface MyWalletPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-type PanelView = 'main' | 'send';
+type PanelView = 'main' | 'send' | 'review';
+
+const SOL_FEE_BUFFER = 0.01;
+const SEND_TIMEOUT_MS = 30_000;
+const STABLE_SYMBOLS = new Set(['USDC', 'USDT', 'PYUSD', 'USDY', 'SYRUPUSDC']);
+
+const sentAddrKey = (wallet: string) => `whaile.sentAddresses.${wallet}`;
+const hasSentBefore = (wallet: string, addr: string): boolean => {
+  try {
+    const raw = localStorage.getItem(sentAddrKey(wallet));
+    if (!raw) return false;
+    const list = JSON.parse(raw) as string[];
+    return Array.isArray(list) && list.includes(addr);
+  } catch { return false; }
+};
+const recordSent = (wallet: string, addr: string) => {
+  try {
+    const raw = localStorage.getItem(sentAddrKey(wallet));
+    const list = raw ? (JSON.parse(raw) as string[]) : [];
+    if (!list.includes(addr)) list.push(addr);
+    localStorage.setItem(sentAddrKey(wallet), JSON.stringify(list.slice(-50)));
+  } catch {}
+};
 
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
   const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, connectExternalWallet, logout, signTransaction } = useUnifiedWallet();
+  const { rate: usdBrl } = useUsdBrlRate();
+  const solUsd = useSolUsdPrice();
 
   const [view, setView] = useState<PanelView>('main');
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
-  // Send form state
+  // Send form state. sendToken = 'SOL' or mint address
   const [sendTo, setSendTo] = useState('');
   const [sendAmount, setSendAmount] = useState('');
   const [sendToken, setSendToken] = useState('SOL');
@@ -42,6 +68,29 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     }
   }, [open]);
 
+  // Listen for Alfred-triggered transfer prefill events
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
+      const { to, amount, token, mint, autoReview } = detail as any;
+      onOpenChange(true);
+      if (mint) setSendToken(mint);
+      else if (token) {
+        const upper = String(token).toUpperCase();
+        if (upper === 'SOL') setSendToken('SOL');
+        else {
+          const match = tokens.find(t => (t.symbol || '').toUpperCase() === upper);
+          if (match) setSendToken(match.mint);
+        }
+      }
+      if (to) setSendTo(String(to));
+      if (amount != null) setSendAmount(String(amount));
+      setView(autoReview ? 'review' : 'send');
+    };
+    window.addEventListener('alfred-open-transfer', handler as EventListener);
+    return () => window.removeEventListener('alfred-open-transfer', handler as EventListener);
+  }, [tokens, onOpenChange]);
+
   const copyAddress = () => {
     if (walletAddress) {
       navigator.clipboard.writeText(walletAddress);
@@ -49,67 +98,110 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     }
   };
 
-  const handleLock = () => {
-    lock();
-    onOpenChange(false);
-  };
-
-  const handleConnectExternal = () => {
-    connectExternalWallet();
-  };
-
+  const handleLock = () => { lock(); onOpenChange(false); };
+  const handleConnectExternal = () => connectExternalWallet();
   const handleViewHistory = () => {
-    if (walletAddress) {
-      window.open(`https://solscan.io/account/${walletAddress}`, '_blank');
-    }
+    if (walletAddress) window.open(`https://solscan.io/account/${walletAddress}`, '_blank');
   };
 
-  const handleSendConfirm = async () => {
-    if (!sendTo || !sendAmount) {
-      toast.error('Preencha todos os campos');
-      return;
+  // ── Derived send state ─────────────────────────────────────────────────
+  const selectedTokenInfo = useMemo(() => {
+    if (sendToken === 'SOL') {
+      return { symbol: 'SOL', name: 'Solana', balance: solBalance, decimals: 9, mint: null as string | null, usdPrice: solUsd };
     }
-    if (!walletAddress) {
-      toast.error('Carteira não conectada');
-      return;
-    }
-    if (sendToken !== 'SOL') {
-      toast.info('Envio de tokens SPL será implementado em breve');
-      return;
-    }
+    const t = tokens.find(tk => tk.mint === sendToken);
+    if (!t) return null;
+    const resolved = resolveToken(t.mint);
+    const sym = (t.symbol || resolved.symbol || '').toUpperCase();
+    const usd = STABLE_SYMBOLS.has(sym) ? 1 : 0;
+    return { symbol: t.symbol || resolved.symbol, name: resolved.name, balance: t.amount, decimals: t.decimals, mint: t.mint, usdPrice: usd };
+  }, [sendToken, tokens, solBalance, solUsd]);
 
-    const amount = parseFloat(sendAmount);
-    if (isNaN(amount) || amount <= 0) {
-      toast.error('Valor inválido');
+  const maxSendable = useMemo(() => {
+    if (!selectedTokenInfo) return 0;
+    if (sendToken === 'SOL') return Math.max(0, selectedTokenInfo.balance - SOL_FEE_BUFFER);
+    return selectedTokenInfo.balance;
+  }, [selectedTokenInfo, sendToken]);
+
+  const amountNum = parseFloat(sendAmount) || 0;
+  const amountBrl = useMemo(() => {
+    if (!selectedTokenInfo?.usdPrice || !usdBrl) return null;
+    return amountNum * selectedTokenInfo.usdPrice * usdBrl;
+  }, [amountNum, selectedTokenInfo, usdBrl]);
+
+  const addressValid = sendTo.length === 0 || isValidSolanaAddress(sendTo.trim());
+  const addressIsSelf = walletAddress && sendTo.trim() === walletAddress;
+  const isNewAddress = !!walletAddress && addressValid && sendTo.trim().length > 0 && !hasSentBefore(walletAddress, sendTo.trim());
+
+  const canProceed =
+    !!selectedTokenInfo &&
+    !!sendTo &&
+    isValidSolanaAddress(sendTo.trim()) &&
+    !addressIsSelf &&
+    amountNum > 0 &&
+    amountNum <= maxSendable;
+
+  const handleMax = () => {
+    if (maxSendable > 0) setSendAmount(String(maxSendable));
+  };
+
+  const handleProceedToReview = () => {
+    if (!isValidSolanaAddress(sendTo.trim())) {
+      toast.error('Endereço inválido. Verifique e tente novamente.');
       return;
     }
+    if (addressIsSelf) {
+      toast.error('Você não pode enviar para o seu próprio endereço.');
+      return;
+    }
+    if (amountNum <= 0 || amountNum > maxSendable) {
+      toast.error('Valor inválido ou saldo insuficiente.');
+      return;
+    }
+    setView('review');
+  };
 
+  const handleConfirmSend = useCallback(async () => {
+    if (!walletAddress || !selectedTokenInfo) return;
     setIsSending(true);
+
+    const timeoutPromise = new Promise<{ success: false; error: string }>((resolve) =>
+      setTimeout(() => resolve({ success: false, error: 'Tempo esgotado (30s). Tente novamente.' }), SEND_TIMEOUT_MS)
+    );
+
     try {
-      const result = await sendSolTransfer(walletAddress, sendTo, amount, signTransaction);
+      const sendPromise = sendToken === 'SOL'
+        ? sendSolTransfer(walletAddress, sendTo.trim(), amountNum, signTransaction)
+        : sendSplTransfer(walletAddress, sendTo.trim(), sendToken, amountNum, signTransaction);
+
+      const result = await Promise.race([sendPromise, timeoutPromise]);
 
       if (result.success) {
-        toast.success(`Enviado ${amount} SOL com sucesso!`, {
-          description: `TX: ${result.signature?.slice(0, 16)}...`,
+        recordSent(walletAddress, sendTo.trim());
+        toast.success(`Enviado ${amountNum} ${selectedTokenInfo.symbol} com sucesso!`, {
+          description: `Tx: ${result.signature?.slice(0, 16)}...`,
           action: {
             label: 'Ver no Solscan',
             onClick: () => window.open(`https://solscan.io/tx/${result.signature}`, '_blank'),
           },
         });
+        window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'mywallet-transfer' } }));
         setView('main');
         setSendTo('');
         setSendAmount('');
-        // Auto-refresh balance after confirmation
+        setSendToken('SOL');
         refreshBalance();
       } else {
-        toast.error(result.error || 'Erro ao enviar transação');
+        toast.error(result.error || 'Erro ao enviar');
       }
     } catch (err: any) {
-      toast.error(err.message || 'Erro inesperado');
+      toast.error(err?.message || 'Erro inesperado');
     } finally {
       setIsSending(false);
     }
-  };
+  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signTransaction, refreshBalance]);
+
+  const tokensWithBalance = tokens.filter(t => t.amount > 0);
 
   return (
     <>
@@ -117,19 +209,21 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
         <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
           <SheetHeader>
             <SheetTitle className="text-lg">
-              {view === 'send' ? (
+              {view !== 'main' ? (
                 <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setView('main')}>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setView(view === 'review' ? 'send' : 'main')}>
                     <ArrowLeft className="h-4 w-4" />
                   </Button>
-                  Enviar
+                  {view === 'review' ? 'Revisar envio' : 'Enviar'}
                 </div>
               ) : (
                 'Minha Carteira'
               )}
             </SheetTitle>
             <SheetDescription>
-              {view === 'send' ? 'Envie tokens para outro endereço Solana' : 'Gerencie sua Whaile Wallet'}
+              {view === 'send' && 'Envie tokens para outro endereço Solana'}
+              {view === 'review' && 'Confira os detalhes antes de assinar'}
+              {view === 'main' && 'Gerencie sua Whaile Wallet'}
             </SheetDescription>
           </SheetHeader>
 
@@ -172,19 +266,14 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
               {/* Tokens */}
               <div className="space-y-2">
                 <label className="text-xs text-muted-foreground font-medium">Tokens</label>
-                {tokens.length === 0 ? (
+                {tokensWithBalance.length === 0 ? (
                   <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
                     <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
                     <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {tokens.filter(t => t.amount > 0).length === 0 ? (
-                      <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
-                        <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
-                        <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
-                      </div>
-                    ) : tokens.filter(t => t.amount > 0).map((token, i) => {
+                    {tokensWithBalance.map((token, i) => {
                       const resolved = resolveToken(token.mint);
                       const displaySymbol = token.symbol || resolved.symbol;
                       const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
@@ -263,18 +352,16 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
             <div className="mt-6 space-y-4">
               <div className="space-y-2">
                 <label className="text-xs text-muted-foreground font-medium">Token</label>
-                <Select value={sendToken} onValueChange={setSendToken}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
+                <Select value={sendToken} onValueChange={(v) => { setSendToken(v); setSendAmount(''); }}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="SOL">SOL ({solBalance.toFixed(4)})</SelectItem>
-                    {tokens.map((token, i) => {
+                    <SelectItem value="SOL">SOL — {solBalance.toFixed(4)} disponível</SelectItem>
+                    {tokensWithBalance.map((token, i) => {
                       const resolved = resolveToken(token.mint);
                       const sym = token.symbol || resolved.symbol;
                       return (
                         <SelectItem key={i} value={token.mint}>
-                          {sym} ({token.amount.toFixed(4)})
+                          {sym} — {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
                         </SelectItem>
                       );
                     })}
@@ -288,12 +375,32 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                   placeholder="Endereço Solana (base58)"
                   value={sendTo}
                   onChange={(e) => setSendTo(e.target.value)}
-                  className="font-mono text-xs"
+                  className={`font-mono text-xs ${!addressValid ? 'border-destructive' : ''}`}
                 />
+                {!addressValid && (
+                  <p className="text-xs text-destructive flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" /> Endereço inválido. Verifique e tente novamente.
+                  </p>
+                )}
+                {addressIsSelf && (
+                  <p className="text-xs text-destructive flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" /> Você não pode enviar para o seu próprio endereço.
+                  </p>
+                )}
+                {addressValid && sendTo && !addressIsSelf && isNewAddress && (
+                  <p className="text-xs text-amber-500 flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" /> Primeiro envio para esse endereço. Confirme que está correto.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs text-muted-foreground font-medium">Valor</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-muted-foreground font-medium">Valor</label>
+                  <button type="button" onClick={handleMax} className="text-xs text-primary hover:underline">
+                    Máx: {maxSendable.toLocaleString('en-US', { maximumFractionDigits: 6 })}
+                  </button>
+                </div>
                 <Input
                   type="number"
                   placeholder="0.00"
@@ -302,12 +409,83 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                   min="0"
                   step="any"
                 />
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">
+                    Disponível: {selectedTokenInfo?.balance.toLocaleString('en-US', { maximumFractionDigits: 6 }) ?? '0'} {selectedTokenInfo?.symbol}
+                  </span>
+                  {amountBrl != null && amountBrl > 0 && (
+                    <span className="text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  )}
+                </div>
+                {sendToken === 'SOL' && (
+                  <p className="text-[11px] text-muted-foreground">Reservamos 0.01 SOL para taxas de rede.</p>
+                )}
+                {amountNum > maxSendable && amountNum > 0 && (
+                  <p className="text-xs text-destructive">Saldo insuficiente.</p>
+                )}
               </div>
 
-              <Button className="w-full gap-2 mt-4" onClick={handleSendConfirm} disabled={isSending}>
-                {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {isSending ? 'Enviando...' : 'Confirmar envio'}
+              <Button className="w-full gap-2 mt-4" onClick={handleProceedToReview} disabled={!canProceed}>
+                <Send className="h-4 w-4" />
+                Revisar envio
               </Button>
+            </div>
+          )}
+
+          {/* Review View */}
+          {view === 'review' && selectedTokenInfo && (
+            <div className="mt-6 space-y-4">
+              <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">Você está enviando</p>
+                  <p className="text-2xl font-bold text-foreground">
+                    {amountNum.toLocaleString('en-US', { maximumFractionDigits: 9 })} {selectedTokenInfo.symbol}
+                  </p>
+                  {amountBrl != null && amountBrl > 0 && (
+                    <p className="text-sm text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  )}
+                </div>
+
+                <div className="border-t border-border pt-3">
+                  <p className="text-xs text-muted-foreground mb-1">Para o endereço</p>
+                  <code className="text-xs break-all text-foreground block">{sendTo.trim()}</code>
+                </div>
+
+                <div className="border-t border-border pt-3 flex justify-between text-xs">
+                  <span className="text-muted-foreground">Taxa de rede estimada</span>
+                  <span className="text-foreground font-medium">~0.000005 SOL</span>
+                </div>
+              </div>
+
+              {isNewAddress && (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex gap-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-200">
+                    <p className="font-semibold">Primeiro envio para esse endereço.</p>
+                    <p className="text-amber-200/80">Confira cuidadosamente — transações on-chain são irreversíveis.</p>
+                  </div>
+                </div>
+              )}
+
+              {!isNewAddress && walletAddress && (
+                <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 flex gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <p className="text-xs text-emerald-200">Você já enviou para esse endereço antes.</p>
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1" onClick={() => setView('send')} disabled={isSending}>
+                  Voltar
+                </Button>
+                <Button className="flex-1 gap-2" onClick={handleConfirmSend} disabled={isSending}>
+                  {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {isSending ? 'Processando...' : 'Confirmar e assinar'}
+                </Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground text-center">
+                Sua carteira Privy pedirá a assinatura para concluir o envio.
+              </p>
             </div>
           )}
         </SheetContent>
