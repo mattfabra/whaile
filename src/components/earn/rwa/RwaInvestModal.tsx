@@ -14,17 +14,22 @@ export const RwaInvestModal = ({
   onOpenChange,
   title,
   product,
+  defaultAmount,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
   product: UseRwaProduct;
+  defaultAmount?: number;
 }) => {
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const { rate } = useUsdBrlRate();
 
-  useEffect(() => { if (!open) { setAmount(''); setBusy(false); } }, [open]);
+  useEffect(() => {
+    if (!open) { setAmount(''); setBusy(false); return; }
+    if (defaultAmount && defaultAmount > 0) setAmount(String(defaultAmount));
+  }, [open, defaultAmount]);
 
   const onConfirm = async () => {
     const n = parseFloat(amount);
