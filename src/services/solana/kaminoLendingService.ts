@@ -15,7 +15,7 @@ import {
 } from './kaminoKtx';
 
 const SOLANA_RPC_URL =
-  import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
+  import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
 export interface KaminoTokenInfo {
   label: string;

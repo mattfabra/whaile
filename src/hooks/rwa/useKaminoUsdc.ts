@@ -90,13 +90,23 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         const result = await sendSignedTx(signed);
         if (!result.success) throw new Error(result.error || 'Erro ao depositar');
 
-        await supabase.from('rwa_investments' as any).insert({
-          wallet_address: address,
-          asset: KAMINO_ASSET,
-          amount_usdc: amountUsdc,
-          amount_usdy: amountUsdc,
-          tx_hash: result.txSignature || null,
-        });
+        console.log('[KaminoLending] transação confirmada:', result.txSignature);
+        console.log('[KaminoLending] inserindo em rwa_investments...', { wallet: address, amountUsdc });
+        const { error: insertError, data: insertData } = await supabase
+          .from('rwa_investments' as any)
+          .insert({
+            wallet_address: address,
+            asset: KAMINO_ASSET,
+            amount_usdc: amountUsdc,
+            amount_usdy: amountUsdc,
+            tx_hash: result.txSignature || null,
+          })
+          .select();
+        if (insertError) {
+          console.error('[KaminoLending] FALHA insert rwa_investments:', insertError);
+        } else {
+          console.log('[KaminoLending] insert ok:', insertData);
+        }
 
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'kamino-usdc-deposit' },
@@ -126,14 +136,19 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       const result = await sendSignedTx(signed);
       if (!result.success) throw new Error(result.error || 'Erro ao resgatar');
 
-      // Delete DB rows so fallback stays in sync (best-effort)
-      try {
-        await supabase
-          .from('rwa_investments' as any)
-          .delete()
-          .eq('wallet_address', address)
-          .eq('asset', KAMINO_ASSET);
-      } catch (e) { console.warn('[useKaminoUsdc] DB delete failed:', e); }
+      console.log('[KaminoLending] resgate confirmado:', result.txSignature);
+      console.log('[KaminoLending] deletando de rwa_investments...', { wallet: address });
+      const { error: delError, data: delData } = await supabase
+        .from('rwa_investments' as any)
+        .delete()
+        .eq('wallet_address', address)
+        .eq('asset', KAMINO_ASSET)
+        .select();
+      if (delError) {
+        console.error('[KaminoLending] FALHA delete rwa_investments:', delError);
+      } else {
+        console.log('[KaminoLending] delete ok, rows removidas:', delData?.length ?? 0);
+      }
 
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw' },

@@ -8,7 +8,7 @@ import { resolveToken, loadJupiterTokenList } from '@/services/solana/jupiterTok
 
 type WalletType = 'whaile' | 'external' | null;
 
-const FALLBACK_RPC_URL = 'https://rpc.ankr.com/solana';
+const FALLBACK_RPC_URL = 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 const TOKEN_PROGRAM_IDS = [TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID] as const;
 
 interface TokenInfo {
@@ -53,7 +53,7 @@ interface UnifiedWalletContextType {
 
 const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
 
-const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
+const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 const BALANCE_RPC_URLS = Array.from(new Set([RPC_URL, FALLBACK_RPC_URL].filter(Boolean)));
 
 const parseRawTokenAmount = (rawAmount: string, decimals: number): number => {
