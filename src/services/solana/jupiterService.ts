@@ -245,7 +245,8 @@ class JupiterService {
     inputSymbol: string,
     outputSymbol: string,
     amountIn: number,
-    slippageBps: number = 50
+    slippageBps: number = 50,
+    extra?: { excludeDexes?: string; restrictIntermediateTokens?: boolean; onlyDirectRoutes?: boolean; maxAccounts?: number }
   ): Promise<QuoteResult | null> {
     const inputToken = this.findTokenBySymbol(inputSymbol);
     const outputToken = this.findTokenBySymbol(outputSymbol);
@@ -258,15 +259,21 @@ class JupiterService {
 
     if (amountInSmallestUnit <= 0) return null;
 
-    console.log(`🪐 [Jupiter] Getting quote: ${amountIn} ${inputSymbol} → ${outputSymbol}`);
+    console.log(`🪐 [Jupiter] Getting quote: ${amountIn} ${inputSymbol} → ${outputSymbol}`, extra || {});
 
-    const quote: JupiterQuoteResponse = await callJupiterProxy('quote', {
+    const quoteParams: Record<string, string> = {
       inputMint: inputToken.address,
       outputMint: outputToken.address,
       amount: amountInSmallestUnit.toString(),
       slippageBps: slippageBps.toString(),
       swapMode: 'ExactIn',
-    }, 10000);
+    };
+    if (extra?.excludeDexes) quoteParams.excludeDexes = extra.excludeDexes;
+    if (extra?.restrictIntermediateTokens) quoteParams.restrictIntermediateTokens = 'true';
+    if (extra?.onlyDirectRoutes) quoteParams.onlyDirectRoutes = 'true';
+    if (extra?.maxAccounts) quoteParams.maxAccounts = String(extra.maxAccounts);
+
+    const quote: JupiterQuoteResponse = await callJupiterProxy('quote', quoteParams, 10000);
 
     const outputAmount = parseInt(quote.outAmount) / Math.pow(10, outputToken.decimals);
     const minimumReceived = parseInt(quote.otherAmountThreshold) / Math.pow(10, outputToken.decimals);
