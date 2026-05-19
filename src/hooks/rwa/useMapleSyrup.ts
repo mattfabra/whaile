@@ -161,7 +161,11 @@ export const useMapleSyrup = (): UseRwaProduct => {
         return { success: true };
       }
 
-      const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', onchainBal, 100);
+      const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', onchainBal, 150, {
+        excludeDexes: 'Phoenix,Openbook,Openbook V2',
+        restrictIntermediateTokens: true,
+        maxAccounts: 32,
+      });
       if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação syrupUSDC → USDC');
       const signFn = async (tx: any) => signVersionedTx(tx, address);
       const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
