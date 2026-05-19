@@ -130,17 +130,45 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
     setStatus('withdrawing');
     setError(null);
-    try {
-      const obligation = await fetchKaminoObligation(address);
-      const amountToWithdraw = Math.floor(Math.max(obligation.depositedUsdc || 0, balance || 0) * 1e6) / 1e6;
-      if (!(amountToWithdraw > 0)) throw new Error('Nenhuma posição Kamino encontrada para resgatar');
 
-      const tx = await buildKaminoWithdraw(new PublicKey(address), amountToWithdraw);
+    // Executa um único withdraw resolvendo o valor no momento exato (evita
+    // poeira por juros acumulados entre a leitura e a assinatura).
+    const runOnce = async (): Promise<{ success: boolean; error?: string; txSignature?: string; amount?: number }> => {
+      const obligation = await fetchKaminoObligation(address);
+      const amountToWithdraw = Math.floor((obligation.depositedUsdc || 0) * 1e6) / 1e6;
+      if (!(amountToWithdraw > 0)) return { success: true, amount: 0 };
+
+      // Edge function aceita 'all' e resolve no momento da chamada, o que
+      // dá o valor mais atual possível antes da construção da tx.
+      const tx = await buildKaminoWithdraw(new PublicKey(address), 'all');
       const signed = await signVersionedTx(tx, address);
       const result = await sendSignedTx(signed);
-      if (!result.success) throw new Error(result.error || 'Erro ao resgatar');
+      if (!result.success) return { success: false, error: result.error };
+      console.log('[KaminoLending] resgate confirmado:', result.txSignature, '(~', amountToWithdraw, 'USDC)');
+      return { success: true, txSignature: result.txSignature, amount: amountToWithdraw };
+    };
 
-      console.log('[KaminoLending] resgate confirmado:', result.txSignature);
+    try {
+      let firstSig: string | undefined;
+      let totalAmount = 0;
+
+      // Tenta até 2 vezes: a 2ª varre qualquer poeira restante (<0.001 USDC
+      // costuma sobrar após o primeiro resgate quando juros acumulam).
+      for (let i = 0; i < 2; i++) {
+        const r = await runOnce();
+        if (!r.success) throw new Error(r.error || 'Erro ao resgatar');
+        if (!firstSig && r.txSignature) firstSig = r.txSignature;
+        totalAmount += r.amount || 0;
+        if (!r.amount || r.amount <= 0) break;
+
+        // Pequena pausa para o RPC refletir o saldo on-chain antes de checar
+        // se ainda sobrou poeira.
+        await new Promise((res) => setTimeout(res, 1500));
+        const check = await fetchKaminoObligation(address);
+        if ((check.depositedUsdc || 0) < 0.001) break;
+        console.log('[KaminoLending] poeira detectada, executando varredura:', check.depositedUsdc);
+      }
+
       console.log('[KaminoLending] deletando de rwa_investments...', { wallet: address });
       const { error: delError, data: delData } = await supabase
         .from('rwa_investments' as any)
@@ -155,13 +183,13 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       }
 
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
-        detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw', amountUsdc: amountToWithdraw },
+        detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw', amountUsdc: totalAmount },
       }));
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       setBalance(0);
       void refresh();
-      return { success: true, txSignature: result.txSignature };
+      return { success: true, txSignature: firstSig };
     } catch (e: any) {
       const msg = e?.message || 'Erro ao resgatar';
       setError(msg);
@@ -169,7 +197,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       setTimeout(() => setStatus('idle'), 3000);
       return { success: false, error: msg };
     }
-  }, [address, balance, signVersionedTx, refresh]);
+  }, [address, signVersionedTx, refresh]);
 
   return { balance, status, error, firstDepositAt, apy: KAMINO_APY, deposit, withdraw, refresh };
 };
