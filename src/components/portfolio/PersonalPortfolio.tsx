@@ -266,8 +266,12 @@ export const PersonalPortfolio: React.FC = () => {
       {/* Liquidity positions */}
       <LiquidityPositionsBlock />
 
+      {/* Renda Real positions (Kamino, Maple) */}
+      <RealYieldBlock />
+
       {/* Protected Investment position */}
       <ProtectedInvestmentBlock />
+
 
       {/* Show locked collateral */}
       <LockedCollateralSection />
