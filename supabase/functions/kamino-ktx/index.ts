@@ -96,11 +96,21 @@ async function handleDeposit(body: any) {
 
 async function handleWithdraw(body: any) {
   const wallet = String(body?.wallet || '');
-  const amount = body?.amountUsdc === 'all' ? 'all' : String(body?.amountUsdc || '');
-  if (!wallet || wallet.length < 32 || !amount) {
+  const requested = body?.amountUsdc === 'all' ? 'all' : String(body?.amountUsdc || '');
+  if (!wallet || wallet.length < 32 || !requested) {
     return json(400, { error: 'Invalid wallet or amountUsdc' });
   }
   const reserve = await getUsdcReserve();
+  let amount = requested;
+  if (requested === 'all') {
+    const deposited = await getDepositedUsdc(wallet, reserve);
+    if (!(deposited > 0)) {
+      return json(400, { error: 'No deposited USDC found for this wallet on Kamino main market' });
+    }
+    // Round down to 6 decimals to be safe with KTX decimal-positive-amount validator.
+    amount = (Math.floor(deposited * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    console.log('[kamino-ktx] withdraw all resolved', { wallet, deposited, amount });
+  }
   const data = await callKaminoWithRetry('/ktx/klend/withdraw', {
     method: 'POST',
     body: JSON.stringify({ wallet, market: MAIN_MARKET, reserve, amount }),
