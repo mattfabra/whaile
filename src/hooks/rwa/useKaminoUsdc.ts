@@ -90,13 +90,23 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         const result = await sendSignedTx(signed);
         if (!result.success) throw new Error(result.error || 'Erro ao depositar');
 
-        await supabase.from('rwa_investments' as any).insert({
-          wallet_address: address,
-          asset: KAMINO_ASSET,
-          amount_usdc: amountUsdc,
-          amount_usdy: amountUsdc,
-          tx_hash: result.txSignature || null,
-        });
+        console.log('[KaminoLending] transação confirmada:', result.txSignature);
+        console.log('[KaminoLending] inserindo em rwa_investments...', { wallet: address, amountUsdc });
+        const { error: insertError, data: insertData } = await supabase
+          .from('rwa_investments' as any)
+          .insert({
+            wallet_address: address,
+            asset: KAMINO_ASSET,
+            amount_usdc: amountUsdc,
+            amount_usdy: amountUsdc,
+            tx_hash: result.txSignature || null,
+          })
+          .select();
+        if (insertError) {
+          console.error('[KaminoLending] FALHA insert rwa_investments:', insertError);
+        } else {
+          console.log('[KaminoLending] insert ok:', insertData);
+        }
 
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'kamino-usdc-deposit' },
