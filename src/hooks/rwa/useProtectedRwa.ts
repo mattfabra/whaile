@@ -80,13 +80,23 @@ export const useProtectedRwa = (): UseRwaProduct => {
         const kRes = await sendSignedTx(kSigned);
         if (!kRes.success) throw new Error(kRes.error || 'Falha na parte Kamino (70%)');
 
-        await supabase.from('rwa_investments' as any).insert({
-          wallet_address: address,
-          asset: ASSET_KAMINO,
-          amount_usdc: kaminoPart,
-          amount_usdy: kaminoPart,
-          tx_hash: kRes.txSignature || null,
-        });
+        console.log('[ProtectedRwa] Kamino confirmado:', kRes.txSignature);
+        const { error: kInsErr, data: kInsData } = await supabase
+          .from('rwa_investments' as any)
+          .insert({
+            wallet_address: address,
+            asset: ASSET_KAMINO,
+            amount_usdc: kaminoPart,
+            amount_usdy: kaminoPart,
+            tx_hash: kRes.txSignature || null,
+          })
+          .select();
+        if (kInsErr) {
+          console.error('[ProtectedRwa] FALHA insert PROTECTED-KAMINO:', kInsErr);
+        } else {
+          console.log('[ProtectedRwa] insert PROTECTED-KAMINO ok:', kInsData);
+        }
+
 
         // ── Part 2: 30% → syrupUSDC (Maple) ──
         const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', meteoraPart, 100);
