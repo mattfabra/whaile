@@ -136,16 +136,24 @@ export const useMapleSyrup = (): UseRwaProduct => {
       const onchainBal = await fetchSyrupBalance(address);
       if (onchainBal <= 0) {
         // Nothing on-chain to swap, just clean DB rows.
-        await supabase
+        console.log('[MapleSyrup] nada on-chain, limpando rwa_investments...', { wallet: address });
+        const { error: delErr, data: delData } = await supabase
           .from('rwa_investments' as any)
           .delete()
           .eq('wallet_address', address)
-          .eq('asset', ASSET);
+          .eq('asset', ASSET)
+          .select();
+        if (delErr) {
+          console.error('[MapleSyrup] FALHA delete rwa_investments:', delErr);
+        } else {
+          console.log('[MapleSyrup] delete ok, rows removidas:', delData?.length ?? 0);
+        }
         setStatus('success');
         setBalance(0);
         setTimeout(() => setStatus('idle'), 3000);
         return { success: true };
       }
+
       const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', onchainBal, 100);
       if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação syrupUSDC → USDC');
       const signFn = async (tx: any) => signVersionedTx(tx, address);
