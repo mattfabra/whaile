@@ -135,12 +135,15 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     // poeira por juros acumulados entre a leitura e a assinatura).
     const runOnce = async (): Promise<{ success: boolean; error?: string; txSignature?: string; amount?: number }> => {
       const obligation = await fetchKaminoObligation(address);
-      const amountToWithdraw = Math.floor((obligation.depositedUsdc || 0) * 1e6) / 1e6;
+      // Passa um pouco abaixo do saldo on-chain para evitar erro de "amount > deposited"
+      // por causa de juros que acumulam entre a leitura e a execução.
+      const raw = obligation.depositedUsdc || 0;
+      const amountToWithdraw = Math.max(0, Math.floor(raw * 1e6 - 1) / 1e6);
       if (!(amountToWithdraw > 0)) return { success: true, amount: 0 };
 
-      // Edge function aceita 'all' e resolve no momento da chamada, o que
-      // dá o valor mais atual possível antes da construção da tx.
-      const tx = await buildKaminoWithdraw(new PublicKey(address), 'all');
+      // Passamos o valor numérico (não 'all') para evitar uma segunda chamada
+      // de obligation dentro da edge function (que é o que está estourando 502).
+      const tx = await buildKaminoWithdraw(new PublicKey(address), amountToWithdraw);
       const signed = await signVersionedTx(tx, address);
       const result = await sendSignedTx(signed);
       if (!result.success) return { success: false, error: result.error };

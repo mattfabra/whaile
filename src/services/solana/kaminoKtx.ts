@@ -12,25 +12,42 @@ const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
-async function callKaminoKtx<T = any>(action: 'deposit' | 'withdraw' | 'obligation', payload: any): Promise<T> {
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/kamino-ktx`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-    },
-    body: JSON.stringify({ action, ...payload }),
-  });
-  const text = await res.text();
-  let data: any = null;
-  try { data = JSON.parse(text); } catch { data = { raw: text }; }
-  if (!res.ok) {
-    const err: any = new Error(data?.error || `kamino-ktx ${res.status}`);
-    err.transient = !!data?.transient || res.status >= 500;
-    throw err;
+async function callKaminoKtx<T = any>(action: 'deposit' | 'withdraw' | 'obligation', payload: any, retries = 2): Promise<T> {
+  let lastErr: any;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/kamino-ktx`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        },
+        body: JSON.stringify({ action, ...payload }),
+      });
+      const text = await res.text();
+      let data: any = null;
+      try { data = JSON.parse(text); } catch { data = { raw: text }; }
+      if (!res.ok) {
+        const transient = !!data?.transient || res.status >= 500 || res.status === 408 || res.status === 429;
+        const err: any = new Error(data?.error || `kamino-ktx ${res.status}`);
+        err.transient = transient;
+        if (!transient) throw err;
+        lastErr = err;
+        console.warn(`[KaminoKtx] ${action} transient attempt ${attempt + 1}:`, err.message);
+      } else {
+        return data as T;
+      }
+    } catch (e: any) {
+      lastErr = e;
+      if (e?.transient === false) throw e;
+      console.warn(`[KaminoKtx] ${action} error attempt ${attempt + 1}:`, e?.message);
+    }
+    if (attempt < retries) {
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+    }
   }
-  return data as T;
+  throw lastErr;
 }
 
 export async function fetchKaminoObligation(wallet: string): Promise<{ depositedUsdc: number }> {
