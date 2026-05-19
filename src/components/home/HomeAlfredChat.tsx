@@ -181,7 +181,7 @@ export const HomeAlfredChat: React.FC = () => {
         {isExpanded && (
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🐋</span>
+              <span className="text-lg">🐳</span>
               <span className="text-sm font-semibold text-foreground">Alfred — Seu Assistente Financeiro</span>
             </div>
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsExpanded(false)}>
@@ -226,7 +226,7 @@ export const HomeAlfredChat: React.FC = () => {
         )}
 
         <div className="flex items-center gap-2">
-          <span className="text-lg" aria-hidden>🐋</span>
+          <span className="text-lg" aria-hidden>🐳</span>
           <Input
             ref={inputRef}
             value={inputValue}
@@ -234,7 +234,7 @@ export const HomeAlfredChat: React.FC = () => {
             onKeyDown={handleKeyDown}
             onFocus={() => !isExpanded && setIsExpanded(true)}
             placeholder={privyLoading ? "Carregando sua carteira..." : "Fale com o Alfred..."}
-            className="flex-1 h-9 text-sm bg-muted/50 border-border"
+            className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
             disabled={isLoading || privyLoading}
           />
           <Button
