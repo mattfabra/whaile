@@ -662,6 +662,8 @@ export function useAlfredOperationExecutor() {
   }, [address, signLegacyTx]);
 
   // ─── RENDA REAL — invest ───
+  // Executa o depósito on-chain diretamente via os hooks dos produtos.
+  // Sem redirecionar para /earn — assinatura ocorre via Privy na mesma página.
   const executeRendaReal = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -676,35 +678,25 @@ export function useAlfredOperationExecutor() {
     const isMaple = !isProtected && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
     const isKamino = !isProtected && !isMaple && (productKey === 'kamino' || /kamino|dolar rendendo|dólar rendendo/.test(haystack));
 
-    // Dispatch a UI event so the Renda Real modal opens pre-filled. The actual
-    // on-chain deposit runs through the product hook in that modal — Alfred only
-    // confirms intent here. This avoids signing twice and keeps the modal UX.
     const target = isProtected ? 'protected' : isMaple ? 'maple' : isKamino ? 'kamino' : null;
     if (!target) {
       return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
     }
 
-    if (!window.location.pathname.startsWith('/earn')) {
-      navigate(`/earn?tab=realyield&rwa=${target}&action=invest&amount=${amount}`);
-      setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
-          detail: { product: target, action: 'invest', amountUsdc: amount },
-        }));
-      }, 250);
-    } else {
-      window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
-        detail: { product: target, action: 'invest', amountUsdc: amount },
-      }));
-    }
+    const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
+    const res = await product.deposit(amount);
+    if (!res.success) return { success: false, error: res.error || 'Falha no investimento de Renda Real' };
 
     return {
       success: true,
+      txSignature: res.txSignature,
       actualOutput: amount,
       outputSymbol: target === 'kamino' ? 'USDC (Kamino)' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
     };
-  }, [address, signVersionedTx, ensureReady, navigate]);
+  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct]);
 
-  // ─── RENDA REAL — resgate (open modal) ───
+  // ─── RENDA REAL — resgate ───
+  // Executa o resgate on-chain diretamente via os hooks dos produtos.
   const executeRendaRealResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -721,20 +713,12 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
     }
 
-    if (!window.location.pathname.startsWith('/earn')) {
-      navigate(`/earn?tab=realyield&rwa=${target}&action=withdraw`);
-      setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
-          detail: { product: target, action: 'withdraw' },
-        }));
-      }, 250);
-    } else {
-      window.dispatchEvent(new CustomEvent('alfred-open-rwa', {
-        detail: { product: target, action: 'withdraw' },
-      }));
-    }
-    return { success: true, outputSymbol: target };
-  }, [ensureReady, navigate]);
+    const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
+    const res = await product.withdraw();
+    if (!res.success) return { success: false, error: res.error || 'Falha no resgate de Renda Real' };
+
+    return { success: true, txSignature: res.txSignature, outputSymbol: target };
+  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct]);
 
   // ─── EMPRESTAR ───
   const executeEmprestar = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
