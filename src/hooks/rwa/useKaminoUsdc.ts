@@ -131,7 +131,11 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     setStatus('withdrawing');
     setError(null);
     try {
-      const tx = await buildKaminoWithdraw(new PublicKey(address), 'all');
+      const obligation = await fetchKaminoObligation(address);
+      const amountToWithdraw = Math.floor(Math.max(obligation.depositedUsdc || 0, balance || 0) * 1e6) / 1e6;
+      if (!(amountToWithdraw > 0)) throw new Error('Nenhuma posição Kamino encontrada para resgatar');
+
+      const tx = await buildKaminoWithdraw(new PublicKey(address), amountToWithdraw);
       const signed = await signVersionedTx(tx, address);
       const result = await sendSignedTx(signed);
       if (!result.success) throw new Error(result.error || 'Erro ao resgatar');
@@ -151,7 +155,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       }
 
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
-        detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw' },
+        detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw', amountUsdc: amountToWithdraw },
       }));
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
@@ -165,7 +169,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       setTimeout(() => setStatus('idle'), 3000);
       return { success: false, error: msg };
     }
-  }, [address, signVersionedTx, refresh]);
+  }, [address, balance, signVersionedTx, refresh]);
 
   return { balance, status, error, firstDepositAt, apy: KAMINO_APY, deposit, withdraw, refresh };
 };
