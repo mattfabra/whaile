@@ -102,6 +102,9 @@ export function useAlfredOperationExecutor() {
   const { address, solBalance, tokens } = useUnifiedWallet();
   const { signVersionedTx, signLegacyTx, validateSignReady } = useSolanaSign();
   const navigate = useNavigate();
+  const kaminoProduct = useKaminoUsdc();
+  const mapleProduct = useMapleSyrup();
+  const protectedProduct = useProtectedRwa();
 
   // Shared early-gate: ensures Privy + wallet are ready before showing any
   // "Processando" toast that would otherwise hang waiting for the signer.
