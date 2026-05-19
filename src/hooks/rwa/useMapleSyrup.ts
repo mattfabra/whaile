@@ -91,13 +91,24 @@ export const useMapleSyrup = (): UseRwaProduct => {
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
         if (!result.success) throw new Error(result.error || 'Falha no swap');
 
-        await supabase.from('rwa_investments' as any).insert({
-          wallet_address: address,
-          asset: ASSET,
-          amount_usdc: amountUsdc,
-          amount_usdy: quote.outputAmount,
-          tx_hash: result.txSignature || null,
-        });
+        console.log('[MapleSyrup] swap confirmado:', result.txSignature);
+        console.log('[MapleSyrup] inserindo em rwa_investments...', { wallet: address, amountUsdc });
+        const { error: insertError, data: insertData } = await supabase
+          .from('rwa_investments' as any)
+          .insert({
+            wallet_address: address,
+            asset: ASSET,
+            amount_usdc: amountUsdc,
+            amount_usdy: quote.outputAmount,
+            tx_hash: result.txSignature || null,
+          })
+          .select();
+        if (insertError) {
+          console.error('[MapleSyrup] FALHA insert rwa_investments:', insertError);
+        } else {
+          console.log('[MapleSyrup] insert ok:', insertData);
+        }
+
 
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'maple-syrup-deposit' },
