@@ -164,6 +164,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
 
 
       // ── Withdraw Meteora part (swap syrupUSDC -> USDC) ──
+      let meteoraWithdrawn = false;
       try {
         const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
         const { Connection } = await import('@solana/web3.js');
@@ -181,21 +182,38 @@ export const useProtectedRwa = (): UseRwaProduct => {
           const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', syrupBal, 100);
           if (quote?.rawQuote) {
             const signFn = async (tx: any) => signVersionedTx(tx, address);
-            await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+            const swapRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+            if (!swapRes.success) {
+              console.error('[ProtectedRwa] FALHA Meteora swap:', swapRes.error);
+            } else {
+              console.log('[ProtectedRwa] Meteora swap confirmado:', swapRes.txSignature);
+              meteoraWithdrawn = true;
+            }
+          } else {
+            console.warn('[ProtectedRwa] sem quote para syrupUSDC -> USDC');
           }
+        } else {
+          console.log('[ProtectedRwa] sem saldo syrupUSDC on-chain');
+          meteoraWithdrawn = true;
         }
       } catch (e) {
-        console.warn('[useProtectedRwa] Meteora withdraw skipped:', e);
+        console.error('[ProtectedRwa] EXCEPTION Meteora withdraw:', e);
       }
 
       // Cleanup DB rows
-      try {
-        await supabase
-          .from('rwa_investments' as any)
-          .delete()
-          .eq('wallet_address', address)
-          .in('asset', [ASSET_KAMINO, ASSET_METEORA]);
-      } catch (e) { console.warn('[useProtectedRwa] DB delete failed:', e); }
+      console.log('[ProtectedRwa] deletando rwa_investments...', { wallet: address, kaminoWithdrawn, meteoraWithdrawn });
+      const { error: delErr, data: delData } = await supabase
+        .from('rwa_investments' as any)
+        .delete()
+        .eq('wallet_address', address)
+        .in('asset', [ASSET_KAMINO, ASSET_METEORA])
+        .select();
+      if (delErr) {
+        console.error('[ProtectedRwa] FALHA delete rwa_investments:', delErr);
+      } else {
+        console.log('[ProtectedRwa] delete ok, rows removidas:', delData?.length ?? 0);
+      }
+
 
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'protected-rwa-withdraw' },
