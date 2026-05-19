@@ -110,30 +110,30 @@ async function handleWithdraw(body: any) {
   return json(200, { transaction: txBase64, reserve });
 }
 
+async function getDepositedUsdc(wallet: string, reserveAddr: string): Promise<number> {
+  const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations`);
+  let depositedUsdc = 0;
+  const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
+  for (const ob of obligations) {
+    const deposits = ob?.state?.deposits || ob?.deposits || [];
+    for (const d of deposits) {
+      const reserve = d?.depositReserve || d?.reserve;
+      if (reserve !== reserveAddr) continue;
+      const raw = Number(d?.depositedAmount ?? d?.amount ?? 0);
+      if (Number.isFinite(raw) && raw > 0) depositedUsdc += raw / 1e6;
+    }
+  }
+  return depositedUsdc;
+}
+
 async function handleObligation(wallet: string) {
   if (!wallet || wallet.length < 32) return json(400, { error: 'Invalid wallet' });
   try {
-    // Correct endpoint: /kamino-market/{market}/users/{wallet}/obligations
-    // Returns array of obligations with deposits[].depositReserve + depositedAmount (raw base units).
-    const [data, reserveAddr] = await Promise.all([
-      callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations`),
-      getUsdcReserve(),
-    ]);
-    let depositedUsdc = 0;
-    const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
-    for (const ob of obligations) {
-      const deposits = ob?.state?.deposits || ob?.deposits || [];
-      for (const d of deposits) {
-        const reserve = d?.depositReserve || d?.reserve;
-        if (reserve !== reserveAddr) continue;
-        const raw = Number(d?.depositedAmount ?? d?.amount ?? 0);
-        if (Number.isFinite(raw) && raw > 0) depositedUsdc += raw / 1e6; // USDC = 6 decimals
-      }
-    }
-    console.log('[kamino-ktx] obligation', { wallet, depositedUsdc, obligations: obligations.length });
+    const reserveAddr = await getUsdcReserve();
+    const depositedUsdc = await getDepositedUsdc(wallet, reserveAddr);
+    console.log('[kamino-ktx] obligation', { wallet, depositedUsdc });
     return json(200, { depositedUsdc });
   } catch (e: any) {
-    // Position lookup is non-critical — return 0 so DB fallback kicks in.
     return json(200, { depositedUsdc: 0, warning: e?.message || 'lookup failed', transient: true });
   }
 }
