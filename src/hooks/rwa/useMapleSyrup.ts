@@ -85,7 +85,14 @@ export const useMapleSyrup = (): UseRwaProduct => {
       setStatus('depositing');
       setError(null);
       try {
-        const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', amountUsdc, 100);
+        // Excluir DEXes baseados em order book (Phoenix/OpenBook) que disparam
+        // 'create_open_orders' e demoram demais para confirmar, e restringir
+        // intermediários para evitar rotas longas que estouram 30s.
+        const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', amountUsdc, 150, {
+          excludeDexes: 'Phoenix,Openbook,Openbook V2',
+          restrictIntermediateTokens: true,
+          maxAccounts: 32,
+        });
         if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC → syrupUSDC');
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
