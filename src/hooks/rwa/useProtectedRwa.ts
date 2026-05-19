@@ -147,14 +147,21 @@ export const useProtectedRwa = (): UseRwaProduct => {
     setError(null);
     try {
       // ── Withdraw Kamino part ──
+      let kaminoWithdrawn = false;
       try {
         const kTx = await buildKaminoWithdraw(new PublicKey(address), 'all');
         const kSigned = await signVersionedTx(kTx, address);
         const kRes = await sendSignedTx(kSigned);
-        if (!kRes.success) console.warn('[useProtectedRwa] Kamino withdraw failed:', kRes.error);
+        if (!kRes.success) {
+          console.error('[ProtectedRwa] FALHA Kamino withdraw:', kRes.error);
+        } else {
+          console.log('[ProtectedRwa] Kamino withdraw confirmado:', kRes.txSignature);
+          kaminoWithdrawn = true;
+        }
       } catch (e) {
-        console.warn('[useProtectedRwa] Kamino withdraw skipped:', e);
+        console.error('[ProtectedRwa] EXCEPTION Kamino withdraw:', e);
       }
+
 
       // ── Withdraw Meteora part (swap syrupUSDC -> USDC) ──
       try {
