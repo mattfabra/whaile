@@ -31,7 +31,7 @@ export const AlfredCompactLauncher: React.FC = () => {
   return (
     <Card className="p-3 mb-4 border-primary/20">
       <div className="flex items-center gap-2">
-        <span className="text-lg" aria-hidden>🐋</span>
+        <span className="text-lg" aria-hidden>🐳</span>
         <Input
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -43,7 +43,7 @@ export const AlfredCompactLauncher: React.FC = () => {
           }}
           onFocus={() => openAlfred()}
           placeholder="Fale com o Alfred..."
-          className="flex-1 h-9 text-sm bg-muted/50 border-border"
+          className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
         />
         <Button
           size="icon"

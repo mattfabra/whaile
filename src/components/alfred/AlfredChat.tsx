@@ -221,7 +221,7 @@ export function AlfredChat() {
         {isExpanded && (
           <div className="flex items-center justify-between px-4 py-2 border-b border-border">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🐋</span>
+              <span className="text-lg">🐳</span>
               <span className="text-sm font-semibold text-foreground">
                 Alfred — Seu Assistente Financeiro
               </span>
@@ -307,7 +307,7 @@ export function AlfredChat() {
               onClick={() => setIsExpanded(true)}
               className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
             >
-              <span className="text-lg">🐋</span>
+              <span className="text-lg">🐳</span>
               <ChevronUp className="h-3 w-3" />
             </button>
           )}
@@ -319,7 +319,7 @@ export function AlfredChat() {
             onKeyDown={handleKeyDown}
             onFocus={() => !isExpanded && setIsExpanded(true)}
             placeholder={privyLoading ? "Carregando sua carteira..." : "Pergunte ao Alfred ou diga o que quer fazer..."}
-            className="flex-1 h-9 text-sm bg-muted/50 border-border"
+            className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
             disabled={isLoading || privyLoading}
           />
 
