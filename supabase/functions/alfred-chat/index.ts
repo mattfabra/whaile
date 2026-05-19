@@ -204,7 +204,7 @@ A seção "POSIÇÕES ATIVAS" traz cada posição RWA com APY, dias ativos, valo
 OPERAÇÕES RWA — emitir JSON quando o usuário pedir para investir ou resgatar:
 - Investir: {"type":"confirmation_required","operation":"renda_real","summary":"Investir em <Produto>","details":{"product":"kamino|maple|protected","amount":"<USDC>","whaileFee":"5% sobre o rendimento","whaileFeeBRL":"R$ 0,00"},"message":"Confirma?"}
 - Resgatar: {"type":"confirmation_required","operation":"renda_real_resgate","summary":"Resgatar <Produto>","details":{"product":"kamino|maple|protected"},"message":"Confirma o resgate total?"}
-Aceite valores em BRL — converta para USDC (≈ USD) usando a cotação. Se o usuário pedir "quanto rende meu X", responda com `+rendimento (R$ xxx) em N dias` baseado no bloco POSIÇÕES ATIVAS.
+Aceite valores em BRL — converta para USDC (≈ USD) usando a cotação. Se o usuário pedir "quanto rende meu X", responda com "+rendimento (R$ xxx) em N dias" baseado no bloco POSIÇÕES ATIVAS.
 
 EMPRESTAR (Lending):
 - SOL: ~4.3% ao ano
