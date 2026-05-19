@@ -160,13 +160,20 @@ export const useMapleSyrup = (): UseRwaProduct => {
       const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
       if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');
 
-      try {
-        await supabase
-          .from('rwa_investments' as any)
-          .delete()
-          .eq('wallet_address', address)
-          .eq('asset', ASSET);
-      } catch (e) { console.warn('[useMapleSyrup] DB delete failed:', e); }
+      console.log('[MapleSyrup] resgate confirmado:', result.txSignature);
+      console.log('[MapleSyrup] deletando de rwa_investments...', { wallet: address });
+      const { error: delErr, data: delData } = await supabase
+        .from('rwa_investments' as any)
+        .delete()
+        .eq('wallet_address', address)
+        .eq('asset', ASSET)
+        .select();
+      if (delErr) {
+        console.error('[MapleSyrup] FALHA delete rwa_investments:', delErr);
+      } else {
+        console.log('[MapleSyrup] delete ok, rows removidas:', delData?.length ?? 0);
+      }
+
 
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'maple-syrup-withdraw' },
