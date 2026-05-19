@@ -105,13 +105,23 @@ export const useProtectedRwa = (): UseRwaProduct => {
         const mRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
         if (!mRes.success) throw new Error(mRes.error || 'Falha na parte Meteora (30%)');
 
-        await supabase.from('rwa_investments' as any).insert({
-          wallet_address: address,
-          asset: ASSET_METEORA,
-          amount_usdc: meteoraPart,
-          amount_usdy: quote.outputAmount,
-          tx_hash: mRes.txSignature || null,
-        });
+        console.log('[ProtectedRwa] Meteora (syrup) confirmado:', mRes.txSignature);
+        const { error: mInsErr, data: mInsData } = await supabase
+          .from('rwa_investments' as any)
+          .insert({
+            wallet_address: address,
+            asset: ASSET_METEORA,
+            amount_usdc: meteoraPart,
+            amount_usdy: quote.outputAmount,
+            tx_hash: mRes.txSignature || null,
+          })
+          .select();
+        if (mInsErr) {
+          console.error('[ProtectedRwa] FALHA insert PROTECTED-METEORA:', mInsErr);
+        } else {
+          console.log('[ProtectedRwa] insert PROTECTED-METEORA ok:', mInsData);
+        }
+
 
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'protected-rwa-deposit' },
