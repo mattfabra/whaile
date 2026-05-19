@@ -96,11 +96,21 @@ async function handleDeposit(body: any) {
 
 async function handleWithdraw(body: any) {
   const wallet = String(body?.wallet || '');
-  const amount = body?.amountUsdc === 'all' ? 'all' : String(body?.amountUsdc || '');
-  if (!wallet || wallet.length < 32 || !amount) {
+  const requested = body?.amountUsdc === 'all' ? 'all' : String(body?.amountUsdc || '');
+  if (!wallet || wallet.length < 32 || !requested) {
     return json(400, { error: 'Invalid wallet or amountUsdc' });
   }
   const reserve = await getUsdcReserve();
+  let amount = requested;
+  if (requested === 'all') {
+    const deposited = await getDepositedUsdc(wallet, reserve);
+    if (!(deposited > 0)) {
+      return json(400, { error: 'No deposited USDC found for this wallet on Kamino main market' });
+    }
+    // Round down to 6 decimals to be safe with KTX decimal-positive-amount validator.
+    amount = (Math.floor(deposited * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    console.log('[kamino-ktx] withdraw all resolved', { wallet, deposited, amount });
+  }
   const data = await callKaminoWithRetry('/ktx/klend/withdraw', {
     method: 'POST',
     body: JSON.stringify({ wallet, market: MAIN_MARKET, reserve, amount }),
@@ -110,30 +120,30 @@ async function handleWithdraw(body: any) {
   return json(200, { transaction: txBase64, reserve });
 }
 
+async function getDepositedUsdc(wallet: string, reserveAddr: string): Promise<number> {
+  const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations`);
+  let depositedUsdc = 0;
+  const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
+  for (const ob of obligations) {
+    const deposits = ob?.state?.deposits || ob?.deposits || [];
+    for (const d of deposits) {
+      const reserve = d?.depositReserve || d?.reserve;
+      if (reserve !== reserveAddr) continue;
+      const raw = Number(d?.depositedAmount ?? d?.amount ?? 0);
+      if (Number.isFinite(raw) && raw > 0) depositedUsdc += raw / 1e6;
+    }
+  }
+  return depositedUsdc;
+}
+
 async function handleObligation(wallet: string) {
   if (!wallet || wallet.length < 32) return json(400, { error: 'Invalid wallet' });
   try {
-    // Correct endpoint: /kamino-market/{market}/users/{wallet}/obligations
-    // Returns array of obligations with deposits[].depositReserve + depositedAmount (raw base units).
-    const [data, reserveAddr] = await Promise.all([
-      callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations`),
-      getUsdcReserve(),
-    ]);
-    let depositedUsdc = 0;
-    const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
-    for (const ob of obligations) {
-      const deposits = ob?.state?.deposits || ob?.deposits || [];
-      for (const d of deposits) {
-        const reserve = d?.depositReserve || d?.reserve;
-        if (reserve !== reserveAddr) continue;
-        const raw = Number(d?.depositedAmount ?? d?.amount ?? 0);
-        if (Number.isFinite(raw) && raw > 0) depositedUsdc += raw / 1e6; // USDC = 6 decimals
-      }
-    }
-    console.log('[kamino-ktx] obligation', { wallet, depositedUsdc, obligations: obligations.length });
+    const reserveAddr = await getUsdcReserve();
+    const depositedUsdc = await getDepositedUsdc(wallet, reserveAddr);
+    console.log('[kamino-ktx] obligation', { wallet, depositedUsdc });
     return json(200, { depositedUsdc });
   } catch (e: any) {
-    // Position lookup is non-critical — return 0 so DB fallback kicks in.
     return json(200, { depositedUsdc: 0, warning: e?.message || 'lookup failed', transient: true });
   }
 }
