@@ -80,13 +80,23 @@ export const useProtectedRwa = (): UseRwaProduct => {
         const kRes = await sendSignedTx(kSigned);
         if (!kRes.success) throw new Error(kRes.error || 'Falha na parte Kamino (70%)');
 
-        await supabase.from('rwa_investments' as any).insert({
-          wallet_address: address,
-          asset: ASSET_KAMINO,
-          amount_usdc: kaminoPart,
-          amount_usdy: kaminoPart,
-          tx_hash: kRes.txSignature || null,
-        });
+        console.log('[ProtectedRwa] Kamino confirmado:', kRes.txSignature);
+        const { error: kInsErr, data: kInsData } = await supabase
+          .from('rwa_investments' as any)
+          .insert({
+            wallet_address: address,
+            asset: ASSET_KAMINO,
+            amount_usdc: kaminoPart,
+            amount_usdy: kaminoPart,
+            tx_hash: kRes.txSignature || null,
+          })
+          .select();
+        if (kInsErr) {
+          console.error('[ProtectedRwa] FALHA insert PROTECTED-KAMINO:', kInsErr);
+        } else {
+          console.log('[ProtectedRwa] insert PROTECTED-KAMINO ok:', kInsData);
+        }
+
 
         // ── Part 2: 30% → syrupUSDC (Maple) ──
         const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', meteoraPart, 100);
@@ -95,13 +105,23 @@ export const useProtectedRwa = (): UseRwaProduct => {
         const mRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
         if (!mRes.success) throw new Error(mRes.error || 'Falha na parte Meteora (30%)');
 
-        await supabase.from('rwa_investments' as any).insert({
-          wallet_address: address,
-          asset: ASSET_METEORA,
-          amount_usdc: meteoraPart,
-          amount_usdy: quote.outputAmount,
-          tx_hash: mRes.txSignature || null,
-        });
+        console.log('[ProtectedRwa] Meteora (syrup) confirmado:', mRes.txSignature);
+        const { error: mInsErr, data: mInsData } = await supabase
+          .from('rwa_investments' as any)
+          .insert({
+            wallet_address: address,
+            asset: ASSET_METEORA,
+            amount_usdc: meteoraPart,
+            amount_usdy: quote.outputAmount,
+            tx_hash: mRes.txSignature || null,
+          })
+          .select();
+        if (mInsErr) {
+          console.error('[ProtectedRwa] FALHA insert PROTECTED-METEORA:', mInsErr);
+        } else {
+          console.log('[ProtectedRwa] insert PROTECTED-METEORA ok:', mInsData);
+        }
+
 
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'protected-rwa-deposit' },
@@ -127,16 +147,24 @@ export const useProtectedRwa = (): UseRwaProduct => {
     setError(null);
     try {
       // ── Withdraw Kamino part ──
+      let kaminoWithdrawn = false;
       try {
         const kTx = await buildKaminoWithdraw(new PublicKey(address), 'all');
         const kSigned = await signVersionedTx(kTx, address);
         const kRes = await sendSignedTx(kSigned);
-        if (!kRes.success) console.warn('[useProtectedRwa] Kamino withdraw failed:', kRes.error);
+        if (!kRes.success) {
+          console.error('[ProtectedRwa] FALHA Kamino withdraw:', kRes.error);
+        } else {
+          console.log('[ProtectedRwa] Kamino withdraw confirmado:', kRes.txSignature);
+          kaminoWithdrawn = true;
+        }
       } catch (e) {
-        console.warn('[useProtectedRwa] Kamino withdraw skipped:', e);
+        console.error('[ProtectedRwa] EXCEPTION Kamino withdraw:', e);
       }
 
+
       // ── Withdraw Meteora part (swap syrupUSDC -> USDC) ──
+      let meteoraWithdrawn = false;
       try {
         const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
         const { Connection } = await import('@solana/web3.js');
@@ -154,21 +182,38 @@ export const useProtectedRwa = (): UseRwaProduct => {
           const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', syrupBal, 100);
           if (quote?.rawQuote) {
             const signFn = async (tx: any) => signVersionedTx(tx, address);
-            await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+            const swapRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+            if (!swapRes.success) {
+              console.error('[ProtectedRwa] FALHA Meteora swap:', swapRes.error);
+            } else {
+              console.log('[ProtectedRwa] Meteora swap confirmado:', swapRes.txSignature);
+              meteoraWithdrawn = true;
+            }
+          } else {
+            console.warn('[ProtectedRwa] sem quote para syrupUSDC -> USDC');
           }
+        } else {
+          console.log('[ProtectedRwa] sem saldo syrupUSDC on-chain');
+          meteoraWithdrawn = true;
         }
       } catch (e) {
-        console.warn('[useProtectedRwa] Meteora withdraw skipped:', e);
+        console.error('[ProtectedRwa] EXCEPTION Meteora withdraw:', e);
       }
 
       // Cleanup DB rows
-      try {
-        await supabase
-          .from('rwa_investments' as any)
-          .delete()
-          .eq('wallet_address', address)
-          .in('asset', [ASSET_KAMINO, ASSET_METEORA]);
-      } catch (e) { console.warn('[useProtectedRwa] DB delete failed:', e); }
+      console.log('[ProtectedRwa] deletando rwa_investments...', { wallet: address, kaminoWithdrawn, meteoraWithdrawn });
+      const { error: delErr, data: delData } = await supabase
+        .from('rwa_investments' as any)
+        .delete()
+        .eq('wallet_address', address)
+        .in('asset', [ASSET_KAMINO, ASSET_METEORA])
+        .select();
+      if (delErr) {
+        console.error('[ProtectedRwa] FALHA delete rwa_investments:', delErr);
+      } else {
+        console.log('[ProtectedRwa] delete ok, rows removidas:', delData?.length ?? 0);
+      }
+
 
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'protected-rwa-withdraw' },
