@@ -140,7 +140,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
       try {
         const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
         const { Connection } = await import('@solana/web3.js');
-        const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://rpc.ankr.com/solana';
+        const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
         const conn = new Connection(SOLANA_RPC_URL, 'confirmed');
         const accs = await conn.getParsedTokenAccountsByOwner(new PublicKey(address), {
           mint: new PublicKey(SYRUP_MINT),
