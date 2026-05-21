@@ -35,7 +35,8 @@ export function KaminoLendingTab() {
 
   const [reserves, setReserves] = useState<KaminoReserveInfo[]>([]);
   const [prices, setPrices] = useState<Record<string, number>>({});
-  const [positions, setPositions] = useState<LendingPosition[]>([]);
+  const { positions: onchainPositions, refresh: refreshPositions } =
+    useKaminoLendingPositions(address);
   const [loading, setLoading] = useState(true);
   const [depositModal, setDepositModal] = useState<string | null>(null);
   const [depositAmount, setDepositAmount] = useState('');
@@ -58,28 +59,10 @@ export function KaminoLendingTab() {
     load();
   }, []);
 
-  const loadPositions = async () => {
-    if (!address) { setPositions([]); return; }
-    const { data } = await supabase
-      .from('rwa_investments')
-      .select('*')
-      .eq('wallet_address', address)
-      .like('asset', 'KAMINO-LENDING-%');
-    if (data && data.length > 0) {
-      const grouped: Record<string, LendingPosition> = {};
-      for (const row of data) {
-        const token = row.asset.replace('KAMINO-LENDING-', '');
-        if (!grouped[token]) grouped[token] = { token, totalDeposited: 0, depositCount: 0 };
-        grouped[token].totalDeposited += row.amount_usdc;
-        grouped[token].depositCount++;
-      }
-      setPositions(Object.values(grouped));
-    } else {
-      setPositions([]);
-    }
-  };
+  // Posição por token: única fonte é on-chain (obligation via kamino-ktx).
+  const positions = onchainPositions.map((p) => ({ token: p.token, totalDeposited: p.amount }));
+  const loadPositions = refreshPositions;
 
-  useEffect(() => { loadPositions(); }, [address]);
 
   const simulation = useMemo(() => {
     if (!depositModal || !depositAmount) return null;
