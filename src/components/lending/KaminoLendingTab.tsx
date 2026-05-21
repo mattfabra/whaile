@@ -1,22 +1,23 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Loader2, TrendingUp, Info } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Loader2, TrendingUp, Info, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { supabase } from '@/integrations/supabase/client';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 import {
   KAMINO_TOKENS, LENDING_TOKENS, fetchKaminoReserves, fetchTokenPrices,
   buildKaminoLendingDepositTx, buildKaminoLendingWithdrawTx, sendKaminoLendingTransaction,
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 
 interface LendingPosition {
@@ -24,6 +25,14 @@ interface LendingPosition {
   totalDeposited: number;
   depositCount: number;
 }
+
+const SUPPORTED_TOKENS = ['USDC']; // Only USDC has on-chain integration today.
+
+const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
+  USDC: { profile: 'Conservador', freq: 'Diária', currency: 'Dólar (USDC)' },
+  USDT: { profile: 'Conservador', freq: 'Diária', currency: 'Dólar (USDT)' },
+  SOL:  { profile: 'Moderado',    freq: 'Diária', currency: 'Solana (SOL)' },
+};
 
 export function KaminoLendingTab() {
   const { address, isConnected } = useUnifiedWallet();
@@ -41,7 +50,6 @@ export function KaminoLendingTab() {
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
-  // Fetch reserves and prices
   useEffect(() => {
     const load = async () => {
       setLoading(true);
@@ -56,39 +64,36 @@ export function KaminoLendingTab() {
     load();
   }, []);
 
-  // Fetch user positions from Supabase
-  useEffect(() => {
+  const loadPositions = async () => {
     if (!address) { setPositions([]); return; }
-    const loadPositions = async () => {
-      const { data } = await supabase
-        .from('rwa_investments')
-        .select('*')
-        .eq('wallet_address', address)
-        .like('asset', 'KAMINO-LENDING-%');
-      if (data && data.length > 0) {
-        const grouped: Record<string, LendingPosition> = {};
-        for (const row of data) {
-          const token = row.asset.replace('KAMINO-LENDING-', '');
-          if (!grouped[token]) grouped[token] = { token, totalDeposited: 0, depositCount: 0 };
-          grouped[token].totalDeposited += row.amount_usdc;
-          grouped[token].depositCount++;
-        }
-        setPositions(Object.values(grouped));
-      } else {
-        setPositions([]);
+    const { data } = await supabase
+      .from('rwa_investments')
+      .select('*')
+      .eq('wallet_address', address)
+      .like('asset', 'KAMINO-LENDING-%');
+    if (data && data.length > 0) {
+      const grouped: Record<string, LendingPosition> = {};
+      for (const row of data) {
+        const token = row.asset.replace('KAMINO-LENDING-', '');
+        if (!grouped[token]) grouped[token] = { token, totalDeposited: 0, depositCount: 0 };
+        grouped[token].totalDeposited += row.amount_usdc;
+        grouped[token].depositCount++;
       }
-    };
-    loadPositions();
-  }, [address]);
+      setPositions(Object.values(grouped));
+    } else {
+      setPositions([]);
+    }
+  };
 
-  // Simulation calculations
+  useEffect(() => { loadPositions(); }, [address]);
+
   const simulation = useMemo(() => {
     if (!depositModal || !depositAmount) return null;
     const amount = parseFloat(depositAmount);
     if (isNaN(amount) || amount <= 0) return null;
     const reserve = reserves.find(r => r.token === depositModal);
     const apy = reserve?.supplyApy || 0;
-    const effectiveApy = apy > 0 ? apy / 100 : 0.05; // 5% fallback
+    const effectiveApy = apy > 0 ? apy / 100 : 0.05;
     const priceUsd = prices[depositModal] || 1;
     const valueUsd = amount * priceUsd;
     const brl = usdBrlRate || 5.5;
@@ -123,22 +128,7 @@ export function KaminoLendingTab() {
         setDepositModal(null);
         setDepositAmount('');
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
-        // Refresh positions
-        const { data } = await supabase
-          .from('rwa_investments')
-          .select('*')
-          .eq('wallet_address', address)
-          .like('asset', 'KAMINO-LENDING-%');
-        if (data) {
-          const grouped: Record<string, LendingPosition> = {};
-          for (const row of data) {
-            const token = row.asset.replace('KAMINO-LENDING-', '');
-            if (!grouped[token]) grouped[token] = { token, totalDeposited: 0, depositCount: 0 };
-            grouped[token].totalDeposited += row.amount_usdc;
-            grouped[token].depositCount++;
-          }
-          setPositions(Object.values(grouped));
-        }
+        loadPositions();
       } else {
         toast.error(result.error || 'Erro ao depositar');
       }
@@ -156,7 +146,6 @@ export function KaminoLendingTab() {
 
     setIsWithdrawing(true);
     try {
-      // Calculate and collect yield fee (5% on interest earned)
       const position = positions.find(p => p.token === withdrawModal);
       if (position && address) {
         const proportionalInvestment = position.totalDeposited * (amount / position.totalDeposited);
@@ -182,6 +171,7 @@ export function KaminoLendingTab() {
         setWithdrawModal(null);
         setWithdrawAmount('');
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
+        loadPositions();
       } else {
         toast.error(result.error || 'Erro ao resgatar');
       }
@@ -197,10 +187,8 @@ export function KaminoLendingTab() {
 
   if (!isConnected) {
     return (
-      <Card className="bg-muted">
-        <CardContent className="py-12 text-center">
-          <p className="text-muted-foreground text-lg">Conecte sua carteira Whaile para começar</p>
-        </CardContent>
+      <Card className="p-8 text-center bg-muted/40">
+        <p className="text-muted-foreground">Conecte sua carteira Whaile para começar</p>
       </Card>
     );
   }
@@ -214,140 +202,107 @@ export function KaminoLendingTab() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="text-center mb-6 space-y-2">
+    <div className="space-y-8">
+      <div>
+        <h2 className="text-2xl font-bold mb-1">Emprestar</h2>
         <p className="text-muted-foreground">
-          Deposite suas moedas e receba juros todo dia. Seu dinheiro continua sendo seu — resgate quando quiser.
-        </p>
-        <p className="text-xs text-muted-foreground/70">
-          Os rendimentos variam conforme a demanda do mercado. Em períodos de alta, os juros tendem a subir significativamente.
+          Deposite suas moedas e receba rendimento todos os dias. Resgate quando quiser.
         </p>
       </div>
 
-      {/* Active Positions */}
-      {positions.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-lg font-semibold">Seus depósitos ativos</h3>
-          {positions.map(pos => {
-            const reserve = reserves.find(r => r.token === pos.token);
-            const tokenInfo = KAMINO_TOKENS[pos.token];
-            const priceUsd = prices[pos.token] || 1;
-            const brl = usdBrlRate || 5.5;
-            const valueBrl = pos.totalDeposited * priceUsd * brl;
+      {LENDING_TOKENS.map(token => {
+        const reserve = reserves.find(r => r.token === token);
+        const tokenInfo = KAMINO_TOKENS[token];
+        const copy = TOKEN_COPY[token];
+        const apy = reserve?.supplyApy || 0;
+        const supported = SUPPORTED_TOKENS.includes(token);
+        const position = positions.find(p => p.token === token);
+        const priceUsd = prices[token] || 1;
+        const brl = usdBrlRate || 5.5;
 
-            return (
-              <Card key={pos.token} className="border-primary/30">
-                <CardContent className="pt-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-lg font-bold">
-                        {tokenInfo?.icon || '?'}
-                      </div>
-                      <div>
-                        <p className="font-semibold">{tokenInfo?.label || pos.token}</p>
-                        <p className="text-sm text-muted-foreground">
-                          Depositado: {pos.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {pos.token}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          ≈ {formatBrl(valueBrl)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right space-y-1">
-                      <p className="text-sm text-green-500 font-medium">
-                        {reserve?.supplyApy ? `${reserve.supplyApy.toFixed(1)}% estimado ao ano` : 'Rendimento variável'}
-                      </p>
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => { setDepositModal(pos.token); setDepositAmount(''); }}>
-                          Depositar mais
-                        </Button>
-                        <Button size="sm" variant="secondary" onClick={() => { setWithdrawModal(pos.token); setWithdrawAmount(''); }}>
-                          Resgatar
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+        return (
+          <div key={token} className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">{tokenInfo.icon}</span>
+              <h3 className="text-lg font-semibold">{tokenInfo.label}</h3>
+            </div>
+            <Card className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="font-semibold">Emprestar {tokenInfo.label}</h4>
+                {supported ? (
+                  <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
+                    <TrendingUp className="h-3 w-3 mr-1" />Ativo
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-muted-foreground">
+                    <Clock className="h-3 w-3 mr-1" />Em breve
+                  </Badge>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {supported
+                  ? 'Seu dinheiro emprestado via Kamino Lend para traders profissionais, gerando rendimento diário.'
+                  : `Empréstimo de ${tokenInfo.label} via Kamino chega em breve à Whaile.`}
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">{copy.profile}</span></div>
+                <div>
+                  <span className="text-muted-foreground">Rendimento:</span>{' '}
+                  <span className="font-medium text-primary">
+                    {apy > 0 ? `~${apy.toFixed(1)}% a.a.` : '—'}
+                  </span>
+                </div>
+                <div><span className="text-muted-foreground">Frequência:</span> <span className="font-medium">{copy.freq}</span></div>
+                <div><span className="text-muted-foreground">Moeda:</span> <span className="font-medium">{copy.currency}</span></div>
+              </div>
 
-      {/* Available Assets */}
-      <div className="space-y-3">
-        <h3 className="text-lg font-semibold">Ativos disponíveis</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {LENDING_TOKENS.map(token => {
-            const reserve = reserves.find(r => r.token === token);
-            const tokenInfo = KAMINO_TOKENS[token];
-            const apy = reserve?.supplyApy || 0;
-
-            return (
-              <Card key={token} className="hover:border-primary/50 transition-colors">
-                <CardContent className="pt-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-lg font-bold">
-                        {tokenInfo.icon}
-                      </div>
-                      <div>
-                        <p className="font-semibold">{tokenInfo.label}</p>
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger className="flex items-center gap-1">
-                              <p className="text-sm text-green-500">
-                                {apy > 0 ? `~${apy.toFixed(1)}% estimado ao ano` : 'Rendimento variável'}
-                              </p>
-                              <Info className="h-3 w-3 text-muted-foreground" />
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p className="text-xs max-w-[200px]">
-                                O rendimento varia conforme as condições do mercado e demanda por empréstimos.
-                              </p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      </div>
-                    </div>
-                    <Button onClick={() => { setDepositModal(token); setDepositAmount(''); }}>
-                      Emprestar
-                    </Button>
-                  </div>
-                  {/* Conditional notes per token */}
-                  {(token === 'USDC' || token === 'USDT') && apy < 3 && (
-                    <p className="text-xs text-yellow-500 mt-2">
-                      Rendimento atual baixo — mercado com pouca demanda. Considere outras opções na área Renda Real.
-                    </p>
+              {position && position.totalDeposited > 0 && (
+                <div className="rounded-lg border bg-muted/50 p-3 text-sm">
+                  <span className="text-muted-foreground">Seu depósito: </span>
+                  <span className="font-semibold">
+                    {position.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {token}
+                  </span>
+                  {usdBrlRate && (
+                    <span className="text-muted-foreground">
+                      {' '}(≈ {formatBrl(position.totalDeposited * priceUsd * brl)})
+                    </span>
                   )}
-                  {(token === 'BTC' || token === 'ETH') && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Rendimento baixo mas seu ativo continua com potencial de valorização.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-        <p className="text-xs text-muted-foreground text-center mt-2">
-          Rendimentos baseados nas condições atuais do mercado. Valores podem variar.
-        </p>
-      </div>
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <Button
+                  className="flex-1"
+                  disabled={!supported}
+                  onClick={() => { setDepositModal(token); setDepositAmount(''); }}
+                >
+                  {supported ? 'Emprestar agora' : 'Em breve'}
+                </Button>
+                {supported && position && position.totalDeposited > 0 && (
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => { setWithdrawModal(token); setWithdrawAmount(''); }}
+                  >
+                    Resgatar
+                  </Button>
+                )}
+              </div>
+            </Card>
+          </div>
+        );
+      })}
 
       {/* Deposit Modal */}
       <Dialog open={!!depositModal} onOpenChange={(open) => { if (!open) setDepositModal(null); }}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              Emprestar {KAMINO_TOKENS[depositModal || '']?.label || depositModal}
-            </DialogTitle>
+            <DialogTitle>Emprestar {KAMINO_TOKENS[depositModal || '']?.label || depositModal}</DialogTitle>
+            <DialogDescription>Informe quanto deseja emprestar.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium mb-1 block">
-                Quanto deseja depositar ({depositModal})?
-              </label>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Valor em {depositModal}</label>
               <Input
                 type="number"
                 placeholder="0.00"
@@ -355,48 +310,45 @@ export function KaminoLendingTab() {
                 onChange={(e) => setDepositAmount(e.target.value)}
                 min="0"
                 step="any"
+                disabled={isDepositing}
               />
+              {depositAmount && parseFloat(depositAmount) > 0 && usdBrlRate && (
+                <p className="text-xs text-muted-foreground">
+                  ≈ {formatBrl(parseFloat(depositAmount) * (prices[depositModal!] || 1) * (usdBrlRate || 5.5))}
+                </p>
+              )}
             </div>
 
             {simulation && (
-              <div className="bg-green-500/10 rounded-lg p-4 space-y-2">
-                <div className="flex items-center gap-2 mb-2">
-                  <TrendingUp className="h-4 w-4 text-green-500" />
-                  <span className="font-medium text-sm">Ganho estimado</span>
+              <div className="rounded-lg border bg-muted/50 p-4 space-y-2">
+                <div className="flex items-center gap-2 mb-1">
+                  <TrendingUp className="h-4 w-4 text-primary" />
+                  <span className="font-medium text-sm">Rendimento estimado</span>
                 </div>
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Em 1 mês:</span>
-                    <span className="text-green-500 font-medium">+{formatBrl(simulation.month1)}</span>
+                    <span className="font-medium text-primary">+{formatBrl(simulation.month1)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Em 6 meses:</span>
-                    <span className="text-green-500 font-medium">+{formatBrl(simulation.month6)}</span>
+                    <span className="font-medium text-primary">+{formatBrl(simulation.month6)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Em 1 ano:</span>
-                    <span className="text-green-500 font-medium">+{formatBrl(simulation.year1)}</span>
+                    <span className="font-medium text-primary">+{formatBrl(simulation.year1)}</span>
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Simulação baseada no rendimento estimado. Valores podem variar conforme condições do mercado.
+                <p className="text-xs text-muted-foreground pt-1">
+                  Valores podem variar conforme as condições do mercado.
                 </p>
               </div>
             )}
 
-            <Button
-              className="w-full"
-              onClick={handleDeposit}
-              disabled={isDepositing || !depositAmount}
-            >
-              {isDepositing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Depositando...
-                </>
-              ) : (
-                'Confirmar'
-              )}
+            <Button className="w-full" onClick={handleDeposit} disabled={isDepositing || !depositAmount}>
+              {isDepositing
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Processando...</>
+                : 'Confirmar empréstimo'}
             </Button>
           </div>
         </DialogContent>
@@ -404,17 +356,14 @@ export function KaminoLendingTab() {
 
       {/* Withdraw Modal */}
       <Dialog open={!!withdrawModal} onOpenChange={(open) => { if (!open) setWithdrawModal(null); }}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              Resgatar {KAMINO_TOKENS[withdrawModal || '']?.label || withdrawModal}
-            </DialogTitle>
+            <DialogTitle>Resgatar {KAMINO_TOKENS[withdrawModal || '']?.label || withdrawModal}</DialogTitle>
+            <DialogDescription>Informe quanto deseja resgatar.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label className="text-sm font-medium mb-1 block">
-                Quanto deseja resgatar ({withdrawModal})?
-              </label>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Valor em {withdrawModal}</label>
               <Input
                 type="number"
                 placeholder="0.00"
@@ -422,48 +371,37 @@ export function KaminoLendingTab() {
                 onChange={(e) => setWithdrawAmount(e.target.value)}
                 min="0"
                 step="any"
+                disabled={isWithdrawing}
               />
-              {/* Whaile Fee Info */}
+
               {(() => {
                 const wAmount = parseFloat(withdrawAmount) || 0;
                 const pos = positions.find(p => p.token === withdrawModal);
-                if (pos && wAmount > 0) {
-                  const proportionalInvestment = pos.totalDeposited * (wAmount / pos.totalDeposited);
-                  const yieldEarned = Math.max(0, wAmount - proportionalInvestment);
-                  const fee = calculateYieldFee(yieldEarned);
-                  if (fee > 0) {
-                    return (
-                      <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2">
-                        <span className="text-muted-foreground flex items-center gap-1">
-                          Taxa Whaile (5% sobre juros)
-                          <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
-                            <TooltipContent><p className="text-xs max-w-[200px]">Essa taxa mantém a plataforma funcionando e financia novas funcionalidades</p></TooltipContent>
-                          </Tooltip></TooltipProvider>
-                        </span>
-                        <span className="font-medium">
-                          {fee.toLocaleString('pt-BR', { minimumFractionDigits: 4 })} {withdrawModal}
-                          {usdBrlRate && <span className="text-muted-foreground ml-1">(≈ R$ {(fee * (prices[withdrawModal!] || 1) * usdBrlRate).toFixed(2)})</span>}
-                        </span>
-                      </div>
-                    );
-                  }
-                }
-                return null;
+                if (!pos || wAmount <= 0) return null;
+                const proportionalInvestment = pos.totalDeposited * (wAmount / pos.totalDeposited);
+                const yieldEarned = Math.max(0, wAmount - proportionalInvestment);
+                const fee = calculateYieldFee(yieldEarned);
+                if (fee <= 0) return null;
+                return (
+                  <div className="flex items-center justify-between text-xs border-t border-border/50 pt-2 mt-2">
+                    <span className="text-muted-foreground flex items-center gap-1">
+                      Taxa Whaile (5% sobre juros)
+                      <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-3 w-3" /></TooltipTrigger>
+                        <TooltipContent><p className="text-xs max-w-[200px]">Mantém a plataforma funcionando e financia novas funcionalidades.</p></TooltipContent>
+                      </Tooltip></TooltipProvider>
+                    </span>
+                    <span className="font-medium">
+                      {fee.toLocaleString('pt-BR', { minimumFractionDigits: 4 })} {withdrawModal}
+                    </span>
+                  </div>
+                );
               })()}
             </div>
-            <Button
-              className="w-full"
-              onClick={handleWithdraw}
-              disabled={isWithdrawing || !withdrawAmount}
-            >
-              {isWithdrawing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Resgatando...
-                </>
-              ) : (
-                'Confirmar Resgate'
-              )}
+
+            <Button className="w-full" onClick={handleWithdraw} disabled={isWithdrawing || !withdrawAmount}>
+              {isWithdrawing
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Resgatando...</>
+                : 'Confirmar resgate'}
             </Button>
           </div>
         </DialogContent>
