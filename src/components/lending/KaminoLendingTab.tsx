@@ -192,7 +192,6 @@ export function KaminoLendingTab() {
         const tokenInfo = KAMINO_TOKENS[token];
         const copy = TOKEN_COPY[token];
         const apy = reserve?.supplyApy || 0;
-        const supported = SUPPORTED_TOKENS.includes(token);
         const position = positions.find(p => p.token === token);
         const priceUsd = prices[token] || 1;
         const brl = usdBrlRate || 5.5;
@@ -206,20 +205,12 @@ export function KaminoLendingTab() {
             <Card className="p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="font-semibold">Emprestar {tokenInfo.label}</h4>
-                {supported ? (
-                  <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
-                    <TrendingUp className="h-3 w-3 mr-1" />Ativo
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="text-muted-foreground">
-                    <Clock className="h-3 w-3 mr-1" />Em breve
-                  </Badge>
-                )}
+                <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
+                  <TrendingUp className="h-3 w-3 mr-1" />Ativo
+                </Badge>
               </div>
               <p className="text-sm text-muted-foreground">
-                {supported
-                  ? 'Seu dinheiro emprestado via Kamino Lend para traders profissionais, gerando rendimento diário.'
-                  : `Empréstimo de ${tokenInfo.label} via Kamino chega em breve à Whaile.`}
+                Seu {tokenInfo.label} é emprestado via Kamino Lend para traders profissionais, gerando rendimento diário. Resgate quando quiser.
               </p>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">{copy.profile}</span></div>
@@ -250,12 +241,11 @@ export function KaminoLendingTab() {
               <div className="flex gap-2">
                 <Button
                   className="flex-1"
-                  disabled={!supported}
                   onClick={() => { setDepositModal(token); setDepositAmount(''); }}
                 >
-                  {supported ? 'Emprestar agora' : 'Em breve'}
+                  Emprestar agora
                 </Button>
-                {supported && position && position.totalDeposited > 0 && (
+                {position && position.totalDeposited > 0 && (
                   <Button
                     variant="outline"
                     className="flex-1"
@@ -269,6 +259,7 @@ export function KaminoLendingTab() {
           </div>
         );
       })}
+
 
       {/* Deposit Modal */}
       <Dialog open={!!depositModal} onOpenChange={(open) => { if (!open) setDepositModal(null); }}>
