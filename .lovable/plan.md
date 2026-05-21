@@ -1,92 +1,130 @@
-## Recomendação de arquitetura
 
-**Opção B — nova edge function `kamino-ktx`** (proxy limpo para a KTX REST API do Kamino).
+# Lending + Borrow Kamino — Implementação faseada
 
-Por quê e não as outras:
-- **SDK no front (A)**: `@kamino-finance/klend-sdk` + Anchor + IDL = ~500KB+ no bundle, build mais lento, ainda precisa de RPC pago pra cálculos de obligation. Overkill pra 1 produto.
-- **Manter `kamino-proxy` (C)**: o código atual mistura paths arbitrários, retry fraco, sem warmup, sem timeout claro. Mais barato reescrever limpo do que remendar.
-- **Nova `kamino-ktx` (B)**: endpoints específicos (`/deposit`, `/withdraw`, `/obligation/:wallet`), timeout 20s, retry com backoff exponencial (3 tentativas), CORS correto. Resolve o 502 transitório e o histórico de problemas de uma vez. Não fica órfã: o `kamino-proxy` antigo é deletado.
+Objetivo: destravar Lending multi-token (SOL/USDC/USDT) e Borrow completo via Kamino, com UX protetora para usuário leigo, posições sempre visíveis nas seções da Whaile (lidas on-chain), resgate funcional, e operações executáveis pelo Alfred.
 
----
-
-## Plano de rebuild de Renda Real
-
-### 1. Apagar (código morto)
-
-**Componentes:**
-- `EarnRealYield.tsx`, `DolarRendendoCard.tsx`, `RendaFixaAmericanaCard.tsx`, `InvestimentoProtegidoCard.tsx`, `MapleCard.tsx`, `MarginfiCard.tsx`, `MeteoraVaultCard.tsx`
-- `InvestKaminoModal.tsx`, `RedeemKaminoModal.tsx`, `InvestUSDYModal.tsx`, `RedeemUSDYModal.tsx`, `InvestProtectedModal.tsx`, `ProtectedInvestmentSection.tsx`, `GenericInvestModal.tsx`, `GenericRedeemModal.tsx`
-
-**Hooks:** `useUSDYBalance`, `useKaminoLending`, `useMapleLending`, `useMarginfiLending`, `useMeteoraVault`
-
-**Services:** `kaminoLending.ts`, `kaminoLendingService.ts`, `marginfiLending.ts`, `meteoraVaults.ts`
-
-**Edge function:** `kamino-proxy` (deletada via tool após swap)
-
-**Manter intacto:** tabela `rwa_investments`, `useUnifiedWallet`, `useSolanaSign`, `useMeteoraLiquidity` (reusado pelo Protegido), Liquidez, Staking, Lending Page (que usa Kamino borrow, separado).
-
-### 2. Nova edge function `kamino-ktx`
-
-Endpoints internos:
-- `POST /deposit` → `{wallet, amountUsdc}` → retorna `serializedTx` (base64)
-- `POST /withdraw` → `{wallet, amountUsdc | "all"}` → retorna `serializedTx`
-- `GET  /obligation?wallet=...` → retorna `{depositedUsdc, reserveAddress}`
-
-Cada handler chama `api.kamino.finance` (KTX REST) com timeout 20s + 3 retries exponenciais (500ms / 1.5s / 4s). CORS via `npm:@supabase/supabase-js@2/cors`. Validação Zod no body. Erros retornam `{error, transient: boolean}` pro front saber se é caso de fallback DB.
-
-### 3. Novos hooks (`src/hooks/rwa/`)
-
-- `useKaminoUsdc.ts` — Produto 1
-  - `fetchBalance()`: chama `/obligation`; se falhar/0 → fallback `SELECT amount_usdc FROM rwa_investments WHERE asset='KAMINO-USDC' AND wallet_address=...`
-  - `deposit(amount)`: `/deposit` → `useSolanaSign.signAndSend` → `INSERT` row
-  - `withdraw()`: `/withdraw all` → assina → `DELETE` rows da wallet
-- `useMapleSyrup.ts` — Produto 2
-  - Mint: `AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj` (validado em Jupiter)
-  - `fetchBalance()`: `getParsedTokenAccountsByOwner` no mint syrupUSDC; fallback `asset='MAPLE-SYRUPUSDC'`
-  - `deposit(amount)`: Jupiter swap USDC→syrupUSDC via `jupiter-proxy` existente → assina → `INSERT`
-  - `withdraw()`: Jupiter swap syrupUSDC→USDC do balance total → assina → `DELETE`
-- `useProtectedInvestment.ts` — Produto 3
-  - Agrega `useKaminoUsdc` (70%) + `useMeteoraLiquidity` (30%, par USDC-USDT existente)
-  - `deposit(amount)`: dispara as duas operações sequenciais; `INSERT` `PROTECTED-KAMINO` (0.7×) e `PROTECTED-METEORA` (0.3×)
-  - `withdraw()`: resgata Kamino → resgata Meteora → `DELETE` ambas rows
-  - `balance` = soma dos dois
-
-Todos os hooks expõem `{balance, status: 'idle'|'loading'|'depositing'|'withdrawing'|'success'|'error', error, deposit, withdraw, refresh}`. Reset automático de `status` 3s após terminal.
-
-### 4. Nova UI (`src/components/earn/rwa/`)
-
-- `RwaSection.tsx` — orquestra os 3 cards (substitui `EarnRealYield`)
-- `RwaCard.tsx` — card genérico (título, APY estimado, saldo, botões Investir/Resgatar)
-- `RwaInvestModal.tsx` — modal genérico parametrizado pelo produto
-- `RwaRedeemModal.tsx` — idem
-
-Cada modal:
-- Botão fecha sempre habilitado
-- Timeout de 30s no signing → erro + close + toast
-- Em `success`: toast + `onSuccess()` (refetch saldo + close)
-- Em `error`: toast + close
-
-### 5. Wiring de posições
-
-- `usePositionsSnapshot.ts` — substituir o import atual de `useKaminoLending` por `useKaminoUsdc` + `useMapleSyrup` + `useProtectedInvestment`. Cada um vira uma entry em `rwaPositions` com label correto.
-- Alfred: atualizar mapping `KAMINO-USDC → "Dólar Rendendo"`, `MAPLE-SYRUPUSDC → "Renda Fixa Americana"`, `PROTECTED-* → "Investimento Protegido"` em `useAlfredOperationExecutor` e `alfred-chat` edge function.
-
-### 6. Garantias técnicas
-
-- RPC: `https://rpc.ankr.com/solana` (já corrigido globalmente)
-- Assinatura: `useUnifiedWallet().signTransaction` em todos os fluxos
-- Posição existente (2 USDC `KAMINO-USDC`) aparece imediatamente via fallback DB
-- Sem `kamino-proxy` no código novo
-
-### 7. Checklist de validação
-
-- [ ] 2 USDC do `KAMINO-USDC` aparecem em "Dólar Rendendo" + Posições + Personal Portfolio sem nova tx
-- [ ] Investir e resgatar cada um dos 3 produtos ponta a ponta
-- [ ] Alfred reconhece os 3 assets
-- [ ] Console: 0 erros 403, 0 erros `kamino-proxy`
-- [ ] Modal sempre fecha (sucesso, erro, timeout 30s)
-- [ ] 2 operações seguidas sem travar "Processando"
+Princípios:
+- Tudo Kamino (mesmo protocolo do RWA "Dólar Rendendo")
+- Posições lidas **on-chain** (não confiar só em DB)
+- Linguagem PT-BR simples ("Garantia", "Risco de perda", "Saúde do empréstimo")
+- Whaile fees: 5% no rendimento de lending, 0.1% no valor emprestado em borrow
+- Alfred executa via mesmo padrão dos outros produtos (modal → Privy → confirma, sem redirect)
 
 ---
 
-**Próximo passo:** ao aprovar, executo na ordem 2 → 3 → 4 → 5 → 6, e por último apago a edge function `kamino-proxy` + arquivos legados.
+## Fase 1 — Lending multi-token (SOL + USDC + USDT)
+
+**Backend (`kamino-ktx` edge function):**
+- Generalizar `getUsdcReserve()` → `getReserveByMint(mint)` com cache por mint
+- Aceitar `token` no payload de `deposit` / `withdraw` / `obligation`
+- Resolver reserve dinamicamente (SOL, USDC, USDT mints)
+- Suporte a wrap/unwrap de SOL quando token === SOL (KTX endpoint já lida; validar)
+- `obligation` retorna `deposits: [{ token, amount }]` (array, não só USDC)
+
+**Frontend:**
+- `kaminoKtx.ts`: assinaturas aceitam `token`
+- `kaminoLendingService.ts`: remover stubs "em breve" de USDT/SOL
+- `KaminoLendingTab.tsx`: 3 cards (SOL/USDC/USDT) totalmente funcionais, com simulação BRL e taxa Whaile 5% no rendimento
+- Hook `useKaminoLendingPositions(wallet)` — busca obligation on-chain, retorna posições por token
+
+**Posições na Whaile:**
+- Nova seção "Meus Empréstimos" no Earn Hub (padrão visual do "Renda Real")
+- Card por posição com: token, valor depositado, rendimento acumulado, APY atual, botão **Resgatar**
+- Resgate parcial e total ("Resgatar tudo")
+- Refresh automático pós-operação
+
+---
+
+## Fase 2 — Borrow Kamino com proteções
+
+**Backend (`kamino-ktx`):**
+- Novos actions: `depositCollateral`, `borrow`, `repay`, `withdrawCollateral`
+- `obligation` estendido: retorna `borrows: [{ token, amount, apy }]`, `collateral: [{ token, amount }]`, `healthFactor`, `liquidationPrice`
+
+**Frontend `KaminoBorrowTab.tsx` (rebuild):**
+- Fluxo guiado em 3 passos: 1) Colocar garantia → 2) Escolher quanto pegar → 3) Confirmar
+- Pares: SOL/USDC como garantia → USDC/USDT emprestado
+- LTV máx limitado a **50%** (Kamino permite mais, mas seguramos para usuário leigo)
+- Painel sempre visível:
+  - **Saúde do empréstimo** (0–100%, verde/amarelo/vermelho)
+  - **Preço de liquidação em R$** ("Se SOL cair para R$ XXX, você perde sua garantia")
+  - Quanto pagar hoje para zerar
+- Modal de **confirmação de risco obrigatório** antes da 1ª operação:
+  - 3 checkboxes: "Entendo que posso perder minha garantia", "Entendo o preço de liquidação", "Quero continuar"
+- Whaile fee 0.1% no valor emprestado
+
+**Posições na Whaile:**
+- Seção "Meus Empréstimos Tomados" (separada de Lending)
+- Card por posição: garantia bloqueada, valor devido, juros acumulados, health factor, preço de liquidação
+- Botões: **Pagar parcial**, **Pagar tudo**, **Adicionar garantia**
+- Refresh on-chain automático
+
+---
+
+## Fase 3 — Alfred: executar e resgatar
+
+- `useAlfredOperationExecutor`: novos handlers `lending_deposit`, `lending_withdraw`, `borrow_open`, `borrow_repay`
+- Mesma UX dos outros (modal Whaile → confirma → Privy → done, sem redirect)
+- Prompt do Alfred (`alfred-chat`):
+  - Catálogo atualizado com Lending multi-token + Borrow
+  - Explicações em PT-BR simples sobre liquidação, garantia, health factor
+  - Antes de borrow: **sempre** explicar risco e mostrar preço de liquidação em BRL
+  - JSON de execução para cada operação
+- Alfred pode resgatar: "resgatar meus 10 USDC do empréstimo" → executa withdraw direto
+
+---
+
+## Fase 4 — Monitor de saúde proativo (Alfred + WhatsApp)
+
+- Edge function cron `borrow-health-monitor` (a cada 15min)
+- Para cada posição borrow ativa: recalcula health factor on-chain
+- Se < 1.2: dispara alerta WhatsApp via Z-API ("⚠️ Seu empréstimo está em risco. SOL caiu para R$ X. Pague R$ Y para evitar perder sua garantia.")
+- Notificação in-app + chip de sugestão no Alfred ao abrir
+
+---
+
+## Detalhes técnicos
+
+```text
+kamino-ktx (edge function)
+├── action: deposit       { wallet, token, amount } → tx
+├── action: withdraw      { wallet, token, amount|"all" } → tx
+├── action: borrow        { wallet, token, amount } → tx
+├── action: repay         { wallet, token, amount|"all" } → tx
+├── action: depositCollateral   { wallet, token, amount } → tx
+├── action: withdrawCollateral  { wallet, token, amount } → tx
+└── action: obligation    { wallet } → { deposits[], borrows[], collateral[], healthFactor, liquidationPrices{} }
+
+DB: borrow_positions já existe (collateral_token, collateral_amount, borrowed_token, borrowed_amount, interest_rate, wallet_address) — usar para histórico/UX, mas posições reais lidas on-chain.
+
+Whaile fees:
+- Lending: 5% sobre rendimento ao resgatar (igual RWA)
+- Borrow: 0.1% sobre valor emprestado no momento da operação
+```
+
+Componentes novos/alterados:
+- `supabase/functions/kamino-ktx/index.ts` — generalizar reserves + novos actions
+- `src/services/solana/kaminoKtx.ts` — assinaturas multi-token + borrow
+- `src/services/solana/kaminoLendingService.ts` — remover stubs
+- `src/hooks/lending/useKaminoLendingPositions.ts` — novo, on-chain
+- `src/hooks/lending/useKaminoBorrowPositions.ts` — novo, on-chain
+- `src/components/lending/KaminoLendingTab.tsx` — multi-token funcional
+- `src/components/lending/KaminoBorrowTab.tsx` — rebuild com proteções
+- `src/components/lending/MyLendingPositions.tsx` — novo (grid no padrão Renda Real)
+- `src/components/lending/MyBorrowPositions.tsx` — novo
+- `src/hooks/useAlfredOperationExecutor.ts` — handlers lending/borrow
+- `supabase/functions/alfred-chat/index.ts` — prompt + JSON catalog
+- `supabase/functions/borrow-health-monitor/index.ts` — novo cron (Fase 4)
+
+---
+
+## Ordem de entrega
+
+Vou implementar **uma fase por turno**, pedindo aprovação visual ao fim de cada uma antes de seguir:
+
+1. **Agora:** Fase 1 (Lending multi-token + grid de posições)
+2. Depois aprovação visual: Fase 2 (Borrow + proteções)
+3. Depois: Fase 3 (Alfred integration)
+4. Depois: Fase 4 (Monitor proativo)
+
+Cada fase entrega valor isolado e testável.
