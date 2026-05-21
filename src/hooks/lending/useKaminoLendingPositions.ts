@@ -6,10 +6,11 @@
  * KaminoLendingTab quanto pelo grid "Meus Empréstimos".
  */
 import { useCallback, useEffect, useState } from 'react';
-import { fetchKaminoObligation, type KaminoDepositRow } from '@/services/solana/kaminoKtx';
+import { fetchKaminoObligation, type KaminoObRow } from '@/services/solana/kaminoKtx';
 
 export function useKaminoLendingPositions(wallet: string | null | undefined) {
-  const [positions, setPositions] = useState<KaminoDepositRow[]>([]);
+  const [positions, setPositions] = useState<KaminoObRow[]>([]);
+
   const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async () => {
