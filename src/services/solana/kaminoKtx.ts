@@ -154,15 +154,3 @@ export async function sendSignedTx(
     return { success: false, error: e?.message || 'Erro ao enviar transação' };
   }
 }
-
-  try {
-    const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
-    const raw = signed.serialize();
-    const sig = await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
-    await connection.confirmTransaction(sig, 'confirmed');
-    return { success: true, txSignature: sig };
-  } catch (e: any) {
-    console.error('[KaminoKtx] send error:', e);
-    return { success: false, error: e?.message || 'Erro ao enviar transação' };
-  }
-}
