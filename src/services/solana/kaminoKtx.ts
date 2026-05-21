@@ -12,10 +12,11 @@ const SOLANA_RPC_URL =
   'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
 async function callKaminoKtx<T = any>(
-  action: 'deposit' | 'withdraw' | 'obligation',
+  action: 'deposit' | 'withdraw' | 'borrow' | 'repay' | 'obligation',
   payload: any,
   retries = 2,
 ): Promise<T> {
+
   let lastErr: any;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
