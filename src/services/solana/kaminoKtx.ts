@@ -1,18 +1,21 @@
 /**
  * Kamino KTX client — calls the kamino-ktx edge function.
- * No dependency on the legacy `kamino-proxy` (deleted).
- *
- * The browser cannot reach api.kamino.finance directly (CORS), so the edge
- * function does it for us with retry/backoff and a 20s timeout per attempt.
+ * Supports multi-token (USDC, USDT, SOL) deposit/withdraw/obligation.
  */
 import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
 const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnYnBmeXd4bWVpaW91d2pvb3d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTMyODA4NDYsImV4cCI6MjA2ODg1Njg0Nn0.RbOW0BZqu-HCSrV3I8xWvP4e6cdiXBFKDZwHlCfEfuc';
-const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+const SOLANA_RPC_URL =
+  import.meta.env.VITE_SOLANA_RPC_URL ||
+  'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
-async function callKaminoKtx<T = any>(action: 'deposit' | 'withdraw' | 'obligation', payload: any, retries = 2): Promise<T> {
+async function callKaminoKtx<T = any>(
+  action: 'deposit' | 'withdraw' | 'obligation',
+  payload: any,
+  retries = 2,
+): Promise<T> {
   let lastErr: any;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -50,30 +53,47 @@ async function callKaminoKtx<T = any>(action: 'deposit' | 'withdraw' | 'obligati
   throw lastErr;
 }
 
-export async function fetchKaminoObligation(wallet: string): Promise<{ depositedUsdc: number }> {
+export interface KaminoDepositRow { token: string; mint: string; amount: number }
+export interface KaminoObligation {
+  deposits: KaminoDepositRow[];
+  depositedUsdc: number; // legacy compat
+}
+
+export async function fetchKaminoObligation(wallet: string): Promise<KaminoObligation> {
   try {
-    return await callKaminoKtx('obligation', { wallet });
+    const data = await callKaminoKtx<any>('obligation', { wallet });
+    return {
+      deposits: Array.isArray(data?.deposits) ? data.deposits : [],
+      depositedUsdc: Number(data?.depositedUsdc || 0),
+    };
   } catch (e) {
     console.warn('[KaminoKtx] obligation failed:', (e as Error).message);
-    return { depositedUsdc: 0 };
+    return { deposits: [], depositedUsdc: 0 };
   }
 }
 
-export async function buildKaminoDeposit(wallet: PublicKey, amountUsdc: number): Promise<VersionedTransaction> {
+export async function buildKaminoDeposit(
+  wallet: PublicKey,
+  amount: number,
+  token: string = 'USDC',
+): Promise<VersionedTransaction> {
   const data = await callKaminoKtx<{ transaction: string }>('deposit', {
     wallet: wallet.toBase58(),
-    amountUsdc: amountUsdc.toString(),
+    token,
+    amount: amount.toString(),
   });
   return VersionedTransaction.deserialize(Buffer.from(data.transaction, 'base64'));
 }
 
 export async function buildKaminoWithdraw(
   wallet: PublicKey,
-  amountUsdc: number | 'all',
+  amount: number | 'all',
+  token: string = 'USDC',
 ): Promise<VersionedTransaction> {
   const data = await callKaminoKtx<{ transaction: string }>('withdraw', {
     wallet: wallet.toBase58(),
-    amountUsdc: amountUsdc === 'all' ? 'all' : amountUsdc.toString(),
+    token,
+    amount: amount === 'all' ? 'all' : amount.toString(),
   });
   return VersionedTransaction.deserialize(Buffer.from(data.transaction, 'base64'));
 }

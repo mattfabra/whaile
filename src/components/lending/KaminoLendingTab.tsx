@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Loader2, TrendingUp, Info, Clock } from 'lucide-react';
+import { Loader2, TrendingUp, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -19,14 +19,8 @@ import {
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
 
-interface LendingPosition {
-  token: string;
-  totalDeposited: number;
-  depositCount: number;
-}
-
-const SUPPORTED_TOKENS = ['USDC']; // Only USDC has on-chain integration today.
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
   USDC: { profile: 'Conservador', freq: 'Diária', currency: 'Dólar (USDC)' },
@@ -41,7 +35,8 @@ export function KaminoLendingTab() {
 
   const [reserves, setReserves] = useState<KaminoReserveInfo[]>([]);
   const [prices, setPrices] = useState<Record<string, number>>({});
-  const [positions, setPositions] = useState<LendingPosition[]>([]);
+  const { positions: onchainPositions, refresh: refreshPositions } =
+    useKaminoLendingPositions(address);
   const [loading, setLoading] = useState(true);
   const [depositModal, setDepositModal] = useState<string | null>(null);
   const [depositAmount, setDepositAmount] = useState('');
@@ -64,28 +59,10 @@ export function KaminoLendingTab() {
     load();
   }, []);
 
-  const loadPositions = async () => {
-    if (!address) { setPositions([]); return; }
-    const { data } = await supabase
-      .from('rwa_investments')
-      .select('*')
-      .eq('wallet_address', address)
-      .like('asset', 'KAMINO-LENDING-%');
-    if (data && data.length > 0) {
-      const grouped: Record<string, LendingPosition> = {};
-      for (const row of data) {
-        const token = row.asset.replace('KAMINO-LENDING-', '');
-        if (!grouped[token]) grouped[token] = { token, totalDeposited: 0, depositCount: 0 };
-        grouped[token].totalDeposited += row.amount_usdc;
-        grouped[token].depositCount++;
-      }
-      setPositions(Object.values(grouped));
-    } else {
-      setPositions([]);
-    }
-  };
+  // Posição por token: única fonte é on-chain (obligation via kamino-ktx).
+  const positions = onchainPositions.map((p) => ({ token: p.token, totalDeposited: p.amount }));
+  const loadPositions = refreshPositions;
 
-  useEffect(() => { loadPositions(); }, [address]);
 
   const simulation = useMemo(() => {
     if (!depositModal || !depositAmount) return null;
@@ -210,12 +187,65 @@ export function KaminoLendingTab() {
         </p>
       </div>
 
+      {/* Meus Empréstimos — grid no padrão Renda Real / Liquidez */}
+      {positions.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold">Meus Empréstimos Ativos</h3>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {positions.map((p) => {
+              const tokenInfo = KAMINO_TOKENS[p.token];
+              const priceUsd = prices[p.token] || 1;
+              const brl = usdBrlRate || 5.5;
+              const reserve = reserves.find(r => r.token === p.token);
+              const apy = reserve?.supplyApy || 0;
+              return (
+                <Card key={`pos-${p.token}`} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">{tokenInfo?.icon}</span>
+                        <p className="font-medium">{tokenInfo?.label || p.token}</p>
+                        <Badge variant="secondary" className="text-[10px]">Kamino</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {p.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
+                        {apy > 0 && ` • ~${apy.toFixed(1)}% a.a.`}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold">{formatBrl(p.totalDeposited * priceUsd * brl)}</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm" variant="outline" className="flex-1"
+                      onClick={() => { setDepositModal(p.token); setDepositAmount(''); }}
+                    >
+                      Emprestar mais
+                    </Button>
+                    <Button
+                      size="sm" variant="destructive" className="flex-1"
+                      onClick={() => { setWithdrawModal(p.token); setWithdrawAmount(String(p.totalDeposited)); }}
+                    >
+                      Resgatar
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+
       {LENDING_TOKENS.map(token => {
         const reserve = reserves.find(r => r.token === token);
         const tokenInfo = KAMINO_TOKENS[token];
         const copy = TOKEN_COPY[token];
         const apy = reserve?.supplyApy || 0;
-        const supported = SUPPORTED_TOKENS.includes(token);
         const position = positions.find(p => p.token === token);
         const priceUsd = prices[token] || 1;
         const brl = usdBrlRate || 5.5;
@@ -229,20 +259,12 @@ export function KaminoLendingTab() {
             <Card className="p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="font-semibold">Emprestar {tokenInfo.label}</h4>
-                {supported ? (
-                  <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
-                    <TrendingUp className="h-3 w-3 mr-1" />Ativo
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="text-muted-foreground">
-                    <Clock className="h-3 w-3 mr-1" />Em breve
-                  </Badge>
-                )}
+                <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
+                  <TrendingUp className="h-3 w-3 mr-1" />Ativo
+                </Badge>
               </div>
               <p className="text-sm text-muted-foreground">
-                {supported
-                  ? 'Seu dinheiro emprestado via Kamino Lend para traders profissionais, gerando rendimento diário.'
-                  : `Empréstimo de ${tokenInfo.label} via Kamino chega em breve à Whaile.`}
+                Seu {tokenInfo.label} é emprestado via Kamino Lend para traders profissionais, gerando rendimento diário. Resgate quando quiser.
               </p>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">{copy.profile}</span></div>
@@ -273,12 +295,11 @@ export function KaminoLendingTab() {
               <div className="flex gap-2">
                 <Button
                   className="flex-1"
-                  disabled={!supported}
                   onClick={() => { setDepositModal(token); setDepositAmount(''); }}
                 >
-                  {supported ? 'Emprestar agora' : 'Em breve'}
+                  Emprestar agora
                 </Button>
-                {supported && position && position.totalDeposited > 0 && (
+                {position && position.totalDeposited > 0 && (
                   <Button
                     variant="outline"
                     className="flex-1"
@@ -292,6 +313,7 @@ export function KaminoLendingTab() {
           </div>
         );
       })}
+
 
       {/* Deposit Modal */}
       <Dialog open={!!depositModal} onOpenChange={(open) => { if (!open) setDepositModal(null); }}>
