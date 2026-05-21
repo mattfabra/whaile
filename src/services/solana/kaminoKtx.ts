@@ -12,10 +12,11 @@ const SOLANA_RPC_URL =
   'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
 async function callKaminoKtx<T = any>(
-  action: 'deposit' | 'withdraw' | 'obligation',
+  action: 'deposit' | 'withdraw' | 'borrow' | 'repay' | 'obligation',
   payload: any,
   retries = 2,
 ): Promise<T> {
+
   let lastErr: any;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -53,9 +54,15 @@ async function callKaminoKtx<T = any>(
   throw lastErr;
 }
 
-export interface KaminoDepositRow { token: string; mint: string; amount: number }
+export interface KaminoObRow { token: string; mint: string; amount: number; valueUsd: number }
 export interface KaminoObligation {
-  deposits: KaminoDepositRow[];
+  deposits: KaminoObRow[];
+  borrows: KaminoObRow[];
+  collateralValueUsd: number;
+  borrowedValueUsd: number;
+  weightedLiqLtv: number;
+  /** null when there are no active borrows */
+  healthFactor: number | null;
   depositedUsdc: number; // legacy compat
 }
 
@@ -64,13 +71,22 @@ export async function fetchKaminoObligation(wallet: string): Promise<KaminoOblig
     const data = await callKaminoKtx<any>('obligation', { wallet });
     return {
       deposits: Array.isArray(data?.deposits) ? data.deposits : [],
+      borrows: Array.isArray(data?.borrows) ? data.borrows : [],
+      collateralValueUsd: Number(data?.collateralValueUsd || 0),
+      borrowedValueUsd: Number(data?.borrowedValueUsd || 0),
+      weightedLiqLtv: Number(data?.weightedLiqLtv || 0),
+      healthFactor: data?.healthFactor == null ? null : Number(data.healthFactor),
       depositedUsdc: Number(data?.depositedUsdc || 0),
     };
   } catch (e) {
     console.warn('[KaminoKtx] obligation failed:', (e as Error).message);
-    return { deposits: [], depositedUsdc: 0 };
+    return {
+      deposits: [], borrows: [], collateralValueUsd: 0, borrowedValueUsd: 0,
+      weightedLiqLtv: 0, healthFactor: null, depositedUsdc: 0,
+    };
   }
 }
+
 
 export async function buildKaminoDeposit(
   wallet: PublicKey,
@@ -91,6 +107,32 @@ export async function buildKaminoWithdraw(
   token: string = 'USDC',
 ): Promise<VersionedTransaction> {
   const data = await callKaminoKtx<{ transaction: string }>('withdraw', {
+    wallet: wallet.toBase58(),
+    token,
+    amount: amount === 'all' ? 'all' : amount.toString(),
+  });
+  return VersionedTransaction.deserialize(Buffer.from(data.transaction, 'base64'));
+}
+
+export async function buildKaminoBorrow(
+  wallet: PublicKey,
+  amount: number,
+  token: string,
+): Promise<VersionedTransaction> {
+  const data = await callKaminoKtx<{ transaction: string }>('borrow', {
+    wallet: wallet.toBase58(),
+    token,
+    amount: amount.toString(),
+  });
+  return VersionedTransaction.deserialize(Buffer.from(data.transaction, 'base64'));
+}
+
+export async function buildKaminoRepay(
+  wallet: PublicKey,
+  amount: number | 'all',
+  token: string,
+): Promise<VersionedTransaction> {
+  const data = await callKaminoKtx<{ transaction: string }>('repay', {
     wallet: wallet.toBase58(),
     token,
     amount: amount === 'all' ? 'all' : amount.toString(),

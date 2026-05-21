@@ -1,15 +1,22 @@
 // kamino-ktx — proxy to Kamino KTX REST + multi-token obligation lookup.
 // Browser cannot call api.kamino.finance directly (CORS). This function
-// exposes deposit / withdraw / obligation for SOL, USDC and USDT on the
-// Kamino main market.
+// exposes deposit / withdraw / borrow / repay / obligation for SOL, USDC and
+// USDT on the Kamino main market.
 //
-//   POST  { action: "deposit",  wallet, token, amount }         -> { transaction }
-//   POST  { action: "withdraw", wallet, token, amount | "all" } -> { transaction }
-//   POST  { action: "obligation", wallet }                      -> { deposits: [...], depositedUsdc }
-//   GET   /obligation?wallet=...                                -> same
+//   POST { action: "deposit"|"withdraw", wallet, token, amount|"all" }
+//   POST { action: "borrow"|"repay",     wallet, token, amount|"all" }
+//   POST { action: "obligation",         wallet }
+//   GET  /obligation?wallet=...
 //
-// Legacy compat: when `token` is omitted, USDC is assumed and the response
-// keeps the `depositedUsdc` field for older RWA callers.
+// Obligation response:
+//   {
+//     deposits: [{ token, mint, amount, valueUsd }],
+//     borrows:  [{ token, mint, amount, valueUsd }],
+//     collateralValueUsd, borrowedValueUsd,
+//     healthFactor,  // null when no borrows
+//     liquidationLtv,
+//     depositedUsdc // legacy compat
+//   }
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,10 +27,10 @@ const corsHeaders = {
 const KAMINO_API = 'https://api.kamino.finance';
 const MAIN_MARKET = '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF';
 
-const TOKENS: Record<string, { mint: string; decimals: number }> = {
-  USDC: { mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6 },
-  USDT: { mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6 },
-  SOL:  { mint: 'So11111111111111111111111111111111111111112',  decimals: 9 },
+const TOKENS: Record<string, { mint: string; decimals: number; liqLtv: number }> = {
+  USDC: { mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6, liqLtv: 0.88 },
+  USDT: { mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6, liqLtv: 0.85 },
+  SOL:  { mint: 'So11111111111111111111111111111111111111112',  decimals: 9, liqLtv: 0.75 },
 };
 const MINT_TO_SYMBOL: Record<string, string> = Object.fromEntries(
   Object.entries(TOKENS).map(([sym, info]) => [info.mint, sym]),
@@ -78,19 +85,38 @@ async function callKaminoWithRetry(path: string, init: RequestInit = {}): Promis
   throw lastErr;
 }
 
-const reserveCache = new Map<string, { reserve: string; ts: number }>();
-async function getReserveByMint(mint: string): Promise<string> {
-  const cached = reserveCache.get(mint);
-  if (cached && Date.now() - cached.ts < 60 * 60 * 1000) return cached.reserve;
+type ReserveMeta = { reserve: string; priceUsd: number; liqLtv: number };
+const reserveCache = new Map<string, { meta: ReserveMeta; ts: number }>();
+
+async function loadAllReserves(): Promise<void> {
   const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/reserves/metrics`);
   if (!Array.isArray(data)) throw new Error('reserves metrics unexpected shape');
-  const found = data.find((r: any) => (r?.liquidityTokenMint || r?.liquidity?.mintPubkey) === mint);
-  if (!found?.reserve) throw new Error(`reserve not found for mint ${mint}`);
-  reserveCache.set(mint, { reserve: found.reserve, ts: Date.now() });
-  return found.reserve;
+  for (const r of data) {
+    const mint = r?.liquidityTokenMint || r?.liquidity?.mintPubkey;
+    if (!mint || !r?.reserve) continue;
+    const priceUsd = Number(r?.liquidity?.marketPrice ?? r?.marketPrice ?? r?.price ?? 0);
+    const liqLtv = Number(r?.config?.liquidationLtvPct ?? r?.liquidationLtv ?? 0) / 100;
+    reserveCache.set(mint, {
+      meta: { reserve: r.reserve, priceUsd, liqLtv: liqLtv > 0 ? liqLtv : (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75) },
+      ts: Date.now(),
+    });
+  }
 }
 
-function resolveToken(input: any): { symbol: string; info: { mint: string; decimals: number } } {
+async function getReserveMeta(mint: string): Promise<ReserveMeta> {
+  const cached = reserveCache.get(mint);
+  if (cached && Date.now() - cached.ts < 60 * 60 * 1000) return cached.meta;
+  await loadAllReserves();
+  const fresh = reserveCache.get(mint);
+  if (!fresh) throw new Error(`reserve not found for mint ${mint}`);
+  return fresh.meta;
+}
+
+async function getReserveByMint(mint: string): Promise<string> {
+  return (await getReserveMeta(mint)).reserve;
+}
+
+function resolveToken(input: any): { symbol: string; info: { mint: string; decimals: number; liqLtv: number } } {
   const sym = String(input?.token || 'USDC').toUpperCase();
   const info = TOKENS[sym];
   if (!info) throw Object.assign(new Error(`unsupported token: ${sym}`), { permanent: true });
@@ -103,6 +129,18 @@ function normalizeAmount(body: any): string | 'all' {
   return String(raw);
 }
 
+async function callKtx(endpoint: string, payload: Record<string, unknown>): Promise<string> {
+  const data = await callKaminoWithRetry(`/ktx/klend/${endpoint}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  const txBase64 = data?.transaction || (typeof data === 'string' ? data : null);
+  if (typeof txBase64 !== 'string') {
+    throw Object.assign(new Error('No transaction returned by Kamino'), { transient: true });
+  }
+  return txBase64;
+}
+
 async function handleDeposit(body: any) {
   const wallet = String(body?.wallet || '');
   const { symbol, info } = resolveToken(body);
@@ -111,13 +149,8 @@ async function handleDeposit(body: any) {
     return json(400, { error: 'Invalid wallet or amount' });
   }
   const reserve = await getReserveByMint(info.mint);
-  const data = await callKaminoWithRetry('/ktx/klend/deposit', {
-    method: 'POST',
-    body: JSON.stringify({ wallet, market: MAIN_MARKET, reserve, amount }),
-  });
-  const txBase64 = data?.transaction || (typeof data === 'string' ? data : null);
-  if (typeof txBase64 !== 'string') return json(502, { error: 'No transaction returned by Kamino', transient: true });
-  return json(200, { transaction: txBase64, reserve, token: symbol });
+  const tx = await callKtx('deposit', { wallet, market: MAIN_MARKET, reserve, amount });
+  return json(200, { transaction: tx, reserve, token: symbol });
 }
 
 async function handleWithdraw(body: any) {
@@ -130,43 +163,79 @@ async function handleWithdraw(body: any) {
   const reserve = await getReserveByMint(info.mint);
   let amount = requested;
   if (requested === 'all') {
-    const deposits = await getDeposits(wallet);
-    const match = deposits.find((d) => d.token === symbol);
+    const ob = await getObligationData(wallet);
+    const match = ob.deposits.find((d) => d.token === symbol);
     if (!match || match.amount <= 0) {
       return json(400, { error: `No deposited ${symbol} found for this wallet on Kamino main market` });
     }
     const factor = 10 ** info.decimals;
     amount = (Math.floor(match.amount * factor) / factor).toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
-    console.log('[kamino-ktx] withdraw all resolved', { wallet, token: symbol, amount });
   }
-  const data = await callKaminoWithRetry('/ktx/klend/withdraw', {
-    method: 'POST',
-    body: JSON.stringify({ wallet, market: MAIN_MARKET, reserve, amount }),
-  });
-  const txBase64 = data?.transaction || (typeof data === 'string' ? data : null);
-  if (typeof txBase64 !== 'string') return json(502, { error: 'No transaction returned by Kamino', transient: true });
-  return json(200, { transaction: txBase64, reserve, token: symbol });
+  const tx = await callKtx('withdraw', { wallet, market: MAIN_MARKET, reserve, amount });
+  return json(200, { transaction: tx, reserve, token: symbol });
 }
 
-interface DepositRow { token: string; amount: number; mint: string }
+async function handleBorrow(body: any) {
+  const wallet = String(body?.wallet || '');
+  const { symbol, info } = resolveToken(body);
+  const amount = normalizeAmount(body);
+  if (!wallet || wallet.length < 32 || !amount || amount === 'all' || Number(amount) <= 0) {
+    return json(400, { error: 'Invalid wallet or amount' });
+  }
+  const reserve = await getReserveByMint(info.mint);
+  const tx = await callKtx('borrow', { wallet, market: MAIN_MARKET, reserve, amount });
+  return json(200, { transaction: tx, reserve, token: symbol });
+}
 
-async function getDeposits(wallet: string): Promise<DepositRow[]> {
+async function handleRepay(body: any) {
+  const wallet = String(body?.wallet || '');
+  const { symbol, info } = resolveToken(body);
+  const requested = normalizeAmount(body);
+  if (!wallet || wallet.length < 32 || !requested) {
+    return json(400, { error: 'Invalid wallet or amount' });
+  }
+  const reserve = await getReserveByMint(info.mint);
+  let amount = requested;
+  if (requested === 'all') {
+    const ob = await getObligationData(wallet);
+    const match = ob.borrows.find((b) => b.token === symbol);
+    if (!match || match.amount <= 0) {
+      return json(400, { error: `No outstanding ${symbol} borrow found` });
+    }
+    const factor = 10 ** info.decimals;
+    // pay a tiny bit more to fully close
+    const padded = match.amount * 1.001;
+    amount = (Math.ceil(padded * factor) / factor).toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
+  }
+  const tx = await callKtx('repay', { wallet, market: MAIN_MARKET, reserve, amount });
+  return json(200, { transaction: tx, reserve, token: symbol });
+}
+
+interface ObRow { token: string; mint: string; amount: number; valueUsd: number }
+interface ObligationData {
+  deposits: ObRow[];
+  borrows: ObRow[];
+  collateralValueUsd: number;
+  borrowedValueUsd: number;
+  weightedLiqLtv: number;
+  healthFactor: number | null;
+}
+
+async function getObligationData(wallet: string): Promise<ObligationData> {
   const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations`);
   const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
 
-  // Build mint -> reserve map so we can correlate reserves back to tokens.
-  // Each obligation deposit references a reserve address; resolve once per call.
-  const reserveToMint = new Map<string, string>();
+  // Resolve known reserves up front
   for (const sym of Object.keys(TOKENS)) {
-    try {
-      const reserve = await getReserveByMint(TOKENS[sym].mint);
-      reserveToMint.set(reserve, TOKENS[sym].mint);
-    } catch (e) {
-      console.warn(`[kamino-ktx] reserve lookup failed for ${sym}:`, (e as Error).message);
-    }
+    try { await getReserveMeta(TOKENS[sym].mint); } catch (_) { /* ignore */ }
+  }
+  const reserveToMint = new Map<string, string>();
+  for (const [mint, entry] of reserveCache.entries()) {
+    reserveToMint.set(entry.meta.reserve, mint);
   }
 
-  const totals = new Map<string, number>(); // mint -> amount
+  const depTotals = new Map<string, number>();
+  const borTotals = new Map<string, number>();
   for (const ob of obligations) {
     const deposits = ob?.state?.deposits || ob?.deposits || [];
     for (const d of deposits) {
@@ -176,27 +245,76 @@ async function getDeposits(wallet: string): Promise<DepositRow[]> {
       const decimals = TOKENS[MINT_TO_SYMBOL[mint]]?.decimals ?? 6;
       const raw = Number(d?.depositedAmount ?? d?.amount ?? 0);
       if (Number.isFinite(raw) && raw > 0) {
-        totals.set(mint, (totals.get(mint) || 0) + raw / 10 ** decimals);
+        depTotals.set(mint, (depTotals.get(mint) || 0) + raw / 10 ** decimals);
+      }
+    }
+    const borrows = ob?.state?.borrows || ob?.borrows || [];
+    for (const b of borrows) {
+      const reserve = b?.borrowReserve || b?.reserve;
+      const mint = reserveToMint.get(reserve);
+      if (!mint) continue;
+      const decimals = TOKENS[MINT_TO_SYMBOL[mint]]?.decimals ?? 6;
+      // Kamino stores borrowed amount as scaled fraction (Sf). Try multiple field names.
+      const sf = b?.borrowedAmountSf ?? b?.borrowedAmount?.sf ?? null;
+      let raw: number;
+      if (sf != null) {
+        // SF is amount * 2^60 — too large for Number precision but ok for display
+        raw = Number(sf) / Math.pow(2, 60);
+      } else {
+        raw = Number(b?.borrowedAmount ?? b?.amount ?? 0) / 10 ** decimals;
+      }
+      if (Number.isFinite(raw) && raw > 0) {
+        borTotals.set(mint, (borTotals.get(mint) || 0) + raw);
       }
     }
   }
 
-  return Array.from(totals.entries()).map(([mint, amount]) => ({
-    token: MINT_TO_SYMBOL[mint],
-    mint,
-    amount,
-  }));
+  const deposits: ObRow[] = [];
+  let collateralValueUsd = 0;
+  let weightedLiq = 0;
+  for (const [mint, amount] of depTotals.entries()) {
+    const meta = reserveCache.get(mint)?.meta;
+    const price = meta?.priceUsd ?? 0;
+    const liq = meta?.liqLtv ?? (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75);
+    const valueUsd = amount * price;
+    collateralValueUsd += valueUsd;
+    weightedLiq += valueUsd * liq;
+    deposits.push({ token: MINT_TO_SYMBOL[mint], mint, amount, valueUsd });
+  }
+
+  const borrows: ObRow[] = [];
+  let borrowedValueUsd = 0;
+  for (const [mint, amount] of borTotals.entries()) {
+    const meta = reserveCache.get(mint)?.meta;
+    const price = meta?.priceUsd ?? 0;
+    const valueUsd = amount * price;
+    borrowedValueUsd += valueUsd;
+    borrows.push({ token: MINT_TO_SYMBOL[mint], mint, amount, valueUsd });
+  }
+
+  const weightedLiqLtv = collateralValueUsd > 0 ? weightedLiq / collateralValueUsd : 0;
+  const healthFactor = borrowedValueUsd > 0
+    ? (collateralValueUsd * weightedLiqLtv) / borrowedValueUsd
+    : null;
+
+  return { deposits, borrows, collateralValueUsd, borrowedValueUsd, weightedLiqLtv, healthFactor };
 }
 
 async function handleObligation(wallet: string) {
   if (!wallet || wallet.length < 32) return json(400, { error: 'Invalid wallet' });
   try {
-    const deposits = await getDeposits(wallet);
-    const depositedUsdc = deposits.find((d) => d.token === 'USDC')?.amount ?? 0;
-    console.log('[kamino-ktx] obligation', { wallet, deposits });
-    return json(200, { deposits, depositedUsdc });
+    const ob = await getObligationData(wallet);
+    const depositedUsdc = ob.deposits.find((d) => d.token === 'USDC')?.amount ?? 0;
+    console.log('[kamino-ktx] obligation', {
+      wallet, deposits: ob.deposits, borrows: ob.borrows, hf: ob.healthFactor,
+    });
+    return json(200, { ...ob, depositedUsdc });
   } catch (e: any) {
-    return json(200, { deposits: [], depositedUsdc: 0, warning: e?.message || 'lookup failed', transient: true });
+    return json(200, {
+      deposits: [], borrows: [], collateralValueUsd: 0, borrowedValueUsd: 0,
+      weightedLiqLtv: 0, healthFactor: null, depositedUsdc: 0,
+      warning: e?.message || 'lookup failed', transient: true,
+    });
   }
 }
 
@@ -212,10 +330,13 @@ Deno.serve(async (req) => {
     }
     if (req.method === 'POST') {
       const body = await req.json().catch(() => ({}));
-      if (seg === 'deposit' || body?.action === 'deposit') return await handleDeposit(body);
-      if (seg === 'withdraw' || body?.action === 'withdraw') return await handleWithdraw(body);
-      if (seg === 'obligation' || body?.action === 'obligation') {
-        return await handleObligation(body?.wallet || '');
+      const action = seg || body?.action;
+      switch (action) {
+        case 'deposit':    return await handleDeposit(body);
+        case 'withdraw':   return await handleWithdraw(body);
+        case 'borrow':     return await handleBorrow(body);
+        case 'repay':      return await handleRepay(body);
+        case 'obligation': return await handleObligation(body?.wallet || '');
       }
     }
     return json(404, { error: 'Unknown route' });
