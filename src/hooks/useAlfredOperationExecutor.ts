@@ -720,15 +720,28 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: res.txSignature, outputSymbol: target };
   }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct]);
 
-  // ─── EMPRESTAR ───
+  // ─── EMPRESTAR (lending deposit) — multi-token ───
   const executeEmprestar = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para empréstimo' };
 
+    const d: any = data.details || {};
+    const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
+    const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
+    const token = tokenAliases[rawToken] || rawToken;
+    if (!['USDC', 'USDT', 'SOL'].includes(token)) {
+      return { success: false, error: `Token ${token} ainda não suportado para emprestar. Use USDC, USDT ou SOL.` };
+    }
+
+    // SOL buffer
+    if (token === 'SOL' && solBalance - amount < SOL_FEE_BUFFER) {
+      return { success: false, error: `Saldo de SOL insuficiente: reserve ao menos ${SOL_FEE_BUFFER} SOL para taxas.` };
+    }
+
     const userPubkey = new PublicKey(address);
-    const tx = await buildKaminoDepositTx(userPubkey, amount);
+    const tx = await buildKaminoDepositTx(userPubkey, amount, token);
     const signedTx = await signVersionedTx(tx, address);
     const result = await sendKaminoTransaction(signedTx);
 
@@ -736,14 +749,126 @@ export function useAlfredOperationExecutor() {
 
     try {
       await supabase.from('rwa_investments').insert({
-        wallet_address: address, asset: 'KAMINO-LENDING-USDC',
+        wallet_address: address, asset: `KAMINO-LENDING-${token}`,
         amount_usdc: amount, amount_usdy: 0, tx_hash: result.txSignature || null,
       });
     } catch (e) { console.warn('[AlfredExecutor] Lending DB save failed:', e); }
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending' } }));
-    return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: 'USDC (Kamino Lending)' };
+    return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: `${token} (Kamino Lending)` };
+  }, [address, signVersionedTx, solBalance]);
+
+  // ─── EMPRESTAR — RESGATE (lending withdraw) ───
+  const executeEmprestarResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
+
+    const d: any = data.details || {};
+    const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
+    const rawToken = String(d.token || d.asset || d.moeda || 'USDC').trim().toUpperCase();
+    const token = tokenAliases[rawToken] || rawToken;
+    if (!['USDC', 'USDT', 'SOL'].includes(token)) {
+      return { success: false, error: `Token ${token} ainda não suportado. Use USDC, USDT ou SOL.` };
+    }
+
+    const amount = extractAmount(data);
+    const fullWithdraw = d.fullWithdraw === true || (!amount || amount <= 0) ||
+      /\b(tudo|total|100\s*%|completo)\b/i.test(`${JSON.stringify(d)} ${data.summary || ''}`);
+    const amt: number | 'all' = fullWithdraw ? 'all' : amount;
+
+    const tx = await buildKaminoWithdraw(new PublicKey(address), amt, token);
+    const signedTx = await signVersionedTx(tx, address);
+    const result = await sendKaminoTransaction(signedTx);
+    if (!result.success) return { success: false, error: result.error || 'Resgate Kamino falhou' };
+
+    window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending-resgate' } }));
+    return { success: true, txSignature: result.txSignature, outputSymbol: `${token} (Kamino)` };
   }, [address, signVersionedTx]);
+
+  // ─── PEGAR EMPRESTADO (Borrow) — abre wizard com risco obrigatório ───
+  // Por segurança, Alfred NÃO executa borrow direto. Abre o wizard pré-preenchido
+  // em Ganhar → Pegar Emprestado, onde o usuário precisa marcar o checkbox de risco.
+  const executePegarEmprestado = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
+
+    const d: any = data.details || {};
+    const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
+    const norm = (v: any) => {
+      const s = String(v || '').trim().toUpperCase();
+      return tokenAliases[s] || s;
+    };
+    const collateralToken = norm(d.collateralToken || d.garantia || 'SOL');
+    const borrowToken = norm(d.borrowToken || d.token || 'USDC');
+    const collateralAmount = parseNumeric(d.collateralAmount || d.colateral);
+    const borrowAmount = parseNumeric(d.borrowAmount || d.valor || data.amount);
+
+    window.dispatchEvent(new CustomEvent('alfred-open-borrow', {
+      detail: { collateralToken, borrowToken, collateralAmount, borrowAmount, autoOpen: true },
+    }));
+    // Best-effort navigation hint — many parts of the app already navigate via global events.
+    try { navigate('/earn?tab=borrow'); } catch (_) { /* ignore */ }
+
+    return {
+      success: true,
+      actualOutput: borrowAmount || 0,
+      outputSymbol: borrowToken,
+      // Sem txSignature — usuário precisa revisar o risco e assinar no wizard.
+    };
+  }, [navigate]);
+
+  // ─── PAGAR EMPRÉSTIMO (Borrow repay) ───
+  const executePagarEmprestimo = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
+
+    const d: any = data.details || {};
+    const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
+    const rawToken = String(d.token || d.borrowToken || d.moeda || 'USDC').trim().toUpperCase();
+    const token = tokenAliases[rawToken] || rawToken;
+    if (!['USDC', 'USDT', 'SOL'].includes(token)) {
+      return { success: false, error: `Token ${token} não suportado para pagamento. Use USDC, USDT ou SOL.` };
+    }
+
+    const amount = extractAmount(data);
+    const fullRepay = d.fullRepay === true || (!amount || amount <= 0) ||
+      /\b(tudo|total|100\s*%|quitar|integral)\b/i.test(`${JSON.stringify(d)} ${data.summary || ''}`);
+    const amt: number | 'all' = fullRepay ? 'all' : amount;
+
+    const tx = await buildKaminoRepay(new PublicKey(address), amt, token);
+    const signedTx = await signVersionedTx(tx, address);
+    const result = await sendKaminoTransaction(signedTx);
+    if (!result.success) return { success: false, error: result.error || 'Pagamento falhou' };
+
+    window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-borrow-repay' } }));
+    return { success: true, txSignature: result.txSignature, outputSymbol: `${token} pago` };
+  }, [address, signVersionedTx]);
+
+  // ─── ADICIONAR GARANTIA (collateral deposit, same as lending deposit) ───
+  const executeAdicionarGarantia = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+    { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
+
+    const amount = extractAmount(data);
+    if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para garantia' };
+
+    const d: any = data.details || {};
+    const tokenAliases: Record<string, string> = { TETHER: 'USDT', SOLANA: 'SOL' };
+    const rawToken = String(d.token || d.collateralToken || 'SOL').trim().toUpperCase();
+    const token = tokenAliases[rawToken] || rawToken;
+    if (!['SOL', 'USDC'].includes(token)) {
+      return { success: false, error: `Garantia ${token} não suportada. Use SOL ou USDC.` };
+    }
+    if (token === 'SOL' && solBalance - amount < SOL_FEE_BUFFER) {
+      return { success: false, error: `Saldo de SOL insuficiente: reserve ${SOL_FEE_BUFFER} SOL para taxas.` };
+    }
+
+    const tx = await buildKaminoDepositTx(new PublicKey(address), amount, token);
+    const signedTx = await signVersionedTx(tx, address);
+    const result = await sendKaminoTransaction(signedTx);
+    if (!result.success) return { success: false, error: result.error || 'Falha ao adicionar garantia' };
+
+    window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-borrow-collateral' } }));
+    return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: `${token} (garantia)` };
+  }, [address, signVersionedTx, solBalance]);
+
+
 
   // ─── TRANSFER (envio para endereço externo) ───
   // Por segurança, Alfred NÃO executa o envio diretamente. Ele valida os dados
