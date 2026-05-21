@@ -79,22 +79,23 @@ export async function buildKaminoLendingDepositTx(
   token: string,
   amount: number,
 ): Promise<VersionedTransaction> {
-  if (token !== 'USDC') {
-    throw new Error(`Depósito de ${token} ainda não suportado nesta versão. Em breve.`);
-  }
-  return buildKaminoDeposit(wallet, amount);
+  return buildKaminoDeposit(wallet, amount, token);
 }
 
 export async function buildKaminoLendingWithdrawTx(
   wallet: PublicKey,
   token: string,
-  amount: number,
+  amount: number | 'all',
 ): Promise<VersionedTransaction> {
-  if (token !== 'USDC') {
-    throw new Error(`Resgate de ${token} ainda não suportado nesta versão. Em breve.`);
-  }
-  return buildKaminoWithdraw(wallet, amount);
+  return buildKaminoWithdraw(wallet, amount, token);
 }
+
+export async function sendKaminoLendingTransaction(
+  signed: VersionedTransaction,
+): Promise<{ success: boolean; txSignature?: string; error?: string }> {
+  return sendSignedTx(signed);
+}
+
 
 export async function sendKaminoLendingTransaction(
   signed: VersionedTransaction,
