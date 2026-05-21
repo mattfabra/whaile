@@ -54,9 +54,15 @@ async function callKaminoKtx<T = any>(
   throw lastErr;
 }
 
-export interface KaminoDepositRow { token: string; mint: string; amount: number }
+export interface KaminoObRow { token: string; mint: string; amount: number; valueUsd: number }
 export interface KaminoObligation {
-  deposits: KaminoDepositRow[];
+  deposits: KaminoObRow[];
+  borrows: KaminoObRow[];
+  collateralValueUsd: number;
+  borrowedValueUsd: number;
+  weightedLiqLtv: number;
+  /** null when there are no active borrows */
+  healthFactor: number | null;
   depositedUsdc: number; // legacy compat
 }
 
@@ -65,13 +71,22 @@ export async function fetchKaminoObligation(wallet: string): Promise<KaminoOblig
     const data = await callKaminoKtx<any>('obligation', { wallet });
     return {
       deposits: Array.isArray(data?.deposits) ? data.deposits : [],
+      borrows: Array.isArray(data?.borrows) ? data.borrows : [],
+      collateralValueUsd: Number(data?.collateralValueUsd || 0),
+      borrowedValueUsd: Number(data?.borrowedValueUsd || 0),
+      weightedLiqLtv: Number(data?.weightedLiqLtv || 0),
+      healthFactor: data?.healthFactor == null ? null : Number(data.healthFactor),
       depositedUsdc: Number(data?.depositedUsdc || 0),
     };
   } catch (e) {
     console.warn('[KaminoKtx] obligation failed:', (e as Error).message);
-    return { deposits: [], depositedUsdc: 0 };
+    return {
+      deposits: [], borrows: [], collateralValueUsd: 0, borrowedValueUsd: 0,
+      weightedLiqLtv: 0, healthFactor: null, depositedUsdc: 0,
+    };
   }
 }
+
 
 export async function buildKaminoDeposit(
   wallet: PublicKey,
