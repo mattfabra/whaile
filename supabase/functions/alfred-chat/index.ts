@@ -390,7 +390,7 @@ Para UNSTAKING (Resgate de Staking):
 {"type":"confirmation_required","operation":"unstaking","summary":"Resgatar X SOL do Rendimento Clássico/Premium","details":{"stakingType":"classic|premium","amountSol":"VALOR","fullWithdraw":true|false,"whaileFee":"0% (sem taxa no resgate)","whaileFeeBRL":"R$ 0,00","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
 
 Para OUTROS produtos (farming, liquidez, renda_real, emprestar, pegar_emprestado):
-{"type":"confirmation_required","operation":"farming|liquidez|renda_real|emprestar|pegar_emprestado","summary":"Resumo em português simples","details":{"campo1":"valor1","whaileFee":"valor da taxa","whaileFeeBRL":"R$ VALOR_REAL","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
+{"type":"confirmation_required","operation":"farming|liquidez|renda_real|emprestar|emprestar_resgate|pegar_emprestado|pagar_emprestimo|adicionar_garantia","summary":"Resumo em português simples","details":{"campo1":"valor1","whaileFee":"valor da taxa","whaileFeeBRL":"R$ VALOR_REAL","totalBRL":"R$ VALOR_TOTAL_REAL"},"message":"Confira e confirme 👆"}
 
 LIQUIDEZ — pares disponíveis: SOL/USDT, SOL/USDC, USDT/USDC, Bitcoin/USDC, Bitcoin/SOL, Ethereum/USDC, Ethereum/SOL.
 IMPORTANTE: o usuário PODE adicionar liquidez pagando com UMA moeda só (SOL, USDC ou USDT). O sistema faz o swap automático para o par. NUNCA diga que precisa das duas moedas — basta indicar a moeda de origem em "sourceToken".
