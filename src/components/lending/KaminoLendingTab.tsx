@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Loader2, TrendingUp, Info, Clock } from 'lucide-react';
+import { Loader2, TrendingUp, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -19,14 +19,8 @@ import {
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
 
-interface LendingPosition {
-  token: string;
-  totalDeposited: number;
-  depositCount: number;
-}
-
-const SUPPORTED_TOKENS = ['USDC']; // Only USDC has on-chain integration today.
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
   USDC: { profile: 'Conservador', freq: 'Diária', currency: 'Dólar (USDC)' },
