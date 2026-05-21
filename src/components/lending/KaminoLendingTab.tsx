@@ -187,6 +187,60 @@ export function KaminoLendingTab() {
         </p>
       </div>
 
+      {/* Meus Empréstimos — grid no padrão Renda Real / Liquidez */}
+      {positions.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-primary" />
+            <h3 className="font-semibold">Meus Empréstimos Ativos</h3>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {positions.map((p) => {
+              const tokenInfo = KAMINO_TOKENS[p.token];
+              const priceUsd = prices[p.token] || 1;
+              const brl = usdBrlRate || 5.5;
+              const reserve = reserves.find(r => r.token === p.token);
+              const apy = reserve?.supplyApy || 0;
+              return (
+                <Card key={`pos-${p.token}`} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">{tokenInfo?.icon}</span>
+                        <p className="font-medium">{tokenInfo?.label || p.token}</p>
+                        <Badge variant="secondary" className="text-[10px]">Kamino</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {p.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
+                        {apy > 0 && ` • ~${apy.toFixed(1)}% a.a.`}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold">{formatBrl(p.totalDeposited * priceUsd * brl)}</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm" variant="outline" className="flex-1"
+                      onClick={() => { setDepositModal(p.token); setDepositAmount(''); }}
+                    >
+                      Emprestar mais
+                    </Button>
+                    <Button
+                      size="sm" variant="destructive" className="flex-1"
+                      onClick={() => { setWithdrawModal(p.token); setWithdrawAmount(String(p.totalDeposited)); }}
+                    >
+                      Resgatar
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+
       {LENDING_TOKENS.map(token => {
         const reserve = reserves.find(r => r.token === token);
         const tokenInfo = KAMINO_TOKENS[token];
