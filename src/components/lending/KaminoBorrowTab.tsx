@@ -90,6 +90,27 @@ export function KaminoBorrowTab() {
     })();
   }, []);
 
+  // Alfred pode abrir o wizard pré-preenchido — risco continua obrigatório.
+  useEffect(() => {
+    const h = (e: any) => {
+      const d = e?.detail || {};
+      if (d.collateralToken && COLLATERAL_TOKENS.includes(String(d.collateralToken))) {
+        setCollateralToken(String(d.collateralToken));
+      }
+      if (d.borrowToken && BORROWABLE_TOKENS.includes(String(d.borrowToken))) {
+        setBorrowToken(String(d.borrowToken));
+      }
+      if (d.collateralAmount && Number(d.collateralAmount) > 0) {
+        setCollateralAmount(String(d.collateralAmount));
+      }
+      setAcknowledgedRisk(false);
+      setOpenWizard(true);
+    };
+    window.addEventListener('alfred-open-borrow', h as EventListener);
+    return () => window.removeEventListener('alfred-open-borrow', h as EventListener);
+  }, []);
+
+
   const riskMeta = RISK_META[snapshot.liquidationRisk];
   const RiskIcon = riskMeta.icon;
 
