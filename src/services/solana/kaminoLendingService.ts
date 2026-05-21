@@ -97,11 +97,6 @@ export async function sendKaminoLendingTransaction(
 }
 
 
-export async function sendKaminoLendingTransaction(
-  signed: VersionedTransaction,
-): Promise<{ success: boolean; txSignature?: string; error?: string }> {
-  return sendSignedTx(signed);
-}
 
 /** Borrow flows are temporarily disabled while the borrow rebuild is in progress. */
 const borrowUnavailable = (): never => {
