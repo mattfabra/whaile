@@ -330,7 +330,8 @@ Deno.serve(async (req) => {
     }
     if (req.method === 'POST') {
       const body = await req.json().catch(() => ({}));
-      const action = seg || body?.action;
+      const KNOWN = new Set(['deposit', 'withdraw', 'borrow', 'repay', 'obligation']);
+      const action = KNOWN.has(seg) ? seg : body?.action;
       switch (action) {
         case 'deposit':    return await handleDeposit(body);
         case 'withdraw':   return await handleWithdraw(body);
