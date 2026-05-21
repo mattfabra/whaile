@@ -101,23 +101,32 @@ export async function sendKaminoLendingTransaction(
 
 
 
-/** Borrow flows are temporarily disabled while the borrow rebuild is in progress. */
-const borrowUnavailable = (): never => {
-  throw new Error('Funcionalidade de empréstimo (Borrow) em reconstrução. Em breve.');
-};
-
+/**
+ * Borrow / Repay — via Kamino KTX edge function.
+ * Colateral é o próprio depósito (Kamino lend trata supply como colateral).
+ * Para usar SOL/USDC como garantia, o usuário deposita via lending; depois
+ * pega emprestado USDC ou USDT contra esse colateral.
+ */
 export async function buildKaminoBorrowTx(
-  _wallet: PublicKey, _token: string, _amount: number,
-): Promise<VersionedTransaction> { return borrowUnavailable(); }
+  wallet: PublicKey, token: string, amount: number,
+): Promise<VersionedTransaction> {
+  return buildKaminoBorrow(wallet, amount, token);
+}
 
 export async function buildKaminoRepayTx(
-  _wallet: PublicKey, _token: string, _amount: number,
-): Promise<VersionedTransaction> { return borrowUnavailable(); }
+  wallet: PublicKey, token: string, amount: number | 'all',
+): Promise<VersionedTransaction> {
+  return buildKaminoRepay(wallet, amount, token);
+}
 
+/** Depositar colateral = depositar no lending (mesmo endpoint Kamino). */
 export async function buildKaminoCollateralDepositTx(
-  _wallet: PublicKey, _token: string, _amount: number,
-): Promise<VersionedTransaction> { return borrowUnavailable(); }
+  wallet: PublicKey, token: string, amount: number,
+): Promise<VersionedTransaction> {
+  return buildKaminoDeposit(wallet, amount, token);
+}
 
 export function getConnection(): Connection {
   return new Connection(SOLANA_RPC_URL, 'confirmed');
 }
+
