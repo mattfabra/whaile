@@ -973,14 +973,33 @@ export function useAlfredOperationExecutor() {
         case 'rwa_resgate':
         case 'resgate_renda_real':
           return await executeRendaRealResgate(data);
-        case 'emprestar': return await executeEmprestar(data);
+        case 'emprestar':
+        case 'lending':
+        case 'lending_deposit':
+          return await executeEmprestar(data);
+        case 'emprestar_resgate':
+        case 'lending_resgate':
+        case 'lending_withdraw':
+        case 'resgate_emprestar':
+          return await executeEmprestarResgate(data);
+        case 'pegar_emprestado':
+        case 'borrow':
+        case 'borrow_open':
+          return await executePegarEmprestado(data);
+        case 'pagar_emprestimo':
+        case 'borrow_repay':
+        case 'repay':
+        case 'quitar_emprestimo':
+          return await executePagarEmprestimo(data);
+        case 'adicionar_garantia':
+        case 'add_collateral':
+        case 'reforcar_garantia':
+          return await executeAdicionarGarantia(data);
         case 'transfer':
         case 'transferencia':
         case 'envio':
         case 'enviar':
           return await executeTransfer(data);
-        case 'pegar_emprestado':
-          return { success: false, error: 'Para pegar emprestado, use a tela dedicada em Ganhar → Pegar Emprestado.' };
         default:
           return { success: false, error: `Operação desconhecida: ${data.operation}` };
       }
@@ -991,10 +1010,10 @@ export function useAlfredOperationExecutor() {
       }
       return { success: false, error: err.message || 'Erro inesperado' };
     } finally {
-      // Safety net — idempotent. Already false if onSignatureSent fired.
       setIsExecuting(false);
     }
-  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeRendaRealResgate, executeEmprestar, executeTransfer]);
+  }, [executeSwap, executeStaking, executeUnstaking, executeFarming, executeLiquidez, executeLiquidezResgate, executeRendaReal, executeRendaRealResgate, executeEmprestar, executeEmprestarResgate, executePegarEmprestado, executePagarEmprestimo, executeAdicionarGarantia, executeTransfer]);
+
 
   return { execute, isExecuting };
 }
