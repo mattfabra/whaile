@@ -264,8 +264,12 @@ export const PersonalPortfolio: React.FC = () => {
         </CardContent>
       </Card>
       
+      {/* Active Kamino lending/borrow positions */}
+      <MyLoansBlock />
+
       {/* Liquidity positions */}
       <LiquidityPositionsBlock />
+
 
       {/* Renda Real positions (Kamino, Maple) */}
       <RealYieldBlock />
