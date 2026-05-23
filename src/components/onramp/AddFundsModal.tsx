@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, AlertTriangle, ExternalLink, CreditCard, Copy, Check } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
 
@@ -17,6 +16,9 @@ const TOKENS: { value: 'sol' | 'usdc_sol' | 'usdt_sol'; label: string; sub: stri
   { value: 'usdc_sol', label: 'USDC', sub: 'Stablecoin USD' },
   { value: 'usdt_sol', label: 'USDT', sub: 'Stablecoin USD' },
 ];
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange, defaultToken = 'sol' }) => {
   const { walletAddress } = useUnifiedWallet();
@@ -33,8 +35,10 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
   useEffect(() => {
     if (!open || !walletAddress) return;
     let cancelled = false;
+    const controller = new AbortController();
     const timeoutId = window.setTimeout(() => {
       if (!cancelled) {
+        controller.abort();
         setLoading(false);
         setError('MoonPay demorou para responder. Tente novamente em instantes.');
       }
@@ -44,13 +48,25 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     setError(null);
     setUrl(null);
 
-    supabase.functions
-      .invoke('moonpay-session', {
-        body: { walletAddress, defaultCurrencyCode: token, baseCurrencyCode: 'brl' },
+    fetch(`${SUPABASE_URL}/functions/v1/moonpay-session`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      },
+      body: JSON.stringify({ walletAddress, defaultCurrencyCode: token, baseCurrencyCode: 'brl' }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(data?.error || `Falha ao iniciar MoonPay (${response.status})`);
+        }
+        return data;
       })
-      .then(({ data, error }) => {
+      .then((data) => {
         if (cancelled) return;
-        if (error) throw error;
         if (!data?.url) throw new Error('URL não recebida');
         setError(null);
         setUrl(data.url);
