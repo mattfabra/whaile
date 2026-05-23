@@ -74,6 +74,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
       })
       .catch((e: any) => {
         if (cancelled) return;
+        if (e?.name === 'AbortError') return;
         console.error('[AddFundsModal]', e);
         setError(e?.message || 'Falha ao iniciar MoonPay');
       })
@@ -86,6 +87,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timeoutId);
     };
   }, [open, walletAddress, token]);
