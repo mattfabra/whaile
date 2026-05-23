@@ -13,6 +13,7 @@ import { sendSolTransfer, sendSplTransfer, isValidSolanaAddress } from '@/servic
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
+import { AddFundsButton } from '@/components/onramp/AddFundsButton';
 
 interface MyWalletPanelProps {
   open: boolean;
@@ -297,15 +298,13 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
 
               {/* Add Funds CTA */}
               <div className="space-y-1.5">
-                <Button
+                <AddFundsButton
+                  size="default"
+                  label="Adicionar fundos"
                   className="w-full gap-2 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold shadow-lg hover:opacity-90 transition-opacity"
-                  onClick={() => toast.info('Em breve disponível')}
-                >
-                  <Coins className="h-4 w-4" />
-                  Adicionar fundos
-                </Button>
+                />
                 <p className="text-[11px] text-muted-foreground text-center">
-                  Adicione fundos via PIX ou cartão para realizar suas operações
+                  Compre SOL, USDC ou USDT com cartão (em breve PIX em produção)
                 </p>
               </div>
 
