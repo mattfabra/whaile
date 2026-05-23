@@ -52,6 +52,7 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
         if (cancelled) return;
         if (error) throw error;
         if (!data?.url) throw new Error('URL não recebida');
+        setError(null);
         setUrl(data.url);
         setEnv(data.env ?? 'STAGING');
       })
