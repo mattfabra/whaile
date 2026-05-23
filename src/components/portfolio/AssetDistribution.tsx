@@ -5,7 +5,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { AssetDistributionTooltip } from "./AssetDistributionTooltip";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 
@@ -43,17 +43,14 @@ export const AssetDistribution = () => {
   // Filter out LST tokens (jitoSOL, bSOL) — they belong in Earn Positions
   const LST_SYMBOLS = ['JITOSOL', 'BSOL'];
   const rawAssets = isConnected ? onchainAssets : localAssets;
-  const assets = rawAssets.filter(a => !LST_SYMBOLS.includes(a.symbol.toUpperCase()));
-  const [distributionData, setDistributionData] = useState<any[]>([]);
-  const [totalValue, setTotalValue] = useState(0);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
   // Calculate asset distribution whenever assets or prices change
-  useEffect(() => {
+  const distributionData = useMemo(() => {
+    const assets = rawAssets.filter(a => !LST_SYMBOLS.includes(a.symbol.toUpperCase()));
+
     if (assets.length === 0 || prices.length === 0) {
-      setDistributionData([]);
-      setTotalValue(0);
-      return;
+      return [];
     }
 
     // Calculate total available portfolio value
@@ -65,8 +62,6 @@ export const AssetDistribution = () => {
       const value = priceData ? availableAmount * priceData.price : 0;
       totalAvailableValue += value;
     });
-    setTotalValue(totalAvailableValue);
-
     // Calculate percentage for each asset using available balance
     const distribution = assets.map(asset => {
       const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
@@ -102,11 +97,11 @@ export const AssetDistribution = () => {
         actualValue: otherActualValue,
       });
       
-      setDistributionData(topAssets);
+      return topAssets;
     } else {
-      setDistributionData(distribution);
+      return distribution;
     }
-  }, [assets, prices]);
+  }, [rawAssets, prices]);
 
   const onPieEnter = (_: any, index: number) => {
     setActiveIndex(index);
