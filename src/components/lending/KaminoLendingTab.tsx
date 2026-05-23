@@ -90,6 +90,40 @@ export function KaminoLendingTab() {
 
     setIsDepositing(true);
     try {
+      // Pre-flight: validar saldo do token na carteira para evitar erro 0x1 (insufficient funds)
+      const tokenInfo = KAMINO_TOKENS[depositModal];
+      if (tokenInfo) {
+        try {
+          const rpc = (import.meta as any).env?.VITE_SOLANA_RPC_URL
+            || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+          const conn = new Connection(rpc, 'confirmed');
+          const owner = new PublicKey(address);
+          let available = 0;
+          if (depositModal === 'SOL') {
+            const lamports = await conn.getBalance(owner);
+            available = lamports / LAMPORTS_PER_SOL;
+          } else {
+            const mint = new PublicKey(tokenInfo.mint);
+            const ata = getAssociatedTokenAddressSync(mint, owner, false, TOKEN_PROGRAM_ID);
+            try {
+              const bal = await conn.getTokenAccountBalance(ata);
+              available = bal.value.uiAmount || 0;
+            } catch {
+              available = 0;
+            }
+          }
+          if (available < amount) {
+            toast.error(
+              `Saldo de ${tokenInfo.label} insuficiente. Você tem ${available.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${tokenInfo.label} disponível.`
+            );
+            setIsDepositing(false);
+            return;
+          }
+        } catch (e) {
+          console.warn('[KaminoLending] balance check failed, prosseguindo:', e);
+        }
+      }
+
       const tx = await buildKaminoLendingDepositTx(new PublicKey(address), depositModal, amount);
       const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signedTx);
