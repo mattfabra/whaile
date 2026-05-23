@@ -699,6 +699,33 @@ export type Database = {
         }
         Relationships: []
       }
+      moonpay_webhook_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          moonpay_id: string | null
+          payload: Json
+          status: string | null
+        }
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: string
+          moonpay_id?: string | null
+          payload: Json
+          status?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          moonpay_id?: string | null
+          payload?: Json
+          status?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           action_url: string | null
