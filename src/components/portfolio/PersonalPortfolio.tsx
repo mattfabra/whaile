@@ -15,6 +15,7 @@ import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { LiquidityPositionsBlock } from "./LiquidityPositionsBlock";
 import { ProtectedInvestmentBlock } from "./ProtectedInvestmentBlock";
 import { RealYieldBlock } from "./RealYieldBlock";
+import { MyLoansBlock } from "./MyLoansBlock";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 
