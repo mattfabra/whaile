@@ -9,6 +9,7 @@ import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MyWalletPanel } from "@/components/wallet/MyWalletPanel";
 import { UnlockModal } from "@/components/wallet/UnlockModal";
+import { AddFundsButton } from "@/components/onramp/AddFundsButton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -143,6 +144,12 @@ export const Header = () => {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+
+                {/* Add Funds button */}
+                <AddFundsButton
+                  label="Adicionar fundos"
+                  className="gap-1 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold"
+                />
 
                 {/* My Wallet button */}
                 <Button onClick={() => setWalletPanelOpen(true)} variant="default" size="sm" className="gap-1 text-xs">
