@@ -151,6 +151,11 @@ export async function sendSignedTx(
     return { success: true, txSignature: sig };
   } catch (e: any) {
     console.error('[KaminoKtx] send error:', e);
+    const msg = String(e?.message || '');
+    // Token Program 0x1 = insufficient funds — traduz para mensagem amigável
+    if (msg.includes('custom program error: 0x1') && msg.includes('TokenkegQ')) {
+      return { success: false, error: 'Saldo insuficiente do token na sua carteira para esta operação.' };
+    }
     return { success: false, error: e?.message || 'Erro ao enviar transação' };
   }
 }
