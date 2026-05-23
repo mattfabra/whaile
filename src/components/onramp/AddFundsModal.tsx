@@ -32,6 +32,14 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
 
   useEffect(() => {
     if (!open || !walletAddress) return;
+    let cancelled = false;
+    const timeoutId = window.setTimeout(() => {
+      if (!cancelled) {
+        setLoading(false);
+        setError('MoonPay demorou para responder. Tente novamente em instantes.');
+      }
+    }, 12000);
+
     setLoading(true);
     setError(null);
     setUrl(null);
@@ -41,16 +49,28 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
         body: { walletAddress, defaultCurrencyCode: token, baseCurrencyCode: 'brl' },
       })
       .then(({ data, error }) => {
+        if (cancelled) return;
         if (error) throw error;
         if (!data?.url) throw new Error('URL não recebida');
         setUrl(data.url);
         setEnv(data.env ?? 'STAGING');
       })
       .catch((e: any) => {
+        if (cancelled) return;
         console.error('[AddFundsModal]', e);
         setError(e?.message || 'Falha ao iniciar MoonPay');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) {
+          window.clearTimeout(timeoutId);
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
   }, [open, walletAddress, token]);
 
   const openMoonPay = () => {
