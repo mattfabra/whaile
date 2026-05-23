@@ -15,6 +15,7 @@ import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { LiquidityPositionsBlock } from "./LiquidityPositionsBlock";
 import { ProtectedInvestmentBlock } from "./ProtectedInvestmentBlock";
 import { RealYieldBlock } from "./RealYieldBlock";
+import { MyLoansBlock } from "./MyLoansBlock";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { toast } from "sonner";
 
@@ -263,8 +264,12 @@ export const PersonalPortfolio: React.FC = () => {
         </CardContent>
       </Card>
       
+      {/* Active Kamino lending/borrow positions */}
+      <MyLoansBlock />
+
       {/* Liquidity positions */}
       <LiquidityPositionsBlock />
+
 
       {/* Renda Real positions (Kamino, Maple) */}
       <RealYieldBlock />

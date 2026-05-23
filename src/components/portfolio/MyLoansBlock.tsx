@@ -1,0 +1,102 @@
+/**
+ * MyLoansBlock — "Meus Empréstimos Ativos" no Personal Portfolio.
+ *
+ * Mostra posições on-chain de Kamino: depósitos (lending) e dívidas (borrow).
+ * Clique → navega para /lending (lending tab) ou /lending?tab=borrow.
+ */
+import React from "react";
+import { useNavigate } from "react-router-dom";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HandCoins, ChevronRight, Wallet } from "lucide-react";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
+import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositions";
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+
+const fmt = (n: number, d = 2) =>
+  n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
+
+const SUPPLY_APY: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
+
+export const MyLoansBlock: React.FC = () => {
+  const { address } = useUnifiedWallet();
+  const navigate = useNavigate();
+  const { rate: brlRate } = useUsdBrlRate();
+  const { positions: lendingPositions } = useKaminoLendingPositions(address);
+  const { snapshot } = useKaminoBorrowPositions(address);
+
+  const borrows = snapshot.borrows.filter((b) => b.amount > 0);
+  const deposits = lendingPositions;
+
+  if (deposits.length === 0 && borrows.length === 0) return null;
+
+  const fmtMoney = (usd: number) =>
+    brlRate ? `R$ ${fmt(usd * brlRate)}` : `$ ${fmt(usd)}`;
+
+  return (
+    <Card className="bg-card shadow-md border-green-800/20">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <HandCoins className="h-4 w-4 text-primary" />
+          Meus Empréstimos Ativos
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {deposits.map((d) => {
+          const apy = SUPPLY_APY[d.token] ?? 0;
+          return (
+            <div
+              key={`lend-${d.token}`}
+              className="flex items-center justify-between rounded-lg border p-3 cursor-pointer hover:border-primary/40 transition-colors"
+              onClick={() => navigate("/lending?tab=lending")}
+              role="button"
+              aria-label={`Abrir empréstimo de ${d.token}`}
+            >
+              <div className="min-w-0">
+                <p className="font-medium text-sm">Emprestando {d.token}</p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {fmt(d.amount, 6)} {d.token} • {apy}% a.a.
+                </p>
+                <p className="text-[11px] text-accent mt-0.5">Resgatável a qualquer momento</p>
+              </div>
+              <div className="text-right shrink-0 ml-3 flex items-center gap-2">
+                <div>
+                  <p className="font-semibold text-sm">{fmtMoney(d.valueUsd || d.amount)}</p>
+                </div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </div>
+            </div>
+          );
+        })}
+
+        {borrows.map((b) => (
+          <div
+            key={`borrow-${b.token}`}
+            className="flex items-center justify-between rounded-lg border p-3 cursor-pointer hover:border-primary/40 transition-colors"
+            onClick={() => navigate("/lending?tab=borrow")}
+            role="button"
+            aria-label={`Abrir dívida de ${b.token}`}
+          >
+            <div className="min-w-0">
+              <p className="font-medium text-sm flex items-center gap-1">
+                <Wallet className="h-3 w-3" /> Dívida em {b.token}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                {fmt(b.amount, 6)} {b.token}
+                {snapshot.healthFactor != null && (
+                  <> • HF {fmt(snapshot.healthFactor, 2)}</>
+                )}
+              </p>
+            </div>
+            <div className="text-right shrink-0 ml-3 flex items-center gap-2">
+              <p className="font-semibold text-sm text-destructive">
+                -{fmtMoney(b.valueUsd || b.amount)}
+              </p>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+};
