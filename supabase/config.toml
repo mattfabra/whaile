@@ -49,6 +49,9 @@ verify_jwt = false
 [functions.price-monitor]
 verify_jwt = false
 
+[functions.moonpay-webhook]
+verify_jwt = false
+
 [db]
 enabled = true
 port = 54322
