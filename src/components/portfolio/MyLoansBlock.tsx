@@ -103,7 +103,7 @@ export const MyLoansBlock: React.FC = () => {
             </div>
             <div className="text-right shrink-0 ml-3 flex items-center gap-2">
               <p className="font-semibold text-sm text-destructive">
-                -{fmtMoney(b.valueUsd || b.amount)}
+                -{fmtMoney(usdValue(b.token, b.amount, b.valueUsd))}
               </p>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </div>
