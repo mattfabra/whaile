@@ -579,9 +579,6 @@ async function fetchTavilySearch(query: string): Promise<string> {
 
 // ── RSS feeds (gratuito, sem chave) ──
 const RSS_FEEDS = [
-  { name: "CoinTelegraph", url: "https://cointelegraph.com/rss" },
-  { name: "Decrypt", url: "https://decrypt.co/feed" },
-  { name: "The Block", url: "https://www.theblock.co/rss.xml" },
   { name: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml" },
 ];
 
