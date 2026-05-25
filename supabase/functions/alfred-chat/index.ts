@@ -987,6 +987,28 @@ async function buildUserAssetsContext(
       `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | APY ${apy} | ${days} dias ativo desde ${since} | rendimento acumulado estimado +$${yUsd.toFixed(4)} (${fmtBrl(yBrl)})`
     );
   }
+  for (const d of p.lending || []) {
+    if (d.amount > 0) {
+      posLines.push(
+        `- Empréstimo ativo (Kamino, supply ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)} | resgatável a qualquer momento`
+      );
+    }
+  }
+  for (const b of p.borrow || []) {
+    if (b.amount > 0) {
+      posLines.push(
+        `- Dívida ativa (Kamino, borrow ${b.token}): ${b.amount.toFixed(6)} ${b.token}${fmtVal(b.valueUsd, b.valueBrl)}${fmtApy(b.apy)} | precisa ser paga`
+      );
+    }
+  }
+  if (p.borrowSummary && (p.borrowSummary.borrowedValueUsd ?? 0) > 0) {
+    const bs = p.borrowSummary;
+    const hf = bs.healthFactor != null ? bs.healthFactor.toFixed(2) : "—";
+    const risk = bs.liquidationRisk ?? "—";
+    posLines.push(
+      `- Resumo empréstimo: colateral ${fmtUsd(bs.collateralValueUsd ?? 0)} | dívida ${fmtUsd(bs.borrowedValueUsd ?? 0)} | HF ${hf} | risco ${risk}`
+    );
+  }
   if (posLines.length) {
     block += `\n\nPOSIÇÕES ATIVAS:\n${posLines.join("\n")}`;
   } else {
