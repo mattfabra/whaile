@@ -67,12 +67,6 @@ export const HomeActivePositionsCard: React.FC = () => {
               {formatBRL(summary?.rwaCurrentUsd || 0, brlRate)}
             </div>
           </div>
-          <div className="p-2 rounded-md border border-border/40">
-            <div className="text-muted-foreground">Renda Real</div>
-            <div className="font-semibold">
-              {formatBRL(summary?.rwaCurrentUsd || 0, brlRate)}
-            </div>
-          </div>
         </div>
 
         <div className="text-[11px] text-muted-foreground text-center pt-1">
