@@ -159,6 +159,11 @@ export function KaminoLendingTab() {
     setIsWithdrawing(true);
     try {
       const position = positions.find(p => p.token === withdrawModal);
+      // Se o usuário pediu ~todo o saldo (>=99.5%), usamos 'all' on-chain para
+      // evitar poeira por juros acumulados entre a leitura do saldo e a tx.
+      const isAll = !!position && amount >= position.totalDeposited * 0.995;
+      const amountForTx: number | 'all' = isAll ? 'all' : amount;
+
       if (position && address) {
         const proportionalInvestment = position.totalDeposited * (amount / position.totalDeposited);
         const yieldEarned = Math.max(0, amount - proportionalInvestment);
@@ -174,12 +179,12 @@ export function KaminoLendingTab() {
         }
       }
 
-      const tx = await buildKaminoLendingWithdrawTx(new PublicKey(address), withdrawModal, amount);
+      const tx = await buildKaminoLendingWithdrawTx(new PublicKey(address), withdrawModal, amountForTx as any);
       const signedTx = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {
-        toast.success('Resgate realizado com sucesso!');
+        toast.success(isAll ? 'Posição resgatada por completo!' : 'Resgate realizado com sucesso!');
         setWithdrawModal(null);
         setWithdrawAmount('');
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
