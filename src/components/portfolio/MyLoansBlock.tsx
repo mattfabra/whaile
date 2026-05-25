@@ -4,7 +4,7 @@
  * Mostra posições on-chain de Kamino: depósitos (lending) e dívidas (borrow).
  * Clique → navega para /lending (lending tab) ou /lending?tab=borrow.
  */
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HandCoins, ChevronRight, Wallet } from "lucide-react";
@@ -12,6 +12,7 @@ import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositions";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { fetchTokenPrices } from "@/services/solana/kaminoLendingService";
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
@@ -24,11 +25,23 @@ export const MyLoansBlock: React.FC = () => {
   const { rate: brlRate } = useUsdBrlRate();
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot } = useKaminoBorrowPositions(address);
+  const [prices, setPrices] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    fetchTokenPrices().then(setPrices).catch(() => {});
+  }, []);
 
   const borrows = snapshot.borrows.filter((b) => b.amount > 0);
   const deposits = lendingPositions;
 
   if (deposits.length === 0 && borrows.length === 0) return null;
+
+  const usdValue = (token: string, amount: number, fallbackUsd?: number) => {
+    const price = prices[token];
+    if (price && price > 0) return amount * price;
+    if (fallbackUsd && fallbackUsd > 0) return fallbackUsd;
+    return amount;
+  };
 
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate)}` : `$ ${fmt(usd)}`;
@@ -61,7 +74,7 @@ export const MyLoansBlock: React.FC = () => {
               </div>
               <div className="text-right shrink-0 ml-3 flex items-center gap-2">
                 <div>
-                  <p className="font-semibold text-sm">{fmtMoney(d.valueUsd || d.amount)}</p>
+                  <p className="font-semibold text-sm">{fmtMoney(usdValue(d.token, d.amount, d.valueUsd))}</p>
                 </div>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </div>
@@ -90,7 +103,7 @@ export const MyLoansBlock: React.FC = () => {
             </div>
             <div className="text-right shrink-0 ml-3 flex items-center gap-2">
               <p className="font-semibold text-sm text-destructive">
-                -{fmtMoney(b.valueUsd || b.amount)}
+                -{fmtMoney(usdValue(b.token, b.amount, b.valueUsd))}
               </p>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </div>

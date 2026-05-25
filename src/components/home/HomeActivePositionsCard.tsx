@@ -16,19 +16,17 @@ const formatBRL = (usd: number, rate: number | null) => {
 
 export const HomeActivePositionsCard: React.FC = () => {
   const navigate = useNavigate();
-  const { summary, brlRate, stakingPositions, liquidityPositions, farmingPositions, rwaPositions } =
+  const { summary, brlRate, stakingPositions, liquidityPositions, rwaPositions } =
     usePositionsSnapshot();
 
   const total =
     (summary?.stakingCurrentUsd || 0) +
     (summary?.liquidityCurrentUsd || 0) +
-    (summary?.farmingCurrentUsd || 0) +
     (summary?.rwaCurrentUsd || 0);
 
   const count =
     (stakingPositions?.length || 0) +
     (liquidityPositions?.length || 0) +
-    (farmingPositions?.length || 0) +
     (rwaPositions?.length || 0);
 
   return (
@@ -61,12 +59,6 @@ export const HomeActivePositionsCard: React.FC = () => {
             <div className="text-muted-foreground">Liquidez</div>
             <div className="font-semibold">
               {formatBRL(summary?.liquidityCurrentUsd || 0, brlRate)}
-            </div>
-          </div>
-          <div className="p-2 rounded-md border border-border/40">
-            <div className="text-muted-foreground">Farming</div>
-            <div className="font-semibold">
-              {formatBRL(summary?.farmingCurrentUsd || 0, brlRate)}
             </div>
           </div>
           <div className="p-2 rounded-md border border-border/40">
