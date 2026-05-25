@@ -202,8 +202,13 @@ export function KaminoBorrowTab() {
 
   async function executeRepay(payAll: boolean) {
     if (!address || !repayToken) return;
-    const amount = payAll ? ('all' as const) : parseFloat(repayAmount);
-    if (!payAll && (isNaN(amount as number) || (amount as number) <= 0)) {
+    const numeric = parseFloat(repayAmount);
+    // Detecta intenção de pagar tudo mesmo no botão "Pagar valor": se o valor
+    // digitado é >=99.5% da dívida, usa 'all' para zerar a poeira de juros.
+    const debt = snapshot.borrows.find((b) => b.token === repayToken)?.amount || 0;
+    const isAllIntent = payAll || (debt > 0 && !isNaN(numeric) && numeric >= debt * 0.995);
+    const amount = isAllIntent ? ('all' as const) : numeric;
+    if (!isAllIntent && (isNaN(amount as number) || (amount as number) <= 0)) {
       toast.error('Valor inválido'); return;
     }
     setRepaying(true);
