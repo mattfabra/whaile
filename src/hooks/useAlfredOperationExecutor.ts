@@ -162,22 +162,31 @@ export function useAlfredOperationExecutor() {
     const fromNorm = tokenAliases[finalFrom.toUpperCase()] || finalFrom.toUpperCase();
     const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
 
-    // ─── Balance clamp: never request more than the user actually has ───
+    // ─── Balance clamp + max-intent sweep ───
+    // If the requested amount is close to the full balance (>= 99.5%), promote
+    // to a full sweep so we never leave dust behind. Otherwise just cap at the
+    // current balance to avoid over-spending.
+    const MAX_INTENT_RATIO = 0.995;
     if (fromNorm === 'SOL') {
       const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
       if (maxSendable <= 0) {
         return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
       }
-      if (finalAmount > maxSendable) {
-        console.log(`[AlfredExecutor] Clamping SOL ${finalAmount} → ${maxSendable} (balance ${solBalance}, buffer ${SOL_FEE_BUFFER})`);
+      if (finalAmount >= maxSendable * MAX_INTENT_RATIO) {
+        console.log(`[AlfredExecutor] Max-intent SOL sweep: ${finalAmount} → ${maxSendable} (balance ${solBalance})`);
+        finalAmount = maxSendable;
+      } else if (finalAmount > maxSendable) {
         finalAmount = maxSendable;
       }
     } else {
-      // SPL token clamp
       const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === fromNorm);
-      if (matchingToken && finalAmount > matchingToken.amount) {
-        console.log(`[AlfredExecutor] Clamping ${fromNorm} ${finalAmount} → ${matchingToken.amount}`);
-        finalAmount = matchingToken.amount;
+      if (matchingToken) {
+        if (finalAmount >= matchingToken.amount * MAX_INTENT_RATIO) {
+          console.log(`[AlfredExecutor] Max-intent ${fromNorm} sweep: ${finalAmount} → ${matchingToken.amount}`);
+          finalAmount = matchingToken.amount;
+        } else if (finalAmount > matchingToken.amount) {
+          finalAmount = matchingToken.amount;
+        }
       }
     }
 
@@ -667,7 +676,7 @@ export function useAlfredOperationExecutor() {
   const executeRendaReal = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
-    const amount = extractAmount(data);
+    let amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para Renda Real' };
 
     const d: any = data.details || {};
@@ -683,6 +692,17 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
     }
 
+    // Max-intent sweep em USDC: se o usuário pediu praticamente todo o saldo,
+    // usar exatamente o saldo on-chain para nunca deixar dust.
+    const usdcToken = tokens.find(t => (t.symbol || '').toUpperCase() === 'USDC');
+    const usdcBal = usdcToken?.amount ?? 0;
+    if (usdcBal > 0 && amount >= usdcBal * 0.995) {
+      console.log(`[AlfredExecutor] RWA max-intent sweep USDC: ${amount} → ${usdcBal}`);
+      amount = usdcBal;
+    } else if (amount > usdcBal && usdcBal > 0) {
+      amount = usdcBal;
+    }
+
     const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
     const res = await product.deposit(amount);
     if (!res.success) return { success: false, error: res.error || 'Falha no investimento de Renda Real' };
@@ -693,7 +713,7 @@ export function useAlfredOperationExecutor() {
       actualOutput: amount,
       outputSymbol: target === 'kamino' ? 'USDC (Kamino)' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
     };
-  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct]);
+  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, tokens]);
 
   // ─── RENDA REAL — resgate ───
   // Executa o resgate on-chain diretamente via os hooks dos produtos.

@@ -122,7 +122,9 @@ export const useMapleSyrup = (): UseRwaProduct => {
         }));
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
-        await refresh();
+        // Fire-and-forget refresh — never block the caller (modal stays
+        // "Processando" forever if an RPC hangs inside refresh()).
+        void refresh();
         return { success: true, txSignature: result.txSignature };
       } catch (e: any) {
         const msg = e?.message || 'Erro ao investir';
