@@ -556,6 +556,33 @@ export function useAlfredChat() {
         : 0;
       const positionsUsd = earn.summary.totalCurrentUsd;
 
+      const SUPPLY_APY: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
+      const BORROW_APY: Record<string, number> = { USDC: 11.3, USDT: 11.3, SOL: 6.1 };
+      const lendingEnriched = (lendingPositions || [])
+        .filter((d) => d.amount > 0)
+        .map((d) => {
+          const valueUsd = tokenUsd(d.token, d.amount);
+          return {
+            token: d.token,
+            amount: d.amount,
+            valueUsd,
+            valueBrl: valueUsd * brlRate,
+            apy: SUPPLY_APY[d.token],
+          };
+        });
+      const borrowEnriched = (borrowSnap?.borrows || [])
+        .filter((b) => b.amount > 0)
+        .map((b) => {
+          const valueUsd = tokenUsd(b.token, b.amount);
+          return {
+            token: b.token,
+            amount: b.amount,
+            valueUsd,
+            valueBrl: valueUsd * brlRate,
+            apy: BORROW_APY[b.token],
+          };
+        });
+
       const userAssets: UserAssetsSnapshot = {
         walletStatus,
         solBalance: isReady ? solBalance : 0,
@@ -567,6 +594,16 @@ export function useAlfredChat() {
           farming: farmingEnriched,
           liquidity: liquidityEnriched,
           rwa: rwaEnriched,
+          lending: lendingEnriched,
+          borrow: borrowEnriched,
+          borrowSummary: borrowSnap
+            ? {
+                collateralValueUsd: borrowSnap.collateralValueUsd,
+                borrowedValueUsd: borrowSnap.borrowedValueUsd,
+                healthFactor: borrowSnap.healthFactor,
+                liquidationRisk: borrowSnap.liquidationRisk,
+              }
+            : undefined,
         },
         portfolioTotals: {
           walletUsd,
