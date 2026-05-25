@@ -16,19 +16,17 @@ const formatBRL = (usd: number, rate: number | null) => {
 
 export const HomeActivePositionsCard: React.FC = () => {
   const navigate = useNavigate();
-  const { summary, brlRate, stakingPositions, liquidityPositions, farmingPositions, rwaPositions } =
+  const { summary, brlRate, stakingPositions, liquidityPositions, rwaPositions } =
     usePositionsSnapshot();
 
   const total =
     (summary?.stakingCurrentUsd || 0) +
     (summary?.liquidityCurrentUsd || 0) +
-    (summary?.farmingCurrentUsd || 0) +
     (summary?.rwaCurrentUsd || 0);
 
   const count =
     (stakingPositions?.length || 0) +
     (liquidityPositions?.length || 0) +
-    (farmingPositions?.length || 0) +
     (rwaPositions?.length || 0);
 
   return (
