@@ -426,15 +426,26 @@ export function KaminoLendingTab() {
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <label className="text-sm font-medium">Valor em {withdrawModal}</label>
-              <Input
-                type="number"
-                placeholder="0.00"
-                value={withdrawAmount}
-                onChange={(e) => setWithdrawAmount(e.target.value)}
-                min="0"
-                step="any"
-                disabled={isWithdrawing}
-              />
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  placeholder="0.00"
+                  value={withdrawAmount}
+                  onChange={(e) => setWithdrawAmount(e.target.value)}
+                  min="0"
+                  step="any"
+                  disabled={isWithdrawing}
+                />
+                <Button
+                  type="button" variant="outline" size="sm" disabled={isWithdrawing}
+                  onClick={() => {
+                    const pos = positions.find(p => p.token === withdrawModal);
+                    if (pos) setWithdrawAmount(String(pos.totalDeposited));
+                  }}
+                >
+                  Máximo
+                </Button>
+              </div>
 
               {(() => {
                 const wAmount = parseFloat(withdrawAmount) || 0;
