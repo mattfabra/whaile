@@ -41,6 +41,8 @@ export function useAlfredChat() {
   const { user, profile } = useAuth();
   const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading } = useUnifiedWallet();
   const earn = usePositionsSnapshot();
+  const { positions: lendingPositions } = useKaminoLendingPositions(address);
+  const { snapshot: borrowSnap } = useKaminoBorrowPositions(address);
   const { handleWhatsAppAction } = useAlfredWhatsApp();
 
   // Persistence: session id for the current user's Alfred conversation
