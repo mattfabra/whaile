@@ -162,22 +162,31 @@ export function useAlfredOperationExecutor() {
     const fromNorm = tokenAliases[finalFrom.toUpperCase()] || finalFrom.toUpperCase();
     const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
 
-    // ─── Balance clamp: never request more than the user actually has ───
+    // ─── Balance clamp + max-intent sweep ───
+    // If the requested amount is close to the full balance (>= 99.5%), promote
+    // to a full sweep so we never leave dust behind. Otherwise just cap at the
+    // current balance to avoid over-spending.
+    const MAX_INTENT_RATIO = 0.995;
     if (fromNorm === 'SOL') {
       const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
       if (maxSendable <= 0) {
         return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
       }
-      if (finalAmount > maxSendable) {
-        console.log(`[AlfredExecutor] Clamping SOL ${finalAmount} → ${maxSendable} (balance ${solBalance}, buffer ${SOL_FEE_BUFFER})`);
+      if (finalAmount >= maxSendable * MAX_INTENT_RATIO) {
+        console.log(`[AlfredExecutor] Max-intent SOL sweep: ${finalAmount} → ${maxSendable} (balance ${solBalance})`);
+        finalAmount = maxSendable;
+      } else if (finalAmount > maxSendable) {
         finalAmount = maxSendable;
       }
     } else {
-      // SPL token clamp
       const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === fromNorm);
-      if (matchingToken && finalAmount > matchingToken.amount) {
-        console.log(`[AlfredExecutor] Clamping ${fromNorm} ${finalAmount} → ${matchingToken.amount}`);
-        finalAmount = matchingToken.amount;
+      if (matchingToken) {
+        if (finalAmount >= matchingToken.amount * MAX_INTENT_RATIO) {
+          console.log(`[AlfredExecutor] Max-intent ${fromNorm} sweep: ${finalAmount} → ${matchingToken.amount}`);
+          finalAmount = matchingToken.amount;
+        } else if (finalAmount > matchingToken.amount) {
+          finalAmount = matchingToken.amount;
+        }
       }
     }
 
