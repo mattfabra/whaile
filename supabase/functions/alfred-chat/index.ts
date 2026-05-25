@@ -692,10 +692,16 @@ async function fetchRealtimePrices(): Promise<string> {
     const json = await res.json();
     const lines: string[] = [];
     const mintToSymbol = Object.fromEntries(Object.entries(mintMap).map(([s, m]) => [m, s]));
-    for (const [mint, data] of Object.entries(json.data || {}) as any) {
+    // Jupiter v3 retorna { [mint]: { usdPrice, priceChange24h, ... } } — SEM wrapper `data`
+    const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
+    for (const [mint, data] of Object.entries(root || {}) as any) {
       const symbol = mintToSymbol[mint] || mint;
-      if (data?.price) {
-        lines.push(`${symbol}: $${Number(data.price).toLocaleString("en-US", { maximumFractionDigits: 6 })}`);
+      const price = data?.usdPrice ?? data?.price;
+      if (price) {
+        const change = typeof data?.priceChange24h === "number"
+          ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
+          : "";
+        lines.push(`${symbol}: $${Number(price).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
       }
     }
     return lines.length ? `PREÇOS ATUAIS (Jupiter - tempo real):\n${lines.join("\n")}` : "";
@@ -1199,14 +1205,36 @@ serve(async (req: Request) => {
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
     // Fetch USD/BRL rate as numeric (reused for assets context)
+    // Tenta AwesomeAPI primeiro; se falhar (limite/quota), usa open.er-api.com como fallback
     let usdBrlRate = 5.5;
+    let rateSource = "fallback-hardcoded";
     try {
       const rRes = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
       if (rRes.ok) {
         const rJson = await rRes.json();
-        if (rJson?.USDBRL?.bid) usdBrlRate = parseFloat(rJson.USDBRL.bid);
+        if (rJson?.USDBRL?.bid) {
+          usdBrlRate = parseFloat(rJson.USDBRL.bid);
+          rateSource = "awesomeapi";
+        }
+      } else {
+        console.warn("AwesomeAPI USD/BRL não-OK:", rRes.status);
       }
-    } catch (e) { console.error("usdBrl rate fetch:", e); }
+    } catch (e) { console.error("usdBrl awesomeapi:", e); }
+
+    if (rateSource !== "awesomeapi") {
+      try {
+        const fb = await fetch("https://open.er-api.com/v6/latest/USD");
+        if (fb.ok) {
+          const fbJson = await fb.json();
+          const brl = fbJson?.rates?.BRL;
+          if (brl) {
+            usdBrlRate = Number(brl);
+            rateSource = "open-er-api";
+          }
+        }
+      } catch (e) { console.error("usdBrl open-er-api:", e); }
+    }
+    console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
     // Fetch portfolio + prices + CoinDesk RSS + user assets in parallel
     // (Tavily e CryptoCompare desativados temporariamente — usando só CoinDesk)
