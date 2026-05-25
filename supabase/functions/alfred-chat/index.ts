@@ -771,6 +771,9 @@ interface UserAssetsSnapshot {
       yieldUsd?: number;
       yieldBrl?: number;
     }>;
+    lending?: Array<{ token: string; amount: number; valueUsd?: number; valueBrl?: number; apy?: number }>;
+    borrow?: Array<{ token: string; amount: number; valueUsd?: number; valueBrl?: number; apy?: number }>;
+    borrowSummary?: { collateralValueUsd?: number; borrowedValueUsd?: number; healthFactor?: number | null; liquidationRisk?: string };
   };
   portfolioTotals?: {
     walletUsd?: number; walletBrl?: number;
