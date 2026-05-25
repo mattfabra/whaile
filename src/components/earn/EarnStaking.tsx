@@ -114,8 +114,12 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
       // Calculate yield fee (5% on profit)
       const currentBalance = selectedType === 'classic' ? classicSolEquivalent : premiumSolEquivalent;
       const earnings = selectedType === 'classic' ? classicEarnings : premiumEarnings;
+      // Se o usuário pediu praticamente tudo (>=99.5% do saldo SOL equivalente),
+      // executamos um resgate total on-chain — isso evita poeira por taxa de câmbio
+      // bSOL/jitoSOL que cresce continuamente entre a leitura e a tx.
+      const isAll = currentBalance > 0 && amount >= currentBalance * 0.995;
       if (walletAddress && earnings && earnings > 0) {
-        const yieldPortion = (amount / currentBalance) * earnings;
+        const yieldPortion = isAll ? earnings : (amount / currentBalance) * earnings;
         const fee = calculateYieldFee(yieldPortion);
         if (fee > 0) {
           try {
@@ -128,7 +132,11 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
           }
         }
       }
-      await withdraw(selectedType, amount);
+      if (isAll) {
+        await withdraw(selectedType, 0, undefined, true); // forceMax
+      } else {
+        await withdraw(selectedType, amount);
+      }
       setWithdrawAmount('');
       setActiveAction(null);
     } catch {}
