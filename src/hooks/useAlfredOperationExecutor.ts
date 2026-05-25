@@ -741,7 +741,7 @@ export function useAlfredOperationExecutor() {
   }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct]);
 
   // ─── EMPRESTAR (lending deposit) — multi-token ───
-  const executeEmprestar = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeEmprestar = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
@@ -763,7 +763,7 @@ export function useAlfredOperationExecutor() {
     const userPubkey = new PublicKey(address);
     const tx = await buildKaminoDepositTx(userPubkey, amount, token);
     const signedTx = await signVersionedTx(tx, address);
-    const result = await sendKaminoTransaction(signedTx);
+    const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
 
     if (!result.success) return { success: false, error: result.error || 'Depósito Kamino (Lending) falhou' };
 
@@ -779,7 +779,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx, solBalance]);
 
   // ─── EMPRESTAR — RESGATE (lending withdraw) ───
-  const executeEmprestarResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeEmprestarResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -797,7 +797,7 @@ export function useAlfredOperationExecutor() {
 
     const tx = await buildKaminoWithdraw(new PublicKey(address), amt, token);
     const signedTx = await signVersionedTx(tx, address);
-    const result = await sendKaminoTransaction(signedTx);
+    const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!result.success) return { success: false, error: result.error || 'Resgate Kamino falhou' };
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-lending-resgate' } }));
