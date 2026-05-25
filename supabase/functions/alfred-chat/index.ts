@@ -132,7 +132,7 @@ MÁXIMO 8 LINHAS. Use EXATAMENTE este formato:
 • ETH [variação]% → R$ [preço]
 • SOL [variação]% → R$ [preço]
 
-[1-2 linhas explicando em português simples o que está movendo o mercado, baseado nas notícias frescas das fontes [TAVILY], [RSS] ou [CRYPTOCOMPARE] acima. SEM JARGÃO.]
+[1-2 linhas explicando em português simples o que está movendo o mercado, baseado nas notícias frescas do bloco [RSS — últimas 24h] (fonte: CoinDesk) acima. SEM JARGÃO.]
 
 REGRAS PROIBIDAS para perguntas de mercado:
 - Parágrafos longos ou mais de 8 linhas
