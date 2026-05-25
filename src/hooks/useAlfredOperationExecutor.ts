@@ -836,7 +836,7 @@ export function useAlfredOperationExecutor() {
   }, [navigate]);
 
   // ─── PAGAR EMPRÉSTIMO (Borrow repay) ───
-  const executePagarEmprestimo = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executePagarEmprestimo = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -854,7 +854,7 @@ export function useAlfredOperationExecutor() {
 
     const tx = await buildKaminoRepay(new PublicKey(address), amt, token);
     const signedTx = await signVersionedTx(tx, address);
-    const result = await sendKaminoTransaction(signedTx);
+    const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!result.success) return { success: false, error: result.error || 'Pagamento falhou' };
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-borrow-repay' } }));
@@ -862,7 +862,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx]);
 
   // ─── ADICIONAR GARANTIA (collateral deposit, same as lending deposit) ───
-  const executeAdicionarGarantia = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeAdicionarGarantia = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const amount = extractAmount(data);
@@ -881,7 +881,7 @@ export function useAlfredOperationExecutor() {
 
     const tx = await buildKaminoDepositTx(new PublicKey(address), amount, token);
     const signedTx = await signVersionedTx(tx, address);
-    const result = await sendKaminoTransaction(signedTx);
+    const result = await sendKaminoTransaction(signedTx, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!result.success) return { success: false, error: result.error || 'Falha ao adicionar garantia' };
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'alfred-borrow-collateral' } }));
