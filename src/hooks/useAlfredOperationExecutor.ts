@@ -713,7 +713,7 @@ export function useAlfredOperationExecutor() {
       actualOutput: amount,
       outputSymbol: target === 'kamino' ? 'USDC (Kamino)' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
     };
-  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct]);
+  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, tokens]);
 
   // ─── RENDA REAL — resgate ───
   // Executa o resgate on-chain diretamente via os hooks dos produtos.
