@@ -692,10 +692,16 @@ async function fetchRealtimePrices(): Promise<string> {
     const json = await res.json();
     const lines: string[] = [];
     const mintToSymbol = Object.fromEntries(Object.entries(mintMap).map(([s, m]) => [m, s]));
-    for (const [mint, data] of Object.entries(json.data || {}) as any) {
+    // Jupiter v3 retorna { [mint]: { usdPrice, priceChange24h, ... } } — SEM wrapper `data`
+    const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
+    for (const [mint, data] of Object.entries(root || {}) as any) {
       const symbol = mintToSymbol[mint] || mint;
-      if (data?.price) {
-        lines.push(`${symbol}: $${Number(data.price).toLocaleString("en-US", { maximumFractionDigits: 6 })}`);
+      const price = data?.usdPrice ?? data?.price;
+      if (price) {
+        const change = typeof data?.priceChange24h === "number"
+          ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
+          : "";
+        lines.push(`${symbol}: $${Number(price).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
       }
     }
     return lines.length ? `PREÇOS ATUAIS (Jupiter - tempo real):\n${lines.join("\n")}` : "";
