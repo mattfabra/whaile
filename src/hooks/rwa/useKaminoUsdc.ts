@@ -113,7 +113,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         }));
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
-        await refresh();
+        void refresh();
         return { success: true, txSignature: result.txSignature };
       } catch (e: any) {
         const msg = e?.message || 'Erro ao depositar';
