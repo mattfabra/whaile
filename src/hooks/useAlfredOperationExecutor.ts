@@ -996,12 +996,12 @@ export function useAlfredOperationExecutor() {
         case 'emprestar':
         case 'lending':
         case 'lending_deposit':
-          return await executeEmprestar(data);
+          return await executeEmprestar(data, wrappedCb);
         case 'emprestar_resgate':
         case 'lending_resgate':
         case 'lending_withdraw':
         case 'resgate_emprestar':
-          return await executeEmprestarResgate(data);
+          return await executeEmprestarResgate(data, wrappedCb);
         case 'pegar_emprestado':
         case 'borrow':
         case 'borrow_open':
@@ -1010,11 +1010,11 @@ export function useAlfredOperationExecutor() {
         case 'borrow_repay':
         case 'repay':
         case 'quitar_emprestimo':
-          return await executePagarEmprestimo(data);
+          return await executePagarEmprestimo(data, wrappedCb);
         case 'adicionar_garantia':
         case 'add_collateral':
         case 'reforcar_garantia':
-          return await executeAdicionarGarantia(data);
+          return await executeAdicionarGarantia(data, wrappedCb);
         case 'transfer':
         case 'transferencia':
         case 'envio':
