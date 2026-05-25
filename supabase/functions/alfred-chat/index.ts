@@ -1199,14 +1199,36 @@ serve(async (req: Request) => {
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
     // Fetch USD/BRL rate as numeric (reused for assets context)
+    // Tenta AwesomeAPI primeiro; se falhar (limite/quota), usa open.er-api.com como fallback
     let usdBrlRate = 5.5;
+    let rateSource = "fallback-hardcoded";
     try {
       const rRes = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
       if (rRes.ok) {
         const rJson = await rRes.json();
-        if (rJson?.USDBRL?.bid) usdBrlRate = parseFloat(rJson.USDBRL.bid);
+        if (rJson?.USDBRL?.bid) {
+          usdBrlRate = parseFloat(rJson.USDBRL.bid);
+          rateSource = "awesomeapi";
+        }
+      } else {
+        console.warn("AwesomeAPI USD/BRL não-OK:", rRes.status);
       }
-    } catch (e) { console.error("usdBrl rate fetch:", e); }
+    } catch (e) { console.error("usdBrl awesomeapi:", e); }
+
+    if (rateSource !== "awesomeapi") {
+      try {
+        const fb = await fetch("https://open.er-api.com/v6/latest/USD");
+        if (fb.ok) {
+          const fbJson = await fb.json();
+          const brl = fbJson?.rates?.BRL;
+          if (brl) {
+            usdBrlRate = Number(brl);
+            rateSource = "open-er-api";
+          }
+        }
+      } catch (e) { console.error("usdBrl open-er-api:", e); }
+    }
+    console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
     // Fetch portfolio + prices + CoinDesk RSS + user assets in parallel
     // (Tavily e CryptoCompare desativados temporariamente — usando só CoinDesk)
