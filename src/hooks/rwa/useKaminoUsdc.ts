@@ -44,7 +44,9 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!address) { setBalance(0); setFirstDepositAt(null); return; }
+    // Don't zero the balance on transient address loss — the RWA position
+    // card would briefly disappear from the Active Positions grid.
+    if (!address) return;
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
 
     const [obligation, dbRows] = await Promise.all([
