@@ -69,7 +69,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     const onchain = obligation.depositedUsdc || 0;
     const finalBal = Math.max(onchain, dbBalance);
     console.log('[useKaminoUsdc] refresh', { wallet: address, onchain, dbBalance, finalBal, earliest });
-    setBalance(finalBal);
+    setBalance((prev) => (finalBal === 0 && prev > 0 ? prev : finalBal));
     setFirstDepositAt(earliest);
     setStatus('idle');
   }, [address]);
