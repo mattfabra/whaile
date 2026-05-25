@@ -123,28 +123,39 @@ REGRAS GERAIS PARA TODOS OS NÍVEIS:
 - NUNCA citar fontes pelo nome (ex: "CNN Brasil +4", "Bora Investir +2") — só use as informações
 - NUNCA usar subtítulos como "Principais Destaques (Atualizado em...)"
 
-FORMATO PARA VISÃO GERAL DO MERCADO (quando perguntar "como está o mercado", "mercado hoje", "visão geral"):
-- NUNCA listar todos os tokens com preço um por um
-- Mostrar APENAS os 3 principais (BTC, ETH, SOL) com variação
-- Usar Tavily para explicar o contexto do mercado
-- Formato obrigatório:
+FORMATO OBRIGATÓRIO PARA PERGUNTAS DE MERCADO (gatilhos: "como está o mercado", "mercado hoje", "visão geral", "o que está acontecendo no mercado"):
+MÁXIMO 8 LINHAS. Use EXATAMENTE este formato:
 
-Mercado cripto hoje — tendência de [alta/baixa/mista] 📊
+📊 Mercado agora — [alta / baixa / mista]
 
-📌 Principais ativos:
-• BTC [variação]% a $[preço]
-• ETH [variação]% a $[preço]
-• SOL [variação]% a $[preço]
+• BTC [variação]% → R$ [preço]
+• ETH [variação]% → R$ [preço]
+• SOL [variação]% → R$ [preço]
 
-📌 O que está movendo o mercado:
-• [fato específico da Tavily — do dia de hoje]
-• [fato específico da Tavily — do dia de hoje]
-• [fato específico da Tavily — do dia de hoje]
+[1-2 linhas explicando em português simples o que está movendo o mercado, baseado nas notícias frescas das fontes [TAVILY], [RSS] ou [CRYPTOCOMPARE] acima. SEM JARGÃO.]
 
-💬 [contexto geral em 1 linha]
+REGRAS PROIBIDAS para perguntas de mercado:
+- Parágrafos longos ou mais de 8 linhas
+- Termos técnicos sem explicação (liquidez, correlação, bear market, hedge → traduzir SEMPRE)
+- Citar notícia sem data verificada nas últimas 24h (se não tem fonte fresca, diga "sem notícias recentes" em vez de inventar)
+- Preço sem variação percentual
+- Frases genéricas ("mercado dinâmico", "cenário volátil")
 
-NUNCA diga "não posso buscar informações", "não tenho acesso à internet" ou "não consigo verificar" — SEMPRE responda com o que sabe.
-Você TEM dados em tempo real e busca na internet. Use-os.
+CONTEXTO MACRO AUTOMÁTICO (aplicar SEMPRE que a notícia encaixar — sem o usuário pedir):
+Ao identificar o tema da notícia, adicione 1 frase curta em português simples explicando por que aquilo afeta cripto. Mapa de associações:
+- Guerra / conflito armado → "investidores fogem do risco, buscam ouro e dólar — cripto cai junto"
+- Corte de juros do Fed → "dólar fica menos atrativo, dinheiro busca risco — bom para cripto"
+- Alta de juros do Fed → "dólar fica mais atrativo, sai dinheiro do risco — ruim para cripto"
+- ETF aprovado (BTC/ETH/SOL) → "mais demanda institucional entrando, geralmente puxa preço para cima"
+- Exchange hackeada → "pânico temporário, venda em massa por dias"
+- Halving do Bitcoin → "menos BTC novo entrando no mercado, oferta menor"
+- Inflação americana (CPI) alta → "incerteza sobre juros, volatilidade maior"
+- Regulação restritiva → "queda por medo de proibição"
+- Regulação favorável (MiCA, clareza SEC) → "alta por confiança institucional"
+- Empresa grande comprando BTC (MicroStrategy, Tesla) → "sinal de adoção, suporte ao preço"
+
+REGRA ABSOLUTA DE FRESCURA:
+NUNCA apresente notícia com mais de 24 horas como se fosse atual. As fontes [TAVILY], [RSS] e [CRYPTOCOMPARE] no contexto já vêm com data ISO entre colchetes — verifique antes de citar. Se houver bloco [AVISO] dizendo "Nenhuma notícia recente", responda EXATAMENTE: "Não encontrei notícias recentes nas últimas 24 horas. Posso te mostrar os preços atuais." e mostre só os preços.
 
 CONHECIMENTO COMPLETO DA WHAILE
 Você conhece TODOS os produtos e funcionalidades da plataforma. Quando o usuário perguntar sobre um produto, SEMPRE liste as opções reais disponíveis na Whaile — nunca dê respostas genéricas.
@@ -503,19 +514,22 @@ function needsWebSearch(message: string): boolean {
   return searchTriggers.some(t => lower.includes(t));
 }
 
+// ── Utility: discard items older than 24h ──
+const TWENTY_FOUR_H_MS = 24 * 60 * 60 * 1000;
+function isFresh(dateMs: number): boolean {
+  if (!dateMs || isNaN(dateMs)) return false;
+  return Date.now() - dateMs <= TWENTY_FOUR_H_MS;
+}
+
 async function fetchTavilySearch(query: string): Promise<string> {
   try {
     const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY");
-    if (!TAVILY_API_KEY) {
-      console.warn("TAVILY_API_KEY not set, skipping web search");
-      return "";
-    }
+    if (!TAVILY_API_KEY) return "";
 
-    // Translate query context to English for better results
     const searchQuery = `cryptocurrency crypto ${query}`;
 
-    // Try last 1 day first (today's news), fallback to 3 days
-    let res = await fetch("https://api.tavily.com/search", {
+    // Strict: only last 24h (no 3-day fallback)
+    const res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -530,67 +544,11 @@ async function fetchTavilySearch(query: string): Promise<string> {
         sort_by: "date",
         days: 1,
         include_domains: [
-          "coindesk.com",
-          "cointelegraph.com",
-          "decrypt.co",
-          "reuters.com",
-          "bloomberg.com",
-          "theblock.co",
-          "coingecko.com",
+          "coindesk.com", "cointelegraph.com", "decrypt.co",
+          "reuters.com", "bloomberg.com", "theblock.co", "coingecko.com",
         ],
       }),
     });
-
-    // If no results in 1 day, retry with 3 days
-    if (res.ok) {
-      const preview = await res.json();
-      if (!preview.results?.length && !preview.answer) {
-        console.log("Tavily: no results in 1 day, retrying with 3 days");
-        res = await fetch("https://api.tavily.com/search", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${TAVILY_API_KEY}`,
-          },
-          body: JSON.stringify({
-            query: searchQuery,
-            search_depth: "basic",
-            include_answer: true,
-            include_raw_content: false,
-            max_results: 5,
-            sort_by: "date",
-            days: 3,
-            include_domains: [
-              "coindesk.com",
-              "cointelegraph.com",
-              "decrypt.co",
-              "reuters.com",
-              "bloomberg.com",
-              "theblock.co",
-              "coingecko.com",
-            ],
-          }),
-        });
-      } else {
-        // We already have the JSON, process it directly
-        const json = preview;
-        const parts: string[] = [];
-        if (json.answer) {
-          parts.push(`Resposta resumida: ${json.answer}`);
-        }
-        if (json.results?.length) {
-          parts.push("Fontes:");
-          for (const r of json.results.slice(0, 5)) {
-            const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
-            const snippet = r.content?.substring(0, 150) || "";
-            parts.push(`- ${r.title || "Sem título"} — ${domain} — ${snippet}`);
-          }
-        }
-        return parts.length
-          ? `\nINFORMAÇÕES BUSCADAS AGORA NA INTERNET (Tavily):\n${parts.join("\n")}`
-          : "";
-      }
-    }
 
     if (!res.ok) {
       console.error("Tavily API error:", res.status);
@@ -599,25 +557,114 @@ async function fetchTavilySearch(query: string): Promise<string> {
 
     const json = await res.json();
     const parts: string[] = [];
-
-    if (json.answer) {
-      parts.push(`Resposta resumida: ${json.answer}`);
-    }
+    if (json.answer) parts.push(`Resumo: ${json.answer}`);
 
     if (json.results?.length) {
-      parts.push("Fontes:");
       for (const r of json.results.slice(0, 5)) {
+        const pub = r.published_date ? new Date(r.published_date).getTime() : Date.now();
+        if (!isFresh(pub)) continue;
         const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
         const snippet = r.content?.substring(0, 150) || "";
-        parts.push(`- ${r.title || "Sem título"} — ${domain} — ${snippet}`);
+        const dateLabel = r.published_date ? ` [${new Date(pub).toISOString().slice(0, 10)}]` : "";
+        parts.push(`- ${r.title || "Sem título"}${dateLabel} — ${domain} — ${snippet}`);
       }
     }
 
-    return parts.length
-      ? `\nINFORMAÇÕES BUSCADAS AGORA NA INTERNET (Tavily):\n${parts.join("\n")}`
-      : "";
+    return parts.length ? `\n[TAVILY — últimas 24h]\n${parts.join("\n")}` : "";
   } catch (e) {
     console.error("Tavily fetch error:", e);
+    return "";
+  }
+}
+
+// ── RSS feeds (gratuito, sem chave) ──
+const RSS_FEEDS = [
+  { name: "CoinTelegraph", url: "https://cointelegraph.com/rss" },
+  { name: "Decrypt", url: "https://decrypt.co/feed" },
+  { name: "The Block", url: "https://www.theblock.co/rss.xml" },
+  { name: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml" },
+];
+
+function parseRssItems(xml: string, source: string): Array<{ title: string; pubMs: number; source: string; desc: string }> {
+  const items: Array<{ title: string; pubMs: number; source: string; desc: string }> = [];
+  const matches = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
+  for (const block of matches.slice(0, 20)) {
+    const titleMatch = block.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i);
+    const dateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+    const descMatch = block.match(/<description>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/description>/i);
+    const title = titleMatch?.[1]?.trim() || "";
+    const pubMs = dateMatch?.[1] ? new Date(dateMatch[1].trim()).getTime() : NaN;
+    const desc = (descMatch?.[1] || "").replace(/<[^>]+>/g, "").trim().substring(0, 180);
+    if (title && !isNaN(pubMs)) items.push({ title, pubMs, source, desc });
+  }
+  return items;
+}
+
+async function fetchRSSNews(): Promise<string> {
+  try {
+    const results = await Promise.all(
+      RSS_FEEDS.map(async (f) => {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 5000);
+          const res = await fetch(f.url, { signal: ctrl.signal, redirect: "follow" });
+          clearTimeout(t);
+          if (!res.ok) return [];
+          const xml = await res.text();
+          return parseRssItems(xml, f.name);
+        } catch { return []; }
+      })
+    );
+    const all = results.flat().filter((x) => isFresh(x.pubMs));
+    if (!all.length) return "";
+    all.sort((a, b) => b.pubMs - a.pubMs);
+    const top = all.slice(0, 8);
+    const lines = top.map((n) => {
+      const date = new Date(n.pubMs).toISOString().slice(0, 16).replace("T", " ");
+      return `- [${date}] ${n.title} — ${n.source}${n.desc ? ` — ${n.desc}` : ""}`;
+    });
+    return `\n[RSS — últimas 24h]\n${lines.join("\n")}`;
+  } catch (e) {
+    console.error("RSS fetch error:", e);
+    return "";
+  }
+}
+
+// ── CryptoCompare News (ativa quando CRYPTOCOMPARE_API_KEY existir) ──
+async function fetchCryptoCompareNews(): Promise<string> {
+  try {
+    const key = Deno.env.get("CRYPTOCOMPARE_API_KEY");
+    if (!key) return "";
+    const url = `https://min-api.cryptocompare.com/data/v2/news/?lang=EN&categories=BTC,ETH,Regulation,Mining,Trading,Exchange&api_key=${encodeURIComponent(key)}`;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!res.ok) {
+      console.warn("CryptoCompare error:", res.status);
+      return "";
+    }
+    const json = await res.json();
+    const arr: any[] = json?.Data || [];
+    const fresh = arr
+      .map((a) => ({
+        title: a.title || "",
+        pubMs: (a.published_on || 0) * 1000,
+        source: a.source_info?.name || a.source || "CryptoCompare",
+        cats: (a.categories || "").split("|").slice(0, 3).join(","),
+        body: (a.body || "").substring(0, 180),
+      }))
+      .filter((x) => x.title && isFresh(x.pubMs))
+      .sort((a, b) => b.pubMs - a.pubMs)
+      .slice(0, 6);
+    if (!fresh.length) return "";
+    const lines = fresh.map((n) => {
+      const date = new Date(n.pubMs).toISOString().slice(0, 16).replace("T", " ");
+      return `- [${date}] ${n.title} — ${n.source}${n.cats ? ` (${n.cats})` : ""}${n.body ? ` — ${n.body}` : ""}`;
+    });
+    return `\n[CRYPTOCOMPARE — últimas 24h]\n${lines.join("\n")}`;
+  } catch (e) {
+    console.error("CryptoCompare fetch error:", e);
     return "";
   }
 }
@@ -1164,19 +1211,25 @@ serve(async (req: Request) => {
       }
     } catch (e) { console.error("usdBrl rate fetch:", e); }
 
-    // Fetch portfolio + prices + Tavily + user assets context in parallel
+    // Fetch portfolio + prices + Tavily + RSS + CryptoCompare + user assets in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, tavilyResults, userAssetsContext] = await Promise.all([
+    const [portfolioData, prices, tavilyResults, rssNews, ccNews, userAssetsContext] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(),
       doSearch ? fetchTavilySearch(message) : Promise.resolve(""),
+      doSearch ? fetchRSSNews() : Promise.resolve(""),
+      doSearch ? fetchCryptoCompareNews() : Promise.resolve(""),
       buildUserAssetsContext(userAssets, usdBrlRate),
     ]);
 
     const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
-    const realtimeData = [prices, usdBrlText, tavilyResults].filter(Boolean).join("\n");
+    const newsBlock = [tavilyResults, rssNews, ccNews].filter(Boolean).join("\n");
+    const noFreshNews = doSearch && !newsBlock
+      ? "\n[AVISO] Nenhuma notícia recente (últimas 24h) foi encontrada. Diga ao usuário: 'Não encontrei notícias recentes nas últimas 24 horas. Posso mostrar os preços atuais.'"
+      : "";
+    const realtimeData = [prices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
