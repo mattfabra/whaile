@@ -676,7 +676,7 @@ export function useAlfredOperationExecutor() {
   const executeRendaReal = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
-    const amount = extractAmount(data);
+    let amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para Renda Real' };
 
     const d: any = data.details || {};
@@ -690,6 +690,17 @@ export function useAlfredOperationExecutor() {
     const target = isProtected ? 'protected' : isMaple ? 'maple' : isKamino ? 'kamino' : null;
     if (!target) {
       return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
+    }
+
+    // Max-intent sweep em USDC: se o usuário pediu praticamente todo o saldo,
+    // usar exatamente o saldo on-chain para nunca deixar dust.
+    const usdcToken = tokens.find(t => (t.symbol || '').toUpperCase() === 'USDC');
+    const usdcBal = usdcToken?.amount ?? 0;
+    if (usdcBal > 0 && amount >= usdcBal * 0.995) {
+      console.log(`[AlfredExecutor] RWA max-intent sweep USDC: ${amount} → ${usdcBal}`);
+      amount = usdcBal;
+    } else if (amount > usdcBal && usdcBal > 0) {
+      amount = usdcBal;
     }
 
     const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
