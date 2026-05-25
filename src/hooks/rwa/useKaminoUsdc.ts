@@ -44,7 +44,9 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!address) { setBalance(0); setFirstDepositAt(null); return; }
+    // Don't zero the balance on transient address loss — the RWA position
+    // card would briefly disappear from the Active Positions grid.
+    if (!address) return;
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
 
     const [obligation, dbRows] = await Promise.all([
@@ -67,7 +69,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     const onchain = obligation.depositedUsdc || 0;
     const finalBal = Math.max(onchain, dbBalance);
     console.log('[useKaminoUsdc] refresh', { wallet: address, onchain, dbBalance, finalBal, earliest });
-    setBalance(finalBal);
+    setBalance((prev) => (finalBal === 0 && prev > 0 ? prev : finalBal));
     setFirstDepositAt(earliest);
     setStatus('idle');
   }, [address]);

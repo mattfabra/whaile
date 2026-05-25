@@ -38,7 +38,9 @@ export const useProtectedRwa = (): UseRwaProduct => {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!address) { setBalance(0); setFirstDepositAt(null); return; }
+    // Don't zero the balance on transient address loss — the RWA position
+    // card would briefly disappear from the Active Positions grid.
+    if (!address) return;
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
     const { data, error: dbErr } = await supabase
       .from('rwa_investments' as any)
@@ -54,7 +56,8 @@ export const useProtectedRwa = (): UseRwaProduct => {
       earliest = (data[0] as any)?.created_at || null;
     }
     console.log('[useProtectedRwa] refresh', { wallet: address, total, earliest });
-    setBalance(total);
+    // Preserve previous balance on transient zeros (e.g. DB error swallowed).
+    setBalance((prev) => (total === 0 && prev > 0 && dbErr ? prev : total));
     setFirstDepositAt(earliest);
     setStatus('idle');
   }, [address]);

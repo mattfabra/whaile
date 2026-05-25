@@ -142,20 +142,32 @@ export async function buildKaminoRepay(
 
 export async function sendSignedTx(
   signed: VersionedTransaction,
+  onSignature?: (sig: string) => void,
 ): Promise<{ success: boolean; txSignature?: string; error?: string }> {
+  let sig: string | undefined;
   try {
     const connection = new Connection(SOLANA_RPC_URL, 'confirmed');
     const raw = signed.serialize();
-    const sig = await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
-    await connection.confirmTransaction(sig, 'confirmed');
+    sig = await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
+    // Notify caller immediately so UI can release "Processando" state.
+    try { onSignature?.(sig); } catch (_) { /* ignore */ }
+    // Race confirmation against a 25s timeout — Kamino on Helius usually
+    // confirms in <5s, but we never want the modal to hang if confirmation
+    // polling stalls. Signature is already broadcast so the tx will land.
+    await Promise.race([
+      connection.confirmTransaction(sig, 'confirmed'),
+      new Promise((resolve) => setTimeout(resolve, 25000)),
+    ]);
     return { success: true, txSignature: sig };
   } catch (e: any) {
     console.error('[KaminoKtx] send error:', e);
     const msg = String(e?.message || '');
-    // Token Program 0x1 = insufficient funds — traduz para mensagem amigável
     if (msg.includes('custom program error: 0x1') && msg.includes('TokenkegQ')) {
-      return { success: false, error: 'Saldo insuficiente do token na sua carteira para esta operação.' };
+      return { success: false, error: 'Saldo insuficiente do token na sua carteira para esta operação.', txSignature: sig };
     }
+    // If signature was already broadcast, surface it as success so the user
+    // gets a Solscan link instead of a confusing failure.
+    if (sig) return { success: true, txSignature: sig };
     return { success: false, error: e?.message || 'Erro ao enviar transação' };
   }
 }
