@@ -3,6 +3,8 @@ import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
+import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
+import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";
