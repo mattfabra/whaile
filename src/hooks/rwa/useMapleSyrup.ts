@@ -176,7 +176,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
     setError(null);
     try {
       const onchainBal = await fetchSyrupBalance(address);
-      if (onchainBal <= 0) {
+      if (onchainBal !== null && onchainBal <= 0) {
         // Nothing on-chain to swap, just clean DB rows.
         console.log('[MapleSyrup] nada on-chain, limpando rwa_investments...', { wallet: address });
         const { error: delErr, data: delData } = await supabase
@@ -190,11 +190,13 @@ export const useMapleSyrup = (): UseRwaProduct => {
         } else {
           console.log('[MapleSyrup] delete ok, rows removidas:', delData?.length ?? 0);
         }
+        clearCachedRwaBalance(address, ASSET);
         setStatus('success');
         setBalance(0);
         setTimeout(() => setStatus('idle'), 3000);
         return { success: true };
       }
+      if (onchainBal === null) throw new Error('Não foi possível ler saldo on-chain. Tente novamente.');
 
       const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', onchainBal, 150, {
         excludeDexes: 'Phoenix,Openbook,Openbook V2',
