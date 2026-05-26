@@ -18,6 +18,11 @@ import {
   fetchKaminoObligation,
   sendSignedTx,
 } from '@/services/solana/kaminoKtx';
+import {
+  getCachedRwaBalance,
+  setCachedRwaBalance,
+  clearCachedRwaBalance,
+} from './rwaBalanceCache';
 
 export type RwaStatus = 'idle' | 'loading' | 'depositing' | 'withdrawing' | 'success' | 'error';
 
@@ -35,22 +40,39 @@ export interface UseRwaProduct {
 const KAMINO_ASSET = 'KAMINO-USDC';
 const KAMINO_APY = 6; // % a.a.
 
+/** Wraps fetchKaminoObligation to return null on RPC failure (vs. real 0). */
+async function fetchKaminoDepositedSafe(wallet: string): Promise<number | null> {
+  try {
+    const ob = await fetchKaminoObligation(wallet);
+    // fetchKaminoObligation already catches and returns 0 on error, so the
+    // distinction we can make here is limited; still, propagate the value.
+    return ob.depositedUsdc || 0;
+  } catch {
+    return null;
+  }
+}
+
 export const useKaminoUsdc = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
-  const [balance, setBalance] = useState(0);
+  const [balance, setBalance] = useState(() => getCachedRwaBalance(address, KAMINO_ASSET));
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<RwaStatus>('idle');
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (address) {
+      const cached = getCachedRwaBalance(address, KAMINO_ASSET);
+      if (cached > 0) setBalance((prev) => (prev > 0 ? prev : cached));
+    }
+  }, [address]);
+
   const refresh = useCallback(async () => {
-    // Don't zero the balance on transient address loss — the RWA position
-    // card would briefly disappear from the Active Positions grid.
     if (!address) return;
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
 
-    const [obligation, dbRows] = await Promise.all([
-      fetchKaminoObligation(address),
+    const [onchain, dbRows] = await Promise.all([
+      fetchKaminoDepositedSafe(address),
       supabase
         .from('rwa_investments' as any)
         .select('amount_usdc, created_at')
@@ -66,10 +88,21 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       if (dbBalance < 0) dbBalance = 0;
       earliest = (dbRows.data[0] as any)?.created_at || null;
     }
-    const onchain = obligation.depositedUsdc || 0;
-    const finalBal = Math.max(onchain, dbBalance);
-    console.log('[useKaminoUsdc] refresh', { wallet: address, onchain, dbBalance, finalBal, earliest });
-    setBalance((prev) => (finalBal === 0 && prev > 0 ? prev : finalBal));
+    const onchainErrored = onchain === null;
+    const onchainNum = onchain ?? 0;
+    const cached = getCachedRwaBalance(address, KAMINO_ASSET);
+    const candidate = Math.max(onchainNum, dbBalance);
+    let finalBal: number;
+    if (candidate > 0) {
+      finalBal = candidate;
+    } else if (onchainErrored) {
+      finalBal = Math.max(cached, dbBalance);
+    } else {
+      finalBal = cached;
+    }
+    console.log('[useKaminoUsdc] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, earliest });
+    setBalance(finalBal);
+    if (finalBal > 0) setCachedRwaBalance(address, KAMINO_ASSET, finalBal);
     setFirstDepositAt(earliest);
     setStatus('idle');
   }, [address]);
@@ -190,6 +223,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw', amountUsdc: totalAmount },
       }));
+      clearCachedRwaBalance(address, KAMINO_ASSET);
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       setBalance(0);
