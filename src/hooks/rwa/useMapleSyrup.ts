@@ -48,16 +48,22 @@ async function fetchSyrupBalance(wallet: string): Promise<number | null> {
 export const useMapleSyrup = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
-  const [balance, setBalance] = useState(0);
+  // Seed from cross-instance cache so newly mounted components don't start
+  // at 0 and stay at 0 when their first refresh hits a transient error.
+  const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
 
+  // If address arrives after mount, rehydrate from cache.
+  useEffect(() => {
+    if (address) {
+      const cached = getCachedRwaBalance(address, ASSET);
+      if (cached > 0) setBalance((prev) => (prev > 0 ? prev : cached));
+    }
+  }, [address]);
+
   const refresh = useCallback(async () => {
-    // Don't zero the balance on transient address loss (Privy re-init after
-    // signing temporarily yields address=null and would make the RWA card
-    // disappear from the Active Positions grid). Just bail out and the next
-    // refresh — once the wallet is back — will restore the correct value.
     if (!address) return;
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
     const [onchain, dbRows] = await Promise.all([
@@ -76,12 +82,25 @@ export const useMapleSyrup = (): UseRwaProduct => {
       if (dbBalance < 0) dbBalance = 0;
       earliest = (dbRows.data[0] as any)?.created_at || null;
     }
-    const finalBal = Math.max(onchain, dbBalance);
-    console.log('[useMapleSyrup] refresh', { wallet: address, onchain, dbBalance, finalBal, earliest });
-    // Defensive: if both sources returned 0 but we previously had a balance
-    // (likely a transient RPC blip), keep the prior value rather than making
-    // the position card vanish from the UI.
-    setBalance((prev) => (finalBal === 0 && prev > 0 ? prev : finalBal));
+    // onchain === null means RPC errored — treat as "unknown", not 0.
+    const onchainErrored = onchain === null;
+    const onchainNum = onchain ?? 0;
+    const cached = getCachedRwaBalance(address, ASSET);
+    const candidate = Math.max(onchainNum, dbBalance);
+    let finalBal: number;
+    if (candidate > 0) {
+      finalBal = candidate;
+    } else if (onchainErrored) {
+      // RPC failed → never erase a known position.
+      finalBal = Math.max(cached, dbBalance);
+    } else {
+      // RPC said 0 and DB said 0 → keep cached value. A real withdraw clears
+      // the cache explicitly via clearCachedRwaBalance.
+      finalBal = cached;
+    }
+    console.log('[useMapleSyrup] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, earliest });
+    setBalance(finalBal);
+    if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
     setFirstDepositAt(earliest);
     setStatus('idle');
   }, [address]);
