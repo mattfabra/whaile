@@ -15,12 +15,19 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { jupiterService } from '@/services/solana/jupiterService';
 import type { UseRwaProduct } from './useKaminoUsdc';
+import {
+  getCachedRwaBalance,
+  setCachedRwaBalance,
+  clearCachedRwaBalance,
+} from './rwaBalanceCache';
 
 const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
 const ASSET = 'MAPLE-SYRUPUSDC';
 const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
-async function fetchSyrupBalance(wallet: string): Promise<number> {
+/** Returns the on-chain syrupUSDC balance or `null` on RPC error (so callers
+ *  can distinguish a real empty wallet from a transient failure). */
+async function fetchSyrupBalance(wallet: string): Promise<number | null> {
   try {
     const conn = new Connection(SOLANA_RPC_URL, 'confirmed');
     const res = await conn.getParsedTokenAccountsByOwner(new PublicKey(wallet), {
@@ -34,7 +41,7 @@ async function fetchSyrupBalance(wallet: string): Promise<number> {
     return total;
   } catch (e) {
     console.warn('[useMapleSyrup] on-chain balance error:', e);
-    return 0;
+    return null;
   }
 }
 
