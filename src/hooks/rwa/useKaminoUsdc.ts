@@ -223,6 +223,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       window.dispatchEvent(new CustomEvent('portfolio-updated', {
         detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw', amountUsdc: totalAmount },
       }));
+      clearCachedRwaBalance(address, KAMINO_ASSET);
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       setBalance(0);
