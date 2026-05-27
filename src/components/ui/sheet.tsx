@@ -55,12 +55,21 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
+>(({ side = "right", className, children, onPointerDownOutside, ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay />
     <SheetPrimitive.Content
       ref={ref}
       className={cn(sheetVariants({ side }), className)}
+      onPointerDownOutside={(e) => {
+        // Evita que o pointerdown sintético do tap que ABRIU o Sheet
+        // (em mobile/touch) seja interpretado como clique fora e feche
+        // o painel imediatamente após abrir. Bug típico do My Wallet em telas <640px.
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('[data-radix-popper-content-wrapper]')) return;
+        e.preventDefault();
+        onPointerDownOutside?.(e);
+      }}
       {...props}
     >
       {children}
