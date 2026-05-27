@@ -223,5 +223,5 @@ export const useProtectedRwa = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, status, error, firstDepositAt, apy: 15, deposit, withdraw, refresh };
+  return { balance, status, error, firstDepositAt, apy: 6.6, deposit, withdraw, refresh };
 };
