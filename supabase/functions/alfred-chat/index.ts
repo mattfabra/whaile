@@ -167,34 +167,30 @@ SWAP (Trocar):
 - Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RNDR
 
 STAKING:
-- Rendimento Clássico: depositar SOL, render ~7% ao ano (SolBlaze / bSOL)
-- Rendimento Premium: depositar SOL, render ~8% ao ano (Jito / jitoSOL)
+- Staking Clássico (bSOL/BlazeStake): depositar SOL, render ~6.8% ao ano
+- Staking Premium (JitoSOL/Jito): depositar SOL, render ~7.5% ao ano
 - Resgate (unstaking): instantâneo, SEM taxa Whaile (a taxa de 5% incide só sobre rendimento, já contabilizada no protocolo)
 
 MAPEAMENTO TOKEN ↔ PRODUTO WHAILE (REGRA CRÍTICA):
-- Saldo de bSOL > 0 na carteira = posição ATIVA de Rendimento Clássico (SolBlaze).
-- Saldo de jitoSOL > 0 na carteira = posição ATIVA de Rendimento Premium (Jito).
+- Saldo de bSOL > 0 na carteira = posição ATIVA de Staking Clássico (BlazeStake).
+- Saldo de jitoSOL > 0 na carteira = posição ATIVA de Staking Premium (Jito).
 - "Resgatar staking clássico" = vender/swap bSOL → SOL.
 - "Resgatar staking premium" = vender/swap jitoSOL → SOL.
 - NUNCA diga "você não tem staking ativo" se houver bSOL ou jitoSOL listado em ATIVOS DO USUÁRIO. Trate o saldo do LST como prova de posição ativa.
 
-FARMING (Grupos de Investimento):
-- SOL/USDT
-- SOL/USDC
-- USDT/USDC
-- Com Reinvestimento Automático disponível em todos os grupos
-
-LIQUIDEZ:
+LIQUIDEZ (Meteora DLMM) — rendimento variável por fees de swap:
 - SOL/USDT, SOL/USDC, USDT/USDC
 - Bitcoin/USDC, Bitcoin/SOL
 - Ethereum/USDC, Ethereum/SOL
+
+ATENÇÃO: A Whaile NÃO TEM produto de Farming. NUNCA mencione "farming", "grupos de investimento" ou "reinvestimento automático" como produto separado. Se o usuário pedir farming, redirecione para Liquidez (Meteora DLMM) ou Staking.
 
 RENDA REAL — REGRA ABSOLUTA E INEGOCIÁVEL:
 A Whaile tem EXATAMENTE 3 (TRÊS) produtos de Renda Real. Nem mais, nem menos. NUNCA invente, agrupe por "Conservador/Moderado/Arrojado", nem cite qualquer produto fora desta lista:
 
 1. 💵 "Dólar Rendendo" — Kamino Lending USDC, ~6% a.a. em USDC, perfil Moderado. (productKey: kamino)
 2. 🇺🇸 "Renda Fixa Americana" — Maple Finance syrupUSDC, ~8% a.a., perfil Estável. (productKey: maple)
-3. 🛡️ "Investimento Protegido" — 70% Kamino USDC + 30% Maple syrupUSDC, ~15% a.a., perfil Misto. (productKey: protected)
+3. 🛡️ "Investimento Protegido" — 70% Kamino USDC + 30% Maple syrupUSDC, ~6.6% a.a. (média ponderada), perfil Misto. (productKey: protected)
 
 PRODUTOS PROIBIDOS — NUNCA, JAMAIS mencione (não existem na Whaile):
 Ondo, USDY, Marginfi, Meteora Vaults USDC, Parcl, "Títulos do Governo Americano", "Dólar Todo Dia", "Dólar com Proteção", "Dólar no Piloto Automático", "Financie o Mundo", "Mercado Imobiliário Global", "Tesouro Americano", "T-Bills", "RWA Imobiliário", categorias "Conservador/Moderado/Arrojado", "Em breve".
@@ -234,7 +230,7 @@ Health Factor (HF): >1.3 saudável, 1.05–1.3 atenção, <1.05 risco alto. Se H
 
 TAXAS DA WHAILE:
 - Swap: 0.1% sobre o valor trocado
-- Staking, Farming, Liquidez, Renda Real, Lending: 5% sobre o rendimento
+- Staking, Liquidez, Renda Real, Lending: 5% sobre o rendimento
 - Borrow: 0.1% sobre o valor emprestado
 
 JSON DE LENDING E BORROW (use estes formatos exatos):
@@ -944,7 +940,7 @@ async function buildUserAssetsContext(
 
   for (const s of p.staking || []) {
     if (s.tokenBalance > 0 || s.solEquivalent > 0) {
-      const label = s.type === "premium" ? "Staking Premium Jito (jitoSOL)" : "Staking Clássico SolBlaze (bSOL)";
+      const label = s.type === "premium" ? "Staking Premium (JitoSOL/Jito)" : "Staking Clássico (bSOL/BlazeStake)";
       posLines.push(
         `- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)${fmtVal(s.valueUsd, s.valueBrl)}${fmtApy(s.apy)}`
       );
@@ -957,11 +953,11 @@ async function buildUserAssetsContext(
   const hasPremiumInPositions = (p.staking || []).some(s => s.type === "premium" && (s.tokenBalance > 0 || s.solEquivalent > 0));
   if (bSolToken && bSolToken.amount > 0 && !hasClassicInPositions) {
     const solEq = bSolToken.amount * LST_SOL_RATE[BSOL_MINT];
-    posLines.push(`- Staking Clássico SolBlaze: ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~6.8% [derivado do saldo on-chain]`);
+    posLines.push(`- Staking Clássico (bSOL/BlazeStake): ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~6.8% [derivado do saldo on-chain]`);
   }
   if (jitoSolToken && jitoSolToken.amount > 0 && !hasPremiumInPositions) {
     const solEq = jitoSolToken.amount * LST_SOL_RATE[JITOSOL_MINT];
-    posLines.push(`- Staking Premium Jito: ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~7.2% [derivado do saldo on-chain]`);
+    posLines.push(`- Staking Premium (JitoSOL/Jito): ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~7.5% [derivado do saldo on-chain]`);
   }
   for (const f of p.farming || []) {
     const a = f.tokenASymbol || "A"; const b = f.tokenBSymbol || "B";
