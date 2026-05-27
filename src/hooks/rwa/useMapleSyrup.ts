@@ -97,11 +97,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
   }, [address]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => {
-    const h = () => { setTimeout(() => void refresh(), 2500); };
-    window.addEventListener('portfolio-updated', h);
-    return () => window.removeEventListener('portfolio-updated', h);
-  }, [refresh]);
+  useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
 
   const deposit = useCallback(
     async (amountUsdc: number) => {
