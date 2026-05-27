@@ -258,14 +258,25 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         ) : (
           stakingItems.map(item => {
             const usd = item.solEquiv * solPrice;
+            const earningsSol = item.type === "classic"
+              ? (staking.classicEarnings ?? 0)
+              : (staking.premiumEarnings ?? 0);
+            const earnUsd = Math.max(0, earningsSol) * solPrice;
+            const hasEarnings = earnUsd > 0.001;
             return (
               <Card key={item.type} className="p-4 space-y-3">
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="font-medium">{item.title}</p>
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
+                    <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
+                      Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
+                    </p>
                   </div>
-                  <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                  <div className="text-right shrink-0">
+                    <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                    {hasEarnings && <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>}
+                  </div>
                 </div>
                 <Button
                   size="sm" variant="destructive" className="w-full"

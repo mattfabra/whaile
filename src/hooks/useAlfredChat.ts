@@ -489,8 +489,8 @@ export function useAlfredChat() {
       const brlRate = earn.brlRate || 0;
       const tokenUsd = (sym: string, amt: number) =>
         sym === "SOL" ? amt * solPrice : amt; // stablecoins ≈ USD
-      const STAKING_APY: Record<string, number> = { classic: 6.8, premium: 7.2 };
-      const FARMING_APY = 12;
+      const STAKING_APY: Record<string, number> = { classic: 6.8, premium: 7.5 };
+      const FARMING_APY = 0; // Whaile não tem Farming — manter por compatibilidade do tipo
       const LIQUIDITY_APY = 9;
 
       const stakingEnriched = (earn.stakingPositions || []).map((p) => {

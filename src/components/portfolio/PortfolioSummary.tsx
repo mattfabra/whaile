@@ -29,8 +29,13 @@ export const PortfolioSummary = () => {
   // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;
 
-  // Liquidez + farming entram no Portfolio Value (não saem!)
-  const extraPositionsUsd = (summary?.liquidityCurrentUsd || 0) + (summary?.farmingCurrentUsd || 0);
+  // Todas as posições ativas (liquidez + farming + RWA + lending Kamino on-chain)
+  // entram no Portfolio Value — staking já entra via stakingPositions do WalletContext.
+  const extraPositionsUsd =
+    (summary?.liquidityCurrentUsd || 0) +
+    (summary?.farmingCurrentUsd || 0) +
+    (summary?.rwaCurrentUsd || 0) +
+    (summary?.lendingCurrentUsd || 0);
 
   // Use the extracted calculation hook com suporte a assets on-chain
   const {

@@ -16,6 +16,7 @@ import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
 import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
+import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 
 export interface LiquidityPositionLite {
@@ -63,12 +64,19 @@ export interface PositionsSnapshot {
     daysActive: number;
     yieldUsd: number;
   }>;
+  lendingPositions: Array<{
+    id: string;
+    token: string;
+    amount: number;
+    apy: number;
+  }>;
   summary: {
     totalCurrentUsd: number;
     liquidityCurrentUsd: number;
     farmingCurrentUsd: number;
     stakingCurrentUsd: number;
     rwaCurrentUsd: number;
+    lendingCurrentUsd: number;
   };
 }
 
@@ -87,6 +95,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const kamino = useKaminoUsdc();
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
+  const kaminoLending = useKaminoLendingPositions(address);
 
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
     const items: LiquidityPositionLite[] = [];
@@ -217,6 +226,21 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt,
   ]);
 
+  const lendingPositions = useMemo(() => {
+    return (kaminoLending.positions || [])
+      .filter((p) => p.amount > 0)
+      .map((p) => {
+        // APYs aproximadas Kamino supply (mesmas usadas no Alfred)
+        const SUPPLY_APY: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
+        return {
+          id: `lending-${p.token}`,
+          token: p.token,
+          amount: p.amount,
+          apy: SUPPLY_APY[p.token] ?? 0,
+        };
+      });
+  }, [kaminoLending.positions]);
+
   const summary = useMemo(() => {
     const liquidityCurrentUsd = liquidityPositions.reduce(
       (sum, p) =>
@@ -237,14 +261,20 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       0,
     );
     const rwaCurrentUsd = rwaPositions.reduce((sum, r) => sum + r.balance, 0);
+    const lendingCurrentUsd = lendingPositions.reduce(
+      (sum, l) => sum + tokenUsd(l.token, l.amount, solPrice),
+      0,
+    );
     return {
-      totalCurrentUsd: liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd,
+      totalCurrentUsd:
+        liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd + lendingCurrentUsd,
       liquidityCurrentUsd,
       farmingCurrentUsd,
       stakingCurrentUsd,
       rwaCurrentUsd,
+      lendingCurrentUsd,
     };
-  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, solPrice]);
+  }, [liquidityPositions, stakingPositions, farmingPositions, rwaPositions, lendingPositions, solPrice]);
 
   return {
     isAuthenticated,
@@ -256,6 +286,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     stakingPositions,
     farmingPositions,
     rwaPositions,
+    lendingPositions,
     summary,
   };
 };
