@@ -24,6 +24,8 @@ import {
   buildKaminoWithdraw,
   sendSignedTx,
 } from '@/services/solana/kaminoKtx';
+import { getTokenAccountsByOwnerCached } from '@/services/solana/rpcCache';
+import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
 
 const ASSET_KAMINO = 'PROTECTED-KAMINO';
@@ -63,11 +65,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
   }, [address]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => {
-    const h = () => { setTimeout(() => void refresh(), 2500); };
-    window.addEventListener('portfolio-updated', h);
-    return () => window.removeEventListener('portfolio-updated', h);
-  }, [refresh]);
+  useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
 
   const deposit = useCallback(
     async (amountUsdc: number) => {
@@ -170,17 +168,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
       let meteoraWithdrawn = false;
       try {
         const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
-        const { Connection } = await import('@solana/web3.js');
-        const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
-        const conn = new Connection(SOLANA_RPC_URL, 'confirmed');
-        const accs = await conn.getParsedTokenAccountsByOwner(new PublicKey(address), {
-          mint: new PublicKey(SYRUP_MINT),
-        });
-        let syrupBal = 0;
-        for (const a of accs.value) {
-          const ui = a.account.data?.parsed?.info?.tokenAmount?.uiAmount;
-          if (typeof ui === 'number') syrupBal += ui;
-        }
+        const syrupBal = await getTokenAccountsByOwnerCached(address, SYRUP_MINT, 0);
         if (syrupBal > 0) {
           const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', syrupBal, 100);
           if (quote?.rawQuote) {

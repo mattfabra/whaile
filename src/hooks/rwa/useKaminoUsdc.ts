@@ -23,6 +23,7 @@ import {
   setCachedRwaBalance,
   clearCachedRwaBalance,
 } from './rwaBalanceCache';
+import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 
 export type RwaStatus = 'idle' | 'loading' | 'depositing' | 'withdrawing' | 'success' | 'error';
 
