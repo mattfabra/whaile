@@ -23,6 +23,7 @@ import {
   setCachedRwaBalance,
   clearCachedRwaBalance,
 } from './rwaBalanceCache';
+import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 
 export type RwaStatus = 'idle' | 'loading' | 'depositing' | 'withdrawing' | 'success' | 'error';
 
@@ -108,11 +109,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   }, [address]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => {
-    const h = () => { setTimeout(() => void refresh(), 2500); };
-    window.addEventListener('portfolio-updated', h);
-    return () => window.removeEventListener('portfolio-updated', h);
-  }, [refresh]);
+  useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
 
   const deposit = useCallback(
     async (amountUsdc: number) => {

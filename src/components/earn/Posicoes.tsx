@@ -430,18 +430,26 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         )}
       </section>
 
-      {/* RWA — Minha Renda Real (detalhado por produto) */}
-      {(kamino.balance > 0 || maple.balance > 0 || protectedInv.balance > 0) && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Landmark className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Minha Renda Real</h3>
-          </div>
-          {([
+      {/* RWA — Minha Renda Real (sempre visível, igual às outras seções) */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Landmark className="h-4 w-4 text-primary" />
+          <h3 className="font-semibold">Minha Renda Real</h3>
+        </div>
+        {(() => {
+          const rwaList = ([
             { key: 'kamino', name: 'Dólar Rendendo', hook: kamino },
             { key: 'maple',  name: 'Renda Fixa Americana', hook: maple },
             { key: 'protected', name: 'Investimento Protegido', hook: protectedInv },
-          ] as const).filter(p => p.hook.balance > 0).map(({ key, name, hook }) => {
+          ] as const).filter(p => p.hook.balance > 0);
+          const anyLoading =
+            kamino.status === 'loading' || maple.status === 'loading' || protectedInv.status === 'loading';
+          if (rwaList.length === 0) {
+            return anyLoading
+              ? <Skeleton className="h-24 w-full" />
+              : <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de renda real.</Card>;
+          }
+          return rwaList.map(({ key, name, hook }) => {
             const days = hook.firstDepositAt
               ? (Date.now() - new Date(hook.firstDepositAt).getTime()) / (1000 * 60 * 60 * 24)
               : 0;
@@ -485,9 +493,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                 </div>
               </Card>
             );
-          })}
-        </section>
-      )}
+          });
+        })()}
+      </section>
 
       {/* Withdraw dialog */}
       <LiquidityWithdrawDialog
