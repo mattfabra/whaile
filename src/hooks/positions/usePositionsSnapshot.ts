@@ -16,6 +16,7 @@ import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
 import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
+import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 
 export interface LiquidityPositionLite {
@@ -63,12 +64,19 @@ export interface PositionsSnapshot {
     daysActive: number;
     yieldUsd: number;
   }>;
+  lendingPositions: Array<{
+    id: string;
+    token: string;
+    amount: number;
+    apy: number;
+  }>;
   summary: {
     totalCurrentUsd: number;
     liquidityCurrentUsd: number;
     farmingCurrentUsd: number;
     stakingCurrentUsd: number;
     rwaCurrentUsd: number;
+    lendingCurrentUsd: number;
   };
 }
 
@@ -87,6 +95,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const kamino = useKaminoUsdc();
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
+  const kaminoLending = useKaminoLendingPositions(address);
 
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
     const items: LiquidityPositionLite[] = [];
