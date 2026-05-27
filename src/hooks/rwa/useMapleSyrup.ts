@@ -9,11 +9,12 @@
  * Resgate: swap syrupUSDC → USDC do saldo total.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Connection, PublicKey } from '@solana/web3.js';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { jupiterService } from '@/services/solana/jupiterService';
+import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/services/solana/rpcCache';
+import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
 import {
   getCachedRwaBalance,
@@ -23,22 +24,12 @@ import {
 
 const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
 const ASSET = 'MAPLE-SYRUPUSDC';
-const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
 /** Returns the on-chain syrupUSDC balance or `null` on RPC error (so callers
  *  can distinguish a real empty wallet from a transient failure). */
 async function fetchSyrupBalance(wallet: string): Promise<number | null> {
   try {
-    const conn = new Connection(SOLANA_RPC_URL, 'confirmed');
-    const res = await conn.getParsedTokenAccountsByOwner(new PublicKey(wallet), {
-      mint: new PublicKey(SYRUP_MINT),
-    });
-    let total = 0;
-    for (const acc of res.value) {
-      const ui = acc.account.data?.parsed?.info?.tokenAmount?.uiAmount;
-      if (typeof ui === 'number') total += ui;
-    }
-    return total;
+    return await getTokenAccountsByOwnerCached(wallet, SYRUP_MINT);
   } catch (e) {
     console.warn('[useMapleSyrup] on-chain balance error:', e);
     return null;
