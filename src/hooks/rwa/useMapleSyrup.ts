@@ -178,6 +178,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
           console.log('[MapleSyrup] delete ok, rows removidas:', delData?.length ?? 0);
         }
         clearCachedRwaBalance(address, ASSET);
+        invalidateTokenAccountCache(address, SYRUP_MINT);
         setStatus('success');
         setBalance(0);
         setTimeout(() => setStatus('idle'), 3000);
@@ -214,6 +215,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
         detail: { timestamp: Date.now(), source: 'maple-syrup-withdraw' },
       }));
       clearCachedRwaBalance(address, ASSET);
+      invalidateTokenAccountCache(address, SYRUP_MINT);
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       setBalance(0);
