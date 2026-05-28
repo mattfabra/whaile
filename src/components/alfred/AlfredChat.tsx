@@ -6,14 +6,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "./AlfredConfirmationModal";
-import { LiquidityZapInDialog } from "@/components/earn/LiquidityZapInDialog";
-import {
-  getLiquidityPoolsSkeleton,
-  LiquidityPoolKey,
-  LiquidityPoolInfo,
-  LIQUIDITY_POOL_KEYS,
-} from "@/services/solana/meteoraLiquidity";
-import { ZapSourceToken } from "@/services/solana/meteoraZapIn";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
