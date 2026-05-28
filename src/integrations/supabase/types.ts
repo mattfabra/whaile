@@ -21,6 +21,11 @@ export type Database = {
           morning_call_enabled: boolean
           morning_call_hour: number
           morning_call_minute: number
+          telegram_daily_summary: boolean
+          telegram_enabled: boolean
+          telegram_morning_call: boolean
+          telegram_price_alerts: boolean
+          telegram_weekly_report: boolean
           tokens_of_interest: string[]
           updated_at: string
           user_id: string
@@ -33,6 +38,11 @@ export type Database = {
           morning_call_enabled?: boolean
           morning_call_hour?: number
           morning_call_minute?: number
+          telegram_daily_summary?: boolean
+          telegram_enabled?: boolean
+          telegram_morning_call?: boolean
+          telegram_price_alerts?: boolean
+          telegram_weekly_report?: boolean
           tokens_of_interest?: string[]
           updated_at?: string
           user_id: string
@@ -45,6 +55,11 @@ export type Database = {
           morning_call_enabled?: boolean
           morning_call_hour?: number
           morning_call_minute?: number
+          telegram_daily_summary?: boolean
+          telegram_enabled?: boolean
+          telegram_morning_call?: boolean
+          telegram_price_alerts?: boolean
+          telegram_weekly_report?: boolean
           tokens_of_interest?: string[]
           updated_at?: string
           user_id?: string
@@ -199,6 +214,7 @@ export type Database = {
           from_token: string | null
           id: string
           status: string
+          telegram_notified: boolean
           to_token: string | null
           trigger_price: number
           trigger_token: string
@@ -215,6 +231,7 @@ export type Database = {
           from_token?: string | null
           id?: string
           status?: string
+          telegram_notified?: boolean
           to_token?: string | null
           trigger_price: number
           trigger_token: string
@@ -231,6 +248,7 @@ export type Database = {
           from_token?: string | null
           id?: string
           status?: string
+          telegram_notified?: boolean
           to_token?: string | null
           trigger_price?: number
           trigger_token?: string
@@ -1046,6 +1064,8 @@ export type Database = {
           last_wallet_connection: string | null
           preferences: Json | null
           privacy_accepted_at: string | null
+          telegram_chat_id: number | null
+          telegram_username: string | null
           terms_accepted_at: string | null
           trusted_devices: Json | null
           two_factor_enabled: boolean | null
@@ -1071,6 +1091,8 @@ export type Database = {
           last_wallet_connection?: string | null
           preferences?: Json | null
           privacy_accepted_at?: string | null
+          telegram_chat_id?: number | null
+          telegram_username?: string | null
           terms_accepted_at?: string | null
           trusted_devices?: Json | null
           two_factor_enabled?: boolean | null
@@ -1096,6 +1118,8 @@ export type Database = {
           last_wallet_connection?: string | null
           preferences?: Json | null
           privacy_accepted_at?: string | null
+          telegram_chat_id?: number | null
+          telegram_username?: string | null
           terms_accepted_at?: string | null
           trusted_devices?: Json | null
           two_factor_enabled?: boolean | null
@@ -1362,6 +1386,69 @@ export type Database = {
           resolved_at?: string | null
           severity?: string | null
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      telegram_connections: {
+        Row: {
+          connected_at: string
+          created_at: string
+          id: string
+          is_active: boolean
+          telegram_chat_id: number
+          telegram_first_name: string | null
+          telegram_username: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          connected_at?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          telegram_chat_id: number
+          telegram_first_name?: string | null
+          telegram_username?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connected_at?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          telegram_chat_id?: number
+          telegram_first_name?: string | null
+          telegram_username?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      telegram_pairing_codes: {
+        Row: {
+          code: string
+          consumed: boolean
+          created_at: string
+          expires_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          consumed?: boolean
+          created_at?: string
+          expires_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          consumed?: boolean
+          created_at?: string
+          expires_at?: string
+          id?: string
+          user_id?: string
         }
         Relationships: []
       }
