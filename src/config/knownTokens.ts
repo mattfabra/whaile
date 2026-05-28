@@ -104,12 +104,14 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     symbol: 'jitoSOL',
     name: 'Jito Staked SOL',
     decimals: 9,
+    isInvestmentToken: true,
   },
   {
     address: 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1',
     symbol: 'bSOL',
     name: 'BlazeStake Staked SOL',
     decimals: 9,
+    isInvestmentToken: true,
   },
 ];
 
