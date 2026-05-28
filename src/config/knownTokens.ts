@@ -17,6 +17,12 @@ export interface KnownToken {
   logoUrl?: string;
   isWrappedNative?: boolean;
   isProjectToken?: boolean;
+  /**
+   * Tokens que representam posições de investimento na Whaile
+   * (Staking, Renda Real, Lending collateral). Não devem aparecer
+   * como "tokens" no Personal Portfolio — só nas seções de investimento.
+   */
+  isInvestmentToken?: boolean;
 }
 
 // Tokens conhecidos na Solana (mainnet-beta)
@@ -46,6 +52,7 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     symbol: 'syrupUSDC',
     name: 'Renda Fixa Americana',
     decimals: 6,
+    isInvestmentToken: true,
   },
   {
     // Kamino Reserve Collateral (USDC) — "Dólar Rendendo"
@@ -53,12 +60,14 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     symbol: 'kUSDC',
     name: 'Dólar Rendendo',
     decimals: 6,
+    isInvestmentToken: true,
   },
   {
     address: 'mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So',
     symbol: 'mSOL',
     name: 'Marinade Staked SOL',
     decimals: 9,
+    isInvestmentToken: true,
   },
   {
     address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
@@ -95,12 +104,14 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     symbol: 'jitoSOL',
     name: 'Jito Staked SOL',
     decimals: 9,
+    isInvestmentToken: true,
   },
   {
     address: 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1',
     symbol: 'bSOL',
     name: 'BlazeStake Staked SOL',
     decimals: 9,
+    isInvestmentToken: true,
   },
 ];
 
