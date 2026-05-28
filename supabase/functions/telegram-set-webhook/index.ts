@@ -1,0 +1,60 @@
+// One-shot helper to register/check the Telegram webhook URL.
+// Call from the browser/curl: GET ?action=set | ?action=info | ?action=delete
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
+    if (!token) {
+      return new Response(JSON.stringify({ error: "TELEGRAM_BOT_TOKEN missing" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+    const url = new URL(req.url);
+    const action = url.searchParams.get("action") || "info";
+
+    let endpoint = "";
+    let body: any = null;
+
+    if (action === "set") {
+      endpoint = `https://api.telegram.org/bot${token}/setWebhook`;
+      body = {
+        url: `${supabaseUrl}/functions/v1/telegram-webhook`,
+        allowed_updates: ["message", "edited_message", "callback_query"],
+        drop_pending_updates: true,
+      };
+    } else if (action === "delete") {
+      endpoint = `https://api.telegram.org/bot${token}/deleteWebhook`;
+      body = { drop_pending_updates: true };
+    } else {
+      endpoint = `https://api.telegram.org/bot${token}/getWebhookInfo`;
+    }
+
+    const res = await fetch(endpoint, {
+      method: body ? "POST" : "GET",
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json();
+
+    return new Response(JSON.stringify({ action, data }, null, 2), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: (e as Error).message }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
