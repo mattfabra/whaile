@@ -78,6 +78,27 @@ async function sendWhatsApp(
   }
 }
 
+async function sendTelegram(
+  supabaseUrl: string,
+  anonKey: string,
+  chatId: number,
+  message: string
+) {
+  try {
+    await fetch(`${supabaseUrl}/functions/v1/telegram-send`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${anonKey}`,
+      },
+      body: JSON.stringify({ chatId, message, parseMode: "Markdown" }),
+    });
+  } catch (e) {
+    console.error("Failed to send Telegram:", e);
+  }
+}
+
+
 function buildMorningCallMessage(
   prices: Record<string, number>,
   brlRate: number,
