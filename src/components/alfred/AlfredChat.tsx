@@ -25,7 +25,6 @@ export function AlfredChat() {
   const [inputValue, setInputValue] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const liquiditySucceededRef = useRef(false);
 
   const {
     messages,
@@ -42,41 +41,6 @@ export function AlfredChat() {
   const txToast = useTransactionToast();
   const { isLoading: privyLoading } = useUnifiedWallet();
 
-  // ─── Liquidity intent: reuse the rich Earn dialog instead of generic confirm modal ───
-  const liquidityIntent = React.useMemo(() => {
-    if (!confirmationData) return null;
-    const op = (confirmationData.operation || '').toLowerCase();
-    if (op !== 'liquidez' && op !== 'add_liquidity' && op !== 'adicionar_liquidez') return null;
-
-    const d: any = confirmationData.details || {};
-    const haystack = `${JSON.stringify(d).toLowerCase()} ${(confirmationData.summary || '').toLowerCase()}`;
-
-    const raw = String(d.poolKey || d.pool || d.par || '').trim();
-    const norm = raw.replace(/btc/i, 'Bitcoin').replace(/eth/i, 'Ethereum').replace(/\s+/g, '').toUpperCase();
-    const m = haystack.match(/(sol\/usdt|sol\/usdc|usdt\/usdc|bitcoin\/usdc|bitcoin\/sol|ethereum\/usdc|ethereum\/sol|btc\/usdc|btc\/sol|eth\/usdc|eth\/sol)/i);
-    const candidate = (norm || (m ? m[1] : ''))
-      .replace(/BTC/i, 'Bitcoin').replace(/ETH/i, 'Ethereum').toUpperCase()
-      .replace('BITCOIN', 'Bitcoin').replace('ETHEREUM', 'Ethereum');
-    const poolKey = (LIQUIDITY_POOL_KEYS.includes(candidate as LiquidityPoolKey) ? candidate : 'SOL/USDC') as LiquidityPoolKey;
-    const pool: LiquidityPoolInfo | null =
-      getLiquidityPoolsSkeleton().find((p) => p.key === poolKey) || null;
-
-    const sourceRaw = String(d.sourceToken || d.source || d.pagarCom || d.payWith || '').toUpperCase().trim();
-    let initialSource: ZapSourceToken | undefined;
-    if (sourceRaw === 'SOL' || sourceRaw === 'USDC' || sourceRaw === 'USDT') initialSource = sourceRaw;
-
-    const parseNum = (v: any) => {
-      const s = String(v ?? '').replace(',', '.').match(/-?\d+(?:\.\d+)?/);
-      return s ? parseFloat(s[0]) : 0;
-    };
-    const initialSourceAmount = parseNum(d.amountToken ?? d.amount ?? confirmationData.amount);
-    const initialBrlAmount =
-      d.brl || d.amountBrl || d.valorReais ? String(d.brl ?? d.amountBrl ?? d.valorReais) : undefined;
-
-    return { pool, initialSource, initialSourceAmount: initialSourceAmount || undefined, initialBrlAmount };
-  }, [confirmationData]);
-
-  const isLiquidityFlow = !!liquidityIntent && !!liquidityIntent.pool;
 
   // Initialize welcome on expand
   useEffect(() => {
