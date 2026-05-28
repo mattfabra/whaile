@@ -345,6 +345,10 @@ const Settings: React.FC = () => {
         {/* ── SEÇÃO 3: ALFRED NO WHATSAPP ── */}
         <AlfredWhatsAppSettings />
 
+        {/* ── SEÇÃO 3.5: TELEGRAM ── */}
+        <TelegramConnectCard />
+
+
         {/* ── SEÇÃO 4: MINHAS CARTEIRAS ── */}
         <Card>
           <CardHeader className="pb-3">
