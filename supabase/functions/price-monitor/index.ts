@@ -54,6 +54,28 @@ async function sendWhatsApp(phone: string, message: string, userId: string | nul
   }
 }
 
+async function sendTelegram(chatId: number, message: string, order: any) {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const appUrl = "https://whaile.com.br";
+
+  // For swap orders, add an inline button that deep-links into the app to confirm
+  const buttons = order.type === "swap"
+    ? [[{ text: "🐋 Abrir na Whaile", url: `${appUrl}/?action=swap&from=${encodeURIComponent(order.from_token || "")}&to=${encodeURIComponent(order.to_token || "")}&amount=${order.amount || ""}` }]]
+    : undefined;
+
+  try {
+    await fetch(`${supabaseUrl}/functions/v1/telegram-send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${anonKey}` },
+      body: JSON.stringify({ chatId, message, parseMode: "Markdown", buttons }),
+    });
+  } catch (e) {
+    console.error("Failed to send Telegram:", e);
+  }
+}
+
+
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -124,32 +146,54 @@ serve(async (req: Request) => {
 
       triggered++;
 
-      // Get user's WhatsApp number
+      // Build alert message once
+      let message = "";
+      const priceBRL = (currentPrice * brlRate).toFixed(2);
+      if (order.type === "swap") {
+        message = `🎯 *Whaile Alert*: ${token} atingiu $${currentPrice.toFixed(2)} (R$ ${priceBRL})!\n\nSua ordem de compra de ${order.amount} ${order.to_token} está pronta.\n\nAcesse a Whaile para confirmar a operação.`;
+      } else {
+        message = `🔔 *Whaile Alert*: ${token} atingiu $${currentPrice.toFixed(2)} (R$ ${priceBRL})!\n\nSeu alerta de preço foi ativado.`;
+      }
+
+      // Fan out: WhatsApp + Telegram
       if (order.user_id) {
-        const { data: profile } = await supabaseAdmin
-          .from("profiles")
-          .select("whatsapp_number")
-          .eq("user_id", order.user_id)
-          .single();
+        const [{ data: profile }, { data: tgConn }, { data: pref }] = await Promise.all([
+          supabaseAdmin
+            .from("profiles")
+            .select("whatsapp_number")
+            .eq("user_id", order.user_id)
+            .single(),
+          supabaseAdmin
+            .from("telegram_connections")
+            .select("telegram_chat_id")
+            .eq("user_id", order.user_id)
+            .eq("is_active", true)
+            .maybeSingle(),
+          supabaseAdmin
+            .from("alfred_preferences")
+            .select("telegram_enabled, telegram_price_alerts")
+            .eq("user_id", order.user_id)
+            .maybeSingle(),
+        ]);
 
         if (profile?.whatsapp_number) {
-          let message = "";
-          const priceBRL = (currentPrice * brlRate).toFixed(2);
-
-          if (order.type === "swap") {
-            message = `🎯 Whaile Alert: ${token} atingiu $${currentPrice.toFixed(2)} (R$ ${priceBRL})!\n\nSua ordem de compra de ${order.amount} ${order.to_token} está pronta.\n\nAcesse a Whaile para confirmar a operação.`;
-          } else {
-            message = `🔔 Whaile Alert: ${token} atingiu $${currentPrice.toFixed(2)} (R$ ${priceBRL})!\n\nSeu alerta de preço foi ativado.`;
-          }
-
           await sendWhatsApp(profile.whatsapp_number, message, order.user_id, order.wallet_address);
-          
           await supabaseAdmin
             .from("conditional_orders")
             .update({ whatsapp_notified: true })
             .eq("id", order.id);
         }
+
+        const tgAllowed = (pref?.telegram_enabled !== false) && (pref?.telegram_price_alerts !== false);
+        if (tgConn?.telegram_chat_id && tgAllowed) {
+          await sendTelegram(tgConn.telegram_chat_id, message, order);
+          await supabaseAdmin
+            .from("conditional_orders")
+            .update({ telegram_notified: true })
+            .eq("id", order.id);
+        }
       }
+
     }
 
     return new Response(
