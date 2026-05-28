@@ -63,6 +63,12 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     for (const token of tokens) {
       const known = SOLANA_KNOWN_TOKENS.find(k => k.address === token.mint);
       if (known && known.isWrappedNative) continue;
+      // 🔒 Investment tokens (bSOL, jitoSOL, syrupUSDC, kUSDC, mSOL) NÃO entram
+      // no Personal Portfolio como tokens. Eles aparecem apenas nas seções
+      // de investimento (Staking, Renda Real, Lending). O valor entra no
+      // Portfolio Value total via extraPositionsUsd no PortfolioSummary.
+      if (known?.isInvestmentToken) continue;
+
 
       // Use token.symbol from context (already resolved via jupiterTokenCache)
       // Fall back to resolveToken for name
