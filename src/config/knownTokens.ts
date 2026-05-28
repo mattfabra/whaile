@@ -52,6 +52,7 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     symbol: 'syrupUSDC',
     name: 'Renda Fixa Americana',
     decimals: 6,
+    isInvestmentToken: true,
   },
   {
     // Kamino Reserve Collateral (USDC) — "Dólar Rendendo"
@@ -59,12 +60,14 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     symbol: 'kUSDC',
     name: 'Dólar Rendendo',
     decimals: 6,
+    isInvestmentToken: true,
   },
   {
     address: 'mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So',
     symbol: 'mSOL',
     name: 'Marinade Staked SOL',
     decimals: 9,
+    isInvestmentToken: true,
   },
   {
     address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
