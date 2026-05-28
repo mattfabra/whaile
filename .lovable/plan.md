@@ -1,130 +1,111 @@
+# Integração Alfred ↔ Telegram
 
-# Lending + Borrow Kamino — Implementação faseada
-
-Objetivo: destravar Lending multi-token (SOL/USDC/USDT) e Borrow completo via Kamino, com UX protetora para usuário leigo, posições sempre visíveis nas seções da Whaile (lidas on-chain), resgate funcional, e operações executáveis pelo Alfred.
-
-Princípios:
-- Tudo Kamino (mesmo protocolo do RWA "Dólar Rendendo")
-- Posições lidas **on-chain** (não confiar só em DB)
-- Linguagem PT-BR simples ("Garantia", "Risco de perda", "Saúde do empréstimo")
-- Whaile fees: 5% no rendimento de lending, 0.1% no valor emprestado em borrow
-- Alfred executa via mesmo padrão dos outros produtos (modal → Privy → confirma, sem redirect)
+Replicar no Telegram tudo que hoje existe no WhatsApp (Morning Call, resumo semanal, resumo do dia, alertas de preço, ordens condicionais) sem quebrar o canal WhatsApp atual. Telegram entra como **segundo canal**, mesma lógica.
 
 ---
 
-## Fase 1 — Lending multi-token (SOL + USDC + USDT)
+## 1. Como você cria o bot (passo a passo seu, leva 2 min)
 
-**Backend (`kamino-ktx` edge function):**
-- Generalizar `getUsdcReserve()` → `getReserveByMint(mint)` com cache por mint
-- Aceitar `token` no payload de `deposit` / `withdraw` / `obligation`
-- Resolver reserve dinamicamente (SOL, USDC, USDT mints)
-- Suporte a wrap/unwrap de SOL quando token === SOL (KTX endpoint já lida; validar)
-- `obligation` retorna `deposits: [{ token, amount }]` (array, não só USDC)
+1. No Telegram, abra `@BotFather`
+2. `/newbot` → nome: `Alfred Whaile` → username: `whaile_alfred_bot` (precisa terminar em `bot`)
+3. BotFather devolve um **token** tipo `7912345678:AAH...`
+4. `/setdescription`, `/setabouttext`, `/setuserpic` (opcional, mas recomendo: avatar do Alfred)
+5. `/setcommands` — colar:
+   ```
+   start - Conectar minha conta Whaile
+   portfolio - Ver meu portfólio agora
+   precos - Cotações rápidas BTC/ETH/SOL
+   alertas - Meus alertas ativos
+   ajuda - Como funciona
+   ```
+6. Me manda o **token** quando estiver pronto — vou pedir como secret `TELEGRAM_BOT_TOKEN`
 
-**Frontend:**
-- `kaminoKtx.ts`: assinaturas aceitam `token`
-- `kaminoLendingService.ts`: remover stubs "em breve" de USDT/SOL
-- `KaminoLendingTab.tsx`: 3 cards (SOL/USDC/USDT) totalmente funcionais, com simulação BRL e taxa Whaile 5% no rendimento
-- Hook `useKaminoLendingPositions(wallet)` — busca obligation on-chain, retorna posições por token
-
-**Posições na Whaile:**
-- Nova seção "Meus Empréstimos" no Earn Hub (padrão visual do "Renda Real")
-- Card por posição com: token, valor depositado, rendimento acumulado, APY atual, botão **Resgatar**
-- Resgate parcial e total ("Resgatar tudo")
-- Refresh automático pós-operação
+> Não vou usar o connector do Telegram do Lovable. O fluxo de bot pessoal funciona melhor com token direto (mais simples, sem gateway, webhook direto pro Supabase).
 
 ---
 
-## Fase 2 — Borrow Kamino com proteções
+## 2. Banco de dados (1 migration)
 
-**Backend (`kamino-ktx`):**
-- Novos actions: `depositCollateral`, `borrow`, `repay`, `withdrawCollateral`
-- `obligation` estendido: retorna `borrows: [{ token, amount, apy }]`, `collateral: [{ token, amount }]`, `healthFactor`, `liquidationPrice`
+**Nova tabela `telegram_connections`** — liga `chat_id` do Telegram ao `user_id` da Whaile:
+- `user_id`, `telegram_chat_id` (bigint, único), `telegram_username`, `connected_at`, `is_active`
+- RLS: usuário só vê/edita o próprio vínculo; service_role acessa tudo
 
-**Frontend `KaminoBorrowTab.tsx` (rebuild):**
-- Fluxo guiado em 3 passos: 1) Colocar garantia → 2) Escolher quanto pegar → 3) Confirmar
-- Pares: SOL/USDC como garantia → USDC/USDT emprestado
-- LTV máx limitado a **50%** (Kamino permite mais, mas seguramos para usuário leigo)
-- Painel sempre visível:
-  - **Saúde do empréstimo** (0–100%, verde/amarelo/vermelho)
-  - **Preço de liquidação em R$** ("Se SOL cair para R$ XXX, você perde sua garantia")
-  - Quanto pagar hoje para zerar
-- Modal de **confirmação de risco obrigatório** antes da 1ª operação:
-  - 3 checkboxes: "Entendo que posso perder minha garantia", "Entendo o preço de liquidação", "Quero continuar"
-- Whaile fee 0.1% no valor emprestado
+**Nova tabela `telegram_pairing_codes`** — código temporário 6 dígitos pro fluxo de conexão:
+- `code` (único), `user_id`, `expires_at` (10 min), `consumed`
+- Acessada só por edge functions (service_role)
 
-**Posições na Whaile:**
-- Seção "Meus Empréstimos Tomados" (separada de Lending)
-- Card por posição: garantia bloqueada, valor devido, juros acumulados, health factor, preço de liquidação
-- Botões: **Pagar parcial**, **Pagar tudo**, **Adicionar garantia**
-- Refresh on-chain automático
+**Reaproveitar tabelas existentes** (sem mexer):
+- `alfred_preferences` — adicionar colunas `telegram_enabled`, `telegram_morning_call`, `telegram_weekly_report`, `telegram_daily_summary`, `telegram_price_alerts`
+- `conditional_orders` — já tem `whatsapp_notified`, adicionar `telegram_notified`
+- `profiles` — adicionar `telegram_chat_id` (cache rápido, só pra header/UI)
 
 ---
 
-## Fase 3 — Alfred: executar e resgatar
+## 3. Edge Functions (4 novas + ajuste em 2 existentes)
 
-- `useAlfredOperationExecutor`: novos handlers `lending_deposit`, `lending_withdraw`, `borrow_open`, `borrow_repay`
-- Mesma UX dos outros (modal Whaile → confirma → Privy → done, sem redirect)
-- Prompt do Alfred (`alfred-chat`):
-  - Catálogo atualizado com Lending multi-token + Borrow
-  - Explicações em PT-BR simples sobre liquidação, garantia, health factor
-  - Antes de borrow: **sempre** explicar risco e mostrar preço de liquidação em BRL
-  - JSON de execução para cada operação
-- Alfred pode resgatar: "resgatar meus 10 USDC do empréstimo" → executa withdraw direto
+### Novas
+1. **`telegram-webhook`** (`verify_jwt=false`) — recebe TODAS as mensagens do bot. Roteador:
+   - `/start CODIGO` → consome `telegram_pairing_codes`, cria `telegram_connections`, responde "Conectado ✅"
+   - `/start` (sem código) → "Vá em Configurações → Conectar Telegram na Whaile"
+   - `/portfolio`, `/precos`, `/alertas`, `/ajuda` → respostas diretas
+   - **Mensagem livre** → encaminha pro `alfred-chat` (mesmo cérebro do chat web), responde no Telegram. Reaproveita TODA a inteligência do Alfred.
+2. **`telegram-generate-code`** — usuário logado pede código de pareamento, devolve 6 dígitos
+3. **`telegram-send`** — utilitária interna (igual ao `send-whatsapp`), usada pelos schedulers
+4. **`telegram-set-webhook`** — você roda 1x pra registrar o webhook no Telegram (eu chamo pra você)
 
----
-
-## Fase 4 — Monitor de saúde proativo (Alfred + WhatsApp)
-
-- Edge function cron `borrow-health-monitor` (a cada 15min)
-- Para cada posição borrow ativa: recalcula health factor on-chain
-- Se < 1.2: dispara alerta WhatsApp via Z-API ("⚠️ Seu empréstimo está em risco. SOL caiu para R$ X. Pague R$ Y para evitar perder sua garantia.")
-- Notificação in-app + chip de sugestão no Alfred ao abrir
+### Ajustes em existentes
+- **`morning-call`** — depois de mandar WhatsApp, se `telegram_enabled`, manda também via `telegram-send`. Mesma mensagem (markdown do Telegram em vez de markdown do WhatsApp — pequena diferença de sintaxe)
+- **`price-monitor`** — idem, dispara Telegram quando ordem/alerta bate
 
 ---
 
-## Detalhes técnicos
+## 4. UI (mínimo necessário)
 
-```text
-kamino-ktx (edge function)
-├── action: deposit       { wallet, token, amount } → tx
-├── action: withdraw      { wallet, token, amount|"all" } → tx
-├── action: borrow        { wallet, token, amount } → tx
-├── action: repay         { wallet, token, amount|"all" } → tx
-├── action: depositCollateral   { wallet, token, amount } → tx
-├── action: withdrawCollateral  { wallet, token, amount } → tx
-└── action: obligation    { wallet } → { deposits[], borrows[], collateral[], healthFactor, liquidationPrices{} }
+**Nova seção em Configurações → Notificações:**
+- Card "Telegram" ao lado do card WhatsApp existente
+- Estado desconectado: botão "Conectar Telegram" → modal mostra código 6 dígitos + link `https://t.me/whaile_alfred_bot?start=CODIGO` (deep link já preenche o `/start CODIGO`)
+- Estado conectado: mostra `@username`, toggles (Morning Call / Resumo semanal / Resumo diário / Alertas de preço), botão "Desconectar"
 
-DB: borrow_positions já existe (collateral_token, collateral_amount, borrowed_token, borrowed_amount, interest_rate, wallet_address) — usar para histórico/UX, mas posições reais lidas on-chain.
-
-Whaile fees:
-- Lending: 5% sobre rendimento ao resgatar (igual RWA)
-- Borrow: 0.1% sobre valor emprestado no momento da operação
-```
-
-Componentes novos/alterados:
-- `supabase/functions/kamino-ktx/index.ts` — generalizar reserves + novos actions
-- `src/services/solana/kaminoKtx.ts` — assinaturas multi-token + borrow
-- `src/services/solana/kaminoLendingService.ts` — remover stubs
-- `src/hooks/lending/useKaminoLendingPositions.ts` — novo, on-chain
-- `src/hooks/lending/useKaminoBorrowPositions.ts` — novo, on-chain
-- `src/components/lending/KaminoLendingTab.tsx` — multi-token funcional
-- `src/components/lending/KaminoBorrowTab.tsx` — rebuild com proteções
-- `src/components/lending/MyLendingPositions.tsx` — novo (grid no padrão Renda Real)
-- `src/components/lending/MyBorrowPositions.tsx` — novo
-- `src/hooks/useAlfredOperationExecutor.ts` — handlers lending/borrow
-- `supabase/functions/alfred-chat/index.ts` — prompt + JSON catalog
-- `supabase/functions/borrow-health-monitor/index.ts` — novo cron (Fase 4)
+**Sem mudanças** em outras telas — todo o resto do app continua igual.
 
 ---
 
-## Ordem de entrega
+## 5. Diferenças Telegram vs WhatsApp (técnicas, mas importantes)
 
-Vou implementar **uma fase por turno**, pedindo aprovação visual ao fim de cada uma antes de seguir:
+| | WhatsApp (Z-API) | Telegram |
+|---|---|---|
+| Custo | Pago (chip + Z-API) | Grátis |
+| Risco de ban | Médio | Zero (API oficial) |
+| Formatação | `*negrito*` `_itálico_` | `*negrito*` `_itálico_` (MarkdownV2) ou HTML |
+| Deep links | Não tem | `t.me/bot?start=PARAM` ← usa pra pareamento e ordens condicionais |
+| Botões inline | Não | **Sim** — botões "Confirmar / Cancelar" direto na mensagem da ordem condicional |
 
-1. **Agora:** Fase 1 (Lending multi-token + grid de posições)
-2. Depois aprovação visual: Fase 2 (Borrow + proteções)
-3. Depois: Fase 3 (Alfred integration)
-4. Depois: Fase 4 (Monitor proativo)
+Vou aproveitar **botões inline** nos alertas de ordem condicional: usuário clica "Abrir na Whaile" e cai direto na tela de confirmação Privy.
 
-Cada fase entrega valor isolado e testável.
+---
+
+## 6. Ordem de implementação
+
+1. Você cria o bot no BotFather e me manda o token (eu peço como secret)
+2. Migration: `telegram_connections` + `telegram_pairing_codes` + colunas em `alfred_preferences`/`conditional_orders`/`profiles`
+3. Edge functions: `telegram-webhook`, `telegram-send`, `telegram-generate-code`
+4. Eu rodo `telegram-set-webhook` 1x apontando pro `telegram-webhook`
+5. UI: card "Telegram" em Configurações
+6. Ajuste `morning-call` e `price-monitor` pra disparar pros dois canais
+
+---
+
+## Plano técnico resumido
+
+- **Schedulers já existem** (`morning-call` roda via cron, `price-monitor` idem) — só adiciono fanout pra Telegram
+- **Inteligência do Alfred não duplica** — webhook do Telegram chama `alfred-chat` internamente
+- **Segurança**: `/start CODIGO` valida contra `telegram_pairing_codes` (10 min, single-use). Ordens condicionais **continuam exigindo assinatura Privy no app** — Telegram só notifica e linka, nunca executa
+- **WhatsApp não é tocado** — continua funcionando paralelamente
+
+---
+
+## O que preciso de você
+
+1. **Confirma o plano** (ou ajusta o que quiser)
+2. **Cria o bot no BotFather** e me manda o token quando estiver pronto
+3. Me confirma o **username do bot** (pra eu hardcodar o link `t.me/<username>?start=...` na UI)
