@@ -124,32 +124,54 @@ serve(async (req: Request) => {
 
       triggered++;
 
-      // Get user's WhatsApp number
+      // Build alert message once
+      let message = "";
+      const priceBRL = (currentPrice * brlRate).toFixed(2);
+      if (order.type === "swap") {
+        message = `🎯 *Whaile Alert*: ${token} atingiu $${currentPrice.toFixed(2)} (R$ ${priceBRL})!\n\nSua ordem de compra de ${order.amount} ${order.to_token} está pronta.\n\nAcesse a Whaile para confirmar a operação.`;
+      } else {
+        message = `🔔 *Whaile Alert*: ${token} atingiu $${currentPrice.toFixed(2)} (R$ ${priceBRL})!\n\nSeu alerta de preço foi ativado.`;
+      }
+
+      // Fan out: WhatsApp + Telegram
       if (order.user_id) {
-        const { data: profile } = await supabaseAdmin
-          .from("profiles")
-          .select("whatsapp_number")
-          .eq("user_id", order.user_id)
-          .single();
+        const [{ data: profile }, { data: tgConn }, { data: pref }] = await Promise.all([
+          supabaseAdmin
+            .from("profiles")
+            .select("whatsapp_number")
+            .eq("user_id", order.user_id)
+            .single(),
+          supabaseAdmin
+            .from("telegram_connections")
+            .select("telegram_chat_id")
+            .eq("user_id", order.user_id)
+            .eq("is_active", true)
+            .maybeSingle(),
+          supabaseAdmin
+            .from("alfred_preferences")
+            .select("telegram_enabled, telegram_price_alerts")
+            .eq("user_id", order.user_id)
+            .maybeSingle(),
+        ]);
 
         if (profile?.whatsapp_number) {
-          let message = "";
-          const priceBRL = (currentPrice * brlRate).toFixed(2);
-
-          if (order.type === "swap") {
-            message = `🎯 Whaile Alert: ${token} atingiu $${currentPrice.toFixed(2)} (R$ ${priceBRL})!\n\nSua ordem de compra de ${order.amount} ${order.to_token} está pronta.\n\nAcesse a Whaile para confirmar a operação.`;
-          } else {
-            message = `🔔 Whaile Alert: ${token} atingiu $${currentPrice.toFixed(2)} (R$ ${priceBRL})!\n\nSeu alerta de preço foi ativado.`;
-          }
-
           await sendWhatsApp(profile.whatsapp_number, message, order.user_id, order.wallet_address);
-          
           await supabaseAdmin
             .from("conditional_orders")
             .update({ whatsapp_notified: true })
             .eq("id", order.id);
         }
+
+        const tgAllowed = (pref?.telegram_enabled !== false) && (pref?.telegram_price_alerts !== false);
+        if (tgConn?.telegram_chat_id && tgAllowed) {
+          await sendTelegram(tgConn.telegram_chat_id, message, order);
+          await supabaseAdmin
+            .from("conditional_orders")
+            .update({ telegram_notified: true })
+            .eq("id", order.id);
+        }
       }
+
     }
 
     return new Response(
