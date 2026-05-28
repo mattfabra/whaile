@@ -17,6 +17,12 @@ export interface KnownToken {
   logoUrl?: string;
   isWrappedNative?: boolean;
   isProjectToken?: boolean;
+  /**
+   * Tokens que representam posições de investimento na Whaile
+   * (Staking, Renda Real, Lending collateral). Não devem aparecer
+   * como "tokens" no Personal Portfolio — só nas seções de investimento.
+   */
+  isInvestmentToken?: boolean;
 }
 
 // Tokens conhecidos na Solana (mainnet-beta)
