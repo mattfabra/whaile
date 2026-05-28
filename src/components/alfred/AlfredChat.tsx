@@ -334,31 +334,10 @@ export function AlfredChat() {
         </div>
       </div>
 
-      {/* Confirmation modal — Liquidity uses the rich Earn dialog; everything else uses Alfred's generic confirm */}
-      {confirmationData && isLiquidityFlow && liquidityIntent && (
-        <LiquidityZapInDialog
-          key={confirmationData.id || `liq-${confirmationData.summary}`}
-          open={true}
-          pool={liquidityIntent.pool}
-          initialSource={liquidityIntent.initialSource}
-          initialSourceAmount={liquidityIntent.initialSourceAmount}
-          initialBrlAmount={liquidityIntent.initialBrlAmount}
-          onClose={() => {
-            // If success already fired, the dialog also calls onClose right after — skip cancel msg.
-            if (liquiditySucceededRef.current) {
-              liquiditySucceededRef.current = false;
-              return;
-            }
-            cancelOperation();
-          }}
-          onSuccess={() => {
-            liquiditySucceededRef.current = true;
-            // Dialog handled signing + its own toast; just record extrato in chat.
-            void confirmOperation({ success: true });
-          }}
-        />
-      )}
-      {confirmationData && !isLiquidityFlow && (
+      {/* Confirmation modal — Alfred sempre usa o modal genérico de confirmação.
+          Liquidez não abre mais o LiquidityZapInDialog (que pediria escolha de par/valor):
+          o Alfred já coletou tudo no chat, então o usuário só precisa confirmar/cancelar. */}
+      {confirmationData && (
         <AlfredConfirmationModal
           key={confirmationData.id || `${confirmationData.operation || 'op'}-${confirmationData.summary}`}
           data={confirmationData}
