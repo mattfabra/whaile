@@ -190,14 +190,23 @@ serve(async (req: Request) => {
     for (const pref of prefs) {
       const tokens = pref.tokens_of_interest || ["BTC", "ETH", "SOL"];
 
-      // Get user's WhatsApp number
-      const { data: profile } = await supabaseAdmin
-        .from("profiles")
-        .select("whatsapp_number")
-        .eq("user_id", pref.user_id)
-        .single();
+      // Get user's WhatsApp number AND telegram connection
+      const [{ data: profile }, { data: tgConn }] = await Promise.all([
+        supabaseAdmin
+          .from("profiles")
+          .select("whatsapp_number")
+          .eq("user_id", pref.user_id)
+          .single(),
+        supabaseAdmin
+          .from("telegram_connections")
+          .select("telegram_chat_id")
+          .eq("user_id", pref.user_id)
+          .eq("is_active", true)
+          .maybeSingle(),
+      ]);
 
-      if (!profile?.whatsapp_number) continue;
+      const tgEnabled = pref.telegram_enabled !== false;
+      const tgChatId = tgConn?.telegram_chat_id;
 
       // Morning Call check — match hour, within 30min window of the configured minute
       if (
@@ -206,7 +215,12 @@ serve(async (req: Request) => {
         Math.abs(brtMinute - (pref.morning_call_minute || 0)) < 30
       ) {
         const message = buildMorningCallMessage(prices, brlRate, tokens);
-        await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
+        if (profile?.whatsapp_number) {
+          await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
+        }
+        if (tgChatId && tgEnabled && pref.telegram_morning_call !== false) {
+          await sendTelegram(supabaseUrl, anonKey, tgChatId, message);
+        }
         morningCallsSent++;
         console.log(`[morning-call] Sent to ${pref.user_id}`);
       }
@@ -219,11 +233,17 @@ serve(async (req: Request) => {
         brtMinute < 30
       ) {
         const message = buildWeeklyReportMessage(prices, brlRate, tokens);
-        await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
+        if (profile?.whatsapp_number) {
+          await sendWhatsApp(supabaseUrl, anonKey, profile.whatsapp_number, message, pref.user_id);
+        }
+        if (tgChatId && tgEnabled && pref.telegram_weekly_report !== false) {
+          await sendTelegram(supabaseUrl, anonKey, tgChatId, message);
+        }
         weeklyReportsSent++;
         console.log(`[morning-call] Weekly report sent to ${pref.user_id}`);
       }
     }
+
 
     return new Response(
       JSON.stringify({
