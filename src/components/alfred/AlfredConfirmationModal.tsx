@@ -29,11 +29,46 @@ const operationLabels: Record<string, string> = {
   liquidez_resgate: "Resgate de Liquidez",
   resgate_liquidez: "Resgate de Liquidez",
   renda_real: "Renda Real",
-  emprestar: "Emprestar",
+  renda_real_resgate: "Resgate de Renda Real",
+  emprestar: "Emprestar (garantia)",
+  emprestar_resgate: "Resgatar Emprestado",
   pegar_emprestado: "Pegar Emprestado",
+  pagar_emprestimo: "Pagar Empréstimo",
+  adicionar_garantia: "Adicionar Garantia",
   transfer: "Enviar para endereço externo",
   unstaking: "Resgatar Staking",
 };
+
+// Banner explicativo p/ evitar confusão entre os 3 produtos Kamino
+function getKaminoProductBanner(operation: string, details: Record<string, any>): { title: string; subtitle: string; tone: "yield" | "collateral" | "borrow" } | null {
+  if (operation === "renda_real" || operation === "renda_real_resgate") {
+    const product = String(details?.product || "").toLowerCase();
+    if (product === "kamino") {
+      return {
+        title: "💵 Dólar Rendendo (Renda Real)",
+        subtitle: "Investimento em USDC pra render ~6% a.a. Não é empréstimo nem garantia.",
+        tone: "yield",
+      };
+    }
+    if (product === "maple") return { title: "🇺🇸 Renda Fixa Americana", subtitle: "Investimento em syrupUSDC.", tone: "yield" };
+    if (product === "protected") return { title: "🛡️ Investimento Protegido", subtitle: "70% Kamino + 30% Maple.", tone: "yield" };
+  }
+  if (operation === "emprestar" || operation === "emprestar_resgate") {
+    return {
+      title: "🔒 Emprestar — Depósito de garantia (Kamino Lending)",
+      subtitle: "Deposita o token como colateral para liberar crédito depois. Não é o produto Dólar Rendendo.",
+      tone: "collateral",
+    };
+  }
+  if (operation === "pegar_emprestado" || operation === "pagar_emprestimo" || operation === "adicionar_garantia") {
+    return {
+      title: "💳 Empréstimo (Kamino)",
+      subtitle: "Operação de crédito — diferente de Renda Real.",
+      tone: "borrow",
+    };
+  }
+  return null;
+}
 
 export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting = false }: Props) {
   const label = operationLabels[data.operation] || data.operation;
