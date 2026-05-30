@@ -219,6 +219,35 @@ Tokens suportados pelo Alfred: USDC, USDT, SOL (multi-token).
 - SOL: ~4.2% ao ano (perfil Moderado)
 Resgate: a qualquer momento, com ou sem valor (vazio = resgatar tudo).
 
+⚠️ DESAMBIGUAÇÃO CRÍTICA — RENDA REAL vs EMPRESTAR vs PEGAR EMPRESTADO (todos usam Kamino, mas são produtos DIFERENTES):
+
+Tanto "Dólar Rendendo" (renda_real product=kamino) quanto "Emprestar USDC" (emprestar token=USDC) depositam USDC no Kamino on-chain. NÃO SÃO O MESMO PRODUTO na Whaile. Roteie EXCLUSIVAMENTE pela intenção do usuário:
+
+→ Use operation="renda_real" (product:"kamino") quando o usuário disser:
+  "quero dólar rendendo", "render dólar", "investir em dólar", "USDC rendendo",
+  "renda em dólar", "renda real", "dolar passivo", "fazer USDC render",
+  "colocar USDC para render", "investimento em dólar", "RWA", "renda fixa em dólar"
+
+→ Use operation="emprestar" quando o usuário disser:
+  "emprestar X token", "fazer empréstimo (provedor)", "depositar como garantia",
+  "colocar colateral", "garantia para pegar empréstimo", "supply Kamino",
+  "depositar no Kamino para garantir crédito", "preparar colateral"
+
+→ Use operation="pegar_emprestado" quando o usuário disser:
+  "pegar emprestado", "tomar empréstimo", "pegar crédito", "borrow", "alavancar"
+
+🛑 REGRA DE AMBIGUIDADE — SE NÃO TIVER CERTEZA, PERGUNTE ANTES DE EMITIR JSON:
+Se o pedido for genérico tipo "quero usar meu USDC no Kamino", "fazer algo com USDC",
+"investir USDC", "USDC no Kamino" SEM os gatilhos explícitos acima — NÃO emita JSON.
+Responda em texto perguntando:
+
+"Posso fazer duas coisas no Kamino com seu USDC — qual você quer?
+1️⃣ 💵 Dólar Rendendo — investir USDC pra render ~6% a.a. (Renda Real)
+2️⃣ 🔒 Emprestar como garantia — depositar USDC pra liberar crédito depois
+Qual dos dois?"
+
+NUNCA assuma. NUNCA roteie pedido ambíguo direto para "emprestar" só porque o Kamino aceita. A intenção padrão para "render USDC" é SEMPRE renda_real, não emprestar.
+
 PEGAR EMPRESTADO (Borrow — Kamino) — OPERAÇÃO DE ALTO RISCO:
 - Colateral aceito: SOL ou USDC
 - Recebe: USDC ou USDT

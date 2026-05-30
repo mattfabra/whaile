@@ -29,11 +29,46 @@ const operationLabels: Record<string, string> = {
   liquidez_resgate: "Resgate de Liquidez",
   resgate_liquidez: "Resgate de Liquidez",
   renda_real: "Renda Real",
-  emprestar: "Emprestar",
+  renda_real_resgate: "Resgate de Renda Real",
+  emprestar: "Emprestar (garantia)",
+  emprestar_resgate: "Resgatar Emprestado",
   pegar_emprestado: "Pegar Emprestado",
+  pagar_emprestimo: "Pagar Empréstimo",
+  adicionar_garantia: "Adicionar Garantia",
   transfer: "Enviar para endereço externo",
   unstaking: "Resgatar Staking",
 };
+
+// Banner explicativo p/ evitar confusão entre os 3 produtos Kamino
+function getKaminoProductBanner(operation: string, details: Record<string, any>): { title: string; subtitle: string; tone: "yield" | "collateral" | "borrow" } | null {
+  if (operation === "renda_real" || operation === "renda_real_resgate") {
+    const product = String(details?.product || "").toLowerCase();
+    if (product === "kamino") {
+      return {
+        title: "💵 Dólar Rendendo (Renda Real)",
+        subtitle: "Investimento em USDC pra render ~6% a.a. Não é empréstimo nem garantia.",
+        tone: "yield",
+      };
+    }
+    if (product === "maple") return { title: "🇺🇸 Renda Fixa Americana", subtitle: "Investimento em syrupUSDC.", tone: "yield" };
+    if (product === "protected") return { title: "🛡️ Investimento Protegido", subtitle: "70% Kamino + 30% Maple.", tone: "yield" };
+  }
+  if (operation === "emprestar" || operation === "emprestar_resgate") {
+    return {
+      title: "🔒 Emprestar — Depósito de garantia (Kamino Lending)",
+      subtitle: "Deposita o token como colateral para liberar crédito depois. Não é o produto Dólar Rendendo.",
+      tone: "collateral",
+    };
+  }
+  if (operation === "pegar_emprestado" || operation === "pagar_emprestimo" || operation === "adicionar_garantia") {
+    return {
+      title: "💳 Empréstimo (Kamino)",
+      subtitle: "Operação de crédito — diferente de Renda Real.",
+      tone: "borrow",
+    };
+  }
+  return null;
+}
 
 export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting = false }: Props) {
   const label = operationLabels[data.operation] || data.operation;
@@ -94,6 +129,22 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
         </DialogHeader>
 
         <div className="space-y-3 py-2">
+          {(() => {
+            const banner = getKaminoProductBanner(data.operation, data.details || {});
+            if (!banner) return null;
+            const toneClass =
+              banner.tone === "yield"
+                ? "border-primary/40 bg-primary/10 text-foreground"
+                : banner.tone === "collateral"
+                ? "border-amber-500/40 bg-amber-500/10 text-foreground"
+                : "border-destructive/40 bg-destructive/10 text-foreground";
+            return (
+              <div className={`rounded-lg border p-3 text-xs space-y-1 ${toneClass}`}>
+                <div className="font-semibold text-sm">{banner.title}</div>
+                <div className="text-muted-foreground">{banner.subtitle}</div>
+              </div>
+            );
+          })()}
           <p className="text-sm text-foreground">{data.summary}</p>
 
           {/* Transfer-specific irreversibility warning */}
