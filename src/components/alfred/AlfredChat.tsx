@@ -107,57 +107,51 @@ export function AlfredChat() {
     let toastResolved = false;
     let toastStarted = false;
 
+    // Snapshot the confirmation BEFORE dismissing, so confirmOperation()
+    // can still generate the extrato after the modal is gone.
+    const snapshot = confirmationData;
+
+    // Start the progress toast and close the Whaile modal IMMEDIATELY.
+    // The Privy signing modal opens next; progress is conveyed via toasts.
+    // This is the universal "close on confirm" behavior the user expects for
+    // ALL operations (swap, staking, liquidez, renda real, emprestar) — both
+    // open and resgate — regardless of whether the underlying executor wires
+    // up onSignatureSent (which not all do).
+    txToast.start('Enviando à rede Solana', progressToastId);
+    toastStarted = true;
+    dismissConfirmation();
+
     const handleSignatureSent = (sig: string) => {
-      console.log(`✍️ [AlfredChat] Signature received (${sig.slice(0, 8)}…), dismissing modal.`);
+      console.log(`✍️ [AlfredChat] Signature received (${sig.slice(0, 8)}…)`);
       capturedSignature = sig;
-      txToast.start('Enviando à rede Solana', progressToastId);
-      toastStarted = true;
-      dismissConfirmation();
     };
 
     try {
-      const result = await execute(confirmationData, { onSignatureSent: handleSignatureSent });
+      const result = await execute(snapshot, { onSignatureSent: handleSignatureSent });
       await confirmOperation(result);
 
       const sigToShow = result.txSignature || capturedSignature;
       const isTimeoutError = !result.success && /demorou|timeout|confirmação/i.test(result.error || '');
 
       if (result.success) {
-        if (toastStarted) {
-          txToast.confirm(progressToastId, sigToShow, 'Operação concluída');
-          toastResolved = true;
-        } else {
-          toast.success('Operação realizada com sucesso! ✅');
-        }
+        txToast.confirm(progressToastId, sigToShow, 'Operação concluída');
+        toastResolved = true;
       } else if (isTimeoutError && sigToShow) {
-        if (toastStarted) {
-          txToast.confirm(progressToastId, sigToShow, 'Enviada — confirmação pendente');
-          toastResolved = true;
-        } else {
-          toast.success('Transação enviada — confirmação pendente. Verifique no Solscan.');
-        }
+        txToast.confirm(progressToastId, sigToShow, 'Enviada — confirmação pendente');
+        toastResolved = true;
       } else {
-        if (toastStarted) {
-          txToast.fail(progressToastId, result.error || 'Operação falhou');
-          toastResolved = true;
-        } else {
-          toast.error(result.error || 'Operação falhou');
-        }
+        txToast.fail(progressToastId, result.error || 'Operação falhou');
+        toastResolved = true;
       }
     } catch (err: any) {
       console.error('[AlfredChat] handleConfirm unexpected error:', err);
-      if (toastStarted) {
-        txToast.fail(progressToastId, err?.message || 'Erro inesperado');
-        toastResolved = true;
-      } else {
-        toast.error(err?.message || 'Erro inesperado');
-      }
+      txToast.fail(progressToastId, err?.message || 'Erro inesperado');
+      toastResolved = true;
     } finally {
-      // Safety net: never leave the "Enviando à rede Solana..." toast (duration: Infinity) hanging.
+      // Safety net: never leave the "Enviando à rede Solana..." toast hanging.
       if (toastStarted && !toastResolved) {
         txToast.dismiss(progressToastId);
       }
-      dismissConfirmation();
     }
   };
 
