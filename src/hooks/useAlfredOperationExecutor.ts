@@ -850,8 +850,10 @@ export function useAlfredOperationExecutor() {
     }
 
     const amount = extractAmount(data);
-    const fullRepay = d.fullRepay === true || (!amount || amount <= 0) ||
-      /\b(tudo|total|100\s*%|quitar|integral)\b/i.test(`${JSON.stringify(d)} ${data.summary || ''}`);
+    const haystack = `${JSON.stringify(d)} ${data.summary || ''} ${(data as any).userMessage || ''}`;
+    const fullRepay = d.fullRepay === true || d.all === true || d.max === true ||
+      (!amount || amount <= 0) ||
+      /\b(tudo|todo|toda|todas|todos|total|100\s*%|quitar|quita[rç][aã]o|integral|inteir[ao]|completo|completa|max(?:imo|imum)?|posi[cç][aã]o|resgat[ae]\s+(?:toda|tudo|completo|integral|posi[cç][aã]o)|pagar\s+(?:tudo|todo|toda|integral|completo))\b/i.test(haystack);
     const amt: number | 'all' = fullRepay ? 'all' : amount;
 
     const tx = await buildKaminoRepay(new PublicKey(address), amt, token);
