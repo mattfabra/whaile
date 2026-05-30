@@ -236,6 +236,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
         detail: { timestamp: Date.now(), source: 'protected-rwa-withdraw' },
       }));
       setStatus('success');
+      clearCachedRwaBalance(address, CACHE_ASSET);
       setBalance(0);
       setTimeout(() => setStatus('idle'), 3000);
       void refresh();
