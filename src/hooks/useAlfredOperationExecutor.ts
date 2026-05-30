@@ -791,8 +791,10 @@ export function useAlfredOperationExecutor() {
     }
 
     const amount = extractAmount(data);
-    const fullWithdraw = d.fullWithdraw === true || (!amount || amount <= 0) ||
-      /\b(tudo|total|100\s*%|completo)\b/i.test(`${JSON.stringify(d)} ${data.summary || ''}`);
+    const haystack = `${JSON.stringify(d)} ${data.summary || ''} ${(data as any).userMessage || ''}`;
+    const fullWithdraw = d.fullWithdraw === true || d.all === true || d.max === true ||
+      (!amount || amount <= 0) ||
+      /\b(tudo|todo|toda|todas|todos|total|100\s*%|completo|completa|integral|inteir[ao]|max(?:imo|imum)?|posi[cç][aã]o|resgat[ae]\s+(?:toda|tudo|completo|integral|posi[cç][aã]o))\b/i.test(haystack);
     const amt: number | 'all' = fullWithdraw ? 'all' : amount;
 
     const tx = await buildKaminoWithdraw(new PublicKey(address), amt, token);
