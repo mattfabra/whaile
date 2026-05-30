@@ -129,6 +129,22 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
         </DialogHeader>
 
         <div className="space-y-3 py-2">
+          {(() => {
+            const banner = getKaminoProductBanner(data.operation, data.details || {});
+            if (!banner) return null;
+            const toneClass =
+              banner.tone === "yield"
+                ? "border-primary/40 bg-primary/10 text-foreground"
+                : banner.tone === "collateral"
+                ? "border-amber-500/40 bg-amber-500/10 text-foreground"
+                : "border-destructive/40 bg-destructive/10 text-foreground";
+            return (
+              <div className={`rounded-lg border p-3 text-xs space-y-1 ${toneClass}`}>
+                <div className="font-semibold text-sm">{banner.title}</div>
+                <div className="text-muted-foreground">{banner.subtitle}</div>
+              </div>
+            );
+          })()}
           <p className="text-sm text-foreground">{data.summary}</p>
 
           {/* Transfer-specific irreversibility warning */}
