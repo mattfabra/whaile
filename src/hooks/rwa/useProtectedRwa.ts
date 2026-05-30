@@ -27,17 +27,32 @@ import {
 import { getTokenAccountsByOwnerCached } from '@/services/solana/rpcCache';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
+import {
+  getCachedRwaBalance,
+  setCachedRwaBalance,
+  clearCachedRwaBalance,
+} from './rwaBalanceCache';
 
 const ASSET_KAMINO = 'PROTECTED-KAMINO';
 const ASSET_METEORA = 'PROTECTED-METEORA';
+const CACHE_ASSET = 'PROTECTED'; // single cache slot covers both legs
 
 export const useProtectedRwa = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
-  const [balance, setBalance] = useState(0);
+  // Seed from persistent cache so the card survives full page reloads even
+  // before the DB query returns.
+  const [balance, setBalance] = useState(() => getCachedRwaBalance(address, CACHE_ASSET));
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (address) {
+      const cached = getCachedRwaBalance(address, CACHE_ASSET);
+      if (cached > 0) setBalance((prev) => (prev > 0 ? prev : cached));
+    }
+  }, [address]);
 
   const refresh = useCallback(async () => {
     // Don't zero the balance on transient address loss — the RWA position
@@ -57,12 +72,23 @@ export const useProtectedRwa = (): UseRwaProduct => {
       if (total < 0) total = 0;
       earliest = (data[0] as any)?.created_at || null;
     }
-    console.log('[useProtectedRwa] refresh', { wallet: address, total, earliest });
-    // Preserve previous balance on transient zeros (e.g. DB error swallowed).
-    setBalance((prev) => (total === 0 && prev > 0 && dbErr ? prev : total));
+    const cached = getCachedRwaBalance(address, CACHE_ASSET);
+    console.log('[useProtectedRwa] refresh', { wallet: address, total, cached, earliest, dbErr });
+    let finalBal: number;
+    if (total > 0) {
+      finalBal = total;
+    } else if (dbErr) {
+      // DB error → keep last known good (cached or previous state).
+      finalBal = Math.max(cached, balance);
+    } else {
+      // DB said 0 → trust cached value (cleared explicitly on successful withdraw).
+      finalBal = cached;
+    }
+    setBalance(finalBal);
+    if (finalBal > 0) setCachedRwaBalance(address, CACHE_ASSET, finalBal);
     setFirstDepositAt(earliest);
     setStatus('idle');
-  }, [address]);
+  }, [address, balance]);
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
@@ -210,6 +236,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
         detail: { timestamp: Date.now(), source: 'protected-rwa-withdraw' },
       }));
       setStatus('success');
+      clearCachedRwaBalance(address, CACHE_ASSET);
       setBalance(0);
       setTimeout(() => setStatus('idle'), 3000);
       void refresh();
