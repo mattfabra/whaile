@@ -743,7 +743,7 @@ async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
   }
 }
 
-async function fetchPricesFallback(): Promise<string> {
+async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
   try {
     const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token";
     const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
@@ -758,11 +758,16 @@ async function fetchPricesFallback(): Promise<string> {
     for (const [id, data] of Object.entries(json) as any) {
       const symbol = symbolMap[id] || id.toUpperCase();
       if (data?.usd) {
+        const usd = Number(data.usd);
         const change = data.usd_24h_change ? ` (${data.usd_24h_change > 0 ? "+" : ""}${data.usd_24h_change.toFixed(2)}%)` : "";
-        lines.push(`${symbol}: $${Number(data.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
+        const brlPart = usdBrlRate && usdBrlRate > 0
+          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`
+          : "";
+        lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
       }
     }
-    return lines.length ? `PREÇOS ATUAIS (fallback):\n${lines.join("\n")}` : "";
+    const header = `PREÇOS ATUAIS (fallback) — formato "TOKEN: $USD | R$ BRL":`;
+    return lines.length ? `${header}\n${lines.join("\n")}` : "";
   } catch (e) {
     console.error("Fallback price fetch error:", e);
     return "";
