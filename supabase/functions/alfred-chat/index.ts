@@ -696,7 +696,7 @@ async function fetchCryptoCompareNews(): Promise<string> {
   }
 }
 
-async function fetchRealtimePrices(): Promise<string> {
+async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
    try {
     // Use Jupiter Price API for real-time prices
     const mintMap: Record<string, string> = {
