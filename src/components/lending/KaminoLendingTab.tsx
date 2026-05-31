@@ -60,8 +60,12 @@ export function KaminoLendingTab() {
     load();
   }, []);
 
+  // USDC vive em "Renda Real" (Dólar Rendendo). Aqui só SOL e USDT.
+  const LENDING_TOKENS_FILTERED = LENDING_TOKENS.filter((t) => t !== 'USDC');
   // Posição por token: única fonte é on-chain (obligation via kamino-ktx).
-  const positions = onchainPositions.map((p) => ({ token: p.token, totalDeposited: p.amount }));
+  const positions = onchainPositions
+    .filter((p) => p.token !== 'USDC')
+    .map((p) => ({ token: p.token, totalDeposited: p.amount }));
   const loadPositions = refreshPositions;
 
 
@@ -281,7 +285,7 @@ export function KaminoLendingTab() {
       )}
 
 
-      {LENDING_TOKENS.map(token => {
+      {LENDING_TOKENS_FILTERED.map(token => {
         const reserve = reserves.find(r => r.token === token);
         const tokenInfo = KAMINO_TOKENS[token];
         const copy = TOKEN_COPY[token];
