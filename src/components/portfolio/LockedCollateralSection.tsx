@@ -5,11 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Lock } from "lucide-react";
 import { collateralManagementService, LockedCollateral } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
-
-// Helper function to format USD values with exactly 2 decimal places
-const formatUSDValue = (amount: number): string => {
-  return amount.toFixed(2);
-};
+import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { fmtBRL, fmtUSD } from "@/utils/moneyDisplay";
 
 // Helper function to format crypto amounts with dynamic precision
 const formatCryptoAmount = (amount: number): string => {
@@ -27,6 +24,7 @@ const formatCryptoAmount = (amount: number): string => {
 
 export const LockedCollateralSection: React.FC = () => {
   const { prices } = useCryptoPrices();
+  const { rate } = useUsdBrlRate();
   const lockedCollateral = collateralManagementService.getAllLockedCollateral();
 
   if (lockedCollateral.length === 0) {
@@ -34,6 +32,9 @@ export const LockedCollateralSection: React.FC = () => {
   }
 
   const totalLockedValue = collateralManagementService.getTotalLockedValue(prices);
+  const badgeLabel = rate
+    ? `${fmtBRL(totalLockedValue * rate)} (${fmtUSD(totalLockedValue)})`
+    : fmtUSD(totalLockedValue);
 
   return (
     <Card className="bg-card shadow-md border-orange-800/20 mt-4">
@@ -44,7 +45,7 @@ export const LockedCollateralSection: React.FC = () => {
             Colateral Bloqueado
           </CardTitle>
           <Badge className="bg-orange-500/20 text-orange-400 hover:bg-orange-500/30">
-            ${formatUSDValue(totalLockedValue)}
+            {badgeLabel}
           </Badge>
         </div>
       </CardHeader>
