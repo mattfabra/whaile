@@ -697,9 +697,8 @@ async function fetchCryptoCompareNews(): Promise<string> {
 }
 
 async function fetchRealtimePrices(): Promise<string> {
-  try {
+   try {
     // Use Jupiter Price API for real-time prices
-    const ids = "SOL,BTC,ETH,USDT,USDC,BONK,JUP,RAY,PYTH,RNDR";
     const mintMap: Record<string, string> = {
       SOL: "So11111111111111111111111111111111111111112",
       BTC: "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
@@ -716,28 +715,31 @@ async function fetchRealtimePrices(): Promise<string> {
     const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
     if (!res.ok) {
       console.error("Jupiter Price API error:", res.status);
-      // Fallback to CoinGecko if Jupiter fails
-      return await fetchPricesFallback();
+      return await fetchPricesFallback(usdBrlRate);
     }
     const json = await res.json();
     const lines: string[] = [];
     const mintToSymbol = Object.fromEntries(Object.entries(mintMap).map(([s, m]) => [m, s]));
-    // Jupiter v3 retorna { [mint]: { usdPrice, priceChange24h, ... } } — SEM wrapper `data`
     const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
     for (const [mint, data] of Object.entries(root || {}) as any) {
       const symbol = mintToSymbol[mint] || mint;
       const price = data?.usdPrice ?? data?.price;
       if (price) {
+        const usd = Number(price);
         const change = typeof data?.priceChange24h === "number"
           ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
           : "";
-        lines.push(`${symbol}: $${Number(price).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
+        const brlPart = usdBrlRate && usdBrlRate > 0
+          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`
+          : "";
+        lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
       }
     }
-    return lines.length ? `PREÇOS ATUAIS (Jupiter - tempo real):\n${lines.join("\n")}` : "";
+    const header = `PREÇOS ATUAIS (Jupiter - tempo real) — formato "TOKEN: $USD | R$ BRL":`;
+    return lines.length ? `${header}\n${lines.join("\n")}` : "";
   } catch (e) {
     console.error("Jupiter price fetch error:", e);
-    return await fetchPricesFallback();
+    return await fetchPricesFallback(usdBrlRate);
   }
 }
 
