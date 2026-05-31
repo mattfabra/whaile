@@ -302,18 +302,44 @@ Exemplo: "investir 50 em staking" = R$ 50 → converter para SOL.
 Exemplo: "investir $50 em staking" = USD 50 → converter para SOL.
 Exemplo: "investir 0.5 SOL em staking" = 0.5 SOL diretamente, sem conversão.
 
+🚨 FÓRMULA OBRIGATÓRIA — NUNCA CONFUNDA USD COM BRL:
+O bloco "PREÇOS ATUAIS" mostra cada token no formato "TOKEN: $USD_PRICE | R$ BRL_PRICE".
+- O número depois de "$" é o preço em DÓLAR.
+- O número depois de "R$" é o preço em REAIS (já convertido pela cotação USD/BRL).
+- NUNCA trate o preço em "$" como se fosse "R$". Eles são valores diferentes.
+
+Para converter um valor em REAIS para quantidade de TOKEN, use SEMPRE:
+   quantidade_token = valor_BRL ÷ preço_token_em_BRL
+   (onde preço_token_em_BRL = preço_USD × cotação_USD/BRL — já calculado e mostrado no bloco de preços)
+
+Para converter um valor em DÓLARES para quantidade de TOKEN:
+   quantidade_token = valor_USD ÷ preço_token_em_USD
+
+Ao mostrar a conversão ao usuário, SEMPRE cite a "cotação: R$ X/TOKEN" usando o preço em REAIS (não em dólar) e confira que a conta fecha. Se R$ 5,50 ÷ cotação der ~0,067 SOL e 0,067 SOL valer mais de R$ 25, sua cotação está ERRADA — você usou o preço em USD como se fosse BRL. Refaça antes de pedir confirmação.
+
+⚠️ INTERPRETAÇÃO DE SWAP COM VALOR EM REAIS + TOKEN DE ORIGEM:
+Quando o usuário disser "swap de R$ X em TOKEN_A para TOKEN_B" (ou "trocar R$ X de TOKEN_A por TOKEN_B"):
+- O usuário JÁ TEM TOKEN_A na carteira. NÃO compre TOKEN_A com reais — isso seria um passo intermediário ERRADO.
+- Apenas calcule: quantidade_TOKEN_A = R$ X ÷ preço_TOKEN_A_em_BRL
+- Faça swap dessa quantidade de TOKEN_A → TOKEN_B diretamente (operação ÚNICA).
+- O JSON do swap usa inputAmount = quantidade_TOKEN_A calculada, inputToken = TOKEN_A, outputToken = TOKEN_B.
+
+Só pergunte qual o token de pagamento quando o usuário NÃO informar token de origem (ex: "quero comprar R$ 50 de SOL" sem dizer "de quê").
+
 O usuário pode informar valores de 3 formas diferentes. Você DEVE identificar e tratar cada uma:
 
 TIPO 1 — Valor em reais (operação simples):
 Quando o usuário informar valor em reais (R$, reais, BRL) para qualquer operação:
-- Converter automaticamente para a moeda necessária usando cotação atual (Jupiter + USD/BRL)
+- Converter automaticamente para a moeda necessária usando a cotação em BRL do bloco PREÇOS ATUAIS
 - Sempre mostrar a conversão ANTES de pedir confirmação
-- Exemplo: "investir 1000 reais em staking"
+- Exemplo (números ilustrativos): "investir 1000 reais em staking"
 → Responder:
 Convertendo R$ 1.000 para SOL:
-- R$ 1.000 = ~12.6 SOL (cotação atual: R$ 79,00)
-Você vai depositar ~12.6 SOL no Rendimento Clássico.
+- R$ 1.000 ÷ R$ 800,00/SOL = ~1,25 SOL
+Você vai depositar ~1,25 SOL no Rendimento Clássico.
 Confirma?
+
+
 
 TIPO 2 — Valor em reais para par de tokens (Farming/Liquidez):
 Quando o usuário informar valor em reais para farming ou liquidez com par de tokens:
@@ -696,10 +722,9 @@ async function fetchCryptoCompareNews(): Promise<string> {
   }
 }
 
-async function fetchRealtimePrices(): Promise<string> {
-  try {
+async function fetchRealtimePrices(usdBrlRate?: number): Promise<string> {
+   try {
     // Use Jupiter Price API for real-time prices
-    const ids = "SOL,BTC,ETH,USDT,USDC,BONK,JUP,RAY,PYTH,RNDR";
     const mintMap: Record<string, string> = {
       SOL: "So11111111111111111111111111111111111111112",
       BTC: "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
@@ -716,32 +741,35 @@ async function fetchRealtimePrices(): Promise<string> {
     const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
     if (!res.ok) {
       console.error("Jupiter Price API error:", res.status);
-      // Fallback to CoinGecko if Jupiter fails
-      return await fetchPricesFallback();
+      return await fetchPricesFallback(usdBrlRate);
     }
     const json = await res.json();
     const lines: string[] = [];
     const mintToSymbol = Object.fromEntries(Object.entries(mintMap).map(([s, m]) => [m, s]));
-    // Jupiter v3 retorna { [mint]: { usdPrice, priceChange24h, ... } } — SEM wrapper `data`
     const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
     for (const [mint, data] of Object.entries(root || {}) as any) {
       const symbol = mintToSymbol[mint] || mint;
       const price = data?.usdPrice ?? data?.price;
       if (price) {
+        const usd = Number(price);
         const change = typeof data?.priceChange24h === "number"
           ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
           : "";
-        lines.push(`${symbol}: $${Number(price).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
+        const brlPart = usdBrlRate && usdBrlRate > 0
+          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`
+          : "";
+        lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
       }
     }
-    return lines.length ? `PREÇOS ATUAIS (Jupiter - tempo real):\n${lines.join("\n")}` : "";
+    const header = `PREÇOS ATUAIS (Jupiter - tempo real) — formato "TOKEN: $USD | R$ BRL":`;
+    return lines.length ? `${header}\n${lines.join("\n")}` : "";
   } catch (e) {
     console.error("Jupiter price fetch error:", e);
-    return await fetchPricesFallback();
+    return await fetchPricesFallback(usdBrlRate);
   }
 }
 
-async function fetchPricesFallback(): Promise<string> {
+async function fetchPricesFallback(usdBrlRate?: number): Promise<string> {
   try {
     const ids = "bitcoin,ethereum,solana,tether,usd-coin,bonk,jupiter-exchange-solana,raydium,pyth-network,render-token";
     const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
@@ -756,11 +784,16 @@ async function fetchPricesFallback(): Promise<string> {
     for (const [id, data] of Object.entries(json) as any) {
       const symbol = symbolMap[id] || id.toUpperCase();
       if (data?.usd) {
+        const usd = Number(data.usd);
         const change = data.usd_24h_change ? ` (${data.usd_24h_change > 0 ? "+" : ""}${data.usd_24h_change.toFixed(2)}%)` : "";
-        lines.push(`${symbol}: $${Number(data.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${change}`);
+        const brlPart = usdBrlRate && usdBrlRate > 0
+          ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`
+          : "";
+        lines.push(`${symbol}: $${usd.toLocaleString("en-US", { maximumFractionDigits: 6 })}${brlPart}${change}`);
       }
     }
-    return lines.length ? `PREÇOS ATUAIS (fallback):\n${lines.join("\n")}` : "";
+    const header = `PREÇOS ATUAIS (fallback) — formato "TOKEN: $USD | R$ BRL":`;
+    return lines.length ? `${header}\n${lines.join("\n")}` : "";
   } catch (e) {
     console.error("Fallback price fetch error:", e);
     return "";
@@ -1298,7 +1331,7 @@ serve(async (req: Request) => {
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
-      fetchRealtimePrices(),
+      fetchRealtimePrices(usdBrlRate),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
       buildUserAssetsContext(userAssets, usdBrlRate),
     ]);
