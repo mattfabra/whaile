@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { RefreshCw, TrendingUp, TrendingDown } from "lucide-react";
 import { Spinner } from "../ui/spinner";
-import { formatDecimal } from "@/lib/utils";
+import { MoneyDisplay } from "@/components/common/MoneyDisplay";
 
 interface PortfolioValueHeaderProps {
   portfolioValue: number;
@@ -17,13 +17,6 @@ interface PortfolioValueHeaderProps {
   formattedAvailableValue?: string;
   lockedValue?: number;
 }
-
-const formatBrazilianCurrency = (value: number): string => {
-  return `$${value.toLocaleString('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-};
 
 export const PortfolioValueHeader: React.FC<PortfolioValueHeaderProps> = ({
   portfolioValue,
@@ -91,7 +84,7 @@ export const PortfolioValueHeader: React.FC<PortfolioValueHeaderProps> = ({
                     <span className="text-sm font-medium text-foreground">Disponível</span>
                   </div>
                   <div className="text-lg font-bold">
-                    {formattedAvailableValue || formatBrazilianCurrency(availableValue)}
+                    <MoneyDisplay value={availableValue} size="md" stack />
                   </div>
                 </div>
                 
@@ -101,7 +94,7 @@ export const PortfolioValueHeader: React.FC<PortfolioValueHeaderProps> = ({
                     <span className="text-sm font-medium text-foreground">Bloqueado</span>
                   </div>
                   <div className="text-lg font-bold">
-                    {formatBrazilianCurrency(lockedValue)}
+                    <MoneyDisplay value={lockedValue} size="md" stack />
                   </div>
                 </div>
               </div>

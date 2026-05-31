@@ -6,6 +6,7 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useInsurancePortfolio } from "@/hooks/useInsurancePortfolio";
 import { CryptoLogo } from "@/components/common/CryptoLogo";
 import { CryptoBalanceDisplay } from "@/components/common/CryptoBalanceDisplay";
+import { MoneyDisplay } from "@/components/common/MoneyDisplay";
 import { Shield, Lock } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -79,7 +80,7 @@ export const AssetListItem = ({
       </div>
       <div className="text-right">
         <div className="font-medium">
-          {formatBrazilianCurrency(currentValue)}
+          <MoneyDisplay value={currentValue} symbol={asset.symbol} size="md" stack />
         </div>
         {lockedAmount > 0 && (
           <div className="text-xs text-orange-400 flex items-center justify-end gap-1">

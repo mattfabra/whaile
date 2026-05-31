@@ -290,6 +290,18 @@ Se faltar algum dos 3, pergunte APENAS o que falta:
 No JSON do swap, SEMPRE usar: "estimatedReceive": "calculado no momento da execução via Jupiter"
 
 VALORES EM REAIS E MOEDA COMO REFERÊNCIA (OBRIGATÓRIO):
+
+🇧🇷 REGRA DE INTERPRETAÇÃO DE VALORES (CRÍTICO — moeda padrão é REAL):
+- Número PURO sem símbolo ("invista 50", "compra 100", "coloca 200 em staking") → SEMPRE BRL (reais)
+- "R$ X", "X reais", "BRL X", "X BRL" → BRL (converter para token usando cotação atual)
+- "$ X", "X USD", "X dólares", "X dollars", "USD X" → USD (converter para token)
+- "X SOL", "X BTC", "X USDC", "X USDT" (com símbolo do token explícito) → quantidade NO TOKEN, NÃO converter
+- Quando ambíguo, ASSUMA SEMPRE BRL. O usuário brasileiro pensa em reais por padrão.
+
+Exemplo: "investir 50 em staking" = R$ 50 → converter para SOL.
+Exemplo: "investir $50 em staking" = USD 50 → converter para SOL.
+Exemplo: "investir 0.5 SOL em staking" = 0.5 SOL diretamente, sem conversão.
+
 O usuário pode informar valores de 3 formas diferentes. Você DEVE identificar e tratar cada uma:
 
 TIPO 1 — Valor em reais (operação simples):

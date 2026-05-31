@@ -1,7 +1,7 @@
 
 import { TooltipProps } from "recharts";
 import { TrendingUp, TrendingDown, Calendar, DollarSign } from "lucide-react";
-import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
+import { MoneyDisplay } from "@/components/common/MoneyDisplay";
 
 interface CustomTooltipProps extends TooltipProps<number, string> {
   data?: Array<{ name: string; timestamp: number; value: number }>;
@@ -60,7 +60,7 @@ export const PortfolioChartTooltipModern = ({
         <div>
           <p className="text-xs text-muted-foreground">Valor do Portfolio</p>
           <p className="text-lg font-bold text-foreground">
-            {formatBrazilianCurrency(currentValue || 0)}
+            <MoneyDisplay value={currentValue || 0} size="lg" stack />
           </p>
         </div>
       </div>

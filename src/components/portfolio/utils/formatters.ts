@@ -1,13 +1,12 @@
 
 import { formatCryptoBalanceSimple } from '@/utils/cryptoFormatters';
 
+// USD formatter (proper en-US). For BRL-primary display, use <MoneyDisplay />.
 export const formatBrazilianCurrency = (value: number): string => {
-  return value.toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
+  return `$${(value || 0).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).replace('R$', '$');
+  })}`;
 };
 
 export const formatCryptoAmount = (amount: number, symbol: string): string => {

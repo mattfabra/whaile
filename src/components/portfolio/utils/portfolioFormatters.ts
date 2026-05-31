@@ -1,6 +1,7 @@
-// Portfolio currency formatting — uses USD symbol with pt-BR decimal style ($5,21)
+// USD formatter for portfolio values (proper en-US, no comma confusion).
+// For BRL-primary display, use <MoneyDisplay /> from @/components/common/MoneyDisplay.
 export const formatBrazilianCurrency = (value: number): string => {
-  return `$${value.toLocaleString('pt-BR', {
+  return `$${(value || 0).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
