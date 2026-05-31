@@ -1305,7 +1305,7 @@ serve(async (req: Request) => {
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
-      fetchRealtimePrices(),
+      fetchRealtimePrices(usdBrlRate),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
       buildUserAssetsContext(userAssets, usdBrlRate),
     ]);
