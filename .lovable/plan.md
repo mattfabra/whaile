@@ -1,111 +1,136 @@
-# Integração Alfred ↔ Telegram
+# Plano: BRL como moeda principal + verificação de liquidez do Alfred
 
-Replicar no Telegram tudo que hoje existe no WhatsApp (Morning Call, resumo semanal, resumo do dia, alertas de preço, ordens condicionais) sem quebrar o canal WhatsApp atual. Telegram entra como **segundo canal**, mesma lógica.
+## Resumo
 
----
-
-## 1. Como você cria o bot (passo a passo seu, leva 2 min)
-
-1. No Telegram, abra `@BotFather`
-2. `/newbot` → nome: `Alfred Whaile` → username: `whaile_alfred_bot` (precisa terminar em `bot`)
-3. BotFather devolve um **token** tipo `7912345678:AAH...`
-4. `/setdescription`, `/setabouttext`, `/setuserpic` (opcional, mas recomendo: avatar do Alfred)
-5. `/setcommands` — colar:
-   ```
-   start - Conectar minha conta Whaile
-   portfolio - Ver meu portfólio agora
-   precos - Cotações rápidas BTC/ETH/SOL
-   alertas - Meus alertas ativos
-   ajuda - Como funciona
-   ```
-6. Me manda o **token** quando estiver pronto — vou pedir como secret `TELEGRAM_BOT_TOKEN`
-
-> Não vou usar o connector do Telegram do Lovable. O fluxo de bot pessoal funciona melhor com token direto (mais simples, sem gateway, webhook direto pro Supabase).
+Padronizar a exibição de valores em toda a Whaile para que o **BRL seja sempre a referência principal**, com o valor secundário em USD (ou em token, conforme o caso). Stablecoins (USDC/USDT) são a exceção: USD principal + `≈ R$ X,XX` secundário. A Tarefa 2 (modal de confirmação de liquidez via Alfred) **já está implementada** — vou validar e ajustar apenas se houver desvio.
 
 ---
 
-## 2. Banco de dados (1 migration)
+## Tarefa 1 — BRL principal
 
-**Nova tabela `telegram_connections`** — liga `chat_id` do Telegram ao `user_id` da Whaile:
-- `user_id`, `telegram_chat_id` (bigint, único), `telegram_username`, `connected_at`, `is_active`
-- RLS: usuário só vê/edita o próprio vínculo; service_role acessa tudo
+### Regra única de exibição
 
-**Nova tabela `telegram_pairing_codes`** — código temporário 6 dígitos pro fluxo de conexão:
-- `code` (único), `user_id`, `expires_at` (10 min), `consumed`
-- Acessada só por edge functions (service_role)
+Criar um helper central que recebe `{ usdValue, symbol?, rate }` e devolve `{ primary, secondary }`:
 
-**Reaproveitar tabelas existentes** (sem mexer):
-- `alfred_preferences` — adicionar colunas `telegram_enabled`, `telegram_morning_call`, `telegram_weekly_report`, `telegram_daily_summary`, `telegram_price_alerts`
-- `conditional_orders` — já tem `whatsapp_notified`, adicionar `telegram_notified`
-- `profiles` — adicionar `telegram_chat_id` (cache rápido, só pra header/UI)
+- **Token volátil** (SOL, BTC, ETH, JUP, jitoSOL, bSOL, etc.) → `primary = "R$ 1.234,56"` + `secondary = "$237.45"`
+- **Stablecoin** (USDC, USDT, DAI, PYUSD) → `primary = "$10.00"` + `secondary = "≈ R$ 52,30"`
+- **Sem rate disponível** → cai pro USD direto e omite o secundário (fallback seguro)
 
----
+Arquivos novos:
+- `src/utils/moneyDisplay.ts` — função `formatMoneyDisplay(usd, { symbol?, rate, brlValue? })` e tipo `MoneyDisplay`
+- `src/components/common/MoneyDisplay.tsx` — componente React `<MoneyDisplay value={...} symbol={...} size="lg|md|sm" />` que consome `useUsdBrlRate` internamente e renderiza primary + secondary com classes consistentes
 
-## 3. Edge Functions (4 novas + ajuste em 2 existentes)
+### Limpeza dos formatters quebrados
 
-### Novas
-1. **`telegram-webhook`** (`verify_jwt=false`) — recebe TODAS as mensagens do bot. Roteador:
-   - `/start CODIGO` → consome `telegram_pairing_codes`, cria `telegram_connections`, responde "Conectado ✅"
-   - `/start` (sem código) → "Vá em Configurações → Conectar Telegram na Whaile"
-   - `/portfolio`, `/precos`, `/alertas`, `/ajuda` → respostas diretas
-   - **Mensagem livre** → encaminha pro `alfred-chat` (mesmo cérebro do chat web), responde no Telegram. Reaproveita TODA a inteligência do Alfred.
-2. **`telegram-generate-code`** — usuário logado pede código de pareamento, devolve 6 dígitos
-3. **`telegram-send`** — utilitária interna (igual ao `send-whatsapp`), usada pelos schedulers
-4. **`telegram-set-webhook`** — você roda 1x pra registrar o webhook no Telegram (eu chamo pra você)
+Os helpers atuais geram `$ 1.234,56` (dólar com vírgula brasileira), o que é confuso e incorreto:
 
-### Ajustes em existentes
-- **`morning-call`** — depois de mandar WhatsApp, se `telegram_enabled`, manda também via `telegram-send`. Mesma mensagem (markdown do Telegram em vez de markdown do WhatsApp — pequena diferença de sintaxe)
-- **`price-monitor`** — idem, dispara Telegram quando ordem/alerta bate
+- `src/components/portfolio/utils/portfolioFormatters.ts` → reescrever para gerar `R$ 1.234,56`
+- `src/components/portfolio/utils/formatters.ts` → idem (deprecar `formatBrazilianCurrency` legado)
+- `src/components/portfolio/PortfolioValueHeader.tsx:21-27` → remover cópia local, usar `<MoneyDisplay>`
 
----
+### Pontos de substituição (Categoria A — falta BRL)
 
-## 4. UI (mínimo necessário)
+| Arquivo | O que muda |
+|---|---|
+| `PortfolioValueHeader.tsx` | Substituir `formatBrazilianCurrency` local por `<MoneyDisplay>` |
+| `PortfolioChartTooltipModern.tsx` | Trocar `n()` por helper novo |
+| `AssetListItem.tsx` | Cada linha mostra BRL principal + USD secundário (volátil) ou inverso (stable) |
+| `LockedCollateralSection.tsx` | Trocar `nValue()` local |
+| `MyWalletPanel.tsx` | Adicionar valor BRL ao lado/abaixo da quantidade do token na lista |
+| `DEXSwap.tsx` | Exibir BRL nos previews de entrada/saída |
+| `TradingConfirmationDialog.tsx` | Resumo em BRL principal |
 
-**Nova seção em Configurações → Notificações:**
-- Card "Telegram" ao lado do card WhatsApp existente
-- Estado desconectado: botão "Conectar Telegram" → modal mostra código 6 dígitos + link `https://t.me/whaile_alfred_bot?start=CODIGO` (deep link já preenche o `/start CODIGO`)
-- Estado conectado: mostra `@username`, toggles (Morning Call / Resumo semanal / Resumo diário / Alertas de preço), botão "Desconectar"
+### Pontos de inversão (Categoria B — BRL já existe mas é secundário)
 
-**Sem mudanças** em outras telas — todo o resto do app continua igual.
+| Arquivo | Mudança |
+|---|---|
+| `MeteoraVaultCard.tsx` | Inverter: BRL principal, USD `~$X.XX` ao lado |
+| `RwaCard.tsx` | Inverter ordem (stablecoin USDC fica USD principal + BRL secundário — RWA é dólar) |
+| `GenericInvestModal.tsx` / `GenericRedeemModal.tsx` | Inverter ordem para tokens voláteis; manter atual para stablecoin |
+| `RwaInvestModal.tsx` | Mantém USD principal (é renda em dólar) + BRL secundário — só ajusta visual |
 
----
+### Componentes que já estão corretos (não tocar)
 
-## 5. Diferenças Telegram vs WhatsApp (técnicas, mas importantes)
+- `Posicoes.tsx`, `RealYieldBlock`, `ProtectedInvestmentBlock`, `LiquidityPositionsBlock`, `MyLoansBlock`, `HomeGreeting` — já mostram BRL principal corretamente
 
-| | WhatsApp (Z-API) | Telegram |
-|---|---|---|
-| Custo | Pago (chip + Z-API) | Grátis |
-| Risco de ban | Médio | Zero (API oficial) |
-| Formatação | `*negrito*` `_itálico_` | `*negrito*` `_itálico_` (MarkdownV2) ou HTML |
-| Deep links | Não tem | `t.me/bot?start=PARAM` ← usa pra pareamento e ordens condicionais |
-| Botões inline | Não | **Sim** — botões "Confirmar / Cancelar" direto na mensagem da ordem condicional |
+### Alfred — reforçar interpretação de moeda
 
-Vou aproveitar **botões inline** nos alertas de ordem condicional: usuário clica "Abrir na Whaile" e cai direto na tela de confirmação Privy.
+Em `supabase/functions/alfred-chat/index.ts`, adicionar bloco explícito de regra (ainda não tão explícito quanto deveria):
 
----
+```
+INTERPRETAÇÃO DE VALORES (CRÍTICO):
+- Número puro sem símbolo ("invista 50", "compra 100") → SEMPRE BRL
+- "R$", "reais", "BRL" → BRL (converter para token usando preço atual)
+- "$", "USD", "dólares", "dollars" → USD (converter para token)
+- "0.5 SOL", "100 USDC" → quantidade em token (não converter)
+Padrão default: quando ambíguo, assumir BRL.
+```
 
-## 6. Ordem de implementação
-
-1. Você cria o bot no BotFather e me manda o token (eu peço como secret)
-2. Migration: `telegram_connections` + `telegram_pairing_codes` + colunas em `alfred_preferences`/`conditional_orders`/`profiles`
-3. Edge functions: `telegram-webhook`, `telegram-send`, `telegram-generate-code`
-4. Eu rodo `telegram-set-webhook` 1x apontando pro `telegram-webhook`
-5. UI: card "Telegram" em Configurações
-6. Ajuste `morning-call` e `price-monitor` pra disparar pros dois canais
+Também garantir que recibos pós-operação (system prompt já tem `whaileFeeBRL`, `totalBRL`) sempre incluam BRL primeiro e USD entre parênteses.
 
 ---
 
-## Plano técnico resumido
+## Tarefa 2 — Modal de confirmação de liquidez via Alfred
 
-- **Schedulers já existem** (`morning-call` roda via cron, `price-monitor` idem) — só adiciono fanout pra Telegram
-- **Inteligência do Alfred não duplica** — webhook do Telegram chama `alfred-chat` internamente
-- **Segurança**: `/start CODIGO` valida contra `telegram_pairing_codes` (10 min, single-use). Ordens condicionais **continuam exigindo assinatura Privy no app** — Telegram só notifica e linka, nunca executa
-- **WhatsApp não é tocado** — continua funcionando paralelamente
+**Status:** já implementado. `src/components/alfred/AlfredChat.tsx:287-290` confirma:
+
+> Liquidez não abre mais o LiquidityZapInDialog (que pediria escolha de par/valor): o Alfred já coletou tudo no chat, então o usuário só precisa confirmar/cancelar.
+
+**Validação no preview** após o deploy:
+1. Pedir ao Alfred "adicionar R$ 20 de liquidez em SOL/USDC"
+2. Confirmar que abre o `AlfredConfirmationModal` (resumo + Confirmar/Cancelar) e não o `LiquidityZapInDialog`
+3. Se algum caminho ainda abrir o modal construtor, redirecionar para `AlfredConfirmationModal`
 
 ---
 
-## O que preciso de você
+## Detalhes técnicos
 
-1. **Confirma o plano** (ou ajusta o que quiser)
-2. **Cria o bot no BotFather** e me manda o token quando estiver pronto
-3. Me confirma o **username do bot** (pra eu hardcodar o link `t.me/<username>?start=...` na UI)
+### Helper `formatMoneyDisplay`
+
+```ts
+type MoneyDisplay = { primary: string; secondary?: string };
+
+const STABLECOINS = new Set(['USDC','USDT','DAI','PYUSD','USDe']);
+
+export function formatMoneyDisplay(
+  usdValue: number,
+  opts: { symbol?: string; rate: number | null }
+): MoneyDisplay {
+  const { symbol, rate } = opts;
+  const isStable = symbol && STABLECOINS.has(symbol.toUpperCase());
+  const fmtUSD = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmtBRL = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (!rate) return { primary: fmtUSD(usdValue) };
+  const brl = usdValue * rate;
+  if (isStable) return { primary: fmtUSD(usdValue), secondary: `≈ ${fmtBRL(brl)}` };
+  return { primary: fmtBRL(brl), secondary: fmtUSD(usdValue) };
+}
+```
+
+### Componente `<MoneyDisplay>`
+
+Renderiza dois `<span>`: `primary` em `text-foreground font-medium` (tamanho controlado por prop `size`), `secondary` em `text-muted-foreground text-xs ml-1`. Consome `useUsdBrlRate()` por padrão; aceita `rate` por prop pra evitar dezenas de fetches.
+
+### Onde NÃO mexer (escopo explícito)
+
+- Lógica de execução on-chain (Privy, useSolanaSign, hooks de operação)
+- Cálculos de fees, slippage, quotes
+- Schemas de DB
+- Modais "construtores" manuais (LiquidityZapInDialog, FarmingZapInDialog, AddLiquidityDialog, RemoveLiquidityDialog, GenericInvestModal)
+- Analytics da DEX (menos prioritário — fica pra próxima rodada se for ok)
+
+### Open questions tratadas
+
+- `src/hooks/n.ts`: alias do Vite que aponta pra `useUsdBrlRate.ts`. Confirmado funcional, mantém.
+- `PortfolioSummary` import sem uso: removo no caminho.
+
+---
+
+## Ordem de execução
+
+1. Criar `moneyDisplay.ts` + `<MoneyDisplay>` (base reutilizável)
+2. Consertar `portfolioFormatters.ts` e `formatters.ts` (parar de gerar `$1.234,56`)
+3. Aplicar `<MoneyDisplay>` nos pontos da Categoria A (faltam BRL)
+4. Inverter ordem nos pontos da Categoria B
+5. Reforçar regra de interpretação BRL no system prompt do Alfred
+6. Verificar fluxo de liquidez do Alfred no preview (Tarefa 2 já feita)
