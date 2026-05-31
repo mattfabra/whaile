@@ -285,7 +285,7 @@ export function KaminoLendingTab() {
       )}
 
 
-      {LENDING_TOKENS.map(token => {
+      {LENDING_TOKENS_FILTERED.map(token => {
         const reserve = reserves.find(r => r.token === token);
         const tokenInfo = KAMINO_TOKENS[token];
         const copy = TOKEN_COPY[token];
