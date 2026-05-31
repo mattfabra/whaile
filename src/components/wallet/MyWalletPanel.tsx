@@ -252,14 +252,26 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
                   {isLoadingBalance && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
                 </div>
                 <div className="p-4 rounded-lg bg-muted/50 border border-border">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] flex items-center justify-center">
-                      <span className="text-xs font-bold text-white">S</span>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] flex items-center justify-center">
+                        <span className="text-xs font-bold text-white">S</span>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-foreground">{solBalance.toFixed(4)} SOL</p>
+                        <p className="text-xs text-muted-foreground">Solana</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-semibold text-foreground">{solBalance.toFixed(4)} SOL</p>
-                      <p className="text-xs text-muted-foreground">Solana</p>
-                    </div>
+                    {solUsd > 0 && usdBrl && (
+                      <div className="text-right">
+                        <p className="text-sm font-semibold text-foreground">
+                          R$ {(solBalance * solUsd * usdBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          ${(solBalance * solUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
