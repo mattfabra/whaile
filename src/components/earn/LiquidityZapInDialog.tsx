@@ -231,10 +231,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            Depositar em {pool?.tokenA.displayName}/{pool?.tokenB.displayName}
+            {readOnly ? 'Confirmar depósito em ' : 'Depositar em '}{pool?.tokenA.displayName}/{pool?.tokenB.displayName}
           </DialogTitle>
           <DialogDescription>
-            Informe quanto quer investir em reais. O sistema cuida do resto.
+            {readOnly
+              ? 'O Alfred já preparou os valores abaixo. Revise e confirme.'
+              : 'Informe quanto quer investir em reais. O sistema cuida do resto.'}
           </DialogDescription>
         </DialogHeader>
 
