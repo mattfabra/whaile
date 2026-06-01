@@ -267,7 +267,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
           {/* BRL input */}
           <div>
-            <Label>Quanto quer investir? (em R$)</Label>
+            <Label>{readOnly ? 'Valor a investir (definido pelo Alfred)' : 'Quanto quer investir? (em R$)'}</Label>
             <div className="relative mt-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
               <Input
@@ -275,7 +275,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 placeholder="100,00"
                 value={brlAmount}
                 onChange={(e) => setBrlAmount(e.target.value)}
-                disabled={isExecuting}
+                disabled={isExecuting || readOnly}
+                readOnly={readOnly}
                 className="pl-9 text-lg"
               />
             </div>
