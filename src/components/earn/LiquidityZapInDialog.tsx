@@ -289,19 +289,21 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
           {/* Source selector — inline buttons (no portal) */}
           <div>
-            <Label className="mb-1 block">Pagar com</Label>
+            <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Alfred)' : 'Pagar com'}</Label>
             <div className="grid grid-cols-3 gap-2">
               {SOURCE_OPTIONS.map(opt => {
                 const isActive = source === opt;
+                const lockedOut = readOnly && !isActive;
                 return (
                   <button
                     key={opt}
                     type="button"
-                    disabled={isExecuting}
-                    onClick={() => setSource(opt)}
+                    disabled={isExecuting || readOnly}
+                    onClick={() => { if (!readOnly) setSource(opt); }}
                     className={cn(
                       'rounded-md border px-2 py-2 text-center transition-colors',
-                      'disabled:opacity-50 disabled:cursor-not-allowed',
+                      'disabled:cursor-not-allowed',
+                      lockedOut && 'opacity-40',
                       isActive
                         ? 'border-primary bg-primary/10 text-foreground'
                         : 'border-border bg-background hover:bg-accent hover:text-accent-foreground',
