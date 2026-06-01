@@ -30,6 +30,8 @@ interface Props {
   initialSourceAmount?: number;
   /** Optional pre-fill: BRL string (e.g. "100"). Takes precedence over initialSourceAmount. */
   initialBrlAmount?: string;
+  /** When true: BRL amount + source selector are locked (Alfred flow). */
+  readOnly?: boolean;
 }
 
 const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
@@ -37,6 +39,7 @@ const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 export const LiquidityZapInDialog: React.FC<Props> = ({
   open, onClose, pool, onSuccess,
   initialSource, initialSourceAmount, initialBrlAmount,
+  readOnly = false,
 }) => {
   const {
     isPreviewing, isExecuting, progress,
