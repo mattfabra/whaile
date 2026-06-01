@@ -266,28 +266,11 @@ export const HomeAlfredChat: React.FC = () => {
         )}
       </Card>
 
-      {confirmationData && isLiquidityFlow && liquidityIntent && (
-        <LiquidityZapInDialog
-          key={confirmationData.id || `liq-${confirmationData.summary}`}
-          open={true}
-          pool={liquidityIntent.pool}
-          initialSource={liquidityIntent.initialSource}
-          initialSourceAmount={liquidityIntent.initialSourceAmount}
-          initialBrlAmount={liquidityIntent.initialBrlAmount}
-          onClose={() => {
-            if (liquiditySucceededRef.current) {
-              liquiditySucceededRef.current = false;
-              return;
-            }
-            cancelOperation();
-          }}
-          onSuccess={() => {
-            liquiditySucceededRef.current = true;
-            void confirmOperation({ success: true });
-          }}
-        />
-      )}
-      {confirmationData && !isLiquidityFlow && (
+      {/* Alfred sempre usa o modal genérico de confirmação — inclusive para
+          liquidez. O usuário já passou par + valor + fonte no chat; o modal
+          é só resumo + Confirmar/Cancelar. O LiquidityZapInDialog (manual)
+          continua sendo usado apenas no fluxo manual (Earn → Liquidez). */}
+      {confirmationData && (
         <AlfredConfirmationModal
           key={confirmationData.id || `${confirmationData.operation || "op"}-${confirmationData.summary}`}
           data={confirmationData}
