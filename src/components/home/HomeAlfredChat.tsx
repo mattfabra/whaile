@@ -231,11 +231,22 @@ export const HomeAlfredChat: React.FC = () => {
         )}
       </Card>
 
-      {/* Alfred sempre usa o modal genérico de confirmação — inclusive para
-          liquidez. O usuário já passou par + valor + fonte no chat; o modal
-          é só resumo + Confirmar/Cancelar. O LiquidityZapInDialog (manual)
-          continua sendo usado apenas no fluxo manual (Earn → Liquidez). */}
-      {confirmationData && (
+      {/* Liquidez: usamos o modal completo (mesmo do fluxo manual) em modo
+          read-only, prenchido com o que o usuário disse ao Alfred. Esse modal
+          tem preview de split, simulação de rendimento e animação de andamento
+          das transações — o que dá ao usuário a sensação de saber o que está
+          acontecendo. Demais operações continuam usando o modal genérico. */}
+      {confirmationData && confirmationData.operation === 'liquidez' ? (
+        <AlfredLiquidityDialog
+          key={confirmationData.id || `liq-${confirmationData.summary}`}
+          data={confirmationData}
+          onConfirm={async (result) => {
+            await confirmOperation(result);
+            dismissConfirmation();
+          }}
+          onCancel={cancelOperation}
+        />
+      ) : confirmationData && (
         <AlfredConfirmationModal
           key={confirmationData.id || `${confirmationData.operation || "op"}-${confirmationData.summary}`}
           data={confirmationData}
