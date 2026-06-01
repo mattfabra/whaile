@@ -6,6 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "./AlfredConfirmationModal";
+import { AlfredLiquidityDialog } from "./AlfredLiquidityDialog";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
