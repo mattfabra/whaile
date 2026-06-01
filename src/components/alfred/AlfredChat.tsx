@@ -6,6 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAlfredChat } from "@/hooks/useAlfredChat";
 import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { AlfredConfirmationModal } from "./AlfredConfirmationModal";
+import { AlfredLiquidityDialog } from "./AlfredLiquidityDialog";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -284,10 +285,20 @@ export function AlfredChat() {
         </div>
       </div>
 
-      {/* Confirmation modal — Alfred sempre usa o modal genérico de confirmação.
-          Liquidez não abre mais o LiquidityZapInDialog (que pediria escolha de par/valor):
-          o Alfred já coletou tudo no chat, então o usuário só precisa confirmar/cancelar. */}
-      {confirmationData && (
+      {/* Liquidez: usa o modal completo da tela manual em modo read-only,
+          prenchido com o que o Alfred coletou. Demais ops continuam usando
+          o modal genérico de confirmação. */}
+      {confirmationData && confirmationData.operation === 'liquidez' ? (
+        <AlfredLiquidityDialog
+          key={confirmationData.id || `liq-${confirmationData.summary}`}
+          data={confirmationData}
+          onConfirm={async (result) => {
+            await confirmOperation(result);
+            dismissConfirmation();
+          }}
+          onCancel={cancelOperation}
+        />
+      ) : confirmationData && (
         <AlfredConfirmationModal
           key={confirmationData.id || `${confirmationData.operation || 'op'}-${confirmationData.summary}`}
           data={confirmationData}

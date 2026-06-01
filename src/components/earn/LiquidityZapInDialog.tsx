@@ -30,6 +30,8 @@ interface Props {
   initialSourceAmount?: number;
   /** Optional pre-fill: BRL string (e.g. "100"). Takes precedence over initialSourceAmount. */
   initialBrlAmount?: string;
+  /** When true: BRL amount + source selector are locked (Alfred flow). */
+  readOnly?: boolean;
 }
 
 const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
@@ -37,6 +39,7 @@ const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 export const LiquidityZapInDialog: React.FC<Props> = ({
   open, onClose, pool, onSuccess,
   initialSource, initialSourceAmount, initialBrlAmount,
+  readOnly = false,
 }) => {
   const {
     isPreviewing, isExecuting, progress,
@@ -228,10 +231,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            Depositar em {pool?.tokenA.displayName}/{pool?.tokenB.displayName}
+            {readOnly ? 'Confirmar depósito em ' : 'Depositar em '}{pool?.tokenA.displayName}/{pool?.tokenB.displayName}
           </DialogTitle>
           <DialogDescription>
-            Informe quanto quer investir em reais. O sistema cuida do resto.
+            {readOnly
+              ? 'O Alfred já preparou os valores abaixo. Revise e confirme.'
+              : 'Informe quanto quer investir em reais. O sistema cuida do resto.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -262,7 +267,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
           {/* BRL input */}
           <div>
-            <Label>Quanto quer investir? (em R$)</Label>
+            <Label>{readOnly ? 'Valor a investir (definido pelo Alfred)' : 'Quanto quer investir? (em R$)'}</Label>
             <div className="relative mt-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
               <Input
@@ -270,7 +275,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 placeholder="100,00"
                 value={brlAmount}
                 onChange={(e) => setBrlAmount(e.target.value)}
-                disabled={isExecuting}
+                disabled={isExecuting || readOnly}
+                readOnly={readOnly}
                 className="pl-9 text-lg"
               />
             </div>
@@ -283,19 +289,21 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
           {/* Source selector — inline buttons (no portal) */}
           <div>
-            <Label className="mb-1 block">Pagar com</Label>
+            <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Alfred)' : 'Pagar com'}</Label>
             <div className="grid grid-cols-3 gap-2">
               {SOURCE_OPTIONS.map(opt => {
                 const isActive = source === opt;
+                const lockedOut = readOnly && !isActive;
                 return (
                   <button
                     key={opt}
                     type="button"
-                    disabled={isExecuting}
-                    onClick={() => setSource(opt)}
+                    disabled={isExecuting || readOnly}
+                    onClick={() => { if (!readOnly) setSource(opt); }}
                     className={cn(
                       'rounded-md border px-2 py-2 text-center transition-colors',
-                      'disabled:opacity-50 disabled:cursor-not-allowed',
+                      'disabled:cursor-not-allowed',
+                      lockedOut && 'opacity-40',
                       isActive
                         ? 'border-primary bg-primary/10 text-foreground'
                         : 'border-border bg-background hover:bg-accent hover:text-accent-foreground',
