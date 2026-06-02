@@ -92,6 +92,7 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
       open
       onClose={onCancel}
       pool={pool}
+      onSuccess={() => {}}
       onExecute={() => onExecute(data)}
       initialSource={source}
       initialSourceAmount={sourceAmount}
