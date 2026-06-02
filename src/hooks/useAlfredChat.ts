@@ -8,6 +8,7 @@ import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositio
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";
+import { jupiterService } from "@/services/solana/jupiterService";
 
 export interface AlfredMessage {
   id: string;
