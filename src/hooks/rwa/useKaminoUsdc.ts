@@ -33,8 +33,8 @@ export interface UseRwaProduct {
   error: string | null;
   firstDepositAt: string | null;
   apy: number;
-  deposit: (amountUsdc: number) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
-  withdraw: () => Promise<{ success: boolean; error?: string; txSignature?: string }>;
+  deposit: (amountUsdc: number, onSignatureSent?: (sig: string) => void) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
+  withdraw: (onSignatureSent?: (sig: string) => void) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
   refresh: () => Promise<void>;
 }
 
@@ -112,14 +112,14 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
 
   const deposit = useCallback(
-    async (amountUsdc: number) => {
+    async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
       if (!address) return { success: false, error: 'Carteira não conectada' };
       setStatus('depositing');
       setError(null);
       try {
         const tx = await buildKaminoDeposit(new PublicKey(address), amountUsdc);
         const signed = await signVersionedTx(tx, address);
-        const result = await sendSignedTx(signed);
+        const result = await sendSignedTx(signed, onSignatureSent);
         if (!result.success) throw new Error(result.error || 'Erro ao depositar');
 
         console.log('[KaminoLending] transação confirmada:', result.txSignature);
@@ -158,7 +158,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     [address, signVersionedTx, refresh],
   );
 
-  const withdraw = useCallback(async () => {
+  const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
     setStatus('withdrawing');
     setError(null);
@@ -177,7 +177,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       // de obligation dentro da edge function (que é o que está estourando 502).
       const tx = await buildKaminoWithdraw(new PublicKey(address), amountToWithdraw);
       const signed = await signVersionedTx(tx, address);
-      const result = await sendSignedTx(signed);
+      const result = await sendSignedTx(signed, onSignatureSent);
       if (!result.success) return { success: false, error: result.error };
       console.log('[KaminoLending] resgate confirmado:', result.txSignature, '(~', amountToWithdraw, 'USDC)');
       return { success: true, txSignature: result.txSignature, amount: amountToWithdraw };
