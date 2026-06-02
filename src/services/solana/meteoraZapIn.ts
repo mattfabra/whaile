@@ -256,11 +256,12 @@ export async function executeZapIn(opts: {
   swapBQuote: QuoteResult | null;
   signVersionedTx: (tx: VersionedTransaction) => Promise<VersionedTransaction>;
   signLegacyTx: (tx: any) => Promise<any>;
+  onSignatureSent?: (txSignature: string) => void;
   onProgress?: (step: 'swap-a' | 'swap-b' | 'add-liquidity', state: 'start' | 'done') => void;
 }): Promise<ZapInExecutionResult> {
   const {
     walletAddress, poolKey, source, swapAQuote, swapBQuote,
-    signVersionedTx, signLegacyTx, onProgress,
+    signVersionedTx, signLegacyTx, onSignatureSent, onProgress,
   } = opts;
 
   const conn = getConnection();
@@ -306,7 +307,7 @@ export async function executeZapIn(opts: {
   // ─── Swap A ───
   if (swapAQuote) {
     onProgress?.('swap-a', 'start');
-    const res = await jupiterService.executeSwap(swapAQuote.rawQuote, walletAddress, signVersionedTx);
+    const res = await jupiterService.executeSwap(swapAQuote.rawQuote, walletAddress, signVersionedTx, onSignatureSent);
     if (!res.success) {
       return {
         success: false,
@@ -323,7 +324,7 @@ export async function executeZapIn(opts: {
   // ─── Swap B ───
   if (swapBQuote) {
     onProgress?.('swap-b', 'start');
-    const res = await jupiterService.executeSwap(swapBQuote.rawQuote, walletAddress, signVersionedTx);
+    const res = await jupiterService.executeSwap(swapBQuote.rawQuote, walletAddress, signVersionedTx, onSignatureSent);
     if (!res.success) {
       return {
         success: false,
@@ -492,6 +493,7 @@ export async function executeZapIn(opts: {
     };
   }
   if (addRes.txHash) txHashes.push(addRes.txHash);
+  if (addRes.txHash) onSignatureSent?.(addRes.txHash);
   onProgress?.('add-liquidity', 'done');
 
   return {
