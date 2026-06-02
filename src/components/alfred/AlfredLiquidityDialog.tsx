@@ -20,7 +20,7 @@ import type { ConfirmationData } from '@/hooks/useAlfredChat';
 
 interface Props {
   data: ConfirmationData;
-  onConfirm: (result: { success: boolean; txSignature?: string; error?: string; actualOutput?: number; outputSymbol?: string }) => void;
+  onExecute: (data: ConfirmationData) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -61,7 +61,7 @@ function resolveAmount(data: ConfirmationData): number {
   return m ? parseFloat(m[1].replace(',', '.')) : 0;
 }
 
-export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onConfirm, onCancel }) => {
+export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCancel }) => {
   const poolKey = useMemo(() => resolvePoolKey(data), [data]);
   const [pool, setPool] = useState<LiquidityPoolInfo | null>(() => {
     const skel = getLiquidityPoolsSkeleton().find(p => p.key === poolKey);
@@ -92,7 +92,7 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onConfirm, onCanc
       open
       onClose={onCancel}
       pool={pool}
-      onSuccess={() => onConfirm({ success: true, outputSymbol: poolKey })}
+      onExecute={() => onExecute(data)}
       initialSource={source}
       initialSourceAmount={sourceAmount}
       readOnly
