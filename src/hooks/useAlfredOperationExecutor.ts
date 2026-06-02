@@ -486,7 +486,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signLegacyTx]);
 
   // ─── LIQUIDEZ (adicionar) ───
-  const executeLiquidez = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeLiquidez = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -575,6 +575,7 @@ export function useAlfredOperationExecutor() {
         swapBQuote: preview.swapBQuote,
         signVersionedTx: versionedSign,
         signLegacyTx: legacySign,
+        onSignatureSent: (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} },
       });
 
       if (!zapResult.success) {
@@ -989,15 +990,15 @@ export function useAlfredOperationExecutor() {
         case 'resgate_staking':
           return await executeUnstaking(data);
         case 'farming': return await executeFarming(data);
-        case 'liquidez': return await executeLiquidez(data);
+        case 'liquidez': return await executeLiquidez(data, wrappedCb);
         case 'liquidez_resgate':
         case 'resgate_liquidez':
           return await executeLiquidezResgate(data);
-        case 'renda_real': return await executeRendaReal(data);
+        case 'renda_real': return await executeRendaReal(data, wrappedCb);
         case 'renda_real_resgate':
         case 'rwa_resgate':
         case 'resgate_renda_real':
-          return await executeRendaRealResgate(data);
+          return await executeRendaRealResgate(data, wrappedCb);
         case 'emprestar':
         case 'lending':
         case 'lending_deposit':
