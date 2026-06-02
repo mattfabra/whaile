@@ -622,7 +622,9 @@ export function useAlfredOperationExecutor() {
     }
 
     const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
-    const result = await addLiquidityToPool(legacySign, address, poolKey, amountA, amountB);
+    const result = await addLiquidityToPool(legacySign, address, poolKey, amountA, amountB, (sig) => {
+      try { cb?.onSignatureSent?.(sig); } catch (_) {}
+    });
     if (!result.success) return { success: false, error: result.error || 'Liquidez falhou' };
 
     try {
@@ -636,7 +638,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signLegacyTx, signVersionedTx, solBalance, tokens]);
 
   // ─── LIQUIDEZ RESGATE ───
-  const executeLiquidezResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeLiquidezResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -660,7 +662,9 @@ export function useAlfredOperationExecutor() {
 
     const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
 
-    const result = await removeLiquidityFromPool(legacySign, address, poolKey);
+    const result = await removeLiquidityFromPool(legacySign, address, poolKey, (sig) => {
+      try { cb?.onSignatureSent?.(sig); } catch (_) {}
+    });
     if (!result.success) return { success: false, error: result.error || 'Resgate de liquidez falhou' };
 
     // Background cleanup so the UI updates without blocking
@@ -998,7 +1002,7 @@ export function useAlfredOperationExecutor() {
         case 'liquidez': return await executeLiquidez(data, wrappedCb);
         case 'liquidez_resgate':
         case 'resgate_liquidez':
-          return await executeLiquidezResgate(data);
+          return await executeLiquidezResgate(data, wrappedCb);
         case 'renda_real': return await executeRendaReal(data, wrappedCb);
         case 'renda_real_resgate':
         case 'rwa_resgate':
