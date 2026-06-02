@@ -123,7 +123,8 @@ export const classicStaking = {
     signAndSend?: (tx: VersionedTransaction) => Promise<string>,
     tokenAmount?: number,
     exactSolOut?: boolean,
-    forceFullBalance?: boolean
+    forceFullBalance?: boolean,
+    onSignatureSent?: (sig: string) => void,
   ): Promise<string> {
     // Read on-chain balance once for clamping/dust checks
     let tokenBalanceLamports = 0;
@@ -214,6 +215,7 @@ export const classicStaking = {
     const signedTx = await signTransaction(tx);
     const rawTx = signedTx.serialize();
     const txId = await connection.sendRawTransaction(rawTx, { skipPreflight: false });
+    try { onSignatureSent?.(txId); } catch (e) { console.warn('[classicStaking] withdraw onSignatureSent cb error:', e); }
 
     // Quick confirmation poll (max 12s) — don't block UX waiting for finalized state
     for (let i = 0; i < 6; i++) {
