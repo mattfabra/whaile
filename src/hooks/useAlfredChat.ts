@@ -8,6 +8,130 @@ import { useKaminoBorrowPositions } from "@/hooks/lending/useKaminoBorrowPositio
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";
+import { jupiterService } from "@/services/solana/jupiterService";
+
+const TOKEN_ALIASES: Record<string, string> = {
+  TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
+};
+const STABLE_USD = new Set(['USDC', 'USDT']);
+
+const normToken = (s: any): string => {
+  const up = String(s || '').toUpperCase();
+  const m = up.match(/\b([A-Z]{2,10})\b/);
+  const sym = m ? m[1] : up;
+  return TOKEN_ALIASES[sym] || sym;
+};
+
+const parseNum = (s: any): number => {
+  if (s === null || s === undefined) return 0;
+  const m = String(s).match(/-?\d+(?:[.,]\d+)?/);
+  if (!m) return 0;
+  const n = parseFloat(m[0].replace(',', '.'));
+  return isFinite(n) ? n : 0;
+};
+
+/**
+ * Re-derives the swap summary using a real Jupiter quote, so the modal
+ * always reflects the actual on-chain numbers (not stale LLM math).
+ * If the user expressed the value in BRL, the source token amount is
+ * recomputed via Jupiter's own SOL/USDC rate × USD-BRL.
+ */
+async function enrichSwapConfirmation(
+  conf: ConfirmationData,
+  userText: string,
+  _solPriceHint: number,
+  brlRate: number,
+): Promise<ConfirmationData> {
+  const d = conf.details || {};
+  let fromTok = normToken(conf.fromToken || d.fromToken || d.from || d.de || d.origem);
+  let toTok = normToken(conf.toToken || d.toToken || d.to || d.para || d.destino);
+  if (!fromTok || !toTok) {
+    const m = (conf.summary || '').match(/([A-Za-z]{2,10})\s*(?:para|→|->|to)\s*([A-Za-z]{2,10})/i);
+    if (m) { fromTok = fromTok || normToken(m[1]); toTok = toTok || normToken(m[2]); }
+  }
+  if (!fromTok || !toTok) return conf;
+
+  // Detect BRL intent in the user's natural-language request
+  const brlMatch = userText.match(/r\$\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*reais/i);
+  const brlAmount = brlMatch ? parseNum(brlMatch[1] || brlMatch[2]) : 0;
+
+  let fromAmount = conf.amount && conf.amount > 0
+    ? conf.amount
+    : parseNum(d.fromAmount || d.amount || d.de || d.from || d.valor);
+
+  // If user spoke in BRL, re-derive fromAmount from a real Jupiter price
+  if (brlAmount > 0 && brlRate > 0) {
+    try {
+      let usdPerFrom = 0;
+      if (STABLE_USD.has(fromTok)) {
+        usdPerFrom = 1;
+      } else {
+        const probe = await jupiterService.getQuote(fromTok, 'USDC', 1);
+        usdPerFrom = probe?.outputAmount || 0;
+      }
+      if (usdPerFrom > 0) {
+        const brlPerFrom = usdPerFrom * brlRate;
+        if (brlPerFrom > 0) fromAmount = brlAmount / brlPerFrom;
+      }
+    } catch (e) {
+      console.warn('[Alfred] enrich price probe failed', e);
+    }
+  }
+
+  if (!fromAmount || fromAmount <= 0) return conf;
+
+  // Real Jupiter quote for the exact swap that will be executed
+  let quote;
+  try {
+    quote = await jupiterService.getQuote(fromTok, toTok, fromAmount);
+  } catch (e) {
+    console.warn('[Alfred] enrich quote failed', e);
+    return conf;
+  }
+  if (!quote || !quote.outputAmount) return conf;
+
+  const outAmount = quote.outputAmount;
+
+  // BRL total — derive from whichever side is USD-denominated
+  let totalBRL = '';
+  let cotacao = '';
+  if (brlRate > 0) {
+    let usdValue = 0;
+    if (STABLE_USD.has(toTok)) usdValue = outAmount;
+    else if (STABLE_USD.has(fromTok)) usdValue = fromAmount;
+    else {
+      try {
+        const p = await jupiterService.getQuote(fromTok, 'USDC', fromAmount);
+        usdValue = p?.outputAmount || 0;
+      } catch { /* ignore */ }
+    }
+    if (usdValue > 0) {
+      totalBRL = `R$ ${(usdValue * brlRate).toFixed(2).replace('.', ',')}`;
+      if (!STABLE_USD.has(fromTok) && fromAmount > 0) {
+        const brlPerFrom = (usdValue / fromAmount) * brlRate;
+        cotacao = `R$ ${brlPerFrom.toFixed(2).replace('.', ',')}/${fromTok}`;
+      }
+    }
+  }
+
+  const fmt = (n: number) => n >= 1 ? n.toFixed(4) : n.toFixed(6);
+  const newDetails: Record<string, string> = {
+    ...d,
+    de: `${fmt(fromAmount)} ${fromTok}`,
+    para: `~${fmt(outAmount)} ${toTok}`,
+  };
+  if (cotacao) newDetails.cotacao = cotacao;
+  if (totalBRL) newDetails.totalBRL = totalBRL;
+
+  return {
+    ...conf,
+    summary: `Trocar ${fmt(fromAmount)} ${fromTok} por ~${fmt(outAmount)} ${toTok}`,
+    details: newDetails,
+    fromToken: fromTok,
+    toToken: toTok,
+    amount: fromAmount,
+  };
+}
 
 export interface AlfredMessage {
   id: string;
@@ -678,6 +802,18 @@ export function useAlfredChat() {
             if (confirmation) {
               if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
+              } else if (confirmation.operation === "swap") {
+                // Re-derive swap numbers from a real Jupiter quote so the modal
+                // never shows numbers that diverge from what will actually be
+                // executed on-chain. Falls back to the LLM proposal on error.
+                enrichSwapConfirmation(confirmation, text.trim(), earn.solPrice || 0, earn.brlRate || 0)
+                  .then((enriched) => {
+                    setConfirmationData({ ...enriched, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+                  })
+                  .catch((err) => {
+                    console.warn('[Alfred] enrichSwap failed, using LLM proposal:', err);
+                    setConfirmationData({ ...confirmation, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+                  });
               } else {
                 // Stamp a unique id so the modal remounts cleanly for each proposal
                 setConfirmationData({ ...confirmation, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
