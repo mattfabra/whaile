@@ -100,7 +100,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
 
   const deposit = useCallback(
-    async (amountUsdc: number) => {
+    async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
       if (!address) return { success: false, error: 'Carteira não conectada' };
       setStatus('depositing');
       setError(null);
@@ -115,7 +115,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
         });
         if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC → syrupUSDC');
         const signFn = async (tx: any) => signVersionedTx(tx, address);
-        const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+        const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
         if (!result.success) throw new Error(result.error || 'Falha no swap');
 
         console.log('[MapleSyrup] swap confirmado:', result.txSignature);
@@ -157,7 +157,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
     [address, signVersionedTx, refresh],
   );
 
-  const withdraw = useCallback(async () => {
+  const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
     setStatus('withdrawing');
     setError(null);
@@ -193,7 +193,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
       });
       if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação syrupUSDC → USDC');
       const signFn = async (tx: any) => signVersionedTx(tx, address);
-      const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+      const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
       if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');
 
       console.log('[MapleSyrup] resgate confirmado:', result.txSignature);
