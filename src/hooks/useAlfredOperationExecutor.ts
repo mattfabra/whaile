@@ -334,7 +334,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx, solBalance]);
 
   // ─── UNSTAKING (Resgate) ───
-  const executeUnstaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeUnstaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d = data.details || {};
@@ -413,13 +413,18 @@ export function useAlfredOperationExecutor() {
     console.log(`🐋 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut}`);
 
     let txId: string;
+    let lastSignature: string | undefined;
+    const onSig = (sig: string) => {
+      lastSignature = sig;
+      try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] unstaking onSignatureSent cb error:', e); }
+    };
     try {
-      txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount, exactSolOut);
+      txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount, exactSolOut, undefined, onSig);
     } catch (e: any) {
       if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
-        return { success: false, error: 'Transação cancelada pelo usuário' };
+        return { success: false, error: 'Transação cancelada pelo usuário', txSignature: lastSignature };
       }
-      return { success: false, error: e?.message || 'Resgate falhou' };
+      return { success: false, error: e?.message || 'Resgate falhou', txSignature: lastSignature };
     }
 
     // Subtract stored deposit (mirror useSolanaStaking pattern)
@@ -988,7 +993,7 @@ export function useAlfredOperationExecutor() {
         case 'staking_resgate':
         case 'resgate':
         case 'resgate_staking':
-          return await executeUnstaking(data);
+          return await executeUnstaking(data, wrappedCb);
         case 'farming': return await executeFarming(data);
         case 'liquidez': return await executeLiquidez(data, wrappedCb);
         case 'liquidez_resgate':
