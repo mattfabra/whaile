@@ -9,9 +9,8 @@ import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationM
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { useTransactionToast } from "@/hooks/useTransactionToast";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 
 const SUGGESTION_CHIPS = [
   { label: "💰 Meu rendimento", message: "Como está meu rendimento?" },
@@ -40,7 +39,6 @@ export const HomeAlfredChat: React.FC = () => {
   } = useAlfredChat();
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
-  const txToast = useTransactionToast();
   const { isLoading: privyLoading } = useUnifiedWallet();
 
 
@@ -96,46 +94,16 @@ export const HomeAlfredChat: React.FC = () => {
     sendMessage(msg);
   };
 
+  const runAlfredExecution = useAlfredModalExecution({
+    execute,
+    confirmOperation,
+    dismissConfirmation,
+    logPrefix: "HomeAlfredChat",
+  });
+
   const handleConfirm = async () => {
     if (!confirmationData) return;
-    // Generate a stable, operation-local toast id up front so it never
-    // collides with ids from prior sequential operations.
-    const progressToastId: string | number =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `tx-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    let capturedSignature: string | undefined;
-    let toastResolved = false;
-    let toastStarted = false;
-    const handleSignatureSent = (sig: string) => {
-      capturedSignature = sig;
-      txToast.start("Enviando à rede Solana", progressToastId);
-      toastStarted = true;
-      dismissConfirmation();
-    };
-    try {
-      const result = await execute(confirmationData, { onSignatureSent: handleSignatureSent });
-      await confirmOperation(result);
-      const sigToShow = result.txSignature || capturedSignature;
-      const isTimeoutError = !result.success && /demorou|timeout|confirmação/i.test(result.error || "");
-      if (result.success) {
-        if (toastStarted) { txToast.confirm(progressToastId, sigToShow, "Operação concluída"); toastResolved = true; }
-        else toast.success("Operação realizada com sucesso! ✅");
-      } else if (isTimeoutError && sigToShow) {
-        if (toastStarted) { txToast.confirm(progressToastId, sigToShow, "Enviada — confirmação pendente"); toastResolved = true; }
-        else toast.success("Transação enviada — confirmação pendente. Verifique no Solscan.");
-      } else {
-        if (toastStarted) { txToast.fail(progressToastId, result.error || "Operação falhou"); toastResolved = true; }
-        else toast.error(result.error || "Operação falhou");
-      }
-    } catch (err: any) {
-      console.error("[HomeAlfredChat] handleConfirm error:", err);
-      if (toastStarted) { txToast.fail(progressToastId, err?.message || "Erro inesperado"); toastResolved = true; }
-      else toast.error(err?.message || "Erro inesperado");
-    } finally {
-      if (toastStarted && !toastResolved) txToast.dismiss(progressToastId);
-      dismissConfirmation();
-    }
+    await runAlfredExecution(confirmationData);
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
@@ -240,10 +208,7 @@ export const HomeAlfredChat: React.FC = () => {
         <AlfredLiquidityDialog
           key={confirmationData.id || `liq-${confirmationData.summary}`}
           data={confirmationData}
-          onConfirm={async (result) => {
-            await confirmOperation(result);
-            dismissConfirmation();
-          }}
+          onExecute={runAlfredExecution}
           onCancel={cancelOperation}
         />
       ) : confirmationData && (

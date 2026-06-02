@@ -33,6 +33,15 @@ export interface ConfirmationData {
   triggerToken?: string;
 }
 
+export interface AlfredExecutionResult {
+  success: boolean;
+  txSignature?: string;
+  error?: string;
+  actualOutput?: number;
+  outputSymbol?: string;
+  pending?: boolean;
+}
+
 export function useAlfredChat() {
   const [messages, setMessages] = useState<AlfredMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -710,14 +719,27 @@ export function useAlfredChat() {
     [isLoading, messages, profile, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage]
   );
 
-  const confirmOperation = useCallback(async (executionResult?: { success: boolean; txSignature?: string; error?: string; actualOutput?: number; outputSymbol?: string }) => {
+  const confirmOperation = useCallback(async (executionResult?: AlfredExecutionResult) => {
     if (!confirmationData) {
       setConfirmationData(null);
       return;
     }
 
     if (executionResult) {
-      if (executionResult.success) {
+      if (executionResult.pending) {
+        const solscanLink = executionResult.txSignature 
+          ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
+          : '';
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: genId(),
+            role: "assistant" as const,
+            content: `⏳ Transação enviada, mas a confirmação passou de 30s. Ela pode ter sido concluída on-chain; confira no Solscan e atualize o saldo em alguns segundos.${solscanLink}`,
+            timestamp: new Date(),
+          },
+        ]);
+      } else if (executionResult.success) {
         const extrato = generateExtrato(confirmationData);
         const solscanLink = executionResult.txSignature 
           ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`

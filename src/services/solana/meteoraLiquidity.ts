@@ -416,7 +416,8 @@ export async function addLiquidityToPool(
   walletAddress: string,
   poolKey: LiquidityPoolKey,
   amountA: number,
-  amountB: number
+  amountB: number,
+  onSignatureSent?: (txHash: string) => void,
 ): Promise<{ success: boolean; txHash?: string; error?: string }> {
   try {
     const pool = LIQUIDITY_POOLS[poolKey];
@@ -579,6 +580,7 @@ export async function addLiquidityToPool(
         skipPreflight: false,
         preflightCommitment: 'confirmed',
       });
+      try { onSignatureSent?.(txHash); } catch (e) { console.warn('[MeteoraLiquidity] add onSignatureSent cb error:', e); }
 
       // Hard 30s ceiling — never let the UI hang on confirmation. The tx is already
       // in mempool; if the RPC subscription is slow, return success and let the UI
@@ -625,7 +627,8 @@ export async function addLiquidityToPool(
 export async function removeLiquidityFromPool(
   signTransaction: (tx: Transaction) => Promise<Transaction>,
   walletAddress: string,
-  poolKey: LiquidityPoolKey
+  poolKey: LiquidityPoolKey,
+  onSignatureSent?: (txHash: string) => void,
 ): Promise<{ success: boolean; txHash?: string; error?: string }> {
   try {
     const connection = getConnection();
@@ -670,6 +673,7 @@ export async function removeLiquidityFromPool(
           skipPreflight: false,
           preflightCommitment: 'confirmed',
         });
+        try { onSignatureSent?.(txHash); } catch (e) { console.warn('[MeteoraLiquidity] remove onSignatureSent cb error:', e); }
 
         // Hard 30s ceiling — never let the UI hang on confirmation. The tx is already
         // in mempool; if confirmation is slow, return success and let the UI refresh

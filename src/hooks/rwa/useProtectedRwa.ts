@@ -94,7 +94,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
 
   const deposit = useCallback(
-    async (amountUsdc: number) => {
+    async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
       if (!address) return { success: false, error: 'Carteira não conectada' };
       setStatus('depositing');
       setError(null);
@@ -104,7 +104,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
         // ── Part 1: 70% → Kamino USDC ──
         const kTx = await buildKaminoDeposit(new PublicKey(address), kaminoPart);
         const kSigned = await signVersionedTx(kTx, address);
-        const kRes = await sendSignedTx(kSigned);
+        const kRes = await sendSignedTx(kSigned, onSignatureSent);
         if (!kRes.success) throw new Error(kRes.error || 'Falha na parte Kamino (70%)');
 
         console.log('[ProtectedRwa] Kamino confirmado:', kRes.txSignature);
@@ -129,7 +129,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
         const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', meteoraPart, 100);
         if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação para a parte Meteora');
         const signFn = async (tx: any) => signVersionedTx(tx, address);
-        const mRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+        const mRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
         if (!mRes.success) throw new Error(mRes.error || 'Falha na parte Meteora (30%)');
 
         console.log('[ProtectedRwa] Meteora (syrup) confirmado:', mRes.txSignature);
@@ -168,7 +168,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
     [address, signVersionedTx, refresh],
   );
 
-  const withdraw = useCallback(async () => {
+  const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
     setStatus('withdrawing');
     setError(null);
@@ -178,7 +178,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
       try {
         const kTx = await buildKaminoWithdraw(new PublicKey(address), 'all');
         const kSigned = await signVersionedTx(kTx, address);
-        const kRes = await sendSignedTx(kSigned);
+        const kRes = await sendSignedTx(kSigned, onSignatureSent);
         if (!kRes.success) {
           console.error('[ProtectedRwa] FALHA Kamino withdraw:', kRes.error);
         } else {
@@ -199,7 +199,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
           const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', syrupBal, 100);
           if (quote?.rawQuote) {
             const signFn = async (tx: any) => signVersionedTx(tx, address);
-            const swapRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn);
+            const swapRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
             if (!swapRes.success) {
               console.error('[ProtectedRwa] FALHA Meteora swap:', swapRes.error);
             } else {

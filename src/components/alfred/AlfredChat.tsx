@@ -9,9 +9,8 @@ import { AlfredConfirmationModal } from "./AlfredConfirmationModal";
 import { AlfredLiquidityDialog } from "./AlfredLiquidityDialog";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { useTransactionToast } from "@/hooks/useTransactionToast";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 
 const SUGGESTION_CHIPS = [
   { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
@@ -39,7 +38,6 @@ export function AlfredChat() {
   } = useAlfredChat();
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
-  const txToast = useTransactionToast();
   const { isLoading: privyLoading } = useUnifiedWallet();
 
 
@@ -95,65 +93,16 @@ export function AlfredChat() {
     sendMessage(msg);
   };
 
+  const runAlfredExecution = useAlfredModalExecution({
+    execute,
+    confirmOperation,
+    dismissConfirmation,
+    logPrefix: "AlfredChat",
+  });
+
   const handleConfirm = async () => {
     if (!confirmationData) return;
-
-    // Pre-generate a stable, operation-local toast id (UUID) so it can never
-    // collide with ids from prior sequential operations.
-    const progressToastId: string | number =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `tx-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    let capturedSignature: string | undefined;
-    let toastResolved = false;
-    let toastStarted = false;
-
-    // Snapshot the confirmation BEFORE dismissing, so confirmOperation()
-    // can still generate the extrato after the modal is gone.
-    const snapshot = confirmationData;
-
-    // Start the progress toast and close the Whaile modal IMMEDIATELY.
-    // The Privy signing modal opens next; progress is conveyed via toasts.
-    // This is the universal "close on confirm" behavior the user expects for
-    // ALL operations (swap, staking, liquidez, renda real, emprestar) — both
-    // open and resgate — regardless of whether the underlying executor wires
-    // up onSignatureSent (which not all do).
-    txToast.start('Enviando à rede Solana', progressToastId);
-    toastStarted = true;
-    dismissConfirmation();
-
-    const handleSignatureSent = (sig: string) => {
-      console.log(`✍️ [AlfredChat] Signature received (${sig.slice(0, 8)}…)`);
-      capturedSignature = sig;
-    };
-
-    try {
-      const result = await execute(snapshot, { onSignatureSent: handleSignatureSent });
-      await confirmOperation(result);
-
-      const sigToShow = result.txSignature || capturedSignature;
-      const isTimeoutError = !result.success && /demorou|timeout|confirmação/i.test(result.error || '');
-
-      if (result.success) {
-        txToast.confirm(progressToastId, sigToShow, 'Operação concluída');
-        toastResolved = true;
-      } else if (isTimeoutError && sigToShow) {
-        txToast.confirm(progressToastId, sigToShow, 'Enviada — confirmação pendente');
-        toastResolved = true;
-      } else {
-        txToast.fail(progressToastId, result.error || 'Operação falhou');
-        toastResolved = true;
-      }
-    } catch (err: any) {
-      console.error('[AlfredChat] handleConfirm unexpected error:', err);
-      txToast.fail(progressToastId, err?.message || 'Erro inesperado');
-      toastResolved = true;
-    } finally {
-      // Safety net: never leave the "Enviando à rede Solana..." toast hanging.
-      if (toastStarted && !toastResolved) {
-        txToast.dismiss(progressToastId);
-      }
-    }
+    await runAlfredExecution(confirmationData);
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
@@ -292,10 +241,7 @@ export function AlfredChat() {
         <AlfredLiquidityDialog
           key={confirmationData.id || `liq-${confirmationData.summary}`}
           data={confirmationData}
-          onConfirm={async (result) => {
-            await confirmOperation(result);
-            dismissConfirmation();
-          }}
+          onExecute={runAlfredExecution}
           onCancel={cancelOperation}
         />
       ) : confirmationData && (

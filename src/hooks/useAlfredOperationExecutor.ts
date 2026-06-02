@@ -36,6 +36,7 @@ export interface ExecutionResult {
   error?: string;
   actualOutput?: number;
   outputSymbol?: string;
+  pending?: boolean;
 }
 
 export interface ExecutionCallbacks {
@@ -333,7 +334,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signVersionedTx, solBalance]);
 
   // ─── UNSTAKING (Resgate) ───
-  const executeUnstaking = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeUnstaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d = data.details || {};
@@ -412,13 +413,18 @@ export function useAlfredOperationExecutor() {
     console.log(`🐋 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut}`);
 
     let txId: string;
+    let lastSignature: string | undefined;
+    const onSig = (sig: string) => {
+      lastSignature = sig;
+      try { cb?.onSignatureSent?.(sig); } catch (e) { console.warn('[AlfredExecutor] unstaking onSignatureSent cb error:', e); }
+    };
     try {
-      txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount, exactSolOut);
+      txId = await stakingService.withdraw(connection, versionedSign, address, amountSol, undefined, tokenAmount, exactSolOut, undefined, onSig);
     } catch (e: any) {
       if (e?.message?.includes('cancelada') || e?.message?.includes('rejected')) {
-        return { success: false, error: 'Transação cancelada pelo usuário' };
+        return { success: false, error: 'Transação cancelada pelo usuário', txSignature: lastSignature };
       }
-      return { success: false, error: e?.message || 'Resgate falhou' };
+      return { success: false, error: e?.message || 'Resgate falhou', txSignature: lastSignature };
     }
 
     // Subtract stored deposit (mirror useSolanaStaking pattern)
@@ -485,7 +491,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signLegacyTx]);
 
   // ─── LIQUIDEZ (adicionar) ───
-  const executeLiquidez = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeLiquidez = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -574,6 +580,7 @@ export function useAlfredOperationExecutor() {
         swapBQuote: preview.swapBQuote,
         signVersionedTx: versionedSign,
         signLegacyTx: legacySign,
+        onSignatureSent: (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} },
       });
 
       if (!zapResult.success) {
@@ -615,7 +622,9 @@ export function useAlfredOperationExecutor() {
     }
 
     const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
-    const result = await addLiquidityToPool(legacySign, address, poolKey, amountA, amountB);
+    const result = await addLiquidityToPool(legacySign, address, poolKey, amountA, amountB, (sig) => {
+      try { cb?.onSignatureSent?.(sig); } catch (_) {}
+    });
     if (!result.success) return { success: false, error: result.error || 'Liquidez falhou' };
 
     try {
@@ -629,7 +638,7 @@ export function useAlfredOperationExecutor() {
   }, [address, signLegacyTx, signVersionedTx, solBalance, tokens]);
 
   // ─── LIQUIDEZ RESGATE ───
-  const executeLiquidezResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeLiquidezResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -653,7 +662,9 @@ export function useAlfredOperationExecutor() {
 
     const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
 
-    const result = await removeLiquidityFromPool(legacySign, address, poolKey);
+    const result = await removeLiquidityFromPool(legacySign, address, poolKey, (sig) => {
+      try { cb?.onSignatureSent?.(sig); } catch (_) {}
+    });
     if (!result.success) return { success: false, error: result.error || 'Resgate de liquidez falhou' };
 
     // Background cleanup so the UI updates without blocking
@@ -673,7 +684,7 @@ export function useAlfredOperationExecutor() {
   // ─── RENDA REAL — invest ───
   // Executa o depósito on-chain diretamente via os hooks dos produtos.
   // Sem redirecionar para /earn — assinatura ocorre via Privy na mesma página.
-  const executeRendaReal = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeRendaReal = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     let amount = extractAmount(data);
@@ -704,7 +715,7 @@ export function useAlfredOperationExecutor() {
     }
 
     const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
-    const res = await product.deposit(amount);
+    const res = await product.deposit(amount, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!res.success) return { success: false, error: res.error || 'Falha no investimento de Renda Real' };
 
     return {
@@ -717,7 +728,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── RENDA REAL — resgate ───
   // Executa o resgate on-chain diretamente via os hooks dos produtos.
-  const executeRendaRealResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeRendaRealResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -734,7 +745,7 @@ export function useAlfredOperationExecutor() {
     }
 
     const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
-    const res = await product.withdraw();
+    const res = await product.withdraw((sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!res.success) return { success: false, error: res.error || 'Falha no resgate de Renda Real' };
 
     return { success: true, txSignature: res.txSignature, outputSymbol: target };
@@ -986,17 +997,17 @@ export function useAlfredOperationExecutor() {
         case 'staking_resgate':
         case 'resgate':
         case 'resgate_staking':
-          return await executeUnstaking(data);
+          return await executeUnstaking(data, wrappedCb);
         case 'farming': return await executeFarming(data);
-        case 'liquidez': return await executeLiquidez(data);
+        case 'liquidez': return await executeLiquidez(data, wrappedCb);
         case 'liquidez_resgate':
         case 'resgate_liquidez':
-          return await executeLiquidezResgate(data);
-        case 'renda_real': return await executeRendaReal(data);
+          return await executeLiquidezResgate(data, wrappedCb);
+        case 'renda_real': return await executeRendaReal(data, wrappedCb);
         case 'renda_real_resgate':
         case 'rwa_resgate':
         case 'resgate_renda_real':
-          return await executeRendaRealResgate(data);
+          return await executeRendaRealResgate(data, wrappedCb);
         case 'emprestar':
         case 'lending':
         case 'lending_deposit':
