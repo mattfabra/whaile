@@ -1,6 +1,6 @@
 import { useCallback } from "react";
-import { ConfirmationData, AlfredExecutionResult } from "@/hooks/useAlfredChat";
-import { ExecutionCallbacks } from "@/hooks/useAlfredOperationExecutor";
+import type { ConfirmationData, AlfredExecutionResult } from "@/hooks/useAlfredChat";
+import type { ExecutionCallbacks } from "@/hooks/useAlfredOperationExecutor";
 import { useTransactionToast } from "@/hooks/useTransactionToast";
 
 const CONFIRMATION_TIMEOUT_MS = 30_000;
