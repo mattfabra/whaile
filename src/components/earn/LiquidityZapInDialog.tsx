@@ -24,6 +24,8 @@ interface Props {
   onClose: () => void;
   pool: LiquidityPoolInfo | null;
   onSuccess: () => void;
+  /** Optional external executor used by Alfred so the wrapper can close globally after signing. */
+  onExecute?: () => Promise<void>;
   /** Optional pre-fill: source token (used when opened from Alfred) */
   initialSource?: ZapSourceToken;
   /** Optional pre-fill: amount in source-token units (e.g. 0.05 SOL). Converted to BRL on open. */
@@ -38,6 +40,7 @@ const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 
 export const LiquidityZapInDialog: React.FC<Props> = ({
   open, onClose, pool, onSuccess,
+  onExecute,
   initialSource, initialSourceAmount, initialBrlAmount,
   readOnly = false,
 }) => {
@@ -181,6 +184,10 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     }
     if (solInsufficient) {
       toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre para taxas de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
+      return;
+    }
+    if (readOnly && onExecute) {
+      await onExecute();
       return;
     }
     const ok = await execute({
