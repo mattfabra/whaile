@@ -50,6 +50,24 @@ export function useTransactionToast() {
     });
   };
 
+  const pending = (
+    toastId: string | number,
+    txSignature?: string,
+    label: string = "Transação enviada — confirmação pendente"
+  ) => {
+    toast.dismiss(toastId);
+    const link = txSignature ? `https://solscan.io/tx/${txSignature}` : "";
+    toast.warning(label, {
+      duration: 10000,
+      description: txSignature
+        ? "A rede ainda pode confirmar a operação. Verifique no Solscan."
+        : "A operação pode ter sido concluída. Atualize em alguns segundos.",
+      action: link
+        ? { label: "Ver no Solscan", onClick: () => window.open(link, "_blank") }
+        : undefined,
+    });
+  };
+
   const fail = (
     toastId: string | number,
     error: string,
@@ -68,5 +86,5 @@ export function useTransactionToast() {
     toast.dismiss(toastId);
   };
 
-  return { start, confirm, fail, dismiss };
+  return { start, confirm, pending, fail, dismiss };
 }
