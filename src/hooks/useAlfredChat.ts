@@ -679,6 +679,18 @@ export function useAlfredChat() {
             if (confirmation) {
               if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
+              } else if (confirmation.operation === "swap") {
+                // Re-derive swap numbers from a real Jupiter quote so the modal
+                // never shows numbers that diverge from what will actually be
+                // executed on-chain. Falls back to the LLM proposal on error.
+                enrichSwapConfirmation(confirmation, text.trim(), earn.solPrice || 0, earn.brlRate || 0)
+                  .then((enriched) => {
+                    setConfirmationData({ ...enriched, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+                  })
+                  .catch((err) => {
+                    console.warn('[Alfred] enrichSwap failed, using LLM proposal:', err);
+                    setConfirmationData({ ...confirmation, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+                  });
               } else {
                 // Stamp a unique id so the modal remounts cleanly for each proposal
                 setConfirmationData({ ...confirmation, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
