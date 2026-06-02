@@ -36,6 +36,7 @@ export interface ExecutionResult {
   error?: string;
   actualOutput?: number;
   outputSymbol?: string;
+  pending?: boolean;
 }
 
 export interface ExecutionCallbacks {
@@ -673,7 +674,7 @@ export function useAlfredOperationExecutor() {
   // ─── RENDA REAL — invest ───
   // Executa o depósito on-chain diretamente via os hooks dos produtos.
   // Sem redirecionar para /earn — assinatura ocorre via Privy na mesma página.
-  const executeRendaReal = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeRendaReal = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     let amount = extractAmount(data);
@@ -704,7 +705,7 @@ export function useAlfredOperationExecutor() {
     }
 
     const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
-    const res = await product.deposit(amount);
+    const res = await product.deposit(amount, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!res.success) return { success: false, error: res.error || 'Falha no investimento de Renda Real' };
 
     return {
@@ -717,7 +718,7 @@ export function useAlfredOperationExecutor() {
 
   // ─── RENDA REAL — resgate ───
   // Executa o resgate on-chain diretamente via os hooks dos produtos.
-  const executeRendaRealResgate = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  const executeRendaRealResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -734,7 +735,7 @@ export function useAlfredOperationExecutor() {
     }
 
     const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
-    const res = await product.withdraw();
+    const res = await product.withdraw((sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!res.success) return { success: false, error: res.error || 'Falha no resgate de Renda Real' };
 
     return { success: true, txSignature: res.txSignature, outputSymbol: target };
