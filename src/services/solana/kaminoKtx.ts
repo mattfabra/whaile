@@ -151,17 +151,28 @@ export async function sendSignedTx(
     sig = await connection.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
     // Notify caller immediately so UI can release "Processando" state.
     try { onSignature?.(sig); } catch (_) { /* ignore */ }
-    // Race confirmation against a 25s timeout — Kamino on Helius usually
-    // confirms in <5s, but we never want the modal to hang if confirmation
-    // polling stalls. Signature is already broadcast so the tx will land.
-    await Promise.race([
+    const confirmation = await Promise.race([
       connection.confirmTransaction(sig, 'confirmed'),
-      new Promise((resolve) => setTimeout(resolve, 25000)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('CONFIRM_TIMEOUT')), 30_000)),
     ]);
+    if ((confirmation as any)?.value?.err) {
+      return { success: false, error: 'Transação falhou na rede.', txSignature: sig };
+    }
     return { success: true, txSignature: sig };
   } catch (e: any) {
     console.error('[KaminoKtx] send error:', e);
     const msg = String(e?.message || '');
+    if (sig && msg.includes('CONFIRM_TIMEOUT')) {
+      try {
+        const { value } = await new Connection(SOLANA_RPC_URL, 'confirmed').getSignatureStatuses([sig]);
+        const status = value?.[0];
+        if (status?.err) return { success: false, error: 'Transação falhou na rede.', txSignature: sig };
+        if (status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized') {
+          return { success: true, txSignature: sig };
+        }
+      } catch (_) { /* ignore final status check */ }
+      return { success: false, error: `Transação enviada mas não confirmada em 30s. Verifique no Solscan: https://solscan.io/tx/${sig}`, txSignature: sig };
+    }
     if (msg.includes('custom program error: 0x1') && msg.includes('TokenkegQ')) {
       return { success: false, error: 'Saldo insuficiente do token na sua carteira para esta operação.', txSignature: sig };
     }
