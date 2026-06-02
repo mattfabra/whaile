@@ -80,6 +80,7 @@ export const useMeteoraZapIn = () => {
     preview: ZapInPreview;
     /** Persistence overrides — used by the Farming "Cofres" flow */
     persistAs?: { poolName: string; autoCompound: boolean };
+    onSignatureSent?: (txSignature: string) => void;
   }): Promise<boolean> => {
     if (!address) {
       toast.error('Conecte sua carteira primeiro');
@@ -116,6 +117,7 @@ export const useMeteoraZapIn = () => {
         swapBQuote: opts.preview.swapBQuote,
         signVersionedTx: (tx) => signVersionedTx(tx, address),
         signLegacyTx: (tx: any) => signLegacyTx(tx, address),
+        onSignatureSent: opts.onSignatureSent,
         onProgress: (step, state) => {
           setProgress(prev => prev.map(s => (
             s.step === step
