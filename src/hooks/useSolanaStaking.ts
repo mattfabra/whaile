@@ -5,6 +5,7 @@ import { jitoStaking } from '@/services/solana/jitoStaking';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 
 const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
@@ -209,6 +210,13 @@ export const useSolanaStaking = (
   useEffect(() => {
     refreshBalances();
   }, [refreshBalances]);
+
+  // Auto-refresh whenever any operation in the app dispatches portfolio-updated
+  // (Alfred swaps/staking/liquidity/RWA/lending, manual screens, etc).
+  useEffect(() => {
+    if (!walletAddress) return;
+    return subscribeToPortfolioUpdate(() => { void refreshBalances(); });
+  }, [walletAddress, refreshBalances]);
 
   // When the wallet token list updates and reveals an LST balance, force a refresh
   // so we never miss displaying the position because the first refresh ran before
