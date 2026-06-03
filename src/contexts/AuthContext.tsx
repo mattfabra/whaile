@@ -334,6 +334,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, []);
 
+  // When the Privy wallet address arrives after the Supabase session is already
+  // loaded (or current user_id has no profile yet), retry the profile load so
+  // the wallet-based relink in refreshProfile can run. This is the key bit that
+  // restores name/emoji/onboarding flag on new device or after session reset.
+  useEffect(() => {
+    if (user?.id && address && !profile) {
+      void refreshProfile(user.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, user?.id]);
+
   const value = {
     user,
     session,
