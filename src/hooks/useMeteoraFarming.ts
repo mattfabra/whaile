@@ -3,6 +3,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { withTimeoutFallback } from '@/utils/asyncTimeout';
+import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import {
   getPoolsInfoSkeleton,
   fetchPoolsIncremental,
@@ -219,6 +220,12 @@ export const useMeteoraFarming = () => {
     invalidatePoolsInfoCache();
     await loadData();
   }, [loadData]);
+
+  // Refresh on any portfolio-updated event (swap/staking/liquidity/RWA/lending)
+  useEffect(() => {
+    if (!address) return;
+    return subscribeToPortfolioUpdate(() => { void refreshData(); });
+  }, [address, refreshData]);
 
   // Load earnings after deposits are loaded
   useEffect(() => {
