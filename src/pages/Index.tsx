@@ -30,12 +30,16 @@ const Index = () => {
     // Don't check until auth is ready
     if (authLoading) return;
 
+    // If we have a Supabase user but profile hasn't loaded yet, wait —
+    // otherwise we'd flash the onboarding while the wallet-based relink runs.
+    if (user && !profile) return;
+
     // Guard: only evaluate once per session to prevent loops
     if (sessionStorage.getItem('onboardingChecked')) {
       setShowOnboarding(false);
       return;
     }
-    
+
     if (location.pathname === '/') {
       const shouldShow = needsOnboarding();
       console.log('Verificando onboarding:', { shouldShow, hasProfile: !!profile });
@@ -43,7 +47,7 @@ const Index = () => {
       sessionStorage.setItem('onboardingChecked', 'true');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, profile]);
+  }, [authLoading, user, profile]);
 
   useEffect(() => {
     console.log("Index page mounted");

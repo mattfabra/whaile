@@ -179,7 +179,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  // Phase 6: Optimized refreshProfile with cache busting and logs
+  // Phase 6: Optimized refreshProfile with wallet-based recovery.
+  // Falls back to wallet lookup if no row exists for the current user_id,
+  // and re-links the prior profile (display_name/avatar_url/preferences) to
+  // the current Supabase anonymous user. This is what keeps the onboarding
+  // flag + name + emoji persistent across Supabase anonymous-session rotations
+  // (which happen on new device, cleared storage, expired token, etc.).
   const refreshProfile = async (userId?: string) => {
     const targetUserId = userId ?? user?.id;
     if (!targetUserId) return;
@@ -187,28 +192,61 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     console.log('🔄 [AUTH] Refreshing profile for user:', targetUserId);
 
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('user_id', targetUserId)
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
-      
+
+      if (!data && address) {
+        console.log('🪪 [AUTH] No profile for user_id — trying wallet relink:', address);
+        const { data: priorProfile } = await supabase
+          .rpc('get_public_profile_by_wallet', { p_wallet_address: address })
+          .maybeSingle();
+
+        if (priorProfile?.display_name) {
+          console.log('♻️ [AUTH] Relinking prior profile to new user_id');
+          const { data: relinked, error: upsertError } = await supabase
+            .from('profiles')
+            .upsert({
+              user_id: targetUserId,
+              username: priorProfile.display_name,
+              display_name: priorProfile.display_name,
+              avatar_url: priorProfile.avatar_url,
+              auth_method: 'privy',
+              wallet_address: address,
+              preferences: {
+                emoji: priorProfile.avatar_url,
+                onboardingCompleted: true,
+              },
+            } as any, { onConflict: 'user_id' })
+            .select()
+            .single();
+
+          if (upsertError) {
+            console.warn('[AUTH] Relink upsert failed:', upsertError);
+          } else {
+            data = relinked;
+          }
+        }
+      }
+
+      if (!data) {
+        console.log('ℹ️ [AUTH] No profile found yet for user_id');
+        setProfile(null);
+        return;
+      }
+
       const preferences = data.preferences as any;
       console.log('✅ [AUTH] Profile fetched:', {
         displayName: data.display_name,
         emoji: preferences?.emoji,
-        updatedAt: data.updated_at
+        onboardingCompleted: preferences?.onboardingCompleted,
       });
-      
-      // Force state update with new object reference and render key
-      const profileWithRenderKey = {
-        ...data,
-        _renderKey: Date.now()
-      };
-      
-      setProfile(profileWithRenderKey);
+
+      setProfile({ ...data, _renderKey: Date.now() });
     } catch (error) {
       console.error('❌ [AUTH] Error refreshing profile:', error);
     }
@@ -295,6 +333,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       window.removeEventListener('profile-updated', handleProfileUpdate as EventListener);
     };
   }, []);
+
+  // When the Privy wallet address arrives after the Supabase session is already
+  // loaded (or current user_id has no profile yet), retry the profile load so
+  // the wallet-based relink in refreshProfile can run. This is the key bit that
+  // restores name/emoji/onboarding flag on new device or after session reset.
+  useEffect(() => {
+    if (user?.id && address && !profile) {
+      void refreshProfile(user.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, user?.id]);
 
   const value = {
     user,
