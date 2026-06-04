@@ -75,6 +75,7 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
         .from('profiles')
         .update({ 
           display_name: name.trim(),
+          avatar_url: emoji,
           preferences: {
             ...(profile?.preferences || {}),
             emoji: emoji
@@ -83,7 +84,15 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
         })
         .eq('user_id', user.id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('❌ [EDIT PROFILE] Supabase error:', {
+          message: error.message,
+          code: (error as any).code,
+          details: (error as any).details,
+          hint: (error as any).hint,
+        });
+        throw error;
+      }
       
       console.log('✅ [EDIT PROFILE] Dados salvos no banco');
       
