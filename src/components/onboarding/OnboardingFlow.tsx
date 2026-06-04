@@ -108,11 +108,18 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
         }, { onConflict: 'user_id' });
 
       if (profileError) {
-        console.error('❌ [ONBOARDING] Erro ao salvar perfil:', profileError);
-      } else {
-        // Sync AuthContext with the saved profile
-        await refreshProfile(user.id);
+        console.error('❌ [ONBOARDING] Erro ao salvar perfil:', {
+          message: profileError.message,
+          code: (profileError as any).code,
+          details: (profileError as any).details,
+          hint: (profileError as any).hint,
+        });
+        toast.error(`Erro ao salvar perfil: ${profileError.message}`);
+        return; // Do NOT mark onboarding complete if save failed
       }
+
+      // Sync AuthContext with the saved profile
+      await refreshProfile(user.id);
 
       localStorage.setItem('onboardingCompleted', 'true');
       localStorage.setItem('userProfile', state.userProfile || '');
