@@ -118,10 +118,14 @@ const Settings: React.FC = () => {
       }
 
       const currentPrefs = profile?.preferences || ensuredProfile?.preferences || {};
+      const activeWalletAddress = privyAddress || externalAccount || null;
       const payload = {
         display_name: displayName,
         username: displayName.toLowerCase(),
         avatar_url: selectedEmoji,
+        ...((profile?.wallet_address || ensuredProfile?.wallet_address || !activeWalletAddress)
+          ? {}
+          : { wallet_address: activeWalletAddress }),
         preferences: { ...currentPrefs, emoji: selectedEmoji },
         updated_at: new Date().toISOString(),
       };
