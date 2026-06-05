@@ -17,6 +17,19 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+const withTimeout = async <T,>(promise: PromiseLike<T>, label: string, timeoutMs = 12000): Promise<T> => {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(`${label} demorou demais. Tente novamente.`)), timeoutMs);
+  });
+
+  try {
+    return await Promise.race([Promise.resolve(promise), timeout]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+};
+
 interface EditProfileDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -71,18 +84,23 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
     
     try {
       // 2. SAVE TO DATABASE
-      const { error } = await supabase
-        .from('profiles')
-        .update({ 
-          display_name: name.trim(),
-          avatar_url: emoji,
-          preferences: {
-            ...(profile?.preferences || {}),
-            emoji: emoji
-          },
-          updated_at: new Date().toISOString()
-        })
-        .eq('user_id', user.id);
+      const { data, error } = await withTimeout(
+        supabase
+          .from('profiles')
+          .update({ 
+            display_name: name.trim(),
+            avatar_url: emoji,
+            preferences: {
+              ...(profile?.preferences || {}),
+              emoji: emoji
+            },
+            updated_at: new Date().toISOString()
+          })
+          .eq('user_id', user.id)
+          .select()
+          .maybeSingle(),
+        'Salvar seu perfil'
+      );
 
       if (error) {
         console.error('❌ [EDIT PROFILE] Supabase error:', {
@@ -94,10 +112,20 @@ export const EditProfileDialog: React.FC<EditProfileDialogProps> = ({ open, onOp
         throw error;
       }
       
+      if (!data) {
+        throw new Error('Nenhum perfil foi atualizado. Faça login novamente.');
+      }
+
+      window.dispatchEvent(new CustomEvent('profile-updated', { 
+        detail: { ...data, _renderKey: Date.now() } 
+      }));
+
       console.log('✅ [EDIT PROFILE] Dados salvos no banco');
       
       // 3. REFRESH FROM DATABASE (ensures sync)
-      await refreshProfile();
+      void withTimeout(refreshProfile(), 'Atualizar a tela', 8000).catch((refreshError) => {
+        console.warn('⚠️ [EDIT PROFILE] Refresh pós-save falhou, mantendo atualização local:', refreshError);
+      });
       
       toast.success('Perfil atualizado com sucesso!');
       onOpenChange(false);
