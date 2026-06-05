@@ -76,39 +76,70 @@ const Settings: React.FC = () => {
   };
 
   const handleSaveAccount = async () => {
+    console.log("💾 [SETTINGS] Salvar clicado", { displayName, selectedEmoji, isEditingName });
+
     const error = validateName(displayName);
-    if (error) { setNameError(error); return; }
+    if (error) {
+      console.warn("⚠️ [SETTINGS] Validação falhou:", error);
+      setNameError(error);
+      toast.error(error);
+      return;
+    }
 
     setSaving(true);
     try {
+      console.log("💾 [SETTINGS] Preparando perfil Supabase...");
       const ensuredProfile = await ensureSupabaseProfile({
         displayName,
         avatar: selectedEmoji,
         authMethod: "privy",
       });
       const userId = ensuredProfile?.user_id ?? user?.id;
+      console.log("💾 [SETTINGS] userId:", userId);
       if (!userId) {
         toast.error("Não foi possível preparar sua sessão.");
         return;
       }
 
       const currentPrefs = profile?.preferences || ensuredProfile?.preferences || {};
-      const { error: dbError } = await supabase
-        .from("profiles")
-        .update({
-          display_name: displayName,
-          username: displayName.toLowerCase(),
-          avatar_url: selectedEmoji,
-          preferences: { ...currentPrefs, emoji: selectedEmoji },
-        })
-        .eq("user_id", userId);
+      const payload = {
+        display_name: displayName,
+        username: displayName.toLowerCase(),
+        avatar_url: selectedEmoji,
+        preferences: { ...currentPrefs, emoji: selectedEmoji },
+        updated_at: new Date().toISOString(),
+      };
+      console.log("💾 [SETTINGS] Update payload:", payload);
 
-      if (dbError) throw dbError;
+      const { data, error: dbError } = await supabase
+        .from("profiles")
+        .update(payload)
+        .eq("user_id", userId)
+        .select();
+
+      if (dbError) {
+        console.error("❌ [SETTINGS] Supabase error:", {
+          message: dbError.message,
+          code: (dbError as any).code,
+          details: (dbError as any).details,
+          hint: (dbError as any).hint,
+        });
+        throw dbError;
+      }
+
+      console.log("✅ [SETTINGS] Update OK:", data);
+
+      // Dispara update otimista imediato na UI
+      window.dispatchEvent(new CustomEvent("profile-updated", {
+        detail: { ...profile, ...payload, _renderKey: Date.now() },
+      }));
+
       await refreshProfile(userId);
       setIsEditingName(false);
       toast.success("Perfil atualizado!");
-    } catch {
-      toast.error("Erro ao salvar perfil");
+    } catch (err: any) {
+      console.error("❌ [SETTINGS] Erro ao salvar perfil:", err);
+      toast.error(`Erro ao salvar perfil: ${err?.message || "tente novamente"}`);
     } finally {
       setSaving(false);
     }
