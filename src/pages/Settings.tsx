@@ -15,6 +15,19 @@ import { toast } from "sonner";
 
 const ANIMAL_EMOJIS = ["🐳", "🦊", "🐼", "🐸", "🐵", "🦁", "🐯", "🐶", "🐱", "🦄", "🐙", "🦉"];
 
+const withTimeout = async <T,>(promise: Promise<T>, label: string, timeoutMs = 12000): Promise<T> => {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(`${label} demorou demais. Tente novamente.`)), timeoutMs);
+  });
+
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+};
+
 const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, refreshProfile, isLoading: isAuthLoading } = useAuth();
@@ -89,11 +102,14 @@ const Settings: React.FC = () => {
     setSaving(true);
     try {
       console.log("💾 [SETTINGS] Preparando perfil Supabase...");
-      const ensuredProfile = await ensureSupabaseProfile({
-        displayName,
-        avatar: selectedEmoji,
-        authMethod: "privy",
-      });
+      const ensuredProfile = await withTimeout(
+        ensureSupabaseProfile({
+          displayName,
+          avatar: selectedEmoji,
+          authMethod: "privy",
+        }),
+        "Preparar sua sessão"
+      );
       const userId = ensuredProfile?.user_id ?? user?.id;
       console.log("💾 [SETTINGS] userId:", userId);
       if (!userId) {
@@ -111,11 +127,15 @@ const Settings: React.FC = () => {
       };
       console.log("💾 [SETTINGS] Update payload:", payload);
 
-      const { data, error: dbError } = await supabase
-        .from("profiles")
-        .update(payload)
-        .eq("user_id", userId)
-        .select();
+      const { data, error: dbError } = await withTimeout(
+        supabase
+          .from("profiles")
+          .update(payload)
+          .eq("user_id", userId)
+          .select()
+          .maybeSingle(),
+        "Salvar seu perfil"
+      );
 
       if (dbError) {
         console.error("❌ [SETTINGS] Supabase error:", {
@@ -127,16 +147,22 @@ const Settings: React.FC = () => {
         throw dbError;
       }
 
+      if (!data) {
+        throw new Error("Nenhum perfil foi atualizado. Faça login novamente.");
+      }
+
       console.log("✅ [SETTINGS] Update OK:", data);
 
       // Dispara update otimista imediato na UI
       window.dispatchEvent(new CustomEvent("profile-updated", {
-        detail: { ...profile, ...payload, _renderKey: Date.now() },
+        detail: { ...data, _renderKey: Date.now() },
       }));
 
-      await refreshProfile(userId);
       setIsEditingName(false);
       toast.success("Perfil atualizado!");
+      void withTimeout(refreshProfile(userId), "Atualizar a tela", 8000).catch((refreshError) => {
+        console.warn("⚠️ [SETTINGS] Refresh pós-save falhou, mantendo atualização local:", refreshError);
+      });
     } catch (err: any) {
       console.error("❌ [SETTINGS] Erro ao salvar perfil:", err);
       toast.error(`Erro ao salvar perfil: ${err?.message || "tente novamente"}`);
