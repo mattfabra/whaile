@@ -177,6 +177,10 @@ export function useAlfredChat() {
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot: borrowSnap } = useKaminoBorrowPositions(address);
   const { handleWhatsAppAction } = useAlfredWhatsApp();
+  const profileDisplayName = profile?.display_name || profile?.username || "Investidor";
+  const profileMemberSince = profile?.created_at
+    ? new Date(profile.created_at).toLocaleDateString("pt-BR")
+    : undefined;
 
   // Persistence: session id for the current user's Alfred conversation
   const sessionIdRef = useRef<string | null>(null);
@@ -282,8 +286,7 @@ export function useAlfredChat() {
   const initializeWelcome = useCallback(() => {
     if (messages.length > 0) return;
 
-    const userName = profile?.display_name || profile?.username || "Usuário";
-    const welcomeMsg = `Olá ${userName}! 👋 Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?`;
+    const welcomeMsg = `Olá ${profileDisplayName}! 👋 Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?`;
 
     setMessages([
       {
@@ -293,7 +296,15 @@ export function useAlfredChat() {
         timestamp: new Date(),
       },
     ]);
-  }, [messages.length, profile]);
+  }, [messages.length, profileDisplayName]);
+
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length !== 1 || prev[0].role !== "assistant") return prev;
+      if (!prev[0].content.startsWith("Olá ")) return prev;
+      return [{ ...prev[0], content: `Olá ${profileDisplayName}! 👋 Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?` }];
+    });
+  }, [profileDisplayName]);
 
   // Find a JSON object inside `text` that contains `"type":"<oneOf>"`.
   // Uses brace-balanced scanning (ignoring braces inside strings) to find
