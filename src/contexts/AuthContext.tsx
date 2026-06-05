@@ -256,17 +256,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   useEffect(() => {
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      (event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
-        
-        if (session?.user) {
-          await refreshProfile(session.user.id);
-        } else {
-          setProfile(null);
-        }
-        
         setIsLoading(false);
+
+        // Supabase auth callbacks must not await Supabase queries directly.
+        // Doing so can deadlock auth calls like signInAnonymously(), which was
+        // leaving Settings stuck forever on "Salvando...".
+        setTimeout(() => {
+          if (session?.user) {
+            void refreshProfile(session.user.id);
+          } else {
+            setProfile(null);
+          }
+        }, 0);
       }
     );
 
