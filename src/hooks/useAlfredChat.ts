@@ -619,11 +619,9 @@ export function useAlfredChat() {
         .map((m) => ({ role: m.role, content: m.content }));
 
       const userProfile = {
-        userName: profile?.display_name || profile?.username || undefined,
+        userName: profileDisplayName,
         userLevel: "iniciante" as string,
-        memberSince: profile?.created_at
-          ? new Date(profile.created_at).toLocaleDateString("pt-BR")
-          : undefined,
+        memberSince: profileMemberSince,
       };
 
       // Build user assets snapshot — when loading/disconnected, omit balances
@@ -863,7 +861,7 @@ export function useAlfredChat() {
         setIsLoading(false);
       }
     },
-    [isLoading, messages, profile, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage]
+    [isLoading, messages, profileDisplayName, profileMemberSince, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage]
   );
 
   const confirmOperation = useCallback(async (executionResult?: AlfredExecutionResult) => {
