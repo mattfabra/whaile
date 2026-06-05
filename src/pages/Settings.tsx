@@ -314,9 +314,16 @@ const Settings: React.FC = () => {
             </div>
 
             {isEditingName && (
-              <Button onClick={handleSaveAccount} disabled={saving || !!nameError} className="w-full gap-2">
+              <Button
+                onClick={() => {
+                  console.log("🖱️ [SETTINGS] Botão Salvar clicado");
+                  handleSaveAccount();
+                }}
+                disabled={saving}
+                className="w-full gap-2"
+              >
                 <Save className="h-4 w-4" />
-                Salvar alterações
+                {saving ? "Salvando..." : "Salvar alterações"}
               </Button>
             )}
           </CardContent>
