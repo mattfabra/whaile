@@ -27,11 +27,18 @@ serve(async (req: Request) => {
     let body: any = null;
 
     if (action === "set") {
+      // Derive the same secret token that telegram-webhook expects
+      const secretBytes = new TextEncoder().encode(`telegram-webhook:${token}`);
+      const digest = await crypto.subtle.digest("SHA-256", secretBytes);
+      const secretToken = btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+
       endpoint = `https://api.telegram.org/bot${token}/setWebhook`;
       body = {
         url: `${supabaseUrl}/functions/v1/telegram-webhook`,
         allowed_updates: ["message", "edited_message", "callback_query"],
         drop_pending_updates: true,
+        secret_token: secretToken,
       };
     } else if (action === "delete") {
       endpoint = `https://api.telegram.org/bot${token}/deleteWebhook`;

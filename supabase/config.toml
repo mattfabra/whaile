@@ -64,6 +64,11 @@ verify_jwt = false
 [functions.telegram-set-webhook]
 verify_jwt = false
 
+[functions.solana-rpc-proxy]
+verify_jwt = false
+
+
+
 
 [db]
 enabled = true

@@ -82,15 +82,23 @@ export default function ConfirmOperation() {
     setConfirming(true);
 
     try {
-      // Update status to confirmed
-      await supabase
-        .from("pending_operations" as any)
-        .update({ status: "confirmed", updated_at: new Date().toISOString() } as any)
-        .eq("id", operation.id);
+      // Atomic confirm via RPC — prevents double-execution & post-expiry use
+      const { data, error } = await supabase.rpc("consume_pending_operation" as any, {
+        p_operation_id: operation.id,
+        p_action: "confirmed",
+      });
+
+      const row = Array.isArray(data) ? data[0] : data;
+      if (error || !row?.success) {
+        const reason = row?.reason;
+        if (reason === "already_consumed") setStatus(row.new_status === "cancelled" ? "cancelled" : "confirmed");
+        else if (reason === "expired") setStatus("expired");
+        else setStatus("not_found");
+        return;
+      }
 
       setStatus("confirmed");
 
-      // Send WhatsApp confirmation
       const label = operationLabels[operation.operation_type] || operation.operation_type;
       const details = operation.operation_data;
       const summary = details?.summary || `${label} confirmado`;
@@ -106,10 +114,19 @@ export default function ConfirmOperation() {
     if (!operation) return;
 
     try {
-      await supabase
-        .from("pending_operations" as any)
-        .update({ status: "cancelled", updated_at: new Date().toISOString() } as any)
-        .eq("id", operation.id);
+      const { data, error } = await supabase.rpc("consume_pending_operation" as any, {
+        p_operation_id: operation.id,
+        p_action: "cancelled",
+      });
+
+      const row = Array.isArray(data) ? data[0] : data;
+      if (error || !row?.success) {
+        const reason = row?.reason;
+        if (reason === "already_consumed") setStatus(row.new_status === "confirmed" ? "confirmed" : "cancelled");
+        else if (reason === "expired") setStatus("expired");
+        else setStatus("not_found");
+        return;
+      }
 
       setStatus("cancelled");
 

@@ -14,6 +14,22 @@ const corsHeaders = {
 
 const BOT_USERNAME = Deno.env.get("TELEGRAM_BOT_USERNAME") || "whaile_alfred_bot";
 
+// Derive a stable webhook secret from the bot token, so telegram-set-webhook
+// and telegram-webhook compute the exact same value without an extra env var.
+async function deriveWebhookSecret(botToken: string): Promise<string> {
+  const data = new TextEncoder().encode(`telegram-webhook:${botToken}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function safeEqual(a: string | null, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 async function sendMessage(token: string, chatId: number, text: string, parseMode: "Markdown" | "HTML" = "Markdown") {
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
@@ -236,6 +252,16 @@ serve(async (req: Request) => {
     if (!botToken) {
       console.error("[telegram-webhook] TELEGRAM_BOT_TOKEN missing");
       return new Response("ok"); // Always 200 to Telegram
+    }
+
+    // Validate Telegram secret token (set by telegram-set-webhook).
+    // Secret is derived deterministically from TELEGRAM_BOT_TOKEN so the same
+    // value is computed in both ends without an extra env var.
+    const expectedSecret = await deriveWebhookSecret(botToken);
+    const actualSecret = req.headers.get("X-Telegram-Bot-Api-Secret-Token");
+    if (!safeEqual(actualSecret, expectedSecret)) {
+      console.warn("[telegram-webhook] invalid or missing secret token");
+      return new Response("Unauthorized", { status: 401 });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
