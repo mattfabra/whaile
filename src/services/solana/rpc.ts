@@ -1,17 +1,23 @@
 /**
  * Centralized Solana RPC utility.
- * Single source of truth — no silent fallback to api.mainnet-beta.solana.com (rate-limited / 403).
+ * Default routes through Supabase Edge Function `solana-rpc-proxy` so the
+ * Helius API key is never exposed in the client bundle.
+ * `VITE_SOLANA_RPC_URL` is honoured only as an override for local dev.
  */
 import { Connection } from '@solana/web3.js';
 
-const ENV_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL;
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const OVERRIDE_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL as string | undefined;
 
 export function getSolanaRpcUrl(): string {
-  if (!ENV_RPC_URL || typeof ENV_RPC_URL !== 'string' || !ENV_RPC_URL.startsWith('http')) {
-    console.error('[Solana RPC] VITE_SOLANA_RPC_URL is missing or invalid. Configure a Helius (or equivalent) RPC URL.');
-    throw new Error('Solana RPC URL não configurada. Defina VITE_SOLANA_RPC_URL.');
+  // Override (dev only) — useful when a developer wants to point at a local validator.
+  if (OVERRIDE_RPC_URL && OVERRIDE_RPC_URL.startsWith('http') && import.meta.env.DEV) {
+    return OVERRIDE_RPC_URL;
   }
-  return ENV_RPC_URL;
+  if (!SUPABASE_URL) {
+    throw new Error('VITE_SUPABASE_URL não configurada — proxy do RPC indisponível.');
+  }
+  return `${SUPABASE_URL}/functions/v1/solana-rpc-proxy`;
 }
 
 let cachedConnection: Connection | null = null;

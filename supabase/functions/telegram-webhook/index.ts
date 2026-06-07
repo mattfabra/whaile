@@ -238,6 +238,16 @@ serve(async (req: Request) => {
       return new Response("ok"); // Always 200 to Telegram
     }
 
+    // Validate Telegram secret token (set by telegram-set-webhook).
+    // Secret is derived deterministically from TELEGRAM_BOT_TOKEN so the same
+    // value is computed in both ends without an extra env var.
+    const expectedSecret = await deriveWebhookSecret(botToken);
+    const actualSecret = req.headers.get("X-Telegram-Bot-Api-Secret-Token");
+    if (!safeEqual(actualSecret, expectedSecret)) {
+      console.warn("[telegram-webhook] invalid or missing secret token");
+      return new Response("Unauthorized", { status: 401 });
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
