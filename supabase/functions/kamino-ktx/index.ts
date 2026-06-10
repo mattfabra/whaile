@@ -8,21 +8,11 @@
 //   POST { action: "obligation",         wallet }
 //   GET  /obligation?wallet=...
 //
-// Obligation response:
-//   {
-//     deposits: [{ token, mint, amount, valueUsd }],
-//     borrows:  [{ token, mint, amount, valueUsd }],
-//     collateralValueUsd, borrowedValueUsd,
-//     healthFactor,  // null when no borrows
-//     liquidationLtv,
-//     depositedUsdc // legacy compat
-//   }
+// Security: all mutating actions require an authenticated Supabase JWT, and
+// the `wallet` field must match the caller's verified profile wallet_address.
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-};
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { buildCorsHeaders } from '../_shared/cors.ts';
 
 const KAMINO_API = 'https://api.kamino.finance';
 const MAIN_MARKET = '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF';
@@ -39,10 +29,17 @@ const MINT_TO_SYMBOL: Record<string, string> = Object.fromEntries(
 const TIMEOUT_MS = 20_000;
 const RETRY_DELAYS = [500, 1500, 4000];
 
-function json(status: number, body: unknown, extra: Record<string, string> = {}) {
+const SOLANA_ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const MUTATING = new Set(['deposit', 'withdraw', 'borrow', 'repay']);
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
+function json(status: number, body: unknown, cors: Record<string, string>, extra: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra },
+    headers: { ...cors, 'Content-Type': 'application/json', ...extra },
   });
 }
 
@@ -129,6 +126,13 @@ function normalizeAmount(body: any): string | 'all' {
   return String(raw);
 }
 
+function validateAmount(raw: string): boolean {
+  if (raw === 'all') return true;
+  if (!/^\d+(\.\d+)?$/.test(raw)) return false;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 && n < 1e12;
+}
+
 async function callKtx(endpoint: string, payload: Record<string, unknown>): Promise<string> {
   const data = await callKaminoWithRetry(`/ktx/klend/${endpoint}`, {
     method: 'POST',
@@ -141,74 +145,53 @@ async function callKtx(endpoint: string, payload: Record<string, unknown>): Prom
   return txBase64;
 }
 
-async function handleDeposit(body: any) {
-  const wallet = String(body?.wallet || '');
-  const { symbol, info } = resolveToken(body);
-  const amount = normalizeAmount(body);
-  if (!wallet || wallet.length < 32 || !amount || amount === 'all' || Number(amount) <= 0) {
-    return json(400, { error: 'Invalid wallet or amount' });
-  }
-  const reserve = await getReserveByMint(info.mint);
-  const tx = await callKtx('deposit', { wallet, market: MAIN_MARKET, reserve, amount });
-  return json(200, { transaction: tx, reserve, token: symbol });
+interface AuthCtx {
+  userId: string;
+  walletAddress: string | null;
 }
 
-async function handleWithdraw(body: any) {
-  const wallet = String(body?.wallet || '');
-  const { symbol, info } = resolveToken(body);
-  const requested = normalizeAmount(body);
-  if (!wallet || wallet.length < 32 || !requested) {
-    return json(400, { error: 'Invalid wallet or amount' });
+async function authenticate(req: Request): Promise<AuthCtx | { error: Response }> {
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return { error: json(401, { error: 'Authorization required' }, buildCorsHeaders(req)) };
   }
-  const reserve = await getReserveByMint(info.mint);
-  let amount = requested;
-  if (requested === 'all') {
-    const ob = await getObligationData(wallet);
-    const match = ob.deposits.find((d) => d.token === symbol);
-    if (!match || match.amount <= 0) {
-      return json(400, { error: `No deposited ${symbol} found for this wallet on Kamino main market` });
-    }
-    const factor = 10 ** info.decimals;
-    amount = (Math.floor(match.amount * factor) / factor).toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const token = authHeader.replace('Bearer ', '');
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data?.user) {
+    return { error: json(401, { error: 'Invalid or expired session' }, buildCorsHeaders(req)) };
   }
-  const tx = await callKtx('withdraw', { wallet, market: MAIN_MARKET, reserve, amount });
-  return json(200, { transaction: tx, reserve, token: symbol });
+  const userId = data.user.id;
+  const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const { data: profile } = await admin
+    .from('profiles')
+    .select('wallet_address')
+    .eq('user_id', userId)
+    .maybeSingle();
+  return { userId, walletAddress: profile?.wallet_address ?? null };
 }
 
-async function handleBorrow(body: any) {
-  const wallet = String(body?.wallet || '');
-  const { symbol, info } = resolveToken(body);
-  const amount = normalizeAmount(body);
-  if (!wallet || wallet.length < 32 || !amount || amount === 'all' || Number(amount) <= 0) {
-    return json(400, { error: 'Invalid wallet or amount' });
+async function logAudit(
+  userId: string,
+  eventType: string,
+  metadata: Record<string, unknown>,
+  ip: string | null,
+) {
+  try {
+    const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    await admin.from('audit_log').insert({
+      user_id: userId,
+      event_type: eventType,
+      severity: 'info',
+      source: 'kamino-ktx',
+      ip_address: ip,
+      metadata,
+    });
+  } catch (e) {
+    console.error('[kamino-ktx] audit_log insert failed', e);
   }
-  const reserve = await getReserveByMint(info.mint);
-  const tx = await callKtx('borrow', { wallet, market: MAIN_MARKET, reserve, amount });
-  return json(200, { transaction: tx, reserve, token: symbol });
-}
-
-async function handleRepay(body: any) {
-  const wallet = String(body?.wallet || '');
-  const { symbol, info } = resolveToken(body);
-  const requested = normalizeAmount(body);
-  if (!wallet || wallet.length < 32 || !requested) {
-    return json(400, { error: 'Invalid wallet or amount' });
-  }
-  const reserve = await getReserveByMint(info.mint);
-  let amount = requested;
-  if (requested === 'all') {
-    const ob = await getObligationData(wallet);
-    const match = ob.borrows.find((b) => b.token === symbol);
-    if (!match || match.amount <= 0) {
-      return json(400, { error: `No outstanding ${symbol} borrow found` });
-    }
-    const factor = 10 ** info.decimals;
-    // pay a tiny bit more to fully close
-    const padded = match.amount * 1.001;
-    amount = (Math.ceil(padded * factor) / factor).toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
-  }
-  const tx = await callKtx('repay', { wallet, market: MAIN_MARKET, reserve, amount });
-  return json(200, { transaction: tx, reserve, token: symbol });
 }
 
 interface ObRow { token: string; mint: string; amount: number; valueUsd: number }
@@ -225,7 +208,6 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
   const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/users/${wallet}/obligations`);
   const obligations = Array.isArray(data) ? data : (Array.isArray(data?.obligations) ? data.obligations : []);
 
-  // Resolve known reserves up front
   for (const sym of Object.keys(TOKENS)) {
     try { await getReserveMeta(TOKENS[sym].mint); } catch (_) { /* ignore */ }
   }
@@ -254,11 +236,9 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
       const mint = reserveToMint.get(reserve);
       if (!mint) continue;
       const decimals = TOKENS[MINT_TO_SYMBOL[mint]]?.decimals ?? 6;
-      // Kamino stores borrowed amount as scaled fraction (Sf). Try multiple field names.
       const sf = b?.borrowedAmountSf ?? b?.borrowedAmount?.sf ?? null;
       let raw: number;
       if (sf != null) {
-        // SF is amount * 2^60 — too large for Number precision but ok for display
         raw = Number(sf) / Math.pow(2, 60);
       } else {
         raw = Number(b?.borrowedAmount ?? b?.amount ?? 0) / 10 ** decimals;
@@ -300,53 +280,105 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
   return { deposits, borrows, collateralValueUsd, borrowedValueUsd, weightedLiqLtv, healthFactor };
 }
 
-async function handleObligation(wallet: string) {
-  if (!wallet || wallet.length < 32) return json(400, { error: 'Invalid wallet' });
+async function handleMutating(
+  action: 'deposit' | 'withdraw' | 'borrow' | 'repay',
+  body: any,
+  auth: AuthCtx,
+  cors: Record<string, string>,
+  ip: string | null,
+) {
+  const wallet = String(body?.wallet || '');
+  if (!SOLANA_ADDR.test(wallet)) return json(400, { error: 'Invalid wallet address' }, cors);
+
+  // Wallet ownership: must match user's verified profile wallet
+  if (!auth.walletAddress || auth.walletAddress !== wallet) {
+    await logAudit(auth.userId, 'kamino_wallet_mismatch', { action, attempted_wallet: wallet }, ip);
+    return json(403, { error: 'Wallet does not match authenticated user' }, cors);
+  }
+
+  const { symbol, info } = resolveToken(body);
+  const requested = normalizeAmount(body);
+  if (!validateAmount(requested)) return json(400, { error: 'Invalid amount' }, cors);
+  if ((action === 'deposit' || action === 'borrow') && requested === 'all') {
+    return json(400, { error: '"all" not allowed for this action' }, cors);
+  }
+
+  const reserve = await getReserveByMint(info.mint);
+  let amount = requested;
+
+  if (requested === 'all') {
+    const ob = await getObligationData(wallet);
+    const source = action === 'withdraw' ? ob.deposits : ob.borrows;
+    const match = source.find((r) => r.token === symbol);
+    if (!match || match.amount <= 0) {
+      return json(400, { error: `No ${action === 'withdraw' ? 'deposited' : 'borrowed'} ${symbol} found` }, cors);
+    }
+    const factor = 10 ** info.decimals;
+    const value = action === 'repay' ? match.amount * 1.001 : match.amount;
+    const rounded = action === 'repay'
+      ? Math.ceil(value * factor) / factor
+      : Math.floor(value * factor) / factor;
+    amount = rounded.toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
+  }
+
+  const tx = await callKtx(action, { wallet, market: MAIN_MARKET, reserve, amount });
+  await logAudit(auth.userId, `kamino_${action}_tx_built`, { token: symbol, amount, reserve }, ip);
+  return json(200, { transaction: tx, reserve, token: symbol }, cors);
+}
+
+async function handleObligation(wallet: string, cors: Record<string, string>) {
+  if (!SOLANA_ADDR.test(wallet)) return json(400, { error: 'Invalid wallet' }, cors);
   try {
     const ob = await getObligationData(wallet);
     const depositedUsdc = ob.deposits.find((d) => d.token === 'USDC')?.amount ?? 0;
-    console.log('[kamino-ktx] obligation', {
-      wallet, deposits: ob.deposits, borrows: ob.borrows, hf: ob.healthFactor,
-    });
-    return json(200, { ...ob, depositedUsdc });
+    return json(200, { ...ob, depositedUsdc }, cors);
   } catch (e: any) {
     return json(200, {
       deposits: [], borrows: [], collateralValueUsd: 0, borrowedValueUsd: 0,
       weightedLiqLtv: 0, healthFactor: null, depositedUsdc: 0,
       warning: e?.message || 'lookup failed', transient: true,
-    });
+    }, cors);
   }
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const cors = buildCorsHeaders(req);
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+
   const url = new URL(req.url);
   const seg = url.pathname.split('/').filter(Boolean).pop() || '';
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null;
 
   try {
+    // Read-only obligation endpoint: allow GET without strict auth (used for advisory display),
+    // still requires Supabase anon key via apikey header at the gateway.
     if (req.method === 'GET' && seg === 'obligation') {
       const wallet = url.searchParams.get('wallet') || '';
-      return await handleObligation(wallet);
+      return await handleObligation(wallet, cors);
     }
+
     if (req.method === 'POST') {
       const body = await req.json().catch(() => ({}));
       const KNOWN = new Set(['deposit', 'withdraw', 'borrow', 'repay', 'obligation']);
-      const action = KNOWN.has(seg) ? seg : body?.action;
-      switch (action) {
-        case 'deposit':    return await handleDeposit(body);
-        case 'withdraw':   return await handleWithdraw(body);
-        case 'borrow':     return await handleBorrow(body);
-        case 'repay':      return await handleRepay(body);
-        case 'obligation': return await handleObligation(body?.wallet || '');
+      const action = (KNOWN.has(seg) ? seg : body?.action) as string | undefined;
+
+      if (action === 'obligation') {
+        return await handleObligation(String(body?.wallet || ''), cors);
+      }
+
+      if (action && MUTATING.has(action)) {
+        const authRes = await authenticate(req);
+        if ('error' in authRes) return authRes.error;
+        return await handleMutating(action as any, body, authRes, cors, ip);
       }
     }
-    return json(404, { error: 'Unknown route' });
+    return json(404, { error: 'Unknown route' }, cors);
   } catch (err: any) {
     console.error('[kamino-ktx] error', err);
     const transient = !err?.permanent;
     return json(transient ? 502 : 400, {
       error: err instanceof Error ? err.message : 'Unknown error',
       transient,
-    });
+    }, cors);
   }
 });
