@@ -1,8 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
+// Webhook endpoint: NOT browser-accessible. Reject CORS preflights from browsers.
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, moonpay-signature-v2",
+  "Access-Control-Allow-Origin": "null",
+  "Access-Control-Allow-Headers": "content-type, moonpay-signature-v2",
 };
 
 const enc = new TextEncoder();
