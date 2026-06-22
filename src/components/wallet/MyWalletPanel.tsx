@@ -210,7 +210,17 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-md overflow-y-auto"
+          onPointerDownOutside={(e) => {
+            // Ignore the tap that opened the sheet (mobile: same touch fires pointerdown-outside)
+            if (Date.now() - justOpenedAt < 350) e.preventDefault();
+          }}
+          onInteractOutside={(e) => {
+            if (Date.now() - justOpenedAt < 350) e.preventDefault();
+          }}
+        >
           <SheetHeader>
             <SheetTitle className="text-lg">
               {view !== 'main' ? (
