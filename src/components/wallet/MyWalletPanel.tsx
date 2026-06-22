@@ -52,6 +52,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   const [view, setView] = useState<PanelView>('main');
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [justOpenedAt, setJustOpenedAt] = useState(0);
 
   // Send form state. sendToken = 'SOL' or mint address
   const [sendTo, setSendTo] = useState('');
@@ -59,13 +60,15 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   const [sendToken, setSendToken] = useState('SOL');
   const [isSending, setIsSending] = useState(false);
 
-  // Reset view when panel closes
+  // Reset view when panel closes / track open time to ignore the same tap that opened it
   useEffect(() => {
     if (!open) {
       setView('main');
       setSendTo('');
       setSendAmount('');
       setSendToken('SOL');
+    } else {
+      setJustOpenedAt(Date.now());
     }
   }, [open]);
 
