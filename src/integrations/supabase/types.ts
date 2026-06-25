@@ -1762,6 +1762,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      wallet_is_registered: { Args: { p_wallet: string }; Returns: boolean }
     }
     Enums: {
       notification_type:
