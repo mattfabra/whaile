@@ -1,136 +1,64 @@
-# Plano: BRL como moeda principal + verificação de liquidez do Alfred
+## Investigação: fontes de verdade por tipo de posição
 
-## Resumo
+Mapeei cada hook que alimenta `usePositionsSnapshot` (que é o que o card "Posições Ativas" da Home usa) para responder a sua pergunta antes de mudar qualquer linha.
 
-Padronizar a exibição de valores em toda a Whaile para que o **BRL seja sempre a referência principal**, com o valor secundário em USD (ou em token, conforme o caso). Stablecoins (USDC/USDT) são a exceção: USD principal + `≈ R$ X,XX` secundário. A Tarefa 2 (modal de confirmação de liquidez via Alfred) **já está implementada** — vou validar e ajustar apenas se houver desvio.
+| Tipo | Hook | Fonte primária | Usa cache local? |
+|---|---|---|---|
+| Staking (bSOL/JitoSOL) | `useSolanaStaking` | **On-chain** (SPL token balances) | Não |
+| Lending (Kamino) | `useKaminoLendingPositions` | **On-chain** (Kamino obligation) | Não |
+| Farming | `useMeteoraFarming` | **Supabase** (`farming_deposits`) | Não |
+| Liquidez (Meteora) | `useMeteoraLiquidity` | **On-chain + Supabase** (`farming_deposits`) | ⚠️ Sim — `localStorage`/`sessionStorage` (`meteora-liq-cache:<wallet>`) só para o **estado inicial** anti-flicker |
+| Renda Real (Kamino/Maple/Protegido) | `useKaminoUsdc`, `useMapleSyrup`, `useProtectedRwa` | **Supabase** (`rwa_investments`) + on-chain | ⚠️ Sim — `rwaBalanceCache` (localStorage) como **fallback** quando RPC erra E DB retorna 0 |
 
----
+### Diagnóstico do "aparece num dispositivo, não aparece no outro"
 
-## Tarefa 1 — BRL principal
+**Boa notícia:** o cache local **nunca é fonte primária**. Em todos os hooks acima, o `useEffect` dispara um fetch on-chain/Supabase imediatamente ao montar, e o resultado sobrescreve o cache. Em um dispositivo novo:
+- Staking/Lending: lê on-chain → aparece sem depender de nada local.
+- Farming: lê Supabase → aparece sem depender de nada local.
+- Liquidez/RWA: cache começa vazio, fetch fresh roda, posição aparece quando o fetch volta.
 
-### Regra única de exibição
+**Onde ainda há risco real cross-device:**
 
-Criar um helper central que recebe `{ usdValue, symbol?, rate }` e devolve `{ primary, secondary }`:
+1. **Liquidez (Meteora)** — `getAllUserLiquidityPositionsOnchain` é um `getProgramAccounts` que pode demorar 15-30s ou falhar na Helius. Se falhar no dispositivo B e não houver `farming_deposits` correspondente no Supabase, a posição não aparece até retry. Isso **não é cache local**, é só latência de RPC.
 
-- **Token volátil** (SOL, BTC, ETH, JUP, jitoSOL, bSOL, etc.) → `primary = "R$ 1.234,56"` + `secondary = "$237.45"`
-- **Stablecoin** (USDC, USDT, DAI, PYUSD) → `primary = "$10.00"` + `secondary = "≈ R$ 52,30"`
-- **Sem rate disponível** → cai pro USD direto e omite o secundário (fallback seguro)
+2. **RWA** — se o RPC erra E `rwa_investments` está vazio no Supabase, no dispositivo A o `rwaBalanceCache` mascara o problema mostrando o último valor conhecido; no dispositivo B (cache vazio) a posição some. Isso **mascara um bug real de Supabase**, não um problema de fonte de verdade.
 
-Arquivos novos:
-- `src/utils/moneyDisplay.ts` — função `formatMoneyDisplay(usd, { symbol?, rate, brlValue? })` e tipo `MoneyDisplay`
-- `src/components/common/MoneyDisplay.tsx` — componente React `<MoneyDisplay value={...} symbol={...} size="lg|md|sm" />` que consome `useUsdBrlRate` internamente e renderiza primary + secondary com classes consistentes
+3. **Liquidez (cache anti-flicker)** — se o usuário fizer withdraw no dispositivo A, o dispositivo B vai mostrar a posição com o saldo antigo por ~1 segundo até o fetch fresh chegar. Não é divergência permanente.
 
-### Limpeza dos formatters quebrados
+4. **Não relacionado ao snapshot:** `useWalletPersistence`, `useLendingState` e `loadLendingPositions` ainda salvam `assets`/`lendingPositions`/`borrowingPositions` em localStorage — mas esses dados alimentam **telas legadas do "wallet simulator"**, não o card de Posições Ativas. Vale confirmar que nenhuma tela ativa está lendo só desse cache.
 
-Os helpers atuais geram `$ 1.234,56` (dólar com vírgula brasileira), o que é confuso e incorreto:
+### Resposta direta à sua pergunta
 
-- `src/components/portfolio/utils/portfolioFormatters.ts` → reescrever para gerar `R$ 1.234,56`
-- `src/components/portfolio/utils/formatters.ts` → idem (deprecar `formatBrazilianCurrency` legado)
-- `src/components/portfolio/PortfolioValueHeader.tsx:21-27` → remover cópia local, usar `<MoneyDisplay>`
+> Existe alguma posição que hoje depende de localStorage para aparecer?
 
-### Pontos de substituição (Categoria A — falta BRL)
+**Não como fonte primária.** Em qualquer dispositivo, a posição aparece a partir de Supabase ou on-chain. O localStorage só é usado para:
+- (a) priming visual instantâneo no Meteora (1ª renderização),
+- (b) fallback no RWA quando RPC erra E DB está vazio.
 
-| Arquivo | O que muda |
-|---|---|
-| `PortfolioValueHeader.tsx` | Substituir `formatBrazilianCurrency` local por `<MoneyDisplay>` |
-| `PortfolioChartTooltipModern.tsx` | Trocar `n()` por helper novo |
-| `AssetListItem.tsx` | Cada linha mostra BRL principal + USD secundário (volátil) ou inverso (stable) |
-| `LockedCollateralSection.tsx` | Trocar `nValue()` local |
-| `MyWalletPanel.tsx` | Adicionar valor BRL ao lado/abaixo da quantidade do token na lista |
-| `DEXSwap.tsx` | Exibir BRL nos previews de entrada/saída |
-| `TradingConfirmationDialog.tsx` | Resumo em BRL principal |
+A reclamação de "aparece num device, não no outro" provavelmente tem outra causa: **latência de RPC** (Helius lento em discovery de LB pairs) ou **falha de gravação no Supabase** em um depósito anterior (a row de `rwa_investments`/`farming_deposits` não foi criada). O cache local está mascarando esse bug no dispositivo onde o usuário depositou.
 
-### Pontos de inversão (Categoria B — BRL já existe mas é secundário)
+### Plano proposto (em ordem, com gates)
 
-| Arquivo | Mudança |
-|---|---|
-| `MeteoraVaultCard.tsx` | Inverter: BRL principal, USD `~$X.XX` ao lado |
-| `RwaCard.tsx` | Inverter ordem (stablecoin USDC fica USD principal + BRL secundário — RWA é dólar) |
-| `GenericInvestModal.tsx` / `GenericRedeemModal.tsx` | Inverter ordem para tokens voláteis; manter atual para stablecoin |
-| `RwaInvestModal.tsx` | Mantém USD principal (é renda em dólar) + BRL secundário — só ajusta visual |
+**Etapa 1 — Confirmar a hipótese antes de mudar código (não-destrutivo)**
 
-### Componentes que já estão corretos (não tocar)
+Adicionar logs temporários em `useMeteoraLiquidity` e nos 3 hooks RWA imprimindo, a cada refresh: `{ wallet, onchainResult, dbRowCount, cacheValue, finalBalance }`. Pedir para você abrir o app no dispositivo onde a posição **não aparece** e mandar o console — assim sabemos se é Supabase vazio, RPC falhando, ou outra coisa.
 
-- `Posicoes.tsx`, `RealYieldBlock`, `ProtectedInvestmentBlock`, `LiquidityPositionsBlock`, `MyLoansBlock`, `HomeGreeting` — já mostram BRL principal corretamente
+**Etapa 2 — Após confirmar, aplicar a correção certa**
 
-### Alfred — reforçar interpretação de moeda
+Possíveis caminhos dependendo do que os logs mostrarem:
 
-Em `supabase/functions/alfred-chat/index.ts`, adicionar bloco explícito de regra (ainda não tão explícito quanto deveria):
+- Se `farming_deposits`/`rwa_investments` está vazio no Supabase mesmo após depósito → corrigir a gravação na hora do depósito (root cause real).
+- Se RPC Helius está timing out → aumentar timeout/retry em `getAllUserLiquidityPositionsOnchain` e nos fetchers RWA, e mostrar estado "carregando" claro em vez de vazio.
+- Se quiser garantia total de paridade cross-device → remover o `rwaBalanceCache` como fallback (manter só priming visual) para que qualquer divergência apareça imediatamente em vez de ficar escondida.
 
-```
-INTERPRETAÇÃO DE VALORES (CRÍTICO):
-- Número puro sem símbolo ("invista 50", "compra 100") → SEMPRE BRL
-- "R$", "reais", "BRL" → BRL (converter para token usando preço atual)
-- "$", "USD", "dólares", "dollars" → USD (converter para token)
-- "0.5 SOL", "100 USDC" → quantidade em token (não converter)
-Padrão default: quando ambíguo, assumir BRL.
-```
+**Etapa 3 — Limpeza opcional**
 
-Também garantir que recibos pós-operação (system prompt já tem `whaileFeeBRL`, `totalBRL`) sempre incluam BRL primeiro e USD entre parênteses.
+Auditar se alguma tela ativa (não simulador) lê `assets`/`lendingPositions` do localStorage via `useWalletPersistence`/`useLendingState`. Se sim, migrar pra Supabase/on-chain.
 
----
+### Por que não corrigir agora direto
 
-## Tarefa 2 — Modal de confirmação de liquidez via Alfred
+Mexer no fallback do RWA ou na hidratação do Meteora **sem confirmar a causa** pode:
+- piorar UX (posição some por 3s a cada refresh em vez de aparecer instantânea),
+- esconder ainda mais o bug real (se for Supabase write falhando, a posição vai sumir nos dois dispositivos depois da mudança).
 
-**Status:** já implementado. `src/components/alfred/AlfredChat.tsx:287-290` confirma:
-
-> Liquidez não abre mais o LiquidityZapInDialog (que pediria escolha de par/valor): o Alfred já coletou tudo no chat, então o usuário só precisa confirmar/cancelar.
-
-**Validação no preview** após o deploy:
-1. Pedir ao Alfred "adicionar R$ 20 de liquidez em SOL/USDC"
-2. Confirmar que abre o `AlfredConfirmationModal` (resumo + Confirmar/Cancelar) e não o `LiquidityZapInDialog`
-3. Se algum caminho ainda abrir o modal construtor, redirecionar para `AlfredConfirmationModal`
-
----
-
-## Detalhes técnicos
-
-### Helper `formatMoneyDisplay`
-
-```ts
-type MoneyDisplay = { primary: string; secondary?: string };
-
-const STABLECOINS = new Set(['USDC','USDT','DAI','PYUSD','USDe']);
-
-export function formatMoneyDisplay(
-  usdValue: number,
-  opts: { symbol?: string; rate: number | null }
-): MoneyDisplay {
-  const { symbol, rate } = opts;
-  const isStable = symbol && STABLECOINS.has(symbol.toUpperCase());
-  const fmtUSD = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const fmtBRL = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  if (!rate) return { primary: fmtUSD(usdValue) };
-  const brl = usdValue * rate;
-  if (isStable) return { primary: fmtUSD(usdValue), secondary: `≈ ${fmtBRL(brl)}` };
-  return { primary: fmtBRL(brl), secondary: fmtUSD(usdValue) };
-}
-```
-
-### Componente `<MoneyDisplay>`
-
-Renderiza dois `<span>`: `primary` em `text-foreground font-medium` (tamanho controlado por prop `size`), `secondary` em `text-muted-foreground text-xs ml-1`. Consome `useUsdBrlRate()` por padrão; aceita `rate` por prop pra evitar dezenas de fetches.
-
-### Onde NÃO mexer (escopo explícito)
-
-- Lógica de execução on-chain (Privy, useSolanaSign, hooks de operação)
-- Cálculos de fees, slippage, quotes
-- Schemas de DB
-- Modais "construtores" manuais (LiquidityZapInDialog, FarmingZapInDialog, AddLiquidityDialog, RemoveLiquidityDialog, GenericInvestModal)
-- Analytics da DEX (menos prioritário — fica pra próxima rodada se for ok)
-
-### Open questions tratadas
-
-- `src/hooks/n.ts`: alias do Vite que aponta pra `useUsdBrlRate.ts`. Confirmado funcional, mantém.
-- `PortfolioSummary` import sem uso: removo no caminho.
-
----
-
-## Ordem de execução
-
-1. Criar `moneyDisplay.ts` + `<MoneyDisplay>` (base reutilizável)
-2. Consertar `portfolioFormatters.ts` e `formatters.ts` (parar de gerar `$1.234,56`)
-3. Aplicar `<MoneyDisplay>` nos pontos da Categoria A (faltam BRL)
-4. Inverter ordem nos pontos da Categoria B
-5. Reforçar regra de interpretação BRL no system prompt do Alfred
-6. Verificar fluxo de liquidez do Alfred no preview (Tarefa 2 já feita)
+Por isso o passo 1 é instrumentação, não fix.
