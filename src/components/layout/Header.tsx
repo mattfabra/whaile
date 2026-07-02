@@ -74,7 +74,9 @@ export const Header = () => {
     event.preventDefault();
     event.stopPropagation();
 
-    if (isMobile) {
+    const isTouchOrSmallViewport = window.matchMedia('(pointer: coarse), (max-width: 767px)').matches;
+
+    if (isMobile || isTouchOrSmallViewport) {
       navigate('/wallet');
       return;
     }
