@@ -217,6 +217,20 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
   return (
     <>
+      {view !== 'main' && (
+        <div className={variant === 'page' ? 'flex items-center gap-2' : 'mt-6 flex items-center gap-2'}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setView(view === 'review' ? 'send' : 'main')}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">{view === 'review' ? 'Revisar envio' : 'Enviar'}</h2>
+            <p className="text-xs text-muted-foreground">
+              {view === 'review' ? 'Confira os detalhes antes de assinar' : 'Envie tokens para outro endereço Solana'}
+            </p>
+          </div>
+        </div>
+      )}
+
       {view === 'main' && (
         <div className={topSpacing}>
           <div className="space-y-2">
@@ -505,7 +519,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           <div className="flex flex-col items-center gap-4 py-4">
             <div className="bg-background rounded-lg p-4 border border-border">
               {walletAddress ? (
-                <QRCodeSVG value={walletAddress} size={200} />
+                <QRCodeSVG value={walletAddress} size={200} bgColor="#ffffff" fgColor="#000000" />
               ) : (
                 <div className="w-[200px] h-[200px] flex items-center justify-center">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
