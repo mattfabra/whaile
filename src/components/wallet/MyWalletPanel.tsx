@@ -20,6 +20,13 @@ interface MyWalletPanelProps {
   onOpenChange: (open: boolean) => void;
 }
 
+interface MyWalletContentProps {
+  variant?: 'panel' | 'page';
+  resetSignal?: number;
+  onRequestOpen?: () => void;
+  onRequestClose?: () => void;
+}
+
 type PanelView = 'main' | 'send' | 'review';
 
 const SOL_FEE_BUFFER = 0.01;
@@ -44,7 +51,12 @@ const recordSent = (wallet: string, addr: string) => {
   } catch {}
 };
 
-export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
+export const MyWalletContent: React.FC<MyWalletContentProps> = ({
+  variant = 'panel',
+  resetSignal = 0,
+  onRequestOpen,
+  onRequestClose,
+}) => {
   const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, connectExternalWallet, logout, signTransaction } = useUnifiedWallet();
   const { rate: usdBrl } = useUsdBrlRate();
   const solUsd = useSolUsdPrice();
@@ -52,32 +64,28 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   const [view, setView] = useState<PanelView>('main');
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const [justOpenedAt, setJustOpenedAt] = useState(0);
 
-  // Send form state. sendToken = 'SOL' or mint address
   const [sendTo, setSendTo] = useState('');
   const [sendAmount, setSendAmount] = useState('');
   const [sendToken, setSendToken] = useState('SOL');
   const [isSending, setIsSending] = useState(false);
 
-  // Reset view when panel closes / track open time to ignore the same tap that opened it
-  useEffect(() => {
-    if (!open) {
-      setView('main');
-      setSendTo('');
-      setSendAmount('');
-      setSendToken('SOL');
-    } else {
-      setJustOpenedAt(Date.now());
-    }
-  }, [open]);
+  const resetSendState = useCallback(() => {
+    setView('main');
+    setSendTo('');
+    setSendAmount('');
+    setSendToken('SOL');
+  }, []);
 
-  // Listen for Alfred-triggered transfer prefill events
+  useEffect(() => {
+    if (resetSignal > 0) resetSendState();
+  }, [resetSignal, resetSendState]);
+
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
       const { to, amount, token, mint, autoReview } = detail as any;
-      onOpenChange(true);
+      onRequestOpen?.();
       if (mint) setSendToken(mint);
       else if (token) {
         const upper = String(token).toUpperCase();
@@ -93,7 +101,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     };
     window.addEventListener('alfred-open-transfer', handler as EventListener);
     return () => window.removeEventListener('alfred-open-transfer', handler as EventListener);
-  }, [tokens, onOpenChange]);
+  }, [tokens, onRequestOpen]);
 
   const copyAddress = () => {
     if (walletAddress) {
@@ -102,13 +110,15 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     }
   };
 
-  const handleLock = () => { lock(); onOpenChange(false); };
+  const handleLock = () => {
+    lock();
+    onRequestClose?.();
+  };
   const handleConnectExternal = () => connectExternalWallet();
   const handleViewHistory = () => {
     if (walletAddress) window.open(`https://solscan.io/account/${walletAddress}`, '_blank');
   };
 
-  // ── Derived send state ─────────────────────────────────────────────────
   const selectedTokenInfo = useMemo(() => {
     if (sendToken === 'SOL') {
       return { symbol: 'SOL', name: 'Solana', balance: solBalance, decimals: 9, mint: null as string | null, usdPrice: solUsd };
@@ -190,10 +200,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
           },
         });
         window.dispatchEvent(new CustomEvent('portfolio-updated', { detail: { timestamp: Date.now(), source: 'mywallet-transfer' } }));
-        setView('main');
-        setSendTo('');
-        setSendAmount('');
-        setSendToken('SOL');
+        resetSendState();
         refreshBalance();
       } else {
         toast.error(result.error || 'Erro ao enviar');
@@ -203,334 +210,306 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     } finally {
       setIsSending(false);
     }
-  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signTransaction, refreshBalance]);
+  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signTransaction, refreshBalance, resetSendState]);
 
   const tokensWithBalance = tokens.filter(t => t.amount > 0);
+  const topSpacing = variant === 'page' ? 'space-y-6' : 'mt-6 space-y-6';
 
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="right"
-          className="w-full sm:max-w-md overflow-y-auto"
-          onPointerDownOutside={(e) => {
-            // Ignore the tap that opened the sheet (mobile: same touch fires pointerdown-outside)
-            if (Date.now() - justOpenedAt < 350) e.preventDefault();
-          }}
-          onInteractOutside={(e) => {
-            if (Date.now() - justOpenedAt < 350) e.preventDefault();
-          }}
-        >
-          <SheetHeader>
-            <SheetTitle className="text-lg">
-              {view !== 'main' ? (
-                <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setView(view === 'review' ? 'send' : 'main')}>
-                    <ArrowLeft className="h-4 w-4" />
-                  </Button>
-                  {view === 'review' ? 'Revisar envio' : 'Enviar'}
-                </div>
-              ) : (
-                'Minha Carteira'
+      {view !== 'main' && (
+        <div className={variant === 'page' ? 'flex items-center gap-2' : 'mt-6 flex items-center gap-2'}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setView(view === 'review' ? 'send' : 'main')}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">{view === 'review' ? 'Revisar envio' : 'Enviar'}</h2>
+            <p className="text-xs text-muted-foreground">
+              {view === 'review' ? 'Confira os detalhes antes de assinar' : 'Envie tokens para outro endereço Solana'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {view === 'main' && (
+        <div className={topSpacing}>
+          <div className="space-y-2">
+            <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
+              <code className="text-xs flex-1 break-all text-foreground">
+                {walletAddress || <span className="text-muted-foreground italic">Carregando endereço...</span>}
+              </code>
+              {walletAddress && (
+                <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
               )}
-            </SheetTitle>
-            <SheetDescription>
-              {view === 'send' && 'Envie tokens para outro endereço Solana'}
-              {view === 'review' && 'Confira os detalhes antes de assinar'}
-              {view === 'main' && 'Gerencie sua Whaile Wallet'}
-            </SheetDescription>
-          </SheetHeader>
+            </div>
+          </div>
 
-          {view === 'main' && (
-            <div className="mt-6 space-y-6">
-              {/* Address */}
-              <div className="space-y-2">
-                <label className="text-xs text-muted-foreground font-medium">Endereço Solana</label>
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
-                  <code className="text-xs flex-1 break-all text-foreground">
-                    {walletAddress || <span className="text-muted-foreground italic">Carregando endereço...</span>}
-                  </code>
-                  {walletAddress && (
-                    <Button variant="ghost" size="icon" onClick={copyAddress} className="shrink-0 h-8 w-8">
-                      <Copy className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs text-muted-foreground font-medium">Saldo</label>
+              {isLoadingBalance && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+            </div>
+            <div className="p-4 rounded-lg bg-muted/50 border border-border">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                    <span className="text-xs font-bold text-primary-foreground">S</span>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-foreground">{solBalance.toFixed(4)} SOL</p>
+                    <p className="text-xs text-muted-foreground">Solana</p>
+                  </div>
                 </div>
+                {solUsd > 0 && usdBrl && (
+                  <div className="text-right">
+                    <p className="text-sm font-semibold text-foreground">
+                      R$ {(solBalance * solUsd * usdBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      ${(solBalance * solUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                )}
               </div>
+            </div>
+          </div>
 
-              {/* SOL Balance */}
+          <div className="space-y-2">
+            <label className="text-xs text-muted-foreground font-medium">Tokens</label>
+            {tokensWithBalance.length === 0 ? (
+              <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
+                <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
+                <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
+              </div>
+            ) : (
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs text-muted-foreground font-medium">Saldo</label>
-                  {isLoadingBalance && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
-                </div>
-                <div className="p-4 rounded-lg bg-muted/50 border border-border">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] flex items-center justify-center">
-                        <span className="text-xs font-bold text-white">S</span>
+                {tokensWithBalance.map((token, i) => {
+                  const resolved = resolveToken(token.mint);
+                  const displaySymbol = token.symbol || resolved.symbol;
+                  const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
+                  const sym = (displaySymbol || '').toUpperCase();
+                  const isStable = STABLE_SYMBOLS.has(sym);
+                  const usdPrice = isStable ? 1 : 0;
+                  const brlValue = usdBrl && usdPrice ? token.amount * usdPrice * usdBrl : null;
+                  const usdValue = usdPrice ? token.amount * usdPrice : null;
+                  return (
+                    <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
+                        <p className="text-xs text-muted-foreground">{displayName}</p>
                       </div>
-                      <div>
-                        <p className="font-semibold text-foreground">{solBalance.toFixed(4)} SOL</p>
-                        <p className="text-xs text-muted-foreground">Solana</p>
+                      <div className="text-right">
+                        <p className="text-sm font-medium text-foreground">
+                          {token.amount >= 1
+                            ? token.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })
+                            : token.amount.toLocaleString('en-US', { maximumFractionDigits: 9, minimumFractionDigits: 0 })}
+                        </p>
+                        {isStable && usdValue !== null && (
+                          <p className="text-[11px] text-muted-foreground">
+                            ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {brlValue !== null && (
+                              <span> · ≈ R$ {brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            )}
+                          </p>
+                        )}
                       </div>
                     </div>
-                    {solUsd > 0 && usdBrl && (
-                      <div className="text-right">
-                        <p className="text-sm font-semibold text-foreground">
-                          R$ {(solBalance * solUsd * usdBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          ${(solBalance * solUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                  );
+                })}
               </div>
+            )}
+          </div>
 
-              {/* Tokens */}
-              <div className="space-y-2">
-                <label className="text-xs text-muted-foreground font-medium">Tokens</label>
-                {tokensWithBalance.length === 0 ? (
-                  <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
-                    <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
-                    <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {tokensWithBalance.map((token, i) => {
-                      const resolved = resolveToken(token.mint);
-                      const displaySymbol = token.symbol || resolved.symbol;
-                      const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
-                      const sym = (displaySymbol || '').toUpperCase();
-                      const isStable = STABLE_SYMBOLS.has(sym);
-                      const usdPrice = isStable ? 1 : 0; // volatile prices not tracked in this panel
-                      const brlValue = usdBrl && usdPrice ? token.amount * usdPrice * usdBrl : null;
-                      const usdValue = usdPrice ? token.amount * usdPrice : null;
-                      return (
-                        <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
-                            <p className="text-xs text-muted-foreground">{displayName}</p>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-sm font-medium text-foreground">
-                              {token.amount >= 1
-                                ? token.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })
-                                : token.amount.toLocaleString('en-US', { maximumFractionDigits: 9, minimumFractionDigits: 0 })}
-                            </p>
-                            {isStable && usdValue !== null && (
-                              <p className="text-[11px] text-muted-foreground">
-                                ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                {brlValue !== null && (
-                                  <span> · ≈ R$ {brlValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                )}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+          <div className="space-y-1.5">
+            <AddFundsButton
+              size="default"
+              label="Adicionar fundos"
+              className="w-full gap-2 bg-primary text-primary-foreground font-semibold shadow-lg hover:opacity-90 transition-opacity"
+            />
+            <p className="text-[11px] text-muted-foreground text-center">
+              Compre SOL, USDC ou USDT com cartão (em breve PIX em produção)
+            </p>
+          </div>
 
-              {/* Add Funds CTA */}
-              <div className="space-y-1.5">
-                <AddFundsButton
-                  size="default"
-                  label="Adicionar fundos"
-                  className="w-full gap-2 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold shadow-lg hover:opacity-90 transition-opacity"
-                />
-                <p className="text-[11px] text-muted-foreground text-center">
-                  Compre SOL, USDC ou USDT com cartão (em breve PIX em produção)
-                </p>
-              </div>
+          <div className="grid grid-cols-3 gap-2">
+            <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setView('send')}>
+              <Send className="h-4 w-4" />
+              <span className="text-[10px]">Enviar</span>
+            </Button>
+            <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setReceiveOpen(true)}>
+              <QrCode className="h-4 w-4" />
+              <span className="text-[10px]">Receber</span>
+            </Button>
+            <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={handleViewHistory}>
+              <History className="h-4 w-4" />
+              <span className="text-[10px]">Ver histórico</span>
+            </Button>
+          </div>
 
-              {/* Quick Actions */}
-              <div className="grid grid-cols-3 gap-2">
-                <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setView('send')}>
-                  <Send className="h-4 w-4" />
-                  <span className="text-[10px]">Enviar</span>
-                </Button>
-                <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={() => setReceiveOpen(true)}>
-                  <QrCode className="h-4 w-4" />
-                  <span className="text-[10px]">Receber</span>
-                </Button>
-                <Button variant="outline" className="flex-col gap-1 h-auto py-3" onClick={handleViewHistory}>
-                  <History className="h-4 w-4" />
-                  <span className="text-[10px]">Ver histórico</span>
-                </Button>
-              </div>
+          <div className="space-y-2 pt-2">
+            <Button variant="outline" className="w-full gap-2" onClick={refreshBalance} disabled={isLoadingBalance}>
+              {isLoadingBalance ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Atualizar saldos
+            </Button>
+            <Button variant="outline" className="w-full gap-2" onClick={handleConnectExternal}>
+              <ExternalLink className="h-4 w-4" />
+              Conectar wallet externa
+            </Button>
+            <Button variant="destructive" className="w-full gap-2" onClick={handleLock}>
+              <Lock className="h-4 w-4" />
+              Bloquear carteira
+            </Button>
+            <Button variant="outline" className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLogoutConfirmOpen(true)}>
+              <LogOut className="h-4 w-4" />
+              Sair da conta
+            </Button>
+          </div>
+        </div>
+      )}
 
-              {/* Other Actions */}
-              <div className="space-y-2 pt-2">
-                <Button variant="outline" className="w-full gap-2" onClick={refreshBalance} disabled={isLoadingBalance}>
-                  {isLoadingBalance ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Atualizar saldos
-                </Button>
-                <Button variant="outline" className="w-full gap-2" onClick={handleConnectExternal}>
-                  <ExternalLink className="h-4 w-4" />
-                  Conectar wallet externa
-                </Button>
-                <Button variant="destructive" className="w-full gap-2" onClick={handleLock}>
-                  <Lock className="h-4 w-4" />
-                  Bloquear carteira
-                </Button>
-                <Button variant="outline" className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLogoutConfirmOpen(true)}>
-                  <LogOut className="h-4 w-4" />
-                  Sair da conta
-                </Button>
-              </div>
-            </div>
-          )}
+      {view === 'send' && (
+        <div className={variant === 'page' ? 'space-y-4' : 'mt-6 space-y-4'}>
+          <div className="space-y-2">
+            <label className="text-xs text-muted-foreground font-medium">Token</label>
+            <Select value={sendToken} onValueChange={(v) => { setSendToken(v); setSendAmount(''); }}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="SOL">SOL — {solBalance.toFixed(4)} disponível</SelectItem>
+                {tokensWithBalance.map((token, i) => {
+                  const resolved = resolveToken(token.mint);
+                  const sym = token.symbol || resolved.symbol;
+                  return (
+                    <SelectItem key={i} value={token.mint}>
+                      {sym} — {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
 
-          {/* Send View */}
-          {view === 'send' && (
-            <div className="mt-6 space-y-4">
-              <div className="space-y-2">
-                <label className="text-xs text-muted-foreground font-medium">Token</label>
-                <Select value={sendToken} onValueChange={(v) => { setSendToken(v); setSendAmount(''); }}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="SOL">SOL — {solBalance.toFixed(4)} disponível</SelectItem>
-                    {tokensWithBalance.map((token, i) => {
-                      const resolved = resolveToken(token.mint);
-                      const sym = token.symbol || resolved.symbol;
-                      return (
-                        <SelectItem key={i} value={token.mint}>
-                          {sym} — {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs text-muted-foreground font-medium">Endereço de destino</label>
-                <Input
-                  placeholder="Endereço Solana (base58)"
-                  value={sendTo}
-                  onChange={(e) => setSendTo(e.target.value)}
-                  className={`font-mono text-xs ${!addressValid ? 'border-destructive' : ''}`}
-                />
-                {!addressValid && (
-                  <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertTriangle className="h-3 w-3" /> Endereço inválido. Verifique e tente novamente.
-                  </p>
-                )}
-                {addressIsSelf && (
-                  <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertTriangle className="h-3 w-3" /> Você não pode enviar para o seu próprio endereço.
-                  </p>
-                )}
-                {addressValid && sendTo && !addressIsSelf && isNewAddress && (
-                  <p className="text-xs text-amber-500 flex items-center gap-1">
-                    <AlertTriangle className="h-3 w-3" /> Primeiro envio para esse endereço. Confirme que está correto.
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs text-muted-foreground font-medium">Valor</label>
-                  <button type="button" onClick={handleMax} className="text-xs text-primary hover:underline">
-                    Máx: {maxSendable.toLocaleString('en-US', { maximumFractionDigits: 6 })}
-                  </button>
-                </div>
-                <Input
-                  type="number"
-                  placeholder="0.00"
-                  value={sendAmount}
-                  onChange={(e) => setSendAmount(e.target.value)}
-                  min="0"
-                  step="any"
-                />
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">
-                    Disponível: {selectedTokenInfo?.balance.toLocaleString('en-US', { maximumFractionDigits: 6 }) ?? '0'} {selectedTokenInfo?.symbol}
-                  </span>
-                  {amountBrl != null && amountBrl > 0 && (
-                    <span className="text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                  )}
-                </div>
-                {sendToken === 'SOL' && (
-                  <p className="text-[11px] text-muted-foreground">Reservamos 0.01 SOL para taxas de rede.</p>
-                )}
-                {amountNum > maxSendable && amountNum > 0 && (
-                  <p className="text-xs text-destructive">Saldo insuficiente.</p>
-                )}
-              </div>
-
-              <Button className="w-full gap-2 mt-4" onClick={handleProceedToReview} disabled={!canProceed}>
-                <Send className="h-4 w-4" />
-                Revisar envio
-              </Button>
-            </div>
-          )}
-
-          {/* Review View */}
-          {view === 'review' && selectedTokenInfo && (
-            <div className="mt-6 space-y-4">
-              <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">Você está enviando</p>
-                  <p className="text-2xl font-bold text-foreground">
-                    {amountNum.toLocaleString('en-US', { maximumFractionDigits: 9 })} {selectedTokenInfo.symbol}
-                  </p>
-                  {amountBrl != null && amountBrl > 0 && (
-                    <p className="text-sm text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                  )}
-                </div>
-
-                <div className="border-t border-border pt-3">
-                  <p className="text-xs text-muted-foreground mb-1">Para o endereço</p>
-                  <code className="text-xs break-all text-foreground block">{sendTo.trim()}</code>
-                </div>
-
-                <div className="border-t border-border pt-3 flex justify-between text-xs">
-                  <span className="text-muted-foreground">Taxa de rede estimada</span>
-                  <span className="text-foreground font-medium">~0.000005 SOL</span>
-                </div>
-              </div>
-
-              {isNewAddress && (
-                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                  <div className="text-xs text-amber-200">
-                    <p className="font-semibold">Primeiro envio para esse endereço.</p>
-                    <p className="text-amber-200/80">Confira cuidadosamente — transações on-chain são irreversíveis.</p>
-                  </div>
-                </div>
-              )}
-
-              {!isNewAddress && walletAddress && (
-                <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 flex gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <p className="text-xs text-emerald-200">Você já enviou para esse endereço antes.</p>
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1" onClick={() => setView('send')} disabled={isSending}>
-                  Voltar
-                </Button>
-                <Button className="flex-1 gap-2" onClick={handleConfirmSend} disabled={isSending}>
-                  {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  {isSending ? 'Processando...' : 'Confirmar e assinar'}
-                </Button>
-              </div>
-              <p className="text-[11px] text-muted-foreground text-center">
-                Sua carteira Privy pedirá a assinatura para concluir o envio.
+          <div className="space-y-2">
+            <label className="text-xs text-muted-foreground font-medium">Endereço de destino</label>
+            <Input
+              placeholder="Endereço Solana (base58)"
+              value={sendTo}
+              onChange={(e) => setSendTo(e.target.value)}
+              className={`font-mono text-xs ${!addressValid ? 'border-destructive' : ''}`}
+            />
+            {!addressValid && (
+              <p className="text-xs text-destructive flex items-center gap-1">
+                <AlertTriangle className="h-3 w-3" /> Endereço inválido. Verifique e tente novamente.
               </p>
+            )}
+            {addressIsSelf && (
+              <p className="text-xs text-destructive flex items-center gap-1">
+                <AlertTriangle className="h-3 w-3" /> Você não pode enviar para o seu próprio endereço.
+              </p>
+            )}
+            {addressValid && sendTo && !addressIsSelf && isNewAddress && (
+              <p className="text-xs text-amber-500 flex items-center gap-1">
+                <AlertTriangle className="h-3 w-3" /> Primeiro envio para esse endereço. Confirme que está correto.
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs text-muted-foreground font-medium">Valor</label>
+              <button type="button" onClick={handleMax} className="text-xs text-primary hover:underline">
+                Máx: {maxSendable.toLocaleString('en-US', { maximumFractionDigits: 6 })}
+              </button>
+            </div>
+            <Input
+              type="number"
+              placeholder="0.00"
+              value={sendAmount}
+              onChange={(e) => setSendAmount(e.target.value)}
+              min="0"
+              step="any"
+            />
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">
+                Disponível: {selectedTokenInfo?.balance.toLocaleString('en-US', { maximumFractionDigits: 6 }) ?? '0'} {selectedTokenInfo?.symbol}
+              </span>
+              {amountBrl != null && amountBrl > 0 && (
+                <span className="text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              )}
+            </div>
+            {sendToken === 'SOL' && (
+              <p className="text-[11px] text-muted-foreground">Reservamos 0.01 SOL para taxas de rede.</p>
+            )}
+            {amountNum > maxSendable && amountNum > 0 && (
+              <p className="text-xs text-destructive">Saldo insuficiente.</p>
+            )}
+          </div>
+
+          <Button className="w-full gap-2 mt-4" onClick={handleProceedToReview} disabled={!canProceed}>
+            <Send className="h-4 w-4" />
+            Revisar envio
+          </Button>
+        </div>
+      )}
+
+      {view === 'review' && selectedTokenInfo && (
+        <div className={variant === 'page' ? 'space-y-4' : 'mt-6 space-y-4'}>
+          <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+            <div>
+              <p className="text-xs text-muted-foreground">Você está enviando</p>
+              <p className="text-2xl font-bold text-foreground">
+                {amountNum.toLocaleString('en-US', { maximumFractionDigits: 9 })} {selectedTokenInfo.symbol}
+              </p>
+              {amountBrl != null && amountBrl > 0 && (
+                <p className="text-sm text-muted-foreground">≈ R$ {amountBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+              )}
+            </div>
+
+            <div className="border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground mb-1">Para o endereço</p>
+              <code className="text-xs break-all text-foreground block">{sendTo.trim()}</code>
+            </div>
+
+            <div className="border-t border-border pt-3 flex justify-between text-xs">
+              <span className="text-muted-foreground">Taxa de rede estimada</span>
+              <span className="text-foreground font-medium">~0.000005 SOL</span>
+            </div>
+          </div>
+
+          {isNewAddress && (
+            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 flex gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+              <div className="text-xs text-amber-200">
+                <p className="font-semibold">Primeiro envio para esse endereço.</p>
+                <p className="text-amber-200/80">Confira cuidadosamente — transações on-chain são irreversíveis.</p>
+              </div>
             </div>
           )}
-        </SheetContent>
-      </Sheet>
 
-      {/* Receive Modal */}
+          {!isNewAddress && walletAddress && (
+            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 flex gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+              <p className="text-xs text-emerald-200">Você já enviou para esse endereço antes.</p>
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1" onClick={() => setView('send')} disabled={isSending}>
+              Voltar
+            </Button>
+            <Button className="flex-1 gap-2" onClick={handleConfirmSend} disabled={isSending}>
+              {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {isSending ? 'Processando...' : 'Confirmar e assinar'}
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-foreground text-center">
+            Sua carteira Privy pedirá a assinatura para concluir o envio.
+          </p>
+        </div>
+      )}
+
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
@@ -538,9 +517,9 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
             <DialogDescription>Compartilhe seu endereço Solana para receber tokens</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-4">
-            <div className="bg-white rounded-lg p-4">
+            <div className="bg-background rounded-lg p-4 border border-border">
               {walletAddress ? (
-                <QRCodeSVG value={walletAddress} size={200} />
+                <QRCodeSVG value={walletAddress} size={200} bgColor="#ffffff" fgColor="#000000" />
               ) : (
                 <div className="w-[200px] h-[200px] flex items-center justify-center">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -560,7 +539,6 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
         </DialogContent>
       </Dialog>
 
-      {/* Logout Confirmation */}
       <AlertDialog open={logoutConfirmOpen} onOpenChange={setLogoutConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -571,12 +549,51 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={async () => { onOpenChange(false); await logout(); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction onClick={async () => { onRequestClose?.(); await logout(); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Sair
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+};
+
+export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
+  const [justOpenedAt, setJustOpenedAt] = useState(0);
+  const [resetSignal, setResetSignal] = useState(0);
+
+  useEffect(() => {
+    if (!open) {
+      setResetSignal(signal => signal + 1);
+    } else {
+      setJustOpenedAt(Date.now());
+    }
+  }, [open]);
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-md overflow-y-auto"
+        onPointerDownOutside={(e) => {
+          if (Date.now() - justOpenedAt < 350) e.preventDefault();
+        }}
+        onInteractOutside={(e) => {
+          if (Date.now() - justOpenedAt < 350) e.preventDefault();
+        }}
+      >
+        <SheetHeader>
+          <SheetTitle className="text-lg">Minha Carteira</SheetTitle>
+          <SheetDescription>Gerencie sua Whaile Wallet</SheetDescription>
+        </SheetHeader>
+        <MyWalletContent
+          variant="panel"
+          resetSignal={resetSignal}
+          onRequestOpen={() => onOpenChange(true)}
+          onRequestClose={() => onOpenChange(false)}
+        />
+      </SheetContent>
+    </Sheet>
   );
 };

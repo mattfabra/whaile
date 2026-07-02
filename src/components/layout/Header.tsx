@@ -10,6 +10,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { MyWalletPanel } from "@/components/wallet/MyWalletPanel";
 import { UnlockModal } from "@/components/wallet/UnlockModal";
 import { AddFundsButton } from "@/components/onramp/AddFundsButton";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +26,7 @@ export const Header = () => {
   const { user: supabaseUser, profile, signOut } = useAuth();
   const { isAuthenticated, walletAddress, isLocked, login, connectExternalWallet, logout } = useUnifiedWallet();
   const location = useLocation();
+  const isMobile = useIsMobile();
 
   const [walletPanelOpen, setWalletPanelOpen] = useState(false);
   const [unlockModalOpen, setUnlockModalOpen] = useState(false);
@@ -66,6 +68,20 @@ export const Header = () => {
 
   const handleLogout = async () => {
     await logout();
+  };
+
+  const handleOpenWallet = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const isTouchOrSmallViewport = window.matchMedia('(pointer: coarse), (max-width: 767px)').matches;
+
+    if (isMobile || isTouchOrSmallViewport) {
+      navigate('/wallet');
+      return;
+    }
+
+    setWalletPanelOpen(true);
   };
 
   return (
@@ -152,7 +168,14 @@ export const Header = () => {
                 />
 
                 {/* My Wallet button */}
-                <Button onClick={() => setWalletPanelOpen(true)} variant="default" size="sm" className="gap-1 text-xs">
+                <Button
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onTouchStart={(event) => event.stopPropagation()}
+                  onClick={handleOpenWallet}
+                  variant="default"
+                  size="sm"
+                  className="gap-1 text-xs"
+                >
                   <Wallet className="h-3.5 w-3.5" />
                   My Wallet
                 </Button>
