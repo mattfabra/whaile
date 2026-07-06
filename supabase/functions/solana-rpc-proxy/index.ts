@@ -1,5 +1,7 @@
 // Proxy seguro do RPC Helius — esconde a API key do bundle do cliente.
 // Encaminha POST JSON-RPC para o Helius mainnet usando HELIUS_API_KEY (secret).
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, solana-client",
@@ -7,6 +9,9 @@ const corsHeaders = {
 };
 
 const HELIUS_API_KEY = Deno.env.get("HELIUS_API_KEY");
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
+
 
 // Métodos permitidos (read-only + sendTransaction). Bloqueia métodos administrativos.
 const ALLOWED_METHODS = new Set([
@@ -45,8 +50,34 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Require authenticated (non-anonymous) Supabase user to prevent quota abuse
+  {
+    const authHeader = req.headers.get("Authorization") || "";
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (!token) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    try {
+      const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const { data, error } = await authClient.auth.getClaims(token);
+      const claims: any = data?.claims;
+      if (error || !claims?.sub || claims?.is_anonymous) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    } catch {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }
+
   try {
     const body = await req.json();
+
     const calls = Array.isArray(body) ? body : [body];
 
     for (const call of calls) {

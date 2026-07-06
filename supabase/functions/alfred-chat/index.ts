@@ -1304,6 +1304,8 @@ serve(async (req: Request) => {
     //  2. Internal server-to-server (whatsapp-webhook / telegram-webhook):
     //     sends the service role key as Bearer token AND channel === 'whatsapp'
     //     or channel === 'telegram'.
+    let effectiveUserId: string | null = userId || null;
+    let isInternalCall = false;
     {
       const authHeader = req.headers.get("Authorization") || "";
       const token = authHeader.replace(/^Bearer\s+/i, "").trim();
@@ -1311,7 +1313,7 @@ serve(async (req: Request) => {
       const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
       const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
 
-      const isInternalCall =
+      isInternalCall =
         !!serviceRoleKey &&
         token === serviceRoleKey &&
         (channel === "whatsapp" || channel === "telegram");
@@ -1339,6 +1341,7 @@ serve(async (req: Request) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
+        effectiveUserId = authedUserId;
       }
     }
     // -----------------------------------------------------------------------
@@ -1354,6 +1357,30 @@ serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+
+    // --- Wallet ownership validation ----------------------------------------
+    // Prevents portfolio disclosure: only allow querying the caller's own
+    // wallet by looking up the authoritative wallet_address from profiles.
+    let safeWalletAddress: string | null = null;
+    if (effectiveUserId) {
+      const { data: ownProfile } = await supabaseAdmin
+        .from("profiles")
+        .select("wallet_address")
+        .eq("user_id", effectiveUserId)
+        .maybeSingle();
+      const ownWallet = ownProfile?.wallet_address || null;
+      if (ownWallet) {
+        if (
+          walletAddress &&
+          String(walletAddress).toLowerCase() !== String(ownWallet).toLowerCase()
+        ) {
+          console.warn("[alfred-chat] walletAddress mismatch — using profile wallet");
+        }
+        safeWalletAddress = ownWallet;
+      }
+    }
+    // -----------------------------------------------------------------------
+
 
     // Fetch USD/BRL rate as numeric (reused for assets context)
     // Tenta AwesomeAPI primeiro; se falhar (limite/quota), usa open.er-api.com como fallback
@@ -1391,8 +1418,8 @@ serve(async (req: Request) => {
     // (Tavily e CryptoCompare desativados temporariamente — usando só CoinDesk)
     const doSearch = message ? needsWebSearch(message) : false;
     const [portfolioData, prices, rssNews, userAssetsContext] = await Promise.all([
-      walletAddress
-        ? fetchPortfolio(supabaseAdmin, walletAddress)
+      safeWalletAddress
+        ? fetchPortfolio(supabaseAdmin, safeWalletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
