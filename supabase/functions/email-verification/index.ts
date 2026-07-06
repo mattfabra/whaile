@@ -109,9 +109,17 @@ const handler = async (req: Request): Promise<Response> => {
 
     // SEND_WELCOME - Send welcome email after verification
     if (action === 'send_welcome') {
+      const authed = await requireAuthedUser();
+      if (authed instanceof Response) return authed;
       if (!email) {
         throw new Error('Email is required');
       }
+      if (authed.email && authed.email.toLowerCase() !== String(email).toLowerCase()) {
+        return new Response(JSON.stringify({ error: 'Forbidden: email mismatch' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
 
       const dashboardUrl = `${Deno.env.get('SUPABASE_URL')?.replace('supabase.co', 'lovableproject.com') || 'http://localhost:3000'}/`;
 
