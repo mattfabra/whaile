@@ -25,11 +25,42 @@ const handler = async (req: Request): Promise<Response> => {
 
     const { action, email, userId, userName } = await req.json();
 
+    // Require a valid, non-anonymous user JWT for send_verification & send_welcome
+    async function requireAuthedUser(): Promise<{ id: string; email?: string } | Response> {
+      const authHeader = req.headers.get('Authorization');
+      if (!authHeader?.startsWith('Bearer ')) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const token = authHeader.replace('Bearer ', '');
+      const { data: { user }, error: uErr } = await supabase.auth.getUser(token);
+      if (uErr || !user || (user as any).is_anonymous) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      return { id: user.id, email: user.email };
+    }
+
     // SEND_VERIFICATION - Send email verification link
     if (action === 'send_verification') {
+      const authed = await requireAuthedUser();
+      if (authed instanceof Response) return authed;
       if (!email || !userId) {
         throw new Error('Email and userId are required');
       }
+      if (userId !== authed.id) {
+        return new Response(JSON.stringify({ error: 'Forbidden' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (authed.email && authed.email.toLowerCase() !== String(email).toLowerCase()) {
+        return new Response(JSON.stringify({ error: 'Forbidden: email mismatch' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
 
       // Generate email verification link
       const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
