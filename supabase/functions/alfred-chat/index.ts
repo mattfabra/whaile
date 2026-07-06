@@ -1577,45 +1577,12 @@ serve(async (req: Request) => {
             }
           }
 
-          // Best-effort: persist messages
-          try {
-            if (userId && message) {
-              let sessionId: string | null = null;
-              const { data: sessions } = await supabaseAdmin
-                .from("conversation_sessions")
-                .select("id")
-                .eq("user_id", userId)
-                .order("created_at", { ascending: false })
-                .limit(1);
-
-              if (sessions?.length) {
-                sessionId = sessions[0].id;
-                await supabaseAdmin
-                  .from("conversation_sessions")
-                  .update({ updated_at: new Date().toISOString() })
-                  .eq("id", sessionId);
-              } else {
-                const { data: newSession } = await supabaseAdmin
-                  .from("conversation_sessions")
-                  .insert({
-                    user_id: userId,
-                    wallet_address: walletAddress || null,
-                  })
-                  .select("id")
-                  .single();
-                sessionId = newSession?.id || null;
-              }
-
-              if (sessionId) {
-                await supabaseAdmin.from("conversation_messages").insert([
-                  { session_id: sessionId, role: "user", content: message },
-                  { session_id: sessionId, role: "assistant", content: fullText },
-                ]);
-              }
-            }
-          } catch (e) {
-            console.error("Persistence error (non-blocking):", e);
-          }
+          // NOTE: Message persistence is handled client-side in
+          // `useAlfredChat.persistMessage` so we can save the *cleaned*
+          // assistant text (with confirmation/whatsapp JSON stripped) and
+          // avoid double-writes that produced duplicated chat history and
+          // raw JSON bubbles after reload. Do NOT re-enable server-side
+          // insertion here without removing the client-side path first.
         } catch (e) {
           console.error("Stream error:", e);
           controller.enqueue(
