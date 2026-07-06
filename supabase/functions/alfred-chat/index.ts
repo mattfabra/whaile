@@ -1418,8 +1418,8 @@ serve(async (req: Request) => {
     // (Tavily e CryptoCompare desativados temporariamente — usando só CoinDesk)
     const doSearch = message ? needsWebSearch(message) : false;
     const [portfolioData, prices, rssNews, userAssetsContext] = await Promise.all([
-      walletAddress
-        ? fetchPortfolio(supabaseAdmin, walletAddress)
+      safeWalletAddress
+        ? fetchPortfolio(supabaseAdmin, safeWalletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
