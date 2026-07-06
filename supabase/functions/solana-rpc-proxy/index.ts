@@ -50,8 +50,34 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Require authenticated (non-anonymous) Supabase user to prevent quota abuse
+  {
+    const authHeader = req.headers.get("Authorization") || "";
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (!token) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    try {
+      const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const { data, error } = await authClient.auth.getClaims(token);
+      const claims: any = data?.claims;
+      if (error || !claims?.sub || claims?.is_anonymous) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    } catch {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }
+
   try {
     const body = await req.json();
+
     const calls = Array.isArray(body) ? body : [body];
 
     for (const call of calls) {
