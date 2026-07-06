@@ -1326,10 +1326,11 @@ serve(async (req: Request) => {
           });
         }
         const authClient = createClient(supabaseUrl, anonKey);
-        const { data: claimsData, error: claimsErr } =
-          await authClient.auth.getClaims(token);
-        const authedUserId = claimsData?.claims?.sub;
-        if (claimsErr || !authedUserId) {
+        const { data: userData, error: userErr } =
+          await authClient.auth.getUser(token);
+        const authedUserId = userData?.user?.id;
+        const isAnon = (userData?.user as any)?.is_anonymous === true;
+        if (userErr || !authedUserId || isAnon) {
           return new Response(JSON.stringify({ error: "Unauthorized" }), {
             status: 401,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
