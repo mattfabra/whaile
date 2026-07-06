@@ -99,7 +99,7 @@ export function KaminoLendingTab() {
       if (tokenInfo) {
         try {
           const rpc = (import.meta as any).env?.VITE_SOLANA_RPC_URL
-            || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+            || 'https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/solana-rpc-proxy';
           const conn = new Connection(rpc, 'confirmed');
           const owner = new PublicKey(address);
           let available = 0;

@@ -31,7 +31,7 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
     name: 'Solana',
     displayName: 'Solana',
     chain: 'solana',
-    rpcUrl: import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef',
+    rpcUrl: import.meta.env.VITE_SOLANA_RPC_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/solana-rpc-proxy',
     explorerUrl: 'https://solscan.io',
     explorerName: 'Solscan',
     nativeCurrency: {

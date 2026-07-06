@@ -1298,6 +1298,51 @@ serve(async (req: Request) => {
 
     const isWhatsApp = channel === "whatsapp";
 
+    // --- Authentication guard -------------------------------------------------
+    // Two accepted callers:
+    //  1. End-user from the app: sends a real user JWT — must match `userId`.
+    //  2. Internal server-to-server (whatsapp-webhook / telegram-webhook):
+    //     sends the service role key as Bearer token AND channel === 'whatsapp'
+    //     or channel === 'telegram'.
+    {
+      const authHeader = req.headers.get("Authorization") || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+
+      const isInternalCall =
+        !!serviceRoleKey &&
+        token === serviceRoleKey &&
+        (channel === "whatsapp" || channel === "telegram");
+
+      if (!isInternalCall) {
+        if (!token) {
+          return new Response(JSON.stringify({ error: "Unauthorized" }), {
+            status: 401,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const authClient = createClient(supabaseUrl, anonKey);
+        const { data: claimsData, error: claimsErr } =
+          await authClient.auth.getClaims(token);
+        const authedUserId = claimsData?.claims?.sub;
+        if (claimsErr || !authedUserId) {
+          return new Response(JSON.stringify({ error: "Unauthorized" }), {
+            status: 401,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        if (userId && userId !== authedUserId) {
+          return new Response(JSON.stringify({ error: "Forbidden: userId mismatch" }), {
+            status: 403,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+      }
+    }
+    // -----------------------------------------------------------------------
+
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
       return new Response(JSON.stringify({ error: "LOVABLE_API_KEY not configured" }), {

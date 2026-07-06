@@ -186,17 +186,20 @@ async function forwardToAlfred(
     body: JSON.stringify({ chat_id: chatId, action: "typing" }),
   });
 
-  // Call alfred-chat in streaming mode but accumulate full text
+  // Call alfred-chat in streaming mode but accumulate full text.
+  // Pass service role key as Bearer so alfred-chat treats this as an internal call.
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const resp = await fetch(`${supabaseUrl}/functions/v1/alfred-chat`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${anonKey}`,
+      Authorization: `Bearer ${serviceRoleKey}`,
       apikey: anonKey,
     },
     body: JSON.stringify({
       message: text,
       userId,
+      channel: "telegram",
       conversationHistory: [],
       userProfile: {},
       userAssets: { walletStatus: "disconnected", solBalance: 0, tokens: [] },

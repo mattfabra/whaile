@@ -65,6 +65,7 @@ async function sendWhatsApp(
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${anonKey}`,
+        "x-internal-secret": Deno.env.get("INTERNAL_SECRET") || "",
       },
       body: JSON.stringify({
         phone,
@@ -90,6 +91,7 @@ async function sendTelegram(
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${anonKey}`,
+        "x-internal-secret": Deno.env.get("INTERNAL_SECRET") || "",
       },
       body: JSON.stringify({ chatId, message, parseMode: "Markdown" }),
     });
@@ -159,6 +161,17 @@ serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+
+  // Require CRON_SECRET for scheduler-triggered calls.
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  const callerSecret = req.headers.get("x-cron-secret");
+  if (!cronSecret || callerSecret !== cronSecret) {
+    return new Response(
+      JSON.stringify({ error: "Forbidden" }),
+      { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
