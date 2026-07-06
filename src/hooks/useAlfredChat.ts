@@ -245,17 +245,33 @@ export function useAlfredChat() {
           .order('created_at', { ascending: true });
 
         if (msgs && msgs.length > 0) {
-          setMessages(
-            msgs
-              .filter((m: any) => m.role === 'user' || m.role === 'assistant')
-              .map((m: any) => ({
+          const cleaned = msgs
+            .filter((m: any) => m.role === 'user' || m.role === 'assistant')
+            .map((m: any) => {
+              const raw = m.content || '';
+              // Strip any legacy raw confirmation/whatsapp JSON that may have
+              // been persisted before the client-side cleaner was in place.
+              const content = m.role === 'assistant' ? stripJsonFromText(raw) : raw;
+              return {
                 id: m.id,
                 role: m.role as 'user' | 'assistant',
-                content: m.content || '',
+                content,
                 timestamp: new Date(m.created_at),
-              }))
-          );
+              };
+            })
+            // Drop empty assistant bubbles left after stripping JSON-only
+            // responses, and collapse adjacent duplicates that came from
+            // the old double-persistence bug (client + edge function).
+            .filter((m, i, arr) => {
+              if (!m.content.trim()) return false;
+              const prev = arr[i - 1];
+              return !(prev && prev.role === m.role && prev.content === m.content);
+            });
+
+          // Full replacement — never concatenate history onto local state.
+          setMessages(cleaned);
         }
+
       } catch (e) {
         console.error('[Alfred] Failed to load conversation history:', e);
       }
