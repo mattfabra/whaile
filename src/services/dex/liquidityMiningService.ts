@@ -146,15 +146,9 @@ class LiquidityMiningService {
         return { success: false, error: 'Not authenticated' };
       }
 
-      const { error } = await supabase
-        .from('liquidity_mining_rewards')
-        .update({
-          claimed: true,
-          claimed_at: new Date().toISOString()
-        })
-        .in('id', rewardIds)
-        .eq('user_id', user.id)
-        .eq('claimed', false);
+      const { error } = await supabase.rpc('claim_mining_rewards' as any, {
+        p_reward_ids: rewardIds,
+      });
 
       if (error) throw error;
 
@@ -186,13 +180,9 @@ class LiquidityMiningService {
       const rewardIds = rewards.map(r => r.id);
       const totalClaimed = rewards.reduce((sum, r) => sum + parseFloat(r.reward_amount.toString()), 0);
 
-      const { error } = await supabase
-        .from('liquidity_mining_rewards')
-        .update({
-          claimed: true,
-          claimed_at: new Date().toISOString()
-        })
-        .in('id', rewardIds);
+      const { error } = await supabase.rpc('claim_mining_rewards' as any, {
+        p_reward_ids: rewardIds,
+      });
 
       if (error) throw error;
 
@@ -202,6 +192,7 @@ class LiquidityMiningService {
       return { success: false, totalClaimed: 0, error: 'Failed to claim rewards' };
     }
   }
+
 
   async getUserBoosts(): Promise<BoostInfo[]> {
     try {
