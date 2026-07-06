@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 
-const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/solana-rpc-proxy';
 
 const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
 const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';

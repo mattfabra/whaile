@@ -7,7 +7,7 @@ import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
 
 const METEORA_VAULT_PROGRAM_ADDRESS = '24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi';
 const USDC_MINT_ADDRESS = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/solana-rpc-proxy';
 
 export async function buildMeteoraVaultDepositTx(
   userPubkey: PublicKey,

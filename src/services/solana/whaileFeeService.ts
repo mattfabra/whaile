@@ -29,7 +29,7 @@ export async function sendWhaileFeeSOL(
   try {
     if (amountSol <= 0) return { success: true };
 
-    const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
+    const rpcUrl = import.meta.env.VITE_SOLANA_RPC_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/solana-rpc-proxy';
     const connection = new Connection(rpcUrl);
     const fromPubkey = new PublicKey(fromAddress);
     const toPubkey = new PublicKey(WHAILE_FEE_WALLET);
