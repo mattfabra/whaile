@@ -43,6 +43,17 @@ serve(async (req: Request) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Internal-only endpoint — require shared secret.
+  const internalSecret = Deno.env.get("INTERNAL_SECRET");
+  const provided = req.headers.get("x-internal-secret");
+  if (!internalSecret || provided !== internalSecret) {
+    return new Response(
+      JSON.stringify({ error: "Unauthorized" }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+
   try {
     const token = Deno.env.get("TELEGRAM_BOT_TOKEN");
     if (!token) {
