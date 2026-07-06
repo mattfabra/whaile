@@ -38,7 +38,7 @@ function normalizeWalletError(error: any): Error {
   return new Error(`Erro ao assinar: ${raw}`);
 }
 
-const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://ugbpfywxmeiiouwjoowz.supabase.co/functions/v1/solana-rpc-proxy';
+const SOLANA_RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
 export function useSolanaSign() {
   const { wallets, ready } = useWallets();

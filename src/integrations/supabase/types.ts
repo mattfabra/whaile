@@ -1685,10 +1685,6 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: number
       }
-      claim_mining_rewards: {
-        Args: { p_reward_ids: string[] }
-        Returns: number
-      }
       cleanup_old_login_attempts: { Args: never; Returns: undefined }
       cleanup_old_monitoring_metrics: { Args: never; Returns: undefined }
       consume_auth_nonce: { Args: { p_nonce: string }; Returns: boolean }

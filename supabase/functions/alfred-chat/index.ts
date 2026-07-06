@@ -1298,55 +1298,6 @@ serve(async (req: Request) => {
 
     const isWhatsApp = channel === "whatsapp";
 
-    // --- Authentication guard -------------------------------------------------
-    // Two accepted callers:
-    //  1. End-user from the app: sends a real user JWT — must match `userId`.
-    //  2. Internal server-to-server (whatsapp-webhook / telegram-webhook):
-    //     sends the service role key as Bearer token AND channel === 'whatsapp'
-    //     or channel === 'telegram'.
-    let effectiveUserId: string | null = userId || null;
-    let isInternalCall = false;
-    {
-      const authHeader = req.headers.get("Authorization") || "";
-      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-      const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-      const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-
-      isInternalCall =
-        !!serviceRoleKey &&
-        token === serviceRoleKey &&
-        (channel === "whatsapp" || channel === "telegram");
-
-      if (!isInternalCall) {
-        if (!token) {
-          return new Response(JSON.stringify({ error: "Unauthorized" }), {
-            status: 401,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-        const authClient = createClient(supabaseUrl, anonKey);
-        const { data: userData, error: userErr } =
-          await authClient.auth.getUser(token);
-        const authedUserId = userData?.user?.id;
-        const isAnon = (userData?.user as any)?.is_anonymous === true;
-        if (userErr || !authedUserId || isAnon) {
-          return new Response(JSON.stringify({ error: "Unauthorized" }), {
-            status: 401,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-        if (userId && userId !== authedUserId) {
-          return new Response(JSON.stringify({ error: "Forbidden: userId mismatch" }), {
-            status: 403,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
-        effectiveUserId = authedUserId;
-      }
-    }
-    // -----------------------------------------------------------------------
-
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
       return new Response(JSON.stringify({ error: "LOVABLE_API_KEY not configured" }), {
@@ -1358,30 +1309,6 @@ serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
-
-    // --- Wallet ownership validation ----------------------------------------
-    // Prevents portfolio disclosure: only allow querying the caller's own
-    // wallet by looking up the authoritative wallet_address from profiles.
-    let safeWalletAddress: string | null = null;
-    if (effectiveUserId) {
-      const { data: ownProfile } = await supabaseAdmin
-        .from("profiles")
-        .select("wallet_address")
-        .eq("user_id", effectiveUserId)
-        .maybeSingle();
-      const ownWallet = ownProfile?.wallet_address || null;
-      if (ownWallet) {
-        if (
-          walletAddress &&
-          String(walletAddress).toLowerCase() !== String(ownWallet).toLowerCase()
-        ) {
-          console.warn("[alfred-chat] walletAddress mismatch — using profile wallet");
-        }
-        safeWalletAddress = ownWallet;
-      }
-    }
-    // -----------------------------------------------------------------------
-
 
     // Fetch USD/BRL rate as numeric (reused for assets context)
     // Tenta AwesomeAPI primeiro; se falhar (limite/quota), usa open.er-api.com como fallback
@@ -1419,8 +1346,8 @@ serve(async (req: Request) => {
     // (Tavily e CryptoCompare desativados temporariamente — usando só CoinDesk)
     const doSearch = message ? needsWebSearch(message) : false;
     const [portfolioData, prices, rssNews, userAssetsContext] = await Promise.all([
-      safeWalletAddress
-        ? fetchPortfolio(supabaseAdmin, safeWalletAddress)
+      walletAddress
+        ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
       doSearch ? fetchRSSNews() : Promise.resolve(""),

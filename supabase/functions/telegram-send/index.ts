@@ -4,7 +4,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-internal-secret",
+    "authorization, x-client-info, apikey, content-type",
 };
 
 interface InlineButton {
@@ -42,17 +42,6 @@ serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
-
-  // Internal-only endpoint — require shared secret.
-  const internalSecret = Deno.env.get("INTERNAL_SECRET");
-  const provided = req.headers.get("x-internal-secret");
-  if (!internalSecret || provided !== internalSecret) {
-    return new Response(
-      JSON.stringify({ error: "Unauthorized" }),
-      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  }
-
 
   try {
     const token = Deno.env.get("TELEGRAM_BOT_TOKEN");

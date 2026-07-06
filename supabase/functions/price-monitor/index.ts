@@ -39,15 +39,13 @@ async function fetchPrices(): Promise<Record<string, number>> {
 async function sendWhatsApp(phone: string, message: string, userId: string | null, walletAddress: string) {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-  const internalSecret = Deno.env.get("INTERNAL_SECRET") || "";
-
+  
   try {
     await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${anonKey}`,
-        "x-internal-secret": internalSecret,
       },
       body: JSON.stringify({ phone, message, type: "order", userId, walletAddress }),
     });
@@ -59,9 +57,9 @@ async function sendWhatsApp(phone: string, message: string, userId: string | nul
 async function sendTelegram(chatId: number, message: string, order: any) {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-  const internalSecret = Deno.env.get("INTERNAL_SECRET") || "";
   const appUrl = "https://whaile.com.br";
 
+  // For swap orders, add an inline button that deep-links into the app to confirm
   const buttons = order.type === "swap"
     ? [[{ text: "🐋 Abrir na Whaile", url: `${appUrl}/?action=swap&from=${encodeURIComponent(order.from_token || "")}&to=${encodeURIComponent(order.to_token || "")}&amount=${order.amount || ""}` }]]
     : undefined;
@@ -69,11 +67,7 @@ async function sendTelegram(chatId: number, message: string, order: any) {
   try {
     await fetch(`${supabaseUrl}/functions/v1/telegram-send`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${anonKey}`,
-        "x-internal-secret": internalSecret,
-      },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${anonKey}` },
       body: JSON.stringify({ chatId, message, parseMode: "Markdown", buttons }),
     });
   } catch (e) {
@@ -86,17 +80,6 @@ serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
-
-  // Require CRON_SECRET for scheduler-triggered calls.
-  const cronSecret = Deno.env.get("CRON_SECRET");
-  const callerSecret = req.headers.get("x-cron-secret");
-  if (!cronSecret || callerSecret !== cronSecret) {
-    return new Response(
-      JSON.stringify({ error: "Forbidden" }),
-      { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  }
-
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";

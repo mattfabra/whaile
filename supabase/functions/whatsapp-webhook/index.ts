@@ -16,28 +16,6 @@ serve(async (req: Request) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  // Validate Z-API webhook token. Configure the same token in the Z-API dashboard
-  // and store it as ZAPI_WEBHOOK_TOKEN in edge function secrets.
-  const expectedToken = Deno.env.get("ZAPI_WEBHOOK_TOKEN");
-  if (!expectedToken) {
-    console.error("ZAPI_WEBHOOK_TOKEN not configured — rejecting webhook");
-    return new Response(
-      JSON.stringify({ error: "Webhook not configured" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  }
-  const providedToken =
-    req.headers.get("x-zapi-token") ||
-    req.headers.get("client-token") ||
-    req.headers.get("x-webhook-token");
-  if (providedToken !== expectedToken) {
-    console.warn("Rejected webhook — invalid or missing Z-API token header");
-    return new Response(
-      JSON.stringify({ error: "Unauthorized" }),
-      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  }
-
   try {
     const body = await req.json();
     console.log("WhatsApp webhook received:", JSON.stringify(body).slice(0, 500));
@@ -111,7 +89,7 @@ serve(async (req: Request) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${serviceRoleKey}`,
+        "Authorization": `Bearer ${Deno.env.get("SUPABASE_ANON_KEY") || serviceRoleKey}`,
       },
       body: JSON.stringify({
         message: messageText,
