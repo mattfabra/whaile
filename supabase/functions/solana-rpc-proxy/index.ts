@@ -61,9 +61,9 @@ Deno.serve(async (req) => {
     }
     try {
       const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      const { data, error } = await authClient.auth.getClaims(token);
-      const claims: any = data?.claims;
-      if (error || !claims?.sub || claims?.is_anonymous) {
+      const { data, error } = await authClient.auth.getUser(token);
+      const user: any = data?.user;
+      if (error || !user?.id || user?.is_anonymous) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), {
           status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
