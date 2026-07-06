@@ -91,35 +91,27 @@ const handler = async (req: Request): Promise<Response> => {
           throw new Error('Missing document information');
         }
 
-        // Simulate document verification (in production, integrate with KYC provider)
-        const isValid = await simulateDocumentVerification(documentType, documentData);
-
-        if (!isValid) {
-          throw new Error('Document verification failed');
-        }
-
-        // Update profile to KYC level 1
+        // No auto-approval. Mark submission as pending manual admin review.
         const { error: updateError } = await supabase
           .from('profiles')
           .update({
-            kyc_level: 1,
-            kyc_status: 'verified_basic',
+            kyc_status: 'pending_review',
             updated_at: new Date().toISOString()
           })
           .eq('user_id', user.id);
 
         if (updateError) {
-          throw new Error(`Failed to update KYC status: ${updateError.message}`);
+          throw new Error(`Failed to record KYC submission: ${updateError.message}`);
         }
 
-        console.log(`[KYC] User ${user.id} upgraded to level 1`);
+        console.log(`[KYC] User ${user.id} basic submission queued for manual review`);
 
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'Basic KYC verification completed',
-            newLevel: 1,
-            limits: calculateKYCLimits(1, 'verified_basic')
+            status: 'pending_review',
+            message: 'Documento recebido. Sua verificação será revisada manualmente.',
+            limits: calculateKYCLimits(profile.kyc_level, 'pending_review')
           }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
@@ -134,35 +126,27 @@ const handler = async (req: Request): Promise<Response> => {
           throw new Error('Must complete basic KYC first');
         }
 
-        // Simulate advanced document verification
-        const isValid = await simulateDocumentVerification(documentType, documentData);
-
-        if (!isValid) {
-          throw new Error('Document verification failed');
-        }
-
-        // Update profile to KYC level 2
+        // No auto-approval. Mark submission as pending manual admin review.
         const { error: updateError } = await supabase
           .from('profiles')
           .update({
-            kyc_level: 2,
-            kyc_status: 'verified_advanced',
+            kyc_status: 'pending_review',
             updated_at: new Date().toISOString()
           })
           .eq('user_id', user.id);
 
         if (updateError) {
-          throw new Error(`Failed to update KYC status: ${updateError.message}`);
+          throw new Error(`Failed to record KYC submission: ${updateError.message}`);
         }
 
-        console.log(`[KYC] User ${user.id} upgraded to level 2`);
+        console.log(`[KYC] User ${user.id} advanced submission queued for manual review`);
 
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'Advanced KYC verification completed',
-            newLevel: 2,
-            limits: calculateKYCLimits(2, 'verified_advanced')
+            status: 'pending_review',
+            message: 'Documento recebido. Sua verificação avançada será revisada manualmente.',
+            limits: calculateKYCLimits(profile.kyc_level, 'pending_review')
           }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
