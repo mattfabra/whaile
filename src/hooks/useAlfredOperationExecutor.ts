@@ -23,6 +23,7 @@ import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
+import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0.001;
@@ -106,6 +107,7 @@ export function useAlfredOperationExecutor() {
   const kaminoProduct = useKaminoUsdc();
   const mapleProduct = useMapleSyrup();
   const protectedProduct = useProtectedRwa();
+  const liquidityHook = useMeteoraLiquidity();
 
   // Shared early-gate: ensures Privy + wallet are ready before showing any
   // "Processando" toast that would otherwise hang waiting for the signer.
@@ -660,26 +662,17 @@ export function useAlfredOperationExecutor() {
     }
     const poolKey = candidate as LiquidityPoolKey;
 
-    const legacySign = async (tx: Transaction): Promise<Transaction> => signLegacyTx(tx, address);
-
-    const result = await removeLiquidityFromPool(legacySign, address, poolKey, (sig) => {
-      try { cb?.onSignatureSent?.(sig); } catch (_) {}
-    });
-    if (!result.success) return { success: false, error: result.error || 'Resgate de liquidez falhou' };
-
-    // Background cleanup so the UI updates without blocking
-    void (async () => {
-      try {
-        await supabase.from('farming_deposits').delete()
-          .eq('wallet_address', address).eq('pool', `liq-${poolKey}`);
-      } catch (e) { console.warn('[AlfredExecutor] Liquidez DB cleanup failed:', e); }
-    })();
+    // Reusa o withdraw canônico do hook: limpa userDeposits, onChainPositions,
+    // caches (memória/localStorage/sessionStorage), marca recentlyWithdrawn e
+    // deleta linhas do Supabase com pattern .like — mesmo caminho da UI direta.
+    const ok = await liquidityHook.withdraw(poolKey);
+    if (!ok) return { success: false, error: 'Resgate de liquidez falhou' };
 
     window.dispatchEvent(new CustomEvent('portfolio-updated', {
       detail: { timestamp: Date.now(), source: 'alfred-liquidez-resgate', poolKey },
     }));
-    return { success: true, txSignature: result.txHash, outputSymbol: poolKey };
-  }, [address, signLegacyTx]);
+    return { success: true, outputSymbol: poolKey };
+  }, [liquidityHook]);
 
   // ─── RENDA REAL — invest ───
   // Executa o depósito on-chain diretamente via os hooks dos produtos.

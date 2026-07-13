@@ -1,39 +1,49 @@
-## Diagnóstico
 
-O bug provavelmente não está no conteúdo da carteira, e sim no modo como ela é aberta no mobile:
+## Problema
 
-- O botão `My Wallet` no `Header` hoje apenas faz `setWalletPanelOpen(true)` e abre um `Sheet`/drawer Radix.
-- Já existe uma tentativa de bloquear o fechamento imediato (`onPointerDownOutside`), mas ela não resolveu no iPhone/celular.
-- O projeto já tem rota `/wallet`, mas a página atual é apenas placeholder (“Sistema de wallet em manutenção”), então o botão continua dependendo do drawer.
+Quando o resgate de liquidez é feito pelo **Alfred**, a transação on-chain roda com sucesso mas os grids "Minhas Posições de Liquidez", "Posições Ativas" (home) e a aba "Posições" do Earn continuam mostrando a posição ativa.
 
-## Plano de correção
+## Causa
 
-1. **Transformar `/wallet` na experiência real da carteira**
-   - Reutilizar o conteúdo/controles existentes do `MyWalletPanel` numa versão de página mobile-safe.
-   - A página `/wallet` deixará de ser placeholder e passará a mostrar endereço, saldo, tokens, receber, enviar, histórico e ações da carteira.
+Existem dois caminhos de resgate de liquidez no app:
 
-2. **No celular, o botão `My Wallet` navegará para `/wallet`**
-   - Em telas mobile, clicar em `My Wallet` fará `navigate('/wallet')`.
-   - Isso elimina totalmente o problema do drawer abrir e fechar por evento de toque do iOS/Radix.
+1. **UI direta** (`useMeteoraLiquidity.withdraw`) — faz tudo certo: limpa `userDeposits`, `onChainPositions`, caches em memória/localStorage/sessionStorage, marca o pool como `recentlyWithdrawn` (evita re-hidratação por 60s) e deleta as linhas no Supabase com `.like('pool', 'liq-<poolKey>%')`.
 
-3. **No desktop, manter o drawer atual**
-   - Em telas maiores, o comportamento continua como está: abre o painel lateral.
-   - Assim não mudamos UX desktop desnecessariamente.
+2. **Alfred** (`executeLiquidezResgate` em `src/hooks/useAlfredOperationExecutor.ts`) — chama `removeLiquidityFromPool` direto e:
+   - **não** atualiza o estado do hook `useMeteoraLiquidity` (a snapshot lê daí),
+   - **não** limpa os caches (localStorage/sessionStorage/memória) — no reload a posição volta,
+   - **não** marca `recentlyWithdrawn`, então a descoberta on-chain seguinte pode re-hidratar a posição,
+   - deleta o Supabase em background com `.eq('pool', 'liq-<poolKey>')` exato (perde duplicatas legadas),
+   - só dispara um `portfolio-updated` genérico, que ninguém no fluxo de liquidez escuta.
 
-4. **Refatorar sem duplicar lógica financeira**
-   - Extrair o conteúdo atual da carteira para um componente reutilizável, usado tanto pelo drawer quanto pela página `/wallet`.
-   - Manter assinatura, envio, refresh de saldo e eventos `portfolio-updated` no mesmo fluxo.
+Resultado: `usePositionsSnapshot` continua vendo a posição em `liquidity.onChainPositions` / `liquidity.userDeposits` e todos os grids permanecem populados.
 
-5. **Validar o comportamento mobile**
-   - Conferir em viewport mobile que o clique leva para `/wallet` e a página permanece aberta.
-   - Conferir que o botão voltar retorna para Home e que o usuário consegue usar a carteira sem fechamento automático.
+## Solução
 
-## Arquivos previstos
+Fazer o executor do Alfred reusar o `withdraw` canônico do hook `useMeteoraLiquidity`, para que **todo resgate — via UI ou via Alfred — passe pelo mesmo caminho de limpeza**.
 
-- `src/components/wallet/MyWalletPanel.tsx`
-- `src/pages/Wallet.tsx`
-- `src/components/layout/Header.tsx`
+### Mudanças
 
-## Resultado esperado
+**`src/hooks/useAlfredOperationExecutor.ts`**
+- Importar e consumir `useMeteoraLiquidity()` no hook do executor (ele já é um hook React).
+- Em `executeLiquidezResgate`, substituir a chamada direta a `removeLiquidityFromPool` + delete Supabase em background por `await liquidity.withdraw(poolKey)`.
+- Manter o dispatch de `portfolio-updated` (outros consumidores dependem dele) e o retorno com `poolKey` como `outputSymbol`.
+- Adicionar `liquidity.withdraw` às dependências do `useCallback` e à lista de deps do executor agregado (linha 1050).
 
-No celular, clicar em `My Wallet` abre uma página estável da carteira e ela não fecha sozinha. No desktop, o painel lateral continua funcionando.
+### Efeitos
+
+- `Minhas Posições de Liquidez` (bloco no wallet/portfolio) esvazia imediatamente — o hook filtra por `hasValue` em `onChainPositions` e por `userDeposits`.
+- Card "Posições Ativas" na home zera o valor de Liquidez (usa a mesma snapshot).
+- Aba "Posições" em `/earn` some com o card do par resgatado.
+- Reload da página não ressuscita a posição (cache foi purgado e Supabase deletado com pattern `.like`).
+- Descoberta on-chain em segundo plano não re-hidrata (pool marcado como `recentlyWithdrawn` por 60s).
+
+## Escopo desta tarefa
+
+Somente **liquidez** nesta rodada, conforme pedido ("começando com liquidez"). Os outros resgates via Alfred (staking, farming, RWA, lending/emprestar) provavelmente têm bugs análogos e vou revisá-los em seguida, um a um, depois que você confirmar que liquidez ficou correta.
+
+## Detalhes técnicos
+
+- Não altero `useMeteoraLiquidity.withdraw` — ele já está correto.
+- Não altero UI dos grids (`LiquidityPositionsBlock`, `HomeActivePositionsCard`, aba Posições) — todos leem de `usePositionsSnapshot`, que reflete o estado do hook automaticamente.
+- Sem mudanças de schema, sem mudanças em edge functions.
