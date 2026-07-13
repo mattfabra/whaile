@@ -2,7 +2,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Wallet, Coins, Droplets, Sprout, Landmark, RefreshCw, TrendingUp, Info } from "lucide-react";
+import { Wallet, Coins, Droplets, Sprout, Landmark, RefreshCw, TrendingUp, Info, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useSolanaStaking } from "@/hooks/useSolanaStaking";
@@ -392,11 +406,56 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                         </p>
                       )}
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
-                      {hasEarnings && (
-                        <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
-                      )}
+                    <div className="text-right shrink-0 flex items-start gap-1">
+                      <div>
+                        <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
+                        {hasEarnings && (
+                          <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                        )}
+                      </div>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                            title="Remover card (se a posição já não existe mais)"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Remover este card?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Use esta opção apenas se este card não corresponde a nenhuma posição ativa
+                              (por exemplo, foi um resgate que ficou preso). A remoção apenas apaga o
+                              registro visual — não movimenta fundos.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={async () => {
+                                if (!address) return;
+                                const { error } = await supabase
+                                  .from('farming_deposits')
+                                  .delete()
+                                  .eq('wallet_address', address)
+                                  .eq('pool', item.poolKey);
+                                if (error) {
+                                  toast.error('Não foi possível remover o card');
+                                } else {
+                                  toast.success('Card removido');
+                                  farming.refreshData();
+                                }
+                              }}
+                            >
+                              Remover
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
                   </div>
 
@@ -412,6 +471,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       size="sm" variant="outline"
                       disabled={!isWalletReady || busy || !hasEarnings}
                       title={!hasEarnings ? 'O reinvestimento automático já está pegando esses ganhos.' : 'Sacar apenas o rendimento sem fechar a posição'}
+
                       onClick={async () => {
                         const ok = await farming.claimOnly(item.poolKey as any);
                         if (ok) refreshAll();
