@@ -23,6 +23,7 @@ import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
+import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 const WHAILE_FEE_RATE = 0.001;
