@@ -7,7 +7,7 @@
  * cancel — but they still get the complete preview (split, APY simulation,
  * progress animation) of the manual modal.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LiquidityZapInDialog } from '@/components/earn/LiquidityZapInDialog';
 import {
   LiquidityPoolInfo,
