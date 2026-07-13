@@ -292,6 +292,19 @@ export const useMeteoraFarming = () => {
     try {
       const result = await removeLiquidity(signTransaction, address, poolKey);
       if (!result.success) {
+        // Se não existe posição on-chain, o registro no DB é órfão — limpar automaticamente.
+        const errMsg = (result.error || '').toLowerCase();
+        const isOrphan = errMsg.includes('nenhuma posição') || errMsg.includes('no position') || errMsg.includes('not found');
+        if (isOrphan) {
+          await supabase
+            .from('farming_deposits')
+            .delete()
+            .eq('wallet_address', address)
+            .eq('pool', poolKey);
+          toast.success('Posição já resgatada anteriormente — card removido');
+          await loadUserDeposits();
+          return true;
+        }
         toast.error(result.error || 'Falha ao resgatar');
         return false;
       }
@@ -306,6 +319,7 @@ export const useMeteoraFarming = () => {
     } finally {
       setIsWithdrawing(false);
     }
+
   }, [address, signTransaction, loadUserDeposits]);
 
   // Toggle auto-compound
