@@ -599,7 +599,7 @@ export const useMeteoraLiquidity = () => {
           .from('farming_deposits')
           .delete()
           .eq('wallet_address', walletForBg)
-          .like('pool', `liq-${poolKey}%`);
+          .or(`pool.like.liq-${poolKey}%,pool.eq.${poolKey}`);
         if (delErr) {
           console.error('[useMeteoraLiquidity] Supabase delete failed:', delErr);
         }

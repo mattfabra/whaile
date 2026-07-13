@@ -10,9 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CheckCircle2, Loader2, AlertTriangle, ArrowRight, Sparkles } from 'lucide-react';
+import { CheckCircle2, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Switch } from '@/components/ui/switch';
+
 import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { LIQUIDITY_SOL_BUFFER, LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
@@ -56,9 +56,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const [solUsd, setSolUsd] = useState<number>(0);
   const [preview, setPreview] = useState<ZapInPreview | null>(null);
   const [autoPickedSource, setAutoPickedSource] = useState(false);
-  // Reinvestimento automático — default ON. O usuário pode desligar se quiser
-  // colher os ganhos manualmente em vez de virarem juros sobre juros.
-  const [autoCompound, setAutoCompound] = useState(true);
+  // Liquidez clássica: nunca faz auto-reinveste. Auto-reinveste vive somente
+  // na seção Farming (Cofres), evitando cards duplicados nas Posições.
 
   const usdBrlSafe = usdBrl ?? 5;
 
@@ -74,7 +73,6 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       setBrlAmount('');
       setPreview(null);
       setAutoPickedSource(false);
-      setAutoCompound(true);
       resetProgress();
       getSolUsdPrice().then((price) => {
         setSolUsd(price);
@@ -195,12 +193,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       source,
       sourceAmount,
       preview,
-      // Quando o reinvestimento automático está ON, persistimos sem o prefixo
-      // `liq-` para que o hook do auto-compound encontre a posição. Quando OFF,
-      // mantemos o prefixo padrão (`liq-{poolKey}`) — comportamento clássico de Liquidez.
-      persistAs: autoCompound
-        ? { poolName: pool.key, autoCompound: true }
-        : undefined,
+      // Liquidez clássica: sempre persiste como `liq-{poolKey}` com auto_compound=false.
+      // (é o default do useMeteoraZapIn quando persistAs é omitido)
     });
     if (ok) {
       if (onExecute) {
@@ -416,31 +410,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             </div>
           )}
 
-          {/* Auto-compound toggle — pergunta-chave da Liquidez unificada */}
-          <div className="rounded-lg border border-border p-3 space-y-2">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2 min-w-0">
-                <Sparkles className={cn(
-                  'h-4 w-4 mt-0.5 flex-shrink-0',
-                  autoCompound ? 'text-accent' : 'text-muted-foreground',
-                )} />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">Reinvestir rendimento automaticamente</p>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {autoCompound
-                      ? 'Seus ganhos viram saldo sozinhos — juros sobre juros, sem você fazer nada.'
-                      : 'Você vai precisar clicar em "Sacar rendimento" manualmente para colher os ganhos.'}
-                  </p>
-                </div>
-              </div>
-              <Switch
-                checked={autoCompound}
-                onCheckedChange={setAutoCompound}
-                disabled={isExecuting}
-                aria-label="Reinvestir rendimento automaticamente"
-              />
-            </div>
-          </div>
+
+
 
           {/* Execution progress */}
           {progress.length > 0 && (

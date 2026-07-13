@@ -1,42 +1,34 @@
-## Diagnóstico
+## Problema
 
-Ao confirmar liquidez pelo Alfred, dois problemas se combinam:
+Ao adicionar liquidez pelo modal (Alfred ou manual), o depósito estava sendo persistido com `pool: poolKey` + `auto_compound: true`. Isso causa:
 
-1. **Fluxo em duplicidade.** O `AlfredLiquidityDialog` (modal read-only) hoje delega a execução para o `useAlfredOperationExecutor.executeLiquidez`, que chama `executeZapIn` **por fora** do hook `useMeteoraZapIn`. Como o modal só reage ao `progress` interno desse hook, o passo-a-passo (swap A, swap B, adicionar liquidez) nunca aparece.
-2. **Modal fecha cedo demais.** O wrapper `useAlfredModalExecution` chama `dismissConfirmation()` logo depois de disparar o `execute`, então o modal some antes das assinaturas — o usuário só vê o toast e, se o passo final (`addLiquidityToPool`) falha ou é rejeitado, a única pista fica no toast (que passa despercebido).
-3. **Divergência de persistência.** O caminho manual salva em `farming_deposits` com `pool: poolKey` (para o auto-compound reconhecer); o caminho Alfred salva como `pool: liq-{poolKey}`. Isso já é motivo suficiente pra a posição não aparecer nos mesmos grids que a manual, mesmo quando a liquidez entra.
+1. **Card duplicado em Earn → Posições**: o mesmo par aparece uma vez em `liquidityItems` (via on-chain SDK Meteora) e outra vez em `farmingItems` (via DB `farming_deposits` — que só filtra prefixo `liq-` e por isso trata o registro como "Cofre / Auto-reinveste").
+2. **Card fantasma após resgate**: o `withdraw` só apaga do Supabase linhas com `pool LIKE 'liq-<key>%'`, então a linha `pool = 'USDT/USDC'` sobrevive e continua aparecendo como card de Auto-reinveste mesmo depois do resgate bem-sucedido.
 
-## O que muda
+## Solução
 
-**Objetivo:** o modal do Alfred vira o mesmo modal do fluxo manual, apenas com os campos travados (readOnly). A execução, a UI de progresso, a persistência e o comportamento de fechamento passam a ser idênticos ao do botão "Depositar" da tela Liquidez.
+Remover completamente a opção de auto-reinveste dos modais de **liquidez** (manual e Alfred). Cofre/Auto-reinveste continua existindo, mas apenas via seção Farming — nunca via Liquidez.
 
 ### 1. `src/components/earn/LiquidityZapInDialog.tsx`
-- Manter `readOnly` e prefills, mas **remover a bifurcação `onExecute`** no `handleConfirm`. No modo read-only, o modal continua rodando `execute()` do `useMeteoraZapIn` — mesmo caminho da UI manual, mesmo `progress`, mesmo `persistAs` (com `autoCompound`), mesma retry de `addLiquidityToPool`.
-- Manter o modal aberto durante toda a execução (já é o comportamento: `open` só fecha em `onSuccess`).
+- Remover o `useState` de `autoCompound` e todo o bloco de UI do toggle (linhas ~420-445).
+- Fixar `persistAs = { poolName: 'liq-' + pool.key, autoCompound: false }` sempre. Isso alinha com o filtro de limpeza `.like('liq-<key>%')` do `withdraw`, garantindo que a linha suma no resgate.
 
 ### 2. `src/components/alfred/AlfredLiquidityDialog.tsx`
-- Deixar de passar `onExecute`. Trocar por `onSuccess` que notifica o Alfred (`onExecute(data)` original vira uma callback fina que só chama `confirmOperation` do chat com `{ success: true }`).
-- Como agora o modal roda `useMeteoraZapIn.execute` internamente, ele fecha só depois do `addLiquidity` — que é o que o usuário pediu.
+- Já usa `LiquidityZapInDialog` unificado, então a remoção do toggle resolve automaticamente o caso do Alfred. Confirmar que não há prop/estado de auto-compound sendo passado.
 
-### 3. `src/hooks/useAlfredChat.ts` / `useAlfredOperationExecutor.ts`
-- Marcar o caso `type === 'liquidez'` (adicionar) como "modal-own execution": o executor **não** roda `executeLiquidez` — o modal já executou. O executor só precisa retornar `{ success: true }` quando o modal reporta sucesso, para que o Alfred emita o comprovante no chat.
-- Manter `executeLiquidez` intacto como fallback (se algum dia o modal não abrir, ex: WhatsApp — que já tem outro caminho).
-- Isso remove a necessidade de dismiss antecipado: para operações "modal-own", o wrapper `useAlfredModalExecution` não é usado; o modal fica aberto até `onSuccess`+`onClose`.
+### 3. `src/hooks/useMeteoraLiquidity.ts` (cleanup defensivo)
+- No `withdraw`, ampliar o delete do Supabase para também apagar linhas antigas sem prefixo `liq-`:
+  ```
+  .or(`pool.like.liq-${poolKey}%,pool.eq.${poolKey}`)
+  ```
+  Isso limpa registros stale de sessões anteriores (como o card residual que o usuário está vendo agora).
 
-### 4. Alinhamento de persistência
-- Confirmar que o caminho unificado grava `farming_deposits` como `pool: poolKey` (sem prefixo `liq-`) com `autoCompound: true` por default — igual ao fluxo manual — para que a posição apareça em "Minhas Posições de Liquidez", "Posições Ativas" e na aba Posições do /earn logo após o depósito.
+### 4. `src/components/earn/Posicoes.tsx` (defesa em profundidade)
+- Em `farmingItems` (linha 199), reforçar o filtro para exigir `d.autoCompound === true` além de `!d.pool.startsWith('liq-')`. Assim, mesmo que apareça um registro futuro sem prefixo mas sem auto-compound, ele não vira card duplicado.
 
-## Resultado esperado
+## Resultado
 
-- Ao confirmar no modal do Alfred, aparece o painel "Andamento da operação" com três linhas:
-  1. Convertendo para USDT (assinatura Privy)
-  2. Convertendo para USDC (assinatura Privy)
-  3. Depositando na liquidez (assinatura Privy)
-- Cada passo mostra spinner → check à medida que assina.
-- O modal só fecha depois que o `addLiquidityToPool` retorna sucesso.
-- Se `addLiquidityToPool` falha após os swaps, a linha 3 mostra ícone de erro e o modal fica aberto com a mensagem — o usuário sabe exatamente onde parou.
-- A posição aparece imediatamente em todos os grids (Liquidez, Posições Ativas, /earn Posições), sem depender do refresh manual.
-
-## Escopo
-
-Somente adicionar liquidez via Alfred. Sem tocar em: staking, farming, RWA, emprestar, resgates, ou o fluxo manual da tela Liquidez (que continua funcionando exatamente como hoje).
+- Modal de adicionar liquidez (Alfred e manual) sem o switch de Auto-reinveste — fluxo mais simples.
+- Uma posição de liquidez = um único card na aba Posições, sob "Minha Liquidez", sem badge de Auto-reinveste.
+- Ao resgatar, o card desaparece imediatamente (o registro DB com prefixo `liq-` é apagado no fluxo atual; registros stale legados também são limpos).
+- Cofres/Auto-reinveste continuam disponíveis apenas via Farming, sem sobreposição visual.
