@@ -73,7 +73,6 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       setBrlAmount('');
       setPreview(null);
       setAutoPickedSource(false);
-      setAutoCompound(true);
       resetProgress();
       getSolUsdPrice().then((price) => {
         setSolUsd(price);
