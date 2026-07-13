@@ -107,6 +107,7 @@ export function useAlfredOperationExecutor() {
   const kaminoProduct = useKaminoUsdc();
   const mapleProduct = useMapleSyrup();
   const protectedProduct = useProtectedRwa();
+  const liquidityHook = useMeteoraLiquidity();
 
   // Shared early-gate: ensures Privy + wallet are ready before showing any
   // "Processando" toast that would otherwise hang waiting for the signer.
