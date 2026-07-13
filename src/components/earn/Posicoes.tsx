@@ -196,7 +196,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   }
 
   // ─── Farming items ───
-  const farmingItems = [...new Set(farming.userDeposits.filter(d => !d.pool.startsWith("liq-")).map(d => d.pool))]
+  const farmingItems = [...new Set(farming.userDeposits.filter(d => !d.pool.startsWith("liq-") && d.autoCompound === true).map(d => d.pool))]
     .map(poolKey => {
       const agg = farming.getPoolDeposit(poolKey);
       if (!agg || (agg.totalA <= 0 && agg.totalB <= 0)) return null;
