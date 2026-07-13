@@ -186,10 +186,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre para taxas de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
       return;
     }
-    if (readOnly && onExecute) {
-      await onExecute();
-      return;
-    }
+    // Both manual and Alfred (readOnly) paths run the same execute() so the
+    // dialog stays open and shows the step-by-step progress; only closes after
+    // the addLiquidity call succeeds.
     const ok = await execute({
       poolKey: pool.key as LiquidityPoolKey,
       pool: { tokenA: pool.tokenA, tokenB: pool.tokenB },
@@ -204,6 +203,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
         : undefined,
     });
     if (ok) {
+      if (onExecute) {
+        try { await onExecute(); } catch (_) {}
+      }
       onSuccess();
       onClose();
     }

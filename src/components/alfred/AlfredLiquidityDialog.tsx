@@ -7,7 +7,7 @@
  * cancel — but they still get the complete preview (split, APY simulation,
  * progress animation) of the manual modal.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LiquidityZapInDialog } from '@/components/earn/LiquidityZapInDialog';
 import {
   LiquidityPoolInfo,
@@ -87,13 +87,21 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
   const source = useMemo(() => resolveSource(data, pool), [data, pool]);
   const sourceAmount = useMemo(() => resolveAmount(data), [data]);
 
+  // Distinguish success-close (LiquidityZapInDialog fires onSuccess THEN onClose)
+  // from user-close (Cancelar / clique fora / falha). On success we notify
+  // Alfred; on user-close we cancel the pending confirmation.
+  const completedRef = useRef(false);
+
   return (
     <LiquidityZapInDialog
       open
-      onClose={onCancel}
+      onClose={() => { if (!completedRef.current) onCancel(); }}
       pool={pool}
       onSuccess={() => {}}
-      onExecute={() => onExecute(data)}
+      onExecute={async () => {
+        completedRef.current = true;
+        try { await onExecute(data); } catch (_) {}
+      }}
       initialSource={source}
       initialSourceAmount={sourceAmount}
       readOnly

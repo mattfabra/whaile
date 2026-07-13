@@ -208,7 +208,10 @@ export const HomeAlfredChat: React.FC = () => {
         <AlfredLiquidityDialog
           key={confirmationData.id || `liq-${confirmationData.summary}`}
           data={confirmationData}
-          onExecute={runAlfredExecution}
+          // Liquidity modal runs execution internally (useMeteoraZapIn) so it
+          // can show the swap-A / swap-B / add-liquidity progress. On success
+          // we only need to emit the chat comprovante.
+          onExecute={async () => { await confirmOperation({ success: true }); }}
           onCancel={cancelOperation}
         />
       ) : confirmationData && (

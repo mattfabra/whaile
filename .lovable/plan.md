@@ -1,49 +1,42 @@
+## Diagnóstico
 
-## Problema
+Ao confirmar liquidez pelo Alfred, dois problemas se combinam:
 
-Quando o resgate de liquidez é feito pelo **Alfred**, a transação on-chain roda com sucesso mas os grids "Minhas Posições de Liquidez", "Posições Ativas" (home) e a aba "Posições" do Earn continuam mostrando a posição ativa.
+1. **Fluxo em duplicidade.** O `AlfredLiquidityDialog` (modal read-only) hoje delega a execução para o `useAlfredOperationExecutor.executeLiquidez`, que chama `executeZapIn` **por fora** do hook `useMeteoraZapIn`. Como o modal só reage ao `progress` interno desse hook, o passo-a-passo (swap A, swap B, adicionar liquidez) nunca aparece.
+2. **Modal fecha cedo demais.** O wrapper `useAlfredModalExecution` chama `dismissConfirmation()` logo depois de disparar o `execute`, então o modal some antes das assinaturas — o usuário só vê o toast e, se o passo final (`addLiquidityToPool`) falha ou é rejeitado, a única pista fica no toast (que passa despercebido).
+3. **Divergência de persistência.** O caminho manual salva em `farming_deposits` com `pool: poolKey` (para o auto-compound reconhecer); o caminho Alfred salva como `pool: liq-{poolKey}`. Isso já é motivo suficiente pra a posição não aparecer nos mesmos grids que a manual, mesmo quando a liquidez entra.
 
-## Causa
+## O que muda
 
-Existem dois caminhos de resgate de liquidez no app:
+**Objetivo:** o modal do Alfred vira o mesmo modal do fluxo manual, apenas com os campos travados (readOnly). A execução, a UI de progresso, a persistência e o comportamento de fechamento passam a ser idênticos ao do botão "Depositar" da tela Liquidez.
 
-1. **UI direta** (`useMeteoraLiquidity.withdraw`) — faz tudo certo: limpa `userDeposits`, `onChainPositions`, caches em memória/localStorage/sessionStorage, marca o pool como `recentlyWithdrawn` (evita re-hidratação por 60s) e deleta as linhas no Supabase com `.like('pool', 'liq-<poolKey>%')`.
+### 1. `src/components/earn/LiquidityZapInDialog.tsx`
+- Manter `readOnly` e prefills, mas **remover a bifurcação `onExecute`** no `handleConfirm`. No modo read-only, o modal continua rodando `execute()` do `useMeteoraZapIn` — mesmo caminho da UI manual, mesmo `progress`, mesmo `persistAs` (com `autoCompound`), mesma retry de `addLiquidityToPool`.
+- Manter o modal aberto durante toda a execução (já é o comportamento: `open` só fecha em `onSuccess`).
 
-2. **Alfred** (`executeLiquidezResgate` em `src/hooks/useAlfredOperationExecutor.ts`) — chama `removeLiquidityFromPool` direto e:
-   - **não** atualiza o estado do hook `useMeteoraLiquidity` (a snapshot lê daí),
-   - **não** limpa os caches (localStorage/sessionStorage/memória) — no reload a posição volta,
-   - **não** marca `recentlyWithdrawn`, então a descoberta on-chain seguinte pode re-hidratar a posição,
-   - deleta o Supabase em background com `.eq('pool', 'liq-<poolKey>')` exato (perde duplicatas legadas),
-   - só dispara um `portfolio-updated` genérico, que ninguém no fluxo de liquidez escuta.
+### 2. `src/components/alfred/AlfredLiquidityDialog.tsx`
+- Deixar de passar `onExecute`. Trocar por `onSuccess` que notifica o Alfred (`onExecute(data)` original vira uma callback fina que só chama `confirmOperation` do chat com `{ success: true }`).
+- Como agora o modal roda `useMeteoraZapIn.execute` internamente, ele fecha só depois do `addLiquidity` — que é o que o usuário pediu.
 
-Resultado: `usePositionsSnapshot` continua vendo a posição em `liquidity.onChainPositions` / `liquidity.userDeposits` e todos os grids permanecem populados.
+### 3. `src/hooks/useAlfredChat.ts` / `useAlfredOperationExecutor.ts`
+- Marcar o caso `type === 'liquidez'` (adicionar) como "modal-own execution": o executor **não** roda `executeLiquidez` — o modal já executou. O executor só precisa retornar `{ success: true }` quando o modal reporta sucesso, para que o Alfred emita o comprovante no chat.
+- Manter `executeLiquidez` intacto como fallback (se algum dia o modal não abrir, ex: WhatsApp — que já tem outro caminho).
+- Isso remove a necessidade de dismiss antecipado: para operações "modal-own", o wrapper `useAlfredModalExecution` não é usado; o modal fica aberto até `onSuccess`+`onClose`.
 
-## Solução
+### 4. Alinhamento de persistência
+- Confirmar que o caminho unificado grava `farming_deposits` como `pool: poolKey` (sem prefixo `liq-`) com `autoCompound: true` por default — igual ao fluxo manual — para que a posição apareça em "Minhas Posições de Liquidez", "Posições Ativas" e na aba Posições do /earn logo após o depósito.
 
-Fazer o executor do Alfred reusar o `withdraw` canônico do hook `useMeteoraLiquidity`, para que **todo resgate — via UI ou via Alfred — passe pelo mesmo caminho de limpeza**.
+## Resultado esperado
 
-### Mudanças
+- Ao confirmar no modal do Alfred, aparece o painel "Andamento da operação" com três linhas:
+  1. Convertendo para USDT (assinatura Privy)
+  2. Convertendo para USDC (assinatura Privy)
+  3. Depositando na liquidez (assinatura Privy)
+- Cada passo mostra spinner → check à medida que assina.
+- O modal só fecha depois que o `addLiquidityToPool` retorna sucesso.
+- Se `addLiquidityToPool` falha após os swaps, a linha 3 mostra ícone de erro e o modal fica aberto com a mensagem — o usuário sabe exatamente onde parou.
+- A posição aparece imediatamente em todos os grids (Liquidez, Posições Ativas, /earn Posições), sem depender do refresh manual.
 
-**`src/hooks/useAlfredOperationExecutor.ts`**
-- Importar e consumir `useMeteoraLiquidity()` no hook do executor (ele já é um hook React).
-- Em `executeLiquidezResgate`, substituir a chamada direta a `removeLiquidityFromPool` + delete Supabase em background por `await liquidity.withdraw(poolKey)`.
-- Manter o dispatch de `portfolio-updated` (outros consumidores dependem dele) e o retorno com `poolKey` como `outputSymbol`.
-- Adicionar `liquidity.withdraw` às dependências do `useCallback` e à lista de deps do executor agregado (linha 1050).
+## Escopo
 
-### Efeitos
-
-- `Minhas Posições de Liquidez` (bloco no wallet/portfolio) esvazia imediatamente — o hook filtra por `hasValue` em `onChainPositions` e por `userDeposits`.
-- Card "Posições Ativas" na home zera o valor de Liquidez (usa a mesma snapshot).
-- Aba "Posições" em `/earn` some com o card do par resgatado.
-- Reload da página não ressuscita a posição (cache foi purgado e Supabase deletado com pattern `.like`).
-- Descoberta on-chain em segundo plano não re-hidrata (pool marcado como `recentlyWithdrawn` por 60s).
-
-## Escopo desta tarefa
-
-Somente **liquidez** nesta rodada, conforme pedido ("começando com liquidez"). Os outros resgates via Alfred (staking, farming, RWA, lending/emprestar) provavelmente têm bugs análogos e vou revisá-los em seguida, um a um, depois que você confirmar que liquidez ficou correta.
-
-## Detalhes técnicos
-
-- Não altero `useMeteoraLiquidity.withdraw` — ele já está correto.
-- Não altero UI dos grids (`LiquidityPositionsBlock`, `HomeActivePositionsCard`, aba Posições) — todos leem de `usePositionsSnapshot`, que reflete o estado do hook automaticamente.
-- Sem mudanças de schema, sem mudanças em edge functions.
+Somente adicionar liquidez via Alfred. Sem tocar em: staking, farming, RWA, emprestar, resgates, ou o fluxo manual da tela Liquidez (que continua funcionando exatamente como hoje).
