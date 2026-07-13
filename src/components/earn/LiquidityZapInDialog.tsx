@@ -193,12 +193,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       source,
       sourceAmount,
       preview,
-      // Quando o reinvestimento automático está ON, persistimos sem o prefixo
-      // `liq-` para que o hook do auto-compound encontre a posição. Quando OFF,
-      // mantemos o prefixo padrão (`liq-{poolKey}`) — comportamento clássico de Liquidez.
-      persistAs: autoCompound
-        ? { poolName: pool.key, autoCompound: true }
-        : undefined,
+      // Liquidez clássica: sempre persiste como `liq-{poolKey}` com auto_compound=false.
+      // (é o default do useMeteoraZapIn quando persistAs é omitido)
     });
     if (ok) {
       if (onExecute) {
