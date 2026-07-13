@@ -410,31 +410,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             </div>
           )}
 
-          {/* Auto-compound toggle — pergunta-chave da Liquidez unificada */}
-          <div className="rounded-lg border border-border p-3 space-y-2">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2 min-w-0">
-                <Sparkles className={cn(
-                  'h-4 w-4 mt-0.5 flex-shrink-0',
-                  autoCompound ? 'text-accent' : 'text-muted-foreground',
-                )} />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">Reinvestir rendimento automaticamente</p>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {autoCompound
-                      ? 'Seus ganhos viram saldo sozinhos — juros sobre juros, sem você fazer nada.'
-                      : 'Você vai precisar clicar em "Sacar rendimento" manualmente para colher os ganhos.'}
-                  </p>
-                </div>
-              </div>
-              <Switch
-                checked={autoCompound}
-                onCheckedChange={setAutoCompound}
-                disabled={isExecuting}
-                aria-label="Reinvestir rendimento automaticamente"
-              />
-            </div>
-          </div>
+
+
 
           {/* Execution progress */}
           {progress.length > 0 && (
