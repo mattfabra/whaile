@@ -1,34 +1,42 @@
 ## Problema
 
-Ao adicionar liquidez pelo modal (Alfred ou manual), o depósito estava sendo persistido com `pool: poolKey` + `auto_compound: true`. Isso causa:
+Existe uma linha antiga em `farming_deposits` com `pool = 'USDT/USDC'` e `auto_compound = true` — criada por uma versão anterior do modal de Liquidez que persistia com esse formato. Hoje ela aparece em Earn → Posições como um card "Auto-reinveste" fantasma, indistinguível (no DB) de um depósito real de Farming/Cofre, pois:
 
-1. **Card duplicado em Earn → Posições**: o mesmo par aparece uma vez em `liquidityItems` (via on-chain SDK Meteora) e outra vez em `farmingItems` (via DB `farming_deposits` — que só filtra prefixo `liq-` e por isso trata o registro como "Cofre / Auto-reinveste").
-2. **Card fantasma após resgate**: o `withdraw` só apaga do Supabase linhas com `pool LIKE 'liq-<key>%'`, então a linha `pool = 'USDT/USDC'` sobrevive e continua aparecendo como card de Auto-reinveste mesmo depois do resgate bem-sucedido.
+- Liquidez e Farming compartilham a mesma tabela e as mesmas chaves de pool (`USDT/USDC`, `SOL/USDC`, ...).
+- Real Farming também grava `auto_compound = true` sem prefixo — então não dá pra separar por schema.
+
+Além disso, clicar em "Resgatar tudo" no card fantasma emite "Função de assinatura indisponível" e mesmo se funcionasse, o `removeLiquidity` on-chain devolveria `Nenhuma posição encontrada` (a posição já foi resgatada), sem limpar o DB.
 
 ## Solução
 
-Remover completamente a opção de auto-reinveste dos modais de **liquidez** (manual e Alfred). Cofre/Auto-reinveste continua existindo, mas apenas via seção Farming — nunca via Liquidez.
+Auto-limpar linhas órfãs: quando o resgate on-chain reporta que não existe posição, o registro no DB é stale por definição — apagar. Adicionalmente, dar ao usuário uma saída manual imediata.
 
-### 1. `src/components/earn/LiquidityZapInDialog.tsx`
-- Remover o `useState` de `autoCompound` e todo o bloco de UI do toggle (linhas ~420-445).
-- Fixar `persistAs = { poolName: 'liq-' + pool.key, autoCompound: false }` sempre. Isso alinha com o filtro de limpeza `.like('liq-<key>%')` do `withdraw`, garantindo que a linha suma no resgate.
+### 1. `src/hooks/useMeteoraFarming.ts` — auto-cleanup no `withdraw`
 
-### 2. `src/components/alfred/AlfredLiquidityDialog.tsx`
-- Já usa `LiquidityZapInDialog` unificado, então a remoção do toggle resolve automaticamente o caso do Alfred. Confirmar que não há prop/estado de auto-compound sendo passado.
+No `withdraw`, quando `removeLiquidity` retorna `error` contendo "Nenhuma posição encontrada":
+- Ao invés de mostrar toast de erro, deletar as linhas do usuário para aquele `pool` em `farming_deposits`.
+- Chamar `loadUserDeposits()` e mostrar `toast.success('Posição já resgatada anteriormente — card removido')`.
+- Retornar `true` para o card sumir imediatamente.
 
-### 3. `src/hooks/useMeteoraLiquidity.ts` (cleanup defensivo)
-- No `withdraw`, ampliar o delete do Supabase para também apagar linhas antigas sem prefixo `liq-`:
-  ```
-  .or(`pool.like.liq-${poolKey}%,pool.eq.${poolKey}`)
-  ```
-  Isso limpa registros stale de sessões anteriores (como o card residual que o usuário está vendo agora).
+Isso limpa este caso e qualquer futuro registro stale, sem depender de assinatura.
 
-### 4. `src/components/earn/Posicoes.tsx` (defesa em profundidade)
-- Em `farmingItems` (linha 199), reforçar o filtro para exigir `d.autoCompound === true` além de `!d.pool.startsWith('liq-')`. Assim, mesmo que apareça um registro futuro sem prefixo mas sem auto-compound, ele não vira card duplicado.
+### 2. `src/hooks/useMeteoraFarming.ts` — cleanup também na carga inicial (defensivo)
+
+Após `loadUserDeposits`, para cada pool com depósitos, consultar `getUserPositionValue` (já existe no service). Se retornar zerado E o card não é auto-compound recém criado (ex.: linha com mais de 5 minutos), apagar do DB. Isso limpa cards fantasmas sem exigir clique do usuário.
+
+Alternativa mais conservadora (recomendada): rodar essa verificação apenas 1x na montagem do hook, com flag em `sessionStorage` para não repetir na mesma sessão.
+
+### 3. `src/components/earn/Posicoes.tsx` — botão "Remover card" no farming item
+
+Adicionar, ao lado de "Resgatar tudo", um botão discreto `Remover card` (ícone/link "×") que:
+- Abre um `AlertDialog` de confirmação: "Este card não corresponde a uma posição ativa? Podemos removê-lo."
+- Chama `supabase.from('farming_deposits').delete().eq('wallet_address', address).eq('pool', poolKey)` seguido de `farming.refreshData()`.
+
+Serve como fallback manual caso o auto-cleanup do passo 1 falhe por qualquer motivo (ex.: RPC caiu).
 
 ## Resultado
 
-- Modal de adicionar liquidez (Alfred e manual) sem o switch de Auto-reinveste — fluxo mais simples.
-- Uma posição de liquidez = um único card na aba Posições, sob "Minha Liquidez", sem badge de Auto-reinveste.
-- Ao resgatar, o card desaparece imediatamente (o registro DB com prefixo `liq-` é apagado no fluxo atual; registros stale legados também são limpos).
-- Cofres/Auto-reinveste continuam disponíveis apenas via Farming, sem sobreposição visual.
+- Clicando em "Resgatar tudo" no card fantasma, ele some sozinho com toast informativo (sem exigir assinatura).
+- Na próxima abertura da aba Posições, o card fantasma é detectado e removido automaticamente.
+- Se algo escapar, o usuário tem um botão "Remover card" para forçar a limpeza.
+- Farming real (Cofres com posição on-chain de verdade) continua funcionando normalmente — só linhas sem contraparte on-chain são apagadas.
