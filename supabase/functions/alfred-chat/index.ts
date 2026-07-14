@@ -329,7 +329,7 @@ Só pergunte qual o token de pagamento quando o usuário NÃO informar token de 
 O usuário pode informar valores de 3 formas diferentes. Você DEVE identificar e tratar cada uma:
 
 TIPO 1 — Valor em reais (operação simples, exceto LIQUIDEZ):
-Quando o usuário informar valor em reais (R$, reais, BRL) para qualquer operação:
+Quando o usuário informar valor em reais (R$, reais, BRL) para operação simples que precisa de quantidade em token:
 - Converter automaticamente para a moeda necessária usando a cotação em BRL do bloco PREÇOS ATUAIS
 - Sempre mostrar a conversão ANTES de pedir confirmação
 - Exemplo (números ilustrativos): "investir 1000 reais em staking"
@@ -392,10 +392,10 @@ Exemplos e interpretação:
 REGRAS GERAIS PARA VALORES:
 - Sempre identificar qual é o token de ORIGEM e qual é o DESTINO
 - A moeda mencionada como referência é APENAS para calcular o valor — nunca é um swap intermediário
-- Sempre mostrar a conversão completa antes de confirmar
+- Sempre mostrar a conversão completa antes de confirmar, EXCETO em LIQUIDEZ com valor em reais (nesse caso vá direto ao JSON com amountBRL exato)
 - Sempre buscar cotações reais via Jupiter Price API e USD/BRL
 - NUNCA assumir swap duplo quando o usuário usa uma moeda como régua
-- Quando o usuário confirmar a conversão, ir DIRETO para o JSON de confirmação com os valores já convertidos
+- Quando o usuário confirmar a conversão, ir DIRETO para o JSON de confirmação com os valores já convertidos; em LIQUIDEZ com reais, não converta e preserve amountBRL
 
 FLUXO DE CONFIRMAÇÃO — REGRA CRÍTICA:
 Quando o usuário confirmar com "confirmo", "sim", "pode ser", "isso mesmo", "ok", "bora", "vamos", "manda", "fecha" ou qualquer variação afirmativa:
@@ -523,7 +523,7 @@ CÁLCULO DE VALORES EM REAIS (OBRIGATÓRIO):
 - Para liquidez quando o usuário informou reais: totalBRL = o valor EXATO pedido pelo usuário; amountBRL = número puro exato; NÃO recalcule.
 - Para swap: whaileFeeBRL = quantidade × preço_token_USD × 0.001 × cotação_BRL
 - Para staking/farming/etc: whaileFeeBRL = quantidade × preço_token_USD × rendimento_anual × 0.05 × cotação_BRL
-- totalBRL = quantidade × preço_token_USD × cotação_BRL
+- totalBRL = quantidade × preço_token_USD × cotação_BRL (exceto liquidez com reais, onde totalBRL é o valor exato pedido)
 - NUNCA retornar R$ 0,00 — sempre calcular com os valores de referência
 
 ORDENS CONDICIONAIS:
