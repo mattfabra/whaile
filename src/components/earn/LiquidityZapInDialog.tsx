@@ -41,6 +41,31 @@ interface Props {
 
 const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 
+function parseBrlInput(raw: string): number {
+  let value = String(raw || '').replace(/R\$|BRL/gi, '').replace(/\s/g, '').replace(/[^0-9,.-]/g, '');
+  if (!value) return 0;
+
+  const lastComma = value.lastIndexOf(',');
+  const lastDot = value.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    value = lastComma > lastDot ? value.replace(/\./g, '').replace(',', '.') : value.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    value = value.replace(/\./g, '').replace(',', '.');
+  } else if (lastDot >= 0) {
+    const parts = value.split('.');
+    const last = parts[parts.length - 1];
+    if (parts.length > 2 || last.length === 3) value = parts.join('');
+  }
+
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function normalizeInitialBrl(raw?: string): string {
+  const n = parseBrlInput(raw || '');
+  return n > 0 ? Number(n.toFixed(2)).toString() : '';
+}
+
 export const LiquidityZapInDialog: React.FC<Props> = ({
   open, onClose, pool, onSuccess,
   onExecute,
@@ -77,13 +102,15 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       setPreview(null);
       setAutoPickedSource(false);
       resetProgress();
+      const normalizedInitialBrl = normalizeInitialBrl(initialBrlAmount);
+      if (normalizedInitialBrl) {
+        setBrlAmount(normalizedInitialBrl);
+        setAutoPickedSource(true);
+      }
       getSolUsdPrice().then((price) => {
         setSolUsd(price);
         // Apply Alfred pre-fills once SOL price is known (needed for SOL→BRL conv)
-        if (initialBrlAmount) {
-          setBrlAmount(initialBrlAmount);
-          setAutoPickedSource(true);
-        } else if (initialSourceAmount && initialSourceAmount > 0) {
+        if (!normalizedInitialBrl && initialSourceAmount && initialSourceAmount > 0) {
           const src = initialSource || 'SOL';
           let brl = 0;
           if (src === 'SOL' && price > 0) brl = initialSourceAmount * price * usdBrlSafe;
@@ -111,7 +138,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   // Auto-pick best source on first amount entry
   useEffect(() => {
-    const amount = parseFloat(brlAmount);
+    const amount = parseBrlInput(brlAmount);
     if (!autoPickedSource && amount > 0 && solUsd > 0) {
       const suggested = suggestSource(amount, usdBrlSafe, solUsd, poolHasSol);
       if (suggested) {
@@ -123,7 +150,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   // Convert BRL → source token amount
   const sourceAmount = useMemo(() => {
-    const brl = parseFloat(brlAmount);
+    const brl = parseBrlInput(brlAmount);
     if (!brl || brl <= 0) return 0;
     const usd = brl / usdBrlSafe;
     if (source === 'USDC' || source === 'USDT') return usd;
@@ -178,6 +205,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   const handleConfirm = async () => {
     if (!pool || !preview) return;
+    const previewErrors = preview.errors ?? [];
+    if (previewErrors.length > 0) {
+      toast.error(previewErrors[0] || 'Não foi possível cotar essa operação agora.');
+      return;
+    }
     if (exceedsBalance) {
       toast.error(`Saldo insuficiente. Você tem ${rawBalance.toFixed(source === 'SOL' ? 4 : 2)} ${source} disponível.`);
       return;
@@ -212,7 +244,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
   const apy = pool && pool.estimatedApy > 0 ? pool.estimatedApy / 100 : 0.10;
-  const brlNum = parseFloat(brlAmount) || 0;
+  const brlNum = parseBrlInput(brlAmount) || 0;
   // Juros compostos diários (padrão Whaile mem://features/earn/yield-simulation-standard)
   const dailyRate = apy / 365;
   const gain1m = brlNum * (Math.pow(1 + dailyRate, 30) - 1);
@@ -221,6 +253,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   // Min deposit: ~R$5 to cover rent and dust
   const belowMin = brlNum > 0 && brlNum < 5;
+  const previewErrors = preview?.errors ?? [];
+  const hasPreviewErrors = previewErrors.length > 0;
 
   const stepLabel = (s: typeof progress[number]) => {
     if (s.step === 'swap-a') return `Convertendo para ${pool?.tokenA.displayName}`;
@@ -375,7 +409,13 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                     </p>
                   )}
                   {preview.warnings.map((w, i) => (
-                    <p key={i} className="text-xs text-destructive">{w}</p>
+                    <p key={i} className="text-xs text-warning">{w}</p>
+                  ))}
+                  {previewErrors.map((err, i) => (
+                    <p key={i} className="text-xs text-destructive flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      {err}
+                    </p>
                   ))}
                 </>
               )}
@@ -450,11 +490,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 isExecuting ||
                 isPreviewing ||
                 !preview ||
+                hasPreviewErrors ||
                 belowMin ||
                 exceedsBalance ||
                 solInsufficient ||
-                (source === 'SOL' && solUsd === 0) ||
-                (preview?.warnings.length ?? 0) > 0
+                (source === 'SOL' && solUsd === 0)
               }
             >
               {isExecuting ? (

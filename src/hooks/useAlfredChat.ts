@@ -17,6 +17,7 @@ const STABLE_USD = new Set(['USDC', 'USDT']);
 
 const normToken = (s: any): string => {
   const up = String(s || '').toUpperCase();
+  if (up.includes('USD COIN')) return 'USDC';
   const m = up.match(/\b([A-Z]{2,10})\b/);
   const sym = m ? m[1] : up;
   return TOKEN_ALIASES[sym] || sym;
@@ -29,6 +30,95 @@ const parseNum = (s: any): number => {
   const n = parseFloat(m[0].replace(',', '.'));
   return isFinite(n) ? n : 0;
 };
+
+const parseLocaleNumber = (raw: any): number => {
+  if (raw === null || raw === undefined) return 0;
+  let value = String(raw)
+    .replace(/R\$|BRL/gi, '')
+    .replace(/\s/g, '')
+    .replace(/[^0-9,.-]/g, '');
+  if (!value) return 0;
+
+  const lastComma = value.lastIndexOf(',');
+  const lastDot = value.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    value = lastComma > lastDot
+      ? value.replace(/\./g, '').replace(',', '.')
+      : value.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    value = value.replace(/\./g, '').replace(',', '.');
+  } else if (lastDot >= 0) {
+    const parts = value.split('.');
+    const last = parts[parts.length - 1];
+    if (parts.length > 2 || last.length === 3) value = parts.join('');
+  }
+
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const extractBrlAmount = (...texts: string[]): number => {
+  for (const text of texts) {
+    const source = String(text || '');
+    const matches = [
+      ...source.matchAll(/R\$\s*([0-9][\d.,]*)/gi),
+      ...source.matchAll(/([0-9][\d.,]*)\s*(?:reais?|BRL)\b/gi),
+    ];
+    for (const match of matches) {
+      const n = parseLocaleNumber(match[1]);
+      if (n > 0) return n;
+    }
+  }
+  return 0;
+};
+
+const formatBrlPlain = (value: number): string => {
+  if (!Number.isFinite(value) || value <= 0) return '';
+  return Number(value.toFixed(2)).toString();
+};
+
+const formatBrlCurrency = (value: number): string =>
+  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const extractLiquiditySource = (text: string): string => {
+  const lower = String(text || '').toLowerCase();
+  if (/pagando\s+com[^.\n]*(?:solana|\bsol\b)|\breais?\s+de\s+(?:solana|sol)\b/.test(lower)) return 'SOL';
+  if (/pagando\s+com[^.\n]*(?:usdc|usd coin)|\breais?\s+de\s+(?:usdc|usd coin)\b/.test(lower)) return 'USDC';
+  if (/pagando\s+com[^.\n]*(?:usdt|tether)|\breais?\s+de\s+(?:usdt|tether)\b/.test(lower)) return 'USDT';
+  return '';
+};
+
+function normalizeLiquidityConfirmation(conf: ConfirmationData, userText: string): ConfirmationData {
+  if (conf.operation !== 'liquidez') return conf;
+
+  const details = { ...(conf.details || {}) };
+  const brlFromUser = extractBrlAmount(userText);
+  const brlFromDetails = parseLocaleNumber(details.amountBRL || details.amountBrl || details.brl || '') || extractBrlAmount(
+    String(details.amountBRL || ''),
+    String(details.amountBrl || ''),
+    String(details.brl || ''),
+    String(details.totalBRL || ''),
+    String(details.totalBrl || ''),
+    conf.summary || '',
+  );
+  const brl = brlFromUser || brlFromDetails;
+
+  if (brl > 0) {
+    details.amountBRL = formatBrlPlain(brl);
+    details.totalBRL = formatBrlCurrency(brl);
+    details.amountToken = '';
+  }
+
+  const sourceFromDetails = normToken(details.sourceToken || details.source || details.pagarCom || details.payWith);
+  const rawSource = ['SOL', 'USDC', 'USDT'].includes(sourceFromDetails)
+    ? sourceFromDetails
+    : extractLiquiditySource(userText);
+  if (['SOL', 'USDC', 'USDT'].includes(rawSource)) {
+    details.sourceToken = rawSource;
+  }
+
+  return { ...conf, details };
+}
 
 /**
  * Re-derives the swap summary using a real Jupiter quote, so the modal
@@ -827,6 +917,9 @@ export function useAlfredChat() {
             if (confirmation) {
               if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
+              } else if (confirmation.operation === "liquidez") {
+                const normalized = normalizeLiquidityConfirmation(confirmation, text.trim());
+                setConfirmationData({ ...normalized, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
               } else if (confirmation.operation === "swap") {
                 // Re-derive swap numbers from a real Jupiter quote so the modal
                 // never shows numbers that diverge from what will actually be
