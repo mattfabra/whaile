@@ -265,7 +265,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
               <div className="text-xs text-foreground space-y-1">
                 <p className="font-semibold">Reserve SOL para taxas de rede</p>
                 <p className="text-muted-foreground">
-                  Mantenha pelo menos {LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre na carteira para cobrir taxas e rent. Saldo atual: {solBalance.toFixed(4)} SOL.
+                  Mantenha pelo menos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre na carteira para cobrir taxas e rent. Saldo atual: {solBalance.toFixed(4)} SOL.
                 </p>
               </div>
             </div>
