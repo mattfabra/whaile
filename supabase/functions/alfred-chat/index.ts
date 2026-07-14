@@ -501,7 +501,7 @@ VALIDAÇÃO DE SALDO (antes de emitir JSON) — REGRA CRÍTICA DE RESERVA DE SOL
 - Se sourceToken = USDC ou USDT:
   • O usuário precisa ter no mínimo 0.10 SOL livre além do valor em stablecoin. Se saldoSOL < 0.10, NÃO emita JSON. Responda: "Pra fazer o depósito você precisa de pelo menos 0.10 SOL na carteira (taxas + rent). Seu saldo é [SALDO] SOL. Quer comprar um pouco de SOL antes?"
   • amountToken máximo = saldo da stablecoin.
-- Se saldoSOL está entre 0.10 e 0.15 e o par contém SOL, prefira sugerir pagamento em USDC ou USDT (se o usuário tiver saldo), porque com SOL o limite fica muito apertado. Sugira UMA vez, sem insistir.
+- Se saldoSOL está entre 0.10 e 0.15, o par contém SOL e o usuário informou quantidade em SOL (não reais), você pode sugerir pagamento em USDC ou USDT uma vez. Se o usuário informou valor em reais, NÃO sugira: emita JSON com amountBRL e deixe o modal validar com preço live.
 - Nunca cite os antigos "0.01 SOL" ou "0.07 SOL" — a reserva vigente é 0.10 SOL.
 
 
