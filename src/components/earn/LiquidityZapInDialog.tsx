@@ -15,7 +15,10 @@ import { cn } from '@/lib/utils';
 
 import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
-import { LIQUIDITY_SOL_BUFFER, LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
+import { LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
+import { LIQUIDITY_SOL_TOTAL_RESERVE } from '@/services/solana/meteoraZapIn';
+
+
 import { ZapInPreview, ZapSourceToken } from '@/services/solana/meteoraZapIn';
 import { toast } from 'sonner';
 
@@ -129,33 +132,32 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   }, [brlAmount, source, usdBrlSafe, solUsd]);
 
   // Available balance for the selected source token (token units).
-  // For SOL: subtract the rent/fee buffer. For stables: full balance (SOL is checked separately).
+  // For SOL: subtract the FULL runtime reserve (rent + priority fee + cushion).
+  // For stables: full balance (SOL is checked separately).
   const sourceBalance = useMemo(() => {
-    if (source === 'SOL') return Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
+    if (source === 'SOL') return Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE);
     if (source === 'USDC') return usdcBalance;
     return usdtBalance;
   }, [source, solBalance, usdcBalance, usdtBalance]);
 
-  // BRL value of each token's NET available balance (after buffer for SOL).
+  // BRL value of each token's NET available balance (after reserve for SOL).
   const balancesBrl = useMemo(() => ({
-    SOL: Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER) * solUsd * usdBrlSafe,
+    SOL: Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe,
     USDC: usdcBalance * usdBrlSafe,
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
-  // ─── Distinguishing "no balance" from "no buffer for fees" ───
-  // 1) Did the user type a value > what they actually hold? (raw balance, no buffer)
+  // ─── Distinguishing "no balance" from "no reserve for fees" ───
   const rawBalance =
     source === 'SOL' ? solBalance : source === 'USDC' ? usdcBalance : usdtBalance;
   const exceedsBalance = sourceAmount > rawBalance + 1e-9;
 
-  // 2) After spending the position amount in SOL (or 0 if paying with stables),
-  //    is there still ≥ buffer free for fees/rent?
+  // After spending the position amount in SOL (or 0 if paying with stables),
+  // is there still ≥ FULL reserve free for fees/rent?
   const solUsedInPosition = source === 'SOL' ? sourceAmount : 0;
   const solAfterPosition = solBalance - solUsedInPosition;
-  // Only flag the buffer issue when the value itself FITS the balance — otherwise
-  // it's just "saldo insuficiente", not a buffer problem.
-  const solInsufficient = !exceedsBalance && solAfterPosition < LIQUIDITY_SOL_BUFFER - 1e-9;
+  const solInsufficient = !exceedsBalance && solAfterPosition < LIQUIDITY_SOL_TOTAL_RESERVE - 1e-9;
+
 
   // Debounced preview fetch — gated on SOL sufficiency to avoid wasteful Jupiter calls
   useEffect(() => {
@@ -181,7 +183,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       return;
     }
     if (solInsufficient) {
-      toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre para taxas de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
+      toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre para taxa de rede e aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
+
       return;
     }
     // Both manual and Alfred (readOnly) paths run the same execute() so the
@@ -226,8 +229,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   };
 
   const sourceFeeNotice = source === 'SOL'
-    ? `Reservaremos ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxa de rede.`
-    : `Você precisa ter ao menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL na carteira para a taxa de rede.`;
+    ? `Reservaremos ~${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL para taxa de rede e aluguel da posição.`
+    : `Você precisa ter ao menos ${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL na carteira para a taxa de rede e aluguel da posição.`;
+
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!isExecuting) !v && onClose(); }}>
@@ -262,7 +266,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
               <div className="text-xs text-foreground space-y-1">
                 <p className="font-semibold">Reserve SOL para taxas de rede</p>
                 <p className="text-muted-foreground">
-                  Mantenha pelo menos {LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre na carteira para cobrir taxas e rent. Saldo atual: {solBalance.toFixed(4)} SOL.
+                  Mantenha pelo menos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre na carteira para cobrir taxas e rent. Saldo atual: {solBalance.toFixed(4)} SOL.
                 </p>
               </div>
             </div>
@@ -327,7 +331,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             )}
             {source === 'SOL' && solBalance > 0 && (
               <p className="text-[11px] text-muted-foreground mt-1">
-                Disponível para depósito: ~{fmtBrl(Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER) * solUsd * usdBrlSafe)} (após reserva de rede).
+                Disponível para depósito: ~{fmtBrl(Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe)} (após reserva de rede).
               </p>
             )}
             {source === 'SOL' && solUsd === 0 && (

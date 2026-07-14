@@ -1,51 +1,53 @@
 ## Problema
 
-Quando o Alfred abre o modal de liquidez, o modal aparece com o título "Confirmar depósito em /" (par vazio), o botão "Confirmar depósito" fica desabilitado e o passo a passo dos swaps + adicionar liquidez nunca aparece. Isso está acontecendo em **todos os pares** (SOL/ETH, SOL/USDC, etc.), não só um.
+Você tem 0.1104 SOL e pediu para adicionar liquidez em SOL/ETH usando **todo o saldo**. O Zap-in fez 50/50:
+- 0.055 SOL foi convertido em ETH (deu certo)
+- 0.055 SOL deveria ser a "perna SOL" do depósito
 
-Além disso, quando o usuário pede um par que **não existe** na Whaile (ex.: BTC/ETH), o Alfred atualmente aceita e abre um modal quebrado — deveria responder que o par não está disponível e listar os pares suportados.
+Mas o depósito precisa reservar ~0.100 SOL na carteira (0.07 rent Meteora + 0.025 taxas + 0.005 folga). Como só sobraram ~0.055 SOL, o sistema abortou. O ETH convertido ficou na carteira e a liquidez não foi adicionada.
 
-## Causa raiz
+Em resumo: quando o pagamento é em **SOL num par que contém SOL**, o buffer precisa ser reservado **duas vezes** (o lado SOL do par também é SOL), e o Alfred não fez essa conta — ele dividiu 100% do saldo em duas metades iguais.
 
-Em `src/components/alfred/AlfredLiquidityDialog.tsx`, a função `resolvePoolKey`:
+## O que corrigir
 
-1. Faz `.replace(/eth/i, 'Ethereum')` e `.replace(/btc/i, 'Bitcoin')` em cima da string em uppercase, o que produz strings corrompidas (ex.: `SOL/EthereumEREUM`) e nunca inverte a ordem (`SOL/ETH` deveria virar `Ethereum/SOL`).
-2. Não valida contra a lista canônica de pool keys — sempre retorna algo (cai no default `SOL/USDT`), mas a string retornada raramente casa com uma chave real de `LIQUIDITY_POOLS`.
-3. Resultado: `getLiquidityPoolsSkeleton().find(...)` retorna `undefined` → `pool` fica `null` → o `useEffect` de preview aborta (`if (!pool) return`) → `preview` continua `null` → botão desabilitado por `!preview` → passo a passo nunca aparece. Isso vale para qualquer par.
+### 1. `useAlfredChat` / prompt do Alfred (`supabase/functions/alfred-chat/index.ts`)
 
-## Correção
+Regra nova quando o usuário paga em **SOL** e o par contém SOL:
+- Máximo depositável ≈ `(saldoSOL - 0.10) * 2`
+- Se o usuário disser "todo meu SOL" / "máximo", usar esse valor, **não** o saldo total
+- Explicar em uma linha: "Reservei 0.10 SOL na carteira para taxas de rede e aluguel da posição"
 
-### 1. `src/components/alfred/AlfredLiquidityDialog.tsx` (frontend, isolado)
+Regra quando paga em SOL e o par **não** contém SOL (ex.: USDC/USDT): manter como está (só 1× o buffer).
 
-Reescrever `resolvePoolKey` para:
-- Extrair dois símbolos separados por `/` ou `-` do `details.poolKey` / `details.pool` / `details.par` / `summary`.
-- Canonicalizar cada símbolo: `SOL`/`WSOL`→`SOL`, `USDC`→`USDC`, `USDT`→`USDT`, `BTC`/`WBTC`/`BITCOIN`→`Bitcoin`, `ETH`/`WETH`/`ETHEREUM`→`Ethereum`. Outros símbolos retornam `null`.
-- Importar `LIQUIDITY_POOL_KEYS` de `meteoraLiquidity.ts` e testar as duas ordens (`A/B` e `B/A`). Retornar a chave canônica exata que casar.
-- Se nada casar, retornar `null` (sem default silencioso).
+### 2. Validação prévia em `useMeteoraZapIn` / `AlfredLiquidityDialog`
 
-Quando `resolvePoolKey` retorna `null`, `AlfredLiquidityDialog` deve:
-- Disparar um `toast.error` com a lista de pares suportados: `"O par [X/Y] não está disponível na Whaile. Pares disponíveis: SOL/USDT, SOL/USDC, USDT/USDC, Bitcoin/USDC, Bitcoin/SOL, Ethereum/USDC, Ethereum/SOL."`
-- Chamar `onCancel()` imediatamente (dentro de um `useEffect`) para fechar o modal e limpar a confirmação pendente do Alfred, sem renderizar nada.
+Antes de abrir o modal / antes de disparar `executeZapIn`:
+- Se `source === 'SOL'` e o par contém SOL: verificar que `sourceAmount ≤ (saldoSOL - RESERVA_TOTAL) * 2`
+- Se `source === 'SOL'` e o par **não** contém SOL: verificar `sourceAmount ≤ saldoSOL - RESERVA_TOTAL`
+- Caso contrário, mostrar erro **antes** de executar swap, com o valor máximo sugerido
 
-Nenhuma mudança em `LiquidityZapInDialog.tsx`, `useMeteoraZapIn.ts` ou `meteoraLiquidity.ts`. Depois que `pool` for resolvido corretamente, o preview monta normalmente, o botão habilita e o passo a passo (swap-a → swap-b → add-liquidity) volta a aparecer.
+Isso evita gastar taxa no swap A/B para só depois o depósito falhar.
 
-### 2. `supabase/functions/alfred-chat/index.ts` (prompt)
+### 3. Mensagem de erro em `meteoraZapIn.ts`
 
-Reforçar duas regras na seção LIQUIDEZ:
-- **Uso literal do pool key**: emitir `poolKey` exatamente como aparece na lista canônica (`Ethereum/SOL`, não `SOL/ETH`, não `SOL/Ethereum`). Adicionar exemplo explícito.
-- **Par não suportado**: se o usuário pedir um par fora da lista (ex.: BTC/ETH, SOL/DOGE), **NÃO emitir JSON de liquidez**. Responder em texto: `"O par [X/Y] não está disponível na Whaile. Os pares que temos são: SOL/USDT, SOL/USDC, USDT/USDC, Bitcoin/USDC, Bitcoin/SOL, Ethereum/USDC, Ethereum/SOL. Qual desses você quer usar?"`.
+Trocar o toast atual (que não sugere um valor) por algo acionável:
+> "Não sobrou SOL suficiente para o depósito. Máximo recomendado para este par: **X SOL**. O ETH já convertido está na sua carteira — você pode usá-lo pagando com ETH da próxima vez, ou tentar de novo com um valor menor."
 
-## Fora do escopo
+E calcular X com base na reserva real.
 
-- `useMeteoraZapIn`, `LiquidityZapInDialog`, `meteoraZapIn.ts`, `meteoraLiquidity.ts` — o zap-in em si já funciona.
-- UI global, outros modais, outras operações do Alfred.
+### 4. (Opcional, recomendado) Sugerir pagamento em USDC/USDT
 
-## Como validar
+Quando o saldo de SOL está próximo do limite (< 0.15 SOL) e o par contém SOL, o Alfred sugere pagar em **USDC** ou **USDT** se o usuário tiver saldo — assim o buffer é só 1× (~0.07 SOL) e o depósito cabe.
 
-1. Alfred → "adicionar liquidez no par SOL/ETH pagando com SOL, R$ 9,74"
-   - Modal abre com título `Confirmar depósito em Ethereum/SOL`.
-   - Card "Como o seu depósito será dividido" aparece após ~1s.
-   - Botão "Confirmar depósito" fica habilitado.
-   - Ao clicar, os 3 passos aparecem e a operação executa.
-2. Repetir com SOL/USDC, USDT/USDC, Bitcoin/SOL — mesmo comportamento.
-3. Alfred → "adicionar liquidez no par BTC/ETH"
-   - Alfred responde em texto que o par não está disponível e lista os pares válidos, sem abrir modal.
+## Arquivos afetados
+
+- `supabase/functions/alfred-chat/index.ts` — nova regra de cálculo de máximo depositável para SOL
+- `src/hooks/useMeteoraZapIn.ts` — validação prévia com o dobro do buffer quando aplicável
+- `src/services/solana/meteoraZapIn.ts` — `validateZapInBalance` recebe flag `poolContainsSol`, e a mensagem de erro final sugere o valor máximo real
+- `src/components/alfred/AlfredLiquidityDialog.tsx` — bloquear "Confirmar" e mostrar sugestão de máximo antes de executar
+
+## Nada disso muda
+
+- Fluxo do Zap-in em si (swap → swap → add liquidity) continua idêntico
+- Pares suportados, LIQUIDITY_SOL_BUFFER e demais constantes on-chain
+- Comportamento quando o pagamento é USDC/USDT (já correto)

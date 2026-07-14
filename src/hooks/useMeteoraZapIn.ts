@@ -88,17 +88,20 @@ export const useMeteoraZapIn = () => {
     }
 
     // Final balance validation right before signing
+    const poolContainsSol = opts.pool.tokenA.symbol === 'SOL' || opts.pool.tokenB.symbol === 'SOL';
     const validation = validateZapInBalance(
       opts.source,
       opts.sourceAmount,
       solBalance,
       usdcBalance,
       usdtBalance,
+      poolContainsSol,
     );
     if (!validation.ok) {
-      toast.error(validation.error || 'Saldo insuficiente');
+      toast.error(validation.error || 'Saldo insuficiente', { duration: 9000 });
       return false;
     }
+
 
     setIsExecuting(true);
     const initialSteps: ZapStep[] = [];
