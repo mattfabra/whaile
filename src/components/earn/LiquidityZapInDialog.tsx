@@ -182,7 +182,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       return;
     }
     if (solInsufficient) {
-      toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL livre para taxas de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
+      toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre para taxa de rede e aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
+
       return;
     }
     // Both manual and Alfred (readOnly) paths run the same execute() so the
