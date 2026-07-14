@@ -205,6 +205,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   const handleConfirm = async () => {
     if (!pool || !preview) return;
+    const previewErrors = preview.errors ?? [];
+    if (previewErrors.length > 0) {
+      toast.error(previewErrors[0] || 'Não foi possível cotar essa operação agora.');
+      return;
+    }
     if (exceedsBalance) {
       toast.error(`Saldo insuficiente. Você tem ${rawBalance.toFixed(source === 'SOL' ? 4 : 2)} ${source} disponível.`);
       return;
@@ -239,7 +244,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
   const apy = pool && pool.estimatedApy > 0 ? pool.estimatedApy / 100 : 0.10;
-  const brlNum = parseFloat(brlAmount) || 0;
+  const brlNum = parseBrlInput(brlAmount) || 0;
   // Juros compostos diários (padrão Whaile mem://features/earn/yield-simulation-standard)
   const dailyRate = apy / 365;
   const gain1m = brlNum * (Math.pow(1 + dailyRate, 30) - 1);
@@ -248,6 +253,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   // Min deposit: ~R$5 to cover rent and dust
   const belowMin = brlNum > 0 && brlNum < 5;
+  const previewErrors = preview?.errors ?? [];
+  const hasPreviewErrors = previewErrors.length > 0;
 
   const stepLabel = (s: typeof progress[number]) => {
     if (s.step === 'swap-a') return `Convertendo para ${pool?.tokenA.displayName}`;
