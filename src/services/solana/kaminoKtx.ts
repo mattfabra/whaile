@@ -3,6 +3,7 @@
  * Supports multi-token (USDC, USDT, SOL) deposit/withdraw/obligation.
  */
 import { Connection, PublicKey, VersionedTransaction } from '@solana/web3.js';
+import { supabase } from '@/integrations/supabase/client';
 
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
 const SUPABASE_ANON_KEY =
@@ -11,11 +12,29 @@ const SOLANA_RPC_URL =
   import.meta.env.VITE_SOLANA_RPC_URL ||
   'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
+const MUTATING_ACTIONS = new Set(['deposit', 'withdraw', 'borrow', 'repay']);
+
+async function getAccessToken(): Promise<string | undefined> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token;
+  } catch {
+    return undefined;
+  }
+}
+
 async function callKaminoKtx<T = any>(
   action: 'deposit' | 'withdraw' | 'borrow' | 'repay' | 'obligation',
   payload: any,
   retries = 2,
 ): Promise<T> {
+  const accessToken = await getAccessToken();
+  if (MUTATING_ACTIONS.has(action) && !accessToken) {
+    const err: any = new Error('Sessão expirada. Faça login novamente para continuar.');
+    err.transient = false;
+    throw err;
+  }
+  const bearer = accessToken ?? SUPABASE_ANON_KEY;
 
   let lastErr: any;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -25,10 +44,11 @@ async function callKaminoKtx<T = any>(
         headers: {
           'Content-Type': 'application/json',
           apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          Authorization: `Bearer ${bearer}`,
         },
         body: JSON.stringify({ action, ...payload }),
       });
+
       const text = await res.text();
       let data: any = null;
       try { data = JSON.parse(text); } catch { data = { raw: text }; }
