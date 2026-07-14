@@ -905,6 +905,9 @@ export function useAlfredChat() {
             if (confirmation) {
               if (confirmation.type === "conditional_order" || confirmation.type === "cancel_order") {
                 handleConditionalOrder(confirmation);
+              } else if (confirmation.operation === "liquidez") {
+                const normalized = normalizeLiquidityConfirmation(confirmation, text.trim());
+                setConfirmationData({ ...normalized, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
               } else if (confirmation.operation === "swap") {
                 // Re-derive swap numbers from a real Jupiter quote so the modal
                 // never shows numbers that diverge from what will actually be
