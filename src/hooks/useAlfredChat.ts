@@ -81,9 +81,9 @@ const formatBrlCurrency = (value: number): string =>
 
 const extractLiquiditySource = (text: string): string => {
   const lower = String(text || '').toLowerCase();
-  if (/\b(?:solana|sol)\b/.test(lower)) return 'SOL';
-  if (/\busdc\b|usd coin/.test(lower)) return 'USDC';
-  if (/\busdt\b|tether/.test(lower)) return 'USDT';
+  if (/pagando\s+com[^.\n]*(?:solana|\bsol\b)|\breais?\s+de\s+(?:solana|sol)\b/.test(lower)) return 'SOL';
+  if (/pagando\s+com[^.\n]*(?:usdc|usd coin)|\breais?\s+de\s+(?:usdc|usd coin)\b/.test(lower)) return 'USDC';
+  if (/pagando\s+com[^.\n]*(?:usdt|tether)|\breais?\s+de\s+(?:usdt|tether)\b/.test(lower)) return 'USDT';
   return '';
 };
 
