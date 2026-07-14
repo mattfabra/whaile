@@ -30,6 +30,84 @@ const parseNum = (s: any): number => {
   return isFinite(n) ? n : 0;
 };
 
+const parseLocaleNumber = (raw: any): number => {
+  if (raw === null || raw === undefined) return 0;
+  let value = String(raw)
+    .replace(/R\$|BRL/gi, '')
+    .replace(/\s/g, '')
+    .replace(/[^0-9,.-]/g, '');
+  if (!value) return 0;
+
+  const lastComma = value.lastIndexOf(',');
+  const lastDot = value.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    value = lastComma > lastDot
+      ? value.replace(/\./g, '').replace(',', '.')
+      : value.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    value = value.replace(/\./g, '').replace(',', '.');
+  } else if (lastDot >= 0) {
+    const parts = value.split('.');
+    const last = parts[parts.length - 1];
+    if (parts.length > 2 || last.length === 3) value = parts.join('');
+  }
+
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const extractBrlAmount = (...texts: string[]): number => {
+  for (const text of texts) {
+    const source = String(text || '');
+    const matches = [
+      ...source.matchAll(/R\$\s*([0-9][\d.,]*)/gi),
+      ...source.matchAll(/([0-9][\d.,]*)\s*(?:reais?|BRL)\b/gi),
+    ];
+    for (const match of matches) {
+      const n = parseLocaleNumber(match[1]);
+      if (n > 0) return n;
+    }
+  }
+  return 0;
+};
+
+const formatBrlPlain = (value: number): string => {
+  if (!Number.isFinite(value) || value <= 0) return '';
+  return Number(value.toFixed(2)).toString();
+};
+
+const formatBrlCurrency = (value: number): string =>
+  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function normalizeLiquidityConfirmation(conf: ConfirmationData, userText: string): ConfirmationData {
+  if (conf.operation !== 'liquidez') return conf;
+
+  const details = { ...(conf.details || {}) };
+  const brlFromUser = extractBrlAmount(userText);
+  const brlFromDetails = extractBrlAmount(
+    String(details.amountBRL || ''),
+    String(details.amountBrl || ''),
+    String(details.brl || ''),
+    String(details.totalBRL || ''),
+    String(details.totalBrl || ''),
+    conf.summary || '',
+  );
+  const brl = brlFromUser || brlFromDetails;
+
+  if (brl > 0) {
+    details.amountBRL = formatBrlPlain(brl);
+    details.totalBRL = formatBrlCurrency(brl);
+    details.amountToken = '';
+  }
+
+  const rawSource = normToken(details.sourceToken || details.source || details.pagarCom || details.payWith);
+  if (['SOL', 'USDC', 'USDT'].includes(rawSource)) {
+    details.sourceToken = rawSource;
+  }
+
+  return { ...conf, details };
+}
+
 /**
  * Re-derives the swap summary using a real Jupiter quote, so the modal
  * always reflects the actual on-chain numbers (not stale LLM math).
