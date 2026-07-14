@@ -29,6 +29,7 @@ export interface ZapPoolDescriptor {
 }
 
 export interface ZapInPreview {
+  errors: string[];
   source: ZapSourceToken;
   sourceAmount: number;             // amount of source token spent (gross, before swaps)
   amountAEstimated: number;         // estimated amount of token A entering the pool
@@ -118,6 +119,7 @@ export async function getZapInPreview(
   sourceAmount: number
 ): Promise<ZapInPreview> {
   const warnings: string[] = [];
+  const errors: string[] = [];
   if (sourceAmount <= 0) {
     return {
       source,
@@ -127,6 +129,7 @@ export async function getZapInPreview(
       swapAQuote: null,
       swapBQuote: null,
       totalPriceImpactPct: 0,
+      errors,
       warnings,
     };
   }
@@ -145,7 +148,7 @@ export async function getZapInPreview(
     try {
       swapAQuote = await jupiterService.getQuote(source, symA, halfA, 100);
       if (!swapAQuote) {
-        warnings.push(`Não foi possível obter cotação ${source} → ${pool.tokenA.displayName}.`);
+        errors.push(`Não foi possível obter cotação ${source} → ${pool.tokenA.displayName}.`);
       } else {
         amountAEstimated = swapAQuote.outputAmount;
         if (swapAQuote.priceImpact > 2) {
@@ -153,7 +156,7 @@ export async function getZapInPreview(
         }
       }
     } catch (err: any) {
-      warnings.push(`Falha ao cotar ${source} → ${pool.tokenA.displayName}: ${err?.message || 'erro'}`);
+      errors.push(`Falha ao cotar ${source} → ${pool.tokenA.displayName}: ${err?.message || 'erro'}`);
     }
   }
 
@@ -164,7 +167,7 @@ export async function getZapInPreview(
     try {
       swapBQuote = await jupiterService.getQuote(source, symB, halfB, 100);
       if (!swapBQuote) {
-        warnings.push(`Não foi possível obter cotação ${source} → ${pool.tokenB.displayName}.`);
+        errors.push(`Não foi possível obter cotação ${source} → ${pool.tokenB.displayName}.`);
       } else {
         amountBEstimated = swapBQuote.outputAmount;
         if (swapBQuote.priceImpact > 2) {
@@ -172,7 +175,7 @@ export async function getZapInPreview(
         }
       }
     } catch (err: any) {
-      warnings.push(`Falha ao cotar ${source} → ${pool.tokenB.displayName}: ${err?.message || 'erro'}`);
+      errors.push(`Falha ao cotar ${source} → ${pool.tokenB.displayName}: ${err?.message || 'erro'}`);
     }
   }
 
@@ -189,6 +192,7 @@ export async function getZapInPreview(
     swapAQuote,
     swapBQuote,
     totalPriceImpactPct,
+    errors,
     warnings,
   };
 }
