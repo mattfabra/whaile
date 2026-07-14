@@ -194,7 +194,19 @@ export async function getZapInPreview(
 }
 
 /**
- * Validate user has enough balance for the zap-in (source amount + SOL buffer).
+ * Total SOL reservation used at deposit time (rent buffer + priority-fee headroom
+ * + last-mile cushion). Mirrors the constants used inside `executeZapIn` so the
+ * upstream validators and UI advertise the SAME cap the runtime enforces.
+ */
+export const LIQUIDITY_SOL_TOTAL_RESERVE = 0.10;
+
+/**
+ * Validate user has enough balance for the zap-in.
+ *
+ * When the pool contains SOL and the user pays with SOL, the wallet must retain
+ * TOTAL_RESERVE **on top of** the amount that will leave (half swapped, half
+ * deposited as the SOL leg). Same net rule as stable-source pools, but we keep
+ * the flag to phrase the error and compute the max clearly.
  */
 export function validateZapInBalance(
   source: ZapSourceToken,
@@ -202,45 +214,52 @@ export function validateZapInBalance(
   solBalance: number,
   usdcBalance: number,
   usdtBalance: number,
-): { ok: boolean; error?: string } {
+  poolContainsSol: boolean = true,
+): { ok: boolean; error?: string; maxDepositable?: number } {
   if (sourceAmount <= 0) return { ok: false, error: 'Valor inválido.' };
 
+  const RESERVE = LIQUIDITY_SOL_TOTAL_RESERVE;
+
   if (source === 'SOL') {
-    // Case 1: not even enough SOL to cover the network/rent buffer
-    if (solBalance < LIQUIDITY_SOL_BUFFER) {
+    if (solBalance < RESERVE) {
       return {
         ok: false,
-        error: `Você precisa de pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(3)} SOL livre na carteira só para taxa de rede e aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
+        maxDepositable: 0,
+        error: `Você precisa de pelo menos ${RESERVE.toFixed(2)} SOL livre na carteira só para taxa de rede e aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
       };
     }
-    // Case 2: buffer ok, but not enough left for the requested deposit
-    const needed = sourceAmount + LIQUIDITY_SOL_BUFFER;
+    const needed = sourceAmount + RESERVE;
     if (solBalance < needed) {
-      const maxDepositable = Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER);
+      const maxDepositable = Math.max(0, solBalance - RESERVE);
+      const extraHint = poolContainsSol
+        ? ' Como este par contém SOL, metade fica como perna SOL do depósito e metade é convertida no outro token — os dois lados saem do seu saldo.'
+        : '';
       return {
         ok: false,
-        error: `Você tem ${solBalance.toFixed(4)} SOL. Para depositar ${sourceAmount.toFixed(4)} SOL precisaria de ${needed.toFixed(4)} SOL (depósito + ${LIQUIDITY_SOL_BUFFER.toFixed(3)} reservados para rede). Reduza para no máximo ${maxDepositable.toFixed(4)} SOL.`,
+        maxDepositable,
+        error: `Você tem ${solBalance.toFixed(4)} SOL. Para depositar ${sourceAmount.toFixed(4)} SOL precisaria de ${needed.toFixed(4)} SOL (depósito + ${RESERVE.toFixed(2)} reservados para rede/rent).${extraHint} Reduza para no máximo ${maxDepositable.toFixed(4)} SOL.`,
       };
     }
-    return { ok: true };
+    return { ok: true, maxDepositable: Math.max(0, solBalance - RESERVE) };
   }
 
-  // Stablecoin source: still need SOL for tx fees + rent
-  if (solBalance < LIQUIDITY_SOL_BUFFER) {
+  if (solBalance < RESERVE) {
     return {
       ok: false,
-      error: `Você precisa de pelo menos ${LIQUIDITY_SOL_BUFFER.toFixed(3)} SOL na carteira para pagar a taxa de rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
+      error: `Você precisa de pelo menos ${RESERVE.toFixed(2)} SOL na carteira para pagar a taxa de rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
     };
   }
   const balance = source === 'USDC' ? usdcBalance : usdtBalance;
   if (balance < sourceAmount) {
     return {
       ok: false,
+      maxDepositable: balance,
       error: `Saldo insuficiente de ${source}. Você tem ${balance.toFixed(2)} e precisa de ${sourceAmount.toFixed(2)}.`,
     };
   }
-  return { ok: true };
+  return { ok: true, maxDepositable: balance };
 }
+
 
 /**
  * Execute the Zap-in: signs and sends up to 2 swaps then the addLiquidity call.
