@@ -85,7 +85,50 @@ function resolveAmount(data: ConfirmationData): number {
   const d: any = data.details || {};
   const candidates = [d.amountToken, d.amount, d.quantidade, d.qty];
   for (const c of candidates) {
-    const n = parseFloat(String(c ?? '').replace(',', '.').replace(/[^0-9.\-]/g, ''));
+    const n = parseLocaleNumber(c);
+    if (n > 0) return n;
+  }
+  return 0;
+}
+
+function parseLocaleNumber(raw: any): number {
+  if (raw === null || raw === undefined) return 0;
+  let value = String(raw)
+    .replace(/R\$|BRL/gi, '')
+    .replace(/\s/g, '')
+    .replace(/[^0-9,.-]/g, '');
+  if (!value) return 0;
+
+  const lastComma = value.lastIndexOf(',');
+  const lastDot = value.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    value = lastComma > lastDot
+      ? value.replace(/\./g, '').replace(',', '.')
+      : value.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    value = value.replace(/\./g, '').replace(',', '.');
+  } else if (lastDot >= 0) {
+    const parts = value.split('.');
+    const last = parts[parts.length - 1];
+    if (parts.length > 2 || last.length === 3) value = parts.join('');
+  }
+
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function formatPlainAmount(value: number): string {
+  return Number(value.toFixed(2)).toString();
+}
+
+function extractBrlFromText(text: string): number {
+  const source = String(text || '');
+  const matches = [
+    ...source.matchAll(/R\$\s*([0-9][\d.,]*)/gi),
+    ...source.matchAll(/([0-9][\d.,]*)\s*(?:reais?|BRL)\b/gi),
+  ];
+  for (const match of matches) {
+    const n = parseLocaleNumber(match[1]);
     if (n > 0) return n;
   }
   return 0;
@@ -100,22 +143,12 @@ function resolveBrlAmount(data: ConfirmationData): string {
   const d: any = data.details || {};
   const candidates = [d.amountBRL, d.amountBrl, d.brl, d.totalBRL, d.totalBrl];
   for (const c of candidates) {
-    const raw = String(c ?? '').replace(/R\$\s*/i, '').replace(/\./g, '').replace(',', '.').trim();
-    const n = parseFloat(raw);
-    if (n > 0) return String(n);
+    const n = parseLocaleNumber(c);
+    if (n > 0) return formatPlainAmount(n);
   }
   // Fallback: look for "R$ 10" or "10 reais" in the summary
-  const summary = String(data.summary || '');
-  const m1 = summary.match(/R\$\s*([0-9]+(?:[.,][0-9]+)?)/i);
-  if (m1) {
-    const n = parseFloat(m1[1].replace(',', '.'));
-    if (n > 0) return String(n);
-  }
-  const m2 = summary.match(/([0-9]+(?:[.,][0-9]+)?)\s*reais?/i);
-  if (m2) {
-    const n = parseFloat(m2[1].replace(',', '.'));
-    if (n > 0) return String(n);
-  }
+  const n = extractBrlFromText(String(data.summary || ''));
+  if (n > 0) return formatPlainAmount(n);
   return '';
 }
 
@@ -164,8 +197,8 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
   }, [poolKey]);
 
   const source = useMemo(() => resolveSource(data, pool), [data, pool]);
-  const sourceAmount = useMemo(() => resolveAmount(data), [data]);
   const brlAmount = useMemo(() => resolveBrlAmount(data), [data]);
+  const sourceAmount = useMemo(() => brlAmount ? 0 : resolveAmount(data), [data, brlAmount]);
 
   // Distinguish success-close (LiquidityZapInDialog fires onSuccess THEN onClose)
   // from user-close (Cancelar / clique fora / falha). On success we notify
