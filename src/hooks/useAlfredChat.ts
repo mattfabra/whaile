@@ -17,6 +17,7 @@ const STABLE_USD = new Set(['USDC', 'USDT']);
 
 const normToken = (s: any): string => {
   const up = String(s || '').toUpperCase();
+  if (up.includes('USD COIN')) return 'USDC';
   const m = up.match(/\b([A-Z]{2,10})\b/);
   const sym = m ? m[1] : up;
   return TOKEN_ALIASES[sym] || sym;
