@@ -8,10 +8,12 @@
  * progress animation) of the manual modal.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { LiquidityZapInDialog } from '@/components/earn/LiquidityZapInDialog';
 import {
   LiquidityPoolInfo,
   LiquidityPoolKey,
+  LIQUIDITY_POOL_KEYS,
   getLiquidityPoolsSkeleton,
   getLiquidityPoolsInfo,
 } from '@/services/solana/meteoraLiquidity';
@@ -24,19 +26,49 @@ interface Props {
   onCancel: () => void;
 }
 
-function resolvePoolKey(data: ConfirmationData): LiquidityPoolKey {
+// Canonicalize a single token symbol to the display form used in pool keys.
+function canonicalToken(raw: string): string | null {
+  const t = raw.trim().toUpperCase();
+  if (!t) return null;
+  if (t === 'SOL' || t === 'WSOL') return 'SOL';
+  if (t === 'USDC') return 'USDC';
+  if (t === 'USDT') return 'USDT';
+  if (t === 'BTC' || t === 'WBTC' || t === 'BITCOIN') return 'Bitcoin';
+  if (t === 'ETH' || t === 'WETH' || t === 'ETHEREUM') return 'Ethereum';
+  return null;
+}
+
+/**
+ * Robustly resolves the pool key sent by Alfred, tolerating any casing and
+ * either token order (SOL/ETH → Ethereum/SOL). Returns null when the pair
+ * simply doesn't exist in Whaile — the caller surfaces an error and cancels
+ * the flow instead of opening a broken modal.
+ */
+function resolvePoolKey(data: ConfirmationData): LiquidityPoolKey | null {
   const d: any = data.details || {};
   const raw = String(d.poolKey || d.pool || d.par || '').trim();
-  const summaryStr = (data.summary || '').toLowerCase();
-  const haystack = `${JSON.stringify(d).toLowerCase()} ${summaryStr}`;
-  const normalized = raw
-    .replace(/btc/i, 'Bitcoin').replace(/eth/i, 'Ethereum')
-    .replace(/\s+/g, '').toUpperCase();
-  const match = haystack.match(/(sol\/usdt|sol\/usdc|usdt\/usdc|bitcoin\/usdc|bitcoin\/sol|ethereum\/usdc|ethereum\/sol|btc\/usdc|btc\/sol|eth\/usdc|eth\/sol)/i);
-  const candidate = (normalized || (match ? match[1] : ''))
-    .replace(/BTC/i, 'Bitcoin').replace(/ETH/i, 'Ethereum').toUpperCase()
-    .replace('BITCOIN', 'Bitcoin').replace('ETHEREUM', 'Ethereum');
-  return (candidate || 'SOL/USDT') as LiquidityPoolKey;
+  const haystack = `${raw} ${data.summary || ''} ${JSON.stringify(d)}`;
+
+  const pairMatch = haystack.match(/([A-Za-z]{2,10})\s*[\/\-]\s*([A-Za-z]{2,10})/);
+  if (!pairMatch) return null;
+
+  const a = canonicalToken(pairMatch[1]);
+  const b = canonicalToken(pairMatch[2]);
+  if (!a || !b || a === b) return null;
+
+  const direct = `${a}/${b}` as LiquidityPoolKey;
+  const reversed = `${b}/${a}` as LiquidityPoolKey;
+  if (LIQUIDITY_POOL_KEYS.includes(direct)) return direct;
+  if (LIQUIDITY_POOL_KEYS.includes(reversed)) return reversed;
+  return null;
+}
+
+function extractRawPair(data: ConfirmationData): string {
+  const d: any = data.details || {};
+  const raw = String(d.poolKey || d.pool || d.par || '').trim();
+  if (raw) return raw;
+  const m = String(data.summary || '').match(/([A-Za-z]{2,10}\s*[\/\-]\s*[A-Za-z]{2,10})/);
+  return m ? m[1] : 'solicitado';
 }
 
 function resolveSource(data: ConfirmationData, pool: LiquidityPoolInfo | null): ZapSourceToken {
