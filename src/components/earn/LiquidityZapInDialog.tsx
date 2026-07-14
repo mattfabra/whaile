@@ -330,7 +330,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             )}
             {source === 'SOL' && solBalance > 0 && (
               <p className="text-[11px] text-muted-foreground mt-1">
-                Disponível para depósito: ~{fmtBrl(Math.max(0, solBalance - LIQUIDITY_SOL_BUFFER) * solUsd * usdBrlSafe)} (após reserva de rede).
+                Disponível para depósito: ~{fmtBrl(Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe)} (após reserva de rede).
               </p>
             )}
             {source === 'SOL' && solUsd === 0 && (
