@@ -74,9 +74,9 @@ function extractRawPair(data: ConfirmationData): string {
 function resolveSource(data: ConfirmationData, pool: LiquidityPoolInfo | null): ZapSourceToken {
   const d: any = data.details || {};
   const raw = String(d.sourceToken || d.source || d.pagarCom || d.payWith || '').toUpperCase().trim();
-  if (raw === 'USDC') return 'USDC';
-  if (raw === 'USDT') return 'USDT';
-  if (raw === 'SOL') return 'SOL';
+  if (raw === 'USDC' || raw === 'USD COIN') return 'USDC';
+  if (raw === 'USDT' || raw === 'TETHER') return 'USDT';
+  if (raw === 'SOL' || raw === 'SOLANA') return 'SOL';
   const haystack = `${data.summary || ''} ${JSON.stringify(d)}`.toLowerCase();
   if (/pagando\s+com[^.\n]*(?:solana|\bsol\b)|\breais?\s+de\s+(?:solana|sol)\b/.test(haystack)) return 'SOL';
   if (/pagando\s+com[^.\n]*usdc|\breais?\s+de\s+usdc\b/.test(haystack)) return 'USDC';
