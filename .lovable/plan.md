@@ -1,51 +1,56 @@
-## Plano
+## Problema
 
-Vou corrigir o fluxo de Adicionar liquidez para que ele seja confiável em qualquer par disponível.
+O toast "Operação falhou: invalid or expired session" e o `401 Unauthorized` no `POST /functions/v1/kamino-ktx` são o mesmo bug.
 
-### 1. Fazer o valor em reais ser a fonte da verdade
-- Quando o usuário disser “R$10”, “10 reais”, “5 reais de SOL”, etc., o app vai preservar esse valor exato em `amountBRL`.
-- Mesmo se o Alfred voltar com `amountToken` calculado, o cliente vai normalizar a confirmação antes de abrir o modal e vai preferir o BRL digitado pelo usuário.
-- Resultado esperado: se você pediu R$ 5, o campo abre com `5`; se pediu R$ 10, abre com `10`, sem virar R$4,62 / R$9,77.
+O cliente `src/services/solana/kaminoKtx.ts` envia sempre `Authorization: Bearer <SUPABASE_ANON_KEY>` ao chamar a edge function. Só que dentro de `supabase/functions/kamino-ktx/index.ts` a `authenticate()` chama `supabase.auth.getUser(token)` — e como o token é a anon key (não um JWT de usuário), a validação falha e a função devolve `401 { error: "Invalid or expired session" }`. Isso rompe **qualquer** ação mutating de Kamino: Dólar Rendendo (invest/redeem), Investimento Protegido (parte Kamino), Emprestar, Pegar Emprestado — via UI e via Alfred.
 
-### 2. Blindar parsing de valores BRL
-- Ajustar o parser para aceitar corretamente:
-  - `5`
-  - `5,00`
-  - `5.00`
-  - `R$ 5,00`
-  - `1.000,50`
-- Evitar bug de transformar `5.00` em `500`.
+Como só corrigir o header do fetch resolve o Renda Real / Dólar Rendendo, o escopo deste plano é apenas isso (sem tocar em lógica de negócio, UI, ou nos grids de posição — que já leem `rwa_investments` + obligation on-chain quando o depósito completa).
 
-### 3. Ajustar o prompt do Alfred para liquidez
-- Remover/neutralizar as instruções genéricas que mandam o Alfred converter BRL para token ou dividir 50/50 no chat para liquidez.
-- Reforçar que liquidez via zap-in deve ir direto para JSON quando já tiver par + moeda de pagamento + valor.
-- Corrigir o modelo JSON para `amountBRL: "10"`, sem `R$` e sem cálculo de `amountToken` quando o usuário informou reais.
-- Evitar que o Alfred bloqueie conversacionalmente uma operação que o modal consegue validar melhor com preço live.
+## Correção
 
-### 4. Corrigir validação de reserva de SOL
-- Usar a reserva efetiva de `0.10 SOL` de forma consistente no seletor/validador de fonte.
-- Para pagamento com SOL: permitir quando `saldoSOL >= valorEmSOL + 0.10`.
-- Para pagamento com USDC/USDT: permitir quando há saldo da stable e `saldoSOL >= 0.10` para taxas/rent.
-- No seu exemplo: saldo `0.134926 SOL`, pagando R$10 em SOL (~0.025 SOL), sobra ~0.109 SOL, então deve ser permitido.
+### 1. `src/services/solana/kaminoKtx.ts`
+Fazer `callKaminoKtx` buscar o access token da sessão Supabase antes de cada chamada e mandar no header, com fallback para a anon key só quando não houver sessão (para preservar o path público como `obligation` que ainda funciona sem usuário):
 
-### 5. Fazer o botão “Confirmar depósito” ficar funcional quando a operação é válida
-- O botão continuará bloqueado apenas enquanto a cotação/preview ainda está carregando ou quando houver erro real de saldo/cotação.
-- Como o valor exato deixa de cair para R$4,62, o bloqueio de valor mínimo (`< R$5`) não vai mais impedir uma operação válida de R$5.
-- Se a cotação Jupiter falhar, mostrar uma mensagem clara/retry em vez de parecer que o botão simplesmente não funciona.
+```ts
+import { supabase } from '@/integrations/supabase/client';
 
-### 6. Verificação
-- Validar os cenários:
-  - USDT/USDC pagando com R$10 de SOL.
-  - USDT/USDC pagando com R$5 de SOL.
-  - Bitcoin/SOL pagando com R$10 de SOL.
-  - Par inexistente, como BTC/ETH, mostrando lista de pares disponíveis.
-  - Saldo abaixo da reserva, bloqueando com mensagem clara.
+async function getAccessToken(): Promise<string | undefined> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token;
+  } catch { return undefined; }
+}
+```
 
-## Arquivos previstos
-- `src/hooks/useAlfredChat.ts`
-- `src/components/alfred/AlfredLiquidityDialog.tsx`
-- `src/components/earn/LiquidityZapInDialog.tsx`
-- `src/services/solana/meteoraZapIn.ts`
-- `supabase/functions/alfred-chat/index.ts`
+Dentro de `callKaminoKtx`, montar headers assim:
 
-Não pretendo mexer em banco de dados nem no fluxo de swap fora do zap-in de liquidez.
+```ts
+const token = await getAccessToken();
+const bearer = token ?? SUPABASE_ANON_KEY;
+headers: {
+  'Content-Type': 'application/json',
+  apikey: SUPABASE_ANON_KEY,
+  Authorization: `Bearer ${bearer}`,
+}
+```
+
+Isso alinha o cliente ao mesmo padrão de `alfredService.ts` e faz a edge function validar o JWT real do usuário logado no Privy/Supabase.
+
+### 2. Erro mais claro quando não há sessão
+Se `action` estiver em `['deposit','withdraw','borrow','repay']` e não houver access token, abortar antes do fetch com um erro amigável — `"Sessão expirada. Faça login novamente para continuar."` — em vez de deixar o servidor devolver 401 genérico. Isso melhora a UX em Alfred e no modal manual.
+
+### 3. Nenhuma outra mudança
+- Não mexer em `useKaminoUsdc.ts` — ele já grava em `rwa_investments` após sucesso e dispara `portfolio-updated`, o que atualiza os grids "Posições Ativas" e "Minhas Posições" (via `usePositionsSnapshot`).
+- Não mexer na edge function `kamino-ktx` — a validação já está correta.
+- Não mexer no Alfred — o executor usa `buildKaminoDeposit`/`sendSignedTx` do mesmo módulo, então herda o fix.
+
+## Verificação
+
+Após aplicar:
+1. Confirmar `.env` tem sessão Supabase ativa (usuário logado).
+2. Testar Dólar Rendendo manualmente: modal → Confirmar → assinar no Privy → aguardar tx → checar que aparece em "Minhas Posições".
+3. Testar via Alfred: "quero investir 10 reais em dolar rendendo" → confirmar → mesma verificação.
+4. Confirmar console não tem mais `401` no endpoint `kamino-ktx`.
+
+## Arquivos afetados
+- `src/services/solana/kaminoKtx.ts` (único arquivo modificado)
