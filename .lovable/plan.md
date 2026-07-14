@@ -1,29 +1,51 @@
-## Diagnóstico
+## Problema
 
-Hoje o fluxo de liquidez pelo Alfred **já é** zap-in por padrão — o prompt (`supabase/functions/alfred-chat/index.ts`, linhas 462–482) diz que o usuário só pode pagar com SOL/USDC/USDT e emite o JSON `{operation:"liquidez", sourceToken, amountToken}` que abre o `LiquidityZapInDialog`.
+Quando o Alfred abre o modal de liquidez, o modal aparece com o título "Confirmar depósito em /" (par vazio), o botão "Confirmar depósito" fica desabilitado e o passo a passo dos swaps + adicionar liquidez nunca aparece. Isso está acontecendo em **todos os pares** (SOL/ETH, SOL/USDC, etc.), não só um.
 
-Dois problemas causaram a experiência ruim que você viu:
+Além disso, quando o usuário pede um par que **não existe** na Whaile (ex.: BTC/ETH), o Alfred atualmente aceita e abre um modal quebrado — deveria responder que o par não está disponível e listar os pares suportados.
 
-1. **Escape hatch legada (linha 482)**: "Se o usuário fornecer explicitamente as duas quantidades (ex: `1 SOL e 100 USDC`), inclua `amountA` e `amountB` — o sistema usará o caminho legado sem swap." Isso confunde o modelo e abre uma segunda rota que não é mais suportada de fato no front (não há handler para `amountA/amountB`).
-2. **Falta de regra "não perguntar de novo"**: quando você disse "pagar com 10 reais de sol" o Alfred tinha tudo (par + sourceToken + valor) e ainda perguntou 3 vezes "confirma?" antes de emitir o JSON. O prompt não tem uma cláusula explícita de "assim que tiver par + sourceToken + valor → emita o JSON, sem perguntas extras".
+## Causa raiz
 
-Do lado manual, a tela de Earn já usa exclusivamente o `LiquidityZapInDialog` (o `AddLiquidityDialog` em `src/components/dex/` é da página DEX antiga EVM, não é chamado pelo Earn Solana).
+Em `src/components/alfred/AlfredLiquidityDialog.tsx`, a função `resolvePoolKey`:
 
-## O que fazer
+1. Faz `.replace(/eth/i, 'Ethereum')` e `.replace(/btc/i, 'Bitcoin')` em cima da string em uppercase, o que produz strings corrompidas (ex.: `SOL/EthereumEREUM`) e nunca inverte a ordem (`SOL/ETH` deveria virar `Ethereum/SOL`).
+2. Não valida contra a lista canônica de pool keys — sempre retorna algo (cai no default `SOL/USDT`), mas a string retornada raramente casa com uma chave real de `LIQUIDITY_POOLS`.
+3. Resultado: `getLiquidityPoolsSkeleton().find(...)` retorna `undefined` → `pool` fica `null` → o `useEffect` de preview aborta (`if (!pool) return`) → `preview` continua `null` → botão desabilitado por `!preview` → passo a passo nunca aparece. Isso vale para qualquer par.
 
-Editar apenas o system prompt do Alfred em `supabase/functions/alfred-chat/index.ts` (bloco LIQUIDEZ, ~linhas 462–488):
+## Correção
 
-1. **Remover a linha 482** (escape hatch de `amountA/amountB`). Zap-in vira o único caminho.
-2. **Reforçar no topo do bloco LIQUIDEZ**: "Toda liquidez é feita via zap-in (1 assinatura). O usuário escolhe UM token de pagamento (SOL, USDC ou USDT) e o sistema faz internamente os swaps necessários para os dois lados do par. Nunca peça ao usuário para trazer os dois tokens, nunca fale em 'swap primeiro para depois adicionar', nunca divida manualmente o valor em duas metades."
-3. **Adicionar regra anti-repetição**: "Assim que tiver (a) par X/Y, (b) sourceToken em {SOL, USDC, USDT} e (c) valor (em reais, em token, ou 'tudo que tenho'), emita IMEDIATAMENTE o JSON de `confirmation_required`. NÃO peça confirmação em texto antes do JSON. NÃO explique que vai trocar metade. O modal de confirmação é a única etapa de confirmação."
-4. **Ajustar a mensagem quando o usuário pede token não suportado** (linha 466) para deixar claro que o swap prévio é feito automaticamente pelo zap-in quando o `sourceToken` é SOL/USDC/USDT — o pedido de swap manual só aparece se o usuário insistir em pagar com BTC/ETH/outro.
-5. **Manter a regra do buffer 0.01 SOL** e a validação de saldo intactas.
+### 1. `src/components/alfred/AlfredLiquidityDialog.tsx` (frontend, isolado)
 
-Nenhuma mudança no front-end é necessária: `LiquidityZapInDialog`, `useMeteoraZapIn` e o roteamento em `AlfredLiquidityDialog` já tratam apenas o payload zap-in (`poolKey + sourceToken + amountToken`).
+Reescrever `resolvePoolKey` para:
+- Extrair dois símbolos separados por `/` ou `-` do `details.poolKey` / `details.pool` / `details.par` / `summary`.
+- Canonicalizar cada símbolo: `SOL`/`WSOL`→`SOL`, `USDC`→`USDC`, `USDT`→`USDT`, `BTC`/`WBTC`/`BITCOIN`→`Bitcoin`, `ETH`/`WETH`/`ETHEREUM`→`Ethereum`. Outros símbolos retornam `null`.
+- Importar `LIQUIDITY_POOL_KEYS` de `meteoraLiquidity.ts` e testar as duas ordens (`A/B` e `B/A`). Retornar a chave canônica exata que casar.
+- Se nada casar, retornar `null` (sem default silencioso).
 
-## Detalhes técnicos
+Quando `resolvePoolKey` retorna `null`, `AlfredLiquidityDialog` deve:
+- Disparar um `toast.error` com a lista de pares suportados: `"O par [X/Y] não está disponível na Whaile. Pares disponíveis: SOL/USDT, SOL/USDC, USDT/USDC, Bitcoin/USDC, Bitcoin/SOL, Ethereum/USDC, Ethereum/SOL."`
+- Chamar `onCancel()` imediatamente (dentro de um `useEffect`) para fechar o modal e limpar a confirmação pendente do Alfred, sem renderizar nada.
 
-- Arquivo único alterado: `supabase/functions/alfred-chat/index.ts`.
-- Deploy: a edge function é re-deployada automaticamente após o edit.
-- Sem migração de banco, sem alteração de UI, sem alteração de contratos/hooks.
-- Efeito esperado na conversa do exemplo: ao dizer "quero fazer do par SOL/ETH pagando com SOL" + "10 reais", Alfred emite direto o JSON `{operation:"liquidez", poolKey:"SOL/ETH", sourceToken:"SOL", amountToken: 10/preçoSOL, amountBRL:"R$ 10,00"}` e abre o modal. Sem loop de perguntas.
+Nenhuma mudança em `LiquidityZapInDialog.tsx`, `useMeteoraZapIn.ts` ou `meteoraLiquidity.ts`. Depois que `pool` for resolvido corretamente, o preview monta normalmente, o botão habilita e o passo a passo (swap-a → swap-b → add-liquidity) volta a aparecer.
+
+### 2. `supabase/functions/alfred-chat/index.ts` (prompt)
+
+Reforçar duas regras na seção LIQUIDEZ:
+- **Uso literal do pool key**: emitir `poolKey` exatamente como aparece na lista canônica (`Ethereum/SOL`, não `SOL/ETH`, não `SOL/Ethereum`). Adicionar exemplo explícito.
+- **Par não suportado**: se o usuário pedir um par fora da lista (ex.: BTC/ETH, SOL/DOGE), **NÃO emitir JSON de liquidez**. Responder em texto: `"O par [X/Y] não está disponível na Whaile. Os pares que temos são: SOL/USDT, SOL/USDC, USDT/USDC, Bitcoin/USDC, Bitcoin/SOL, Ethereum/USDC, Ethereum/SOL. Qual desses você quer usar?"`.
+
+## Fora do escopo
+
+- `useMeteoraZapIn`, `LiquidityZapInDialog`, `meteoraZapIn.ts`, `meteoraLiquidity.ts` — o zap-in em si já funciona.
+- UI global, outros modais, outras operações do Alfred.
+
+## Como validar
+
+1. Alfred → "adicionar liquidez no par SOL/ETH pagando com SOL, R$ 9,74"
+   - Modal abre com título `Confirmar depósito em Ethereum/SOL`.
+   - Card "Como o seu depósito será dividido" aparece após ~1s.
+   - Botão "Confirmar depósito" fica habilitado.
+   - Ao clicar, os 3 passos aparecem e a operação executa.
+2. Repetir com SOL/USDC, USDT/USDC, Bitcoin/SOL — mesmo comportamento.
+3. Alfred → "adicionar liquidez no par BTC/ETH"
+   - Alfred responde em texto que o par não está disponível e lista os pares válidos, sem abrir modal.
