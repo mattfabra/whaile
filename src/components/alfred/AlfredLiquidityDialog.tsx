@@ -93,15 +93,36 @@ function resolveAmount(data: ConfirmationData): number {
   return m ? parseFloat(m[1].replace(',', '.')) : 0;
 }
 
+const SUPPORTED_PAIRS_MSG =
+  'Pares disponíveis: SOL/USDT, SOL/USDC, USDT/USDC, Bitcoin/USDC, Bitcoin/SOL, Ethereum/USDC, Ethereum/SOL.';
+
 export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCancel }) => {
   const poolKey = useMemo(() => resolvePoolKey(data), [data]);
+  const rawPair = useMemo(() => extractRawPair(data), [data]);
+
+  // Unsupported pair: notify the user with the list of available pairs and
+  // cancel the pending confirmation. Do NOT open the modal.
+  const notifiedRef = useRef(false);
+  useEffect(() => {
+    if (poolKey === null && !notifiedRef.current) {
+      notifiedRef.current = true;
+      toast.error(
+        `O par ${rawPair} não está disponível na Whaile. ${SUPPORTED_PAIRS_MSG}`,
+        { duration: 9000 },
+      );
+      onCancel();
+    }
+  }, [poolKey, rawPair, onCancel]);
+
   const [pool, setPool] = useState<LiquidityPoolInfo | null>(() => {
+    if (!poolKey) return null;
     const skel = getLiquidityPoolsSkeleton().find(p => p.key === poolKey);
     return skel || null;
   });
 
   // Upgrade to live pool info (APY/TVL) in the background
   useEffect(() => {
+    if (!poolKey) return;
     let alive = true;
     (async () => {
       try {
@@ -123,6 +144,8 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
   // from user-close (Cancelar / clique fora / falha). On success we notify
   // Alfred; on user-close we cancel the pending confirmation.
   const completedRef = useRef(false);
+
+  if (!poolKey) return null;
 
   return (
     <LiquidityZapInDialog
