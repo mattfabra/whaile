@@ -41,6 +41,31 @@ interface Props {
 
 const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 
+function parseBrlInput(raw: string): number {
+  let value = String(raw || '').replace(/R\$|BRL/gi, '').replace(/\s/g, '').replace(/[^0-9,.-]/g, '');
+  if (!value) return 0;
+
+  const lastComma = value.lastIndexOf(',');
+  const lastDot = value.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    value = lastComma > lastDot ? value.replace(/\./g, '').replace(',', '.') : value.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    value = value.replace(/\./g, '').replace(',', '.');
+  } else if (lastDot >= 0) {
+    const parts = value.split('.');
+    const last = parts[parts.length - 1];
+    if (parts.length > 2 || last.length === 3) value = parts.join('');
+  }
+
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function normalizeInitialBrl(raw?: string): string {
+  const n = parseBrlInput(raw || '');
+  return n > 0 ? Number(n.toFixed(2)).toString() : '';
+}
+
 export const LiquidityZapInDialog: React.FC<Props> = ({
   open, onClose, pool, onSuccess,
   onExecute,
