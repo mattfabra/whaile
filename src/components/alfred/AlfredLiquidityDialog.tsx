@@ -88,9 +88,35 @@ function resolveAmount(data: ConfirmationData): number {
     const n = parseFloat(String(c ?? '').replace(',', '.').replace(/[^0-9.\-]/g, ''));
     if (n > 0) return n;
   }
-  // Fallback: try to extract a number from the summary
-  const m = String(data.summary || '').match(/([0-9]+(?:[.,][0-9]+)?)/);
-  return m ? parseFloat(m[1].replace(',', '.')) : 0;
+  return 0;
+}
+
+/**
+ * Extract the BRL amount the user asked for. Prefer explicit fields
+ * (amountBRL / totalBRL) over regex on the summary. Returns a plain numeric
+ * string like "10" — the modal's `initialBrlAmount` prop parses it directly.
+ */
+function resolveBrlAmount(data: ConfirmationData): string {
+  const d: any = data.details || {};
+  const candidates = [d.amountBRL, d.amountBrl, d.brl, d.totalBRL, d.totalBrl];
+  for (const c of candidates) {
+    const raw = String(c ?? '').replace(/R\$\s*/i, '').replace(/\./g, '').replace(',', '.').trim();
+    const n = parseFloat(raw);
+    if (n > 0) return String(n);
+  }
+  // Fallback: look for "R$ 10" or "10 reais" in the summary
+  const summary = String(data.summary || '');
+  const m1 = summary.match(/R\$\s*([0-9]+(?:[.,][0-9]+)?)/i);
+  if (m1) {
+    const n = parseFloat(m1[1].replace(',', '.'));
+    if (n > 0) return String(n);
+  }
+  const m2 = summary.match(/([0-9]+(?:[.,][0-9]+)?)\s*reais?/i);
+  if (m2) {
+    const n = parseFloat(m2[1].replace(',', '.'));
+    if (n > 0) return String(n);
+  }
+  return '';
 }
 
 const SUPPORTED_PAIRS_MSG =
