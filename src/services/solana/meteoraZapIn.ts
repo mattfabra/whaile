@@ -408,11 +408,11 @@ export async function executeZapIn(opts: {
   // Minimum SOL leg accepted by Meteora — anything below is rejected as dust
   const SOL_MIN_LEG = 0.01;
 
-  const computeSolLeg = (): number => {
+  const computeSolLeg = (plannedAmount: number): number => {
     // Subtract ALL absolute reserves first, then apply percentage safety on the remainder
     const usable = currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE - SOL_FINAL_CUSHION;
     if (usable <= 0) return 0;
-    return usable * SOL_SAFETY;
+    return Math.min(Math.max(0, plannedAmount), usable * SOL_SAFETY);
   };
 
   // Compute SPL leg = min(planned amount from quote, real on-chain available * margin).
@@ -431,7 +431,8 @@ export async function executeZapIn(opts: {
 
   let finalA: number;
   if (isASol) {
-    finalA = computeSolLeg();
+    const planned = swapAQuote?.outputAmount ?? opts.sourceAmount / 2;
+    finalA = computeSolLeg(planned);
   } else {
     const planned = swapAQuote?.outputAmount ?? opts.sourceAmount / 2;
     finalA = computeSplLeg(realBalanceA, baselineA, planned);
@@ -439,8 +440,8 @@ export async function executeZapIn(opts: {
 
   let finalB: number;
   if (isBSol) {
-    finalB = isASol ? computeSolLeg() / 2 : computeSolLeg();
-    if (isASol) finalA = finalA / 2;
+    const planned = swapBQuote?.outputAmount ?? opts.sourceAmount / 2;
+    finalB = computeSolLeg(planned);
   } else {
     const planned = swapBQuote?.outputAmount ?? opts.sourceAmount / 2;
     finalB = computeSplLeg(realBalanceB, baselineB, planned);
