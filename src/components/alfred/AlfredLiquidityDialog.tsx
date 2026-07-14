@@ -85,10 +85,17 @@ function resolveAmount(data: ConfirmationData): number {
   const d: any = data.details || {};
   const candidates = [d.amountToken, d.amount, d.quantidade, d.qty];
   for (const c of candidates) {
-    const n = parseLocaleNumber(c);
+    const n = parseTokenAmount(c);
     if (n > 0) return n;
   }
   return 0;
+}
+
+function parseTokenAmount(raw: any): number {
+  if (raw === null || raw === undefined) return 0;
+  const cleaned = String(raw).replace(',', '.').replace(/[^0-9.\-]/g, '');
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? n : 0;
 }
 
 function parseLocaleNumber(raw: any): number {
