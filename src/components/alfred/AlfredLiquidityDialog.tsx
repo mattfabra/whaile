@@ -77,6 +77,10 @@ function resolveSource(data: ConfirmationData, pool: LiquidityPoolInfo | null): 
   if (raw === 'USDC') return 'USDC';
   if (raw === 'USDT') return 'USDT';
   if (raw === 'SOL') return 'SOL';
+  const haystack = `${data.summary || ''} ${JSON.stringify(d)}`.toLowerCase();
+  if (/pagando\s+com[^.\n]*(?:solana|\bsol\b)|\breais?\s+de\s+(?:solana|sol)\b/.test(haystack)) return 'SOL';
+  if (/pagando\s+com[^.\n]*usdc|\breais?\s+de\s+usdc\b/.test(haystack)) return 'USDC';
+  if (/pagando\s+com[^.\n]*(?:usdt|tether)|\breais?\s+de\s+(?:usdt|tether)\b/.test(haystack)) return 'USDT';
   if (pool && (pool.tokenA.symbol === 'SOL' || pool.tokenB.symbol === 'SOL')) return 'SOL';
   return 'USDC';
 }

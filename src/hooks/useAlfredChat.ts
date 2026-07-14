@@ -79,6 +79,14 @@ const formatBrlPlain = (value: number): string => {
 const formatBrlCurrency = (value: number): string =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+const extractLiquiditySource = (text: string): string => {
+  const lower = String(text || '').toLowerCase();
+  if (/\b(?:solana|sol)\b/.test(lower)) return 'SOL';
+  if (/\busdc\b|usd coin/.test(lower)) return 'USDC';
+  if (/\busdt\b|tether/.test(lower)) return 'USDT';
+  return '';
+};
+
 function normalizeLiquidityConfirmation(conf: ConfirmationData, userText: string): ConfirmationData {
   if (conf.operation !== 'liquidez') return conf;
 
@@ -100,7 +108,7 @@ function normalizeLiquidityConfirmation(conf: ConfirmationData, userText: string
     details.amountToken = '';
   }
 
-  const rawSource = normToken(details.sourceToken || details.source || details.pagarCom || details.payWith);
+  const rawSource = normToken(details.sourceToken || details.source || details.pagarCom || details.payWith) || extractLiquiditySource(userText);
   if (['SOL', 'USDC', 'USDT'].includes(rawSource)) {
     details.sourceToken = rawSource;
   }
