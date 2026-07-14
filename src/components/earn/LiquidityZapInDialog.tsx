@@ -409,7 +409,13 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                     </p>
                   )}
                   {preview.warnings.map((w, i) => (
-                    <p key={i} className="text-xs text-destructive">{w}</p>
+                    <p key={i} className="text-xs text-warning">{w}</p>
+                  ))}
+                  {previewErrors.map((err, i) => (
+                    <p key={i} className="text-xs text-destructive flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      {err}
+                    </p>
                   ))}
                 </>
               )}
@@ -484,11 +490,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 isExecuting ||
                 isPreviewing ||
                 !preview ||
+                hasPreviewErrors ||
                 belowMin ||
                 exceedsBalance ||
                 solInsufficient ||
-                (source === 'SOL' && solUsd === 0) ||
-                (preview?.warnings.length ?? 0) > 0
+                (source === 'SOL' && solUsd === 0)
               }
             >
               {isExecuting ? (
