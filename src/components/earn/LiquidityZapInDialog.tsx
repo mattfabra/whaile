@@ -102,13 +102,15 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       setPreview(null);
       setAutoPickedSource(false);
       resetProgress();
+      const normalizedInitialBrl = normalizeInitialBrl(initialBrlAmount);
+      if (normalizedInitialBrl) {
+        setBrlAmount(normalizedInitialBrl);
+        setAutoPickedSource(true);
+      }
       getSolUsdPrice().then((price) => {
         setSolUsd(price);
         // Apply Alfred pre-fills once SOL price is known (needed for SOL→BRL conv)
-        if (initialBrlAmount) {
-          setBrlAmount(initialBrlAmount);
-          setAutoPickedSource(true);
-        } else if (initialSourceAmount && initialSourceAmount > 0) {
+        if (!normalizedInitialBrl && initialSourceAmount && initialSourceAmount > 0) {
           const src = initialSource || 'SOL';
           let brl = 0;
           if (src === 'SOL' && price > 0) brl = initialSourceAmount * price * usdBrlSafe;
@@ -136,7 +138,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   // Auto-pick best source on first amount entry
   useEffect(() => {
-    const amount = parseFloat(brlAmount);
+    const amount = parseBrlInput(brlAmount);
     if (!autoPickedSource && amount > 0 && solUsd > 0) {
       const suggested = suggestSource(amount, usdBrlSafe, solUsd, poolHasSol);
       if (suggested) {
@@ -148,7 +150,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   // Convert BRL → source token amount
   const sourceAmount = useMemo(() => {
-    const brl = parseFloat(brlAmount);
+    const brl = parseBrlInput(brlAmount);
     if (!brl || brl <= 0) return 0;
     const usd = brl / usdBrlSafe;
     if (source === 'USDC' || source === 'USDT') return usd;
