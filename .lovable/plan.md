@@ -1,42 +1,29 @@
-## Problema
+## Diagnóstico
 
-Existe uma linha antiga em `farming_deposits` com `pool = 'USDT/USDC'` e `auto_compound = true` — criada por uma versão anterior do modal de Liquidez que persistia com esse formato. Hoje ela aparece em Earn → Posições como um card "Auto-reinveste" fantasma, indistinguível (no DB) de um depósito real de Farming/Cofre, pois:
+Hoje o fluxo de liquidez pelo Alfred **já é** zap-in por padrão — o prompt (`supabase/functions/alfred-chat/index.ts`, linhas 462–482) diz que o usuário só pode pagar com SOL/USDC/USDT e emite o JSON `{operation:"liquidez", sourceToken, amountToken}` que abre o `LiquidityZapInDialog`.
 
-- Liquidez e Farming compartilham a mesma tabela e as mesmas chaves de pool (`USDT/USDC`, `SOL/USDC`, ...).
-- Real Farming também grava `auto_compound = true` sem prefixo — então não dá pra separar por schema.
+Dois problemas causaram a experiência ruim que você viu:
 
-Além disso, clicar em "Resgatar tudo" no card fantasma emite "Função de assinatura indisponível" e mesmo se funcionasse, o `removeLiquidity` on-chain devolveria `Nenhuma posição encontrada` (a posição já foi resgatada), sem limpar o DB.
+1. **Escape hatch legada (linha 482)**: "Se o usuário fornecer explicitamente as duas quantidades (ex: `1 SOL e 100 USDC`), inclua `amountA` e `amountB` — o sistema usará o caminho legado sem swap." Isso confunde o modelo e abre uma segunda rota que não é mais suportada de fato no front (não há handler para `amountA/amountB`).
+2. **Falta de regra "não perguntar de novo"**: quando você disse "pagar com 10 reais de sol" o Alfred tinha tudo (par + sourceToken + valor) e ainda perguntou 3 vezes "confirma?" antes de emitir o JSON. O prompt não tem uma cláusula explícita de "assim que tiver par + sourceToken + valor → emita o JSON, sem perguntas extras".
 
-## Solução
+Do lado manual, a tela de Earn já usa exclusivamente o `LiquidityZapInDialog` (o `AddLiquidityDialog` em `src/components/dex/` é da página DEX antiga EVM, não é chamado pelo Earn Solana).
 
-Auto-limpar linhas órfãs: quando o resgate on-chain reporta que não existe posição, o registro no DB é stale por definição — apagar. Adicionalmente, dar ao usuário uma saída manual imediata.
+## O que fazer
 
-### 1. `src/hooks/useMeteoraFarming.ts` — auto-cleanup no `withdraw`
+Editar apenas o system prompt do Alfred em `supabase/functions/alfred-chat/index.ts` (bloco LIQUIDEZ, ~linhas 462–488):
 
-No `withdraw`, quando `removeLiquidity` retorna `error` contendo "Nenhuma posição encontrada":
-- Ao invés de mostrar toast de erro, deletar as linhas do usuário para aquele `pool` em `farming_deposits`.
-- Chamar `loadUserDeposits()` e mostrar `toast.success('Posição já resgatada anteriormente — card removido')`.
-- Retornar `true` para o card sumir imediatamente.
+1. **Remover a linha 482** (escape hatch de `amountA/amountB`). Zap-in vira o único caminho.
+2. **Reforçar no topo do bloco LIQUIDEZ**: "Toda liquidez é feita via zap-in (1 assinatura). O usuário escolhe UM token de pagamento (SOL, USDC ou USDT) e o sistema faz internamente os swaps necessários para os dois lados do par. Nunca peça ao usuário para trazer os dois tokens, nunca fale em 'swap primeiro para depois adicionar', nunca divida manualmente o valor em duas metades."
+3. **Adicionar regra anti-repetição**: "Assim que tiver (a) par X/Y, (b) sourceToken em {SOL, USDC, USDT} e (c) valor (em reais, em token, ou 'tudo que tenho'), emita IMEDIATAMENTE o JSON de `confirmation_required`. NÃO peça confirmação em texto antes do JSON. NÃO explique que vai trocar metade. O modal de confirmação é a única etapa de confirmação."
+4. **Ajustar a mensagem quando o usuário pede token não suportado** (linha 466) para deixar claro que o swap prévio é feito automaticamente pelo zap-in quando o `sourceToken` é SOL/USDC/USDT — o pedido de swap manual só aparece se o usuário insistir em pagar com BTC/ETH/outro.
+5. **Manter a regra do buffer 0.01 SOL** e a validação de saldo intactas.
 
-Isso limpa este caso e qualquer futuro registro stale, sem depender de assinatura.
+Nenhuma mudança no front-end é necessária: `LiquidityZapInDialog`, `useMeteoraZapIn` e o roteamento em `AlfredLiquidityDialog` já tratam apenas o payload zap-in (`poolKey + sourceToken + amountToken`).
 
-### 2. `src/hooks/useMeteoraFarming.ts` — cleanup também na carga inicial (defensivo)
+## Detalhes técnicos
 
-Após `loadUserDeposits`, para cada pool com depósitos, consultar `getUserPositionValue` (já existe no service). Se retornar zerado E o card não é auto-compound recém criado (ex.: linha com mais de 5 minutos), apagar do DB. Isso limpa cards fantasmas sem exigir clique do usuário.
-
-Alternativa mais conservadora (recomendada): rodar essa verificação apenas 1x na montagem do hook, com flag em `sessionStorage` para não repetir na mesma sessão.
-
-### 3. `src/components/earn/Posicoes.tsx` — botão "Remover card" no farming item
-
-Adicionar, ao lado de "Resgatar tudo", um botão discreto `Remover card` (ícone/link "×") que:
-- Abre um `AlertDialog` de confirmação: "Este card não corresponde a uma posição ativa? Podemos removê-lo."
-- Chama `supabase.from('farming_deposits').delete().eq('wallet_address', address).eq('pool', poolKey)` seguido de `farming.refreshData()`.
-
-Serve como fallback manual caso o auto-cleanup do passo 1 falhe por qualquer motivo (ex.: RPC caiu).
-
-## Resultado
-
-- Clicando em "Resgatar tudo" no card fantasma, ele some sozinho com toast informativo (sem exigir assinatura).
-- Na próxima abertura da aba Posições, o card fantasma é detectado e removido automaticamente.
-- Se algo escapar, o usuário tem um botão "Remover card" para forçar a limpeza.
-- Farming real (Cofres com posição on-chain de verdade) continua funcionando normalmente — só linhas sem contraparte on-chain são apagadas.
+- Arquivo único alterado: `supabase/functions/alfred-chat/index.ts`.
+- Deploy: a edge function é re-deployada automaticamente após o edit.
+- Sem migração de banco, sem alteração de UI, sem alteração de contratos/hooks.
+- Efeito esperado na conversa do exemplo: ao dizer "quero fazer do par SOL/ETH pagando com SOL" + "10 reais", Alfred emite direto o JSON `{operation:"liquidez", poolKey:"SOL/ETH", sourceToken:"SOL", amountToken: 10/preçoSOL, amountBRL:"R$ 10,00"}` e abre o modal. Sem loop de perguntas.
