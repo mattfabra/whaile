@@ -1,53 +1,34 @@
 ## Problema
 
-Você tem 0.1104 SOL e pediu para adicionar liquidez em SOL/ETH usando **todo o saldo**. O Zap-in fez 50/50:
-- 0.055 SOL foi convertido em ETH (deu certo)
-- 0.055 SOL deveria ser a "perna SOL" do depósito
+Quando o usuário pede via Alfred "adicionar liquidez no par X/Y pagando com R$10 de SOL", o modal abre com R$9,77 (ou R$5) em vez de R$10 exato.
 
-Mas o depósito precisa reservar ~0.100 SOL na carteira (0.07 rent Meteora + 0.025 taxas + 0.005 folga). Como só sobraram ~0.055 SOL, o sistema abortou. O ETH convertido ficou na carteira e a liquidez não foi adicionada.
+## Causa
 
-Em resumo: quando o pagamento é em **SOL num par que contém SOL**, o buffer precisa ser reservado **duas vezes** (o lado SOL do par também é SOL), e o Alfred não fez essa conta — ele dividiu 100% do saldo em duas metades iguais.
+Hoje o Alfred faz a conta `amountToken = 10 ÷ preço_BRL_do_SOL` no próprio LLM e envia só `amountToken` (em SOL) para o modal. O `AlfredLiquidityDialog` repassa esse valor como `initialSourceAmount`, e o `LiquidityZapInDialog` reconverte SOL → BRL usando o **preço live** dele (Jupiter + AwesomeAPI). Como:
 
-## O que corrigir
+- o preço que o LLM "chuta" nunca bate com o preço live do modal, e
+- o LLM às vezes arredonda / divide por 2 achando que precisa mandar só metade,
 
-### 1. `useAlfredChat` / prompt do Alfred (`supabase/functions/alfred-chat/index.ts`)
+o BRL exibido no modal fica sempre um pouco (ou muito) abaixo dos R$10 pedidos.
 
-Regra nova quando o usuário paga em **SOL** e o par contém SOL:
-- Máximo depositável ≈ `(saldoSOL - 0.10) * 2`
-- Se o usuário disser "todo meu SOL" / "máximo", usar esse valor, **não** o saldo total
-- Explicar em uma linha: "Reservei 0.10 SOL na carteira para taxas de rede e aluguel da posição"
+O `LiquidityZapInDialog` já aceita a prop `initialBrlAmount` que **tem precedência sobre `initialSourceAmount`** — basta usá-la.
 
-Regra quando paga em SOL e o par **não** contém SOL (ex.: USDC/USDT): manter como está (só 1× o buffer).
+## Correção
 
-### 2. Validação prévia em `useMeteoraZapIn` / `AlfredLiquidityDialog`
+Passar o valor em BRL direto do Alfred para o modal, sem reconverter:
 
-Antes de abrir o modal / antes de disparar `executeZapIn`:
-- Se `source === 'SOL'` e o par contém SOL: verificar que `sourceAmount ≤ (saldoSOL - RESERVA_TOTAL) * 2`
-- Se `source === 'SOL'` e o par **não** contém SOL: verificar `sourceAmount ≤ saldoSOL - RESERVA_TOTAL`
-- Caso contrário, mostrar erro **antes** de executar swap, com o valor máximo sugerido
+1. **`src/components/alfred/AlfredLiquidityDialog.tsx`**
+   - Adicionar `resolveBrlAmount(data)` lendo `details.amountBRL` / `details.totalBRL` / regex "R$ 10" no summary → retorna string numérica (ex.: `"10"`).
+   - Repassar como `initialBrlAmount={brl}` para `LiquidityZapInDialog`.
+   - Manter `initialSourceAmount` como fallback só quando não há BRL (ex.: usuário disse "0.5 SOL" em token).
+   - Manter `initialSource` do jeito que está.
 
-Isso evita gastar taxa no swap A/B para só depois o depósito falhar.
+2. **`supabase/functions/alfred-chat/index.ts`**
+   - Reforçar no prompt de LIQUIDEZ que, quando o usuário informar valor em reais, `amountBRL` é o campo canônico (string tipo `"10"` sem "R$"), e que `amountToken` é opcional/estimativa. O modal recalcula o token com preço live.
+   - Remover a instrução de calcular `amountToken = N ÷ preço_BRL_de_Z` — o LLM não precisa mais fazer essa conta (fonte do erro). O prompt fica: "envie `amountBRL` numérico; o modal converte para token com preço live". Manter regra de reserva de 0.10 SOL só para o caso de pagamento em SOL (validação continua no modal via `LIQUIDITY_SOL_TOTAL_RESERVE`).
 
-### 3. Mensagem de erro em `meteoraZapIn.ts`
+Não mexe em `LiquidityZapInDialog`, `useMeteoraZapIn`, `meteoraZapIn.ts` nem no fluxo de swaps — só ajusta o que entra no modal.
 
-Trocar o toast atual (que não sugere um valor) por algo acionável:
-> "Não sobrou SOL suficiente para o depósito. Máximo recomendado para este par: **X SOL**. O ETH já convertido está na sua carteira — você pode usá-lo pagando com ETH da próxima vez, ou tentar de novo com um valor menor."
+## Resultado
 
-E calcular X com base na reserva real.
-
-### 4. (Opcional, recomendado) Sugerir pagamento em USDC/USDT
-
-Quando o saldo de SOL está próximo do limite (< 0.15 SOL) e o par contém SOL, o Alfred sugere pagar em **USDC** ou **USDT** se o usuário tiver saldo — assim o buffer é só 1× (~0.07 SOL) e o depósito cabe.
-
-## Arquivos afetados
-
-- `supabase/functions/alfred-chat/index.ts` — nova regra de cálculo de máximo depositável para SOL
-- `src/hooks/useMeteoraZapIn.ts` — validação prévia com o dobro do buffer quando aplicável
-- `src/services/solana/meteoraZapIn.ts` — `validateZapInBalance` recebe flag `poolContainsSol`, e a mensagem de erro final sugere o valor máximo real
-- `src/components/alfred/AlfredLiquidityDialog.tsx` — bloquear "Confirmar" e mostrar sugestão de máximo antes de executar
-
-## Nada disso muda
-
-- Fluxo do Zap-in em si (swap → swap → add liquidity) continua idêntico
-- Pares suportados, LIQUIDITY_SOL_BUFFER e demais constantes on-chain
-- Comportamento quando o pagamento é USDC/USDT (já correto)
+Pedindo "10 reais de SOL" o modal abrirá com **R$10,00** exatos, e a conversão para SOL usará o mesmo preço live que o resto do modal já usa nos avisos de saldo/reserva.
