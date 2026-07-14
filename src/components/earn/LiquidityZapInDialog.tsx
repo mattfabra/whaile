@@ -228,8 +228,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   };
 
   const sourceFeeNotice = source === 'SOL'
-    ? `Reservaremos ~${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL para taxa de rede.`
-    : `Você precisa ter ao menos ${LIQUIDITY_SOL_BUFFER.toFixed(2)} SOL na carteira para a taxa de rede.`;
+    ? `Reservaremos ~${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL para taxa de rede e aluguel da posição.`
+    : `Você precisa ter ao menos ${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL na carteira para a taxa de rede e aluguel da posição.`;
+
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!isExecuting) !v && onClose(); }}>
