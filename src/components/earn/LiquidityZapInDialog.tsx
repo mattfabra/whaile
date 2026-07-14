@@ -15,8 +15,9 @@ import { cn } from '@/lib/utils';
 
 import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
-import { LIQUIDITY_SOL_BUFFER, LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
+import { LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
 import { LIQUIDITY_SOL_TOTAL_RESERVE } from '@/services/solana/meteoraZapIn';
+
 
 import { ZapInPreview, ZapSourceToken } from '@/services/solana/meteoraZapIn';
 import { toast } from 'sonner';
