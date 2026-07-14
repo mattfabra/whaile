@@ -92,7 +92,7 @@ function normalizeLiquidityConfirmation(conf: ConfirmationData, userText: string
 
   const details = { ...(conf.details || {}) };
   const brlFromUser = extractBrlAmount(userText);
-  const brlFromDetails = extractBrlAmount(
+  const brlFromDetails = parseLocaleNumber(details.amountBRL || details.amountBrl || details.brl || '') || extractBrlAmount(
     String(details.amountBRL || ''),
     String(details.amountBrl || ''),
     String(details.brl || ''),
@@ -108,7 +108,10 @@ function normalizeLiquidityConfirmation(conf: ConfirmationData, userText: string
     details.amountToken = '';
   }
 
-  const rawSource = normToken(details.sourceToken || details.source || details.pagarCom || details.payWith) || extractLiquiditySource(userText);
+  const sourceFromDetails = normToken(details.sourceToken || details.source || details.pagarCom || details.payWith);
+  const rawSource = ['SOL', 'USDC', 'USDT'].includes(sourceFromDetails)
+    ? sourceFromDetails
+    : extractLiquiditySource(userText);
   if (['SOL', 'USDC', 'USDT'].includes(rawSource)) {
     details.sourceToken = rawSource;
   }
