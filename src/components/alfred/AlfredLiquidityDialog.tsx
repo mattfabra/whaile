@@ -165,6 +165,7 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
 
   const source = useMemo(() => resolveSource(data, pool), [data, pool]);
   const sourceAmount = useMemo(() => resolveAmount(data), [data]);
+  const brlAmount = useMemo(() => resolveBrlAmount(data), [data]);
 
   // Distinguish success-close (LiquidityZapInDialog fires onSuccess THEN onClose)
   // from user-close (Cancelar / clique fora / falha). On success we notify
@@ -184,7 +185,8 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
         try { await onExecute(data); } catch (_) {}
       }}
       initialSource={source}
-      initialSourceAmount={sourceAmount}
+      initialSourceAmount={sourceAmount > 0 ? sourceAmount : undefined}
+      initialBrlAmount={brlAmount || undefined}
       readOnly
     />
   );
