@@ -128,6 +128,11 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
 
   const handleConfirm = async () => {
     if (!pool || !preview) return;
+    const previewErrors = preview.errors ?? [];
+    if (previewErrors.length > 0) {
+      toast.error(previewErrors[0] || 'Não foi possível cotar essa operação agora.');
+      return;
+    }
     if (solInsufficient) {
       toast.error(
         `SOL insuficiente. Mantenha pelo menos ${COFRE_SOL_BUFFER.toFixed(2)} SOL livre na carteira para taxas. Saldo: ${solBalance.toFixed(4)} SOL.`,
@@ -163,6 +168,8 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
   const gain1y = brlNum * (Math.pow(1 + dailyRate, 365) - 1);
 
   const belowMin = brlNum > 0 && brlNum < 5;
+  const previewErrors = preview?.errors ?? [];
+  const hasPreviewErrors = previewErrors.length > 0;
 
   const stepLabel = (s: typeof progress[number]) => {
     if (s.step === 'swap-a') return `Convertendo para ${pool?.tokenA.symbol}`;
@@ -302,7 +309,13 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
                     </p>
                   )}
                   {preview.warnings.map((w, i) => (
-                    <p key={i} className="text-xs text-destructive">{w}</p>
+                    <p key={i} className="text-xs text-warning">{w}</p>
+                  ))}
+                  {previewErrors.map((err, i) => (
+                    <p key={i} className="text-xs text-destructive flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      {err}
+                    </p>
                   ))}
                 </>
               )}
@@ -371,11 +384,11 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
                 isExecuting ||
                 isPreviewing ||
                 !preview ||
+                hasPreviewErrors ||
                 belowMin ||
                 exceedsBalance ||
                 solInsufficient ||
-                (source === 'SOL' && solUsd === 0) ||
-                (preview?.warnings.length ?? 0) > 0
+                (source === 'SOL' && solUsd === 0)
               }
             >
               {isExecuting ? (
