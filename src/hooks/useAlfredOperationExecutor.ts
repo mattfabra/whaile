@@ -104,7 +104,7 @@ export function useAlfredOperationExecutor() {
   const { address, solBalance, tokens } = useUnifiedWallet();
   const { signVersionedTx, signLegacyTx, validateSignReady } = useSolanaSign();
   const navigate = useNavigate();
-  const kaminoProduct = useKaminoUsdc();
+  const kaminoProduct = useOndoUsdyDR();
   const mapleProduct = useMapleSyrup();
   const protectedProduct = useProtectedRwa();
   const liquidityHook = useMeteoraLiquidity();
