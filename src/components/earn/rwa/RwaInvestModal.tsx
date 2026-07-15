@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 90_000;
 
 export const RwaInvestModal = ({
   open,
@@ -39,7 +39,7 @@ export const RwaInvestModal = ({
       const res = await Promise.race([
         product.deposit(n),
         new Promise<{ success: false; error: string }>((_, rej) =>
-          setTimeout(() => rej(new Error('Tempo esgotado (30s). Tente novamente.')), TIMEOUT_MS),
+          setTimeout(() => rej(new Error('Tempo esgotado. Tente novamente.')), TIMEOUT_MS),
         ),
       ]);
       if (res.success) {
