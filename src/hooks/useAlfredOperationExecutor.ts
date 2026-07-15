@@ -719,7 +719,7 @@ export function useAlfredOperationExecutor() {
       success: true,
       txSignature: res.txSignature,
       actualOutput: amount,
-      outputSymbol: target === 'kamino' ? 'Dólar Rendendo' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
+      outputSymbol: target === 'kamino' ? 'Dólar Rendendo (Ondo USDY)' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
     };
   }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, tokens]);
 
