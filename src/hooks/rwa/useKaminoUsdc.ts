@@ -122,18 +122,13 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       setStatus('depositing');
       setError(null);
       try {
-        // Kamino KTX is currently returning a capped USDC reserve for deposits.
-        // Keep the Dólar Rendendo product working through a real on-chain
-        // dollar-yield route (USDC -> syrupUSDC) while preserving the same card
-        // and portfolio position semantics.
-        const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', amountUsdc, 150, {
-          excludeDexes: 'Phoenix,Openbook,Openbook V2',
-          restrictIntermediateTokens: true,
-          maxAccounts: 32,
-        });
-        if (!quote?.rawQuote) throw new Error('Não foi possível preparar o investimento em dólar. Tente novamente.');
-        const signFn = async (tx: any) => signVersionedTx(tx, address);
-        const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
+        // Rota autêntica do "Dólar Rendendo": Kamino Lend USDC.
+        // A edge function escolhe dinamicamente uma reserva USDC com capacidade;
+        // se todas estiverem capadas, ela retorna KAMINO_CAPPED e mostramos
+        // uma mensagem clara — sem cair silenciosamente em outra rota.
+        const tx = await buildKaminoDeposit(new PublicKey(address), amountUsdc, 'USDC');
+        const signed = await signVersionedTx(tx, address);
+        const result = await sendSignedTx(signed, onSignatureSent);
         if (!result.success) throw new Error(result.error || 'Erro ao investir');
 
         console.log('[KaminoLending] transação confirmada:', result.txSignature);
@@ -142,9 +137,9 @@ export const useKaminoUsdc = (): UseRwaProduct => {
           .from('rwa_investments' as any)
           .insert({
             wallet_address: address,
-            asset: KAMINO_FALLBACK_ASSET,
+            asset: KAMINO_ASSET,
             amount_usdc: amountUsdc,
-            amount_usdy: quote.outputAmount,
+            amount_usdy: amountUsdc, // 1:1 no Kamino (yield acumula no cToken)
             tx_hash: result.txSignature || null,
           })
           .select();
@@ -162,13 +157,15 @@ export const useKaminoUsdc = (): UseRwaProduct => {
           setCachedRwaBalance(address, KAMINO_ASSET, next);
           return next;
         });
-        invalidateTokenAccountCache(address, SYRUP_MINT);
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
         void refresh();
         return { success: true, txSignature: result.txSignature };
       } catch (e: any) {
-        const msg = e?.message || 'Erro ao depositar';
+        const raw = e?.message || 'Erro ao depositar';
+        const msg = /KAMINO_CAPPED|deposit limit|DepositLimitExceeded|0x17ca|nenhuma reserva/i.test(raw)
+          ? 'O Dólar Rendendo (Kamino) está com a reserva USDC temporariamente cheia. Tente novamente em alguns minutos.'
+          : raw;
         setError(msg);
         setStatus('error');
         setTimeout(() => setStatus('idle'), 3000);
