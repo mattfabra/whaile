@@ -23,6 +23,7 @@ import { useSolanaStaking } from "@/hooks/useSolanaStaking";
 import { useMeteoraLiquidity } from "@/hooks/useMeteoraLiquidity";
 import { useMeteoraFarming } from "@/hooks/useMeteoraFarming";
 import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
+import { useOndoUsdyDR } from "@/hooks/rwa/useOndoUsdyDR";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
