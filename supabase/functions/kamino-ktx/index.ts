@@ -26,6 +26,17 @@ const MINT_TO_SYMBOL: Record<string, string> = Object.fromEntries(
   Object.entries(TOKENS).map(([sym, info]) => [info.mint, sym]),
 );
 
+// Canonical Main Market reserves (highest liquidity, not capped).
+// Kamino has multiple reserves per token on the same market — some are
+// deprecated / capped (deposit limit = 0). We pin the live ones to avoid
+// the loader picking a stale reserve. Verified 2026-07 via
+// GET /kamino-market/<MAIN>/reserves/metrics.
+const CANONICAL_RESERVE_BY_MINT: Record<string, string> = {
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': 'D6q6wuQSrifJKZYpR1M8R4YawnLDtDsMmWM1NbBmgJ59', // USDC
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB': 'H3t6qZ1JkguCNTi9uzVKqQ7dvt2cum4XiXWom6Gn5e5S', // USDT
+  'So11111111111111111111111111111111111111112':  'd4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q',  // SOL
+};
+
 const TIMEOUT_MS = 20_000;
 const RETRY_DELAYS = [500, 1500, 4000];
 
@@ -84,17 +95,35 @@ async function callKaminoWithRetry(path: string, init: RequestInit = {}): Promis
 
 type ReserveMeta = { reserve: string; priceUsd: number; liqLtv: number };
 const reserveCache = new Map<string, { meta: ReserveMeta; ts: number }>();
+// reserve -> mint (populated for every reserve seen so obligation lookups
+// resolve deposits/borrows even in deprecated reserves).
+const reserveToMintMap = new Map<string, string>();
 
 async function loadAllReserves(): Promise<void> {
   const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/reserves/metrics`);
   if (!Array.isArray(data)) throw new Error('reserves metrics unexpected shape');
+  const bestBySupply = new Map<string, { reserve: string; priceUsd: number; liqLtv: number; supplyUsd: number }>();
   for (const r of data) {
     const mint = r?.liquidityTokenMint || r?.liquidity?.mintPubkey;
     if (!mint || !r?.reserve) continue;
+    reserveToMintMap.set(r.reserve, mint);
     const priceUsd = Number(r?.liquidity?.marketPrice ?? r?.marketPrice ?? r?.price ?? 0);
     const liqLtv = Number(r?.config?.liquidationLtvPct ?? r?.liquidationLtv ?? 0) / 100;
+    const supplyUsd = Number(r?.totalSupplyUsd ?? 0);
+    const entry = {
+      reserve: r.reserve as string,
+      priceUsd,
+      liqLtv: liqLtv > 0 ? liqLtv : (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75),
+      supplyUsd,
+    };
+    const prev = bestBySupply.get(mint);
+    if (!prev || entry.supplyUsd > prev.supplyUsd) bestBySupply.set(mint, entry);
+  }
+  for (const [mint, entry] of bestBySupply.entries()) {
+    // Pin canonical reserve if defined; otherwise fall back to the highest-supply one.
+    const reserve = CANONICAL_RESERVE_BY_MINT[mint] ?? entry.reserve;
     reserveCache.set(mint, {
-      meta: { reserve: r.reserve, priceUsd, liqLtv: liqLtv > 0 ? liqLtv : (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75) },
+      meta: { reserve, priceUsd: entry.priceUsd, liqLtv: entry.liqLtv },
       ts: Date.now(),
     });
   }
@@ -110,6 +139,9 @@ async function getReserveMeta(mint: string): Promise<ReserveMeta> {
 }
 
 async function getReserveByMint(mint: string): Promise<string> {
+  // Fast path: canonical override without any network hop.
+  const pinned = CANONICAL_RESERVE_BY_MINT[mint];
+  if (pinned) return pinned;
   return (await getReserveMeta(mint)).reserve;
 }
 
@@ -211,10 +243,9 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
   for (const sym of Object.keys(TOKENS)) {
     try { await getReserveMeta(TOKENS[sym].mint); } catch (_) { /* ignore */ }
   }
-  const reserveToMint = new Map<string, string>();
-  for (const [mint, entry] of reserveCache.entries()) {
-    reserveToMint.set(entry.meta.reserve, mint);
-  }
+  // Use the full reserve→mint map (all reserves, including deprecated/capped
+  // ones) so we don't lose visibility on legacy positions.
+  const reserveToMint = reserveToMintMap;
 
   const depTotals = new Map<string, number>();
   const borTotals = new Map<string, number>();
