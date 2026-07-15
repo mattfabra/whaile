@@ -13,6 +13,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import {
+  buildKaminoDeposit,
   buildKaminoWithdraw,
   fetchKaminoObligation,
   sendSignedTx,
