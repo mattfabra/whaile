@@ -216,32 +216,32 @@ export const useKaminoUsdc = (): UseRwaProduct => {
           if ((check.depositedUsdc || 0) < 0.001) break;
           console.log('[KaminoLending] poeira detectada, executando varredura:', check.depositedUsdc);
         }
-      } else {
-        const { data: fallbackRows, error: fallbackErr } = await supabase
-          .from('rwa_investments' as any)
-          .select('amount_usdc, amount_usdy')
-          .eq('wallet_address', address)
-          .eq('asset', KAMINO_FALLBACK_ASSET);
-        if (fallbackErr) throw fallbackErr;
+      }
 
-        const targetSyrup = Array.isArray(fallbackRows)
-          ? fallbackRows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0)
-          : 0;
-        const syrupBal = await getTokenAccountsByOwnerCached(address, SYRUP_MINT, 0);
-        const amountSyrup = Math.min(targetSyrup, syrupBal);
-        if (amountSyrup > 0) {
-          const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', amountSyrup, 150, {
-            excludeDexes: 'Phoenix,Openbook,Openbook V2',
-            restrictIntermediateTokens: true,
-            maxAccounts: 32,
-          });
-          if (!quote?.rawQuote) throw new Error('Não foi possível preparar o resgate em dólar. Tente novamente.');
-          const signFn = async (tx: any) => signVersionedTx(tx, address);
-          const swapRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
-          if (!swapRes.success) throw new Error(swapRes.error || 'Erro ao resgatar');
-          firstSig = swapRes.txSignature;
-          totalAmount += quote.outputAmount;
-        }
+      const { data: fallbackRows, error: fallbackErr } = await supabase
+        .from('rwa_investments' as any)
+        .select('amount_usdc, amount_usdy')
+        .eq('wallet_address', address)
+        .eq('asset', KAMINO_FALLBACK_ASSET);
+      if (fallbackErr) throw fallbackErr;
+
+      const targetSyrup = Array.isArray(fallbackRows)
+        ? fallbackRows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0)
+        : 0;
+      const syrupBal = await getTokenAccountsByOwnerCached(address, SYRUP_MINT, 0);
+      const amountSyrup = Math.min(targetSyrup, syrupBal);
+      if (amountSyrup > 0) {
+        const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', amountSyrup, 150, {
+          excludeDexes: 'Phoenix,Openbook,Openbook V2',
+          restrictIntermediateTokens: true,
+          maxAccounts: 32,
+        });
+        if (!quote?.rawQuote) throw new Error('Não foi possível preparar o resgate em dólar. Tente novamente.');
+        const signFn = async (tx: any) => signVersionedTx(tx, address);
+        const swapRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
+        if (!swapRes.success) throw new Error(swapRes.error || 'Erro ao resgatar');
+        if (!firstSig) firstSig = swapRes.txSignature;
+        totalAmount += quote.outputAmount;
       }
 
       console.log('[KaminoLending] deletando de rwa_investments...', { wallet: address });
