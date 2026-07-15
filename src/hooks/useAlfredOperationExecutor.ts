@@ -690,9 +690,12 @@ export function useAlfredOperationExecutor() {
 
     const isProtected = productKey === 'protected' || /protegid|protected/.test(haystack);
     const isMaple = !isProtected && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
-    const isKamino = !isProtected && !isMaple && (productKey === 'kamino' || /kamino|dolar rendendo|dólar rendendo/.test(haystack));
+    const isOndo = !isProtected && !isMaple && (
+      productKey === 'ondo-dr' || productKey === 'ondo' || productKey === 'usdy' || productKey === 'kamino'
+      || /ondo|usdy|dolar rendendo|dólar rendendo|treasur/.test(haystack)
+    );
 
-    const target = isProtected ? 'protected' : isMaple ? 'maple' : isKamino ? 'kamino' : null;
+    const target = isProtected ? 'protected' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
     if (!target) {
       return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
     }
