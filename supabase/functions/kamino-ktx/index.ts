@@ -26,13 +26,11 @@ const MINT_TO_SYMBOL: Record<string, string> = Object.fromEntries(
   Object.entries(TOKENS).map(([sym, info]) => [info.mint, sym]),
 );
 
-// Canonical Main Market reserves (highest liquidity, not capped).
-// Kamino has multiple reserves per token on the same market — some are
-// deprecated / capped (deposit limit = 0). We pin the live ones to avoid
-// the loader picking a stale reserve. Verified 2026-07 via
-// GET /kamino-market/<MAIN>/reserves/metrics.
+// Canonical Main Market reserves for tokens where a single reserve is stable
+// and we want to skip runtime discovery. USDC is intentionally OMITTED — the
+// live Kamino market rotates capped/uncapped USDC reserves, so we discover it
+// dynamically at request time (see resolveDepositReserveCandidates).
 const CANONICAL_RESERVE_BY_MINT: Record<string, string> = {
-  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': 'D6q6wuQSrifJKZYpR1M8R4YawnLDtDsMmWM1NbBmgJ59', // USDC
   'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB': 'H3t6qZ1JkguCNTi9uzVKqQ7dvt2cum4XiXWom6Gn5e5S', // USDT
   'So11111111111111111111111111111111111111112':  'd4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q',  // SOL
 };
