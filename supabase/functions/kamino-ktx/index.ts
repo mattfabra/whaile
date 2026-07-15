@@ -37,6 +37,10 @@ const CANONICAL_RESERVE_BY_MINT: Record<string, string> = {
   'So11111111111111111111111111111111111111112':  'd4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q',  // SOL
 };
 
+const BLOCKED_DEPOSIT_RESERVES = new Set([
+  '6pazpY4icuXZ5sb2jMWAqdG4TtbUoY1SJ45237Fjht9h', // USDC reserve with deposit limit = 0
+]);
+
 const TIMEOUT_MS = 20_000;
 const RETRY_DELAYS = [500, 1500, 4000];
 
@@ -175,6 +179,28 @@ async function callKtx(endpoint: string, payload: Record<string, unknown>): Prom
     throw Object.assign(new Error('No transaction returned by Kamino'), { transient: true });
   }
   return txBase64;
+}
+
+async function validateKtxDepositRoute(payload: Record<string, unknown>): Promise<void> {
+  const data = await callKaminoWithRetry('/ktx/klend/deposit-instructions', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  const instructions = Array.isArray(data?.instructions) ? data.instructions : [];
+  const addresses = new Set<string>();
+  for (const ix of instructions) {
+    for (const account of Array.isArray(ix?.accounts) ? ix.accounts : []) {
+      if (typeof account?.address === 'string') addresses.add(account.address);
+    }
+  }
+  for (const blocked of BLOCKED_DEPOSIT_RESERVES) {
+    if (addresses.has(blocked)) {
+      const err: any = new Error('Depósito USDC via Kamino está temporariamente indisponível porque a API Kamino está montando uma reserva com limite de depósito zero. Use a rota alternativa de rendimento em dólar no app e tente Kamino novamente mais tarde.');
+      err.permanent = true;
+      err.code = 'KAMINO_BLOCKED_RESERVE';
+      throw err;
+    }
+  }
 }
 
 interface AuthCtx {
@@ -352,7 +378,12 @@ async function handleMutating(
     amount = rounded.toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
   }
 
-  const tx = await callKtx(action, { wallet, market: MAIN_MARKET, reserve, amount });
+  const payload = { wallet, market: MAIN_MARKET, reserve, amount };
+  if (action === 'deposit') {
+    await validateKtxDepositRoute(payload);
+  }
+
+  const tx = await callKtx(action, payload);
   await logAudit(auth.userId, `kamino_${action}_tx_built`, { token: symbol, amount, reserve }, ip);
   return json(200, { transaction: tx, reserve, token: symbol }, cors);
 }

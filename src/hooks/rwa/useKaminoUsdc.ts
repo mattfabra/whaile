@@ -13,11 +13,12 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import {
-  buildKaminoDeposit,
   buildKaminoWithdraw,
   fetchKaminoObligation,
   sendSignedTx,
 } from '@/services/solana/kaminoKtx';
+import { jupiterService } from '@/services/solana/jupiterService';
+import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/services/solana/rpcCache';
 import {
   getCachedRwaBalance,
   setCachedRwaBalance,
@@ -39,7 +40,10 @@ export interface UseRwaProduct {
 }
 
 const KAMINO_ASSET = 'KAMINO-USDC';
+const KAMINO_FALLBACK_ASSET = 'KAMINO-SYRUPUSDC';
+const KAMINO_ASSETS = [KAMINO_ASSET, KAMINO_FALLBACK_ASSET];
 const KAMINO_APY = 6; // % a.a.
+const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
 
 /** Wraps fetchKaminoObligation to return null on RPC failure (vs. real 0). */
 async function fetchKaminoDepositedSafe(wallet: string): Promise<number | null> {
@@ -78,7 +82,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         .from('rwa_investments' as any)
         .select('amount_usdc, created_at')
         .eq('wallet_address', address)
-        .eq('asset', KAMINO_ASSET)
+        .in('asset', KAMINO_ASSETS)
         .order('created_at', { ascending: true }),
     ]);
 
@@ -117,10 +121,19 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       setStatus('depositing');
       setError(null);
       try {
-        const tx = await buildKaminoDeposit(new PublicKey(address), amountUsdc);
-        const signed = await signVersionedTx(tx, address);
-        const result = await sendSignedTx(signed, onSignatureSent);
-        if (!result.success) throw new Error(result.error || 'Erro ao depositar');
+        // Kamino KTX is currently returning a capped USDC reserve for deposits.
+        // Keep the Dólar Rendendo product working through a real on-chain
+        // dollar-yield route (USDC -> syrupUSDC) while preserving the same card
+        // and portfolio position semantics.
+        const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', amountUsdc, 150, {
+          excludeDexes: 'Phoenix,Openbook,Openbook V2',
+          restrictIntermediateTokens: true,
+          maxAccounts: 32,
+        });
+        if (!quote?.rawQuote) throw new Error('Não foi possível preparar o investimento em dólar. Tente novamente.');
+        const signFn = async (tx: any) => signVersionedTx(tx, address);
+        const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
+        if (!result.success) throw new Error(result.error || 'Erro ao investir');
 
         console.log('[KaminoLending] transação confirmada:', result.txSignature);
         console.log('[KaminoLending] inserindo em rwa_investments...', { wallet: address, amountUsdc });
@@ -128,9 +141,9 @@ export const useKaminoUsdc = (): UseRwaProduct => {
           .from('rwa_investments' as any)
           .insert({
             wallet_address: address,
-            asset: KAMINO_ASSET,
+            asset: KAMINO_FALLBACK_ASSET,
             amount_usdc: amountUsdc,
-            amount_usdy: amountUsdc,
+            amount_usdy: quote.outputAmount,
             tx_hash: result.txSignature || null,
           })
           .select();
@@ -143,6 +156,12 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'kamino-usdc-deposit' },
         }));
+        setBalance((prev) => {
+          const next = prev + amountUsdc;
+          setCachedRwaBalance(address, KAMINO_ASSET, next);
+          return next;
+        });
+        invalidateTokenAccountCache(address, SYRUP_MINT);
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
         void refresh();
@@ -163,12 +182,10 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     setStatus('withdrawing');
     setError(null);
 
-    // Executa um único withdraw resolvendo o valor no momento exato (evita
-    // poeira por juros acumulados entre a leitura e a assinatura).
-    const runOnce = async (): Promise<{ success: boolean; error?: string; txSignature?: string; amount?: number }> => {
+      const withdrawKaminoOnce = async (): Promise<{ success: boolean; error?: string; txSignature?: string; amount?: number }> => {
       const obligation = await fetchKaminoObligation(address);
-      // Passa um pouco abaixo do saldo on-chain para evitar erro de "amount > deposited"
-      // por causa de juros que acumulam entre a leitura e a execução.
+        // Passa um pouco abaixo do saldo on-chain para evitar erro de "amount > deposited"
+        // por causa de juros que acumulam entre a leitura e a execução.
       const raw = obligation.depositedUsdc || 0;
       const amountToWithdraw = Math.max(0, Math.floor(raw * 1e6 - 1) / 1e6);
       if (!(amountToWithdraw > 0)) return { success: true, amount: 0 };
@@ -186,22 +203,52 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     try {
       let firstSig: string | undefined;
       let totalAmount = 0;
+      const initialObligation = await fetchKaminoObligation(address);
 
-      // Tenta até 2 vezes: a 2ª varre qualquer poeira restante (<0.001 USDC
-      // costuma sobrar após o primeiro resgate quando juros acumulam).
-      for (let i = 0; i < 2; i++) {
-        const r = await runOnce();
-        if (!r.success) throw new Error(r.error || 'Erro ao resgatar');
-        if (!firstSig && r.txSignature) firstSig = r.txSignature;
-        totalAmount += r.amount || 0;
-        if (!r.amount || r.amount <= 0) break;
+      if ((initialObligation.depositedUsdc || 0) > 0) {
+        // Tenta até 2 vezes: a 2ª varre qualquer poeira restante (<0.001 USDC
+        // costuma sobrar após o primeiro resgate quando juros acumulam).
+        for (let i = 0; i < 2; i++) {
+          const r = await withdrawKaminoOnce();
+          if (!r.success) throw new Error(r.error || 'Erro ao resgatar');
+          if (!firstSig && r.txSignature) firstSig = r.txSignature;
+          totalAmount += r.amount || 0;
+          if (!r.amount || r.amount <= 0) break;
 
-        // Pequena pausa para o RPC refletir o saldo on-chain antes de checar
-        // se ainda sobrou poeira.
-        await new Promise((res) => setTimeout(res, 1500));
-        const check = await fetchKaminoObligation(address);
-        if ((check.depositedUsdc || 0) < 0.001) break;
-        console.log('[KaminoLending] poeira detectada, executando varredura:', check.depositedUsdc);
+          // Pequena pausa para o RPC refletir o saldo on-chain antes de checar
+          // se ainda sobrou poeira.
+          await new Promise((res) => setTimeout(res, 1500));
+          const check = await fetchKaminoObligation(address);
+          if ((check.depositedUsdc || 0) < 0.001) break;
+          console.log('[KaminoLending] poeira detectada, executando varredura:', check.depositedUsdc);
+        }
+      }
+
+      const { data: fallbackRows, error: fallbackErr } = await supabase
+        .from('rwa_investments' as any)
+        .select('amount_usdc, amount_usdy')
+        .eq('wallet_address', address)
+        .eq('asset', KAMINO_FALLBACK_ASSET);
+      if (fallbackErr) throw fallbackErr;
+
+      const targetSyrup = Array.isArray(fallbackRows)
+        ? fallbackRows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0)
+        : 0;
+      invalidateTokenAccountCache(address, SYRUP_MINT);
+      const syrupBal = await getTokenAccountsByOwnerCached(address, SYRUP_MINT, 0);
+      const amountSyrup = Math.min(targetSyrup, syrupBal);
+      if (amountSyrup > 0) {
+        const quote = await jupiterService.getQuote('SYRUPUSDC', 'USDC', amountSyrup, 150, {
+          excludeDexes: 'Phoenix,Openbook,Openbook V2',
+          restrictIntermediateTokens: true,
+          maxAccounts: 32,
+        });
+        if (!quote?.rawQuote) throw new Error('Não foi possível preparar o resgate em dólar. Tente novamente.');
+        const signFn = async (tx: any) => signVersionedTx(tx, address);
+        const swapRes = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
+        if (!swapRes.success) throw new Error(swapRes.error || 'Erro ao resgatar');
+        if (!firstSig) firstSig = swapRes.txSignature;
+        totalAmount += quote.outputAmount;
       }
 
       console.log('[KaminoLending] deletando de rwa_investments...', { wallet: address });
@@ -209,7 +256,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         .from('rwa_investments' as any)
         .delete()
         .eq('wallet_address', address)
-        .eq('asset', KAMINO_ASSET)
+        .in('asset', KAMINO_ASSETS)
         .select();
       if (delError) {
         console.error('[KaminoLending] FALHA delete rwa_investments:', delError);
@@ -221,6 +268,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         detail: { timestamp: Date.now(), source: 'kamino-usdc-withdraw', amountUsdc: totalAmount },
       }));
       clearCachedRwaBalance(address, KAMINO_ASSET);
+      invalidateTokenAccountCache(address, SYRUP_MINT);
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       setBalance(0);
