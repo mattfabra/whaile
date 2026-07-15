@@ -243,10 +243,9 @@ async function getObligationData(wallet: string): Promise<ObligationData> {
   for (const sym of Object.keys(TOKENS)) {
     try { await getReserveMeta(TOKENS[sym].mint); } catch (_) { /* ignore */ }
   }
-  const reserveToMint = new Map<string, string>();
-  for (const [mint, entry] of reserveCache.entries()) {
-    reserveToMint.set(entry.meta.reserve, mint);
-  }
+  // Use the full reserve→mint map (all reserves, including deprecated/capped
+  // ones) so we don't lose visibility on legacy positions.
+  const reserveToMint = reserveToMintMap;
 
   const depTotals = new Map<string, number>();
   const borTotals = new Map<string, number>();
