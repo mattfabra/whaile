@@ -106,6 +106,22 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     } else {
       finalBal = cached;
     }
+
+    // Ghost-position cleanup: on-chain Kamino obligation confirmed 0 AND
+    // nenhum cache local → limpa linhas órfãs de KAMINO-USDC no DB para
+    // o card fantasma desaparecer. Não mexe em KAMINO-SYRUPUSDC (esse
+    // resgata via Jupiter e é tratado no withdraw()).
+    if (!onchainErrored && onchainNum === 0 && cached === 0 && dbBalance > 0) {
+      console.log('[useKaminoUsdc] limpando posição fantasma KAMINO-USDC');
+      await supabase
+        .from('rwa_investments' as any)
+        .delete()
+        .eq('wallet_address', address)
+        .eq('asset', KAMINO_ASSET);
+      finalBal = 0;
+      earliest = null;
+    }
+
     console.log('[useKaminoUsdc] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, earliest });
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, KAMINO_ASSET, finalBal);

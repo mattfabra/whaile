@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOndoUsdyDR } from '@/hooks/rwa/useOndoUsdyDR';
 import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
@@ -8,7 +9,7 @@ type ProductKey = 'kamino' | 'maple' | 'protected';
 type AlfredRwaEvent = CustomEvent<{ product: ProductKey; action: 'invest' | 'withdraw'; amountUsdc?: number }>;
 
 export const RwaSection = () => {
-  const kamino = useKaminoUsdc();
+  const kamino = useOndoUsdyDR();
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
 
@@ -60,9 +61,9 @@ export const RwaSection = () => {
       <RwaCard
         emoji="💵"
         title="Dólar Rendendo"
-        description="Seu dinheiro emprestado para traders profissionais via Kamino e gerando rendimento em dólar todos os dias."
-        apyText="~6% a.a."
-        profile="Moderado"
+        description="Seu dinheiro em USDY da Ondo — dólar tokenizado lastreado em títulos do Tesouro dos Estados Unidos, com rendimento diário em dólar."
+        apyText="~4,5% a.a."
+        profile="Estável"
         product={kamino}
         investOpen={openState.kamino.invest}
         onInvestOpenChange={(v) => setOpen('kamino', 'invest', v)}

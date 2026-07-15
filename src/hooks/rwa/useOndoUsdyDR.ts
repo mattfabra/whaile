@@ -1,0 +1,243 @@
+/**
+ * useOndoUsdyDR — "Dólar Rendendo" (Renda Real) via Ondo USDY.
+ *
+ * USDY é dólar tokenizado lastreado em Treasuries de curto prazo dos EUA.
+ * O rendimento é acumulado por rebase (o preço do USDY sobe em relação ao
+ * USD). Aqui expomos como produto "Dólar Rendendo" — separado da Renda
+ * Fixa Americana (que usa Maple syrupUSDC) via asset key próprio.
+ *
+ * Fonte de saldo: token SPL USDY on-chain + linhas de rwa_investments
+ * marcadas como ONDO-USDY-DR.
+ *
+ * Depósito: swap USDC → USDY via Jupiter.
+ * Resgate: swap USDY → USDC (quantidade proporcional às linhas DR do usuário).
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { supabase } from '@/integrations/supabase/client';
+import { jupiterService } from '@/services/solana/jupiterService';
+import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/services/solana/rpcCache';
+import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
+import type { UseRwaProduct } from './useKaminoUsdc';
+import {
+  getCachedRwaBalance,
+  setCachedRwaBalance,
+  clearCachedRwaBalance,
+} from './rwaBalanceCache';
+
+const USDY_MINT = 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6';
+const ASSET = 'ONDO-USDY-DR';
+const APY = 4.5;
+
+async function fetchUsdyBalance(wallet: string): Promise<number | null> {
+  try {
+    return await getTokenAccountsByOwnerCached(wallet, USDY_MINT);
+  } catch (e) {
+    console.warn('[useOndoUsdyDR] on-chain balance error:', e);
+    return null;
+  }
+}
+
+export const useOndoUsdyDR = (): UseRwaProduct => {
+  const { address } = useUnifiedWallet();
+  const { signVersionedTx } = useSolanaSign();
+  const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
+  const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
+  const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (address) {
+      const cached = getCachedRwaBalance(address, ASSET);
+      if (cached > 0) setBalance((prev) => (prev > 0 ? prev : cached));
+    }
+  }, [address]);
+
+  const refresh = useCallback(async () => {
+    if (!address) return;
+    setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
+    const [onchain, dbRows] = await Promise.all([
+      fetchUsdyBalance(address),
+      supabase
+        .from('rwa_investments' as any)
+        .select('amount_usdc, created_at')
+        .eq('wallet_address', address)
+        .eq('asset', ASSET)
+        .order('created_at', { ascending: true }),
+    ]);
+
+    let dbBalance = 0;
+    let earliest: string | null = null;
+    const rows = !dbRows.error && Array.isArray(dbRows.data) ? dbRows.data : [];
+    dbBalance = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
+    if (dbBalance < 0) dbBalance = 0;
+    earliest = (rows[0] as any)?.created_at || null;
+
+    const onchainErrored = onchain === null;
+    const onchainNum = onchain ?? 0;
+    const cached = getCachedRwaBalance(address, ASSET);
+    const candidate = Math.max(onchainNum, dbBalance);
+    let finalBal: number;
+    if (candidate > 0) {
+      finalBal = candidate;
+    } else if (onchainErrored) {
+      finalBal = Math.max(cached, dbBalance);
+    } else {
+      finalBal = cached;
+    }
+
+    // Ghost-position cleanup: RPC confirmed 0 USDY on-chain AND we have DB rows
+    // AND no cached balance → wipe the orphan rows so the card disappears.
+    if (!onchainErrored && onchainNum === 0 && rows.length > 0 && cached === 0) {
+      console.log('[useOndoUsdyDR] limpando posição fantasma (on-chain=0, sem cache):', rows.length, 'linhas');
+      const { error: cleanupErr } = await supabase
+        .from('rwa_investments' as any)
+        .delete()
+        .eq('wallet_address', address)
+        .eq('asset', ASSET);
+      if (cleanupErr) console.warn('[useOndoUsdyDR] cleanup falhou:', cleanupErr);
+      dbBalance = 0;
+      finalBal = 0;
+      earliest = null;
+    }
+
+    console.log('[useOndoUsdyDR] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, earliest });
+    setBalance(finalBal);
+    if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
+    setFirstDepositAt(earliest);
+    setStatus('idle');
+  }, [address]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
+
+  const deposit = useCallback(
+    async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
+      if (!address) return { success: false, error: 'Carteira não conectada' };
+      setStatus('depositing');
+      setError(null);
+      try {
+        const quote = await jupiterService.getQuote('USDC', 'USDY', amountUsdc, 150, {
+          excludeDexes: 'Phoenix,Openbook,Openbook V2',
+          restrictIntermediateTokens: true,
+          maxAccounts: 32,
+        });
+        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC → USDY');
+        const signFn = async (tx: any) => signVersionedTx(tx, address);
+        const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
+        if (!result.success) throw new Error(result.error || 'Falha no swap');
+
+        console.log('[OndoUsdyDR] swap confirmado:', result.txSignature);
+        const { error: insertError } = await supabase
+          .from('rwa_investments' as any)
+          .insert({
+            wallet_address: address,
+            asset: ASSET,
+            amount_usdc: amountUsdc,
+            amount_usdy: quote.outputAmount,
+            tx_hash: result.txSignature || null,
+          });
+        if (insertError) console.error('[OndoUsdyDR] FALHA insert:', insertError);
+
+        window.dispatchEvent(new CustomEvent('portfolio-updated', {
+          detail: { timestamp: Date.now(), source: 'ondo-usdy-dr-deposit' },
+        }));
+        setBalance((prev) => {
+          const next = prev + amountUsdc;
+          setCachedRwaBalance(address, ASSET, next);
+          return next;
+        });
+        setStatus('success');
+        setTimeout(() => setStatus('idle'), 3000);
+        invalidateTokenAccountCache(address, USDY_MINT);
+        void refresh();
+        return { success: true, txSignature: result.txSignature };
+      } catch (e: any) {
+        const msg = e?.message || 'Erro ao investir';
+        setError(msg);
+        setStatus('error');
+        setTimeout(() => setStatus('idle'), 3000);
+        return { success: false, error: msg };
+      }
+    },
+    [address, signVersionedTx, refresh],
+  );
+
+  const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
+    if (!address) return { success: false, error: 'Carteira não conectada' };
+    setStatus('withdrawing');
+    setError(null);
+    try {
+      // Quanto USDY este produto (DR) representa? Soma amount_usdy das linhas DR
+      // do usuário — não confundir com o saldo bruto de USDY na wallet, que
+      // pode incluir outros produtos futuros baseados em USDY.
+      const { data: drRows, error: drErr } = await supabase
+        .from('rwa_investments' as any)
+        .select('amount_usdy')
+        .eq('wallet_address', address)
+        .eq('asset', ASSET);
+      if (drErr) throw drErr;
+      const targetUsdy = Array.isArray(drRows)
+        ? drRows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0)
+        : 0;
+
+      invalidateTokenAccountCache(address, USDY_MINT);
+      const onchainBal = await fetchUsdyBalance(address);
+      if (onchainBal === null) throw new Error('Não foi possível ler saldo on-chain. Tente novamente.');
+
+      const amountToSwap = Math.min(targetUsdy, onchainBal);
+
+      if (amountToSwap <= 0) {
+        // Nada on-chain para resgatar — apenas limpar rows órfãos.
+        const { error: delErr } = await supabase
+          .from('rwa_investments' as any)
+          .delete()
+          .eq('wallet_address', address)
+          .eq('asset', ASSET);
+        if (delErr) console.error('[OndoUsdyDR] FALHA delete órfão:', delErr);
+        clearCachedRwaBalance(address, ASSET);
+        setBalance(0);
+        setStatus('success');
+        setTimeout(() => setStatus('idle'), 3000);
+        return { success: true };
+      }
+
+      const quote = await jupiterService.getQuote('USDY', 'USDC', amountToSwap, 150, {
+        excludeDexes: 'Phoenix,Openbook,Openbook V2',
+        restrictIntermediateTokens: true,
+        maxAccounts: 32,
+      });
+      if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDY → USDC');
+      const signFn = async (tx: any) => signVersionedTx(tx, address);
+      const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
+      if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');
+
+      const { error: delErr } = await supabase
+        .from('rwa_investments' as any)
+        .delete()
+        .eq('wallet_address', address)
+        .eq('asset', ASSET);
+      if (delErr) console.error('[OndoUsdyDR] FALHA delete:', delErr);
+
+      window.dispatchEvent(new CustomEvent('portfolio-updated', {
+        detail: { timestamp: Date.now(), source: 'ondo-usdy-dr-withdraw' },
+      }));
+      clearCachedRwaBalance(address, ASSET);
+      invalidateTokenAccountCache(address, USDY_MINT);
+      setBalance(0);
+      setStatus('success');
+      setTimeout(() => setStatus('idle'), 3000);
+      void refresh();
+      return { success: true, txSignature: result.txSignature };
+    } catch (e: any) {
+      const msg = e?.message || 'Erro ao resgatar';
+      setError(msg);
+      setStatus('error');
+      setTimeout(() => setStatus('idle'), 3000);
+      return { success: false, error: msg };
+    }
+  }, [address, signVersionedTx, refresh]);
+
+  return { balance, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh };
+};
