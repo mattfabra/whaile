@@ -96,7 +96,19 @@ async function callKaminoWithRetry(path: string, init: RequestInit = {}): Promis
 }
 
 type ReserveMeta = { reserve: string; priceUsd: number; liqLtv: number };
+type ReserveCandidate = {
+  reserve: string;
+  priceUsd: number;
+  liqLtv: number;
+  supplyUsd: number;
+  depositLimit: number;
+  totalSupply: number;
+  hasCapacity: boolean;
+};
+
 const reserveCache = new Map<string, { meta: ReserveMeta; ts: number }>();
+// mint -> ordered candidate reserves (best capacity/liquidity first).
+const reserveCandidatesByMint = new Map<string, { list: ReserveCandidate[]; ts: number }>();
 // reserve -> mint (populated for every reserve seen so obligation lookups
 // resolve deposits/borrows even in deprecated reserves).
 const reserveToMintMap = new Map<string, string>();
@@ -104,7 +116,7 @@ const reserveToMintMap = new Map<string, string>();
 async function loadAllReserves(): Promise<void> {
   const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/reserves/metrics`);
   if (!Array.isArray(data)) throw new Error('reserves metrics unexpected shape');
-  const bestBySupply = new Map<string, { reserve: string; priceUsd: number; liqLtv: number; supplyUsd: number }>();
+  const candidatesByMint = new Map<string, ReserveCandidate[]>();
   for (const r of data) {
     const mint = r?.liquidityTokenMint || r?.liquidity?.mintPubkey;
     if (!mint || !r?.reserve) continue;
@@ -112,20 +124,42 @@ async function loadAllReserves(): Promise<void> {
     const priceUsd = Number(r?.liquidity?.marketPrice ?? r?.marketPrice ?? r?.price ?? 0);
     const liqLtv = Number(r?.config?.liquidationLtvPct ?? r?.liquidationLtv ?? 0) / 100;
     const supplyUsd = Number(r?.totalSupplyUsd ?? 0);
-    const entry = {
+    // Deposit cap fields vary across API revisions — check the common shapes.
+    const depositLimit = Number(
+      r?.config?.depositLimit ??
+      r?.depositLimit ??
+      r?.config?.depositLimitCrossedTimestamp ? 0 : (r?.config?.depositLimit ?? r?.depositLimit ?? 0)
+    ) || 0;
+    const totalSupply = Number(r?.totalSupply ?? r?.liquidity?.totalSupply ?? 0);
+    // If we have no depositLimit info, assume there's capacity (upstream will
+    // reject if not). If depositLimit === 0 we treat it as "capped/blocked".
+    const hasCapacity = depositLimit === 0
+      ? false
+      : (totalSupply <= 0 || totalSupply < depositLimit * 0.999);
+
+    const cand: ReserveCandidate = {
       reserve: r.reserve as string,
       priceUsd,
       liqLtv: liqLtv > 0 ? liqLtv : (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75),
       supplyUsd,
+      depositLimit,
+      totalSupply,
+      hasCapacity,
     };
-    const prev = bestBySupply.get(mint);
-    if (!prev || entry.supplyUsd > prev.supplyUsd) bestBySupply.set(mint, entry);
+    const list = candidatesByMint.get(mint) ?? [];
+    list.push(cand);
+    candidatesByMint.set(mint, list);
   }
-  for (const [mint, entry] of bestBySupply.entries()) {
-    // Pin canonical reserve if defined; otherwise fall back to the highest-supply one.
-    const reserve = CANONICAL_RESERVE_BY_MINT[mint] ?? entry.reserve;
+  for (const [mint, list] of candidatesByMint.entries()) {
+    // Sort: capacity first, then largest supply (= most liquid live reserve).
+    list.sort((a, b) => {
+      if (a.hasCapacity !== b.hasCapacity) return a.hasCapacity ? -1 : 1;
+      return b.supplyUsd - a.supplyUsd;
+    });
+    reserveCandidatesByMint.set(mint, { list, ts: Date.now() });
+    const best = list[0];
     reserveCache.set(mint, {
-      meta: { reserve, priceUsd: entry.priceUsd, liqLtv: entry.liqLtv },
+      meta: { reserve: best.reserve, priceUsd: best.priceUsd, liqLtv: best.liqLtv },
       ts: Date.now(),
     });
   }
@@ -141,11 +175,41 @@ async function getReserveMeta(mint: string): Promise<ReserveMeta> {
 }
 
 async function getReserveByMint(mint: string): Promise<string> {
-  // Fast path: canonical override without any network hop.
+  // Fast path: canonical override (USDT/SOL only — USDC is discovered dynamically).
   const pinned = CANONICAL_RESERVE_BY_MINT[mint];
   if (pinned) return pinned;
   return (await getReserveMeta(mint)).reserve;
 }
+
+/**
+ * Return an ordered list of candidate reserves to try for a deposit.
+ * Reserves without capacity (or in the blocked list) are last-resort.
+ * Cache is short-lived (5 min) so cap flips are reflected quickly.
+ */
+async function getDepositReserveCandidates(mint: string): Promise<string[]> {
+  const pinned = CANONICAL_RESERVE_BY_MINT[mint];
+  if (pinned) return [pinned];
+  const cached = reserveCandidatesByMint.get(mint);
+  if (!cached || Date.now() - cached.ts > 5 * 60 * 1000) {
+    await loadAllReserves();
+  }
+  const list = reserveCandidatesByMint.get(mint)?.list ?? [];
+  const filtered = list
+    .filter((c) => !BLOCKED_DEPOSIT_RESERVES.has(c.reserve))
+    .sort((a, b) => {
+      if (a.hasCapacity !== b.hasCapacity) return a.hasCapacity ? -1 : 1;
+      return b.supplyUsd - a.supplyUsd;
+    })
+    .map((c) => c.reserve);
+  if (filtered.length === 0) {
+    throw Object.assign(new Error('Nenhuma reserva Kamino com capacidade para este ativo no momento.'), {
+      permanent: true,
+      code: 'KAMINO_CAPPED',
+    });
+  }
+  return filtered;
+}
+
 
 function resolveToken(input: any): { symbol: string; info: { mint: string; decimals: number; liqLtv: number } } {
   const sym = String(input?.token || 'USDC').toUpperCase();
