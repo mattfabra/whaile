@@ -423,9 +423,17 @@ async function handleMutating(
     return json(400, { error: '"all" not allowed for this action' }, cors);
   }
 
-  const reserve = await getReserveByMint(info.mint);
-  let amount = requested;
+  // Deposit: iterate through candidate reserves (best capacity first) and use
+  // the first one whose deposit-instructions route doesn't touch a blocked
+  // reserve. All other actions use the single canonical/best reserve.
+  let candidateReserves: string[];
+  if (action === 'deposit') {
+    candidateReserves = await getDepositReserveCandidates(info.mint);
+  } else {
+    candidateReserves = [await getReserveByMint(info.mint)];
+  }
 
+  let amount = requested;
   if (requested === 'all') {
     const ob = await getObligationData(wallet);
     const source = action === 'withdraw' ? ob.deposits : ob.borrows;
@@ -441,14 +449,40 @@ async function handleMutating(
     amount = rounded.toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
   }
 
-  const payload = { wallet, market: MAIN_MARKET, reserve, amount };
-  if (action === 'deposit') {
-    await validateKtxDepositRoute(payload);
+  let chosenReserve: string | null = null;
+  let tx: string | null = null;
+  let lastErr: any;
+  for (const reserve of candidateReserves) {
+    const payload = { wallet, market: MAIN_MARKET, reserve, amount };
+    try {
+      if (action === 'deposit') {
+        const safe = await isDepositRouteSafe(payload);
+        if (!safe) {
+          console.warn(`[kamino-ktx] deposit route unsafe for reserve ${reserve} — trying next`);
+          continue;
+        }
+      }
+      tx = await callKtx(action, payload);
+      chosenReserve = reserve;
+      break;
+    } catch (e: any) {
+      lastErr = e;
+      console.warn(`[kamino-ktx] ${action} attempt failed on reserve ${reserve}:`, e?.message);
+      // Try next candidate on deposit; other actions have a single reserve so
+      // we just rethrow.
+      if (action !== 'deposit') throw e;
+    }
   }
 
-  const tx = await callKtx(action, payload);
-  await logAudit(auth.userId, `kamino_${action}_tx_built`, { token: symbol, amount, reserve }, ip);
-  return json(200, { transaction: tx, reserve, token: symbol }, cors);
+  if (!tx || !chosenReserve) {
+    const err: any = lastErr ?? new Error('Nenhuma reserva Kamino aceitou o depósito no momento.');
+    err.code = err.code ?? 'KAMINO_CAPPED';
+    err.permanent = true;
+    throw err;
+  }
+
+  await logAudit(auth.userId, `kamino_${action}_tx_built`, { token: symbol, amount, reserve: chosenReserve }, ip);
+  return json(200, { transaction: tx, reserve: chosenReserve, token: symbol }, cors);
 }
 
 async function handleObligation(wallet: string, cors: Record<string, string>) {
