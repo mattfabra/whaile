@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.wallet_is_registered(text) TO authenticated, anon;
