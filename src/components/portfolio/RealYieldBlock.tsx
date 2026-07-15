@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Landmark, ChevronRight } from "lucide-react";
 import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
+import { useOndoUsdyDR } from "@/hooks/rwa/useOndoUsdyDR";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 
