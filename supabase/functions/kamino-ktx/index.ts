@@ -537,6 +537,7 @@ Deno.serve(async (req) => {
     const transient = !err?.permanent;
     return json(transient ? 502 : 400, {
       error: err instanceof Error ? err.message : 'Unknown error',
+      code: err?.code,
       transient,
     }, cors);
   }
