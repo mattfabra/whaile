@@ -21,6 +21,7 @@ import { ConfirmationData } from '@/hooks/useAlfredChat';
 import { isValidSolanaAddress } from '@/services/solana/solanaTransferService';
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
+import { useOndoUsdyDR } from '@/hooks/rwa/useOndoUsdyDR';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
