@@ -26,13 +26,11 @@ const MINT_TO_SYMBOL: Record<string, string> = Object.fromEntries(
   Object.entries(TOKENS).map(([sym, info]) => [info.mint, sym]),
 );
 
-// Canonical Main Market reserves (highest liquidity, not capped).
-// Kamino has multiple reserves per token on the same market — some are
-// deprecated / capped (deposit limit = 0). We pin the live ones to avoid
-// the loader picking a stale reserve. Verified 2026-07 via
-// GET /kamino-market/<MAIN>/reserves/metrics.
+// Canonical Main Market reserves for tokens where a single reserve is stable
+// and we want to skip runtime discovery. USDC is intentionally OMITTED — the
+// live Kamino market rotates capped/uncapped USDC reserves, so we discover it
+// dynamically at request time (see resolveDepositReserveCandidates).
 const CANONICAL_RESERVE_BY_MINT: Record<string, string> = {
-  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': 'D6q6wuQSrifJKZYpR1M8R4YawnLDtDsMmWM1NbBmgJ59', // USDC
   'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB': 'H3t6qZ1JkguCNTi9uzVKqQ7dvt2cum4XiXWom6Gn5e5S', // USDT
   'So11111111111111111111111111111111111111112':  'd4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q',  // SOL
 };
@@ -98,7 +96,19 @@ async function callKaminoWithRetry(path: string, init: RequestInit = {}): Promis
 }
 
 type ReserveMeta = { reserve: string; priceUsd: number; liqLtv: number };
+type ReserveCandidate = {
+  reserve: string;
+  priceUsd: number;
+  liqLtv: number;
+  supplyUsd: number;
+  depositLimit: number;
+  totalSupply: number;
+  hasCapacity: boolean;
+};
+
 const reserveCache = new Map<string, { meta: ReserveMeta; ts: number }>();
+// mint -> ordered candidate reserves (best capacity/liquidity first).
+const reserveCandidatesByMint = new Map<string, { list: ReserveCandidate[]; ts: number }>();
 // reserve -> mint (populated for every reserve seen so obligation lookups
 // resolve deposits/borrows even in deprecated reserves).
 const reserveToMintMap = new Map<string, string>();
@@ -106,7 +116,7 @@ const reserveToMintMap = new Map<string, string>();
 async function loadAllReserves(): Promise<void> {
   const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/reserves/metrics`);
   if (!Array.isArray(data)) throw new Error('reserves metrics unexpected shape');
-  const bestBySupply = new Map<string, { reserve: string; priceUsd: number; liqLtv: number; supplyUsd: number }>();
+  const candidatesByMint = new Map<string, ReserveCandidate[]>();
   for (const r of data) {
     const mint = r?.liquidityTokenMint || r?.liquidity?.mintPubkey;
     if (!mint || !r?.reserve) continue;
@@ -114,20 +124,42 @@ async function loadAllReserves(): Promise<void> {
     const priceUsd = Number(r?.liquidity?.marketPrice ?? r?.marketPrice ?? r?.price ?? 0);
     const liqLtv = Number(r?.config?.liquidationLtvPct ?? r?.liquidationLtv ?? 0) / 100;
     const supplyUsd = Number(r?.totalSupplyUsd ?? 0);
-    const entry = {
+    // Deposit cap fields vary across API revisions — check the common shapes.
+    const depositLimit = Number(
+      r?.config?.depositLimit ??
+      r?.depositLimit ??
+      r?.config?.depositLimitCrossedTimestamp ? 0 : (r?.config?.depositLimit ?? r?.depositLimit ?? 0)
+    ) || 0;
+    const totalSupply = Number(r?.totalSupply ?? r?.liquidity?.totalSupply ?? 0);
+    // If we have no depositLimit info, assume there's capacity (upstream will
+    // reject if not). If depositLimit === 0 we treat it as "capped/blocked".
+    const hasCapacity = depositLimit === 0
+      ? false
+      : (totalSupply <= 0 || totalSupply < depositLimit * 0.999);
+
+    const cand: ReserveCandidate = {
       reserve: r.reserve as string,
       priceUsd,
       liqLtv: liqLtv > 0 ? liqLtv : (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75),
       supplyUsd,
+      depositLimit,
+      totalSupply,
+      hasCapacity,
     };
-    const prev = bestBySupply.get(mint);
-    if (!prev || entry.supplyUsd > prev.supplyUsd) bestBySupply.set(mint, entry);
+    const list = candidatesByMint.get(mint) ?? [];
+    list.push(cand);
+    candidatesByMint.set(mint, list);
   }
-  for (const [mint, entry] of bestBySupply.entries()) {
-    // Pin canonical reserve if defined; otherwise fall back to the highest-supply one.
-    const reserve = CANONICAL_RESERVE_BY_MINT[mint] ?? entry.reserve;
+  for (const [mint, list] of candidatesByMint.entries()) {
+    // Sort: capacity first, then largest supply (= most liquid live reserve).
+    list.sort((a, b) => {
+      if (a.hasCapacity !== b.hasCapacity) return a.hasCapacity ? -1 : 1;
+      return b.supplyUsd - a.supplyUsd;
+    });
+    reserveCandidatesByMint.set(mint, { list, ts: Date.now() });
+    const best = list[0];
     reserveCache.set(mint, {
-      meta: { reserve, priceUsd: entry.priceUsd, liqLtv: entry.liqLtv },
+      meta: { reserve: best.reserve, priceUsd: best.priceUsd, liqLtv: best.liqLtv },
       ts: Date.now(),
     });
   }
@@ -143,11 +175,41 @@ async function getReserveMeta(mint: string): Promise<ReserveMeta> {
 }
 
 async function getReserveByMint(mint: string): Promise<string> {
-  // Fast path: canonical override without any network hop.
+  // Fast path: canonical override (USDT/SOL only — USDC is discovered dynamically).
   const pinned = CANONICAL_RESERVE_BY_MINT[mint];
   if (pinned) return pinned;
   return (await getReserveMeta(mint)).reserve;
 }
+
+/**
+ * Return an ordered list of candidate reserves to try for a deposit.
+ * Reserves without capacity (or in the blocked list) are last-resort.
+ * Cache is short-lived (5 min) so cap flips are reflected quickly.
+ */
+async function getDepositReserveCandidates(mint: string): Promise<string[]> {
+  const pinned = CANONICAL_RESERVE_BY_MINT[mint];
+  if (pinned) return [pinned];
+  const cached = reserveCandidatesByMint.get(mint);
+  if (!cached || Date.now() - cached.ts > 5 * 60 * 1000) {
+    await loadAllReserves();
+  }
+  const list = reserveCandidatesByMint.get(mint)?.list ?? [];
+  const filtered = list
+    .filter((c) => !BLOCKED_DEPOSIT_RESERVES.has(c.reserve))
+    .sort((a, b) => {
+      if (a.hasCapacity !== b.hasCapacity) return a.hasCapacity ? -1 : 1;
+      return b.supplyUsd - a.supplyUsd;
+    })
+    .map((c) => c.reserve);
+  if (filtered.length === 0) {
+    throw Object.assign(new Error('Nenhuma reserva Kamino com capacidade para este ativo no momento.'), {
+      permanent: true,
+      code: 'KAMINO_CAPPED',
+    });
+  }
+  return filtered;
+}
+
 
 function resolveToken(input: any): { symbol: string; info: { mint: string; decimals: number; liqLtv: number } } {
   const sym = String(input?.token || 'USDC').toUpperCase();
@@ -181,7 +243,12 @@ async function callKtx(endpoint: string, payload: Record<string, unknown>): Prom
   return txBase64;
 }
 
-async function validateKtxDepositRoute(payload: Record<string, unknown>): Promise<void> {
+/**
+ * Return true when the deposit-instructions call for the given payload does
+ * not touch any blocked reserve. Returns false if the API attempts to route
+ * through a blocked reserve, so caller can try another candidate.
+ */
+async function isDepositRouteSafe(payload: Record<string, unknown>): Promise<boolean> {
   const data = await callKaminoWithRetry('/ktx/klend/deposit-instructions', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -194,13 +261,9 @@ async function validateKtxDepositRoute(payload: Record<string, unknown>): Promis
     }
   }
   for (const blocked of BLOCKED_DEPOSIT_RESERVES) {
-    if (addresses.has(blocked)) {
-      const err: any = new Error('Depósito USDC via Kamino está temporariamente indisponível porque a API Kamino está montando uma reserva com limite de depósito zero. Use a rota alternativa de rendimento em dólar no app e tente Kamino novamente mais tarde.');
-      err.permanent = true;
-      err.code = 'KAMINO_BLOCKED_RESERVE';
-      throw err;
-    }
+    if (addresses.has(blocked)) return false;
   }
+  return true;
 }
 
 interface AuthCtx {
@@ -360,9 +423,17 @@ async function handleMutating(
     return json(400, { error: '"all" not allowed for this action' }, cors);
   }
 
-  const reserve = await getReserveByMint(info.mint);
-  let amount = requested;
+  // Deposit: iterate through candidate reserves (best capacity first) and use
+  // the first one whose deposit-instructions route doesn't touch a blocked
+  // reserve. All other actions use the single canonical/best reserve.
+  let candidateReserves: string[];
+  if (action === 'deposit') {
+    candidateReserves = await getDepositReserveCandidates(info.mint);
+  } else {
+    candidateReserves = [await getReserveByMint(info.mint)];
+  }
 
+  let amount = requested;
   if (requested === 'all') {
     const ob = await getObligationData(wallet);
     const source = action === 'withdraw' ? ob.deposits : ob.borrows;
@@ -378,14 +449,40 @@ async function handleMutating(
     amount = rounded.toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
   }
 
-  const payload = { wallet, market: MAIN_MARKET, reserve, amount };
-  if (action === 'deposit') {
-    await validateKtxDepositRoute(payload);
+  let chosenReserve: string | null = null;
+  let tx: string | null = null;
+  let lastErr: any;
+  for (const reserve of candidateReserves) {
+    const payload = { wallet, market: MAIN_MARKET, reserve, amount };
+    try {
+      if (action === 'deposit') {
+        const safe = await isDepositRouteSafe(payload);
+        if (!safe) {
+          console.warn(`[kamino-ktx] deposit route unsafe for reserve ${reserve} — trying next`);
+          continue;
+        }
+      }
+      tx = await callKtx(action, payload);
+      chosenReserve = reserve;
+      break;
+    } catch (e: any) {
+      lastErr = e;
+      console.warn(`[kamino-ktx] ${action} attempt failed on reserve ${reserve}:`, e?.message);
+      // Try next candidate on deposit; other actions have a single reserve so
+      // we just rethrow.
+      if (action !== 'deposit') throw e;
+    }
   }
 
-  const tx = await callKtx(action, payload);
-  await logAudit(auth.userId, `kamino_${action}_tx_built`, { token: symbol, amount, reserve }, ip);
-  return json(200, { transaction: tx, reserve, token: symbol }, cors);
+  if (!tx || !chosenReserve) {
+    const err: any = lastErr ?? new Error('Nenhuma reserva Kamino aceitou o depósito no momento.');
+    err.code = err.code ?? 'KAMINO_CAPPED';
+    err.permanent = true;
+    throw err;
+  }
+
+  await logAudit(auth.userId, `kamino_${action}_tx_built`, { token: symbol, amount, reserve: chosenReserve }, ip);
+  return json(200, { transaction: tx, reserve: chosenReserve, token: symbol }, cors);
 }
 
 async function handleObligation(wallet: string, cors: Record<string, string>) {
@@ -440,6 +537,7 @@ Deno.serve(async (req) => {
     const transient = !err?.permanent;
     return json(transient ? 502 : 400, {
       error: err instanceof Error ? err.message : 'Unknown error',
+      code: err?.code,
       transient,
     }, cors);
   }
