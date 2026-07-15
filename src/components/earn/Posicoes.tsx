@@ -512,12 +512,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         </div>
         {(() => {
           const rwaList = ([
-            { key: 'kamino', name: 'Dólar Rendendo', hook: kamino },
+            { key: 'ondo-dr', name: 'Dólar Rendendo', hook: ondoDR },
             { key: 'maple',  name: 'Renda Fixa Americana', hook: maple },
             { key: 'protected', name: 'Investimento Protegido', hook: protectedInv },
+            // Legacy: só aparece se ainda houver saldo residual em Kamino USDC (produto descontinuado)
+            ...(kamino.balance > 0 ? [{ key: 'kamino', name: 'Dólar Rendendo (Kamino - legado)', hook: kamino }] as const : []),
           ] as const).filter(p => p.hook.balance > 0);
           const anyLoading =
-            kamino.status === 'loading' || maple.status === 'loading' || protectedInv.status === 'loading';
+            ondoDR.status === 'loading' || maple.status === 'loading' || protectedInv.status === 'loading';
           if (rwaList.length === 0) {
             return anyLoading
               ? <Skeleton className="h-24 w-full" />
