@@ -95,17 +95,35 @@ async function callKaminoWithRetry(path: string, init: RequestInit = {}): Promis
 
 type ReserveMeta = { reserve: string; priceUsd: number; liqLtv: number };
 const reserveCache = new Map<string, { meta: ReserveMeta; ts: number }>();
+// reserve -> mint (populated for every reserve seen so obligation lookups
+// resolve deposits/borrows even in deprecated reserves).
+const reserveToMintMap = new Map<string, string>();
 
 async function loadAllReserves(): Promise<void> {
   const data = await callKaminoWithRetry(`/kamino-market/${MAIN_MARKET}/reserves/metrics`);
   if (!Array.isArray(data)) throw new Error('reserves metrics unexpected shape');
+  const bestBySupply = new Map<string, { reserve: string; priceUsd: number; liqLtv: number; supplyUsd: number }>();
   for (const r of data) {
     const mint = r?.liquidityTokenMint || r?.liquidity?.mintPubkey;
     if (!mint || !r?.reserve) continue;
+    reserveToMintMap.set(r.reserve, mint);
     const priceUsd = Number(r?.liquidity?.marketPrice ?? r?.marketPrice ?? r?.price ?? 0);
     const liqLtv = Number(r?.config?.liquidationLtvPct ?? r?.liquidationLtv ?? 0) / 100;
+    const supplyUsd = Number(r?.totalSupplyUsd ?? 0);
+    const entry = {
+      reserve: r.reserve as string,
+      priceUsd,
+      liqLtv: liqLtv > 0 ? liqLtv : (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75),
+      supplyUsd,
+    };
+    const prev = bestBySupply.get(mint);
+    if (!prev || entry.supplyUsd > prev.supplyUsd) bestBySupply.set(mint, entry);
+  }
+  for (const [mint, entry] of bestBySupply.entries()) {
+    // Pin canonical reserve if defined; otherwise fall back to the highest-supply one.
+    const reserve = CANONICAL_RESERVE_BY_MINT[mint] ?? entry.reserve;
     reserveCache.set(mint, {
-      meta: { reserve: r.reserve, priceUsd, liqLtv: liqLtv > 0 ? liqLtv : (TOKENS[MINT_TO_SYMBOL[mint]]?.liqLtv ?? 0.75) },
+      meta: { reserve, priceUsd: entry.priceUsd, liqLtv: entry.liqLtv },
       ts: Date.now(),
     });
   }
@@ -121,6 +139,9 @@ async function getReserveMeta(mint: string): Promise<ReserveMeta> {
 }
 
 async function getReserveByMint(mint: string): Promise<string> {
+  // Fast path: canonical override without any network hop.
+  const pinned = CANONICAL_RESERVE_BY_MINT[mint];
+  if (pinned) return pinned;
   return (await getReserveMeta(mint)).reserve;
 }
 
