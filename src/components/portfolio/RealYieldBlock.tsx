@@ -21,19 +21,20 @@ interface Row {
 
 export const RealYieldBlock: React.FC = () => {
   const kamino = useKaminoUsdc();
+  const ondoDR = useOndoUsdyDR();
   const maple = useMapleSyrup();
   const { rate: brlRate } = useUsdBrlRate();
   const navigate = useNavigate();
 
   const rows: Row[] = [];
-  if (kamino.balance > 0) {
+  if (ondoDR.balance > 0) {
     rows.push({
-      key: "kamino",
+      key: "ondo-dr",
       name: "Dólar Rendendo",
-      tokenLabel: `${fmt(kamino.balance, 6)} kUSDC`,
-      balance: kamino.balance,
-      apy: kamino.apy,
-      firstDepositAt: kamino.firstDepositAt,
+      tokenLabel: `${fmt(ondoDR.balance, 6)} USDY`,
+      balance: ondoDR.balance,
+      apy: ondoDR.apy,
+      firstDepositAt: ondoDR.firstDepositAt,
     });
   }
   if (maple.balance > 0) {
@@ -44,6 +45,17 @@ export const RealYieldBlock: React.FC = () => {
       balance: maple.balance,
       apy: maple.apy,
       firstDepositAt: maple.firstDepositAt,
+    });
+  }
+  // Legacy: só aparece se ainda houver saldo em Kamino USDC (produto descontinuado como Renda Real)
+  if (kamino.balance > 0) {
+    rows.push({
+      key: "kamino",
+      name: "Dólar Rendendo (Kamino - legado)",
+      tokenLabel: `${fmt(kamino.balance, 6)} kUSDC`,
+      balance: kamino.balance,
+      apy: kamino.apy,
+      firstDepositAt: kamino.firstDepositAt,
     });
   }
 
