@@ -62,7 +62,7 @@ export interface UserAssetsSnapshot {
     }>;
     rwa?: Array<{
       asset: string;
-      productKey?: "kamino" | "maple" | "protected";
+      productKey?: "kamino" | "ondo-dr" | "maple" | "protected";
       amountUsdc: number;
       amountBrl?: number;
       apy?: number;
