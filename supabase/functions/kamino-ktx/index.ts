@@ -195,7 +195,7 @@ async function validateKtxDepositRoute(payload: Record<string, unknown>): Promis
   }
   for (const blocked of BLOCKED_DEPOSIT_RESERVES) {
     if (addresses.has(blocked)) {
-      const err: any = new Error('Dólar Rendendo via Kamino está temporariamente indisponível porque a API Kamino está montando uma reserva USDC com limite de depósito zero. Use a rota alternativa de rendimento em dólar no app e tente Kamino novamente mais tarde.');
+      const err: any = new Error('Depósito USDC via Kamino está temporariamente indisponível porque a API Kamino está montando uma reserva com limite de depósito zero. Use a rota alternativa de rendimento em dólar no app e tente Kamino novamente mais tarde.');
       err.permanent = true;
       err.code = 'KAMINO_BLOCKED_RESERVE';
       throw err;
