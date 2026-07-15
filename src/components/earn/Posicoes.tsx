@@ -72,6 +72,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const liquidity = useMeteoraLiquidity();
   const farming = useMeteoraFarming();
   const kamino = useKaminoUsdc();
+  const ondoDR = useOndoUsdyDR();
   const maple = useMapleSyrup();
   const protectedInv = useProtectedRwa();
 
