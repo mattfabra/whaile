@@ -196,6 +196,13 @@ export async function sendSignedTx(
     if (msg.includes('custom program error: 0x1') && msg.includes('TokenkegQ')) {
       return { success: false, error: 'Saldo insuficiente do token na sua carteira para esta operação.', txSignature: sig };
     }
+    if (msg.includes('DepositLimitExceeded') || msg.includes('custom program error: 0x17ca') || msg.includes('deposit limit')) {
+      return {
+        success: false,
+        error: 'Esta rota Kamino está temporariamente indisponível porque a reserva atingiu o limite de depósito. Tente novamente mais tarde.',
+        txSignature: sig,
+      };
+    }
     // If signature was already broadcast, surface it as success so the user
     // gets a Solscan link instead of a confusing failure.
     if (sig) return { success: true, txSignature: sig };
