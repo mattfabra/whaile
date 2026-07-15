@@ -58,7 +58,7 @@ export interface PositionsSnapshot {
   rwaPositions: Array<{
     id: string;
     asset: string;
-    productKey: "kamino" | "maple" | "protected";
+    productKey: "kamino" | "ondo-dr" | "maple" | "protected";
     balance: number;
     apy: number;
     firstDepositAt: string | null;
