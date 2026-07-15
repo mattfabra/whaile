@@ -243,7 +243,12 @@ async function callKtx(endpoint: string, payload: Record<string, unknown>): Prom
   return txBase64;
 }
 
-async function validateKtxDepositRoute(payload: Record<string, unknown>): Promise<void> {
+/**
+ * Return true when the deposit-instructions call for the given payload does
+ * not touch any blocked reserve. Returns false if the API attempts to route
+ * through a blocked reserve, so caller can try another candidate.
+ */
+async function isDepositRouteSafe(payload: Record<string, unknown>): Promise<boolean> {
   const data = await callKaminoWithRetry('/ktx/klend/deposit-instructions', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -256,13 +261,9 @@ async function validateKtxDepositRoute(payload: Record<string, unknown>): Promis
     }
   }
   for (const blocked of BLOCKED_DEPOSIT_RESERVES) {
-    if (addresses.has(blocked)) {
-      const err: any = new Error('Depósito USDC via Kamino está temporariamente indisponível porque a API Kamino está montando uma reserva com limite de depósito zero. Use a rota alternativa de rendimento em dólar no app e tente Kamino novamente mais tarde.');
-      err.permanent = true;
-      err.code = 'KAMINO_BLOCKED_RESERVE';
-      throw err;
-    }
+    if (addresses.has(blocked)) return false;
   }
+  return true;
 }
 
 interface AuthCtx {
