@@ -234,6 +234,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       const targetSyrup = Array.isArray(fallbackRows)
         ? fallbackRows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0)
         : 0;
+      invalidateTokenAccountCache(address, SYRUP_MINT);
       const syrupBal = await getTokenAccountsByOwnerCached(address, SYRUP_MINT, 0);
       const amountSyrup = Math.min(targetSyrup, syrupBal);
       if (amountSyrup > 0) {
