@@ -94,6 +94,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const farming = useMeteoraFarming();
   const liquidity = useMeteoraLiquidity();
   const kamino = useKaminoUsdc();
+  const ondoDR = useOndoUsdyDR();
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
   const kaminoLending = useKaminoLendingPositions(address);
