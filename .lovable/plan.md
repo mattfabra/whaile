@@ -1,73 +1,52 @@
 
 ## Objetivo
 
-Substituir o protocolo por trás do **Dólar Rendendo** (hoje Kamino Lend USDC, com reservas capadas) por **Ondo USDY** — dólar tokenizado lastreado em Treasuries americanos de curto prazo (~4,5% a.a.). Isso separa claramente do "Emprestar/Pegar Emprestado" (que continua no Kamino) e reforça a narrativa de Renda Real (RWA de verdade, não lending DeFi).
+1. **Tirar o USDY do Personal Portfolio** — hoje aparece como token na carteira (Personal Portfolio). Deve aparecer só como **posição aberta** no card "Dólar Rendendo" em "Posições Ativas" e no bloco Renda Real do portfolio (igual à Renda Fixa Americana com syrupUSDC).
+2. **Atualizar a consciência do Alfred** — ele ainda pensa que Dólar Rendendo = Kamino. Precisa saber que agora é **Ondo USDY** (Treasuries tokenizadas) e conseguir explicar o produto ao usuário.
 
-Também limpar automaticamente o card fantasma de Dólar Rendendo que aparece sem saldo real.
+---
 
-## Por que Ondo USDY
+## Mudanças
 
-- É RWA autêntico: cada USDY é lastreado ~1:1 em T-Bills + depósitos bancários custodiados.
-- Yield distribuído por rebase do preço (USDY sobe frente ao USD ao longo do tempo), sem cToken/juros de pool.
-- Já é o mesmo motor por trás da "Renda Fixa Americana" via `RwaOndoUsdySection`, então a integração on-chain já existe no projeto — só falta expor como produto separado "Dólar Rendendo" (com naming e copy próprios) usando **um asset key distinto** para não misturar posições.
+### 1. Ocultar USDY do Personal Portfolio (`src/config/knownTokens.ts`)
+Adicionar entrada para o mint USDY (`A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6`) com `isInvestmentToken: true`, symbol `USDY`, name `"Dólar Rendendo"`. O filtro em `useOnchainAssets.ts` já exclui tokens com essa flag do Personal Portfolio (mesmo padrão de syrupUSDC/kUSDC/bSOL/jitoSOL).
 
-## Escopo
+### 2. Mostrar Dólar Rendendo como posição
+- **`src/hooks/positions/usePositionsSnapshot.ts`**: adicionar `useOndoUsdyDR` ao snapshot. Ampliar o `productKey` union para incluir `"ondo-dr"` e emitir a linha `rwa-ONDO-USDY-DR` quando `ondoDR.balance > 0`. Remover o push do `kamino` como "Dólar Rendendo" (Kamino continua disponível para Emprestar/Pegar Emprestado, mas não é mais Renda Real).
+- **`src/components/earn/Posicoes.tsx`** (seção "Minha Renda Real", ~linha 511): trocar `{ key: 'kamino', name: 'Dólar Rendendo', hook: kamino }` por `{ key: 'ondo-dr', name: 'Dólar Rendendo', hook: ondoDR }` usando o hook `useOndoUsdyDR`. Manter Maple e Protected.
+- **`src/components/portfolio/RealYieldBlock.tsx`**: trocar a linha do Kamino pela linha do Ondo USDY-DR (`tokenLabel: "<balance> USDY"`, usando `useOndoUsdyDR` no lugar de `useKaminoUsdc`).
 
-### 1. Backend / Hook
+### 3. Atualizar consciência do Alfred (`supabase/functions/alfred-chat/index.ts`)
+Reescrever a seção de Renda Real (linhas ~189-205) e a desambiguação Kamino (~222-244):
 
-Criar `src/hooks/rwa/useOndoUsdyDolarRendendo.ts` (ou reaproveitar `useOndoUsdy` parametrizando o asset key):
+- **Produto 1 (Dólar Rendendo)**: agora é **Ondo Finance USDY**, ~4,5% a.a., lastreado em títulos do Tesouro dos EUA de curto prazo. `productKey: ondo-dr`.
+- Manter Renda Fixa Americana (Maple) e Investimento Protegido (recalibrar mistura se necessário — sugestão: 70% Ondo USDY + 30% Maple, ~5,6% a.a. média).
+- **Desambiguação Kamino**: Kamino não é mais Renda Real. Kamino agora é **exclusivamente** Emprestar/Pegar Emprestado (SOL/USDT/USDC). Qualquer pedido "quero render USDC / dólar rendendo" roteia para `renda_real` com `productKey: ondo-dr` (Ondo USDY), **não** Kamino.
+- Adicionar bloco explicativo curto sobre Ondo/USDY que o Alfred pode usar quando o usuário perguntar "o que é isso?":
+  > USDY é um token emitido pela Ondo Finance, lastreado 1:1 em títulos do Tesouro americano (T-Bills) de curto prazo e depósitos bancários. O rendimento (~4,5% a.a.) vem dos juros pagos pelo governo dos EUA e é distribuído automaticamente via *rebase* (o preço do USDY sobe em relação ao USD ao longo do tempo). Regulado, auditado, resgate a qualquer momento.
+- Atualizar a lista de "NUNCA mencione" — remover `Ondo` e `USDY` de lá; adicionar `Kamino Renda Real` / `Kamino USDC yield`.
+- Atualizar template de resposta padrão (linhas 200-204) para refletir Ondo em vez de Kamino no primeiro item.
 
-- Novo asset key: `ONDO-USDY-DR` (Dólar Rendendo), separado do `ONDO-USDY` da Renda Fixa Americana.
-- Reusa build/redeem já existentes do Ondo (mint via swap USDC→USDY, resgate via USDY→USDC no Jupiter).
-- Grava em `rwa_investments` com asset = `ONDO-USDY-DR`.
-- APY exibido: 4,5% a.a. (indicativo, alinhado à taxa efetiva do USDY).
+### 4. Alfred executor (`src/hooks/useAlfredOperationExecutor.ts`)
+Já foi apontado para Ondo em turnos anteriores — confirmar que o mapeamento `productKey → hook` usa `ondo-dr` (ou string equivalente) chamando `useOndoUsdyDR.deposit/withdraw` para Dólar Rendendo. Ajustar só se ainda houver referência a `kamino` para esse produto.
 
-### 2. Componente do card
+### 5. Context snapshot enviado ao Alfred
+Em `src/services/alfred/alfredService.ts` o tipo `rwa[].productKey` é `"kamino" | "maple" | "protected"`. Ampliar para incluir `"ondo-dr"` e passar a chave correta em quem monta o snapshot (procurar por onde `productKey` é preenchido — provavelmente `usePositionsSnapshot` → contexto do Alfred).
 
-Atualizar `src/components/earn/rwa/DolarRendendoCard.tsx` (ou equivalente dentro de `RwaSection`) para:
-
-- Consumir o novo hook Ondo em vez de `useKaminoUsdc`.
-- Continuar exibindo saldo, APY, botões Investir/Resgatar com os modais atuais (`RwaInvestModal`, `RwaRedeemModal`).
-- Copy do card: "Dólar Rendendo — Seu dólar rendendo com lastro em títulos do Tesouro dos EUA (Ondo USDY). ~4,5% a.a."
-
-### 3. Aposentar rota Kamino do Dólar Rendendo
-
-- `useKaminoUsdc` deixa de ser chamado pelo card do Dólar Rendendo.
-- Mantemos o hook no código (para não quebrar histórico), mas o card não o usa mais. Kamino segue vivo em Emprestar/Pegar Emprestado.
-
-### 4. Limpeza da posição fantasma
-
-Dois níveis:
-
-**a) Frontend defensivo** — em `useOndoUsdyDolarRendendo` (e também um patch idêntico em `useKaminoUsdc` para posições legadas):
-- Se `refresh()` detecta saldo on-chain = 0 (USDY = 0 na wallet) E há linhas em `rwa_investments` para esse asset, deletar as linhas órfãs automaticamente e zerar cache.
-- Só executa a limpeza depois que o fetch on-chain retornou com sucesso (não em erro/timeout — para não apagar dados quando o RPC falha).
-
-**b) Migração de limpeza única** para varrer lixo já existente:
-- Deletar de `rwa_investments` linhas com asset em (`KAMINO-USDC`, `KAMINO-SYRUPUSDC`) para carteiras cujo saldo on-chain reportado é 0. Como não temos como checar on-chain via SQL, a limpeza é feita client-side no primeiro `refresh` pós-deploy. **Não faremos SQL destrutivo em massa** — só limpeza reativa por carteira.
-
-### 5. Alfred
-
-- Atualizar prompt / mapeamento em `useAlfredOperationExecutor` para que "colocar X em dólar rendendo" execute o fluxo Ondo USDY-DR (não Kamino).
-- Renda Fixa Americana continua apontando para USDY original — sem mudança.
+---
 
 ## Detalhes técnicos
 
-- **Asset key strategy**: `ONDO-USDY-DR` vs `ONDO-USDY` permite dois cards independentes usando o mesmo token subjacente. O saldo do card é a soma de `amount_usdc` filtrada por asset key — não pelo saldo bruto de USDY na wallet.
-- **Trade-off**: como o saldo real de USDY na wallet é único, se o usuário tiver os dois produtos (Dólar Rendendo + Renda Fixa Americana) e sacar tudo de um, precisamos garantir que o resgate consome apenas a fração correspondente ao asset key (via Jupiter, com quantidade calculada pela soma DB do próprio asset key).
-- **APY display**: hardcoded 4.5% no card, consistente com a taxa média das T-Bills refletida no rebase do USDY.
-- **Sem novas tabelas**: `rwa_investments` já suporta qualquer asset key string.
-- **Sem novos secrets**.
+- **Não mexer** em `useKaminoUsdc.ts` — Kamino continua funcionando para Emprestar/Pegar Emprestado. Só deixa de ser exibido como "Dólar Rendendo" em Renda Real.
+- **Migração de dados**: usuários antigos com posição Kamino residual (`rwa_investments` com asset `KAMINO-USDC`) continuam vendo o card via `useKaminoUsdc` **apenas** enquanto houver saldo on-chain. Como não é mais listado em Posicoes/RealYieldBlock, essas posições legacy ficam invisíveis. Se algum usuário reportar, resgatar manualmente via console ou adicionar uma linha extra opcional em Posicoes para "Kamino (legado)" — decidir caso apareça.
+- **APY do Investimento Protegido**: recalcular se trocarmos Kamino por Ondo na composição (Ondo 4,5% × 0,7 + Maple 8% × 0,3 = 5,55% a.a.).
 
 ## Arquivos afetados
 
-- `src/hooks/rwa/useOndoUsdyDolarRendendo.ts` (novo) — ou refactor de `useOndoUsdy` aceitando `assetKey` como parâmetro
-- `src/components/earn/rwa/` — card do Dólar Rendendo passa a usar Ondo
-- `src/hooks/useAlfredOperationExecutor.ts` — routing do Alfred
-- `src/hooks/rwa/useKaminoUsdc.ts` — patch de auto-limpeza de posições fantasma (defensivo, mesmo sem uso ativo)
-
-## Fora de escopo
-
-- Não removeremos código do Kamino Lend USDC.
-- Não mudaremos Emprestar/Pegar Emprestado.
-- Não mexeremos em Renda Fixa Americana existente.
+- `src/config/knownTokens.ts` (adicionar USDY)
+- `src/hooks/positions/usePositionsSnapshot.ts` (Ondo DR no lugar de Kamino em Renda Real)
+- `src/components/earn/Posicoes.tsx` (linha 511)
+- `src/components/portfolio/RealYieldBlock.tsx`
+- `src/services/alfred/alfredService.ts` (tipo `productKey`)
+- `supabase/functions/alfred-chat/index.ts` (system prompt Renda Real + explicação Ondo)
+- `src/hooks/useAlfredOperationExecutor.ts` (verificação)
