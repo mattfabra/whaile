@@ -166,7 +166,6 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
 
   const withdraw = useCallback(async (onSignatureSent?: (sig: string) => void) => {
     if (!address) return { success: false, error: 'Carteira não conectada' };
-    setStatus('withdrawing');
     setError(null);
     try {
       // Quanto USDY este produto (DR) representa? Soma amount_usdy das linhas DR
@@ -186,10 +185,16 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       const onchainBal = await fetchUsdyBalance(address);
       if (onchainBal === null) throw new Error('Não foi possível ler saldo on-chain. Tente novamente.');
 
-      const amountToSwap = Math.min(targetUsdy, onchainBal);
+      // Fallback: se DB não tem amount_usdy registrado (linhas antigas), usa
+      // tudo que está on-chain como base do resgate.
+      const baseAmount = targetUsdy > 0 ? Math.min(targetUsdy, onchainBal) : onchainBal;
+      const amountToSwap = baseAmount;
+
+      console.log('[OndoUsdyDR][withdraw]', { targetUsdy, onchainBal, amountToSwap });
 
       if (amountToSwap <= 0) {
         // Nada on-chain para resgatar — apenas limpar rows órfãos.
+        console.log('[OndoUsdyDR][withdraw] nada on-chain — limpando linhas órfãs');
         const { error: delErr } = await supabase
           .from('rwa_investments' as any)
           .delete()
@@ -198,17 +203,32 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         if (delErr) console.error('[OndoUsdyDR] FALHA delete órfão:', delErr);
         clearCachedRwaBalance(address, ASSET);
         setBalance(0);
-        setStatus('success');
-        setTimeout(() => setStatus('idle'), 3000);
         return { success: true };
       }
 
-      const quote = await jupiterService.getQuote('USDY', 'USDC', amountToSwap, 150, {
+      setStatus('withdrawing');
+
+      // 1ª tentativa: rota otimizada (filtros restritivos)
+      let quote = await jupiterService.getQuote('USDY', 'USDC', amountToSwap, 150, {
         excludeDexes: 'Phoenix,Openbook,Openbook V2',
         restrictIntermediateTokens: true,
         maxAccounts: 32,
-      });
-      if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDY → USDC');
+      }).catch((e) => { console.warn('[OndoUsdyDR][withdraw] quote restrita falhou:', e?.message); return null; });
+
+      // 2ª tentativa: rota aberta com slippage maior
+      if (!quote?.rawQuote) {
+        console.log('[OndoUsdyDR][withdraw] tentando rota aberta USDY→USDC…');
+        quote = await jupiterService.getQuote('USDY', 'USDC', amountToSwap, 300).catch((e) => {
+          console.warn('[OndoUsdyDR][withdraw] quote aberta falhou:', e?.message);
+          return null;
+        });
+      }
+
+      if (!quote?.rawQuote) {
+        throw new Error('Não foi possível obter rota USDY → USDC no momento. Tente novamente em instantes.');
+      }
+
+      console.log('[OndoUsdyDR][withdraw] quote OK, executando swap…', { outAmount: quote.outputAmount });
       const signFn = async (tx: any) => signVersionedTx(tx, address);
       const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
       if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');
@@ -232,12 +252,14 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       return { success: true, txSignature: result.txSignature };
     } catch (e: any) {
       const msg = e?.message || 'Erro ao resgatar';
+      console.error('[OndoUsdyDR][withdraw] erro:', msg);
       setError(msg);
       setStatus('error');
       setTimeout(() => setStatus('idle'), 3000);
       return { success: false, error: msg };
     }
   }, [address, signVersionedTx, refresh]);
+
 
   return { balance, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh };
 };

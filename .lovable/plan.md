@@ -1,52 +1,40 @@
+## Problema
 
-## Objetivo
+Ao clicar em **Resgatar** no card "Dólar Rendendo" (Ondo USDY) — ou pedir para o Alfred resgatar — a assinatura do Privy **não abre** e o resgate falha silenciosamente. O depósito USDC → USDY funciona, mas o caminho de saída USDY → USDC não chega a pedir assinatura.
 
-1. **Tirar o USDY do Personal Portfolio** — hoje aparece como token na carteira (Personal Portfolio). Deve aparecer só como **posição aberta** no card "Dólar Rendendo" em "Posições Ativas" e no bloco Renda Real do portfolio (igual à Renda Fixa Americana com syrupUSDC).
-2. **Atualizar a consciência do Alfred** — ele ainda pensa que Dólar Rendendo = Kamino. Precisa saber que agora é **Ondo USDY** (Treasuries tokenizadas) e conseguir explicar o produto ao usuário.
+## Diagnóstico
 
----
+O fluxo em `useOndoUsdyDR.withdraw()` executa várias etapas **antes** de chamar `signVersionedTx`:
 
-## Mudanças
+1. `SELECT amount_usdy FROM rwa_investments …` — se `amount_usdy` estiver `null`/ausente, `targetUsdy = 0`.
+2. `fetchUsdyBalance(address)` — se falhar, `throw` antes da assinatura.
+3. Se `Math.min(targetUsdy, onchainBal) <= 0` → o hook **não chama Jupiter nem pede assinatura**; apenas apaga as linhas da DB e retorna `success:true` sem swap.
+4. `jupiterService.getQuote('USDY', 'USDC', …)` com filtros restritivos (`excludeDexes`, `restrictIntermediateTokens`, `maxAccounts:32`) — se a rota USDY→USDC não fechar sob esses filtros, `quote` vem `null` e a função lança antes de assinar.
 
-### 1. Ocultar USDY do Personal Portfolio (`src/config/knownTokens.ts`)
-Adicionar entrada para o mint USDY (`A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6`) com `isInvestmentToken: true`, symbol `USDY`, name `"Dólar Rendendo"`. O filtro em `useOnchainAssets.ts` já exclui tokens com essa flag do Personal Portfolio (mesmo padrão de syrupUSDC/kUSDC/bSOL/jitoSOL).
+Além disso, `USDY` não está no dicionário `KNOWN_DECIMALS` de `jupiterService.ts` (cai no default 6 — que hoje coincide, mas fica frágil), e nenhum `console.log`/`toast` cobre o caso "quote null" para dar sinal ao usuário/dev.
 
-### 2. Mostrar Dólar Rendendo como posição
-- **`src/hooks/positions/usePositionsSnapshot.ts`**: adicionar `useOndoUsdyDR` ao snapshot. Ampliar o `productKey` union para incluir `"ondo-dr"` e emitir a linha `rwa-ONDO-USDY-DR` quando `ondoDR.balance > 0`. Remover o push do `kamino` como "Dólar Rendendo" (Kamino continua disponível para Emprestar/Pegar Emprestado, mas não é mais Renda Real).
-- **`src/components/earn/Posicoes.tsx`** (seção "Minha Renda Real", ~linha 511): trocar `{ key: 'kamino', name: 'Dólar Rendendo', hook: kamino }` por `{ key: 'ondo-dr', name: 'Dólar Rendendo', hook: ondoDR }` usando o hook `useOndoUsdyDR`. Manter Maple e Protected.
-- **`src/components/portfolio/RealYieldBlock.tsx`**: trocar a linha do Kamino pela linha do Ondo USDY-DR (`tokenLabel: "<balance> USDY"`, usando `useOndoUsdyDR` no lugar de `useKaminoUsdc`).
+Nenhum log de Jupiter USDY→USDC apareceu na rede — o mais provável é a etapa (3) ou (4): a soma `amount_usdy` está zerada ou a rota restrita não fecha, então o modal Privy nunca abre.
 
-### 3. Atualizar consciência do Alfred (`supabase/functions/alfred-chat/index.ts`)
-Reescrever a seção de Renda Real (linhas ~189-205) e a desambiguação Kamino (~222-244):
+## Plano
 
-- **Produto 1 (Dólar Rendendo)**: agora é **Ondo Finance USDY**, ~4,5% a.a., lastreado em títulos do Tesouro dos EUA de curto prazo. `productKey: ondo-dr`.
-- Manter Renda Fixa Americana (Maple) e Investimento Protegido (recalibrar mistura se necessário — sugestão: 70% Ondo USDY + 30% Maple, ~5,6% a.a. média).
-- **Desambiguação Kamino**: Kamino não é mais Renda Real. Kamino agora é **exclusivamente** Emprestar/Pegar Emprestado (SOL/USDT/USDC). Qualquer pedido "quero render USDC / dólar rendendo" roteia para `renda_real` com `productKey: ondo-dr` (Ondo USDY), **não** Kamino.
-- Adicionar bloco explicativo curto sobre Ondo/USDY que o Alfred pode usar quando o usuário perguntar "o que é isso?":
-  > USDY é um token emitido pela Ondo Finance, lastreado 1:1 em títulos do Tesouro americano (T-Bills) de curto prazo e depósitos bancários. O rendimento (~4,5% a.a.) vem dos juros pagos pelo governo dos EUA e é distribuído automaticamente via *rebase* (o preço do USDY sobe em relação ao USD ao longo do tempo). Regulado, auditado, resgate a qualquer momento.
-- Atualizar a lista de "NUNCA mencione" — remover `Ondo` e `USDY` de lá; adicionar `Kamino Renda Real` / `Kamino USDC yield`.
-- Atualizar template de resposta padrão (linhas 200-204) para refletir Ondo em vez de Kamino no primeiro item.
+### 1. Endurecer `useOndoUsdyDR.withdraw()` (`src/hooks/rwa/useOndoUsdyDR.ts`)
+- Fallback de quantidade: se `targetUsdy` (soma DB) ≤ 0, usar `onchainBal` como base (resgatar tudo que estiver on-chain marcado como USDY). Só entrar no "apenas apagar linhas órfãs" quando **on-chain também é 0**.
+- Logar cada etapa com `console.log('[OndoUsdyDR][withdraw] …')` (targetUsdy, onchainBal, amountToSwap, resultado do quote) — para futuros diagnósticos.
+- Fallback de rota Jupiter: primeira tentativa com os filtros atuais; se `quote?.rawQuote` vier `null`, tentar novamente **sem** `excludeDexes` / `restrictIntermediateTokens` / `maxAccounts` e com `slippageBps: 300`.
+- Mensagens de erro específicas: "Não foi possível obter rota USDY→USDC. Tente novamente em instantes." em vez de erro genérico, e propagar via `toast`.
+- Garantir `setStatus('withdrawing')` só depois das validações locais para que o botão não trave se o quote falhar cedo.
 
-### 4. Alfred executor (`src/hooks/useAlfredOperationExecutor.ts`)
-Já foi apontado para Ondo em turnos anteriores — confirmar que o mapeamento `productKey → hook` usa `ondo-dr` (ou string equivalente) chamando `useOndoUsdyDR.deposit/withdraw` para Dólar Rendendo. Ajustar só se ainda houver referência a `kamino` para esse produto.
+### 2. Corrigir metadata USDY em `jupiterService.ts`
+- Adicionar `USDY: 6` em `KNOWN_DECIMALS` (dentro de `findTokenBySymbol`) para consistência.
 
-### 5. Context snapshot enviado ao Alfred
-Em `src/services/alfred/alfredService.ts` o tipo `rwa[].productKey` é `"kamino" | "maple" | "protected"`. Ampliar para incluir `"ondo-dr"` e passar a chave correta em quem monta o snapshot (procurar por onde `productKey` é preenchido — provavelmente `usePositionsSnapshot` → contexto do Alfred).
+### 3. Wiring do Alfred (`useAlfredOperationExecutor.ts`)
+- Verificar que `renda_real_resgate` com `product: "ondo-dr"` cai no mesmo `product.withdraw()` já corrigido — nenhuma mudança de lógica prevista, apenas confirmação e um log de entrada.
 
----
+### 4. Validação
+- Testar manualmente pelo card "Resgatar" e pelo Alfred ("resgatar dólar rendendo"): confirmar que o modal Privy abre, a assinatura acontece, a transação confirma e as linhas em `rwa_investments` são apagadas.
+- Se a rota USDY→USDC realmente estiver indisponível no Jupiter no momento, o toast passa a explicar isso claramente em vez de simplesmente não fazer nada.
 
-## Detalhes técnicos
+## Escopo
 
-- **Não mexer** em `useKaminoUsdc.ts` — Kamino continua funcionando para Emprestar/Pegar Emprestado. Só deixa de ser exibido como "Dólar Rendendo" em Renda Real.
-- **Migração de dados**: usuários antigos com posição Kamino residual (`rwa_investments` com asset `KAMINO-USDC`) continuam vendo o card via `useKaminoUsdc` **apenas** enquanto houver saldo on-chain. Como não é mais listado em Posicoes/RealYieldBlock, essas posições legacy ficam invisíveis. Se algum usuário reportar, resgatar manualmente via console ou adicionar uma linha extra opcional em Posicoes para "Kamino (legado)" — decidir caso apareça.
-- **APY do Investimento Protegido**: recalcular se trocarmos Kamino por Ondo na composição (Ondo 4,5% × 0,7 + Maple 8% × 0,3 = 5,55% a.a.).
-
-## Arquivos afetados
-
-- `src/config/knownTokens.ts` (adicionar USDY)
-- `src/hooks/positions/usePositionsSnapshot.ts` (Ondo DR no lugar de Kamino em Renda Real)
-- `src/components/earn/Posicoes.tsx` (linha 511)
-- `src/components/portfolio/RealYieldBlock.tsx`
-- `src/services/alfred/alfredService.ts` (tipo `productKey`)
-- `supabase/functions/alfred-chat/index.ts` (system prompt Renda Real + explicação Ondo)
-- `src/hooks/useAlfredOperationExecutor.ts` (verificação)
+- Frontend/hook apenas: `src/hooks/rwa/useOndoUsdyDR.ts` e um ajuste pequeno em `src/services/solana/jupiterService.ts`.
+- **Sem** mudanças em UI global, em outras posições (Kamino, Maple, Meteora), em RLS ou em edge functions.
