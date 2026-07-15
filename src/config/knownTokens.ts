@@ -55,6 +55,14 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     isInvestmentToken: true,
   },
   {
+    // Ondo Finance USDY — exibido como "Dólar Rendendo" (Treasuries tokenizadas)
+    address: 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6',
+    symbol: 'USDY',
+    name: 'Dólar Rendendo',
+    decimals: 6,
+    isInvestmentToken: true,
+  },
+  {
     // Kamino Reserve Collateral (USDC) — "Dólar Rendendo"
     address: 'B8V6WVjPxW1UGwVDfxH2d2r8SyT4cqn7dQRK6XneVa7D',
     symbol: 'kUSDC',
