@@ -156,6 +156,12 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'kamino-usdc-deposit' },
         }));
+        setBalance((prev) => {
+          const next = prev + amountUsdc;
+          setCachedRwaBalance(address, KAMINO_ASSET, next);
+          return next;
+        });
+        invalidateTokenAccountCache(address, SYRUP_MINT);
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
         void refresh();
