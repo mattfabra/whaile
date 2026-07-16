@@ -378,7 +378,10 @@ export const useSolanaStaking = (
   const premiumSolEquivalent =
     balances.premiumSolEquivalent > EPS
       ? balances.premiumSolEquivalent
-      : premiumWithdrawn ? 0 : contextJitoBalance * FALLBACK_JITO_RATE;
+      : premiumWithdrawn ? 0 : Math.max(
+          balances.premiumPrincipalSol,
+          contextJitoBalance * FALLBACK_JITO_RATE,
+        );
   const classicBalance =
     balances.classicBalance > EPS
       ? balances.classicBalance
@@ -386,7 +389,10 @@ export const useSolanaStaking = (
   const classicSolEquivalent =
     balances.classicSolEquivalent > EPS
       ? balances.classicSolEquivalent
-      : classicWithdrawn ? 0 : contextBsolBalance * FALLBACK_BSOL_RATE;
+      : classicWithdrawn ? 0 : Math.max(
+          balances.classicPrincipalSol,
+          contextBsolBalance * FALLBACK_BSOL_RATE,
+        );
 
   return {
     ...balances,
