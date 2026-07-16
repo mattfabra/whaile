@@ -80,12 +80,17 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
     const onchainErrored = onchain === null;
     const onchainNum = onchain ?? 0;
     const cached = getCachedRwaBalance(address, ASSET);
-    const candidate = Math.max(onchainNum, dbBalance);
+    // DB é a fonte de verdade do PRINCIPAL (valor que o usuário pediu para
+    // investir). O on-chain só serve para detectar posição zerada e calcular
+    // rendimento. Nunca substitui o principal por um valor menor causado
+    // por slippage/spread do swap USDC→USDY.
     let finalBal: number;
-    if (candidate > 0) {
-      finalBal = candidate;
+    if (dbBalance > 0) {
+      finalBal = dbBalance;
     } else if (onchainErrored) {
       finalBal = Math.max(cached, dbBalance);
+    } else if (onchainNum > 0) {
+      finalBal = onchainNum;
     } else {
       finalBal = cached;
     }
