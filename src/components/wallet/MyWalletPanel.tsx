@@ -2,12 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, LogOut, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Copy, Lock, ExternalLink, Loader2, Coins, Send, QrCode, History, ArrowLeft, LogOut, AlertTriangle, CheckCircle2, ChevronDown } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { QRCodeSVG } from 'qrcode.react';
 import { sendSolTransfer, sendSplTransfer, isValidSolanaAddress } from '@/services/solana/solanaTransferService';
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
@@ -384,21 +383,26 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
         <div className={variant === 'page' ? 'space-y-4' : 'mt-6 space-y-4'}>
           <div className="space-y-2">
             <label className="text-xs text-muted-foreground font-medium">Token</label>
-            <Select value={sendToken} onValueChange={(v) => { setSendToken(v); setSendAmount(''); }}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="SOL">SOL — {solBalance.toFixed(4)} disponível</SelectItem>
+            <div className="relative">
+              <select
+                value={sendToken}
+                onChange={(e) => { setSendToken(e.target.value); setSendAmount(''); }}
+                aria-label="Token para envio"
+                className="flex h-10 w-full appearance-none items-center rounded-md border border-input bg-background px-3 py-2 pr-9 text-sm text-foreground ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="SOL">SOL — {solBalance.toFixed(4)} disponível</option>
                 {tokensWithBalance.map((token, i) => {
                   const resolved = resolveToken(token.mint);
                   const sym = token.symbol || resolved.symbol;
                   return (
-                    <SelectItem key={i} value={token.mint}>
+                    <option key={i} value={token.mint}>
                       {sym} — {token.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} disponível
-                    </SelectItem>
+                    </option>
                   );
                 })}
-              </SelectContent>
-            </Select>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" />
+            </div>
           </div>
 
           <div className="space-y-2">
