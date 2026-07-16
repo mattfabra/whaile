@@ -261,6 +261,8 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       clearCachedRwaBalance(address, ASSET);
       invalidateTokenAccountCache(address, USDY_MINT);
       setBalance(0);
+      emitRwaBalanceChanged(address, ASSET, 0);
+
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       void refresh();
