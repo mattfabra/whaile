@@ -182,7 +182,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
     // Guard: ensure Privy signing pipeline is ready BEFORE starting the transfer
     const readiness = validateSignReady(walletAddress);
-    if (!readiness.ok) {
+    if (readiness.ok !== true) {
       toast.error(readiness.reason);
       return;
     }
