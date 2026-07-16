@@ -188,6 +188,30 @@ export function KaminoLendingTab() {
       const result = await sendKaminoLendingTransaction(signedTx);
 
       if (result.success) {
+        // Ajuste do principal no DB: se resgate total, apaga todas as linhas
+        // KAMINO-LENDING-<TOKEN>; se parcial, insere linha negativa para
+        // manter o somatório coerente com o valor efetivamente resgatado.
+        try {
+          if (isAll) {
+            await supabase
+              .from('rwa_investments' as any)
+              .delete()
+              .eq('wallet_address', address)
+              .eq('asset', `KAMINO-LENDING-${withdrawModal}`);
+          } else {
+            await supabase
+              .from('rwa_investments' as any)
+              .insert({
+                wallet_address: address,
+                asset: `KAMINO-LENDING-${withdrawModal}`,
+                amount_usdc: -amount,
+                amount_usdy: -amount,
+                tx_hash: result.txSignature || null,
+              });
+          }
+        } catch (e) {
+          console.warn('[KaminoLending] falha ao ajustar principal no DB:', e);
+        }
         toast.success(isAll ? 'Posição resgatada por completo!' : 'Resgate realizado com sucesso!');
         setWithdrawModal(null);
         setWithdrawAmount('');
