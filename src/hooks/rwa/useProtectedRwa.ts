@@ -31,7 +31,10 @@ import {
   getCachedRwaBalance,
   setCachedRwaBalance,
   clearCachedRwaBalance,
+  emitRwaBalanceChanged,
+  subscribeRwaBalanceChanged,
 } from './rwaBalanceCache';
+
 
 const ASSET_KAMINO = 'PROTECTED-KAMINO';
 const ASSET_METEORA = 'PROTECTED-METEORA';
@@ -92,6 +95,15 @@ export const useProtectedRwa = (): UseRwaProduct => {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
+  useEffect(
+    () => subscribeRwaBalanceChanged(CACHE_ASSET, ({ wallet, balance }) => {
+      if (wallet.toLowerCase() !== (address || '').toLowerCase()) return;
+      setBalance(balance);
+      if (balance === 0) setFirstDepositAt(null);
+    }),
+    [address],
+  );
+
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
