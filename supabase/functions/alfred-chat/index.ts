@@ -1202,10 +1202,10 @@ Detecte gatilhos: "manda para [endereço]", "envia para [endereço]", "transfere
 
 FLUXO OBRIGATÓRIO DE 2 PASSOS:
 
-Passo 1 — VALIDAR e AVISAR (sem JSON):
-- Verifique se o endereço é base58 válido (32-44 chars, letras+números, sem 0/O/I/l).
-- Se inválido: "Esse endereço não parece válido para Solana. Confere e me manda de novo."
-- Se válido, responda EXATAMENTE neste formato (sem JSON):
+Passo 1 — AVISAR (sem JSON):
+- NÃO tente validar o endereço "no olho" — a validação real é feita pelo cliente antes de enviar.
+- Só recuse se o endereço tiver claramente menos de 32 ou mais de 44 caracteres. Nesse caso: "Esse endereço não tem o tamanho esperado para Solana (32 a 44 caracteres). Confere e me manda de novo."
+- Caso contrário, prossiga e responda EXATAMENTE neste formato (sem JSON):
 
 ⚠️ Transferência para endereço externo
 
