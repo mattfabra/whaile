@@ -68,44 +68,10 @@ SelectScrollDownButton.displayName =
 const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", ...props }, ref) => {
-  // Fix: on both mobile touch AND some desktop setups (touch-capable laptops,
-  // fast clicks), the pointer sequence started on the Trigger can retarget to
-  // the just-opened Content and immediately trigger a selection/close.
-  // We swallow any pointer/mouse/touch events on the Content for a short
-  // window after it mounts (matching the open animation), which cancels the
-  // phantom click while keeping keyboard/normal interaction intact.
-  // See radix-ui/primitives#1658, shadcn-ui/ui#927.
-  const readyRef = React.useRef(false);
-  const composedRef = React.useCallback(
-    (node: HTMLDivElement | null) => {
-      if (typeof ref === "function") ref(node);
-      else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
-      if (node) {
-        readyRef.current = false;
-        const swallow = (e: Event) => {
-          if (!readyRef.current) {
-            e.stopPropagation();
-            e.preventDefault();
-          }
-        };
-        const opts: AddEventListenerOptions = { capture: true };
-        node.addEventListener("pointerdown", swallow, opts);
-        node.addEventListener("pointerup", swallow, opts);
-        node.addEventListener("mousedown", swallow, opts);
-        node.addEventListener("mouseup", swallow, opts);
-        node.addEventListener("click", swallow, opts);
-        node.addEventListener("touchstart", swallow, opts);
-        node.addEventListener("touchend", swallow, opts);
-        window.setTimeout(() => { readyRef.current = true; }, 300);
-      }
-    },
-    [ref]
-  );
-  return (
+>(({ className, children, position = "popper", ...props }, ref) => (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
-      ref={composedRef}
+      ref={ref}
       className={cn(
         "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         position === "popper" &&
@@ -128,8 +94,7 @@ const SelectContent = React.forwardRef<
       <SelectScrollDownButton />
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
-  );
-})
+))
 
 SelectContent.displayName = SelectPrimitive.Content.displayName
 
