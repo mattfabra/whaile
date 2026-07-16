@@ -80,13 +80,20 @@ export const useMapleSyrup = (): UseRwaProduct => {
     const onchainErrored = onchain === null;
     const onchainNum = onchain ?? 0;
     const cached = getCachedRwaBalance(address, ASSET);
-    const candidate = Math.max(onchainNum, dbBalance);
+    // DB é a fonte de verdade do PRINCIPAL (valor que o usuário pediu para
+    // investir). O on-chain só serve para (a) detectar posição zerada e
+    // (b) calcular yield futuro. Nunca substitui o principal por um valor
+    // menor causado por slippage/spread do swap.
     let finalBal: number;
-    if (candidate > 0) {
-      finalBal = candidate;
+    if (dbBalance > 0) {
+      finalBal = dbBalance;
     } else if (onchainErrored) {
       // RPC failed → never erase a known position.
       finalBal = Math.max(cached, dbBalance);
+    } else if (onchainNum > 0) {
+      // Sem linhas no DB mas há saldo on-chain → posição criada por outro
+      // caminho; exibe o que a chain diz.
+      finalBal = onchainNum;
     } else {
       // RPC said 0 and DB said 0 → keep cached value. A real withdraw clears
       // the cache explicitly via clearCachedRwaBalance.

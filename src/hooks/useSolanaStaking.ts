@@ -26,6 +26,8 @@ interface StakingBalances {
   premiumSolEquivalent: number;
   classicEarnings: number | null;
   premiumEarnings: number | null;
+  classicPrincipalSol: number;
+  premiumPrincipalSol: number;
 }
 
 // Supabase helpers for deposit tracking
@@ -77,7 +79,8 @@ export const useSolanaStaking = (
   const [balances, setBalances] = useState<StakingBalances>({
     classicBalance: 0, premiumBalance: 0,
     classicSolEquivalent: 0, premiumSolEquivalent: 0,
-    classicEarnings: null, premiumEarnings: null
+    classicEarnings: null, premiumEarnings: null,
+    classicPrincipalSol: 0, premiumPrincipalSol: 0,
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
@@ -176,18 +179,37 @@ export const useSolanaStaking = (
       delete recentlyWithdrawnRef.current[type];
     }
 
-    const earnings = await calculateEarnings(read.solEquivalent, type);
+    // Principal do DB = valor exato que o usuário pediu para investir (sem
+    // sofrer slippage/spread do swap SOL→LST). É o que exibimos como "valor
+    // investido". Usamos o max(dbPrincipal, on-chain SOL equivalent) para
+    // nunca mostrar principal menor que o pedido, e o yield é medido em
+    // cima do principal, floored em 0 no início.
+    const dbPrincipal = (await getStoredDeposit(walletAddress, type)) || 0;
+    const displaySolEquivalent = Math.max(dbPrincipal, read.solEquivalent);
+    const earnings = dbPrincipal > 0 ? Math.max(0, read.solEquivalent - dbPrincipal) : null;
 
     setBalances(p => ({
       ...p,
       ...(type === 'classic'
-        ? { classicBalance: read.tokenBalance, classicSolEquivalent: read.solEquivalent, classicEarnings: earnings }
-        : { premiumBalance: read.tokenBalance, premiumSolEquivalent: read.solEquivalent, premiumEarnings: earnings }),
+        ? {
+            classicBalance: read.tokenBalance,
+            classicSolEquivalent: displaySolEquivalent,
+            classicEarnings: earnings,
+            classicPrincipalSol: dbPrincipal,
+          }
+        : {
+            premiumBalance: read.tokenBalance,
+            premiumSolEquivalent: displaySolEquivalent,
+            premiumEarnings: earnings,
+            premiumPrincipalSol: dbPrincipal,
+          }),
     }));
 
     console.log(`[useSolanaStaking] refresh ${type}`, {
       tokenBalance: read.tokenBalance,
-      solEquivalent: read.solEquivalent,
+      onchainSolEquivalent: read.solEquivalent,
+      dbPrincipal,
+      displaySolEquivalent,
       prevToken,
       prevSol,
     });
@@ -296,8 +318,8 @@ export const useSolanaStaking = (
     setBalances(p => ({
       ...p,
       ...(type === 'classic'
-        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null }
-        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null }),
+        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null, classicPrincipalSol: 0 }
+        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null, premiumPrincipalSol: 0 }),
     }));
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;
@@ -356,7 +378,10 @@ export const useSolanaStaking = (
   const premiumSolEquivalent =
     balances.premiumSolEquivalent > EPS
       ? balances.premiumSolEquivalent
-      : premiumWithdrawn ? 0 : contextJitoBalance * FALLBACK_JITO_RATE;
+      : premiumWithdrawn ? 0 : Math.max(
+          balances.premiumPrincipalSol,
+          contextJitoBalance * FALLBACK_JITO_RATE,
+        );
   const classicBalance =
     balances.classicBalance > EPS
       ? balances.classicBalance
@@ -364,7 +389,10 @@ export const useSolanaStaking = (
   const classicSolEquivalent =
     balances.classicSolEquivalent > EPS
       ? balances.classicSolEquivalent
-      : classicWithdrawn ? 0 : contextBsolBalance * FALLBACK_BSOL_RATE;
+      : classicWithdrawn ? 0 : Math.max(
+          balances.classicPrincipalSol,
+          contextBsolBalance * FALLBACK_BSOL_RATE,
+        );
 
   return {
     ...balances,
