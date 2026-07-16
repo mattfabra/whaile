@@ -100,12 +100,15 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     const onchainErrored = onchain === null;
     const onchainNum = onchain ?? 0;
     const cached = getCachedRwaBalance(address, KAMINO_ASSET);
-    const candidate = Math.max(onchainNum, dbBalance);
+    // DB é a fonte de verdade do PRINCIPAL. Só cai para on-chain quando
+    // não há linhas no DB para esta carteira.
     let finalBal: number;
-    if (candidate > 0) {
-      finalBal = candidate;
+    if (dbBalance > 0) {
+      finalBal = dbBalance;
     } else if (onchainErrored) {
       finalBal = Math.max(cached, dbBalance);
+    } else if (onchainNum > 0) {
+      finalBal = onchainNum;
     } else {
       finalBal = cached;
     }
