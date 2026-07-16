@@ -24,7 +24,10 @@ import {
   getCachedRwaBalance,
   setCachedRwaBalance,
   clearCachedRwaBalance,
+  emitRwaBalanceChanged,
+  subscribeRwaBalanceChanged,
 } from './rwaBalanceCache';
+
 
 const USDY_MINT = 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6';
 const ASSET = 'ONDO-USDY-DR';
@@ -111,6 +114,16 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
+  // Sincronização instantânea entre instâncias do mesmo hook.
+  useEffect(
+    () => subscribeRwaBalanceChanged(ASSET, ({ wallet, balance }) => {
+      if (wallet.toLowerCase() !== (address || '').toLowerCase()) return;
+      setBalance(balance);
+      if (balance === 0) setFirstDepositAt(null);
+    }),
+    [address],
+  );
+
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
