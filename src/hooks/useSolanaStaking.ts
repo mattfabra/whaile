@@ -79,7 +79,8 @@ export const useSolanaStaking = (
   const [balances, setBalances] = useState<StakingBalances>({
     classicBalance: 0, premiumBalance: 0,
     classicSolEquivalent: 0, premiumSolEquivalent: 0,
-    classicEarnings: null, premiumEarnings: null
+    classicEarnings: null, premiumEarnings: null,
+    classicPrincipalSol: 0, premiumPrincipalSol: 0,
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
