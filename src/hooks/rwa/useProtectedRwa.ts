@@ -165,9 +165,17 @@ export const useProtectedRwa = (): UseRwaProduct => {
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'protected-rwa-deposit' },
         }));
+        // Optimistic: soma total investido para refletir imediatamente em todas as instâncias.
+        setBalance((prev) => {
+          const next = prev + kaminoPart + meteoraPart;
+          setCachedRwaBalance(address, CACHE_ASSET, next);
+          emitRwaBalanceChanged(address, CACHE_ASSET, next);
+          return next;
+        });
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
         void refresh();
+
         return { success: true, txSignature: mRes.txSignature };
       } catch (e: any) {
         const msg = e?.message || 'Erro ao realizar Investimento Protegido';
@@ -250,6 +258,8 @@ export const useProtectedRwa = (): UseRwaProduct => {
       setStatus('success');
       clearCachedRwaBalance(address, CACHE_ASSET);
       setBalance(0);
+      emitRwaBalanceChanged(address, CACHE_ASSET, 0);
+
       setTimeout(() => setStatus('idle'), 3000);
       void refresh();
       return { success: true };
