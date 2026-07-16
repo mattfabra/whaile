@@ -26,6 +26,8 @@ interface StakingBalances {
   premiumSolEquivalent: number;
   classicEarnings: number | null;
   premiumEarnings: number | null;
+  classicPrincipalSol: number;
+  premiumPrincipalSol: number;
 }
 
 // Supabase helpers for deposit tracking
