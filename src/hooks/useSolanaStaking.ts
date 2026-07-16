@@ -179,18 +179,37 @@ export const useSolanaStaking = (
       delete recentlyWithdrawnRef.current[type];
     }
 
-    const earnings = await calculateEarnings(read.solEquivalent, type);
+    // Principal do DB = valor exato que o usuário pediu para investir (sem
+    // sofrer slippage/spread do swap SOL→LST). É o que exibimos como "valor
+    // investido". Usamos o max(dbPrincipal, on-chain SOL equivalent) para
+    // nunca mostrar principal menor que o pedido, e o yield é medido em
+    // cima do principal, floored em 0 no início.
+    const dbPrincipal = (await getStoredDeposit(walletAddress, type)) || 0;
+    const displaySolEquivalent = Math.max(dbPrincipal, read.solEquivalent);
+    const earnings = dbPrincipal > 0 ? Math.max(0, read.solEquivalent - dbPrincipal) : null;
 
     setBalances(p => ({
       ...p,
       ...(type === 'classic'
-        ? { classicBalance: read.tokenBalance, classicSolEquivalent: read.solEquivalent, classicEarnings: earnings }
-        : { premiumBalance: read.tokenBalance, premiumSolEquivalent: read.solEquivalent, premiumEarnings: earnings }),
+        ? {
+            classicBalance: read.tokenBalance,
+            classicSolEquivalent: displaySolEquivalent,
+            classicEarnings: earnings,
+            classicPrincipalSol: dbPrincipal,
+          }
+        : {
+            premiumBalance: read.tokenBalance,
+            premiumSolEquivalent: displaySolEquivalent,
+            premiumEarnings: earnings,
+            premiumPrincipalSol: dbPrincipal,
+          }),
     }));
 
     console.log(`[useSolanaStaking] refresh ${type}`, {
       tokenBalance: read.tokenBalance,
-      solEquivalent: read.solEquivalent,
+      onchainSolEquivalent: read.solEquivalent,
+      dbPrincipal,
+      displaySolEquivalent,
       prevToken,
       prevSol,
     });
