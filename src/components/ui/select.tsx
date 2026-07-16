@@ -69,17 +69,35 @@ const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
 >(({ className, children, position = "popper", ...props }, ref) => {
-  // Fix: on mobile/touch devices, the phantom `click` synthesized after
-  // `touchstart` on the trigger fires on the just-opened Content and closes
-  // it immediately. Blocking the touchstart default on the portal content
-  // cancels that synthetic click while keeping pointer events working.
-  // See radix-ui/primitives#1658 and shadcn-ui/ui#927.
+  // Fix: on both mobile touch AND some desktop setups (touch-capable laptops,
+  // fast clicks), the pointer sequence started on the Trigger can retarget to
+  // the just-opened Content and immediately trigger a selection/close.
+  // We swallow any pointer/mouse/touch events on the Content for a short
+  // window after it mounts (matching the open animation), which cancels the
+  // phantom click while keeping keyboard/normal interaction intact.
+  // See radix-ui/primitives#1658, shadcn-ui/ui#927.
+  const readyRef = React.useRef(false);
   const composedRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       if (typeof ref === "function") ref(node);
       else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
       if (node) {
-        node.ontouchstart = (e) => e.preventDefault();
+        readyRef.current = false;
+        const swallow = (e: Event) => {
+          if (!readyRef.current) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        };
+        const opts: AddEventListenerOptions = { capture: true };
+        node.addEventListener("pointerdown", swallow, opts);
+        node.addEventListener("pointerup", swallow, opts);
+        node.addEventListener("mousedown", swallow, opts);
+        node.addEventListener("mouseup", swallow, opts);
+        node.addEventListener("click", swallow, opts);
+        node.addEventListener("touchstart", swallow, opts);
+        node.addEventListener("touchend", swallow, opts);
+        window.setTimeout(() => { readyRef.current = true; }, 300);
       }
     },
     [ref]
@@ -112,6 +130,7 @@ const SelectContent = React.forwardRef<
   </SelectPrimitive.Portal>
   );
 })
+
 SelectContent.displayName = SelectPrimitive.Content.displayName
 
 const SelectLabel = React.forwardRef<
