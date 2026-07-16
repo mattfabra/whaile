@@ -587,9 +587,19 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
         side="right"
         className="w-full sm:max-w-md overflow-y-auto"
         onPointerDownOutside={(e) => {
+          const target = e.target as Element | null;
+          if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
+            e.preventDefault();
+            return;
+          }
           if (Date.now() - justOpenedAt < 350) e.preventDefault();
         }}
         onInteractOutside={(e) => {
+          const target = e.target as Element | null;
+          if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
+            e.preventDefault();
+            return;
+          }
           if (Date.now() - justOpenedAt < 350) e.preventDefault();
         }}
       >
