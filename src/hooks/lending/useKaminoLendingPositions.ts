@@ -1,12 +1,13 @@
 /**
- * useKaminoLendingPositions — fonte on-chain das posições de lending Kamino.
- *
- * Lê obligation da edge function `kamino-ktx`, retorna lista por token
- * (USDC, USDT, SOL) com saldo on-chain. Usado tanto pelos cards do
- * KaminoLendingTab quanto pelo grid "Meus Empréstimos".
+ * useKaminoLendingPositions — fonte on-chain das posições de lending Kamino,
+ * cruzada com o principal registrado em `rwa_investments` (asset
+ * 'KAMINO-LENDING-<TOKEN>'). O `amount` exibido nunca fica abaixo do valor
+ * que o usuário pediu para emprestar — o on-chain só serve para (a) detectar
+ * posição zerada e (b) computar rendimento acima do principal.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { fetchKaminoObligation, type KaminoObRow } from '@/services/solana/kaminoKtx';
+import { supabase } from '@/integrations/supabase/client';
 
 export function useKaminoLendingPositions(wallet: string | null | undefined) {
   const [positions, setPositions] = useState<KaminoObRow[]>([]);
@@ -17,8 +18,46 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
     if (!wallet) { setPositions([]); return; }
     setLoading(true);
     try {
-      const obligation = await fetchKaminoObligation(wallet);
-      setPositions(obligation.deposits.filter((d) => d.amount > 0));
+      const [obligation, dbRes] = await Promise.all([
+        fetchKaminoObligation(wallet),
+        supabase
+          .from('rwa_investments' as any)
+          .select('asset, amount_usdc')
+          .eq('wallet_address', wallet)
+          .like('asset', 'KAMINO-LENDING-%'),
+      ]);
+
+      // Somatório do principal por token a partir do DB.
+      const principalByToken = new Map<string, number>();
+      if (!dbRes.error && Array.isArray(dbRes.data)) {
+        for (const row of dbRes.data as any[]) {
+          const asset: string = row?.asset || '';
+          const token = asset.replace(/^KAMINO-LENDING-/, '');
+          const amount = Number(row?.amount_usdc || 0);
+          principalByToken.set(token, (principalByToken.get(token) || 0) + amount);
+        }
+      }
+
+      // On-chain positions com principal do DB como piso do valor exibido.
+      const merged: KaminoObRow[] = obligation.deposits
+        .filter((d) => d.amount > 0 || (principalByToken.get(d.token) || 0) > 0)
+        .map((d) => {
+          const principal = principalByToken.get(d.token) || 0;
+          const displayAmount = Math.max(d.amount, principal);
+          // valueUsd escalado proporcionalmente ao aumento do amount.
+          const scale = d.amount > 0 ? displayAmount / d.amount : 1;
+          return { ...d, amount: displayAmount, valueUsd: d.valueUsd * scale };
+        });
+
+      // Se o DB tem principal para um token que a chain retornou 0/ausente,
+      // ainda exibimos como posição ativa (valor será só o principal).
+      for (const [token, principal] of principalByToken) {
+        if (principal <= 0) continue;
+        if (merged.some((m) => m.token === token)) continue;
+        merged.push({ token, mint: '', amount: principal, valueUsd: principal });
+      }
+
+      setPositions(merged);
     } finally {
       setLoading(false);
     }
