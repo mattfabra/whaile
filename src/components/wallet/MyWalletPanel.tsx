@@ -14,6 +14,7 @@ import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { AddFundsButton } from '@/components/onramp/AddFundsButton';
+import { useSolanaSign } from '@/hooks/useSolanaSign';
 
 interface MyWalletPanelProps {
   open: boolean;
@@ -57,7 +58,8 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   onRequestOpen,
   onRequestClose,
 }) => {
-  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, connectExternalWallet, logout, signTransaction } = useUnifiedWallet();
+  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
+  const { signLegacyTx, validateSignReady } = useSolanaSign();
   const { rate: usdBrl } = useUsdBrlRate();
   const solUsd = useSolUsdPrice();
 
@@ -177,6 +179,14 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
   const handleConfirmSend = useCallback(async () => {
     if (!walletAddress || !selectedTokenInfo) return;
+
+    // Guard: ensure Privy signing pipeline is ready BEFORE starting the transfer
+    const readiness = validateSignReady(walletAddress);
+    if (readiness.ok !== true) {
+      toast.error(readiness.reason);
+      return;
+    }
+
     setIsSending(true);
 
     const timeoutPromise = new Promise<{ success: false; error: string }>((resolve) =>
@@ -185,8 +195,8 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 
     try {
       const sendPromise = sendToken === 'SOL'
-        ? sendSolTransfer(walletAddress, sendTo.trim(), amountNum, signTransaction)
-        : sendSplTransfer(walletAddress, sendTo.trim(), sendToken, amountNum, signTransaction);
+        ? sendSolTransfer(walletAddress, sendTo.trim(), amountNum, signLegacyTx)
+        : sendSplTransfer(walletAddress, sendTo.trim(), sendToken, amountNum, signLegacyTx);
 
       const result = await Promise.race([sendPromise, timeoutPromise]);
 
@@ -210,7 +220,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     } finally {
       setIsSending(false);
     }
-  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signTransaction, refreshBalance, resetSendState]);
+  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signLegacyTx, validateSignReady, refreshBalance, resetSendState]);
 
   const tokensWithBalance = tokens.filter(t => t.amount > 0);
   const topSpacing = variant === 'page' ? 'space-y-6' : 'mt-6 space-y-6';
@@ -577,9 +587,19 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
         side="right"
         className="w-full sm:max-w-md overflow-y-auto"
         onPointerDownOutside={(e) => {
+          const target = e.target as Element | null;
+          if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
+            e.preventDefault();
+            return;
+          }
           if (Date.now() - justOpenedAt < 350) e.preventDefault();
         }}
         onInteractOutside={(e) => {
+          const target = e.target as Element | null;
+          if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
+            e.preventDefault();
+            return;
+          }
           if (Date.now() - justOpenedAt < 350) e.preventDefault();
         }}
       >
