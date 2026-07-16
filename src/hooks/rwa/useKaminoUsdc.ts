@@ -300,6 +300,8 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       setBalance(0);
+      emitRwaBalanceChanged(address, KAMINO_ASSET, 0);
+
       void refresh();
       return { success: true, txSignature: firstSig };
     } catch (e: any) {
