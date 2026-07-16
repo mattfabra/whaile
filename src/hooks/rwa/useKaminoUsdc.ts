@@ -183,8 +183,10 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         setBalance((prev) => {
           const next = prev + amountUsdc;
           setCachedRwaBalance(address, KAMINO_ASSET, next);
+          emitRwaBalanceChanged(address, KAMINO_ASSET, next);
           return next;
         });
+
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
         void refresh();
