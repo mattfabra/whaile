@@ -1,60 +1,87 @@
 ## Problema
 
-Ao investir ou resgatar em **Renda Real**, os cards que mostram a posição (grid "Minha Renda Real" em Posições, "Posições Ativas" na Home e o bloco "Renda Real" na Home) só atualizam depois de segundos — às vezes é preciso recarregar ou trocar de página.
+Depois de investir (via Alfred ou manualmente), o "valor investido" exibido na posição fica ligeiramente **abaixo** do valor pedido. Já foi corrigido em Liquidez; agora precisa ser corrigido em Renda Real (Dólar Rendendo/Ondo, Renda Fixa Americana/Maple, Investimento Protegido), Staking (bSOL clássico e jitoSOL premium) e Lending (SOL e USDT via Kamino).
 
-## Causa raiz
+### Por que acontece
 
-Cada hook de RWA (`useOndoUsdyDR`, `useMapleSyrup`, `useKaminoUsdc`, `useProtectedRwa`) é instanciado **independentemente** em 4 lugares (RwaSection, Posicoes, usePositionsSnapshot e RealYieldBlock). Cada instância tem seu próprio `useState('balance')`.
+Todos esses produtos usam Jupiter swap ou depósito via protocolo externo, então o saldo **on-chain** logo após o depósito reflete o token que o usuário recebeu, não o valor bruto que ele enviou:
 
-Quando a instância do `RwaSection` finaliza a operação:
-- Atualiza otimisticamente **apenas o próprio state**.
-- Dispara `portfolio-updated`, que os outros consumidores escutam via `subscribeToPortfolioUpdate` — com **coalesce de 2500 ms** — e só então chamam `refresh()`.
-- O `refresh()` depende de RPC/DB que podem levar mais alguns segundos para refletir a mudança (finalização Solana + invalidação de cache).
+- **Staking**: `SOL → bSOL/jitoSOL` via Jupiter (slippage 100 bps + rounding). Ex.: 1 SOL vira ~0.977 bSOL; ao ler on-chain, `solEquivalent = 0.977 × rate ≈ 0.995 SOL`. Aparece 0.995 em vez de 1.
+- **Renda Real (Ondo/Maple)**: `USDC → USDY / syrupUSDC` via Jupiter (slippage + spread). O DB registra `amount_usdc = 1` (requested), mas se o `refresh` roda antes do row aparecer no SELECT (ou se DB read falha), o `Math.max(onchain, db)` usa o saldo on-chain (~0.94) e aparece menos.
+- **Lending Kamino**: o card lê `obligation.deposits.amount` on-chain, que carrega arredondamento do protocolo. Não há linha no DB registrando o valor exato que o usuário pediu para depositar.
 
-Resultado: as outras instâncias ficam com valor antigo até o refresh eventualmente propagar.
+### Solução (padrão único, já validado em Liquidez)
 
-## Solução
+Adotar em todos os produtos: **o valor exibido como "principal / valor investido" vem sempre do DB (o valor que o usuário pediu)**, não do on-chain. O on-chain só é usado para:
+- Detectar se a posição ainda existe (0 = zerada).
+- Calcular `yield = valor_atual_on_chain − principal_db`, floored em 0 no início (nunca mostrar principal negativo/menor).
 
-Criar um canal **cross-instance imediato** de mudança de saldo de RWA, sem depender do coalesce nem de round-trip RPC.
+## Arquivos a alterar
 
-### 1. Novo utilitário `src/hooks/rwa/rwaBalanceCache.ts`
+### 1. Renda Real (`src/hooks/rwa/`)
 
-Adicionar helpers de pub/sub em cima do cache já existente:
-- `emitRwaBalanceChanged(wallet, asset, balance)` — dispara um `CustomEvent('rwa-balance-changed')` com `{ wallet, asset, balance }` e atualiza o cache (usando `confirmedZero: true` quando `balance === 0`).
-- `subscribeRwaBalanceChanged(handler)` — helper para hooks se inscreverem, filtrando por `asset` interno.
+**`useOndoUsdyDR.ts`, `useMapleSyrup.ts`, `useKaminoUsdc.ts`, `useProtectedRwa.ts`**
 
-### 2. Cada hook RWA (`useOndoUsdyDR`, `useMapleSyrup`, `useKaminoUsdc`, `useProtectedRwa`)
+- Reescrever `refresh()` para que o `balance` (principal exibido) priorize **`dbBalance` sempre que houver linhas**, em vez de `Math.max(onchain, db)`.
+- Só cair para on-chain quando `dbBalance === 0` (nenhuma linha no DB) — nesse caso a posição foi criada por outro caminho e mostramos o que a chain diz.
+- Se o SELECT falhar (403/timeout), manter o `cached` anterior — nunca substituir por um número menor.
+- No `deposit()`: reforçar o update otimista `emitRwaBalanceChanged(address, ASSET, prev + amountUsdc)` **antes** do `refresh()` (já feito) e garantir que o `refresh` posterior não sobrescreva com valor menor (a nova regra `db > 0 ⇒ usa db` cuida disso).
+- No `withdraw()`: manter o comportamento atual (zera tudo).
 
-- No **deposit success**: além de `setBalance(prev + amountUsdc)`, chamar `emitRwaBalanceChanged(address, ASSET, novoSaldo)` **imediatamente** após o swap confirmar (antes do `void refresh()`).
-- No **withdraw success**: além de `setBalance(0)`, chamar `emitRwaBalanceChanged(address, ASSET, 0)` imediatamente.
-- Adicionar `useEffect` que escuta `rwa-balance-changed` filtrando pelo próprio `ASSET` e `wallet`, e faz `setBalance(payload.balance)` sem esperar refresh nem RPC.
+### 2. Staking (`src/hooks/useSolanaStaking.ts`)
 
-Isso garante que TODAS as instâncias do mesmo hook (em qualquer parte da árvore) reflitam a mudança em <16 ms.
+- Adicionar novo campo derivado `classicPrincipalSol` / `premiumPrincipalSol` = `getStoredDeposit(wallet, type)` (soma de `staking_deposits.amount_sol`).
+- Alterar o retorno do hook para expor `principalSol` (valor investido do DB) além de `solEquivalent` (valor on-chain atual).
+- `earnings = max(0, solEquivalent - principalSol)` — nunca negativo no início.
+- Ajustar os componentes que exibem "valor investido" (`EarnStaking.tsx`, cards de posição de staking em `MinhasPosicoes`, `RealYieldBlock` e `usePositionsSnapshot`) para usar `principalSol` como principal e mostrar `earnings` separado. O `solEquivalent` continua usado só para o botão "resgatar tudo" e para o cálculo interno do yield.
 
-### 3. Preservar o refresh de reconciliação
+### 3. Lending Kamino (`src/hooks/lending/`)
 
-O `void refresh()` existente continua rodando em background para reconciliar com estado on-chain (por exemplo, valor final exato após rebase do USDY). Se o refresh retornar um valor diferente do otimista, ele sobrescreve normalmente.
+- Criar migração `lending_deposits` (wallet_address, token, amount, tx_hash, created_at) + policies (owner-only) + grants — mesmo padrão de `rwa_investments`.
+- Em `KaminoLendingTab.tsx` (fluxo de depósito), após o swap/deposit confirmar, inserir linha em `lending_deposits` com o `amount` originalmente pedido pelo usuário.
+- Em `useKaminoLendingPositions.ts`: além do `obligation.deposits` on-chain, buscar o somatório de `lending_deposits` do usuário por token (subtraindo saques registrados). Retornar por token:
+  - `principal = max(sum(db_deposits) - sum(db_withdraws), 0)`
+  - `onchain = obligation.deposits[token].amount`
+  - `displayAmount = principal > 0 ? principal : onchain` (mesma regra do RWA).
+- No fluxo de resgate (`useLending`/`KaminoLendingTab`): inserir linha negativa em `lending_deposits` (ou `lending_withdrawals`) com o valor efetivamente resgatado, para o principal cair corretamente.
 
-### 4. Validação manual
+### 4. Alfred (`src/hooks/useAlfredOperationExecutor.ts`)
 
-- **Investir** em Dólar Rendendo com carteira conectada:
-  - Card em Renda Real deve mostrar o novo saldo assim que o swap confirmar.
-  - Grid "Minha Renda Real" em Posições deve aparecer imediatamente ao trocar de aba.
-  - "Posições Ativas" e bloco "Renda Real" na Home devem refletir o novo saldo sem reload.
-- **Resgatar** a mesma posição:
-  - Card deve sumir do grid de Posições e do bloco Home sem reload.
-- Repetir com Maple (Renda Fixa) e Investimento Protegido.
+- Já passa `amount` bruto para cada hook — nenhuma alteração no valor enviado. Só garantir que, para staking/lending/RWA via Alfred, o valor originalmente solicitado seja o que entra em `deposit(amount)` (é o caso hoje). Nada muda aqui além de uma verificação.
 
 ## Detalhes técnicos
 
-**Arquivos alterados:**
-- `src/hooks/rwa/rwaBalanceCache.ts` — adicionar `emitRwaBalanceChanged` / `subscribeRwaBalanceChanged`.
-- `src/hooks/rwa/useOndoUsdyDR.ts` — emitir evento + subscrever.
-- `src/hooks/rwa/useMapleSyrup.ts` — idem.
-- `src/hooks/rwa/useKaminoUsdc.ts` — idem.
-- `src/hooks/rwa/useProtectedRwa.ts` — idem (emitir por sub-produto conforme suas regras internas de composição).
+**Regra unificada em todos os hooks**:
+```ts
+const finalPrincipal =
+  dbRows.length > 0 ? dbBalance :          // DB é a verdade quando há linhas
+  onchainErrored     ? cached :             // DB vazio + RPC erro → cache
+                       onchainBalance;      // DB vazio + RPC ok → chain
+```
 
-**O que NÃO muda:**
-- `usePositionsSnapshot` continua agregando via hooks — a atualização acontece porque os hooks agora sincronizam entre si.
-- `subscribeToPortfolioUpdate` (coalesce 2500 ms) permanece para reconciliação assíncrona.
-- Nenhuma mudança em modais, componentes de UI ou lógica de swap/DB.
+**Migração SQL** (esboço):
+```sql
+CREATE TABLE public.lending_deposits (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  wallet_address text NOT NULL,
+  token text NOT NULL,               -- 'SOL' | 'USDT' | 'USDC'
+  amount numeric NOT NULL,           -- positivo = depósito, negativo = resgate
+  tx_hash text,
+  created_at timestamptz DEFAULT now()
+);
+GRANT SELECT, INSERT ON public.lending_deposits TO authenticated;
+GRANT ALL ON public.lending_deposits TO service_role;
+ALTER TABLE public.lending_deposits ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "owner_rw" ON public.lending_deposits
+  FOR ALL TO authenticated
+  USING (wallet_address = current_setting('request.jwt.claims', true)::json->>'wallet_address')
+  WITH CHECK (wallet_address = current_setting('request.jwt.claims', true)::json->>'wallet_address');
+```
+(o predicado da RLS será ajustado para o mesmo padrão que já usamos em `rwa_investments`.)
+
+## O que NÃO muda
+
+- Valores efetivamente enviados on-chain continuam iguais (o swap/deposit do protocolo é o mesmo).
+- Yield real (rendimento) continua vindo do on-chain — o que muda é só a **exibição do principal**, que passa a ser o valor pedido pelo usuário.
+- Taxas Whaile (0.1% swap, 5% rendimento, 0.1% borrow) permanecem intactas.
+- Fluxo do Alfred, assinatura Privy e modais existentes seguem funcionando.
