@@ -20,7 +20,10 @@ import {
   getCachedRwaBalance,
   setCachedRwaBalance,
   clearCachedRwaBalance,
+  emitRwaBalanceChanged,
+  subscribeRwaBalanceChanged,
 } from './rwaBalanceCache';
+
 
 const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
 const ASSET = 'MAPLE-SYRUPUSDC';
@@ -98,6 +101,15 @@ export const useMapleSyrup = (): UseRwaProduct => {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
+  useEffect(
+    () => subscribeRwaBalanceChanged(ASSET, ({ wallet, balance }) => {
+      if (wallet.toLowerCase() !== (address || '').toLowerCase()) return;
+      setBalance(balance);
+      if (balance === 0) setFirstDepositAt(null);
+    }),
+    [address],
+  );
+
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
