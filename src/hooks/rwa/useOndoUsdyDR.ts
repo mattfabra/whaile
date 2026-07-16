@@ -218,6 +218,8 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         if (delErr) console.error('[OndoUsdyDR] FALHA delete órfão:', delErr);
         clearCachedRwaBalance(address, ASSET);
         setBalance(0);
+        emitRwaBalanceChanged(address, ASSET, 0);
+
         return { success: true };
       }
 
