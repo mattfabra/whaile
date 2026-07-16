@@ -1,40 +1,60 @@
 ## Problema
 
-Ao clicar em **Resgatar** no card "Dólar Rendendo" (Ondo USDY) — ou pedir para o Alfred resgatar — a assinatura do Privy **não abre** e o resgate falha silenciosamente. O depósito USDC → USDY funciona, mas o caminho de saída USDY → USDC não chega a pedir assinatura.
+Ao investir ou resgatar em **Renda Real**, os cards que mostram a posição (grid "Minha Renda Real" em Posições, "Posições Ativas" na Home e o bloco "Renda Real" na Home) só atualizam depois de segundos — às vezes é preciso recarregar ou trocar de página.
 
-## Diagnóstico
+## Causa raiz
 
-O fluxo em `useOndoUsdyDR.withdraw()` executa várias etapas **antes** de chamar `signVersionedTx`:
+Cada hook de RWA (`useOndoUsdyDR`, `useMapleSyrup`, `useKaminoUsdc`, `useProtectedRwa`) é instanciado **independentemente** em 4 lugares (RwaSection, Posicoes, usePositionsSnapshot e RealYieldBlock). Cada instância tem seu próprio `useState('balance')`.
 
-1. `SELECT amount_usdy FROM rwa_investments …` — se `amount_usdy` estiver `null`/ausente, `targetUsdy = 0`.
-2. `fetchUsdyBalance(address)` — se falhar, `throw` antes da assinatura.
-3. Se `Math.min(targetUsdy, onchainBal) <= 0` → o hook **não chama Jupiter nem pede assinatura**; apenas apaga as linhas da DB e retorna `success:true` sem swap.
-4. `jupiterService.getQuote('USDY', 'USDC', …)` com filtros restritivos (`excludeDexes`, `restrictIntermediateTokens`, `maxAccounts:32`) — se a rota USDY→USDC não fechar sob esses filtros, `quote` vem `null` e a função lança antes de assinar.
+Quando a instância do `RwaSection` finaliza a operação:
+- Atualiza otimisticamente **apenas o próprio state**.
+- Dispara `portfolio-updated`, que os outros consumidores escutam via `subscribeToPortfolioUpdate` — com **coalesce de 2500 ms** — e só então chamam `refresh()`.
+- O `refresh()` depende de RPC/DB que podem levar mais alguns segundos para refletir a mudança (finalização Solana + invalidação de cache).
 
-Além disso, `USDY` não está no dicionário `KNOWN_DECIMALS` de `jupiterService.ts` (cai no default 6 — que hoje coincide, mas fica frágil), e nenhum `console.log`/`toast` cobre o caso "quote null" para dar sinal ao usuário/dev.
+Resultado: as outras instâncias ficam com valor antigo até o refresh eventualmente propagar.
 
-Nenhum log de Jupiter USDY→USDC apareceu na rede — o mais provável é a etapa (3) ou (4): a soma `amount_usdy` está zerada ou a rota restrita não fecha, então o modal Privy nunca abre.
+## Solução
 
-## Plano
+Criar um canal **cross-instance imediato** de mudança de saldo de RWA, sem depender do coalesce nem de round-trip RPC.
 
-### 1. Endurecer `useOndoUsdyDR.withdraw()` (`src/hooks/rwa/useOndoUsdyDR.ts`)
-- Fallback de quantidade: se `targetUsdy` (soma DB) ≤ 0, usar `onchainBal` como base (resgatar tudo que estiver on-chain marcado como USDY). Só entrar no "apenas apagar linhas órfãs" quando **on-chain também é 0**.
-- Logar cada etapa com `console.log('[OndoUsdyDR][withdraw] …')` (targetUsdy, onchainBal, amountToSwap, resultado do quote) — para futuros diagnósticos.
-- Fallback de rota Jupiter: primeira tentativa com os filtros atuais; se `quote?.rawQuote` vier `null`, tentar novamente **sem** `excludeDexes` / `restrictIntermediateTokens` / `maxAccounts` e com `slippageBps: 300`.
-- Mensagens de erro específicas: "Não foi possível obter rota USDY→USDC. Tente novamente em instantes." em vez de erro genérico, e propagar via `toast`.
-- Garantir `setStatus('withdrawing')` só depois das validações locais para que o botão não trave se o quote falhar cedo.
+### 1. Novo utilitário `src/hooks/rwa/rwaBalanceCache.ts`
 
-### 2. Corrigir metadata USDY em `jupiterService.ts`
-- Adicionar `USDY: 6` em `KNOWN_DECIMALS` (dentro de `findTokenBySymbol`) para consistência.
+Adicionar helpers de pub/sub em cima do cache já existente:
+- `emitRwaBalanceChanged(wallet, asset, balance)` — dispara um `CustomEvent('rwa-balance-changed')` com `{ wallet, asset, balance }` e atualiza o cache (usando `confirmedZero: true` quando `balance === 0`).
+- `subscribeRwaBalanceChanged(handler)` — helper para hooks se inscreverem, filtrando por `asset` interno.
 
-### 3. Wiring do Alfred (`useAlfredOperationExecutor.ts`)
-- Verificar que `renda_real_resgate` com `product: "ondo-dr"` cai no mesmo `product.withdraw()` já corrigido — nenhuma mudança de lógica prevista, apenas confirmação e um log de entrada.
+### 2. Cada hook RWA (`useOndoUsdyDR`, `useMapleSyrup`, `useKaminoUsdc`, `useProtectedRwa`)
 
-### 4. Validação
-- Testar manualmente pelo card "Resgatar" e pelo Alfred ("resgatar dólar rendendo"): confirmar que o modal Privy abre, a assinatura acontece, a transação confirma e as linhas em `rwa_investments` são apagadas.
-- Se a rota USDY→USDC realmente estiver indisponível no Jupiter no momento, o toast passa a explicar isso claramente em vez de simplesmente não fazer nada.
+- No **deposit success**: além de `setBalance(prev + amountUsdc)`, chamar `emitRwaBalanceChanged(address, ASSET, novoSaldo)` **imediatamente** após o swap confirmar (antes do `void refresh()`).
+- No **withdraw success**: além de `setBalance(0)`, chamar `emitRwaBalanceChanged(address, ASSET, 0)` imediatamente.
+- Adicionar `useEffect` que escuta `rwa-balance-changed` filtrando pelo próprio `ASSET` e `wallet`, e faz `setBalance(payload.balance)` sem esperar refresh nem RPC.
 
-## Escopo
+Isso garante que TODAS as instâncias do mesmo hook (em qualquer parte da árvore) reflitam a mudança em <16 ms.
 
-- Frontend/hook apenas: `src/hooks/rwa/useOndoUsdyDR.ts` e um ajuste pequeno em `src/services/solana/jupiterService.ts`.
-- **Sem** mudanças em UI global, em outras posições (Kamino, Maple, Meteora), em RLS ou em edge functions.
+### 3. Preservar o refresh de reconciliação
+
+O `void refresh()` existente continua rodando em background para reconciliar com estado on-chain (por exemplo, valor final exato após rebase do USDY). Se o refresh retornar um valor diferente do otimista, ele sobrescreve normalmente.
+
+### 4. Validação manual
+
+- **Investir** em Dólar Rendendo com carteira conectada:
+  - Card em Renda Real deve mostrar o novo saldo assim que o swap confirmar.
+  - Grid "Minha Renda Real" em Posições deve aparecer imediatamente ao trocar de aba.
+  - "Posições Ativas" e bloco "Renda Real" na Home devem refletir o novo saldo sem reload.
+- **Resgatar** a mesma posição:
+  - Card deve sumir do grid de Posições e do bloco Home sem reload.
+- Repetir com Maple (Renda Fixa) e Investimento Protegido.
+
+## Detalhes técnicos
+
+**Arquivos alterados:**
+- `src/hooks/rwa/rwaBalanceCache.ts` — adicionar `emitRwaBalanceChanged` / `subscribeRwaBalanceChanged`.
+- `src/hooks/rwa/useOndoUsdyDR.ts` — emitir evento + subscrever.
+- `src/hooks/rwa/useMapleSyrup.ts` — idem.
+- `src/hooks/rwa/useKaminoUsdc.ts` — idem.
+- `src/hooks/rwa/useProtectedRwa.ts` — idem (emitir por sub-produto conforme suas regras internas de composição).
+
+**O que NÃO muda:**
+- `usePositionsSnapshot` continua agregando via hooks — a atualização acontece porque os hooks agora sincronizam entre si.
+- `subscribeToPortfolioUpdate` (coalesce 2500 ms) permanece para reconciliação assíncrona.
+- Nenhuma mudança em modais, componentes de UI ou lógica de swap/DB.

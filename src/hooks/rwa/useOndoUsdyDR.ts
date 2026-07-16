@@ -24,7 +24,10 @@ import {
   getCachedRwaBalance,
   setCachedRwaBalance,
   clearCachedRwaBalance,
+  emitRwaBalanceChanged,
+  subscribeRwaBalanceChanged,
 } from './rwaBalanceCache';
+
 
 const USDY_MINT = 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6';
 const ASSET = 'ONDO-USDY-DR';
@@ -111,6 +114,16 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
+  // Sincronização instantânea entre instâncias do mesmo hook.
+  useEffect(
+    () => subscribeRwaBalanceChanged(ASSET, ({ wallet, balance }) => {
+      if (wallet.toLowerCase() !== (address || '').toLowerCase()) return;
+      setBalance(balance);
+      if (balance === 0) setFirstDepositAt(null);
+    }),
+    [address],
+  );
+
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
@@ -146,8 +159,10 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         setBalance((prev) => {
           const next = prev + amountUsdc;
           setCachedRwaBalance(address, ASSET, next);
+          emitRwaBalanceChanged(address, ASSET, next);
           return next;
         });
+
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
         invalidateTokenAccountCache(address, USDY_MINT);
@@ -203,6 +218,8 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         if (delErr) console.error('[OndoUsdyDR] FALHA delete órfão:', delErr);
         clearCachedRwaBalance(address, ASSET);
         setBalance(0);
+        emitRwaBalanceChanged(address, ASSET, 0);
+
         return { success: true };
       }
 
@@ -246,6 +263,8 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       clearCachedRwaBalance(address, ASSET);
       invalidateTokenAccountCache(address, USDY_MINT);
       setBalance(0);
+      emitRwaBalanceChanged(address, ASSET, 0);
+
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       void refresh();

@@ -20,7 +20,10 @@ import {
   getCachedRwaBalance,
   setCachedRwaBalance,
   clearCachedRwaBalance,
+  emitRwaBalanceChanged,
+  subscribeRwaBalanceChanged,
 } from './rwaBalanceCache';
+
 
 const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
 const ASSET = 'MAPLE-SYRUPUSDC';
@@ -98,6 +101,15 @@ export const useMapleSyrup = (): UseRwaProduct => {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
+  useEffect(
+    () => subscribeRwaBalanceChanged(ASSET, ({ wallet, balance }) => {
+      if (wallet.toLowerCase() !== (address || '').toLowerCase()) return;
+      setBalance(balance);
+      if (balance === 0) setFirstDepositAt(null);
+    }),
+    [address],
+  );
+
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
@@ -140,11 +152,19 @@ export const useMapleSyrup = (): UseRwaProduct => {
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'maple-syrup-deposit' },
         }));
+        // Optimistic: emite mudança imediata para todas as instâncias.
+        setBalance((prev) => {
+          const next = prev + amountUsdc;
+          setCachedRwaBalance(address, ASSET, next);
+          emitRwaBalanceChanged(address, ASSET, next);
+          return next;
+        });
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
         // Fire-and-forget refresh — never block the caller (modal stays
         // "Processando" forever if an RPC hangs inside refresh()).
         void refresh();
+
         return { success: true, txSignature: result.txSignature };
       } catch (e: any) {
         const msg = e?.message || 'Erro ao investir';
@@ -181,8 +201,10 @@ export const useMapleSyrup = (): UseRwaProduct => {
         invalidateTokenAccountCache(address, SYRUP_MINT);
         setStatus('success');
         setBalance(0);
+        emitRwaBalanceChanged(address, ASSET, 0);
         setTimeout(() => setStatus('idle'), 3000);
         return { success: true };
+
       }
       if (onchainBal === null) throw new Error('Não foi possível ler saldo on-chain. Tente novamente.');
 
@@ -219,7 +241,9 @@ export const useMapleSyrup = (): UseRwaProduct => {
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       setBalance(0);
+      emitRwaBalanceChanged(address, ASSET, 0);
       void refresh();
+
       return { success: true, txSignature: result.txSignature };
     } catch (e: any) {
       const msg = e?.message || 'Erro ao resgatar';

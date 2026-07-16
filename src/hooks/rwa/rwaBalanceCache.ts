@@ -81,3 +81,57 @@ export function clearCachedRwaBalance(wallet: string | null | undefined, asset: 
   cache.delete(key(wallet, asset));
   persist();
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// Cross-instance pub/sub para atualização imediata de saldo RWA.
+// Cada hook (useOndoUsdyDR, useMapleSyrup, useKaminoUsdc, useProtectedRwa)
+// é instanciado em vários lugares (RwaSection, Posicoes, usePositionsSnapshot,
+// RealYieldBlock). Sem esse canal, uma instância que executou a operação
+// atualiza só o próprio state; as outras dependem do `portfolio-updated`
+// com coalesce de 2500ms + refresh RPC/DB, o que faz os cards demorarem
+// a aparecer/sumir. Aqui propagamos a mudança em <16ms.
+// ─────────────────────────────────────────────────────────────────────────
+
+export interface RwaBalanceChangedDetail {
+  wallet: string;
+  asset: string;
+  balance: number;
+}
+
+const EVENT_NAME = 'rwa-balance-changed';
+
+/** Emite mudança imediata de saldo + atualiza o cache persistente. */
+export function emitRwaBalanceChanged(
+  wallet: string | null | undefined,
+  asset: string,
+  balance: number,
+): void {
+  if (!wallet || typeof window === 'undefined') return;
+  if (balance > 0) {
+    setCachedRwaBalance(wallet, asset, balance);
+  } else {
+    clearCachedRwaBalance(wallet, asset);
+  }
+  const detail: RwaBalanceChangedDetail = { wallet, asset, balance };
+  window.dispatchEvent(new CustomEvent<RwaBalanceChangedDetail>(EVENT_NAME, { detail }));
+}
+
+/**
+ * Inscreve um handler filtrado por asset. Retorna função de unsubscribe.
+ * O handler recebe o novo `balance` já validado (número finito).
+ */
+export function subscribeRwaBalanceChanged(
+  asset: string,
+  handler: (detail: RwaBalanceChangedDetail) => void,
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const listener = (e: Event) => {
+    const detail = (e as CustomEvent<RwaBalanceChangedDetail>).detail;
+    if (!detail || detail.asset !== asset) return;
+    if (!Number.isFinite(detail.balance)) return;
+    handler(detail);
+  };
+  window.addEventListener(EVENT_NAME, listener);
+  return () => window.removeEventListener(EVENT_NAME, listener);
+}
+

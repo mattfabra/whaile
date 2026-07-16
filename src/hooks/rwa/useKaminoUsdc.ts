@@ -24,7 +24,10 @@ import {
   getCachedRwaBalance,
   setCachedRwaBalance,
   clearCachedRwaBalance,
+  emitRwaBalanceChanged,
+  subscribeRwaBalanceChanged,
 } from './rwaBalanceCache';
+
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 
 export type RwaStatus = 'idle' | 'loading' | 'depositing' | 'withdrawing' | 'success' | 'error';
@@ -131,6 +134,15 @@ export const useKaminoUsdc = (): UseRwaProduct => {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => subscribeToPortfolioUpdate(() => refresh()), [refresh]);
+  useEffect(
+    () => subscribeRwaBalanceChanged(KAMINO_ASSET, ({ wallet, balance }) => {
+      if (wallet.toLowerCase() !== (address || '').toLowerCase()) return;
+      setBalance(balance);
+      if (balance === 0) setFirstDepositAt(null);
+    }),
+    [address],
+  );
+
 
   const deposit = useCallback(
     async (amountUsdc: number, onSignatureSent?: (sig: string) => void) => {
@@ -171,8 +183,10 @@ export const useKaminoUsdc = (): UseRwaProduct => {
         setBalance((prev) => {
           const next = prev + amountUsdc;
           setCachedRwaBalance(address, KAMINO_ASSET, next);
+          emitRwaBalanceChanged(address, KAMINO_ASSET, next);
           return next;
         });
+
         setStatus('success');
         setTimeout(() => setStatus('idle'), 3000);
         void refresh();
@@ -286,6 +300,8 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
       setBalance(0);
+      emitRwaBalanceChanged(address, KAMINO_ASSET, 0);
+
       void refresh();
       return { success: true, txSignature: firstSig };
     } catch (e: any) {
