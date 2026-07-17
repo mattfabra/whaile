@@ -46,6 +46,8 @@ export interface PositionsSnapshot {
     title: string;
     tokenBalance: number;
     solEquivalent: number;
+    principalSol: number;
+    earningsSol: number;
   }>;
   farmingPositions: Array<{
     id: string;
@@ -70,6 +72,8 @@ export interface PositionsSnapshot {
     token: string;
     amount: number;
     apy: number;
+    principal: number;
+    earningsAmount: number;
   }>;
   summary: {
     totalCurrentUsd: number;
