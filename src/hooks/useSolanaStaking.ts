@@ -179,6 +179,21 @@ export const useSolanaStaking = (
       delete recentlyWithdrawnRef.current[type];
     }
 
+    // Auto-heal ghost positions: on-chain confirmed 0 but DB still has residual
+    // principal (from prior withdraw rounding). Insert a compensating negative
+    // entry so getStoredDeposit returns 0 and the UI stops showing a phantom.
+    if (read.tokenBalance < EPS && withdrawingTypeRef.current !== type) {
+      const dbResidual = await getStoredDeposit(walletAddress, type);
+      if (dbResidual && dbResidual > EPS) {
+        console.warn(`[useSolanaStaking] auto-healing ghost ${type} position: zeroing DB residual of ${dbResidual} SOL`);
+        try {
+          await subtractStoredDeposit(walletAddress, type, dbResidual);
+        } catch (e) {
+          console.error('[useSolanaStaking] failed to auto-heal residual:', e);
+        }
+      }
+    }
+
     // Principal do DB = valor exato que o usuário pediu para investir (sem
     // sofrer slippage/spread do swap SOL→LST). É o que exibimos como "valor
     // investido". Usamos o max(dbPrincipal, on-chain SOL equivalent) para
