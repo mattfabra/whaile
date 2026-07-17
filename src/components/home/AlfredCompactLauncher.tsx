@@ -9,8 +9,9 @@ const SUGGESTION_CHIPS = [
   { label: "🔄 Trocar moedas", message: "Quero trocar moedas" },
   { label: "📈 Quero investir", message: "Quero investir" },
   { label: "🪙 Fazer staking", message: "Quero fazer staking" },
-  { label: "📚 Me ensine sobre...", message: "Me ensine sobre DeFi, staking e como ganhar rendimentos com cripto" },
-  { label: "❓ Produtos", message: "Me explica os produtos da Whaile" },
+  { label: "📚 Me ensine sobre...", message: "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto" },
+  { label: "❓ Produtos", message: "Me explica de forma bem curta e simples quais são os produtos da Whaile" },
+
 ];
 
 const openAlfred = (message?: string, send = false) => {
