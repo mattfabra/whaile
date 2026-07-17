@@ -1,35 +1,41 @@
 ## Objetivo
 
-Fazer o valor exibido no `HomeGreeting` (saudação no topo da Home) somar **tudo** que o usuário tem, igual ao card `PortfolioSummary` — hoje ele deixa staking, RWA e lending de fora.
+Encurtar e simplificar as respostas do Alfred quando o usuário clica nas pills educacionais/informativas ("Me ensine sobre...", "Produtos", "Meu rendimento", "Trocar moedas", "Quero investir", "Fazer staking"). Hoje a resposta educacional vem longa, com jargão e várias camadas — precisa ficar curta, em linguagem de leigo, sem soar chata para quem já sabe um pouco.
 
-## Diagnóstico
+## O que muda
 
-Em `src/components/home/HomeGreeting.tsx`:
+### 1. `supabase/functions/alfred-chat/index.ts` — regras novas no system prompt
 
-```ts
-const extraPositionsUsd = (summary?.liquidityCurrentUsd || 0) + (summary?.farmingCurrentUsd || 0);
-```
+Adicionar um bloco explícito **"RESPOSTAS EDUCACIONAIS / EXPLICATIVAS"** com regras duras:
 
-Faltam `stakingCurrentUsd`, `rwaCurrentUsd` e `lendingCurrentUsd`. Em `PortfolioSummary.tsx` (referência correta) já estão todos os cinco somados.
+- Máximo **6 linhas no total** (contando título + bullets).
+- Linguagem de conversa com amigo: nada de "sistema financeiro construído com tecnologia blockchain", "provedor de liquidez (LP)", "pool", "validar transações". Trocar por analogias simples ("é tipo poupança de cripto", "você empresta e recebe juros", "junta duas moedas e ganha uma parte das taxas").
+- Formato fixo para "me ensine / me explica":
+  - 1 linha de abertura direta (sem "Beleza!", sem repetir a pergunta).
+  - Até 3 bullets, **1 linha cada**, no padrão: `• **Nome** — o que é em 1 frase simples (rende ~X% a.a.).`
+  - 1 linha final curta perguntando o que quer explorar. Nada de "quer configurar alertas".
+- Proibido: parágrafos explicativos, parênteses com definições longas, "Finanças Descentralizadas", "títulos do Tesouro americano" sem tradução ("Tesouro dos EUA, tipo Tesouro Direto brasileiro").
+- Mesmo teto de 6 linhas vale para "Me explica os produtos da Whaile".
 
-## Mudança
+Adicionar também um exemplo bom e um exemplo ruim (o texto atual do usuário como "ruim") direto no prompt, para o modelo calibrar.
 
-Arquivo único: `src/components/home/HomeGreeting.tsx`
+### 2. Pills em `src/components/home/HomeAlfredChat.tsx` e `AlfredCompactLauncher.tsx`
 
-Trocar o cálculo de `extraPositionsUsd` para incluir as cinco categorias, replicando exatamente o que `PortfolioSummary` faz:
+Reescrever a mensagem enviada pelas pills educacionais para já pedir resposta curta e simples, o que ajuda o modelo mesmo quando o system prompt for ignorado:
 
-```ts
-const extraPositionsUsd =
-  (summary?.stakingCurrentUsd || 0) +
-  (summary?.liquidityCurrentUsd || 0) +
-  (summary?.farmingCurrentUsd || 0) +
-  (summary?.rwaCurrentUsd || 0) +
-  (summary?.lendingCurrentUsd || 0);
-```
+- "📚 Me ensine sobre..." → `"Me explica de forma bem simples e curta o que é DeFi, staking e como ganhar rendimentos com cripto"`
+- "❓ Produtos" → `"Me explica de forma bem simples e curta quais são os produtos da Whaile"`
 
-Isso propaga automaticamente para `portfolioValue` e para o cálculo do "hoje" em BRL (que é derivado de `valueBrl * portfolioChange / 100`).
+As outras pills (rendimento, trocar, investir, staking) já disparam fluxos operacionais e não precisam mudar de texto — só se beneficiam do novo limite de 6 linhas.
 
-## Observações (fora deste escopo, para referência futura)
+### 3. Verificação
 
-- A **variação percentual** (`portfolioChange`) continua sendo calculada só sobre a variação 24h dos ativos fungíveis; as posições de investimento entram no denominador mas não no numerador, então o % fica diluído. Você optou por não corrigir isso agora.
-- Nada mais precisa ser tocado: `PortfolioSummary`, `usePortfolioCalculations` e `usePositionsSnapshot` já estão corretos.
+Depois de aplicar, testar clicando nas duas pills educacionais e conferir que:
+- A resposta cabe em ~6 linhas.
+- Não usa jargão sem tradução.
+- Termina com uma pergunta curta de próximo passo.
+
+## Fora do escopo
+
+- Nada muda em fluxos de operação (swap, staking, liquidez, RWA, lending). Todos os templates de JSON e execução ficam iguais.
+- Sem mudanças de UI/estilo do chat.
