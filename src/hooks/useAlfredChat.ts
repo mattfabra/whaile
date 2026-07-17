@@ -815,12 +815,18 @@ export function useAlfredChat() {
         .filter((d) => d.amount > 0)
         .map((d) => {
           const valueUsd = tokenUsd(d.token, d.amount);
+          const earningsAmount = (d as any).earningsAmount || 0;
+          const earningsUsd = tokenUsd(d.token, earningsAmount);
           return {
             token: d.token,
             amount: d.amount,
             valueUsd,
             valueBrl: valueUsd * brlRate,
             apy: SUPPLY_APY[d.token],
+            principal: (d as any).principal || 0,
+            earningsAmount,
+            earningsUsd,
+            earningsBrl: earningsUsd * brlRate,
           };
         });
       const borrowEnriched = (borrowSnap?.borrows || [])
