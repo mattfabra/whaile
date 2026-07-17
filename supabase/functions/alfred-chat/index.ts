@@ -1050,7 +1050,7 @@ async function buildUserAssetsContext(
     return "ATIVOS DO USUÁRIO: [usuário não conectou carteira]";
   }
   if (walletStatus === "loading") {
-    return "ATIVOS DO USUÁRIO: [wallet ainda sincronizando — saldos indisponíveis no momento]";
+    return walletHeader + "ATIVOS DO USUÁRIO: [wallet ainda sincronizando — saldos indisponíveis no momento]";
   }
 
   const lines: string[] = [];
