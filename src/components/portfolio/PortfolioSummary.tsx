@@ -17,6 +17,7 @@ import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 
 export const PortfolioSummary = () => {
+  const [period, setPeriod] = useState<PortfolioHistoryPeriod>(30);
   const { assets: localAssets } = useWallet();
   // 🔒 UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
   const { isConnected, walletType } = useUnifiedWallet();
