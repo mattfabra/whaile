@@ -64,7 +64,7 @@ export const PortfolioSummary = () => {
   });
 
   // Use the extracted refresh hook
-  const { handleRefresh: handleLocalRefresh, refreshPrices, refreshChartData } = usePortfolioRefresh({
+  const { handleRefresh: handleLocalRefresh, refreshPrices } = usePortfolioRefresh({
     assets: effectiveAssets,
     transactions,
     portfolioValue,
