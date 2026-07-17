@@ -35,6 +35,10 @@ export interface UserAssetsSnapshot {
       apy?: number;
       valueUsd?: number;
       valueBrl?: number;
+      principalSol?: number;
+      earningsSol?: number;
+      earningsUsd?: number;
+      earningsBrl?: number;
     }>;
     farming?: Array<{
       pool: string;
@@ -77,6 +81,10 @@ export interface UserAssetsSnapshot {
       valueUsd?: number;
       valueBrl?: number;
       apy?: number;
+      principal?: number;
+      earningsAmount?: number;
+      earningsUsd?: number;
+      earningsBrl?: number;
     }>;
     borrow?: Array<{
       token: string;
