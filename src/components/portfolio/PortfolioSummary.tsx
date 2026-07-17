@@ -97,7 +97,12 @@ export const PortfolioSummary = () => {
           onRefresh={refreshOnchain}
         />
       </div>
-      <PortfolioChartSection data={chartData} isLoading={isLoading} />
+      <PortfolioChartSection
+        data={chartData}
+        isLoading={isLoading}
+        period={period}
+        onPeriodChange={setPeriod}
+      />
     </div>
   );
 };
