@@ -299,5 +299,5 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   }, [address, signVersionedTx, refresh]);
 
 
-  return { balance, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh };
+  return { balance, earningsUsd, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh };
 };
