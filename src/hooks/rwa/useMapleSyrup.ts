@@ -274,5 +274,5 @@ export const useMapleSyrup = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, status, error, firstDepositAt, apy: 8, deposit, withdraw, refresh };
+  return { balance, earningsUsd, status, error, firstDepositAt, apy: 8, deposit, withdraw, refresh };
 };
