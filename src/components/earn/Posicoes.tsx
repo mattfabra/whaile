@@ -529,7 +529,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const days = hook.firstDepositAt
               ? (Date.now() - new Date(hook.firstDepositAt).getTime()) / (1000 * 60 * 60 * 24)
               : 0;
-            const yieldUsd = hook.balance * (hook.apy / 100) / 365 * days;
+            // Rendimento REAL vindo do on-chain (delta vs principal DB), com
+            // fallback linear apenas se ainda não conseguimos medir on-chain.
+            const linearFallback = hook.balance * (hook.apy / 100) / 365 * days;
+            const yieldUsd = hook.earningsUsd > 0 ? hook.earningsUsd : linearFallback;
             const totalUsd = hook.balance + yieldUsd;
             const busy = hook.status === 'withdrawing' || hook.status === 'depositing' || hook.status === 'loading';
             return (

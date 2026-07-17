@@ -34,6 +34,12 @@ export type RwaStatus = 'idle' | 'loading' | 'depositing' | 'withdrawing' | 'suc
 
 export interface UseRwaProduct {
   balance: number;
+  /**
+   * Rendimento REAL acumulado em USD (não linear pelo APY).
+   * = max(0, valor_onchain_em_usd - principal_investido_no_db)
+   * 0 quando ainda não há delta positivo detectável on-chain.
+   */
+  earningsUsd: number;
   status: RwaStatus;
   error: string | null;
   firstDepositAt: string | null;
@@ -65,6 +71,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, KAMINO_ASSET));
+  const [earningsUsd, setEarningsUsd] = useState(0);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<RwaStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +139,13 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, KAMINO_ASSET, finalBal);
     setFirstDepositAt(earliest);
+    // Rendimento real: on-chain USDC depositado no Kamino - principal DB.
+    // Kamino Lend acumula yield direto no cToken → o depositedUsdc já cresce.
+    if (!onchainErrored && dbBalance > 0 && onchainNum > 0) {
+      setEarningsUsd(Math.max(0, onchainNum - dbBalance));
+    } else {
+      setEarningsUsd(0);
+    }
     setStatus('idle');
   }, [address]);
 
@@ -316,5 +330,5 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, status, error, firstDepositAt, apy: KAMINO_APY, deposit, withdraw, refresh };
+  return { balance, earningsUsd, status, error, firstDepositAt, apy: KAMINO_APY, deposit, withdraw, refresh };
 };

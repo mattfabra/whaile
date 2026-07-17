@@ -16,6 +16,7 @@ import { jupiterService } from '@/services/solana/jupiterService';
 import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/services/solana/rpcCache';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
+import { getRwaTokenUsdRate } from './rwaPriceCache';
 import {
   getCachedRwaBalance,
   setCachedRwaBalance,
@@ -45,6 +46,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
   // Seed from cross-instance cache so newly mounted components don't start
   // at 0 and stay at 0 when their first refresh hits a transient error.
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
+  const [earningsUsd, setEarningsUsd] = useState(0);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +105,17 @@ export const useMapleSyrup = (): UseRwaProduct => {
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
     setFirstDepositAt(earliest);
+    // Rendimento real: syrupUSDC on-chain × rate USD - principal DB.
+    if (!onchainErrored && onchainNum > 0 && dbBalance > 0) {
+      try {
+        const rate = await getRwaTokenUsdRate('SYRUPUSDC');
+        setEarningsUsd(Math.max(0, onchainNum * rate - dbBalance));
+      } catch {
+        setEarningsUsd(0);
+      }
+    } else {
+      setEarningsUsd(0);
+    }
     setStatus('idle');
   }, [address]);
 
@@ -261,5 +274,5 @@ export const useMapleSyrup = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, status, error, firstDepositAt, apy: 8, deposit, withdraw, refresh };
+  return { balance, earningsUsd, status, error, firstDepositAt, apy: 8, deposit, withdraw, refresh };
 };

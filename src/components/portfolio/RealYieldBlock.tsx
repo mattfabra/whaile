@@ -17,6 +17,7 @@ interface Row {
   balance: number;
   apy: number;
   firstDepositAt: string | null;
+  earningsUsd: number;
 }
 
 export const RealYieldBlock: React.FC = () => {
@@ -35,6 +36,7 @@ export const RealYieldBlock: React.FC = () => {
       balance: ondoDR.balance,
       apy: ondoDR.apy,
       firstDepositAt: ondoDR.firstDepositAt,
+      earningsUsd: ondoDR.earningsUsd,
     });
   }
   if (maple.balance > 0) {
@@ -45,6 +47,7 @@ export const RealYieldBlock: React.FC = () => {
       balance: maple.balance,
       apy: maple.apy,
       firstDepositAt: maple.firstDepositAt,
+      earningsUsd: maple.earningsUsd,
     });
   }
   // Legacy: só aparece se ainda houver saldo em Kamino USDC (produto descontinuado como Renda Real)
@@ -56,6 +59,7 @@ export const RealYieldBlock: React.FC = () => {
       balance: kamino.balance,
       apy: kamino.apy,
       firstDepositAt: kamino.firstDepositAt,
+      earningsUsd: kamino.earningsUsd,
     });
   }
 
@@ -85,7 +89,8 @@ export const RealYieldBlock: React.FC = () => {
           const days = r.firstDepositAt
             ? Math.max(0, (Date.now() - new Date(r.firstDepositAt).getTime()) / 86400000)
             : 0;
-          const yieldUsd = r.balance * (r.apy / 100) / 365 * days;
+          const linearFallback = r.balance * (r.apy / 100) / 365 * days;
+          const yieldUsd = r.earningsUsd > 0 ? r.earningsUsd : linearFallback;
           return (
             <div key={r.key} className="flex items-center justify-between rounded-lg border p-3">
               <div className="min-w-0">

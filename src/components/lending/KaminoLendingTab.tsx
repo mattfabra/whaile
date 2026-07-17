@@ -65,7 +65,12 @@ export function KaminoLendingTab() {
   // Posição por token: única fonte é on-chain (obligation via kamino-ktx).
   const positions = onchainPositions
     .filter((p) => p.token !== 'USDC')
-    .map((p) => ({ token: p.token, totalDeposited: p.amount }));
+    .map((p) => ({
+      token: p.token,
+      totalDeposited: p.amount,
+      earningsAmount: p.earningsAmount,
+      principal: p.principal,
+    }));
   const loadPositions = refreshPositions;
 
 
@@ -282,6 +287,12 @@ export function KaminoLendingTab() {
                         {p.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
                         {apy > 0 && ` • ~${apy.toFixed(1)}% a.a.`}
                       </p>
+                      {p.earningsAmount > 0 && (
+                        <p className="text-xs text-accent">
+                          Rendimento acumulado: +{p.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
+                          {' '}({formatBrl(p.earningsAmount * priceUsd * brl)})
+                        </p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p className="font-semibold">{formatBrl(p.totalDeposited * priceUsd * brl)}</p>

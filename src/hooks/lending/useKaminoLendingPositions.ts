@@ -9,8 +9,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchKaminoObligation, type KaminoObRow } from '@/services/solana/kaminoKtx';
 import { supabase } from '@/integrations/supabase/client';
 
+/** Posição de lending com dados de rendimento real. */
+export interface KaminoLendingPosition extends KaminoObRow {
+  /** Principal registrado no DB (valor original depositado pelo usuário). */
+  principal: number;
+  /** Rendimento REAL acumulado no token (on-chain - principal, floor 0). */
+  earningsAmount: number;
+}
+
 export function useKaminoLendingPositions(wallet: string | null | undefined) {
-  const [positions, setPositions] = useState<KaminoObRow[]>([]);
+  const [positions, setPositions] = useState<KaminoLendingPosition[]>([]);
 
   const [loading, setLoading] = useState(false);
 
@@ -39,14 +47,22 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
       }
 
       // On-chain positions com principal do DB como piso do valor exibido.
-      const merged: KaminoObRow[] = obligation.deposits
+      const merged: KaminoLendingPosition[] = obligation.deposits
         .filter((d) => d.amount > 0 || (principalByToken.get(d.token) || 0) > 0)
         .map((d) => {
           const principal = principalByToken.get(d.token) || 0;
           const displayAmount = Math.max(d.amount, principal);
-          // valueUsd escalado proporcionalmente ao aumento do amount.
           const scale = d.amount > 0 ? displayAmount / d.amount : 1;
-          return { ...d, amount: displayAmount, valueUsd: d.valueUsd * scale };
+          // Rendimento real: só quando on-chain já supera o principal.
+          // Antes disso (slippage recovery) mostra 0 em vez de negativo.
+          const earningsAmount = Math.max(0, d.amount - principal);
+          return {
+            ...d,
+            amount: displayAmount,
+            valueUsd: d.valueUsd * scale,
+            principal,
+            earningsAmount,
+          };
         });
 
       // Se o DB tem principal para um token que a chain retornou 0/ausente,
@@ -54,7 +70,10 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
       for (const [token, principal] of principalByToken) {
         if (principal <= 0) continue;
         if (merged.some((m) => m.token === token)) continue;
-        merged.push({ token, mint: '', amount: principal, valueUsd: principal });
+        merged.push({
+          token, mint: '', amount: principal, valueUsd: principal,
+          principal, earningsAmount: 0,
+        });
       }
 
       setPositions(merged);
