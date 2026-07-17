@@ -105,6 +105,17 @@ export const useMapleSyrup = (): UseRwaProduct => {
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
     setFirstDepositAt(earliest);
+    // Rendimento real: syrupUSDC on-chain × rate USD - principal DB.
+    if (!onchainErrored && onchainNum > 0 && dbBalance > 0) {
+      try {
+        const rate = await getRwaTokenUsdRate('SYRUPUSDC');
+        setEarningsUsd(Math.max(0, onchainNum * rate - dbBalance));
+      } catch {
+        setEarningsUsd(0);
+      }
+    } else {
+      setEarningsUsd(0);
+    }
     setStatus('idle');
   }, [address]);
 
