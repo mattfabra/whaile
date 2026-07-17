@@ -89,7 +89,8 @@ export const RealYieldBlock: React.FC = () => {
           const days = r.firstDepositAt
             ? Math.max(0, (Date.now() - new Date(r.firstDepositAt).getTime()) / 86400000)
             : 0;
-          const yieldUsd = r.balance * (r.apy / 100) / 365 * days;
+          const linearFallback = r.balance * (r.apy / 100) / 365 * days;
+          const yieldUsd = r.earningsUsd > 0 ? r.earningsUsd : linearFallback;
           return (
             <div key={r.key} className="flex items-center justify-between rounded-lg border p-3">
               <div className="min-w-0">
