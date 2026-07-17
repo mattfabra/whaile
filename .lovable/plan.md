@@ -1,30 +1,55 @@
-# Gráfico do Portfolio Value — status atual e ajustes
+# Rendimentos acumulados — diagnóstico e plano
 
-## Respondendo às suas perguntas
+## O que analisei
 
-**1) A linha já era para ter aparecido?**
-Ainda não. Hoje o gráfico só tem **1 ponto** salvo no banco (o snapshot de hoje, `17/07: $9.57` — aparece no console). O Recharts só desenha uma **linha** quando existem **2 pontos ou mais**. Como o histórico começou a ser gravado agora (uma linha por dia, por carteira), a linha só aparece naturalmente a partir de amanhã, quando o segundo snapshot for salvo. Nos períodos de 7/30/90 dias, os dias sem snapshot são preenchidos com o último valor conhecido (forward-fill), então assim que houver 2 dias reais, a curva aparece nos três períodos.
+Revisei como cada produto calcula o "Rendimento acumulado" exibido nos cards.
 
-**2) O valor do gráfico é o mesmo do "Portfolio Value" no topo?**
-Sim. O `PortfolioSummary` passa o `portfolioValue` calculado pelo `usePortfolioCalculations` (mesma fonte do card do topo: SOL + tokens on-chain + posições de staking/liquidez/farming/RWA/lending) para o `usePortfolioValueHistory`. O último ponto do gráfico é sempre "pinado" nesse valor live, e é esse mesmo número que é upsertado como snapshot de hoje.
+| Produto | Onde é calculado | Fonte | Real ou simulado? |
+|---|---|---|---|
+| **Staking (Clássico bSOL / Premium jitoSOL)** | `useSolanaStaking.ts` linhas 202-204 | `on-chain solEquivalent − dbPrincipal` usando cotação LST↔SOL do RPC | ✅ **Real** — reflete a valorização on-chain do LST |
+| **Liquidez (Meteora DLMM)** | `usePositionsSnapshot.ts` linhas 128-129 | Fees `feeA/feeB` lidas do SDK Meteora on-chain | ✅ **Real** — vem direto da posição on-chain |
+| **Lending (Kamino USDT / SOL)** | `LendingBorrowPositionCards.tsx` linha 48 | `depositedAmount × APY × diasDesdeDeposito / 365` | ❌ **Simulado** — APY constante × tempo, ignora a taxa real |
+| **Borrow (juros do empréstimo)** | mesmo arquivo linha 139 | mesma fórmula linear | ❌ **Simulado** |
+| **Renda Real — Dólar Rendendo (Ondo USDY)** | `Posicoes.tsx` linha 532 | `balance × APY / 365 × dias` | ❌ **Simulado** — USDY faz rebase on-chain, dá pra ler o real |
+| **Renda Real — Renda Fixa Americana (Maple syrupUSDC)** | mesma linha 532 | idem | ❌ **Simulado** — syrupUSDC tem exchange-rate crescente, dá pra ler |
+| **Renda Real — Investimento Protegido** | idem | idem | ❌ **Simulado** |
 
-## Ajustes propostos para melhorar a UX enquanto o histórico não acumula
+**Conclusão:** Staking e Liquidez já mostram rendimento **real** (on-chain). Lending e Renda Real mostram uma **projeção linear** baseada num APY fixo × dias — o número não representa o que a posição realmente acumulou, é uma estimativa visual.
 
-1. **Mostrar um ponto/marcador visível quando houver apenas 1 dia**
-   No `PortfolioLineChart`, já existe `dot={data.length <= 5 ? {...} : false}`. Vou garantir que, com 1 ponto, apareça um **ponto destacado no centro** com um rótulo pequeno "Começou a acompanhar hoje" abaixo do eixo — assim o usuário vê que está funcionando e entende que a linha começa a se formar a partir do próximo dia.
+## O que proponho fazer
 
-2. **Mensagem contextual no estado inicial**
-   Quando `data.length === 1`, exibir uma legenda discreta acima do gráfico: *"Seu histórico começou hoje. Volte amanhã para ver a evolução."* Some quando houver 2+ pontos.
+Trocar a estimativa linear pelo rendimento real, sem mudar layout dos cards.
 
-3. **Sem backfill sintético**
-   Não vamos inventar valores passados (ex.: repetir o valor de hoje para trás), porque isso mostraria uma linha reta falsa e confundiria a leitura. O histórico real vai sendo construído dia a dia.
+### 1. Renda Real — Dólar Rendendo (Ondo USDY)
+- USDY é um token que **faz rebase pra cima** (o preço em USD cresce).
+- Em `useOndoUsdyDR.ts`, além do `dbBalance` (principal), expor `onchainUsdValue` calculando `usdyOnchain × precoUsdyUsd` (via Jupiter USDY→USDC, que já usamos no resgate).
+- Adicionar `earnings = max(0, onchainUsdValue − dbPrincipal)` no retorno do hook.
 
-4. **Nada muda no cálculo nem no toggle 7/30/90**
-   O valor exibido continua idêntico ao "Portfolio Value" do topo; o toggle continua controlando a janela de leitura.
+### 2. Renda Real — Renda Fixa Americana (Maple syrupUSDC)
+- Mesmo padrão: syrupUSDC também aprecia. Em `useMapleSyrup.ts`, expor `earnings` calculado a partir do valor on-chain em USDC (Jupiter syrupUSDC→USDC).
 
-## Arquivos afetados
+### 3. Renda Real — Investimento Protegido
+- É agregação dos dois anteriores. Somar os `earnings` reais das duas pernas em vez de recalcular por APY × tempo.
 
-- `src/components/portfolio/PortfolioLineChart.tsx` — dot destacado + legenda condicional quando `data.length === 1`.
-- `src/components/portfolio/PortfolioChartSection.tsx` — pequena linha de texto contextual acima do gráfico no estado inicial.
+### 4. Card visual da Renda Real (`Posicoes.tsx` linhas 528-551) e `RealYieldBlock`
+- Trocar `yieldUsd = balance × apy/365 × days` por `hook.earnings` real.
+- Manter a linha "X dias" apenas como referência de tempo, mas sem multiplicar.
 
-Nenhuma mudança de schema, nenhuma mudança nos hooks de cálculo.
+### 5. Lending Kamino (`LendingBorrowPositionCards.tsx`)
+- Substituir a fórmula linear pelo delta real: `earnings = valorAtualOnchain − principalDB`.
+- O valor atual on-chain já vem do Kamino em `useKaminoLendingPositions.ts` (`d.amount` é o saldo com juros). Basta passar `principalDB` pro card e calcular a diferença lá dentro.
+- Juros do borrow: mesmo tratamento — usar o `debt` on-chain retornado pelo Kamino menos o `borrowedAmount` original registrado no DB.
+
+### 6. Não mexer
+- `useSolanaStaking` e liquidez Meteora já estão corretos — deixar como estão.
+
+## Bordas / cuidados
+
+- **Slippage no depósito RWA:** o principal em DB é o valor que o usuário pediu (ex: 10 USDC), mas on-chain pode ter recebido 9.98 USDY em valor. No começo o `earnings` pode ficar levemente negativo por 1-2 dias até o rebase compensar. Solução: `Math.max(0, delta)` (igual staking faz hoje). Fica em 0 até virar positivo — honesto e não confunde.
+- **Preço USDY/syrupUSDC:** vou cachear a cotação Jupiter por ~60s pra não bater na API a cada render.
+- **Fallback:** se a cotação Jupiter falhar, mantém `earnings = 0` (nunca mostra estimativa fake).
+
+## Resumo da mudança percebida pelo usuário
+
+- Hoje: "Rendimento acumulado" nos cards de Lending e Renda Real **sempre cresce** com o tempo, mesmo que on-chain nada tenha acontecido.
+- Depois: mostra o **ganho real** medido pela diferença entre o valor atual on-chain e o principal que ele investiu. Fica 0 no primeiro dia e sobe conforme o USDY/syrupUSDC/reserva Kamino realmente rende.
