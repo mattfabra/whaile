@@ -40,6 +40,23 @@ export const PortfolioLineChart = ({ data, isLoading }: PortfolioLineChartProps)
     );
   }
 
+  // Single-point state: show a highlighted dot with a clear label so the user
+  // understands tracking has started and the line will form from tomorrow.
+  if (data.length === 1) {
+    const point = data[0];
+    return (
+      <div className="h-full w-full flex flex-col items-center justify-center gap-2">
+        <div
+          className="h-3 w-3 rounded-full shadow-md"
+          style={{ backgroundColor: `hsl(${hslColor})` }}
+        />
+        <p className="text-xs text-muted-foreground">
+          {point.name} · Começou a acompanhar hoje
+        </p>
+      </div>
+    );
+  }
+
   // Calculate if portfolio is trending up or down for color
   const isPositiveTrend = data.length > 1 ? 
     data[data.length - 1].value >= data[0].value : true;
