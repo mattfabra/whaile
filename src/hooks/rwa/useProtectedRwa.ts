@@ -65,34 +65,81 @@ export const useProtectedRwa = (): UseRwaProduct => {
     // card would briefly disappear from the Active Positions grid.
     if (!address) return;
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
+    // Busca linhas de TODOS os produtos que compartilham on-chain state
+    // com o Protected para permitir rateio proporcional do rendimento.
     const { data, error: dbErr } = await supabase
       .from('rwa_investments' as any)
       .select('asset, amount_usdc, created_at')
       .eq('wallet_address', address)
-      .in('asset', [ASSET_KAMINO, ASSET_METEORA])
+      .in('asset', [
+        ASSET_KAMINO, ASSET_METEORA,
+        'KAMINO-USDC', 'KAMINO-SYRUPUSDC', 'MAPLE-SYRUPUSDC',
+      ])
       .order('created_at', { ascending: true });
-    let total = 0;
+
+    const sumByAsset: Record<string, number> = {};
     let earliest: string | null = null;
     if (!dbErr && Array.isArray(data)) {
-      total = data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
-      if (total < 0) total = 0;
-      earliest = (data[0] as any)?.created_at || null;
+      for (const r of data as any[]) {
+        const asset = String(r?.asset || '');
+        sumByAsset[asset] = (sumByAsset[asset] || 0) + Number(r?.amount_usdc || 0);
+        // Só considera earliest para linhas do Protected.
+        if ((asset === ASSET_KAMINO || asset === ASSET_METEORA) && !earliest) {
+          earliest = (r as any)?.created_at || null;
+        }
+      }
     }
+    const protKamino = Math.max(0, sumByAsset[ASSET_KAMINO] || 0);
+    const protMeteora = Math.max(0, sumByAsset[ASSET_METEORA] || 0);
+    const total = protKamino + protMeteora;
+
     const cached = getCachedRwaBalance(address, CACHE_ASSET);
     console.log('[useProtectedRwa] refresh', { wallet: address, total, cached, earliest, dbErr });
     let finalBal: number;
     if (total > 0) {
       finalBal = total;
     } else if (dbErr) {
-      // DB error → keep last known good (cached or previous state).
       finalBal = Math.max(cached, balance);
     } else {
-      // DB said 0 → trust cached value (cleared explicitly on successful withdraw).
       finalBal = cached;
     }
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, CACHE_ASSET, finalBal);
     setFirstDepositAt(earliest);
+
+    // Rendimento real (rateio proporcional): mede o delta on-chain de cada
+    // protocolo e atribui ao Protected na fração correspondente do principal.
+    if (total > 0) {
+      try {
+        const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';
+        const [ob, syrupBal, syrupRate] = await Promise.all([
+          fetchKaminoObligation(address).catch(() => ({ depositedUsdc: 0 })),
+          getTokenAccountsByOwnerCached(address, SYRUP_MINT).catch(() => 0),
+          getRwaTokenUsdRate('SYRUPUSDC').catch(() => 1),
+        ]);
+        const kaminoOnchain = Number((ob as any)?.depositedUsdc || 0);
+        const syrupOnchainUsd = Number(syrupBal || 0) * syrupRate;
+
+        const kaminoPrincipalAll = protKamino + (sumByAsset['KAMINO-USDC'] || 0);
+        const syrupPrincipalAll =
+          protMeteora +
+          (sumByAsset['KAMINO-SYRUPUSDC'] || 0) +
+          (sumByAsset['MAPLE-SYRUPUSDC'] || 0);
+
+        const kaminoDelta = Math.max(0, kaminoOnchain - kaminoPrincipalAll);
+        const syrupDelta = Math.max(0, syrupOnchainUsd - syrupPrincipalAll);
+
+        const kaminoShare = kaminoPrincipalAll > 0 ? protKamino / kaminoPrincipalAll : 0;
+        const syrupShare = syrupPrincipalAll > 0 ? protMeteora / syrupPrincipalAll : 0;
+
+        setEarningsUsd(kaminoDelta * kaminoShare + syrupDelta * syrupShare);
+      } catch (e) {
+        console.warn('[useProtectedRwa] earnings calc falhou:', (e as any)?.message);
+        setEarningsUsd(0);
+      }
+    } else {
+      setEarningsUsd(0);
+    }
     setStatus('idle');
   }, [address, balance]);
 
