@@ -1,41 +1,71 @@
-## Objetivo
 
-Encurtar e simplificar as respostas do Alfred quando o usuário clica nas pills educacionais/informativas ("Me ensine sobre...", "Produtos", "Meu rendimento", "Trocar moedas", "Quero investir", "Fazer staking"). Hoje a resposta educacional vem longa, com jargão e várias camadas — precisa ficar curta, em linguagem de leigo, sem soar chata para quem já sabe um pouco.
+## Problema
 
-## O que muda
+Duas falhas na conversa com o Alfred:
 
-### 1. `supabase/functions/alfred-chat/index.ts` — regras novas no system prompt
+1. **Endereço da carteira**: ele recusa entregar mesmo já recebendo `walletAddress` no payload. Trata como dado sensível quando na verdade é público (endereço Solana é feito para ser compartilhado, é o que o usuário usa para receber).
+2. **Guia de navegação errado**: inventa passos ("clique em Receber/Depositar na tela inicial") porque não conhece as telas reais da Whaile (Home, Minha Carteira em `/wallet`, Earn, Lending, Settings, etc.).
 
-Adicionar um bloco explícito **"RESPOSTAS EDUCACIONAIS / EXPLICATIVAS"** com regras duras:
+Sua sugestão está correta: descrever as páginas e onde ficam os botões é a melhor forma. É determinístico, cabe no system prompt e não depende de o LLM adivinhar.
 
-- Máximo **6 linhas no total** (contando título + bullets).
-- Linguagem de conversa com amigo: nada de "sistema financeiro construído com tecnologia blockchain", "provedor de liquidez (LP)", "pool", "validar transações". Trocar por analogias simples ("é tipo poupança de cripto", "você empresta e recebe juros", "junta duas moedas e ganha uma parte das taxas").
-- Formato fixo para "me ensine / me explica":
-  - 1 linha de abertura direta (sem "Beleza!", sem repetir a pergunta).
-  - Até 3 bullets, **1 linha cada**, no padrão: `• **Nome** — o que é em 1 frase simples (rende ~X% a.a.).`
-  - 1 linha final curta perguntando o que quer explorar. Nada de "quer configurar alertas".
-- Proibido: parágrafos explicativos, parênteses com definições longas, "Finanças Descentralizadas", "títulos do Tesouro americano" sem tradução ("Tesouro dos EUA, tipo Tesouro Direto brasileiro").
-- Mesmo teto de 6 linhas vale para "Me explica os produtos da Whaile".
+## Solução
 
-Adicionar também um exemplo bom e um exemplo ruim (o texto atual do usuário como "ruim") direto no prompt, para o modelo calibrar.
+Editar **`supabase/functions/alfred-chat/index.ts`** com duas adições no system prompt e um ajuste no bloco de contexto:
 
-### 2. Pills em `src/components/home/HomeAlfredChat.tsx` e `AlfredCompactLauncher.tsx`
+### 1. Injetar o endereço no contexto (bloco ATIVOS DO USUÁRIO)
 
-Reescrever a mensagem enviada pelas pills educacionais para já pedir resposta curta e simples, o que ajuda o modelo mesmo quando o system prompt for ignorado:
+Hoje o `walletAddress` chega na função mas não é exposto ao LLM. Adicionar no topo do bloco `ATIVOS DO USUÁRIO`:
 
-- "📚 Me ensine sobre..." → `"Me explica de forma bem simples e curta o que é DeFi, staking e como ganhar rendimentos com cripto"`
-- "❓ Produtos" → `"Me explica de forma bem simples e curta quais são os produtos da Whaile"`
+```
+CARTEIRA DO USUÁRIO: <endereço completo> (rede Solana — mesma para SOL, USDC, USDT, BTC/ETH wrapped, LSTs)
+```
 
-As outras pills (rendimento, trocar, investir, staking) já disparam fluxos operacionais e não precisam mudar de texto — só se beneficiam do novo limite de 6 linhas.
+### 2. Regra explícita sobre endereço
 
-### 3. Verificação
+Nova seção curta no prompt:
 
-Depois de aplicar, testar clicando nas duas pills educacionais e conferir que:
-- A resposta cabe em ~6 linhas.
-- Não usa jargão sem tradução.
-- Termina com uma pergunta curta de próximo passo.
+- Endereço Solana é **público** — pode e deve ser compartilhado quando o usuário pedir ("qual meu endereço", "me passa a carteira", "onde recebo", "quero depositar").
+- Resposta padrão: mostrar o endereço completo em bloco monoespaçado + frase curta ("Esse é seu endereço na rede Solana. Serve para receber SOL, USDC, USDT e qualquer token Solana.") + oferecer copiar/QR via tela.
+- O que **continua** sensível e nunca sai: seed phrase, chave privada, export key.
+
+### 3. Mapa das telas da Whaile (guia de navegação)
+
+Nova seção `NAVEGAÇÃO NA WHAILE` no prompt, cobrindo apenas o que existe de verdade no app. Descrição enxuta por página, com rota e principais ações. Cobertura:
+
+- **Home (`/`)** — saudação com portfolio value, grid de ações, carrossel, barra do Alfred no rodapé.
+- **Minha Carteira (`/wallet`)** — endereço + QR, enviar, receber, tokens, botão voltar.
+- **Earn (`/earn`)** — Staking, Liquidez, Farming, Renda Real, aba Minhas Posições.
+- **Emprestar (`/lending`)** — depositar USDT/SOL para render, tomar emprestado, resgatar.
+- **Settings (`/settings`)** — perfil, username, WhatsApp, preferências.
+- **Detalhes de token, Comprar cripto, etc.** — só entradas que o Alfred de fato precisa citar.
+
+Regra associada: quando o usuário pedir "onde faço X" ou "não encontro Y", responder no formato:
+
+```
+Vai em <Nome da tela> (<rota ou como chegar pelo menu>).
+Lá você <ação em 1 linha>.
+```
+
+Sem inventar botões. Se algo não estiver no mapa, dizer que não existe na Whaile em vez de chutar.
+
+### 4. Regra dura contra respostas inventadas
+
+Adicionar ao bloco de restrições:
+- Nunca inventar nomes de botões, telas ou fluxos.
+- Se não souber onde algo fica, dizer "não tenho certeza de onde fica isso — me confirma o que você quer fazer que eu te levo pelo caminho certo".
+
+## Detalhes técnicos
+
+Arquivo único alterado: `supabase/functions/alfred-chat/index.ts`.
+
+- Em `buildUserAssetsContext` (linha ~1046+): receber e imprimir `walletAddress` como primeira linha do bloco quando existir.
+- Passar `walletAddress` para essa função na chamada em ~1529.
+- Adicionar seções `ENDEREÇO DA CARTEIRA` e `NAVEGAÇÃO NA WHAILE` no `SYSTEM_PROMPT`.
+- Manter o tom concierge curto (regra dos 6 linhas já aprovada).
+
+Sem mudanças em cliente, hooks ou UI.
 
 ## Fora do escopo
 
-- Nada muda em fluxos de operação (swap, staking, liquidez, RWA, lending). Todos os templates de JSON e execução ficam iguais.
-- Sem mudanças de UI/estilo do chat.
+- Não vou mexer em fluxo de operações (swap, staking, liquidez, RWA, lending) — está tudo funcionando.
+- Não vou adicionar deep links clicáveis do chat para as telas (pode virar próximo passo se quiser).

@@ -1027,9 +1027,13 @@ const LST_SOL_RATE: Record<string, number> = {
 
 async function buildUserAssetsContext(
   assets: UserAssetsSnapshot | undefined,
-  usdBrlRate: number
+  usdBrlRate: number,
+  walletAddress?: string
 ): Promise<string> {
   if (!assets) return "";
+  const walletHeader = walletAddress
+    ? `CARTEIRA DO USUÁRIO (endereço público, rede Solana — mesma para SOL, USDC, USDT, BTC/ETH wrapped e LSTs):\n${walletAddress}\n\n`
+    : "";
 
   const walletStatus = (assets as any).walletStatus as
     | "connected"
@@ -1046,7 +1050,7 @@ async function buildUserAssetsContext(
     return "ATIVOS DO USUÁRIO: [usuário não conectou carteira]";
   }
   if (walletStatus === "loading") {
-    return "ATIVOS DO USUÁRIO: [wallet ainda sincronizando — saldos indisponíveis no momento]";
+    return walletHeader + "ATIVOS DO USUÁRIO: [wallet ainda sincronizando — saldos indisponíveis no momento]";
   }
 
   const lines: string[] = [];
@@ -1149,7 +1153,7 @@ async function buildUserAssetsContext(
     lines.push(`${symbol}: ${t.amount.toFixed(6)} ${symbol} = ${fmtUsd(usd)} (${fmtBrl(brl)})${fmtChg(t.mint)}`);
   }
 
-  let block = "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia — nenhum ativo on-chain)");
+  let block = walletHeader + "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia — nenhum ativo on-chain)");
   block += `\n\nTOTAL DO PORTFÓLIO: ${fmtUsd(totalUsd)} (${fmtBrl(totalUsd * usdBrlRate)})`;
 
   // Active positions
@@ -1376,6 +1380,44 @@ Para preço-alvo em BRL (converta para USD usando cotação atual):
 {"type":"conditional_order","orderType":"alert","triggerPrice":[USD],"triggerToken":"SOL","summary":"Alerta quando SOL atingir R$500","message":"Alerta criado! 🔔"}
 `;
 
+// --- Endereço da carteira (público) ---
+
+const WALLET_ADDRESS_PROMPT = `
+
+ENDEREÇO DA CARTEIRA — REGRA:
+O endereço Solana do usuário é PÚBLICO. Aparece no bloco "CARTEIRA DO USUÁRIO" no contexto. Pode e deve ser compartilhado sempre que o usuário pedir ("qual meu endereço", "me passa a carteira", "onde recebo", "quero depositar", "endereço da wallet", "endereço pra receber").
+
+Como responder quando o usuário pedir o endereço:
+1. Mostre o endereço COMPLETO em uma linha só, em bloco de código (crases triplas) para facilitar copiar.
+2. Uma frase curta: "É o mesmo endereço pra receber SOL, USDC, USDT e qualquer token na rede Solana."
+3. Uma dica: "Se quiser QR Code, é só abrir 'Minha Carteira' (ícone da carteira na Home)."
+
+NUNCA diga que "não tem acesso ao endereço" ou que "por segurança não pode passar" — endereço público não é sensível. O que é sensível e NUNCA sai daqui: seed phrase, chave privada, export key, senha. Se o usuário pedir uma dessas, recuse e explique que só ele tem acesso via Privy.
+`;
+
+// --- Mapa das telas da Whaile ---
+
+const WHAILE_NAVIGATION_PROMPT = `
+
+NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA invente botões ou telas):
+
+- Home (/) — tela inicial. Mostra saudação com Portfolio Value no topo, grid de ações rápidas (Minha Carteira, Comprar, Trocar, Ganhar, Emprestar), carrossel de recursos e a barra do Alfred fixa no rodapé.
+- Minha Carteira (/wallet) — abre pelo card "Minha Carteira" na Home. Mostra o endereço completo com botão de copiar e QR Code, lista de tokens, botão Enviar (transfere pra qualquer endereço Solana) e Receber.
+- Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Renda Fixa Americana) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
+- Emprestar / Lending (/lending) — abre pelo card "Emprestar". Depositar USDT ou SOL pra render juros (Kamino), tomar emprestado usando SOL como garantia, ver posições ativas e resgatar.
+- Comprar Cripto (/crypto-purchase) — comprar cripto com PIX/cartão via MoonPay.
+- Trocar / Swap — dentro da Home ou pedindo pro Alfred fazer swap direto no chat.
+- Configurações (/settings) — perfil, username (aqui é onde troca o @), avatar, conexão com WhatsApp, preferências de notificação.
+
+Formato de resposta quando o usuário perguntar "onde faço X" ou "não encontro Y":
+- Máximo 3 linhas.
+- Diga o nome da tela, a rota (entre parênteses) OU como chegar pelo menu, e a ação em 1 linha.
+- Exemplo bom: "Vai em Minha Carteira (card na Home). Lá aparece seu endereço com QR e o botão de copiar."
+- Exemplo ruim (NÃO faça): "Clique em Receber ou Depositar na tela inicial" — esses botões não existem na Home.
+
+Se o usuário pedir algo que NÃO está no mapa acima, diga "isso ainda não existe na Whaile" em vez de inventar. Se estiver em dúvida sobre onde fica, pergunte o que ele quer fazer que você indica o caminho certo.
+`;
+
 // --- Portfolio ---
 
 function buildSystemPrompt(
@@ -1390,7 +1432,7 @@ function buildSystemPrompt(
   const currentDate = new Date().toLocaleDateString('pt-BR', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
-  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
+  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + WALLET_ADDRESS_PROMPT + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
     .replace("{currentDate}", currentDate)
     .replace("{userName}", userName || "Usuário")
     .replace("{userLevel}", userLevel || "iniciante")
@@ -1531,7 +1573,7 @@ serve(async (req: Request) => {
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
-      buildUserAssetsContext(userAssets, usdBrlRate),
+      buildUserAssetsContext(userAssets, usdBrlRate, walletAddress),
     ]);
 
     const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
