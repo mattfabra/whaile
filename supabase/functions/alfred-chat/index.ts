@@ -1285,13 +1285,20 @@ Total: R$ [total]
 
 Quer fazer alguma operação com seus ativos?
 
-Quando perguntar "meus investimentos", "como estão meus investimentos":
-Listar APENAS posições ativas (staking/farming/RWA), com símbolos coloridos. Se não houver, dizer claramente "(Sem posições de farming/RWA ativas)".
+Quando perguntar "meus investimentos", "como estão meus investimentos", "como está meu rendimento", "quanto rendi", "quanto ganhei até agora", "quanto de dinheiro rendi":
+1. Use SEMPRE os valores da seção "POSIÇÕES ATIVAS" e da linha "RENDIMENTO ACUMULADO TOTAL". Nunca invente números.
+2. Estrutura de resposta (concierge, humano, sem soar robótico):
+   • Abertura curta contextual (1 linha).
+   • Bloco com cada posição em uma linha: "• [Produto]: **[valor atual em BRL]** • rendimento acumulado **+R$ [x]** ([n] dias, APY ~[y]%)".
+   • Linha final: "**Total investido hoje:** R$ [soma das posições] • **Rendimento acumulado:** +R$ [total earnings]".
+3. Se "RENDIMENTO ACUMULADO TOTAL: ainda não computado" aparecer, explique: "As posições ainda são muito recentes — o rendimento diário aparece assim que passa a compensar o slippage inicial." Ofereça o APY estimado como projeção.
+4. Se NÃO houver posições ativas: "Você ainda não tem investimentos ativos na Whaile. Quer ver os produtos disponíveis?"
 
 PERGUNTAS DE ANÁLISE (responder com dados reais):
 - "Qual meu ativo mais valioso?" → o de maior valor em USD na lista.
 - "Quanto tenho em dólar/reais?" → o TOTAL DO PORTFÓLIO.
 - "Meu portfólio subiu/caiu hoje?" → calcule pela média ponderada das variações 24h.
+- "Quais tokens eu tenho?" → liste SOL + cada entrada do bloco ATIVOS DO USUÁRIO com quantidade exata, símbolo e valor em USD/BRL. Nunca esconda tokens do bloco.
 
 OPERAÇÕES COM QUANTIFICADORES RELATIVOS:
 Quando o usuário disser "todos meus X", "tudo de X", "100% de X", "metade", "50%", "30% do meu X":
