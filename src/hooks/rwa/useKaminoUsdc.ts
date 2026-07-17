@@ -139,6 +139,13 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, KAMINO_ASSET, finalBal);
     setFirstDepositAt(earliest);
+    // Rendimento real: on-chain USDC depositado no Kamino - principal DB.
+    // Kamino Lend acumula yield direto no cToken → o depositedUsdc já cresce.
+    if (!onchainErrored && dbBalance > 0 && onchainNum > 0) {
+      setEarningsUsd(Math.max(0, onchainNum - dbBalance));
+    } else {
+      setEarningsUsd(0);
+    }
     setStatus('idle');
   }, [address]);
 
