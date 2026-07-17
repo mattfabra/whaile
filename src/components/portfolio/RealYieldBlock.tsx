@@ -17,6 +17,7 @@ interface Row {
   balance: number;
   apy: number;
   firstDepositAt: string | null;
+  earningsUsd: number;
 }
 
 export const RealYieldBlock: React.FC = () => {
@@ -35,6 +36,7 @@ export const RealYieldBlock: React.FC = () => {
       balance: ondoDR.balance,
       apy: ondoDR.apy,
       firstDepositAt: ondoDR.firstDepositAt,
+      earningsUsd: ondoDR.earningsUsd,
     });
   }
   if (maple.balance > 0) {
@@ -45,6 +47,7 @@ export const RealYieldBlock: React.FC = () => {
       balance: maple.balance,
       apy: maple.apy,
       firstDepositAt: maple.firstDepositAt,
+      earningsUsd: maple.earningsUsd,
     });
   }
   // Legacy: só aparece se ainda houver saldo em Kamino USDC (produto descontinuado como Renda Real)
@@ -56,6 +59,7 @@ export const RealYieldBlock: React.FC = () => {
       balance: kamino.balance,
       apy: kamino.apy,
       firstDepositAt: kamino.firstDepositAt,
+      earningsUsd: kamino.earningsUsd,
     });
   }
 
