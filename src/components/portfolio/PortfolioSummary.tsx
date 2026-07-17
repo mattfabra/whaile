@@ -57,11 +57,10 @@ export const PortfolioSummary = () => {
     extraPositionsUsd,
   });
 
-  // Use the updated chart data hook with real data
-  const { chartData, isLoadingChart } = usePortfolioChartData({
-    assets: effectiveAssets,
-    transactions,
-    portfolioValue
+  // Real historical data from snapshots (7 / 30 / 90 dias)
+  const { chartData, isLoading: isLoadingChart, refresh: refreshChartData } = usePortfolioValueHistory({
+    portfolioValue,
+    period,
   });
 
   // Use the extracted refresh hook
