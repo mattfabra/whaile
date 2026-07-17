@@ -1135,11 +1135,23 @@ async function buildUserAssetsContext(
   };
   const fmtApy = (apy?: number) => (apy != null ? ` | APY ~${apy.toFixed(1)}%` : "");
 
+  // Accumulated earnings tracker (across all categories)
+  let totalEarningsUsd = 0;
+
   for (const s of p.staking || []) {
     if (s.tokenBalance > 0 || s.solEquivalent > 0) {
       const label = s.type === "premium" ? "Staking Premium (JitoSOL/Jito)" : "Staking Clássico (bSOL/BlazeStake)";
+      const eUsd = (s as any).earningsUsd ?? 0;
+      const eBrl = (s as any).earningsBrl ?? eUsd * usdBrlRate;
+      const eSol = (s as any).earningsSol ?? 0;
+      const principalSol = (s as any).principalSol ?? 0;
+      totalEarningsUsd += eUsd;
+      const earnStr = eUsd > 0
+        ? ` | rendimento acumulado +${eSol.toFixed(6)} SOL (${fmtUsd(eUsd)} / ${fmtBrl(eBrl)})`
+        : "";
+      const principalStr = principalSol > 0 ? ` | principal investido ${principalSol.toFixed(6)} SOL` : "";
       posLines.push(
-        `- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)${fmtVal(s.valueUsd, s.valueBrl)}${fmtApy(s.apy)}`
+        `- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)${fmtVal(s.valueUsd, s.valueBrl)}${fmtApy(s.apy)}${principalStr}${earnStr}`
       );
     }
   }
@@ -1163,8 +1175,12 @@ async function buildUserAssetsContext(
   for (const l of p.liquidity || []) {
     const a = l.tokenASymbol || "A"; const b = l.tokenBSymbol || "B";
     let line = `- Liquidez ${l.pool}: ${l.amountA.toFixed(6)} ${a} + ${l.amountB.toFixed(6)} ${b}${fmtVal(l.valueUsd, l.valueBrl)}${fmtApy(l.apy)}`;
-    if ((l.feesA ?? 0) > 0 || (l.feesB ?? 0) > 0) {
-      line += ` | Taxas acumuladas: ${(l.feesA ?? 0).toFixed(6)} ${a} + ${(l.feesB ?? 0).toFixed(6)} ${b}`;
+    const feeA = l.feesA ?? 0; const feeB = l.feesB ?? 0;
+    if (feeA > 0 || feeB > 0) {
+      // Rough USD estimate of accumulated fees (stablecoins ≈ USD, else 0 unless valueUsd hints ratio)
+      const feeUsdStable = (["USDC","USDT","USDY"].includes(a) ? feeA : 0) + (["USDC","USDT","USDY"].includes(b) ? feeB : 0);
+      if (feeUsdStable > 0) totalEarningsUsd += feeUsdStable;
+      line += ` | Rendimento acumulado (taxas de swap): ${feeA.toFixed(6)} ${a} + ${feeB.toFixed(6)} ${b}`;
     }
     posLines.push(line);
   }
@@ -1173,6 +1189,7 @@ async function buildUserAssetsContext(
     const brl = r.amountBrl ?? usd * usdBrlRate;
     const yUsd = r.yieldUsd ?? 0;
     const yBrl = r.yieldBrl ?? yUsd * usdBrlRate;
+    totalEarningsUsd += yUsd;
     const days = r.daysActive != null ? r.daysActive.toFixed(1) : "?";
     const apy = r.apy != null ? `${r.apy.toFixed(1)}%` : "?";
     const since = r.firstDepositAt ? new Date(r.firstDepositAt).toLocaleDateString("pt-BR") : "?";
@@ -1182,8 +1199,17 @@ async function buildUserAssetsContext(
   }
   for (const d of p.lending || []) {
     if (d.amount > 0) {
+      const principal = (d as any).principal ?? 0;
+      const eAmt = (d as any).earningsAmount ?? 0;
+      const eUsd = (d as any).earningsUsd ?? 0;
+      const eBrl = (d as any).earningsBrl ?? eUsd * usdBrlRate;
+      totalEarningsUsd += eUsd;
+      const principalStr = principal > 0 ? ` | principal ${principal.toFixed(6)} ${d.token}` : "";
+      const earnStr = eAmt > 0
+        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)} / ${fmtBrl(eBrl)})`
+        : "";
       posLines.push(
-        `- Empréstimo ativo (Kamino, supply ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)} | resgatável a qualquer momento`
+        `- Empréstimo ativo (Kamino, supply ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${earnStr} | resgatável a qualquer momento`
       );
     }
   }
@@ -1216,6 +1242,14 @@ async function buildUserAssetsContext(
     block += `\n- Posições ativas: ${fmtUsd(totals.positionsUsd ?? 0)} (${fmtBrl(totals.positionsBrl ?? 0)})`;
     block += `\n- TOTAL: ${fmtUsd(totals.totalUsd ?? 0)} (${fmtBrl(totals.totalBrl ?? 0)})`;
   }
+
+  // Consolidated accumulated earnings (across staking + liquidity fees + RWA + lending)
+  if (totalEarningsUsd > 0) {
+    block += `\n\nRENDIMENTO ACUMULADO TOTAL (todas as posições): ${fmtUsd(totalEarningsUsd)} (${fmtBrl(totalEarningsUsd * usdBrlRate)})`;
+  } else {
+    block += `\n\nRENDIMENTO ACUMULADO TOTAL: ainda não computado (posições muito recentes ou sem yield acumulado detectável)`;
+  }
+
 
   if (allPricesMissing && ((assets.solBalance ?? 0) > 0 || (assets.tokens || []).some((t: any) => t.amount > 0))) {
     block += `\n\n[AVISO: cotações temporariamente indisponíveis — mostre apenas os saldos sem inventar valores em USD/BRL]`;
