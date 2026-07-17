@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
@@ -5,7 +6,10 @@ import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { PortfolioChartSection } from "./PortfolioChartSection";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
-import { usePortfolioChartData } from "./hooks/usePortfolioChartData";
+import {
+  usePortfolioValueHistory,
+  type PortfolioHistoryPeriod,
+} from "@/hooks/usePortfolioValueHistory";
 import { usePortfolioCalculations } from "./hooks/usePortfolioCalculations";
 import { usePortfolioRefresh } from "./hooks/usePortfolioRefresh";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
