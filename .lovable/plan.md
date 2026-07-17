@@ -1,53 +1,30 @@
+# Gráfico do Portfolio Value — status atual e ajustes
 
-# Gráfico do Portfolio Value — 7d / 30d / 90d
+## Respondendo às suas perguntas
 
-## Objetivo
-O card já existe em `PortfolioSummary` mas o `usePortfolioChartData` gera pontos "estimados" (interpolação linear de transações), o que resulta em curva pouco fiel e frequentemente vazia. Vamos substituí-lo por um histórico real baseado em **snapshots diários** do portfolio_value do usuário, e adicionar um seletor de período (7 / 30 / 90 dias) abaixo do gráfico.
+**1) A linha já era para ter aparecido?**
+Ainda não. Hoje o gráfico só tem **1 ponto** salvo no banco (o snapshot de hoje, `17/07: $9.57` — aparece no console). O Recharts só desenha uma **linha** quando existem **2 pontos ou mais**. Como o histórico começou a ser gravado agora (uma linha por dia, por carteira), a linha só aparece naturalmente a partir de amanhã, quando o segundo snapshot for salvo. Nos períodos de 7/30/90 dias, os dias sem snapshot são preenchidos com o último valor conhecido (forward-fill), então assim que houver 2 dias reais, a curva aparece nos três períodos.
 
-## Como o histórico será construído
+**2) O valor do gráfico é o mesmo do "Portfolio Value" no topo?**
+Sim. O `PortfolioSummary` passa o `portfolioValue` calculado pelo `usePortfolioCalculations` (mesma fonte do card do topo: SOL + tokens on-chain + posições de staking/liquidez/farming/RWA/lending) para o `usePortfolioValueHistory`. O último ponto do gráfico é sempre "pinado" nesse valor live, e é esse mesmo número que é upsertado como snapshot de hoje.
 
-Precisamos persistir 1 ponto por dia por usuário. Sem isso, qualquer gráfico "para trás" é chute.
+## Ajustes propostos para melhorar a UX enquanto o histórico não acumula
 
-Nova tabela no Supabase:
+1. **Mostrar um ponto/marcador visível quando houver apenas 1 dia**
+   No `PortfolioLineChart`, já existe `dot={data.length <= 5 ? {...} : false}`. Vou garantir que, com 1 ponto, apareça um **ponto destacado no centro** com um rótulo pequeno "Começou a acompanhar hoje" abaixo do eixo — assim o usuário vê que está funcionando e entende que a linha começa a se formar a partir do próximo dia.
 
-```
-public.portfolio_value_snapshots
-  id uuid pk
-  user_id uuid (auth.uid())
-  wallet_address text
-  snapshot_date date        -- unique por (user_id, wallet_address, snapshot_date)
-  total_value_usd numeric
-  total_value_brl numeric
-  created_at timestamptz
-```
+2. **Mensagem contextual no estado inicial**
+   Quando `data.length === 1`, exibir uma legenda discreta acima do gráfico: *"Seu histórico começou hoje. Volte amanhã para ver a evolução."* Some quando houver 2+ pontos.
 
-RLS: usuário só lê/escreve os próprios snapshots. GRANTs padrão para `authenticated` + `service_role` conforme padrão do projeto.
+3. **Sem backfill sintético**
+   Não vamos inventar valores passados (ex.: repetir o valor de hoje para trás), porque isso mostraria uma linha reta falsa e confundiria a leitura. O histórico real vai sendo construído dia a dia.
 
-Um hook `usePortfolioValueHistory(period)` cuida de:
-1. Ao montar / a cada mudança de `portfolioValue` estável (debounced ~5s), fazer `upsert` do snapshot do dia atual (`onConflict: user_id,wallet_address,snapshot_date`). Assim o valor do dia sempre reflete o último portfolio_value calculado.
-2. Fazer `select` dos últimos N dias (7/30/90) filtrando por wallet ativa.
-3. Preencher lacunas de dias sem snapshot com o último valor conhecido (forward-fill), garantindo curva contínua.
-4. Sempre garantir que o último ponto = `portfolioValue` atual (live), mesmo antes do upsert persistir.
+4. **Nada muda no cálculo nem no toggle 7/30/90**
+   O valor exibido continua idêntico ao "Portfolio Value" do topo; o toggle continua controlando a janela de leitura.
 
-## UI
+## Arquivos afetados
 
-- `PortfolioChartSection` recebe `period` e `onPeriodChange`.
-- Abaixo do gráfico, um `ToggleGroup` compacto com três botões: **7 dias · 30 dias · 90 dias** (default 30). Estilo consistente com os outros toggles do projeto (shadcn `ToggleGroup` `variant="outline"` `size="sm"`).
-- Formato do label X muda por período: `dd/MM` em 7d e 30d, `MMM/yy` em 90d (menos densidade).
-- Se ainda não houver snapshots suficientes (usuário novo), mostrar o ponto de hoje + mensagem sutil: "Histórico começa a partir do primeiro aporte" (mantém a mensagem já existente para portfolio zerado).
+- `src/components/portfolio/PortfolioLineChart.tsx` — dot destacado + legenda condicional quando `data.length === 1`.
+- `src/components/portfolio/PortfolioChartSection.tsx` — pequena linha de texto contextual acima do gráfico no estado inicial.
 
-## Arquivos que serão tocados
-
-- `supabase/migrations/<novo>.sql` — tabela + RLS + grants.
-- `src/hooks/usePortfolioValueHistory.ts` — novo hook (upsert diário + leitura por período + forward-fill).
-- `src/components/portfolio/PortfolioSummary.tsx` — troca `usePortfolioChartData` por `usePortfolioValueHistory`, controla estado `period`.
-- `src/components/portfolio/PortfolioChartSection.tsx` — recebe `period`/`onPeriodChange` e renderiza o `ToggleGroup` embaixo.
-- `src/components/portfolio/PortfolioLineChart.tsx` — pequena adaptação do formato do eixo X conforme período.
-- (Legado) `src/components/portfolio/hooks/usePortfolioChartData.ts` — deixado no repo mas não mais usado pelo `PortfolioSummary` (evita quebrar outros consumidores). Pode ser removido em pass posterior se ninguém mais importa.
-
-## Fora do escopo (para não expandir)
-
-- Não vou recomputar histórico "para trás" a partir de preços passados de cada asset — isso exigiria snapshots de saldos + preços históricos por moeda e é uma engenharia bem maior. O histórico começa a acumular a partir do momento em que o feature for publicado. Se quiser, num passo seguinte podemos backfillar usando transações + preços spot da CoinGecko, mas fica fora deste plano.
-- Nenhuma mudança nos cálculos de portfolio_value, positions ou wallets.
-
-Confirma o formato do seletor (7/30/90 dias, default 30) e que tudo bem começarmos a acumular histórico a partir de agora (sem backfill)?
+Nenhuma mudança de schema, nenhuma mudança nos hooks de cálculo.
