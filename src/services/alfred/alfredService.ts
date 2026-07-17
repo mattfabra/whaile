@@ -81,6 +81,10 @@ export interface UserAssetsSnapshot {
       valueUsd?: number;
       valueBrl?: number;
       apy?: number;
+      principal?: number;
+      earningsAmount?: number;
+      earningsUsd?: number;
+      earningsBrl?: number;
     }>;
     borrow?: Array<{
       token: string;
