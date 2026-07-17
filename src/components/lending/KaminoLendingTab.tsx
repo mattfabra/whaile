@@ -282,6 +282,12 @@ export function KaminoLendingTab() {
                         {p.totalDeposited.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
                         {apy > 0 && ` • ~${apy.toFixed(1)}% a.a.`}
                       </p>
+                      {p.earningsAmount > 0 && (
+                        <p className="text-xs text-accent">
+                          Rendimento acumulado: +{p.earningsAmount.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} {p.token}
+                          {' '}({formatBrl(p.earningsAmount * priceUsd * brl)})
+                        </p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p className="font-semibold">{formatBrl(p.totalDeposited * priceUsd * brl)}</p>
