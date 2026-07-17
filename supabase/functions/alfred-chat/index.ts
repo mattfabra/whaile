@@ -1153,7 +1153,7 @@ async function buildUserAssetsContext(
     lines.push(`${symbol}: ${t.amount.toFixed(6)} ${symbol} = ${fmtUsd(usd)} (${fmtBrl(brl)})${fmtChg(t.mint)}`);
   }
 
-  let block = "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia — nenhum ativo on-chain)");
+  let block = walletHeader + "ATIVOS DO USUÁRIO (tempo real on-chain):\n" + (lines.length ? lines.join("\n") : "(carteira vazia — nenhum ativo on-chain)");
   block += `\n\nTOTAL DO PORTFÓLIO: ${fmtUsd(totalUsd)} (${fmtBrl(totalUsd * usdBrlRate)})`;
 
   // Active positions
