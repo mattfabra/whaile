@@ -743,6 +743,7 @@ export function useAlfredChat() {
 
       const stakingEnriched = (earn.stakingPositions || []).map((p) => {
         const valueUsd = p.solEquivalent * solPrice;
+        const earningsUsd = (p.earningsSol || 0) * solPrice;
         return {
           type: p.type,
           tokenBalance: p.tokenBalance,
@@ -750,6 +751,10 @@ export function useAlfredChat() {
           apy: STAKING_APY[p.type] ?? 7,
           valueUsd,
           valueBrl: valueUsd * brlRate,
+          principalSol: p.principalSol,
+          earningsSol: p.earningsSol,
+          earningsUsd,
+          earningsBrl: earningsUsd * brlRate,
         };
       });
       const farmingEnriched = (earn.farmingPositions || []).map((p) => {
