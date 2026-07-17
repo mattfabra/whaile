@@ -27,6 +27,8 @@ import {
 import { getTokenAccountsByOwnerCached } from '@/services/solana/rpcCache';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
+import { fetchKaminoObligation } from '@/services/solana/kaminoKtx';
+import { getRwaTokenUsdRate } from './rwaPriceCache';
 import {
   getCachedRwaBalance,
   setCachedRwaBalance,
