@@ -65,7 +65,12 @@ export function KaminoLendingTab() {
   // Posição por token: única fonte é on-chain (obligation via kamino-ktx).
   const positions = onchainPositions
     .filter((p) => p.token !== 'USDC')
-    .map((p) => ({ token: p.token, totalDeposited: p.amount }));
+    .map((p) => ({
+      token: p.token,
+      totalDeposited: p.amount,
+      earningsAmount: p.earningsAmount,
+      principal: p.principal,
+    }));
   const loadPositions = refreshPositions;
 
 
