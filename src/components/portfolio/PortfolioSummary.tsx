@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useOnchainAssets } from "@/hooks/useOnchainAssets";
@@ -5,7 +6,10 @@ import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { PortfolioChartSection } from "./PortfolioChartSection";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { useTransactionHistory } from "@/components/trading/TransactionHistory";
-import { usePortfolioChartData } from "./hooks/usePortfolioChartData";
+import {
+  usePortfolioValueHistory,
+  type PortfolioHistoryPeriod,
+} from "@/hooks/usePortfolioValueHistory";
 import { usePortfolioCalculations } from "./hooks/usePortfolioCalculations";
 import { usePortfolioRefresh } from "./hooks/usePortfolioRefresh";
 import { usePortfolioEvents } from "./hooks/usePortfolioEvents";
@@ -13,6 +17,7 @@ import { formatBrazilianCurrency } from "./utils/portfolioFormatters";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 
 export const PortfolioSummary = () => {
+  const [period, setPeriod] = useState<PortfolioHistoryPeriod>(30);
   const { assets: localAssets } = useWallet();
   // 🔒 UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
   const { isConnected, walletType } = useUnifiedWallet();
@@ -52,15 +57,14 @@ export const PortfolioSummary = () => {
     extraPositionsUsd,
   });
 
-  // Use the updated chart data hook with real data
-  const { chartData, isLoadingChart } = usePortfolioChartData({
-    assets: effectiveAssets,
-    transactions,
-    portfolioValue
+  // Real historical data from snapshots (7 / 30 / 90 dias)
+  const { chartData, isLoading: isLoadingChart, refresh: refreshChartData } = usePortfolioValueHistory({
+    portfolioValue,
+    period,
   });
 
   // Use the extracted refresh hook
-  const { handleRefresh: handleLocalRefresh, refreshPrices, refreshChartData } = usePortfolioRefresh({
+  const { handleRefresh: handleLocalRefresh, refreshPrices } = usePortfolioRefresh({
     assets: effectiveAssets,
     transactions,
     portfolioValue,
@@ -93,7 +97,12 @@ export const PortfolioSummary = () => {
           onRefresh={refreshOnchain}
         />
       </div>
-      <PortfolioChartSection data={chartData} isLoading={isLoading} />
+      <PortfolioChartSection
+        data={chartData}
+        isLoading={isLoading}
+        period={period}
+        onPeriodChange={setPeriod}
+      />
     </div>
   );
 };
