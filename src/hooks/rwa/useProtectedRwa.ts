@@ -48,6 +48,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
   // Seed from persistent cache so the card survives full page reloads even
   // before the DB query returns.
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, CACHE_ASSET));
+  const [earningsUsd, setEarningsUsd] = useState(0);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
