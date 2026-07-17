@@ -25,7 +25,12 @@ export const HomeGreeting: React.FC = () => {
   const { rate: brlRate } = useUsdBrlRate();
   const { summary } = usePositionsSnapshot();
 
-  const extraPositionsUsd = (summary?.liquidityCurrentUsd || 0) + (summary?.farmingCurrentUsd || 0);
+  const extraPositionsUsd =
+    (summary?.stakingCurrentUsd || 0) +
+    (summary?.liquidityCurrentUsd || 0) +
+    (summary?.farmingCurrentUsd || 0) +
+    (summary?.rwaCurrentUsd || 0) +
+    (summary?.lendingCurrentUsd || 0);
   const { portfolioValue, portfolioChange } = usePortfolioCalculations({
     onchainAssets: isConnected ? onchainAssets : undefined,
     useOnchainOnly: isConnected,
