@@ -167,6 +167,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         title: "Rendimento Clássico",
         tokenBalance: staking.classicBalance,
         solEquivalent: staking.classicSolEquivalent,
+        principalSol: staking.classicPrincipalSol || 0,
+        earningsSol: Math.max(0, staking.classicEarnings || 0),
       });
     }
     if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
@@ -176,10 +178,15 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         title: "Rendimento Premium",
         tokenBalance: staking.premiumBalance,
         solEquivalent: staking.premiumSolEquivalent,
+        principalSol: staking.premiumPrincipalSol || 0,
+        earningsSol: Math.max(0, staking.premiumEarnings || 0),
       });
     }
     return items;
-  }, [staking.classicBalance, staking.classicSolEquivalent, staking.premiumBalance, staking.premiumSolEquivalent]);
+  }, [
+    staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings,
+    staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings,
+  ]);
 
   const farmingPositions = useMemo(() => {
     const uniquePools = [
