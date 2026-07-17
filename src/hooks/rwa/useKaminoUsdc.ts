@@ -71,6 +71,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, KAMINO_ASSET));
+  const [earningsUsd, setEarningsUsd] = useState(0);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<RwaStatus>('idle');
   const [error, setError] = useState<string | null>(null);
