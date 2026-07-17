@@ -115,6 +115,18 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
     setFirstDepositAt(earliest);
+    // Rendimento real: valor on-chain (USDY * rate) - principal DB.
+    // USDY é rebase-token; o preço vs USD sobe com o rendimento das Treasuries.
+    if (!onchainErrored && onchainNum > 0 && dbBalance > 0) {
+      try {
+        const rate = await getRwaTokenUsdRate('USDY');
+        setEarningsUsd(Math.max(0, onchainNum * rate - dbBalance));
+      } catch {
+        setEarningsUsd(0);
+      }
+    } else {
+      setEarningsUsd(0);
+    }
     setStatus('idle');
   }, [address]);
 
