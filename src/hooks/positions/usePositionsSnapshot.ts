@@ -253,6 +253,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
           token: p.token,
           amount: p.amount,
           apy: SUPPLY_APY[p.token] ?? 0,
+          principal: p.principal || 0,
+          earningsAmount: Math.max(0, p.earningsAmount || 0),
         };
       });
   }, [kaminoLending.positions]);
