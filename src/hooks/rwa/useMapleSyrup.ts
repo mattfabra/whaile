@@ -46,6 +46,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
   // Seed from cross-instance cache so newly mounted components don't start
   // at 0 and stay at 0 when their first refresh hits a transient error.
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
+  const [earningsUsd, setEarningsUsd] = useState(0);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
