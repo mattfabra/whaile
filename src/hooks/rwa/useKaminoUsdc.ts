@@ -34,6 +34,12 @@ export type RwaStatus = 'idle' | 'loading' | 'depositing' | 'withdrawing' | 'suc
 
 export interface UseRwaProduct {
   balance: number;
+  /**
+   * Rendimento REAL acumulado em USD (não linear pelo APY).
+   * = max(0, valor_onchain_em_usd - principal_investido_no_db)
+   * 0 quando ainda não há delta positivo detectável on-chain.
+   */
+  earningsUsd: number;
   status: RwaStatus;
   error: string | null;
   firstDepositAt: string | null;
