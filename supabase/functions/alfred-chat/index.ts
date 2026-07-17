@@ -1535,7 +1535,7 @@ serve(async (req: Request) => {
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
-      buildUserAssetsContext(userAssets, usdBrlRate),
+      buildUserAssetsContext(userAssets, usdBrlRate, walletAddress),
     ]);
 
     const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
