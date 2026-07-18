@@ -154,6 +154,22 @@ Deno.serve(async (req) => {
 
     if (!response.ok) {
       console.error(`[jupiter-proxy] Jupiter API error (${response.status}):`, JSON.stringify(data))
+      // Soft-fail for expected client-side conditions (e.g. token not tradable on Jupiter yet).
+      // Returning 200 with a fallback flag prevents noisy runtime error reports on the client.
+      const isNotTradable =
+        data?.errorCode === 'TOKEN_NOT_TRADABLE' ||
+        (typeof data?.error === 'string' && data.error.includes('not tradable'))
+      if (isNotTradable || response.status === 400) {
+        return new Response(
+          JSON.stringify({
+            error: data?.error || data?.message || 'Jupiter request failed',
+            jupiterStatus: response.status,
+            endpoint,
+            fallback: true,
+          }),
+          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
       return new Response(
         JSON.stringify({
           error: data?.error || data?.message || data,
