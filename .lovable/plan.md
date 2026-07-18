@@ -1,71 +1,78 @@
+# Fase 1 — Ouro Digital (PAXG) em Renda Real
 
-## Problema
+Adicionar PAXG (Paxos Gold em Solana via Sunrise DeFi) como um terceiro card em **Renda Real**, replicando exatamente o padrão do Dólar Rendendo (Ondo USDY). Depois disso, partimos para Ações.
 
-Duas falhas na conversa com o Alfred:
+## O que vai aparecer para o usuário
 
-1. **Endereço da carteira**: ele recusa entregar mesmo já recebendo `walletAddress` no payload. Trata como dado sensível quando na verdade é público (endereço Solana é feito para ser compartilhado, é o que o usuário usa para receber).
-2. **Guia de navegação errado**: inventa passos ("clique em Receber/Depositar na tela inicial") porque não conhece as telas reais da Whaile (Home, Minha Carteira em `/wallet`, Earn, Lending, Settings, etc.).
+Na página **Ganhar → Renda Real**, um novo card ao lado de Dólar Rendendo e Renda Fixa Americana:
 
-Sua sugestão está correta: descrever as páginas e onde ficam os botões é a melhor forma. É determinístico, cabe no system prompt e não depende de o LLM adivinhar.
+- **Título:** Ouro Digital
+- **Emoji:** 🥇
+- **Descrição:** "Seu dinheiro em PAXG da Paxos — ouro físico tokenizado, com cada token lastreado em uma onça de ouro. Regulado pela NYDFS de Nova York."
+- **Perfil:** Reserva de valor
+- **Rendimento:** "Acompanha o ouro" (sem APY — ganho vem da valorização)
+- **Frequência:** Contínua
+- **Moeda:** Ouro (PAXG)
 
-## Solução
+Funciona exatamente igual aos outros dois: botão **Investir agora**, modal com valor em BRL, entrada via zap-in Jupiter (USDC/USDT/SOL → PAXG). Quando tem saldo, aparece bloco "Seu investimento" com quantidade de PAXG e conversão em BRL, e botão **Resgatar** (swap PAXG → USDC via Jupiter). Card de posição no grid "Minhas Posições" com principal, valor atual e ganho/perda vs. principal.
 
-Editar **`supabase/functions/alfred-chat/index.ts`** com duas adições no system prompt e um ajuste no bloco de contexto:
+O saldo desaparece/aparece instantaneamente após operação (mesmo pub/sub do `rwaBalanceCache`). PAXG entra em `knownTokens.ts` como `isInvestmentToken: true` — não polui o Personal Portfolio como se fosse token comum.
 
-### 1. Injetar o endereço no contexto (bloco ATIVOS DO USUÁRIO)
+## Alfred
 
-Hoje o `walletAddress` chega na função mas não é exposto ao LLM. Adicionar no topo do bloco `ATIVOS DO USUÁRIO`:
+Alfred passa a conhecer e executar Ouro Digital:
 
-```
-CARTEIRA DO USUÁRIO: <endereço completo> (rede Solana — mesma para SOL, USDC, USDT, BTC/ETH wrapped, LSTs)
-```
-
-### 2. Regra explícita sobre endereço
-
-Nova seção curta no prompt:
-
-- Endereço Solana é **público** — pode e deve ser compartilhado quando o usuário pedir ("qual meu endereço", "me passa a carteira", "onde recebo", "quero depositar").
-- Resposta padrão: mostrar o endereço completo em bloco monoespaçado + frase curta ("Esse é seu endereço na rede Solana. Serve para receber SOL, USDC, USDT e qualquer token Solana.") + oferecer copiar/QR via tela.
-- O que **continua** sensível e nunca sai: seed phrase, chave privada, export key.
-
-### 3. Mapa das telas da Whaile (guia de navegação)
-
-Nova seção `NAVEGAÇÃO NA WHAILE` no prompt, cobrindo apenas o que existe de verdade no app. Descrição enxuta por página, com rota e principais ações. Cobertura:
-
-- **Home (`/`)** — saudação com portfolio value, grid de ações, carrossel, barra do Alfred no rodapé.
-- **Minha Carteira (`/wallet`)** — endereço + QR, enviar, receber, tokens, botão voltar.
-- **Earn (`/earn`)** — Staking, Liquidez, Farming, Renda Real, aba Minhas Posições.
-- **Emprestar (`/lending`)** — depositar USDT/SOL para render, tomar emprestado, resgatar.
-- **Settings (`/settings`)** — perfil, username, WhatsApp, preferências.
-- **Detalhes de token, Comprar cripto, etc.** — só entradas que o Alfred de fato precisa citar.
-
-Regra associada: quando o usuário pedir "onde faço X" ou "não encontro Y", responder no formato:
-
-```
-Vai em <Nome da tela> (<rota ou como chegar pelo menu>).
-Lá você <ação em 1 linha>.
-```
-
-Sem inventar botões. Se algo não estiver no mapa, dizer que não existe na Whaile em vez de chutar.
-
-### 4. Regra dura contra respostas inventadas
-
-Adicionar ao bloco de restrições:
-- Nunca inventar nomes de botões, telas ou fluxos.
-- Se não souber onde algo fica, dizer "não tenho certeza de onde fica isso — me confirma o que você quer fazer que eu te levo pelo caminho certo".
+- Frases suportadas: "quero investir X em ouro", "coloca 50 reais em ouro digital", "compra ouro", "resgata meu ouro", "quanto tenho de ouro".
+- Executor: nova ação `renda_real_ouro_investir` e `renda_real_ouro_resgatar` no `useAlfredOperationExecutor`, abrindo o mesmo modal do card manual (via evento `alfred-open-rwa` já existente, com novo product key `gold`).
+- Contexto: `usePositionsSnapshot` inclui saldo de PAXG e rendimento acumulado no payload enviado ao edge function; o system prompt do `alfred-chat` ganha uma linha no `PRODUCT_KNOWLEDGE` explicando o que é ouro tokenizado em 2-3 frases simples.
+- Educação: quando o usuário perguntar "o que é ouro digital", resposta curta (≤6 linhas) no tom concierge já definido.
 
 ## Detalhes técnicos
 
-Arquivo único alterado: `supabase/functions/alfred-chat/index.ts`.
+**Mint PAXG em Solana:** validar no build via docs Paxos/Sunrise (fonte: paxos.com/blog/bringing-paxg-to-solana). Se o mint não estiver disponível/liquido no dia da implementação, sinalizo antes de continuar em vez de chutar.
 
-- Em `buildUserAssetsContext` (linha ~1046+): receber e imprimir `walletAddress` como primeira linha do bloco quando existir.
-- Passar `walletAddress` para essa função na chamada em ~1529.
-- Adicionar seções `ENDEREÇO DA CARTEIRA` e `NAVEGAÇÃO NA WHAILE` no `SYSTEM_PROMPT`.
-- Manter o tom concierge curto (regra dos 6 linhas já aprovada).
+**Preço:** obtido via Jupiter quote (PAXG → USDC), convertido para BRL pela taxa do `useUsdBrlRate`. Não depende de oracle externo.
 
-Sem mudanças em cliente, hooks ou UI.
+**Decimais:** PAXG em Solana normalmente segue 8 decimais (a confirmar no mint) — adicionar em `jupiterService.ts` como já foi feito para USDY.
 
-## Fora do escopo
+**Arquivos novos:**
 
-- Não vou mexer em fluxo de operações (swap, staking, liquidez, RWA, lending) — está tudo funcionando.
-- Não vou adicionar deep links clicáveis do chat para as telas (pode virar próximo passo se quiser).
+- `src/hooks/rwa/usePaxgGold.ts` — clone estrutural de `useOndoUsdyDR.ts` (mesmo shape `UseRwaProduct`: `balance`, `status`, `deposit`, `withdraw`, `refresh`).
+
+**Arquivos alterados:**
+
+- `src/config/knownTokens.ts` — adicionar PAXG com `isInvestmentToken: true`.
+- `src/components/earn/rwa/RwaSection.tsx` — importar `usePaxgGold`, novo `ProductKey` `'gold'`, novo `<RwaCard>` com os textos acima, incluir em `openState` e no handler do evento Alfred.
+- `src/hooks/positions/usePositionsSnapshot.ts` — incluir PAXG no snapshot (principal em BRL/USDC, valor atual, delta).
+- `src/components/earn/positions/*` (grid "Minhas Posições") — renderizar card de PAXG usando mesmo padrão dos outros RWAs.
+- `src/hooks/useAlfredOperationExecutor.ts` — novos casos `renda_real_ouro_investir` / `renda_real_ouro_resgatar`.
+- `supabase/functions/alfred-chat/index.ts` — atualizar `PRODUCT_KNOWLEDGE` e as regras de execução para reconhecer "ouro"/"ouro digital"/"gold" e emitir o comando correto.
+- Um pequeno ajuste em `useOndoUsdyDR.ts` (padrão de cache pub/sub) — só se for necessário generalizar o cache para PAXG; a intenção é reusar o `rwaBalanceCache` existente com uma nova key `gold`.
+
+**Nada de tabela nova.** Reaproveita `rwa_investments` (mesma tabela do Ondo/Maple) com `product = 'gold'`. Se o schema atual restringir valores, adiciono a migration para permitir o novo enum/string; caso contrário, é só usar.
+
+**Buffer SOL:** aplico a reserva padrão de 0,01 SOL quando o pagamento for em SOL — mesmo mecanismo já validado nas outras operações.
+
+**Slippage no resgate:** mesma estratégia do USDY — quote inicial com slippage padrão, fallback com slippage maior se falhar (já implementado em `jupiterService.ts`).
+
+## Ordem de execução
+
+1. Confirmar mint address + decimais do PAXG em Solana (via Sunrise/Paxos) — se não estiver disponível, paro e reporto.
+2. Criar `usePaxgGold.ts` e registrar PAXG em `knownTokens.ts` e `jupiterService.ts`.
+3. Adicionar card em `RwaSection.tsx` e integrar no grid de posições.
+4. Estender `usePositionsSnapshot`, `useAlfredOperationExecutor` e `alfred-chat/index.ts` para Alfred saber operar.
+5. Teste manual do fluxo completo: investir 10 BRL em SOL → PAXG, ver card aparecer, resgatar, ver card sumir. Repetir via Alfred.
+
+## Riscos e mitigações
+
+- **Liquidez do PAXG em Solana ainda é jovem (jun/2026):** se o quote Jupiter falhar por profundidade, o modal mostra erro claro em vez de travar. Testarei com valor pequeno primeiro.
+- **Se PAXG não estiver mais como SPL token único (fork/wrapper):** interrompo e reporto antes de codar contra endereço errado.
+- **Compliance:** Paxos aceita usuários globais para PAXG sem KYC no lado on-chain (secondary market). Sem gate de país nesta fase.
+
+## Fora do escopo desta fase
+
+- Ações tokenizadas (xStocks) — próxima fase, depois que Ouro estiver estável em produção.
+- Imóveis — pendente até haver produto viável em Solana.
+- Novos filtros/relatórios de portfolio segmentando "commodities" — se quiser, adiciono depois; hoje o Ouro fica agrupado em "Renda Real" como os outros.
+
+Quer que eu já comece pela Fase 1 exatamente assim?
