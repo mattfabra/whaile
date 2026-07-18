@@ -77,6 +77,28 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
         onAmountChange={swap.handleAmountChange}
         onMaxClick={swap.handleMaxClick}
         cryptoSymbol={swap.fromCrypto}
+        extraActions={
+          <>
+            {[1, 0.5].map((qty) => {
+              const canCalc = swap.toCryptoPrice > 0 && swap.fromCryptoPrice > 0;
+              const payAmount = canCalc
+                ? (qty * swap.toCryptoPrice) / swap.fromCryptoPrice
+                : 0;
+              return (
+                <button
+                  key={qty}
+                  type="button"
+                  disabled={!canCalc}
+                  onClick={() => swap.handleAmountChange(payAmount.toFixed(6))}
+                  className="h-6 px-2 text-xs rounded-md bg-muted hover:bg-muted/70 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  title={canCalc ? `≈ ${payAmount.toFixed(4)} ${swap.fromCrypto}` : "Aguardando preço"}
+                >
+                  {qty === 1 ? "1 ação" : "0,5 ação"}
+                </button>
+              );
+            })}
+          </>
+        }
       />
 
       <SwapActionSection
