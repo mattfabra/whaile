@@ -17,6 +17,7 @@ import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
 import { useOndoUsdyDR } from "@/hooks/rwa/useOndoUsdyDR";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
+import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 
@@ -60,7 +61,7 @@ export interface PositionsSnapshot {
   rwaPositions: Array<{
     id: string;
     asset: string;
-    productKey: "kamino" | "ondo-dr" | "maple" | "protected";
+    productKey: "kamino" | "ondo-dr" | "maple" | "protected" | "gold";
     balance: number;
     apy: number;
     firstDepositAt: string | null;
@@ -101,6 +102,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const ondoDR = useOndoUsdyDR();
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
+  const gold = usePaxgGold();
   const kaminoLending = useKaminoLendingPositions(address);
 
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
@@ -217,20 +219,22 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     const items: PositionsSnapshot["rwaPositions"] = [];
     const mk = (
       id: string,
-      productKey: "kamino" | "ondo-dr" | "maple" | "protected",
+      productKey: "kamino" | "ondo-dr" | "maple" | "protected" | "gold",
       asset: string,
       balance: number,
       apy: number,
       firstDepositAt: string | null,
+      overrideYieldUsd?: number,
     ) => {
       const days = firstDepositAt
         ? Math.max(0, (Date.now() - new Date(firstDepositAt).getTime()) / (1000 * 60 * 60 * 24))
         : 0;
-      const yieldUsd = balance * (apy / 100) / 365 * days;
+      const yieldUsd = overrideYieldUsd != null ? overrideYieldUsd : balance * (apy / 100) / 365 * days;
       items.push({ id, productKey, asset, balance, apy, firstDepositAt, daysActive: days, yieldUsd });
     };
     if (ondoDR.balance > 0) mk("rwa-ONDO-USDY-DR", "ondo-dr", "Dólar Rendendo", ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt);
     if (maple.balance > 0) mk("rwa-MAPLE-SYRUPUSDC", "maple", "Renda Fixa Americana", maple.balance, maple.apy, maple.firstDepositAt);
+    if (gold.balance > 0) mk("rwa-PAXG-GOLD", "gold", "Ouro Digital", gold.balance, gold.apy, gold.firstDepositAt, gold.earningsUsd);
     if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt);
     // Legacy: Kamino USDC positions (produto descontinuado como Renda Real) — só se ainda houver saldo residual
     if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt);
@@ -240,6 +244,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     kamino.balance, kamino.apy, kamino.firstDepositAt,
     maple.balance, maple.apy, maple.firstDepositAt,
     protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt,
+    gold.balance, gold.apy, gold.firstDepositAt, gold.earningsUsd,
   ]);
 
   const lendingPositions = useMemo(() => {

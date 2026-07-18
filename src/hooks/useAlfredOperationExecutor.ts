@@ -24,6 +24,7 @@ import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
 import { useOndoUsdyDR } from '@/hooks/rwa/useOndoUsdyDR';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
+import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useMeteoraLiquidity } from '@/hooks/useMeteoraLiquidity';
 
 const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
@@ -108,6 +109,7 @@ export function useAlfredOperationExecutor() {
   const kaminoProduct = useOndoUsdyDR();
   const mapleProduct = useMapleSyrup();
   const protectedProduct = useProtectedRwa();
+  const goldProduct = usePaxgGold();
   const liquidityHook = useMeteoraLiquidity();
 
   // Shared early-gate: ensures Privy + wallet are ready before showing any
@@ -689,15 +691,19 @@ export function useAlfredOperationExecutor() {
     const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
 
     const isProtected = productKey === 'protected' || /protegid|protected/.test(haystack);
-    const isMaple = !isProtected && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
-    const isOndo = !isProtected && !isMaple && (
+    const isGold = !isProtected && (
+      productKey === 'gold' || productKey === 'paxg' || productKey === 'ouro'
+      || /\b(ouro|paxg|gold|ouro digital|paxos gold)\b/.test(haystack)
+    );
+    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
+    const isOndo = !isProtected && !isGold && !isMaple && (
       productKey === 'ondo-dr' || productKey === 'ondo' || productKey === 'usdy' || productKey === 'kamino'
       || /ondo|usdy|dolar rendendo|dólar rendendo|treasur/.test(haystack)
     );
 
-    const target = isProtected ? 'protected' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
+    const target = isProtected ? 'protected' : isGold ? 'gold' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
     if (!target) {
-      return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
+      return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana", "Ouro Digital" ou "Investimento Protegido".' };
     }
 
     // Max-intent sweep em USDC: se o usuário pediu praticamente todo o saldo,
@@ -711,7 +717,10 @@ export function useAlfredOperationExecutor() {
       amount = usdcBal;
     }
 
-    const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
+    const product = target === 'protected' ? protectedProduct
+      : target === 'gold' ? goldProduct
+      : target === 'maple' ? mapleProduct
+      : kaminoProduct;
     const res = await product.deposit(amount, (sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!res.success) return { success: false, error: res.error || 'Falha no investimento de Renda Real' };
 
@@ -719,9 +728,12 @@ export function useAlfredOperationExecutor() {
       success: true,
       txSignature: res.txSignature,
       actualOutput: amount,
-      outputSymbol: target === 'kamino' ? 'Dólar Rendendo (Ondo USDY)' : target === 'maple' ? 'syrupUSDC (Maple)' : 'Protegido 70/30',
+      outputSymbol: target === 'kamino' ? 'Dólar Rendendo (Ondo USDY)'
+        : target === 'maple' ? 'syrupUSDC (Maple)'
+        : target === 'gold' ? 'Ouro Digital (PAXG)'
+        : 'Protegido 70/30',
     };
-  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, tokens]);
+  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct, tokens]);
 
   // ─── RENDA REAL — resgate ───
   // Executa o resgate on-chain diretamente via os hooks dos produtos.
@@ -733,23 +745,30 @@ export function useAlfredOperationExecutor() {
     const haystack = `${JSON.stringify(d).toLowerCase()} ${(data.summary || '').toLowerCase()}`;
 
     const isProtected = productKey === 'protected' || /protegid|protected/.test(haystack);
-    const isMaple = !isProtected && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
-    const isOndo = !isProtected && !isMaple && (
+    const isGold = !isProtected && (
+      productKey === 'gold' || productKey === 'paxg' || productKey === 'ouro'
+      || /\b(ouro|paxg|gold|ouro digital|paxos gold)\b/.test(haystack)
+    );
+    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
+    const isOndo = !isProtected && !isGold && !isMaple && (
       productKey === 'ondo-dr' || productKey === 'ondo' || productKey === 'usdy' || productKey === 'kamino'
       || /ondo|usdy|dolar rendendo|dólar rendendo|treasur/.test(haystack)
     );
-    const target = isProtected ? 'protected' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
+    const target = isProtected ? 'protected' : isGold ? 'gold' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
 
     if (!target) {
-      return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Renda Fixa Americana" ou "Investimento Protegido".' };
+      return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Renda Fixa Americana", "Ouro Digital" ou "Investimento Protegido".' };
     }
 
-    const product = target === 'protected' ? protectedProduct : target === 'maple' ? mapleProduct : kaminoProduct;
+    const product = target === 'protected' ? protectedProduct
+      : target === 'gold' ? goldProduct
+      : target === 'maple' ? mapleProduct
+      : kaminoProduct;
     const res = await product.withdraw((sig) => { try { cb?.onSignatureSent?.(sig); } catch (_) {} });
     if (!res.success) return { success: false, error: res.error || 'Falha no resgate de Renda Real' };
 
     return { success: true, txSignature: res.txSignature, outputSymbol: target };
-  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct]);
+  }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct]);
 
   // ─── EMPRESTAR (lending deposit) — multi-token ───
   const executeEmprestar = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {

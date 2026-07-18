@@ -28,7 +28,9 @@ async function fetchRate(fromSymbol: string): Promise<number> {
   return 1; // fallback conservador: assume paridade
 }
 
-export async function getRwaTokenUsdRate(fromSymbol: 'USDY' | 'SYRUPUSDC'): Promise<number> {
+export type RwaPricedSymbol = 'USDY' | 'SYRUPUSDC' | 'PAXG';
+
+export async function getRwaTokenUsdRate(fromSymbol: RwaPricedSymbol): Promise<number> {
   const key = fromSymbol;
   const now = Date.now();
   const hit = cache.get(key);
@@ -45,6 +47,6 @@ export async function getRwaTokenUsdRate(fromSymbol: 'USDY' | 'SYRUPUSDC'): Prom
 }
 
 /** Retorna a taxa em cache sem disparar rede. Undefined se não houver. */
-export function peekRwaTokenUsdRate(fromSymbol: 'USDY' | 'SYRUPUSDC'): number | undefined {
+export function peekRwaTokenUsdRate(fromSymbol: RwaPricedSymbol): number | undefined {
   return cache.get(fromSymbol)?.rate;
 }
