@@ -11,6 +11,7 @@ interface SwapAmountInputProps {
   onMaxClick: () => void;
   disabled?: boolean;
   cryptoSymbol: string;
+  extraActions?: React.ReactNode;
 }
 
 export const SwapAmountInput: React.FC<SwapAmountInputProps> = ({
@@ -19,14 +20,18 @@ export const SwapAmountInput: React.FC<SwapAmountInputProps> = ({
   onAmountChange,
   onMaxClick,
   disabled,
-  cryptoSymbol
+  cryptoSymbol,
+  extraActions,
 }) => (
   <div>
     <div className="flex items-center justify-between">
       <label htmlFor="amount" className="text-sm font-medium">Quantidade</label>
-      <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={onMaxClick} disabled={disabled}>
-        MAX
-      </Button>
+      <div className="flex items-center gap-1">
+        {extraActions}
+        <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={onMaxClick} disabled={disabled}>
+          MAX
+        </Button>
+      </div>
     </div>
     <div className="mt-1.5">
       <Input
