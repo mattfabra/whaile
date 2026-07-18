@@ -60,9 +60,20 @@ export const SwapDialog: React.FC<SwapDialogProps> = ({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Trocar Criptomoedas</DialogTitle>
+          <DialogTitle>Comprar Tokens</DialogTitle>
         </DialogHeader>
-        <SwapPanel onConfirm={handleSwapConfirm} initialFromCrypto={preselectedToken} />
+        <Tabs defaultValue="cripto" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 mb-4">
+            <TabsTrigger value="cripto">Cripto</TabsTrigger>
+            <TabsTrigger value="acoes">Ações</TabsTrigger>
+          </TabsList>
+          <TabsContent value="cripto" className="mt-0">
+            <SwapPanel onConfirm={handleSwapConfirm} initialFromCrypto={preselectedToken} />
+          </TabsContent>
+          <TabsContent value="acoes" className="mt-0">
+            <StocksPanel onConfirm={handleSwapConfirm} />
+          </TabsContent>
+        </Tabs>
       </DialogContent>
 
       {/* Trading Confirmation Dialog */}
