@@ -544,7 +544,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtMoney(hook.balance, brlRate)} • {hook.apy}% a.a.
+                      Investido: {fmtMoney(hook.balance, brlRate)} • {hook.apy > 0 ? `${hook.apy}% a.a.` : 'Variação do ouro'}
                     </p>
                     <p className="text-xs text-accent">
                       Rendimento acumulado: +{fmtMoney(yieldUsd, brlRate)} ({days.toFixed(1)} dias)
