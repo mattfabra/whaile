@@ -236,7 +236,10 @@ class JupiterService {
       
       const KNOWN_DECIMALS: Record<string, number> = {
         SOL: 9, USDC: 6, USDT: 6, WBTC: 8, BTC: 8, WETH: 8, ETH: 8,
-        BONK: 5, JUP: 6, RAY: 6, PYTH: 6, RNDR: 8, SYRUPUSDC: 6, USDY: 6,
+        BONK: 5, JUP: 6, RAY: 6, PYTH: 6, RNDR: 8, SYRUPUSDC: 6, USDY: 6, PAXG: 6,
+        // Backed Finance xStocks
+        AAPLX: 8, TSLAX: 8, NVDAX: 8, MSFTX: 8, GOOGLX: 8,
+        METAX: 8, AMZNX: 8, COINX: 8, MSTRX: 8, SPYX: 8,
       };
 
       return {
