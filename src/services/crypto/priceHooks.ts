@@ -6,6 +6,8 @@ import { priceStore } from './price/priceStore';
 import { usePriceUpdateService } from './price/priceUpdateService';
 import { PRICE_CONFIG } from './price/priceConfig';
 import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
+import { XSTOCKS } from '@/config/xstocks';
+import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
 
 // Tokens fundamentais da WhAiLe DEX que SEMPRE devem aparecer
 const WHAILE_DEX_TOKENS: CryptoPrice[] = [
