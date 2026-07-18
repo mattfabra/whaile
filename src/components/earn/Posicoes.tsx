@@ -229,7 +229,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);
   const farmingUsd = farmingItems.reduce((s, i) =>
     s + tokenUsd(i.tokenASymbol, i.depositedA, solPrice) + tokenUsd(i.tokenBSymbol, i.depositedB, solPrice), 0);
-  const rwaUsd = ondoDR.balance + kamino.balance + maple.balance + protectedInv.balance;
+  const rwaUsd = ondoDR.balance + kamino.balance + maple.balance + protectedInv.balance + gold.balance;
   const totalUsd = stakingUsd + liquidityUsd + farmingUsd + rwaUsd;
 
   const refreshAll = () => {
@@ -240,6 +240,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     kamino.refresh();
     maple.refresh();
     protectedInv.refresh();
+    gold.refresh();
   };
 
   return (
