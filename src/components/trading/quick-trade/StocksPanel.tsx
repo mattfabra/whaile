@@ -45,7 +45,13 @@ export const StocksPanel: React.FC<TradeFormProps> = ({ onConfirm }) => {
         <CryptoDropdown
           value={swap.toCrypto}
           onChange={swap.setToCrypto}
-          whitelist={XSTOCK_SYMBOLS}
+          customTokens={XSTOCKS.map(s => ({
+            symbol: s.symbol,
+            name: s.name,
+            address: s.mint,
+            decimals: s.decimals,
+            logoURI: s.logoURI,
+          }))}
           placeholder="Selecione a ação"
         />
         {selectedStock && (
