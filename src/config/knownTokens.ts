@@ -131,6 +131,18 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
   },
 ];
 
+// xStocks (Backed Finance) — ações tokenizadas. Registradas aqui para que
+// apareçam no Personal Portfolio com nome, símbolo e ícone corretos.
+import { XSTOCKS } from './xstocks';
+for (const s of XSTOCKS) {
+  SOLANA_KNOWN_TOKENS.push({
+    address: s.mint,
+    symbol: s.symbol,
+    name: s.name,
+    decimals: s.decimals,
+  });
+}
+
 // Indexado por "chainId" para compatibilidade — Solana usa 0
 export const KNOWN_TOKENS: Record<number, KnownToken[]> = {
   0: SOLANA_KNOWN_TOKENS,
