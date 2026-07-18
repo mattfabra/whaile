@@ -26,6 +26,7 @@ import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
 import { useOndoUsdyDR } from "@/hooks/rwa/useOndoUsdyDR";
 import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
+import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useSolanaSign } from "@/hooks/useSolanaSign";
@@ -75,6 +76,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const ondoDR = useOndoUsdyDR();
   const maple = useMapleSyrup();
   const protectedInv = useProtectedRwa();
+  const gold = usePaxgGold();
 
   const [withdrawTarget, setWithdrawTarget] = useState<{
     poolKey: string; tokenASymbol: string; tokenBSymbol: string;
@@ -514,12 +516,13 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           const rwaList = ([
             { key: 'ondo-dr', name: 'Dólar Rendendo', hook: ondoDR },
             { key: 'maple',  name: 'Renda Fixa Americana', hook: maple },
+            { key: 'gold', name: 'Ouro Digital', hook: gold },
             { key: 'protected', name: 'Investimento Protegido', hook: protectedInv },
             // Legacy: só aparece se ainda houver saldo residual em Kamino USDC (produto descontinuado)
             ...(kamino.balance > 0 ? [{ key: 'kamino', name: 'Dólar Rendendo (Kamino - legado)', hook: kamino }] as const : []),
           ] as const).filter(p => p.hook.balance > 0);
           const anyLoading =
-            ondoDR.status === 'loading' || maple.status === 'loading' || protectedInv.status === 'loading';
+            ondoDR.status === 'loading' || maple.status === 'loading' || protectedInv.status === 'loading' || gold.status === 'loading';
           if (rwaList.length === 0) {
             return anyLoading
               ? <Skeleton className="h-24 w-full" />

@@ -3,20 +3,23 @@ import { useOndoUsdyDR } from '@/hooks/rwa/useOndoUsdyDR';
 import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
 import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
+import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { RwaCard } from './RwaCard';
 
-type ProductKey = 'kamino' | 'maple' | 'protected';
+type ProductKey = 'kamino' | 'maple' | 'protected' | 'gold';
 type AlfredRwaEvent = CustomEvent<{ product: ProductKey; action: 'invest' | 'withdraw'; amountUsdc?: number }>;
 
 export const RwaSection = () => {
   const kamino = useOndoUsdyDR();
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
+  const gold = usePaxgGold();
 
   const [openState, setOpenState] = useState<Record<ProductKey, { invest: boolean; redeem: boolean; amount?: number }>>({
     kamino: { invest: false, redeem: false },
     maple: { invest: false, redeem: false },
     protected: { invest: false, redeem: false },
+    gold: { invest: false, redeem: false },
   });
 
   useEffect(() => {
@@ -34,12 +37,11 @@ export const RwaSection = () => {
       }));
     };
     window.addEventListener('alfred-open-rwa', h);
-    // Also honor URL params (?rwa=kamino&action=invest&amount=10) from cross-page navigation.
     const sp = new URLSearchParams(window.location.search);
     const product = sp.get('rwa') as ProductKey | null;
     const action = sp.get('action') as 'invest' | 'withdraw' | null;
     const amount = sp.get('amount');
-    if (product && action && ['kamino', 'maple', 'protected'].includes(product)) {
+    if (product && action && ['kamino', 'maple', 'protected', 'gold'].includes(product)) {
       setOpenState((s) => ({
         ...s,
         [product]: { invest: action === 'invest', redeem: action === 'withdraw', amount: amount ? Number(amount) : undefined },
@@ -84,6 +86,20 @@ export const RwaSection = () => {
         redeemOpen={openState.maple.redeem}
         onRedeemOpenChange={(v) => setOpen('maple', 'redeem', v)}
         defaultInvestAmount={openState.maple.amount}
+      />
+
+      <RwaCard
+        emoji="🥇"
+        title="Ouro Digital"
+        description="Seu dinheiro em PAXG da Paxos — cada token é lastreado por 1 onça de ouro físico custodiada em cofres em Londres (LBMA). Você ganha se o preço do ouro subir em dólar."
+        apyText="Variação do ouro"
+        profile="Reserva de valor"
+        product={gold}
+        investOpen={openState.gold.invest}
+        onInvestOpenChange={(v) => setOpen('gold', 'invest', v)}
+        redeemOpen={openState.gold.redeem}
+        onRedeemOpenChange={(v) => setOpen('gold', 'redeem', v)}
+        defaultInvestAmount={openState.gold.amount}
       />
 
       <RwaCard
