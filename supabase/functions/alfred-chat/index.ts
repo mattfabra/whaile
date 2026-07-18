@@ -1412,6 +1412,7 @@ NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA 
 - Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Renda Fixa Americana via Maple syrupUSDC, Ouro Digital via Paxos PAXG, Investimento Protegido 70/30) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
 - Emprestar / Lending (/lending) — abre pelo card "Emprestar". Depositar USDT ou SOL pra render juros (Kamino), tomar emprestado usando SOL como garantia, ver posições ativas e resgatar.
 - Comprar Cripto (/crypto-purchase) — comprar cripto com PIX/cartão via MoonPay.
+- Comprar Tokens (card na Home) — abre modal com 2 abas: "Cripto" (swap normal via Jupiter) e "Ações" (xStocks: Apple, Tesla, Nvidia, Microsoft, Google, Meta, Amazon, Coinbase, MicroStrategy, S&P 500 — pagando com SOL/USDC/USDT).
 - Trocar / Swap — dentro da Home ou pedindo pro Alfred fazer swap direto no chat.
 - Configurações (/settings) — perfil, username (aqui é onde troca o @), avatar, conexão com WhatsApp, preferências de notificação.
 
