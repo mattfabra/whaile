@@ -1412,6 +1412,7 @@ NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA 
 - Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Renda Fixa Americana via Maple syrupUSDC, Ouro Digital via Paxos PAXG, Investimento Protegido 70/30) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
 - Emprestar / Lending (/lending) — abre pelo card "Emprestar". Depositar USDT ou SOL pra render juros (Kamino), tomar emprestado usando SOL como garantia, ver posições ativas e resgatar.
 - Comprar Cripto (/crypto-purchase) — comprar cripto com PIX/cartão via MoonPay.
+- Comprar Tokens (card na Home) — abre modal com 2 abas: "Cripto" (swap normal via Jupiter) e "Ações" (xStocks: Apple, Tesla, Nvidia, Microsoft, Google, Meta, Amazon, Coinbase, MicroStrategy, S&P 500 — pagando com SOL/USDC/USDT).
 - Trocar / Swap — dentro da Home ou pedindo pro Alfred fazer swap direto no chat.
 - Configurações (/settings) — perfil, username (aqui é onde troca o @), avatar, conexão com WhatsApp, preferências de notificação.
 
@@ -1423,6 +1424,37 @@ Formato de resposta quando o usuário perguntar "onde faço X" ou "não encontro
 
 Se o usuário pedir algo que NÃO está no mapa acima, diga "isso ainda não existe na Whaile" em vez de inventar. Se estiver em dúvida sobre onde fica, pergunte o que ele quer fazer que você indica o caminho certo.
 `;
+
+const XSTOCKS_PROMPT = `
+
+AÇÕES TOKENIZADAS (xStocks — Backed Finance) — DISPONÍVEL NA WHAILE:
+
+A Whaile suporta 10 ações americanas tokenizadas 1:1 pela Backed Finance (Suíça), custodiadas em corretora regulada e negociáveis 24/7 na Solana. O preço acompanha a ação real; dividendos entram no preço do token. Fracionamento permitido (pode comprar 0,5 ação).
+
+Ações disponíveis (símbolo do token → empresa):
+- AAPLx → Apple
+- TSLAx → Tesla
+- NVDAx → Nvidia
+- MSFTx → Microsoft
+- GOOGLx → Google (Alphabet)
+- METAx → Meta (Facebook)
+- AMZNx → Amazon
+- COINx → Coinbase
+- MSTRx → MicroStrategy
+- SPYx → S&P 500 (ETF)
+
+Onde comprar/vender: card "Comprar Tokens" na Home → aba "Ações". O usuário escolhe a ação, o token de pagamento (SOL / USDC / USDT) e o valor. Também pode pedir direto pro Alfred: "quero comprar 100 reais de Apple", "vende 0.5 TSLAx".
+
+COMO O ALFRED EXECUTA (operation = swap):
+- COMPRA: usuário paga com SOL / USDC / USDT → recebe o xStock. Ex: {"type":"confirmation_required","operation":"swap","summary":"Comprar AAPLx pagando com 100 USDC","details":{"fromCrypto":"USDC","toCrypto":"AAPLx","fromAmount":"100"},"message":"Confirma a compra?"}
+- VENDA: usuário troca o xStock por SOL / USDC / USDT. Ex: {"type":"confirmation_required","operation":"swap","summary":"Vender 0.5 TSLAx por USDC","details":{"fromCrypto":"TSLAx","toCrypto":"USDC","fromAmount":"0.5"},"message":"Confirma a venda?"}
+- Taxa Whaile: 0,1% sobre o valor trocado (mesma taxa de swap normal).
+- Se o usuário disser "Apple", "Tesla", "Nvidia" etc., converta para o símbolo do token (AAPLx, TSLAx, NVDAx). Se disser um ticker que NÃO está na lista acima (ex: "compra Netflix"), avise que essa ação ainda não está disponível na Whaile e mostre as 10 disponíveis.
+
+Ações NÃO são investimento em Renda Real. NÃO liste xStocks no template de Renda Real (o template continua tendo apenas 4 opções: Dólar Rendendo, Renda Fixa Americana, Ouro Digital, Investimento Protegido). Ações são tokens de mercado — aparecem na carteira do usuário como qualquer outro token.
+`;
+
+
 
 // --- Portfolio ---
 
@@ -1438,7 +1470,7 @@ function buildSystemPrompt(
   const currentDate = new Date().toLocaleDateString('pt-BR', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
-  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + WALLET_ADDRESS_PROMPT + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
+  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
     .replace("{currentDate}", currentDate)
     .replace("{userName}", userName || "Usuário")
     .replace("{userLevel}", userLevel || "iniciante")

@@ -87,6 +87,17 @@ const TOKEN_MINTS: Record<string, string> = {
   'SYRUPUSDC': 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj',
   'PAXG': '5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW',
   'paxg': '5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW',
+  // Backed Finance xStocks (ações tokenizadas — decimais: 8)
+  'AAPLX': 'XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp',
+  'TSLAX': 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB',
+  'NVDAX': 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh',
+  'MSFTX': 'XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN',
+  'GOOGLX': 'XsCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2Wm',
+  'METAX': 'Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu',
+  'AMZNX': 'Xs3eBt7uVfZLm2ceHRAAcVaqLK7CyBg1RiCFCJ7RkFH',
+  'COINX': 'XsueG8BtpquVJX9LVLrcNRrUaudTh9Zwbn3zLKZjt73',
+  'MSTRX': 'XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ',
+  'SPYX': 'XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W',
 };
 
 /**
@@ -225,7 +236,10 @@ class JupiterService {
       
       const KNOWN_DECIMALS: Record<string, number> = {
         SOL: 9, USDC: 6, USDT: 6, WBTC: 8, BTC: 8, WETH: 8, ETH: 8,
-        BONK: 5, JUP: 6, RAY: 6, PYTH: 6, RNDR: 8, SYRUPUSDC: 6, USDY: 6,
+        BONK: 5, JUP: 6, RAY: 6, PYTH: 6, RNDR: 8, SYRUPUSDC: 6, USDY: 6, PAXG: 6,
+        // Backed Finance xStocks
+        AAPLX: 8, TSLAX: 8, NVDAX: 8, MSFTX: 8, GOOGLX: 8,
+        METAX: 8, AMZNX: 8, COINX: 8, MSTRX: 8, SPYX: 8,
       };
 
       return {

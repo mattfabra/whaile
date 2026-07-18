@@ -1,7 +1,9 @@
 
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SwapPanel } from "./quick-trade/SwapPanel";
+import { StocksPanel } from "./quick-trade/StocksPanel";
 import { TradingConfirmationDialog } from "./quick-trade/TradingConfirmationDialog";
 import { TradeDetails } from "./types";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
@@ -108,13 +110,25 @@ export const QuickTrade = () => {
   return (
     <Card className="w-full">
       <CardHeader className="pb-2">
-        <CardTitle className="text-xl font-bold">Quick Trade</CardTitle>
+        <CardTitle className="text-xl font-bold">Comprar Tokens</CardTitle>
+        <p className="text-xs text-muted-foreground">Criptomoedas ou ações de empresas, digitalmente</p>
       </CardHeader>
       <CardContent>
-        <div className="w-full">
-          <SwapPanel key={`swap-${refreshKey}`} onConfirm={handleConfirmTrade} />
-        </div>
+        <Tabs defaultValue="cripto" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 mb-4">
+            <TabsTrigger value="cripto">Cripto</TabsTrigger>
+            <TabsTrigger value="acoes">Ações</TabsTrigger>
+          </TabsList>
+          <TabsContent value="cripto" className="mt-0">
+            <SwapPanel key={`swap-${refreshKey}`} onConfirm={handleConfirmTrade} />
+          </TabsContent>
+          <TabsContent value="acoes" className="mt-0">
+            <StocksPanel key={`stocks-${refreshKey}`} onConfirm={handleConfirmTrade} />
+          </TabsContent>
+        </Tabs>
       </CardContent>
+
+
 
       {tradeDetails && (
         <TradingConfirmationDialog 
