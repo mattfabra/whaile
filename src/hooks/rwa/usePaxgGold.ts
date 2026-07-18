@@ -86,15 +86,20 @@ export const usePaxgGold = (): UseRwaProduct => {
     const onchainNum = onchain ?? 0;
     const cached = getCachedRwaBalance(address, ASSET);
     // DB é a fonte de verdade do PRINCIPAL (valor em USDC investido).
+    // Sem linhas no DB = sem posição Whaile: eventual PAXG on-chain é do
+    // usuário (fora do produto) e não deve reaparecer como posição ativa.
     let finalBal: number;
-    if (dbBalance > 0) {
-      finalBal = dbBalance;
-    } else if (onchainErrored) {
+    if (onchainErrored) {
+      // Falha de RPC: preserva cache para evitar flicker do card.
       finalBal = Math.max(cached, dbBalance);
+    } else if (rows.length === 0) {
+      finalBal = 0;
+    } else if (dbBalance > 0) {
+      finalBal = dbBalance;
     } else if (onchainNum > 0) {
       finalBal = onchainNum; // sem principal registrado, mostra qty PAXG (~USD approx)
     } else {
-      finalBal = cached;
+      finalBal = 0;
     }
 
     // Ghost-position cleanup
@@ -111,7 +116,15 @@ export const usePaxgGold = (): UseRwaProduct => {
       earliest = null;
     }
 
-    console.log('[usePaxgGold] refresh', { wallet: address, onchain, dbBalance, cached, finalBal });
+    // Sem posição registrada: garante que outras instâncias do hook
+    // (Posicoes, RwaSection, snapshot) sincronizem o zero imediatamente.
+    if (!onchainErrored && rows.length === 0) {
+      earliest = null;
+      clearCachedRwaBalance(address, ASSET);
+      emitRwaBalanceChanged(address, ASSET, 0);
+    }
+
+    console.log('[usePaxgGold] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, rows: rows.length });
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
     setFirstDepositAt(earliest);
