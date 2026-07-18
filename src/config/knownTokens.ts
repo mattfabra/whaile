@@ -63,6 +63,14 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     isInvestmentToken: true,
   },
   {
+    // Paxos Gold — exibido como "Ouro Digital" (RWA, lastreado em ouro físico LBMA)
+    address: '5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW',
+    symbol: 'PAXG',
+    name: 'Ouro Digital',
+    decimals: 6,
+    isInvestmentToken: true,
+  },
+  {
     // Kamino Reserve Collateral (USDC) — "Dólar Rendendo"
     address: 'B8V6WVjPxW1UGwVDfxH2d2r8SyT4cqn7dQRK6XneVa7D',
     symbol: 'kUSDC',
