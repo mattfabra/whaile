@@ -6,6 +6,8 @@ import { priceStore } from './price/priceStore';
 import { usePriceUpdateService } from './price/priceUpdateService';
 import { PRICE_CONFIG } from './price/priceConfig';
 import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
+import { XSTOCKS } from '@/config/xstocks';
+import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
 
 // Tokens fundamentais da WhAiLe DEX que SEMPRE devem aparecer
 const WHAILE_DEX_TOKENS: CryptoPrice[] = [
@@ -44,8 +46,37 @@ export const useCryptoPrices = () => {
   const [isLoading, setIsLoading] = useState<boolean>(priceStore.isLoading);
   const [error, setError] = useState<string | null>(priceStore.error);
   const [lastUpdate, setLastUpdate] = useState<Date>(priceStore.lastUpdate);
-  
+  const [xstockPrices, setXstockPrices] = useState<CryptoPrice[]>([]);
+
   const { updatePrices, hasSignificantChange, refreshPrices, cleanup } = usePriceUpdateService();
+
+  // Buscar preços das xStocks via Jupiter (1 token → USDC) e re-fetch a cada 60s
+  useEffect(() => {
+    let cancelled = false;
+    const fetchXStocks = async () => {
+      const results = await Promise.all(
+        XSTOCKS.map(async (s) => {
+          const price = await getXStockUsdPrice(s.symbol);
+          return {
+            symbol: s.symbol,
+            name: s.name,
+            price,
+            change24h: 0,
+            volume24h: 0,
+            marketCap: 0,
+            lastUpdated: new Date().toISOString(),
+          } as CryptoPrice;
+        }),
+      );
+      if (!cancelled) setXstockPrices(results.filter((p) => p.price > 0));
+    };
+    fetchXStocks();
+    const id = setInterval(fetchXStocks, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
   
   // Combinar preços da API com tokens WhAiLe DEX
   const combinedPrices = useMemo(() => {
@@ -68,9 +99,16 @@ export const useCryptoPrices = () => {
         }
       }
     }
-    
+
+    // Merge preços das xStocks (fonte: Jupiter). Upsert por símbolo.
+    for (const xs of xstockPrices) {
+      const idx = result.findIndex(p => p.symbol.toUpperCase() === xs.symbol.toUpperCase());
+      if (idx >= 0) result[idx] = { ...result[idx], ...xs };
+      else result.push(xs);
+    }
+
     return result;
-  }, [prices]);
+  }, [prices, xstockPrices]);
   
   // Sync local state with global store when it changes
   useEffect(() => {
