@@ -1409,7 +1409,7 @@ NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA 
 
 - Home (/) — tela inicial. Mostra saudação com Portfolio Value no topo, grid de ações rápidas (Minha Carteira, Comprar, Trocar, Ganhar, Emprestar), carrossel de recursos e a barra do Alfred fixa no rodapé.
 - Minha Carteira (/wallet) — abre pelo card "Minha Carteira" na Home. Mostra o endereço completo com botão de copiar e QR Code, lista de tokens, botão Enviar (transfere pra qualquer endereço Solana) e Receber.
-- Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Renda Fixa Americana) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
+- Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Renda Fixa Americana via Maple syrupUSDC, Ouro Digital via Paxos PAXG, Investimento Protegido 70/30) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
 - Emprestar / Lending (/lending) — abre pelo card "Emprestar". Depositar USDT ou SOL pra render juros (Kamino), tomar emprestado usando SOL como garantia, ver posições ativas e resgatar.
 - Comprar Cripto (/crypto-purchase) — comprar cripto com PIX/cartão via MoonPay.
 - Trocar / Swap — dentro da Home ou pedindo pro Alfred fazer swap direto no chat.
