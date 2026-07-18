@@ -99,9 +99,16 @@ export const useCryptoPrices = () => {
         }
       }
     }
-    
+
+    // Merge preços das xStocks (fonte: Jupiter). Upsert por símbolo.
+    for (const xs of xstockPrices) {
+      const idx = result.findIndex(p => p.symbol.toUpperCase() === xs.symbol.toUpperCase());
+      if (idx >= 0) result[idx] = { ...result[idx], ...xs };
+      else result.push(xs);
+    }
+
     return result;
-  }, [prices]);
+  }, [prices, xstockPrices]);
   
   // Sync local state with global store when it changes
   useEffect(() => {
