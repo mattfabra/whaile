@@ -1469,7 +1469,7 @@ function buildSystemPrompt(
   const currentDate = new Date().toLocaleDateString('pt-BR', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
-  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + WALLET_ADDRESS_PROMPT + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
+  return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
     .replace("{currentDate}", currentDate)
     .replace("{userName}", userName || "Usuário")
     .replace("{userLevel}", userLevel || "iniciante")
