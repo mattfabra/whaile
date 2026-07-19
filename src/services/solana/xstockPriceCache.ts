@@ -43,3 +43,12 @@ export async function getXStockUsdPrice(symbol: string): Promise<number> {
 export function peekXStockUsdPrice(symbol: string): number | undefined {
   return cache.get(symbol.toUpperCase())?.price;
 }
+
+/** Returns the set of xStock symbols that have a known price > 0 (tradable via Jupiter). */
+export function getTradableXStockSymbols(): Set<string> {
+  const out = new Set<string>();
+  for (const [sym, entry] of cache.entries()) {
+    if (entry.price > 0) out.add(sym);
+  }
+  return out;
+}
