@@ -19,6 +19,8 @@ interface CryptoDropdownProps {
   excludeSymbols?: string[];
   whitelist?: string[];
   customTokens?: CustomToken[];
+  /** When true, customTokens are merged with the Jupiter list instead of replacing it. */
+  mergeCustomTokens?: boolean;
   placeholder?: string;
 }
 
