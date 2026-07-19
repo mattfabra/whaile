@@ -30,6 +30,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   excludeSymbols = [],
   whitelist,
   customTokens,
+  mergeCustomTokens = false,
   placeholder = "Select a cryptocurrency",
 }) => {
   const [open, setOpen] = useState(false);
