@@ -19,6 +19,8 @@ interface CryptoDropdownProps {
   excludeSymbols?: string[];
   whitelist?: string[];
   customTokens?: CustomToken[];
+  /** When true, customTokens are merged with the Jupiter list instead of replacing it. */
+  mergeCustomTokens?: boolean;
   placeholder?: string;
 }
 
@@ -28,6 +30,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
   excludeSymbols = [],
   whitelist,
   customTokens,
+  mergeCustomTokens = false,
   placeholder = "Select a cryptocurrency",
 }) => {
   const [open, setOpen] = useState(false);
@@ -46,9 +49,28 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
       t.name.toLowerCase().includes(lowerSearch);
 
     if (customTokens && customTokens.length > 0) {
+      const excludeSet = new Set(excludeSymbols.map(s => s.toUpperCase()));
+
+      if (mergeCustomTokens) {
+        // Merge: start with Jupiter tokens, append customTokens not already present.
+        const bySymbol = new Map<string, CustomToken>();
+        for (const t of tokens) bySymbol.set(t.symbol.toUpperCase(), t);
+        for (const t of customTokens) {
+          const key = t.symbol.toUpperCase();
+          if (excludeSet.has(key)) continue;
+          if (bySymbol.has(key)) {
+            const existing = bySymbol.get(key)!;
+            bySymbol.set(key, { ...existing, logoURI: existing.logoURI || t.logoURI });
+          } else {
+            bySymbol.set(key, t);
+          }
+        }
+        return Array.from(bySymbol.values()).filter(filterSearch);
+      }
+
+      // Replace mode (used by Ações tab)
       const bySymbol = new Map<string, CustomToken>();
       for (const t of customTokens) bySymbol.set(t.symbol.toUpperCase(), t);
-      // Enrich with Jupiter data (logoURI) when available
       for (const t of tokens) {
         const key = t.symbol.toUpperCase();
         if (bySymbol.has(key)) {
@@ -61,7 +83,7 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
     if (!whitelist || whitelist.length === 0) return tokens;
     const wlSet = new Set(whitelist.map(s => s.toUpperCase()));
     return tokens.filter(t => wlSet.has(t.symbol.toUpperCase()));
-  }, [tokens, whitelist, customTokens, search]);
+  }, [tokens, whitelist, customTokens, mergeCustomTokens, excludeSymbols, search]);
 
   // Close dropdown when clicking outside
   useEffect(() => {

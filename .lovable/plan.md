@@ -1,60 +1,43 @@
 ## Problema
 
-Ao comprar uma xStock (ex: AAPLx), no Personal Portfolio a linha aparece como:
-- **Nome:** `XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp` (mint address cru)
-- **Valor em USD/BRL:** vazio (só aparece a quantidade)
-
-## Causa
-
-Duas peças faltando para xStocks (as 10 ações de `src/config/xstocks.ts`):
-
-1. **Resolução de símbolo/nome:** `useOnchainAssets` procura em `SOLANA_KNOWN_TOKENS` e depois no cache Jupiter (`resolveToken`). xStocks não estão em nenhum dos dois, então cai no fallback do `resolveToken` que devolve o mint como `symbol`/`name`.
-2. **Preço:** `useCryptoPrices` (CoinGecko) não cobre xStocks e `MOCK_TOKEN_PRICES` também não tem essas ações. Sem preço → `currentValue = 0` → MoneyDisplay não renderiza USD/BRL.
-
-BRL/logo funcionam automaticamente uma vez que `symbol` + `price` estejam corretos (`MoneyDisplay` já converte USD→BRL via `useUsdBrlRate`; `CryptoLogo` já cai em avatar com iniciais).
+No modal **Comprar Tokens → aba Swap/Quick Trade**, o dropdown "Selecionar moeda para vender" (e o de comprar) usa apenas a lista verificada da Jupiter. As xStocks (AAPLx, TSLAx, etc.) não estão nessa lista verificada, então **não aparecem** no dropdown — o usuário compra a ação pela aba "Ações" mas não consegue vender/trocar via Swap.
 
 ## Solução
 
-### 1. Registrar xStocks como tokens conhecidos
-Em `src/config/knownTokens.ts`, adicionar as 10 xStocks a `SOLANA_KNOWN_TOKENS` iterando sobre `XSTOCKS`:
-- `symbol` = `AAPLx`, `TSLAx`, etc.
-- `name` = `Apple`, `Tesla`, etc. (nomes que já estão em `xstocks.ts`)
-- `decimals: 8`
-- **NÃO** marcar como `isInvestmentToken` (ações devem aparecer no Personal Portfolio como tokens normais, conforme decisão prévia — "Option A")
+### 1. Injetar xStocks no dropdown do Swap
 
-Isso resolve o nome/símbolo no `useOnchainAssets`.
+Alterar `SwapCryptoSelector.tsx` para passar as xStocks **tradáveis** como `customTokens` ao `CryptoDropdown` (o suporte a `customTokens` já existe e é usado pela aba Ações).
 
-### 2. Cache de preço USD via Jupiter
-Criar `src/services/solana/xstockPriceCache.ts` (padrão idêntico ao `rwaPriceCache.ts`):
-- `getXStockUsdPrice(symbol)` → cota `1 xStock → USDC` na Jupiter, cacheia 60s
-- Retorna 0 em caso de falha
+- Filtrar as xStocks pelas que já foram detectadas como tradáveis (aproveitar o `xstockPriceCache` — se tem preço > 0, é tradável; caso contrário, ocultar).
+- Manter a lista Jupiter completa + mesclar xStocks tradáveis, com prioridade das cripto principais (SOL/USDC/USDT/BTC/ETH) no topo, cripto do meio, e xStocks no final agrupadas.
+- No lado "De:" (vender), poderíamos ainda destacar as que o usuário efetivamente detém — mas por simplicidade e consistência com "Para:", incluímos todas tradáveis nos dois lados.
 
-### 3. Injetar preços no `useCryptoPrices`
-Em `src/services/crypto/priceHooks.ts`:
-- Adicionar um `useEffect` que, ao montar, dispara `getXStockUsdPrice()` para cada símbolo em `XSTOCKS`
-- Guardar em state local `xstockPrices: CryptoPrice[]`
-- No `combinedPrices` (useMemo), fazer merge dos preços xStock (upsert por símbolo)
-- Refresh a cada ~60s junto com o intervalo já existente
+### 2. Ajuste no `CryptoDropdown`
 
-Assim `AssetList` / `AssetListItem` encontram o preço via `prices.find(p => p.symbol === 'AAPLx')` sem precisar de outra alteração.
+Hoje, quando `customTokens` é passado, ele **substitui** a lista Jupiter (usado pela aba Ações, que só quer ações). Precisamos de um novo modo — `mergeCustomTokens: true` — que **soma** custom tokens à lista Jupiter em vez de substituir. A aba Ações continua usando o modo atual (substitui); o Swap usa o novo modo (mescla).
 
-### 4. Ajuste opcional para `AssetList` (fallback)
-`AssetList.getPrice()` já tem fallback para `MOCK_TOKEN_PRICES`. Como o preço agora virá via merge no `useCryptoPrices`, nenhuma alteração aqui é necessária — mas se o cache demorar a preencher, o item mostra "R$ 0,00" por alguns segundos. Aceitável (mesmo comportamento do PAXG).
+### 3. Feedback visual
+
+Pequeno rótulo "Ação tokenizada" ou ícone discreto nas linhas de xStocks dentro do dropdown do Swap, pra deixar claro que é uma ação e não uma cripto.
+
+## Minha opinião sobre expandir a lista de criptomoedas
+
+**Não recomendo adicionar mais nada manualmente agora.** Motivos:
+
+- O `CryptoDropdown` já carrega a **lista verificada completa da Jupiter** (centenas de tokens Solana com liquidez real). O que está exibido são só os "top" priorizados + busca — se o usuário digitar o nome/símbolo de qualquer token verificado, ele aparece.
+- A lista `PRIORITY_SYMBOLS` (SOL, USDT, USDC, BTC, ETH, BONK, JUP, RAY, PYTH, RNDR) cobre bem o que é relevante para o público brasileiro/investidor casual. Adicionar mais "prioridades" só polui.
+- Tokens muito voláteis/nichados (memes menores, farm tokens) aumentam risco de o usuário comprar algo ruim por engano. Manter enxuto = mais alinhado ao posicionamento "concierge de investimentos".
+
+**O que faz sentido adicionar como prioridade**, se você quiser expandir um pouco: **JitoSOL, bSOL, mSOL** (LSTs, já usados no Earn — coerente ter no swap), e talvez **WIF, POPCAT** (memes populares Solana). Mas isso é opcional — o usuário já encontra tudo pela busca.
 
 ## Arquivos alterados
 
-- `src/config/knownTokens.ts` — merge de `XSTOCKS` em `SOLANA_KNOWN_TOKENS`
-- `src/services/solana/xstockPriceCache.ts` — novo, cache Jupiter → USDC
-- `src/services/crypto/priceHooks.ts` — injeta preços xStock em `combinedPrices`
+- `src/components/trading/quick-trade/CryptoDropdown.tsx` — novo prop `mergeCustomTokens` para mesclar (em vez de substituir) custom tokens com a lista Jupiter.
+- `src/components/trading/quick-trade/SwapCryptoSelector.tsx` — passa as xStocks tradáveis via `customTokens` + `mergeCustomTokens`.
+- (Opcional) `src/services/solana/xstockPriceCache.ts` — expor helper `getTradableXStocks()` que retorna só as com preço > 0.
 
-## Detalhes técnicos
+## Fora do escopo
 
-- xStocks têm 8 decimais (padrão Backed). Jupiter `getQuote('AAPLx', 'USDC', 1)` retorna o preço unitário em USDC diretamente.
-- Se um símbolo do xStock coincidir com um ticker do CoinGecko (não coincide — `AAPLx` != `AAPL`), o merge substitui pela cotação Jupiter (fonte de verdade para tokens Solana).
-- Conversão USD→BRL já ocorre em `MoneyDisplay` via `useUsdBrlRate`, então nada de novo no lado BRL.
-
-## Fora de escopo
-
-- Não mexer no fluxo de compra (funciona).
-- Não mexer em Alfred (já sabe operar xStocks).
-- Logos: `CryptoLogo` já lida com ausência de imagem gerando iniciais. Se quiser logos reais no futuro, adicionar `logoUrl` em `XSTOCKS` (podemos fazer depois).
+- Não mexer na aba "Ações" (StocksPanel) — continua funcionando exatamente como está.
+- Não mexer em lógica de execução de swap — Jupiter já roteia xStocks nativamente.
+- Não adicionar novas cripto à lista de prioridades sem sua confirmação.
