@@ -1,10 +1,15 @@
 import React, { useEffect, useRef, useCallback } from 'react';
 import { PrivyProvider } from '@privy-io/react-auth';
+import { toSolanaWalletConnectors } from '@privy-io/react-auth/solana';
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
 
 interface PrivyWrapperProps {
   children: React.ReactNode;
 }
+
+const solanaConnectors = toSolanaWalletConnectors({
+  shouldAutoConnect: false,
+});
 
 /**
  * Aggressively cleans up ALL leftover Privy modal overlays/backdrops
@@ -176,6 +181,12 @@ export const PrivyWrapper: React.FC<PrivyWrapperProps> = ({ children }) => {
         appearance: {
           theme: 'dark',
           accentColor: '#676FFF',
+          walletChainType: 'solana-only',
+        },
+        externalWallets: {
+          solana: {
+            connectors: solanaConnectors,
+          },
         },
         embeddedWallets: {
           solana: {
