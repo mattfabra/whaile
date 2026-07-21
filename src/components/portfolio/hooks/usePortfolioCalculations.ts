@@ -22,9 +22,10 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
   const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0 } = options;
   const { assets: localAssets, stakingPositions, lendingPositions } = useWallet();
   const { prices, getPriceBySymbol } = useCryptoPrices();
-  const [portfolioValue, setPortfolioValue] = useState(0);
-  const [availableValue, setAvailableValue] = useState(0);
+  const [portfolioValue, setPortfolioValue] = useState<number | null>(null);
+  const [availableValue, setAvailableValue] = useState<number | null>(null);
   const [portfolioChange, setPortfolioChange] = useState(0);
+  const [isReady, setIsReady] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Usar assets on-chain quando disponíveis, senão local — memoizar para deps estáveis
@@ -33,11 +34,13 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     [useOnchainOnly, onchainAssets, localAssets],
   );
 
-  // Helper para obter preço com fallback
-  const getPrice = (symbol: string): number => {
+  // Retorna preço real ou undefined — SEM fallback para MOCK.
+  // Fallback mock inflava o Portfolio Value no primeiro render e depois "caía"
+  // ao chegarem os preços reais. Preferimos esperar (isReady=false) a mostrar
+  // um número errado.
+  const getRealPrice = (symbol: string): number | undefined => {
     const priceData = getPriceBySymbol(symbol);
-    if (priceData) return priceData.price;
-    return MOCK_TOKEN_PRICES[symbol.toUpperCase()] || 0;
+    return priceData?.price;
   };
 
   // Enhanced calculation for portfolio value including staking and lending positions
