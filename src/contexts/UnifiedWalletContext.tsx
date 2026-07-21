@@ -207,12 +207,6 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   useEffect(() => {
     if (!ready) return;
 
-    if (!authenticated) {
-      setPrivyAddress(null);
-      setExternalAddress(null);
-      return;
-    }
-
     let foundPrivy: string | null = null;
     let foundExternal: string | null = null;
 
@@ -221,15 +215,16 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         const addr = getSolanaWalletAddress(wallet);
         if (!addr) continue;
         if (isPrivySolanaWallet(wallet)) {
-          foundPrivy = addr;
+          // Privy embedded só é válida se o usuário estiver autenticado
+          if (authenticated) foundPrivy = addr;
         } else if (isExternalSolanaWallet(wallet)) {
           foundExternal = addr;
         }
       }
     }
 
-    // Fallback: check linkedAccounts for Privy address
-    if (!foundPrivy && user?.linkedAccounts) {
+    // Fallback: check linkedAccounts for Privy address (só se autenticado)
+    if (authenticated && !foundPrivy && user?.linkedAccounts) {
       const solanaAccount = user.linkedAccounts.find(
         (account: any) => isSolanaAddress(account?.address) && (account.type === 'solana_wallet' || account.chainType === 'solana')
       ) as any;
@@ -250,6 +245,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     setPrivyAddress(foundPrivy);
     setExternalAddress(foundExternal);
   }, [authenticated, ready, wallets, user]);
+
 
   // ─── Derive active address based on mutual exclusion policy ───
   // Privy (Whaile Wallet) takes priority. External only if no Privy.
