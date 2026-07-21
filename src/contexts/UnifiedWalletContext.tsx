@@ -470,6 +470,8 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     isWalletLocked: isLocked,
     externalAccount: externalAddress,
     isExternalConnected,
+    externalWalletClientType: isExternalConnected ? externalWalletClientType : null,
+
     privyAddress,
     isPrivyConnected: authenticated && !!privyAddress,
     isWalletReady: walletCanSign,
