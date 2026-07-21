@@ -299,6 +299,9 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
     setPrivyAddress(foundPrivy);
     setExternalAddress(prev => foundExternal ?? prev);
+    if (foundExternalClientType) setExternalWalletClientType(foundExternalClientType);
+    else if (!foundExternal) setExternalWalletClientType(null);
+
   }, [authenticated, ready, wallets, user]);
 
 
