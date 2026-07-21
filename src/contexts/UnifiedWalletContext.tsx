@@ -207,12 +207,6 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   useEffect(() => {
     if (!ready) return;
 
-    if (!authenticated) {
-      setPrivyAddress(null);
-      setExternalAddress(null);
-      return;
-    }
-
     let foundPrivy: string | null = null;
     let foundExternal: string | null = null;
 
@@ -221,15 +215,16 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
         const addr = getSolanaWalletAddress(wallet);
         if (!addr) continue;
         if (isPrivySolanaWallet(wallet)) {
-          foundPrivy = addr;
+          // Privy embedded só é válida se o usuário estiver autenticado
+          if (authenticated) foundPrivy = addr;
         } else if (isExternalSolanaWallet(wallet)) {
           foundExternal = addr;
         }
       }
     }
 
-    // Fallback: check linkedAccounts for Privy address
-    if (!foundPrivy && user?.linkedAccounts) {
+    // Fallback: check linkedAccounts for Privy address (só se autenticado)
+    if (authenticated && !foundPrivy && user?.linkedAccounts) {
       const solanaAccount = user.linkedAccounts.find(
         (account: any) => isSolanaAddress(account?.address) && (account.type === 'solana_wallet' || account.chainType === 'solana')
       ) as any;
@@ -251,6 +246,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     setExternalAddress(foundExternal);
   }, [authenticated, ready, wallets, user]);
 
+
   // ─── Derive active address based on mutual exclusion policy ───
   // Privy (Whaile Wallet) takes priority. External only if no Privy.
   const activeAddress = privyAddress ?? externalAddress ?? null;
@@ -258,12 +254,10 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const isExternalConnected = Boolean(externalAddress && !privyAddress);
 
   // ─── Robust signability check ───
-  // A wallet is "ready" when Privy is ready, the user is authenticated, an active
-  // Solana address exists, AND a matching wallet entry has any usable signing path.
-  // This avoids "Aguardando carteira..." getting stuck only because wallets[] is
-  // momentarily empty while Privy hydrates after login/refresh.
   const walletCanSign = React.useMemo(() => {
-    if (!ready || !authenticated || !activeAddress) return false;
+    if (!ready || !activeAddress) return false;
+    // Privy embedded requer autenticação
+    if (activeWalletType === 'whaile' && !authenticated) return false;
 
     // External wallets expose window.solana once the extension is connected.
     if (activeWalletType === 'external') {
@@ -280,28 +274,25 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       if (typeof w?.provider?.signTransaction === 'function') return true;
       if (typeof w?.signTransaction === 'function') return true;
       if (typeof w?.getProvider === 'function') return true;
-      if (w?.walletClientType === 'privy') return true; // Privy embedded resolves on demand
+      if (w?.walletClientType === 'privy') return true;
     }
 
-    // Privy fallback: if linkedAccounts has the address, assignment is in progress
-    // but signing typically resolves via getProvider on first call — treat as ready
-    // once the address is stable for the Whaile wallet.
     if (activeWalletType === 'whaile' && privyAddress) return true;
 
     return false;
   }, [ready, authenticated, activeAddress, activeWalletType, wallets, privyAddress]);
+
 
   // Load Jupiter token cache on mount
   useEffect(() => { loadJupiterTokenList(); }, []);
 
   const fetchBalances = useCallback(async () => {
     if (!activeAddress) {
-      if (!authenticated) {
-        setSolBalance(0);
-        setTokens([]);
-      }
+      setSolBalance(0);
+      setTokens([]);
       return;
     }
+
     console.log('[UnifiedWallet] 🔍 Fetching on-chain balances for active address:', activeAddress, '| type:', activeWalletType);
     setIsLoadingBalance(true);
     try {
@@ -390,20 +381,30 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     privyConnectWallet({ walletChainType: 'solana-only' });
   }, [privyConnectWallet]);
   const logout = useCallback(async () => {
-    await privyLogout();
+    // Desconecta wallet externa (Phantom etc.) se conectada sem sessão Privy
+    try {
+      const externalWallets = (walletsRef.current ?? []).filter(
+        (w: any) => w?.walletClientType && w.walletClientType !== 'privy'
+      );
+      for (const w of externalWallets as any[]) {
+        try { await w?.disconnect?.(); } catch { /* noop */ }
+      }
+    } catch { /* noop */ }
+    try { await privyLogout(); } catch { /* noop */ }
     setIsLocked(false); setPrivyAddress(null); setExternalAddress(null); setSolBalance(0); setTokens([]);
   }, [privyLogout]);
   const lock = useCallback(() => setIsLocked(true), []);
   const unlock = useCallback(() => setIsLocked(false), []);
 
   const value: UnifiedWalletContextType = {
-    isAuthenticated: authenticated,
+    isAuthenticated: authenticated || !!externalAddress,
     walletAddress: activeAddress,
     solBalance, tokens, isLocked, login, connectExternalWallet, logout, lock, unlock,
     isLoadingBalance, refreshBalance: fetchBalances, refreshKey,
     walletType: activeWalletType,
     address: activeAddress, signer: null, signTransaction: signTransactionFn,
-    isConnected: authenticated && !!activeAddress,
+    isConnected: !!activeAddress,
+
     isLoading: !ready, chainId: null,
     switchWalletType: async () => {},
     disconnectWallet: () => { logout(); },
