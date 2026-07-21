@@ -257,6 +257,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
     let foundPrivy: string | null = null;
     let foundExternal: string | null = null;
+    let foundExternalClientType: string | null = null;
 
     if (wallets && wallets.length > 0) {
       for (const wallet of wallets) {
@@ -267,6 +268,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
           if (authenticated) foundPrivy = addr;
         } else if (isExternalSolanaWallet(wallet)) {
           foundExternal = addr;
+          foundExternalClientType = (wallet as any)?.walletClientType ?? foundExternalClientType;
         }
       }
     }
@@ -274,6 +276,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     if (!foundExternal) {
       foundExternal = getInjectedSolanaAddress();
     }
+
 
     // Fallback: check linkedAccounts for Privy address (só se autenticado)
     if (authenticated && !foundPrivy && user?.linkedAccounts) {
