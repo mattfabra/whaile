@@ -197,6 +197,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     error: null,
     lastUpdated,
     isOnChain: isConnected,
+    pricesReady,
     refresh,
   };
 }
