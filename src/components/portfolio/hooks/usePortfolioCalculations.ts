@@ -4,7 +4,7 @@ import { useWallet } from "@/contexts/WalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
-import { MOCK_TOKEN_PRICES } from "@/config/knownTokens";
+
 import { Asset } from "@/types/wallet";
 
 interface UsePortfolioCalculationsOptions {
