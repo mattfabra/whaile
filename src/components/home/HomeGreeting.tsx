@@ -31,7 +31,7 @@ export const HomeGreeting: React.FC = () => {
     (summary?.farmingCurrentUsd || 0) +
     (summary?.rwaCurrentUsd || 0) +
     (summary?.lendingCurrentUsd || 0);
-  const { portfolioValue, portfolioChange } = usePortfolioCalculations({
+  const { portfolioValue, portfolioChange, isReady } = usePortfolioCalculations({
     onchainAssets: isConnected ? onchainAssets : undefined,
     useOnchainOnly: isConnected,
     extraPositionsUsd,
@@ -40,6 +40,7 @@ export const HomeGreeting: React.FC = () => {
   const name = profile?.display_name || profile?.username || "Investidor";
   const avatar = profile?.avatar_url || (profile?.preferences as any)?.emoji || "🐋";
 
+  const showValue = isReady && !!brlRate;
   const valueBrl = portfolioValue * (brlRate || 0);
   const dayChangeBrl = (valueBrl * (portfolioChange || 0)) / 100;
   const isPositive = (portfolioChange || 0) >= 0;
@@ -49,12 +50,21 @@ export const HomeGreeting: React.FC = () => {
       <div className="text-sm text-muted-foreground">
         {greetingByHour()}, {name} <span aria-hidden>{avatar}</span>
       </div>
-      <div className="text-3xl font-bold text-primary mt-1">
-        {formatBRL(valueBrl)}
-      </div>
-      <div className={`text-xs mt-1 ${isPositive ? "text-green-500" : "text-red-500"}`}>
-        {isPositive ? "+" : ""}{formatBRL(dayChangeBrl)} hoje ({isPositive ? "+" : ""}{(portfolioChange || 0).toFixed(2)}%)
-      </div>
+      {showValue ? (
+        <>
+          <div className="text-3xl font-bold text-primary mt-1">
+            {formatBRL(valueBrl)}
+          </div>
+          <div className={`text-xs mt-1 ${isPositive ? "text-green-500" : "text-red-500"}`}>
+            {isPositive ? "+" : ""}{formatBRL(dayChangeBrl)} hoje ({isPositive ? "+" : ""}{(portfolioChange || 0).toFixed(2)}%)
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="mt-1 mx-auto h-9 w-40 rounded-md bg-muted animate-pulse" aria-label="Carregando saldo" />
+          <div className="mt-2 mx-auto h-3 w-28 rounded bg-muted animate-pulse" />
+        </>
+      )}
     </div>
   );
 };
