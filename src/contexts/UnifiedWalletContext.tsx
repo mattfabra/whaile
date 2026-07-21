@@ -381,20 +381,30 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     privyConnectWallet({ walletChainType: 'solana-only' });
   }, [privyConnectWallet]);
   const logout = useCallback(async () => {
-    await privyLogout();
+    // Desconecta wallet externa (Phantom etc.) se conectada sem sessão Privy
+    try {
+      const externalWallets = (walletsRef.current ?? []).filter(
+        (w: any) => w?.walletClientType && w.walletClientType !== 'privy'
+      );
+      for (const w of externalWallets as any[]) {
+        try { await w?.disconnect?.(); } catch { /* noop */ }
+      }
+    } catch { /* noop */ }
+    try { await privyLogout(); } catch { /* noop */ }
     setIsLocked(false); setPrivyAddress(null); setExternalAddress(null); setSolBalance(0); setTokens([]);
   }, [privyLogout]);
   const lock = useCallback(() => setIsLocked(true), []);
   const unlock = useCallback(() => setIsLocked(false), []);
 
   const value: UnifiedWalletContextType = {
-    isAuthenticated: authenticated,
+    isAuthenticated: authenticated || !!externalAddress,
     walletAddress: activeAddress,
     solBalance, tokens, isLocked, login, connectExternalWallet, logout, lock, unlock,
     isLoadingBalance, refreshBalance: fetchBalances, refreshKey,
     walletType: activeWalletType,
     address: activeAddress, signer: null, signTransaction: signTransactionFn,
-    isConnected: authenticated && !!activeAddress,
+    isConnected: !!activeAddress,
+
     isLoading: !ready, chainId: null,
     switchWalletType: async () => {},
     disconnectWallet: () => { logout(); },
