@@ -229,22 +229,26 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [refreshKey, setRefreshKey] = useState(0);
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
   const [externalAddress, setExternalAddress] = useState<string | null>(null);
+  const [externalWalletClientType, setExternalWalletClientType] = useState<string | null>(null);
   const { connectWallet: privyConnectWallet } = useConnectWallet({
     onSuccess: ({ wallet }) => {
       const addr = getSolanaWalletAddress(wallet);
       if (!addr || !isExternalSolanaWallet(wallet)) return;
 
+      const clientType = (wallet as any)?.walletClientType ?? null;
       console.log('[UnifiedWallet] External wallet connected:', {
-        walletClientType: (wallet as any)?.walletClientType,
+        walletClientType: clientType,
         address: addr.slice(0, 8),
       });
       setExternalAddress(addr);
+      setExternalWalletClientType(clientType);
       setIsLocked(false);
     },
     onError: (error) => {
       console.error('[UnifiedWallet] External wallet connection failed:', error);
     },
   });
+
 
   // ─── Reactive wallet address resolution ───
   // Re-runs whenever Privy populates wallets[] or user.linkedAccounts — no timeout window.
