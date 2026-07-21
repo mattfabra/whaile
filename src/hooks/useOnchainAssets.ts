@@ -27,6 +27,13 @@ export interface UseOnchainAssetsResult {
   error: string | null;
   lastUpdated: Date | null;
   isOnChain: boolean;
+  /**
+   * True quando todos os assets com saldo > 0 têm preço real em `prices`
+   * (i.e. sem depender de MOCK_TOKEN_PRICES). Componentes de exibição de
+   * "quanto eu tenho" devem esperar `pricesReady === true` para evitar
+   * mostrar um valor inflado que depois "cai" para o real.
+   */
+  pricesReady: boolean;
   refresh: () => Promise<void>;
 }
 
