@@ -9,8 +9,10 @@ import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MyWalletPanel } from "@/components/wallet/MyWalletPanel";
 import { UnlockModal } from "@/components/wallet/UnlockModal";
+import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
 import { AddFundsButton } from "@/components/onramp/AddFundsButton";
 import { useIsMobile } from "@/hooks/use-mobile";
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +26,7 @@ const abbreviateAddress = (addr: string) =>
 export const Header = () => {
   const navigate = useNavigate();
   const { user: supabaseUser, profile, signOut } = useAuth();
-  const { isAuthenticated, isConnected, walletAddress, isLocked, login, connectExternalWallet, logout } = useUnifiedWallet();
+  const { isAuthenticated, isConnected, walletAddress, isLocked, login, connectExternalWallet, logout, externalWalletClientType } = useUnifiedWallet();
   const location = useLocation();
   const isMobile = useIsMobile();
 
@@ -145,6 +147,10 @@ export const Header = () => {
                   <div className="w-3 h-3 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195]" />
                   <span className="text-[10px] text-muted-foreground">Solana</span>
                 </div>
+
+                {/* External wallet badge (Phantom, Solflare, etc.) */}
+                <ExternalWalletBadge clientType={externalWalletClientType} />
+
 
                 {/* Address dropdown */}
                 <DropdownMenu modal={false}>
