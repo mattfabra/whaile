@@ -46,9 +46,11 @@ interface UnifiedWalletContextType {
   isWalletLocked: boolean;
   externalAccount: string | null;
   isExternalConnected: boolean;
+  externalWalletClientType: string | null;
   privyAddress: string | null;
   isPrivyConnected: boolean;
   isWalletReady: boolean;
+
 }
 
 const UnifiedWalletContext = createContext<UnifiedWalletContextType | undefined>(undefined);
