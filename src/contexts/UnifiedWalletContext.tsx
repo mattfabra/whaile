@@ -449,7 +449,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       }
     } catch { /* noop */ }
     try { await privyLogout(); } catch { /* noop */ }
-    setIsLocked(false); setPrivyAddress(null); setExternalAddress(null); setSolBalance(0); setTokens([]);
+    setIsLocked(false); setPrivyAddress(null); setExternalAddress(null); setExternalWalletClientType(null); setSolBalance(0); setTokens([]);
   }, [privyLogout]);
   const lock = useCallback(() => setIsLocked(true), []);
   const unlock = useCallback(() => setIsLocked(false), []);
