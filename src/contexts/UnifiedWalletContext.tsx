@@ -180,6 +180,33 @@ const getSolanaWalletAddress = (wallet: any): string | null => {
   return isSolanaAddress(wallet?.address) ? wallet.address : null;
 };
 
+const getInjectedSolanaAddress = (): string | null => {
+  if (typeof window === 'undefined') return null;
+
+  const win = window as any;
+  const candidates = [
+    win.solana,
+    win.phantom?.solana,
+    win.solflare,
+    win.backpack?.solana,
+    win.binanceWallet?.solana,
+  ];
+
+  for (const provider of candidates) {
+    if (!provider) continue;
+    const publicKey = provider.publicKey;
+    const address = typeof publicKey === 'string'
+      ? publicKey
+      : publicKey?.toBase58?.() ?? publicKey?.toString?.();
+
+    if ((provider.isConnected || address) && isSolanaAddress(address)) {
+      return address;
+    }
+  }
+
+  return null;
+};
+
 const isPrivySolanaWallet = (wallet: any): boolean => {
   return Boolean(getSolanaWalletAddress(wallet) && wallet?.walletClientType === 'privy');
 };
@@ -192,7 +219,6 @@ const isExternalSolanaWallet = (wallet: any): boolean => {
 export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { authenticated, login: privyLogin, logout: privyLogout, user, ready } = usePrivy();
   const { wallets } = useWallets();
-  const { connectWallet: privyConnectWallet } = useConnectWallet();
 
   const [isLocked, setIsLocked] = useState(false);
   const [solBalance, setSolBalance] = useState(0);
@@ -201,6 +227,22 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [refreshKey, setRefreshKey] = useState(0);
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
   const [externalAddress, setExternalAddress] = useState<string | null>(null);
+  const { connectWallet: privyConnectWallet } = useConnectWallet({
+    onSuccess: ({ wallet }) => {
+      const addr = getSolanaWalletAddress(wallet);
+      if (!addr || !isExternalSolanaWallet(wallet)) return;
+
+      console.log('[UnifiedWallet] External wallet connected:', {
+        walletClientType: (wallet as any)?.walletClientType,
+        address: addr.slice(0, 8),
+      });
+      setExternalAddress(addr);
+      setIsLocked(false);
+    },
+    onError: (error) => {
+      console.error('[UnifiedWallet] External wallet connection failed:', error);
+    },
+  });
 
   // ─── Reactive wallet address resolution ───
   // Re-runs whenever Privy populates wallets[] or user.linkedAccounts — no timeout window.
@@ -223,6 +265,10 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       }
     }
 
+    if (!foundExternal) {
+      foundExternal = getInjectedSolanaAddress();
+    }
+
     // Fallback: check linkedAccounts for Privy address (só se autenticado)
     if (authenticated && !foundPrivy && user?.linkedAccounts) {
       const solanaAccount = user.linkedAccounts.find(
@@ -243,7 +289,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     });
 
     setPrivyAddress(foundPrivy);
-    setExternalAddress(foundExternal);
+    setExternalAddress(prev => foundExternal ?? prev);
   }, [authenticated, ready, wallets, user]);
 
 
@@ -346,7 +392,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       setIsLoadingBalance(false);
       setRefreshKey(prev => prev + 1);
     }
-  }, [activeAddress, authenticated]);
+  }, [activeAddress, activeWalletType]);
 
   useEffect(() => {
     fetchBalances();

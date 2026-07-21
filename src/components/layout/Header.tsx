@@ -24,7 +24,7 @@ const abbreviateAddress = (addr: string) =>
 export const Header = () => {
   const navigate = useNavigate();
   const { user: supabaseUser, profile, signOut } = useAuth();
-  const { isAuthenticated, walletAddress, isLocked, login, connectExternalWallet, logout } = useUnifiedWallet();
+  const { isAuthenticated, isConnected, walletAddress, isLocked, login, connectExternalWallet, logout } = useUnifiedWallet();
   const location = useLocation();
   const isMobile = useIsMobile();
 
@@ -122,7 +122,7 @@ export const Header = () => {
 
           {/* Wallet section */}
           <div className="flex items-center justify-center gap-2 mt-2 w-full">
-            {!isAuthenticated ? (
+            {!isConnected ? (
               <>
                 <Button onClick={handleWalletButtonClick} variant="default" size="sm" className="gap-2">
                   <Wallet className="h-4 w-4" />
