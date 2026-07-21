@@ -288,12 +288,11 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
 
   const fetchBalances = useCallback(async () => {
     if (!activeAddress) {
-      if (!authenticated) {
-        setSolBalance(0);
-        setTokens([]);
-      }
+      setSolBalance(0);
+      setTokens([]);
       return;
     }
+
     console.log('[UnifiedWallet] 🔍 Fetching on-chain balances for active address:', activeAddress, '| type:', activeWalletType);
     setIsLoadingBalance(true);
     try {
