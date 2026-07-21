@@ -9,8 +9,10 @@ import { SecurityAlerts } from "@/components/security/SecurityAlerts";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MyWalletPanel } from "@/components/wallet/MyWalletPanel";
 import { UnlockModal } from "@/components/wallet/UnlockModal";
+import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
 import { AddFundsButton } from "@/components/onramp/AddFundsButton";
 import { useIsMobile } from "@/hooks/use-mobile";
+
 import {
   DropdownMenu,
   DropdownMenuContent,
