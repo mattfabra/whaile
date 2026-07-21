@@ -55,13 +55,16 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
 
     const result: OnchainAsset[] = [];
 
-    // 1. SOL (native)
-    const solPrice = prices.find(p => p.symbol === 'SOL')?.price || MOCK_TOKEN_PRICES['SOL'] || 0;
+    // 1. SOL (native) — only use real price; no mock fallback for displayed value
+    const solPriceReal = prices.find(p => p.symbol === 'SOL')?.price;
+    const solPrice = solPriceReal ?? MOCK_TOKEN_PRICES['SOL'] ?? 0;
     result.push({
       symbol: 'SOL',
       name: 'Solana',
       amount: solBalance,
-      value: solBalance * solPrice,
+      // Use 0 when real price isn't available yet so UI can show a skeleton
+      // instead of an inflated mock-based value.
+      value: solPriceReal ? solBalance * solPriceReal : 0,
       isNative: true,
       decimals: 9,
     });
@@ -84,15 +87,15 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
       const symbol = known?.symbol || token.symbol || cached.symbol;
       const name = known?.name || (cached.name !== 'Unknown Token' ? cached.name : symbol);
       const decimals = known?.decimals || token.decimals;
-      const price = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase())?.price 
-        || MOCK_TOKEN_PRICES[symbol.toUpperCase()] || 0;
+      const realPrice = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase())?.price;
 
       if (token.amount > 0) {
         result.push({
           symbol,
           name,
           amount: token.amount,
-          value: token.amount * price,
+          // No mock fallback here — display code decides how to render "loading"
+          value: realPrice ? token.amount * realPrice : 0,
           isNative: false,
           address: token.mint,
           decimals,
@@ -102,6 +105,20 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
 
     return result;
   }, [isConnected, walletAddress, solBalance, tokens, prices, refreshKey]);
+
+  // pricesReady: every asset with amount > 0 has a real price available
+  const pricesReady = useMemo(() => {
+    if (!isConnected) return true; // nothing to price
+    if (!Array.isArray(prices) || prices.length === 0) return false;
+    const hasReal = (sym: string) =>
+      prices.some(p => p.symbol.toUpperCase() === sym.toUpperCase());
+    if (solBalance > 0 && !hasReal('SOL')) return false;
+    for (const asset of assets) {
+      if (asset.isNative) continue;
+      if (asset.amount > 0 && !hasReal(asset.symbol)) return false;
+    }
+    return true;
+  }, [isConnected, prices, solBalance, assets]);
 
   // Update lastUpdated when assets change
   useEffect(() => {
