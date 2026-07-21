@@ -148,6 +148,10 @@ export const Header = () => {
                   <span className="text-[10px] text-muted-foreground">Solana</span>
                 </div>
 
+                {/* External wallet badge (Phantom, Solflare, etc.) */}
+                <ExternalWalletBadge clientType={externalWalletClientType} />
+
+
                 {/* Address dropdown */}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
