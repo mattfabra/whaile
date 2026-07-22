@@ -33,7 +33,6 @@ export {
   ASSET_RISK_FACTORS
 } from './ltvService';
 export * from './riskMitigationService';
-export * from '../insurance/p2pInsuranceService';
 
 // Export specific portfolio service functions to avoid conflicts
 export { 

@@ -7,7 +7,7 @@ import { TransactionProvider } from '@/contexts/TransactionContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { WalletProvider } from '@/contexts/WalletContext';
 
-import { InsuranceProvider } from '@/contexts/insurance/InsuranceProvider';
+
 import { MobileProvider } from '@/contexts/MobileContext';
 import { NotificationsProvider } from '@/contexts/NotificationsContext';
 
@@ -26,9 +26,7 @@ export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
                 <TransactionProvider>
                   <AuthProvider>
                     <WalletProvider>
-                      <InsuranceProvider>
-                        {children}
-                      </InsuranceProvider>
+                      {children}
                     </WalletProvider>
                   </AuthProvider>
                 </TransactionProvider>

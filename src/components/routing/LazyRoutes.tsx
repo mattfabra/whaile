@@ -29,8 +29,6 @@ const MultiChain = lazy(() => import('../../pages/MultiChain'));
 const Security = lazy(() => import('../../pages/Security'));
 const SecurityAudit = lazy(() => import('../../pages/SecurityAudit'));
 const Social = lazy(() => import('../../pages/Social'));
-const DeFiInsurance = lazy(() => import('../../pages/DeFiInsurance'));
-const PoolDetailsPage = lazy(() => import('../../pages/PoolDetailsPage'));
 
 // Lazy load - Documentation
 const Documentation = lazy(() => import('../../pages/Documentation'));
@@ -62,12 +60,6 @@ export const LazyRoutes = () => {
         <Route path="/earn" element={<Earn />} />
         <Route path="/lending" element={<LendingPage />} />
         
-        {/* Pool Details - kept for deep linking */}
-        <Route path="/dex/pools/:poolId" element={
-          <ProtectedRoute requireWallet={true}>
-            <PoolDetailsPage />
-          </ProtectedRoute>
-        } />
         
         {/* Analytics routes */}
         <Route path="/analytics" element={<Analytics />} />
@@ -88,10 +80,11 @@ export const LazyRoutes = () => {
         <Route path="/community" element={<Community />} />
         <Route path="/rewards" element={<RewardsCenter />} />
         
-        {/* Insurance routes */}
-        <Route path="/defi-insurance" element={<DeFiInsurance />} />
-        <Route path="/blockchain-insurance" element={<DeFiInsurance />} />
-        <Route path="/p2p-insurance" element={<DeFiInsurance />} />
+        {/* Insurance & legacy dex routes - redirect to home */}
+        <Route path="/defi-insurance" element={<Navigate to="/" replace />} />
+        <Route path="/blockchain-insurance" element={<Navigate to="/" replace />} />
+        <Route path="/p2p-insurance" element={<Navigate to="/" replace />} />
+        <Route path="/dex/pools/:poolId" element={<Navigate to="/earn?tab=liquidity" replace />} />
         
         {/* Documentation */}
         <Route path="/docs" element={<Documentation />} />

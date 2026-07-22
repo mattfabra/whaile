@@ -8,8 +8,6 @@ import Community from "../../pages/Community";
 import RewardsCenter from "../../pages/RewardsCenter";
 import Earn from "../../pages/Earn";
 import LendingPage from "../../pages/LendingPage";
-import DeFiInsurance from "../../pages/DeFiInsurance";
-import PoolDetailsPage from "../../pages/PoolDetailsPage";
 import Analytics from "../../pages/Analytics";
 import MultiChain from "../../pages/MultiChain";
 import Wallet from "../../pages/Wallet";

@@ -31,11 +31,9 @@ type FeatureItem = {
 // Store active carousel item in sessionStorage
 const CAROUSEL_POSITION_KEY = "whAile_carousel_position";
 
-export interface FeatureCarouselProps {
-  onShowInsurance?: () => void;
-}
+export interface FeatureCarouselProps {}
 
-export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
+export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [openDialog, setOpenDialog] = useState(false);
@@ -72,12 +70,6 @@ export const FeatureCarousel = ({ onShowInsurance }: FeatureCarouselProps) => {
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
       redirectPath: "/lending"
     },
-    { 
-      id: "insurance", 
-      title: "Insurance 🛡️", 
-      description: "Um Seguro nunca foi tao rapido. Protecao P2P contra falhas e eventos. tudo em Blockchain.",
-      redirectPath: "/defi-insurance"
-    }
   ];
 
   // Crypto Market temporarily hidden from the carousel (mantido no código).
