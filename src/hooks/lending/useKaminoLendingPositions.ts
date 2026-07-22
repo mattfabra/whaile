@@ -21,9 +21,10 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
   const [positions, setPositions] = useState<KaminoLendingPosition[]>([]);
 
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (!wallet) { setPositions([]); return; }
+    if (!wallet) { setPositions([]); setHasLoaded(true); return; }
     setLoading(true);
     try {
       const [obligation, dbRes] = await Promise.all([
@@ -79,6 +80,7 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
       setPositions(merged);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }, [wallet]);
 
@@ -90,5 +92,5 @@ export function useKaminoLendingPositions(wallet: string | null | undefined) {
     return () => window.removeEventListener('portfolio-updated', h);
   }, [refresh]);
 
-  return { positions, loading, refresh };
+  return { positions, loading, refresh, isReady: hasLoaded && !loading };
 }

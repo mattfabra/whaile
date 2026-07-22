@@ -10,7 +10,7 @@ const fmt = (n: number, d = 4) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
 
 export const LiquidityPositionsBlock: React.FC = () => {
-  const { liquidityPositions, solPrice, isDiscoveringLiquidity } = usePositionsSnapshot();
+  const { liquidityPositions, solPrice, isReady, isDiscoveringLiquidity } = usePositionsSnapshot();
   const { rate: brlRate } = useUsdBrlRate();
   const navigate = useNavigate();
 
@@ -21,7 +21,7 @@ export const LiquidityPositionsBlock: React.FC = () => {
     return () => clearTimeout(t);
   }, []);
 
-  const tokenUsd = (sym: string, amt: number) => (sym === "SOL" ? amt * solPrice : amt);
+  const tokenUsd = (sym: string, amt: number) => (sym === "SOL" ? amt * (solPrice ?? 0) : amt);
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate, 2)}` : `$ ${fmt(usd, 2)}`;
 
@@ -29,8 +29,8 @@ export const LiquidityPositionsBlock: React.FC = () => {
 
   // While first discovery is running and we have nothing yet, render a compact skeleton
   // so users don't perceive the block "appearing and disappearing".
-  if (liquidityPositions.length === 0) {
-    if (isDiscoveringLiquidity && !skeletonExpired) {
+  if (liquidityPositions.length === 0 || (!isReady && !skeletonExpired)) {
+    if ((isDiscoveringLiquidity || !isReady) && !skeletonExpired) {
       return (
         <Card className="bg-card shadow-md border-green-800/20">
           <CardHeader className="pb-2">

@@ -1,5 +1,6 @@
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TrendingUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
@@ -16,7 +17,7 @@ const formatBRL = (usd: number, rate: number | null) => {
 
 export const HomeActivePositionsCard: React.FC = () => {
   const navigate = useNavigate();
-  const { summary, brlRate, stakingPositions, liquidityPositions, rwaPositions } =
+  const { summary, brlRate, isReady, stakingPositions, liquidityPositions, rwaPositions } =
     usePositionsSnapshot();
 
   const total =
@@ -41,37 +42,51 @@ export const HomeActivePositionsCard: React.FC = () => {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        <div>
-          <div className="text-xs text-muted-foreground">Total investido</div>
-          <div className="text-xl font-bold text-primary">
-            {formatBRL(total, brlRate)}
+        {!brlRate || !isReady ? (
+          <div className="space-y-3">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-7 w-32" />
+            <div className="grid grid-cols-2 gap-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <div>
+              <div className="text-xs text-muted-foreground">Total investido</div>
+              <div className="text-xl font-bold text-primary">
+                {formatBRL(total, brlRate)}
+              </div>
+            </div>
 
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="p-2 rounded-md border border-border/40">
-            <div className="text-muted-foreground">Staking</div>
-            <div className="font-semibold">
-              {formatBRL(summary?.stakingCurrentUsd || 0, brlRate)}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2 rounded-md border border-border/40">
+                <div className="text-muted-foreground">Staking</div>
+                <div className="font-semibold">
+                  {formatBRL(summary?.stakingCurrentUsd || 0, brlRate)}
+                </div>
+              </div>
+              <div className="p-2 rounded-md border border-border/40">
+                <div className="text-muted-foreground">Liquidez</div>
+                <div className="font-semibold">
+                  {formatBRL(summary?.liquidityCurrentUsd || 0, brlRate)}
+                </div>
+              </div>
+              <div className="p-2 rounded-md border border-border/40">
+                <div className="text-muted-foreground">Renda Real</div>
+                <div className="font-semibold">
+                  {formatBRL(summary?.rwaCurrentUsd || 0, brlRate)}
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="p-2 rounded-md border border-border/40">
-            <div className="text-muted-foreground">Liquidez</div>
-            <div className="font-semibold">
-              {formatBRL(summary?.liquidityCurrentUsd || 0, brlRate)}
-            </div>
-          </div>
-          <div className="p-2 rounded-md border border-border/40">
-            <div className="text-muted-foreground">Renda Real</div>
-            <div className="font-semibold">
-              {formatBRL(summary?.rwaCurrentUsd || 0, brlRate)}
-            </div>
-          </div>
-        </div>
 
-        <div className="text-[11px] text-muted-foreground text-center pt-1">
-          {count} {count === 1 ? "posição ativa" : "posições ativas"} • toque para gerenciar
-        </div>
+            <div className="text-[11px] text-muted-foreground text-center pt-1">
+              {count} {count === 1 ? "posição ativa" : "posições ativas"} • toque para gerenciar
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );

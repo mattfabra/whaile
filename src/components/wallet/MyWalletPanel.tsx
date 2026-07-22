@@ -14,6 +14,7 @@ import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { AddFundsButton } from '@/components/onramp/AddFundsButton';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
+import { useCryptoPrices } from '@/services/crypto/priceHooks';
 
 interface MyWalletPanelProps {
   open: boolean;
@@ -57,10 +58,11 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   onRequestOpen,
   onRequestClose,
 }) => {
-  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
+  const { walletAddress, solBalance, tokens, lock, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
   const { signLegacyTx, validateSignReady } = useSolanaSign();
   const { rate: usdBrl } = useUsdBrlRate();
   const solUsd = useSolUsdPrice();
+  const { prices } = useCryptoPrices();
 
   const [view, setView] = useState<PanelView>('main');
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -128,9 +130,11 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     if (!t) return null;
     const resolved = resolveToken(t.mint);
     const sym = (t.symbol || resolved.symbol || '').toUpperCase();
-    const usd = STABLE_SYMBOLS.has(sym) ? 1 : 0;
+    const usd = STABLE_SYMBOLS.has(sym)
+      ? 1
+      : (prices.find(p => p.symbol.toUpperCase() === sym)?.price ?? 0);
     return { symbol: t.symbol || resolved.symbol, name: resolved.name, balance: t.amount, decimals: t.decimals, mint: t.mint, usdPrice: usd };
-  }, [sendToken, tokens, solBalance, solUsd]);
+  }, [sendToken, tokens, solBalance, solUsd, prices]);
 
   const maxSendable = useMemo(() => {
     if (!selectedTokenInfo) return 0;
@@ -259,9 +263,15 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs text-muted-foreground font-medium">Saldo</label>
-              {isLoadingBalance && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+              {(isLoadingBalance || !isBalanceReady) && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
             </div>
             <div className="p-4 rounded-lg bg-muted/50 border border-border">
+              {!isBalanceReady ? (
+                <div className="space-y-2" aria-label="Carregando saldo">
+                  <div className="h-5 w-28 rounded bg-muted animate-pulse" />
+                  <div className="h-4 w-20 rounded bg-muted animate-pulse" />
+                </div>
+              ) : (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
@@ -272,7 +282,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                     <p className="text-xs text-muted-foreground">Solana</p>
                   </div>
                 </div>
-                {solUsd > 0 && usdBrl && (
+                {solUsd !== null && solUsd > 0 && usdBrl && (
                   <div className="text-right">
                     <p className="text-sm font-semibold text-foreground">
                       R$ {(solBalance * solUsd * usdBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -283,12 +293,18 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   </div>
                 )}
               </div>
+              )}
             </div>
           </div>
 
           <div className="space-y-2">
             <label className="text-xs text-muted-foreground font-medium">Tokens</label>
-            {tokensWithBalance.length === 0 ? (
+            {!isBalanceReady ? (
+              <div className="space-y-2">
+                <div className="h-14 rounded-lg bg-muted animate-pulse" />
+                <div className="h-14 rounded-lg bg-muted animate-pulse" />
+              </div>
+            ) : tokensWithBalance.length === 0 ? (
               <div className="p-4 rounded-lg bg-muted/50 border border-border text-center">
                 <Coins className="h-5 w-5 mx-auto text-muted-foreground mb-1" />
                 <p className="text-xs text-muted-foreground">Nenhum token encontrado</p>
@@ -301,7 +317,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
                   const sym = (displaySymbol || '').toUpperCase();
                   const isStable = STABLE_SYMBOLS.has(sym);
-                  const usdPrice = isStable ? 1 : 0;
+                  const usdPrice = isStable ? 1 : (prices.find(p => p.symbol.toUpperCase() === sym)?.price ?? 0);
                   const brlValue = usdBrl && usdPrice ? token.amount * usdPrice * usdBrl : null;
                   const usdValue = usdPrice ? token.amount * usdPrice : null;
                   return (
@@ -316,7 +332,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                             ? token.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })
                             : token.amount.toLocaleString('en-US', { maximumFractionDigits: 9, minimumFractionDigits: 0 })}
                         </p>
-                        {isStable && usdValue !== null && (
+                         {usdValue !== null && usdPrice > 0 && (
                           <p className="text-[11px] text-muted-foreground">
                             ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             {brlValue !== null && (

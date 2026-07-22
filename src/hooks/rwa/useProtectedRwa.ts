@@ -52,6 +52,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
     if (address) {
@@ -63,7 +64,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
   const refresh = useCallback(async () => {
     // Don't zero the balance on transient address loss — the RWA position
     // card would briefly disappear from the Active Positions grid.
-    if (!address) return;
+    if (!address) { setHasLoaded(true); return; }
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
     // Busca linhas de TODOS os produtos que compartilham on-chain state
     // com o Protected para permitir rateio proporcional do rendimento.
@@ -141,6 +142,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
       setEarningsUsd(0);
     }
     setStatus('idle');
+    setHasLoaded(true);
   }, [address, balance]);
 
   useEffect(() => { void refresh(); }, [refresh]);
@@ -322,5 +324,5 @@ export const useProtectedRwa = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, earningsUsd, status, error, firstDepositAt, apy: 6.6, deposit, withdraw, refresh };
+  return { balance, earningsUsd, status, error, firstDepositAt, apy: 6.6, deposit, withdraw, refresh, isReady: hasLoaded };
 };

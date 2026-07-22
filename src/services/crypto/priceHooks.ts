@@ -9,17 +9,11 @@ import { MOCK_TOKEN_PRICES } from '@/config/knownTokens';
 import { XSTOCKS } from '@/config/xstocks';
 import { getXStockUsdPrice } from '@/services/solana/xstockPriceCache';
 
-// Tokens fundamentais da WhAiLe DEX que SEMPRE devem aparecer
+const STABLE_PRICE_SYMBOLS = new Set(['USDC', 'USDT', 'DAI', 'PYUSD']);
+
+// Tokens com preço determinístico/administrado. Não inclui SOL/BTC/ETH:
+// saldos reais não podem começar com preço mockado e depois corrigir.
 const WHAILE_DEX_TOKENS: CryptoPrice[] = [
-  {
-    symbol: 'SOL',
-    name: 'Solana',
-    price: MOCK_TOKEN_PRICES['SOL'] || 180,
-    change24h: 0,
-    volume24h: 0,
-    marketCap: 0,
-    lastUpdated: new Date().toISOString()
-  },
   {
     symbol: 'WHAI',
     name: 'Whaile Token',
@@ -32,7 +26,16 @@ const WHAILE_DEX_TOKENS: CryptoPrice[] = [
   {
     symbol: 'USDC',
     name: 'USD Coin',
-    price: MOCK_TOKEN_PRICES['USDC'] || 1,
+    price: 1,
+    change24h: 0,
+    volume24h: 0,
+    marketCap: 0,
+    lastUpdated: new Date().toISOString()
+  },
+  {
+    symbol: 'USDT',
+    name: 'Tether USD',
+    price: 1,
     change24h: 0,
     volume24h: 0,
     marketCap: 0,
@@ -184,12 +187,13 @@ export const useCryptoPrices = () => {
   const getPriceBySymbol = useCallback((symbol: string): CryptoPrice | undefined => {
     const foundPrice = combinedPrices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
     
-    // Fallback para preços mock de tokens conhecidos (ex: WHAI, SOL)
+    // Fallback apenas para stables e tokens administrados; nunca para SOL/BTC/ETH.
     if (!foundPrice) {
-      const mockPrice = MOCK_TOKEN_PRICES[symbol.toUpperCase()];
+      const upper = symbol.toUpperCase();
+      const mockPrice = STABLE_PRICE_SYMBOLS.has(upper) ? 1 : upper === 'WHAI' ? MOCK_TOKEN_PRICES.WHAI : 0;
       if (mockPrice) {
         return {
-          symbol: symbol.toUpperCase(),
+          symbol: upper,
           name: symbol,
           price: mockPrice,
           change24h: 0,

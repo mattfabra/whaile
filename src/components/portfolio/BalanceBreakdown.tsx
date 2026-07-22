@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChevronRight } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
@@ -21,7 +23,13 @@ const formatValue = (amount: number): string => {
 export const BalanceBreakdown: React.FC = () => {
   const navigate = useNavigate();
   const { assets, stakingPositions, lendingPositions, borrowingPositions } = useWallet();
+  const { isConnected } = useUnifiedWallet();
+  const { assets: onchainAssets, pricesReady, balancesReady } = useOnchainAssets();
   const { prices } = useCryptoPrices();
+  const effectiveAssets = isConnected ? onchainAssets : assets;
+  const effectiveStakingPositions = isConnected ? [] : stakingPositions;
+  const effectiveLendingPositions = isConnected ? [] : lendingPositions;
+  const effectiveBorrowingPositions = isConnected ? [] : borrowingPositions;
   
   // Dialog states
   const [stakingDialogOpen, setStakingDialogOpen] = useState(false);
@@ -36,14 +44,18 @@ export const BalanceBreakdown: React.FC = () => {
   let totalCollateralValue = 0;
 
   console.log("🔍 [BREAKDOWN] Starting calculation with:", {
-    assets: assets.length,
-    stakingPositions: stakingPositions?.length || 0,
-    lendingPositions: lendingPositions?.length || 0,
-    borrowingPositions: borrowingPositions?.length || 0
+    assets: effectiveAssets.length,
+    stakingPositions: effectiveStakingPositions?.length || 0,
+    lendingPositions: effectiveLendingPositions?.length || 0,
+    borrowingPositions: effectiveBorrowingPositions?.length || 0
   });
 
+  if (isConnected && (!balancesReady || !pricesReady)) {
+    return null;
+  }
+
   // Calculate value from wallet assets (available balance)
-  assets.forEach(asset => {
+  effectiveAssets.forEach(asset => {
     const priceData = prices.find(p => p.symbol.toUpperCase() === asset.symbol.toUpperCase());
     const currentPrice = priceData ? priceData.price : (asset.symbol.toUpperCase() === "USDT" ? 1 : 0);
     
@@ -59,8 +71,8 @@ export const BalanceBreakdown: React.FC = () => {
   });
 
   // Calculate staking value (these are assets moved from wallet to staking)
-  if (stakingPositions && stakingPositions.length > 0) {
-    stakingPositions.forEach(position => {
+  if (effectiveStakingPositions && effectiveStakingPositions.length > 0) {
+    effectiveStakingPositions.forEach(position => {
       // Skip positions with invalid asset data
       if (!position.asset) {
         console.warn("⚠️ [BREAKDOWN] Skipping staking position with undefined asset:", position);
@@ -78,8 +90,8 @@ export const BalanceBreakdown: React.FC = () => {
   }
 
   // Calculate lending value (principal + accrued interest)
-  if (lendingPositions && lendingPositions.length > 0) {
-    lendingPositions.forEach(position => {
+  if (effectiveLendingPositions && effectiveLendingPositions.length > 0) {
+    effectiveLendingPositions.forEach(position => {
       // Skip positions with invalid asset data
       if (!position.asset) {
         console.warn("⚠️ [BREAKDOWN] Skipping lending position with undefined asset:", position);
@@ -99,8 +111,8 @@ export const BalanceBreakdown: React.FC = () => {
   }
 
   // Calculate borrowing value (debt amount) and collateral value
-  if (borrowingPositions && borrowingPositions.length > 0) {
-    borrowingPositions.forEach(position => {
+  if (effectiveBorrowingPositions && effectiveBorrowingPositions.length > 0) {
+    effectiveBorrowingPositions.forEach(position => {
       // Skip positions with invalid asset data
       if (!position.asset) {
         console.warn("⚠️ [BREAKDOWN] Skipping borrowing position with undefined asset:", position);
@@ -203,9 +215,9 @@ export const BalanceBreakdown: React.FC = () => {
                   ${formatValue(stakingValue)}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {stakingPositions.length === 1 
-                    ? `${stakingPositions[0].asset} gerando renda`
-                    : `${stakingPositions.length} ativos gerando renda`
+                  {effectiveStakingPositions.length === 1 
+                    ? `${effectiveStakingPositions[0].asset} gerando renda`
+                    : `${effectiveStakingPositions.length} ativos gerando renda`
                   }
                 </div>
               </div>
@@ -228,9 +240,9 @@ export const BalanceBreakdown: React.FC = () => {
                   ${formatValue(lendingValue)}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {lendingPositions.length === 1 
-                    ? `${lendingPositions[0].asset} gerando juros`
-                    : `${lendingPositions.length} empréstimos ativos`
+                  {effectiveLendingPositions.length === 1 
+                    ? `${effectiveLendingPositions[0].asset} gerando juros`
+                    : `${effectiveLendingPositions.length} empréstimos ativos`
                   }
                 </div>
               </div>
@@ -268,9 +280,9 @@ export const BalanceBreakdown: React.FC = () => {
                 </div>
                 
                 <div className="text-xs text-muted-foreground mt-3">
-                  {borrowingPositions.length === 1 
-                    ? `Financiamento de ${borrowingPositions[0].asset}`
-                    : `${borrowingPositions.length} financiamentos ativos`
+                  {effectiveBorrowingPositions.length === 1 
+                    ? `Financiamento de ${effectiveBorrowingPositions[0].asset}`
+                    : `${effectiveBorrowingPositions.length} financiamentos ativos`
                   }
                 </div>
               </div>

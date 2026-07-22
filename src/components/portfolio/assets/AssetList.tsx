@@ -4,7 +4,6 @@ import { Asset } from "@/types/wallet";
 import { AssetListItem } from "./AssetListItem";
 import { CryptoPrice } from "@/services/crypto/types";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
-import { MOCK_TOKEN_PRICES } from "@/config/knownTokens";
 
 interface AssetListProps {
   assets: Asset[];
@@ -34,12 +33,11 @@ export const AssetList = ({ assets, prices }: AssetListProps) => {
     );
   }
 
-  // Helper para obter preço com fallback para mock
+  // Helper para obter preço real; sem fallback mock para evitar valores provisórios.
   const getPrice = (symbol: string): number => {
     const priceData = prices.find(p => p.symbol.toUpperCase() === symbol.toUpperCase());
     if (priceData) return priceData.price;
-    // Fallback para preços mock (ex: WHAI)
-    return MOCK_TOKEN_PRICES[symbol.toUpperCase()] || 0;
+    return 0;
   };
 
   // Sort assets by value (descending) - using consistent calculation

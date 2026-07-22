@@ -1,13 +1,11 @@
 /**
  * useSolUsdPrice — single source for SOL→USD price across the Positions UI.
- * Falls back to a hardcoded price if both CoinGecko and Jupiter proxy fail.
+ * Returns null until a real market price is available.
  */
 import { useEffect, useState } from "react";
 
-const FALLBACK = 180;
-
-export const useSolUsdPrice = (): number => {
-  const [price, setPrice] = useState<number>(FALLBACK);
+export const useSolUsdPrice = (): number | null => {
+  const [price, setPrice] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,9 +41,9 @@ export const useSolUsdPrice = (): number => {
         });
         const quote = await res.json();
         const outAmount = Number(quote?.outAmount || 0);
-        if (!cancelled) setPrice(outAmount > 0 ? 1_000_000_000 / outAmount : FALLBACK);
+        if (!cancelled && outAmount > 0) setPrice(1_000_000_000 / outAmount);
       } catch {
-        if (!cancelled) setPrice(FALLBACK);
+        if (!cancelled) setPrice(null);
       }
     };
 

@@ -16,10 +16,12 @@ interface UsePortfolioCalculationsOptions {
    * but that aren't visible as fungible balances in their wallet.
    */
   extraPositionsUsd?: number;
+  assetsReady?: boolean;
+  extraPositionsReady?: boolean;
 }
 
 export const usePortfolioCalculations = (options: UsePortfolioCalculationsOptions = {}) => {
-  const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0 } = options;
+  const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0, assetsReady = true, extraPositionsReady = true } = options;
   const { assets: localAssets, stakingPositions, lendingPositions } = useWallet();
   const { prices, getPriceBySymbol } = useCryptoPrices();
   const [portfolioValue, setPortfolioValue] = useState<number | null>(null);
@@ -45,6 +47,11 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
 
   // Enhanced calculation for portfolio value including staking and lending positions
   useEffect(() => {
+    if (!assetsReady || !extraPositionsReady) {
+      setIsReady(false);
+      return;
+    }
+
     if (!Array.isArray(prices) || prices.length === 0) {
       // Prices not loaded yet — don't publish a value based on mocks.
       // Keep isReady=false so the UI can show a skeleton.
@@ -135,7 +142,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     setAvailableValue(finalAvailable);
     setPortfolioChange(percentChange);
     setIsReady(true);
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd]);
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, assetsReady, extraPositionsReady]);
 
   return {
     // Numeric fallbacks for existing consumers that expect a number.

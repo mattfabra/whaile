@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Leaf, RefreshCw } from "lucide-react";
 import { useWallet } from "@/contexts/WalletContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
@@ -31,6 +32,8 @@ export const PersonalPortfolio: React.FC = () => {
   const { 
     assets: onchainAssets, 
     isLoading: isLoadingOnchain,
+    pricesReady,
+    balancesReady,
     lastUpdated,
     refresh: refreshOnchain 
   } = useOnchainAssets();
@@ -48,6 +51,7 @@ export const PersonalPortfolio: React.FC = () => {
 
   // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const assets = isConnected ? onchainAssets : localAssets;
+  const onchainDisplayReady = !isConnected || (balancesReady && pricesReady);
   
   // Filter assets: on-chain shows ANY > 0; local mode hides dust under LOCAL_DUST
   const positiveBalanceAssets = React.useMemo(() => {
@@ -250,7 +254,15 @@ export const PersonalPortfolio: React.FC = () => {
           </div>
         </CardHeader>
         <CardContent>
-          <AssetList assets={positiveBalanceAssets} prices={prices} />
+          {!onchainDisplayReady ? (
+            <div className="space-y-4" aria-label="Carregando ativos reais">
+              <Skeleton className="h-16 w-full rounded-lg" />
+              <Skeleton className="h-16 w-full rounded-lg" />
+              <Skeleton className="h-16 w-full rounded-lg" />
+            </div>
+          ) : (
+            <AssetList assets={positiveBalanceAssets} prices={prices} />
+          )}
         </CardContent>
       </Card>
       

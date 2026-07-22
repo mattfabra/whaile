@@ -11,7 +11,7 @@ import { LiquidityPoolInfo, LiquidityPoolKey, LIQUIDITY_SOL_BUFFER } from '@/ser
 import { LiquidityZapInDialog } from './LiquidityZapInDialog';
 import { LiquidityWithdrawDialog } from './LiquidityWithdrawDialog';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
-import { useCryptoPrices } from '@/services/crypto/priceHooks';
+import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 
 export const SolanaLiquidityPools = () => {
   const { isConnected, solBalance } = useUnifiedWallet();
@@ -24,8 +24,7 @@ export const SolanaLiquidityPools = () => {
   const [selectedPool, setSelectedPool] = useState<LiquidityPoolInfo | null>(null);
   const [withdrawPool, setWithdrawPool] = useState<LiquidityPoolInfo | null>(null);
   const { rate: brlRate } = useUsdBrlRate();
-  const { prices } = useCryptoPrices();
-  const solPrice = prices.find((p: any) => p.symbol === 'SOL')?.price ?? 180;
+  const solPrice = useSolUsdPrice();
 
   const solInsufficientForFees = solBalance < LIQUIDITY_SOL_BUFFER;
 
