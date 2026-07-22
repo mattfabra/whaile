@@ -8,7 +8,7 @@ import { useOnchainAssets } from "@/hooks/useOnchainAssets";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
-import { InsuredAssets } from "./InsuredAssets";
+
 import { BalanceBreakdown } from "./BalanceBreakdown";
 import { LockedCollateralSection } from "./LockedCollateralSection";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
@@ -155,18 +155,9 @@ export const PersonalPortfolio: React.FC = () => {
       }
     };
     
-    // Listen for insurance updates as well
-    const handleInsuranceUpdated = () => {
-      console.log("Insurance update received in PersonalPortfolio");
-      setRefreshTrigger(prev => prev + 1);
-      setForceRender(prev => prev + 1);
-    };
-    
     window.addEventListener('portfolio-updated', handlePortfolioUpdated);
-    window.addEventListener('insurance-updated', handleInsuranceUpdated);
     return () => {
       window.removeEventListener('portfolio-updated', handlePortfolioUpdated);
-      window.removeEventListener('insurance-updated', handleInsuranceUpdated);
     };
   }, [assets, refreshPrices, setAssets]);
 
@@ -260,7 +251,6 @@ export const PersonalPortfolio: React.FC = () => {
         </CardHeader>
         <CardContent>
           <AssetList assets={positiveBalanceAssets} prices={prices} />
-          <InsuredAssets />
         </CardContent>
       </Card>
       
