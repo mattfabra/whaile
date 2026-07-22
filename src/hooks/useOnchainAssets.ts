@@ -110,6 +110,8 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
   const pricesReady = useMemo(() => {
     if (!isConnected) return true; // nothing to price
     if (!isBalanceReady) return false;
+    const hasPricedBalance = solBalance > 0 || assets.some(asset => !asset.isNative && asset.amount > 0);
+    if (!hasPricedBalance) return true;
     if (!Array.isArray(prices) || prices.length === 0) return false;
     const hasReal = (sym: string) =>
       prices.some(p => p.symbol.toUpperCase() === sym.toUpperCase());
