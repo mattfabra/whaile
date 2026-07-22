@@ -30,14 +30,11 @@ const NotFound = () => {
 
   const availableRoutes = [
     { path: "/", name: "Home" },
-    { path: "/blockchain-insurance", name: "Blockchain Insurance" },
-    { path: "/p2p-insurance", name: "P2P Insurance" },
-    { path: "/insurance-dashboard", name: "Insurance Dashboard" },
-    { path: "/full-coverage-pack", name: "Full Coverage Pack" },
     { path: "/deposit", name: "Deposit" },
     { path: "/education", name: "Education" },
     { path: "/community", name: "Community" },
-    { path: "/earn", name: "Earn" }
+    { path: "/earn", name: "Earn" },
+    { path: "/lending", name: "Lending" }
   ];
 
   return (

@@ -14,7 +14,7 @@ import { BorrowingActionDialog } from "@/components/lending/BorrowingActionDialo
 import { NewsCarousel } from "@/components/trading/crypto-market/NewsCarousel";
 import { SwapDialog } from "@/components/trading/SwapDialog";
 import { BuyCryptoDialog } from "@/components/trading/dialogs/BuyCryptoDialog";
-import { CryptoInsuranceDialog } from "@/components/insurance/dialogs/CryptoInsuranceDialog";
+
 import { CryptoPriceChart } from "@/components/crypto/CryptoPriceChart";
 import { ArrowUpDown } from "lucide-react";
 
@@ -30,7 +30,7 @@ const CryptoDetails = () => {
   const [borrowingModalOpen, setBorrowingModalOpen] = useState(false);
   const [swapModalOpen, setSwapModalOpen] = useState(false);
   const [buyModalOpen, setBuyModalOpen] = useState(false);
-  const [insuranceModalOpen, setInsuranceModalOpen] = useState(false);
+  
 
   const cryptoData = useMemo(() => {
     if (!prices || !symbol) return null;
@@ -59,9 +59,6 @@ const CryptoDetails = () => {
         break;
       case "borrow":
         setBorrowingModalOpen(true);
-        break;
-      case "insure":
-        setInsuranceModalOpen(true);
         break;
       case "swap":
         setSwapModalOpen(true);
@@ -310,11 +307,6 @@ const CryptoDetails = () => {
         token={cryptoData.symbol}
       />
 
-      <CryptoInsuranceDialog
-        open={insuranceModalOpen}
-        onClose={() => setInsuranceModalOpen(false)}
-        token={cryptoData.symbol}
-      />
     </main>
   );
 };
