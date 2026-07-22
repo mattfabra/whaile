@@ -16,8 +16,12 @@ export const usePortfolioTheme = () => {
   
   // Convert hex to HSL if needed for gradients
   const hexToHsl = (hex: string) => {
+    // Strip outer hsl(...) wrappers so callers can safely template `hsl(${hslColor})`
+    if (hex.startsWith('hsl(') && hex.endsWith(')')) {
+      return hex.slice(4, -1);
+    }
     if (hex.startsWith('hsl')) return hex;
-    
+
     // Convert hex to RGB first
     let r = 0, g = 0, b = 0;
     if (hex.length === 4) {
