@@ -10,7 +10,6 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { Button } from "@/components/ui/button";
 import { AssetList } from "./assets/AssetList";
 
-import { BalanceBreakdown } from "./BalanceBreakdown";
 import { LockedCollateralSection } from "./LockedCollateralSection";
 import { OnchainBalanceIndicator } from "./OnchainBalanceIndicator";
 import { LiquidityPositionsBlock } from "./LiquidityPositionsBlock";
@@ -282,9 +281,6 @@ export const PersonalPortfolio: React.FC = () => {
 
       {/* Show locked collateral */}
       <LockedCollateralSection />
-      
-      {/* Only balance breakdown section now */}
-      <BalanceBreakdown />
     </div>
   );
 };
