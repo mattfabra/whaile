@@ -49,8 +49,8 @@ const fmtMoney = (usd: number, brl: number | null) =>
   brl ? `R$ ${(usd * brl).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `$ ${usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const tokenUsd = (sym: string, amt: number, solPrice: number) =>
-  sym === "SOL" ? amt * solPrice : amt;
+const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
+  sym === "SOL" ? amt * (solPrice ?? 0) : amt;
 
 export const Posicoes = ({ onNavigateTab }: Props) => {
   const wallet = useUnifiedWallet();
@@ -77,6 +77,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const maple = useMapleSyrup();
   const protectedInv = useProtectedRwa();
   const gold = usePaxgGold();
+  const valuesReady =
+    solPrice !== null &&
+    brlRate !== null &&
+    !staking.isLoading &&
+    !liquidity.isDiscovering &&
+    ondoDR.isReady !== false &&
+    kamino.isReady !== false &&
+    maple.isReady !== false &&
+    protectedInv.isReady !== false &&
+    gold.isReady !== false;
 
   const [withdrawTarget, setWithdrawTarget] = useState<{
     poolKey: string; tokenASymbol: string; tokenBSymbol: string;
@@ -224,7 +234,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     .filter(Boolean) as Array<{ poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number }>;
 
   // ─── Totals ───
-  const stakingUsd = stakingItems.reduce((s, i) => s + i.solEquiv * solPrice, 0);
+  const stakingUsd = stakingItems.reduce((s, i) => s + i.solEquiv * (solPrice ?? 0), 0);
   const liquidityUsd = liquidityItems.reduce((s, i) =>
     s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);
   const farmingUsd = farmingItems.reduce((s, i) =>
@@ -261,7 +271,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Total investido</p>
-          <p className="text-2xl font-bold">{fmtMoney(totalUsd, brlRate)}</p>
+            {valuesReady ? (
+              <p className="text-2xl font-bold">{fmtMoney(totalUsd, brlRate)}</p>
+            ) : (
+              <Skeleton className="h-8 w-40 mt-1" />
+            )}
         </div>
       </Card>
 
@@ -277,11 +291,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de staking.</Card>
         ) : (
           stakingItems.map(item => {
-            const usd = item.solEquiv * solPrice;
+            const usd = item.solEquiv * (solPrice ?? 0);
             const earningsSol = item.type === "classic"
               ? (staking.classicEarnings ?? 0)
               : (staking.premiumEarnings ?? 0);
-            const earnUsd = Math.max(0, earningsSol) * solPrice;
+            const earnUsd = Math.max(0, earningsSol) * (solPrice ?? 0);
             const hasEarnings = earnUsd > 0.001;
             return (
               <Card key={item.type} className="p-4 space-y-3">

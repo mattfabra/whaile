@@ -20,7 +20,7 @@ interface Props {
   onClose: () => void;
   position: Position | null;
   onConfirm: (poolKey: LiquidityPoolKey) => Promise<boolean>;
-  solPrice: number;
+  solPrice: number | null;
   brlRate: number | null;
   isWalletReady?: boolean;
 }
@@ -32,7 +32,7 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
 
   if (!position) return null;
 
-  const tokenUsd = (sym: string, amt: number) => (sym === 'SOL' ? amt * solPrice : amt);
+  const tokenUsd = (sym: string, amt: number) => (sym === 'SOL' ? amt * (solPrice ?? 0) : amt);
   const currentUsd = tokenUsd(position.tokenASymbol, position.currentA) + tokenUsd(position.tokenBSymbol, position.currentB);
   const feesUsd = tokenUsd(position.tokenASymbol, position.earningsA) + tokenUsd(position.tokenBSymbol, position.earningsB);
   const fmtMoney = (usd: number) =>
