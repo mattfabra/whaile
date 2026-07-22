@@ -43,10 +43,13 @@ export const AddFundsModal: React.FC<AddFundsModalProps> = ({ open, onOpenChange
     }
     try {
       setLoading(true);
-      await fundWallet(walletAddress, {
-        amount: String(amount),
-        asset: selectedToken.asset,
-      } as any);
+      await fundWallet({
+        address: walletAddress,
+        options: {
+          amount: String(amount),
+          asset: selectedToken.asset,
+        } as any,
+      });
       onOpenChange(false);
     } catch (err: any) {
       console.error('[AddFundsModal] Privy fundWallet error', err);
