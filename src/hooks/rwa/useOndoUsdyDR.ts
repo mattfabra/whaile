@@ -51,6 +51,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
     if (address) {
@@ -60,7 +61,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   }, [address]);
 
   const refresh = useCallback(async () => {
-    if (!address) return;
+    if (!address) { setHasLoaded(true); return; }
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
     const [onchain, dbRows] = await Promise.all([
       fetchUsdyBalance(address),
@@ -129,6 +130,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       setEarningsUsd(0);
     }
     setStatus('idle');
+    setHasLoaded(true);
   }, [address]);
 
   useEffect(() => { void refresh(); }, [refresh]);
@@ -299,5 +301,5 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   }, [address, signVersionedTx, refresh]);
 
 
-  return { balance, earningsUsd, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh };
+  return { balance, earningsUsd, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh, isReady: hasLoaded };
 };

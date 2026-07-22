@@ -20,16 +20,18 @@ export const PortfolioSummary = () => {
   const [period, setPeriod] = useState<PortfolioHistoryPeriod>(30);
   const { assets: localAssets } = useWallet();
   // 🔒 UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
-  const { isConnected, walletType } = useUnifiedWallet();
+  const { isConnected } = useUnifiedWallet();
   // 🔒 UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
   const { 
     assets: onchainAssets, 
     isLoading: isLoadingOnchain,
+    pricesReady,
+    balancesReady,
     lastUpdated,
     refresh: refreshOnchain 
   } = useOnchainAssets();
   const { transactions } = useTransactionHistory();
-  const { summary } = usePositionsSnapshot();
+  const { summary, isReady: positionsReady } = usePositionsSnapshot();
 
   // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;
@@ -55,6 +57,8 @@ export const PortfolioSummary = () => {
     onchainAssets: isConnected ? onchainAssets : undefined,
     useOnchainOnly: isConnected,
     extraPositionsUsd,
+    assetsReady: isConnected ? balancesReady && pricesReady : true,
+    extraPositionsReady: positionsReady,
   });
 
   // Real historical data from snapshots (7 / 30 / 90 dias)
@@ -86,7 +90,7 @@ export const PortfolioSummary = () => {
     setRefreshTrigger
   });
 
-  const isLoading = isLoadingChart || isLoadingOnchain;
+  const isLoading = isLoadingChart || isLoadingOnchain || (isConnected && (!balancesReady || !pricesReady)) || !positionsReady;
 
   return (
     <div>

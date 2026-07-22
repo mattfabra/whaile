@@ -1,13 +1,13 @@
 
 import { CryptoPrice } from '../types';
-import { initialPrices } from '../initialData';
 
 // Create a singleton store for prices to ensure single source of truth
 export const priceStore = {
-  prices: initialPrices,
+  // Start empty: never publish mocked prices as if they were real wallet values.
+  prices: [] as CryptoPrice[],
   isLoading: true,
   error: null as string | null,
-  lastUpdate: new Date(),
+  lastUpdate: new Date(0),
   listeners: new Set<() => void>(),
   
   // Method to notify all listeners of updates

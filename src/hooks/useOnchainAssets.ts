@@ -6,7 +6,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
-import { SOLANA_KNOWN_TOKENS, MOCK_TOKEN_PRICES } from "@/config/knownTokens";
+import { SOLANA_KNOWN_TOKENS } from "@/config/knownTokens";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { resolveToken } from "@/services/solana/jupiterTokenCache";
 import { Asset } from "@/types/wallet";
@@ -34,13 +34,14 @@ export interface UseOnchainAssetsResult {
    * mostrar um valor inflado que depois "cai" para o real.
    */
   pricesReady: boolean;
+  balancesReady: boolean;
   refresh: () => Promise<void>;
 }
 
 export function useOnchainAssets(): UseOnchainAssetsResult {
   const { 
     isConnected, walletAddress, solBalance, tokens, 
-    isLoadingBalance, refreshBalance, refreshKey 
+    isLoadingBalance, refreshBalance, refreshKey, isBalanceReady
   } = useUnifiedWallet();
   const { prices } = useCryptoPrices();
 
@@ -51,13 +52,12 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
 
   // Build assets from UnifiedWalletContext data
   const assets = useMemo<OnchainAsset[]>(() => {
-    if (!isConnected || !walletAddress) return [];
+    if (!isConnected || !walletAddress || !isBalanceReady) return [];
 
     const result: OnchainAsset[] = [];
 
     // 1. SOL (native) — only use real price; no mock fallback for displayed value
     const solPriceReal = prices.find(p => p.symbol === 'SOL')?.price;
-    const solPrice = solPriceReal ?? MOCK_TOKEN_PRICES['SOL'] ?? 0;
     result.push({
       symbol: 'SOL',
       name: 'Solana',
@@ -104,11 +104,12 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     }
 
     return result;
-  }, [isConnected, walletAddress, solBalance, tokens, prices, refreshKey]);
+  }, [isConnected, walletAddress, isBalanceReady, solBalance, tokens, prices, refreshKey]);
 
   // pricesReady: every asset with amount > 0 has a real price available
   const pricesReady = useMemo(() => {
     if (!isConnected) return true; // nothing to price
+    if (!isBalanceReady) return false;
     if (!Array.isArray(prices) || prices.length === 0) return false;
     const hasReal = (sym: string) =>
       prices.some(p => p.symbol.toUpperCase() === sym.toUpperCase());
@@ -118,7 +119,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
       if (asset.amount > 0 && !hasReal(asset.symbol)) return false;
     }
     return true;
-  }, [isConnected, prices, solBalance, assets]);
+  }, [isConnected, isBalanceReady, prices, solBalance, assets]);
 
   // Update lastUpdated when assets change
   useEffect(() => {
@@ -192,12 +193,13 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     nativeAsset,
     tokenAssets,
     getAssetBalance,
-    isLoading: isLoadingBalance,
+    isLoading: isLoadingBalance || (isConnected && !isBalanceReady),
     isRefreshing,
     error: null,
     lastUpdated,
     isOnChain: isConnected,
     pricesReady,
+    balancesReady: !isConnected || isBalanceReady,
     refresh,
   };
 }

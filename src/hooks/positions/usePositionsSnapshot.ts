@@ -38,7 +38,8 @@ export interface PositionsSnapshot {
   isAuthenticated: boolean;
   walletAddress: string | null;
   brlRate: number | null;
-  solPrice: number;
+  solPrice: number | null;
+  isReady: boolean;
   isDiscoveringLiquidity: boolean;
   liquidityPositions: LiquidityPositionLite[];
   stakingPositions: Array<{
@@ -86,8 +87,8 @@ export interface PositionsSnapshot {
   };
 }
 
-const tokenUsd = (sym: string, amt: number, solPrice: number) =>
-  sym === "SOL" ? amt * solPrice : amt;
+const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
+  sym === "SOL" ? (solPrice == null ? 0 : amt * solPrice) : amt;
 
 export const usePositionsSnapshot = (): PositionsSnapshot => {
   const { isAuthenticated, address } = useUnifiedWallet();
@@ -104,6 +105,19 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const protectedRwa = useProtectedRwa();
   const gold = usePaxgGold();
   const kaminoLending = useKaminoLendingPositions(address);
+
+  const isReady =
+    (!isAuthenticated || !address) ||
+    (rate !== null &&
+      solPrice !== null &&
+      !staking.isLoading &&
+      !liquidity.isDiscovering &&
+      kamino.isReady !== false &&
+      ondoDR.isReady !== false &&
+      maple.isReady !== false &&
+      protectedRwa.isReady !== false &&
+      gold.isReady !== false &&
+      kaminoLending.isReady !== false);
 
   const liquidityPositions = useMemo<LiquidityPositionLite[]>(() => {
     const items: LiquidityPositionLite[] = [];
@@ -273,7 +287,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       0,
     );
     const stakingCurrentUsd = stakingPositions.reduce(
-      (sum, s) => sum + s.solEquivalent * solPrice,
+      (sum, s) => sum + s.solEquivalent * (solPrice ?? 0),
       0,
     );
     const farmingCurrentUsd = farmingPositions.reduce(
@@ -304,6 +318,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     walletAddress: address,
     brlRate: rate,
     solPrice,
+    isReady,
     isDiscoveringLiquidity: liquidity.isDiscovering,
     liquidityPositions,
     stakingPositions,

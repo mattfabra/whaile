@@ -47,6 +47,7 @@ export interface UseRwaProduct {
   deposit: (amountUsdc: number, onSignatureSent?: (sig: string) => void) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
   withdraw: (onSignatureSent?: (sig: string) => void) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
   refresh: () => Promise<void>;
+  isReady?: boolean;
 }
 
 const KAMINO_ASSET = 'KAMINO-USDC';
@@ -75,6 +76,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<RwaStatus>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
     if (address) {
@@ -84,7 +86,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
   }, [address]);
 
   const refresh = useCallback(async () => {
-    if (!address) return;
+    if (!address) { setHasLoaded(true); return; }
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
 
     const [onchain, dbRows] = await Promise.all([
@@ -147,6 +149,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
       setEarningsUsd(0);
     }
     setStatus('idle');
+    setHasLoaded(true);
   }, [address]);
 
   useEffect(() => { void refresh(); }, [refresh]);
@@ -330,5 +333,5 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, earningsUsd, status, error, firstDepositAt, apy: KAMINO_APY, deposit, withdraw, refresh };
+  return { balance, earningsUsd, status, error, firstDepositAt, apy: KAMINO_APY, deposit, withdraw, refresh, isReady: hasLoaded };
 };

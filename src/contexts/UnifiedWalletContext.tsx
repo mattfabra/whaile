@@ -50,6 +50,7 @@ interface UnifiedWalletContextType {
   privyAddress: string | null;
   isPrivyConnected: boolean;
   isWalletReady: boolean;
+  isBalanceReady: boolean;
 
 }
 
@@ -226,6 +227,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   const [solBalance, setSolBalance] = useState(0);
   const [tokens, setTokens] = useState<TokenInfo[]>([]);
   const [isLoadingBalance, setIsLoadingBalance] = useState(false);
+  const [lastFetchedBalanceAddress, setLastFetchedBalanceAddress] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [privyAddress, setPrivyAddress] = useState<string | null>(null);
   const [externalAddress, setExternalAddress] = useState<string | null>(null);
@@ -348,6 +350,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     if (!activeAddress) {
       setSolBalance(0);
       setTokens([]);
+      setLastFetchedBalanceAddress(null);
       return;
     }
 
@@ -383,6 +386,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       setSolBalance(nextSolBalance);
       const finalTokens = Array.from(mergedTokens.values()).sort((a, b) => b.amount - a.amount);
       setTokens(finalTokens);
+      setLastFetchedBalanceAddress(activeAddress);
       console.log('[UnifiedWallet] ✅ Balances loaded:', {
         sol: nextSolBalance,
         tokenCount: finalTokens.length,
@@ -449,7 +453,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       }
     } catch { /* noop */ }
     try { await privyLogout(); } catch { /* noop */ }
-    setIsLocked(false); setPrivyAddress(null); setExternalAddress(null); setExternalWalletClientType(null); setSolBalance(0); setTokens([]);
+    setIsLocked(false); setPrivyAddress(null); setExternalAddress(null); setExternalWalletClientType(null); setSolBalance(0); setTokens([]); setLastFetchedBalanceAddress(null);
   }, [privyLogout]);
   const lock = useCallback(() => setIsLocked(true), []);
   const unlock = useCallback(() => setIsLocked(false), []);
@@ -475,6 +479,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
     privyAddress,
     isPrivyConnected: authenticated && !!privyAddress,
     isWalletReady: walletCanSign,
+    isBalanceReady: !!activeAddress && lastFetchedBalanceAddress === activeAddress && !isLoadingBalance,
   };
 
   return (
