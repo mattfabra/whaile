@@ -273,7 +273,7 @@ export default function Auth() {
               <CardTitle className="text-3xl font-bold">Whaile</CardTitle>
             </div>
             <CardDescription className="text-base">
-              Seu concierge de cripto e DeFi, em português
+              AI-powered DeFi platform
             </CardDescription>
 
           </CardHeader>
