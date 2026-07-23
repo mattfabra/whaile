@@ -270,11 +270,12 @@ export default function Auth() {
           <CardHeader className="space-y-1 text-center">
             <div className="flex items-center justify-center mb-2">
               <Shield className="h-8 w-8 text-primary mr-2" />
-              <CardTitle className="text-3xl font-bold">WhAiLe DEX</CardTitle>
+              <CardTitle className="text-3xl font-bold">Whaile</CardTitle>
             </div>
             <CardDescription className="text-base">
-              Crie sua conta e comece a negociar com segurança
+              Seu concierge de cripto e DeFi, em português
             </CardDescription>
+
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Wallet Connect */}
