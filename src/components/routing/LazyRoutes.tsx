@@ -99,6 +99,8 @@ export const LazyRoutes = () => {
         {/* Legal pages */}
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/sobre" element={<Navigate to="/about" replace />} />
         
         {/* WhatsApp operation confirmation */}
         <Route path="/confirm" element={<ConfirmOperation />} />
