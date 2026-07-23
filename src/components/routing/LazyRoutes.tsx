@@ -39,6 +39,7 @@ const SettingsPage = lazy(() => import('../../pages/Settings'));
 // Lazy load - Legal pages
 const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('../../pages/PrivacyPolicy'));
+const About = lazy(() => import('../../pages/About'));
 const NotFound = lazy(() => import('../../pages/NotFound'));
 const ConfirmOperation = lazy(() => import('../../pages/ConfirmOperation'));
 
