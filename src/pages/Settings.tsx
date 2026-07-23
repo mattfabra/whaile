@@ -466,6 +466,37 @@ const Settings: React.FC = () => {
             )}
           </CardContent>
         </Card>
+
+        {/* ── SEÇÃO 5: SOBRE & LEGAL ── */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Sobre & Legal</CardTitle>
+            <CardDescription>Conheça a Whaile e nossas políticas</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <button
+              onClick={() => navigate('/about')}
+              className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
+            >
+              Sobre a Whaile
+            </button>
+            <button
+              onClick={() => navigate('/terms')}
+              className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
+            >
+              Termos de Uso
+            </button>
+            <button
+              onClick={() => navigate('/privacy')}
+              className="w-full text-left px-3 py-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/60 transition text-sm font-medium text-foreground"
+            >
+              Política de Privacidade
+            </button>
+            <p className="text-xs text-muted-foreground text-center pt-2">
+              Whaile · Solana Mainnet · contato@whaile.com.br
+            </p>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
