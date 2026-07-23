@@ -94,7 +94,7 @@ export const Header = () => {
             <div className="w-10"></div>
             <div className="flex flex-col items-center">
               <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
-              <p className="text-xs text-muted-foreground text-center">Your AI-Powered Crypto DEX.</p>
+              <p className="text-xs text-muted-foreground text-center">AI-powered DeFi platform</p>
             </div>
             <div className="flex items-center gap-2">
               <SecurityAlerts />
