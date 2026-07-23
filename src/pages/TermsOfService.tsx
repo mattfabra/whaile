@@ -1,151 +1,152 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
+
+const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="space-y-2">
+    <h2 className="text-xl font-semibold text-foreground">{title}</h2>
+    <div className="text-sm text-muted-foreground space-y-2 leading-relaxed">{children}</div>
+  </section>
+);
 
 const TermsOfService: React.FC = () => {
+  const navigate = useNavigate();
+  const today = new Date().toLocaleDateString('pt-BR');
+
   return (
-    <div className="container mx-auto py-8 px-4 max-w-4xl">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-3xl">Terms of Service</CardTitle>
-          <p className="text-sm text-muted-foreground">Last Updated: {new Date().toLocaleDateString()}</p>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-[600px] pr-4">
-            <div className="space-y-6">
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">1. Acceptance of Terms</h2>
-                <p className="text-muted-foreground">
-                  By accessing and using WhAiLe DeFi platform, you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to these Terms of Service, please do not use our services.
-                </p>
-              </section>
+    <div className="min-h-screen bg-background pb-20">
+      <div className="sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border px-4 py-3 flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <h1 className="text-lg font-semibold text-foreground">Termos de Uso</h1>
+      </div>
 
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">2. Description of Service</h2>
-                <p className="text-muted-foreground mb-2">
-                  WhAiLe provides a decentralized finance (DeFi) platform that enables users to:
-                </p>
-                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
-                  <li>Trade cryptocurrencies and tokens</li>
-                  <li>Provide liquidity to pools</li>
-                  <li>Stake tokens for rewards</li>
-                  <li>Participate in governance</li>
-                  <li>Access multi-chain features</li>
+      <div className="container mx-auto py-6 px-4 max-w-3xl">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-2xl">Termos de Uso da Whaile</CardTitle>
+            <p className="text-xs text-muted-foreground">Última atualização: {today}</p>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <Section title="1. Sobre a Whaile">
+              <p>
+                A Whaile é uma plataforma de finanças descentralizadas (DeFi) construída sobre a blockchain
+                <strong> Solana (Mainnet)</strong>, com foco em usuários brasileiros. Oferecemos acesso simplificado, em
+                português e em reais, a operações on-chain reais. A Whaile <strong>não é banco, corretora, gestora
+                de recursos, DTVM nem instituição financeira regulada pelo Banco Central ou pela CVM</strong>.
+              </p>
+              <p>
+                A Whaile atua como interface tecnológica: todas as operações são liquidadas diretamente na blockchain,
+                através de protocolos de terceiros. Você mantém a autocustódia dos seus ativos.
+              </p>
+            </Section>
+
+            <Section title="2. Aceitação dos Termos">
+              <p>
+                Ao criar sua conta ou conectar uma carteira externa, você declara ter no mínimo 18 anos, ter capacidade
+                civil e concorda integralmente com estes Termos e com a nossa
+                <a href="/privacy" className="text-primary hover:underline"> Política de Privacidade</a>.
+              </p>
+            </Section>
+
+            <Section title="3. O que você pode fazer na Whaile">
+              <ul className="list-disc pl-5 space-y-1">
+                <li><strong>Carteira digital:</strong> Whaile Wallet (custodiada via Privy MPC) ou conexão com carteiras externas Solana (Phantom, Solflare, Backpack, etc.).</li>
+                <li><strong>Comprar tokens:</strong> criptomoedas e ações tokenizadas (xStocks da Backed Finance) via Jupiter Aggregator.</li>
+                <li><strong>Adicionar fundos (onramp):</strong> comprar cripto com Pix, cartão, Apple Pay e Google Pay via Privy (provedores parceiros como Stripe, MoonPay, Coinbase).</li>
+                <li><strong>Emprestar (Lending):</strong> depositar SOL/USDT como garantia e tomar empréstimo via <strong>Kamino Finance</strong>.</li>
+                <li><strong>Staking líquido:</strong> bSOL (BlazeStake) e jitoSOL (Jito).</li>
+                <li><strong>Liquidez:</strong> pools na <strong>Meteora DLMM</strong> com fluxo exclusivo de Zap-In (pagando com um único token).</li>
+                <li><strong>Renda Real (RWA):</strong> Dólar Rendendo via <strong>Ondo USDY</strong> (títulos do tesouro americano tokenizados) e Ouro Digital via <strong>PAXG</strong> (Paxos).</li>
+                <li><strong>Alfred (IA):</strong> concierge de investimentos por chat e WhatsApp, que informa, sugere e executa operações mediante sua confirmação.</li>
+              </ul>
+            </Section>
+
+            <Section title="4. Taxas da Whaile">
+              <p>Além das taxas de rede (gás da Solana) e das taxas dos protocolos de terceiros:</p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li><strong>0,1%</strong> sobre swaps e sobre operações de emprestar/tomar emprestado.</li>
+                <li><strong>5%</strong> sobre o rendimento gerado em Staking, Liquidez, Farming e RWA.</li>
+              </ul>
+              <p>Todos os valores são exibidos antes da confirmação da operação.</p>
+            </Section>
+
+            <Section title="5. Autocustódia e chaves">
+              <p>
+                A Whaile <strong>nunca tem acesso à sua chave privada</strong>. A Whaile Wallet utiliza a tecnologia MPC
+                do Privy, e carteiras externas são controladas exclusivamente por você. Perda de credenciais de acesso,
+                dispositivo ou seed phrase pode resultar em <strong>perda total e irreversível</strong> dos fundos, sem
+                que a Whaile possa recuperá-los.
+              </p>
+            </Section>
+
+            <Section title="6. Riscos">
+              <div className="bg-orange-500/10 border border-orange-500/30 p-4 rounded-lg space-y-2">
+                <p className="font-semibold text-foreground">Aviso importante de risco:</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>Criptoativos são de alto risco e alta volatilidade — você pode perder todo o valor investido.</li>
+                  <li>Rentabilidade passada não garante rentabilidade futura. APYs exibidos são estimativas de terceiros e podem variar.</li>
+                  <li>Protocolos DeFi (Meteora, Kamino, Jito, BlazeStake, Ondo, Paxos, Backed, Jupiter) possuem riscos próprios de smart contract, oráculo e liquidez.</li>
+                  <li>Em pools de liquidez existe risco de <em>impermanent loss</em>.</li>
+                  <li>Empréstimos podem ser liquidados se a garantia ficar abaixo do limite exigido pelo protocolo.</li>
+                  <li>Tokens de ações (xStocks) e RWAs dependem do emissor e da regulamentação aplicável.</li>
+                  <li>O ambiente regulatório de cripto no Brasil e no exterior está em evolução.</li>
                 </ul>
-              </section>
+                <p>Invista apenas o que você pode perder e faça sua própria pesquisa.</p>
+              </div>
+            </Section>
 
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">3. Eligibility</h2>
-                <p className="text-muted-foreground">
-                  You must be at least 18 years old to use this service. By using our platform, you represent and warrant that you meet this age requirement and have the legal capacity to enter into this agreement.
-                </p>
-              </section>
+            <Section title="7. Alfred, IA e execução automatizada">
+              <p>
+                O Alfred é um assistente de IA. Sugestões, resumos de mercado e notícias têm caráter <strong>informativo</strong>
+                e não constituem recomendação personalizada de investimento. Toda operação executada pelo Alfred exige sua
+                confirmação explícita (na tela ou via link do WhatsApp), e você é o único responsável pelas decisões tomadas.
+              </p>
+            </Section>
 
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">4. Risk Disclosure</h2>
-                <div className="bg-orange-50 dark:bg-orange-950 p-4 rounded-lg space-y-2">
-                  <p className="font-semibold text-orange-900 dark:text-orange-100">Important Risk Warning:</p>
-                  <ul className="list-disc pl-6 space-y-1 text-orange-800 dark:text-orange-200">
-                    <li>Cryptocurrency trading involves substantial risk of loss</li>
-                    <li>Past performance does not guarantee future results</li>
-                    <li>Smart contract risks and potential vulnerabilities</li>
-                    <li>Impermanent loss in liquidity provision</li>
-                    <li>Market volatility and price fluctuations</li>
-                    <li>Regulatory uncertainty</li>
-                  </ul>
-                  <p className="text-orange-800 dark:text-orange-200">
-                    Only invest what you can afford to lose. Always conduct your own research.
-                  </p>
-                </div>
-              </section>
+            <Section title="8. Condutas proibidas">
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Uso da plataforma para lavagem de dinheiro, financiamento ao terrorismo ou qualquer atividade ilícita.</li>
+                <li>Manipulação de mercado, wash trading ou exploração de vulnerabilidades.</li>
+                <li>Uso de bots ou automações não autorizadas.</li>
+                <li>Fornecimento de dados falsos ou uso da conta de terceiros.</li>
+              </ul>
+            </Section>
 
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">5. User Responsibilities</h2>
-                <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-                  <li>Maintain the security of your private keys and wallet credentials</li>
-                  <li>Verify all transaction details before confirming</li>
-                  <li>Comply with all applicable laws and regulations</li>
-                  <li>Not engage in market manipulation or fraudulent activities</li>
-                  <li>Report any security vulnerabilities to our team</li>
-                </ul>
-              </section>
+            <Section title="9. Disponibilidade e alterações">
+              <p>
+                A Whaile pode alterar, suspender ou descontinuar funcionalidades a qualquer momento, especialmente por
+                razões técnicas, de segurança, integração de terceiros ou regulatórias.
+              </p>
+            </Section>
 
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">6. Prohibited Activities</h2>
-                <p className="text-muted-foreground mb-2">You agree not to:</p>
-                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
-                  <li>Use the platform for money laundering or terrorist financing</li>
-                  <li>Engage in market manipulation or wash trading</li>
-                  <li>Violate any laws or regulations in your jurisdiction</li>
-                  <li>Attempt to exploit vulnerabilities in smart contracts</li>
-                  <li>Use bots or automated systems without authorization</li>
-                  <li>Provide false information during KYC verification</li>
-                </ul>
-              </section>
+            <Section title="10. Limitação de responsabilidade">
+              <p>
+                Na máxima extensão permitida pela legislação brasileira, a Whaile não se responsabiliza por perdas
+                decorrentes de: variação de preço dos ativos, falhas de protocolos de terceiros, ataques a smart contracts,
+                indisponibilidade da rede Solana, erros do usuário na assinatura de transações, perda de credenciais ou
+                decisões de investimento tomadas com base em conteúdo informativo do Alfred.
+              </p>
+            </Section>
 
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">7. Fees and Payments</h2>
-                <p className="text-muted-foreground">
-                  The platform charges fees for various services including trading, liquidity provision, and cross-chain transactions. All fees are clearly displayed before transaction confirmation. Blockchain gas fees are separate and paid directly to network validators.
-                </p>
-              </section>
+            <Section title="11. Legislação aplicável">
+              <p>
+                Estes Termos são regidos pelas leis da República Federativa do Brasil. Fica eleito o foro do domicílio
+                do usuário para resolver eventuais controvérsias.
+              </p>
+            </Section>
 
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">8. Intellectual Property</h2>
-                <p className="text-muted-foreground">
-                  All content, features, and functionality of the platform are owned by WhAiLe and protected by international copyright, trademark, and other intellectual property laws.
-                </p>
-              </section>
-
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">9. Limitation of Liability</h2>
-                <p className="text-muted-foreground">
-                  TO THE MAXIMUM EXTENT PERMITTED BY LAW, WHAILE SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS OR REVENUES, WHETHER INCURRED DIRECTLY OR INDIRECTLY, OR ANY LOSS OF DATA, USE, GOODWILL, OR OTHER INTANGIBLE LOSSES.
-                </p>
-              </section>
-
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">10. Indemnification</h2>
-                <p className="text-muted-foreground">
-                  You agree to indemnify and hold harmless WhAiLe, its affiliates, officers, directors, employees, and agents from any claims, damages, losses, liabilities, and expenses arising from your use of the platform or violation of these terms.
-                </p>
-              </section>
-
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">11. Termination</h2>
-                <p className="text-muted-foreground">
-                  We reserve the right to terminate or suspend your access to the platform at our sole discretion, without notice, for conduct that we believe violates these Terms of Service or is harmful to other users, us, or third parties, or for any other reason.
-                </p>
-              </section>
-
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">12. Governing Law</h2>
-                <p className="text-muted-foreground">
-                  These Terms shall be governed by and construed in accordance with the laws of the jurisdiction in which WhAiLe operates, without regard to its conflict of law provisions.
-                </p>
-              </section>
-
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">13. Changes to Terms</h2>
-                <p className="text-muted-foreground">
-                  We reserve the right to modify these Terms of Service at any time. We will notify users of any material changes via email or platform notification. Your continued use of the platform after such modifications constitutes acceptance of the updated terms.
-                </p>
-              </section>
-
-              <section>
-                <h2 className="text-2xl font-semibold mb-3">14. Contact Information</h2>
-                <p className="text-muted-foreground">
-                  For questions about these Terms of Service, please contact us at:
-                  <br />
-                  Email: legal@whaile.io
-                  <br />
-                  Address: [Company Address]
-                </p>
-              </section>
-            </div>
-          </ScrollArea>
-        </CardContent>
-      </Card>
+            <Section title="12. Contato">
+              <p>
+                Dúvidas ou solicitações: <a href="mailto:contato@whaile.com.br" className="text-primary hover:underline">contato@whaile.com.br</a>.
+              </p>
+            </Section>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 };
