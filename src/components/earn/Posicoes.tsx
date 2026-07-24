@@ -53,6 +53,32 @@ const fmtMoney = (usd: number, brl: number | null) =>
   brl ? `R$ ${(usd * brl).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `$ ${usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const fmtYieldMoney = (usd: number, brl: number | null) => {
+  const value = brl ? usd * brl : usd;
+  const decimals = Math.abs(value) > 0 && Math.abs(value) < 0.01 ? 4 : 2;
+  const prefix = brl ? "R$" : "$";
+  return `${prefix} ${value.toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+};
+
+const fmtDateTime = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
+
+const daysSince = (iso: string | null) =>
+  iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / 86400000) : 0;
+
+const yieldDetails = (usd: number, days: number, brl: number | null) => {
+  const dailyUsd = days > 0 ? usd / days : 0;
+  return `+${fmtYieldMoney(Math.max(0, usd), brl)} • ~${fmtYieldMoney(Math.max(0, dailyUsd), brl)}/dia`;
+};
+
 const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
   sym === "SOL" ? amt * (solPrice ?? 0) : amt;
 
@@ -151,7 +177,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     const items: Array<{
       poolKey: string; tokenASymbol: string; tokenBSymbol: string;
       currentA: number; currentB: number; earningsA: number; earningsB: number;
-      depositedA: number; depositedB: number;
+      depositedA: number; depositedB: number; firstDepositAt: string | null;
     }> = [];
 
     // FONTE PRIMÁRIA: onChainPositions (com fallback de ref)
@@ -181,6 +207,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         currentB: pos.totalTokenB,
         depositedA: depA,
         depositedB: depB,
+        firstDepositAt: dep?.createdAt ?? null,
         // Rendimento = somente fees reais do SDK (não confundir com variação de preço)
         earningsA: pos.feeA ?? 0,
         earningsB: pos.feeB ?? 0,
@@ -204,6 +231,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         currentB: dep.totalB,
         depositedA: dep.totalA,
         depositedB: dep.totalB,
+        firstDepositAt: dep.createdAt ?? null,
         earningsA: 0,
         earningsB: 0,
       });
@@ -233,9 +261,12 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       const agg = farming.getPoolDeposit(poolKey);
       if (!agg || (agg.totalA <= 0 && agg.totalB <= 0)) return null;
       const [a, b] = poolKey.split("/");
-      return { poolKey, tokenASymbol: a, tokenBSymbol: b, depositedA: agg.totalA, depositedB: agg.totalB };
+      const firstDepositAt = farming.userDeposits
+        .filter(d => d.pool === poolKey)
+        .sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime())[0]?.createdAt ?? null;
+      return { poolKey, tokenASymbol: a, tokenBSymbol: b, depositedA: agg.totalA, depositedB: agg.totalB, firstDepositAt };
     })
-    .filter(Boolean) as Array<{ poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number }>;
+    .filter(Boolean) as Array<{ poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number; firstDepositAt: string | null }>;
 
   // ─── Totals ───
   const stakingUsd = stakingItems.reduce((s, i) => s + i.solEquiv * (solPrice ?? 0), 0);
@@ -301,29 +332,31 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               : (staking.premiumEarnings ?? 0);
             // Fallback linear: enquanto o delta on-chain (bSOL/JitoSOL vs SOL) é
             // pequeno demais para exibir, estimamos pelo APY nominal x tempo.
+            const dbDate = item.type === "classic"
+              ? (staking.classicFirstDepositAt ?? null)
+              : (staking.premiumFirstDepositAt ?? null);
             const firstSeen = getOrSetFirstSeen(address, `staking:${item.type}`, item.solEquiv > 0);
-            const days = firstSeen
-              ? Math.max(0, (Date.now() - new Date(firstSeen).getTime()) / 86400000)
-              : 0;
+            const baseDate = dbDate || firstSeen;
+            const days = daysSince(baseDate);
             const apy = STAKING_APY[item.type];
             const linearEarnSol = item.solEquiv * (apy / 100) / 365 * days;
             const effectiveEarnSol = Math.max(earningsSol, linearEarnSol);
             const earnUsd = Math.max(0, effectiveEarnSol) * (solPrice ?? 0);
-            const hasEarnings = earnUsd > 0.001;
+            const hasEarnings = earnUsd > 0;
             return (
               <Card key={item.type} className="p-4 space-y-3">
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="font-medium">{item.title}</p>
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
+                    <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {apy}% a.a.</p>
                     <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                      Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
-                      {days > 0 && <span className="text-muted-foreground"> ({days.toFixed(1)} dias)</span>}
+                      Rendimento acumulado: {yieldDetails(earnUsd, days, brlRate)} <span className="text-muted-foreground">({days.toFixed(2)} dias)</span>
                     </p>
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
-                    {hasEarnings && <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>}
+                    {hasEarnings && <p className="text-xs text-accent">+{fmtYieldMoney(earnUsd, brlRate)}</p>}
                   </div>
                 </div>
                 <Button
@@ -361,12 +394,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const poolInfo = liquidity.pools.find(p => p.key === item.poolKey);
               const poolApy = (poolInfo as any)?.apy ?? 0;
               const firstSeen = getOrSetFirstSeen(address, `liq:${item.poolKey}`, usd > 0);
-              const days = firstSeen
-                ? Math.max(0, (Date.now() - new Date(firstSeen).getTime()) / 86400000)
-                : 0;
+              const baseDate = item.firstDepositAt || firstSeen;
+              const days = daysSince(baseDate);
               const linearEarnUsd = usd * (poolApy / 100) / 365 * days;
               const earnUsd = Math.max(earnUsdReal, linearEarnUsd);
-              const hasEarnings = earnUsd > 0.001;
+              const hasEarnings = earnUsd > 0;
               const balanceDiffers =
                 Math.abs(item.currentA - item.depositedA) > 1e-6 ||
                 Math.abs(item.currentB - item.depositedB) > 1e-6;
@@ -392,15 +424,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                           </TooltipProvider>
                         )}
                       </p>
+                      <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                        Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
-                        {days > 0 && <span className="text-muted-foreground"> ({days.toFixed(1)} dias)</span>}
+                        Rendimento acumulado: {yieldDetails(earnUsd, days, brlRate)} <span className="text-muted-foreground">({days.toFixed(2)} dias)</span>
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
                       {hasEarnings && (
-                        <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                        <p className="text-xs text-accent">+{fmtYieldMoney(earnUsd, brlRate)}</p>
                       )}
                     </div>
                   </div>
@@ -426,9 +458,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const earn = farming.poolEarnings?.[item.poolKey];
               const earnA = earn?.tokenA ?? 0;
               const earnB = earn?.tokenB ?? 0;
-              const earnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
-              const hasEarnings = earnA > 1e-7 || earnB > 1e-7;
               const poolInfo = farming.pools.find(p => p.key === item.poolKey);
+              const poolApy = (poolInfo as any)?.apy ?? 0;
+              const firstSeen = getOrSetFirstSeen(address, `farm:${item.poolKey}`, usd > 0);
+              const baseDate = item.firstDepositAt || firstSeen;
+              const days = daysSince(baseDate);
+              const realEarnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
+              const linearEarnUsd = usd * (poolApy / 100) / 365 * days;
+              const earnUsd = Math.max(realEarnUsd, linearEarnUsd);
+              const hasEarnings = earnUsd > 0;
               const busy = farming.isWithdrawing || farming.isClaiming;
 
               return (
@@ -445,17 +483,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       <p className="text-xs text-muted-foreground truncate">
                         {fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}
                       </p>
-                      {hasEarnings && (
-                        <p className="text-xs text-accent">
-                          Rendimento acumulado: +{fmt(earnA, 6)} {item.tokenASymbol} • +{fmt(earnB, 6)} {item.tokenBSymbol}
-                        </p>
-                      )}
+                      <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
+                      <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
+                        Rendimento acumulado: {yieldDetails(earnUsd, days, brlRate)} <span className="text-muted-foreground">({days.toFixed(2)} dias)</span>
+                      </p>
                     </div>
                     <div className="text-right shrink-0 flex items-start gap-1">
                       <div>
                         <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
                         {hasEarnings && (
-                          <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                          <p className="text-xs text-accent">+{fmtYieldMoney(earnUsd, brlRate)}</p>
                         )}
                       </div>
                       <AlertDialog>
@@ -529,7 +566,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       disabled={!isWalletReady || busy}
                       onClick={async () => {
                         const ok = await farming.withdraw(item.poolKey as any);
-                        if (ok) refreshAll();
+                        if (ok) {
+                          clearFirstSeen(address, `farm:${item.poolKey}`);
+                          refreshAll();
+                        }
                       }}
                     >
                       {farming.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
@@ -575,9 +615,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             // "0.0 dias" pare de mascarar rendimento pequeno mas real.
             const firstSeen = getOrSetFirstSeen(address, `rwa:${key}`, hook.balance > 0);
             const baseDate = hook.firstDepositAt || firstSeen;
-            const days = baseDate
-              ? Math.max(0, (Date.now() - new Date(baseDate).getTime()) / (1000 * 60 * 60 * 24))
-              : 0;
+            const days = daysSince(baseDate);
             // Rendimento REAL vindo do on-chain (delta vs principal DB), com
             // fallback linear quando ainda não conseguimos medir on-chain.
             const linearFallback = hook.balance * (hook.apy / 100) / 365 * days;
@@ -592,8 +630,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="text-xs text-muted-foreground">
                       Investido: {fmtMoney(hook.balance, brlRate)} • {hook.apy > 0 ? `${hook.apy}% a.a.` : 'Variação do ouro'}
                     </p>
+                    <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)}</p>
                     <p className="text-xs text-accent">
-                      Rendimento acumulado: +{fmtMoney(yieldUsd, brlRate)} ({days.toFixed(1)} dias)
+                      Rendimento acumulado: {yieldDetails(yieldUsd, days, brlRate)} ({days.toFixed(2)} dias)
                     </p>
                   </div>
                   <div className="text-right shrink-0">
@@ -635,7 +674,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         position={withdrawTarget}
         onConfirm={async (key) => {
           const ok = await liquidity.withdraw(key as LiquidityPoolKey);
-          if (ok) refreshAll();
+          if (ok) {
+            clearFirstSeen(address, `liq:${key}`);
+            refreshAll();
+          }
           return ok;
         }}
         solPrice={solPrice}
