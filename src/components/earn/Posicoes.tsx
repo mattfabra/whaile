@@ -458,9 +458,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const earn = farming.poolEarnings?.[item.poolKey];
               const earnA = earn?.tokenA ?? 0;
               const earnB = earn?.tokenB ?? 0;
-              const earnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
-              const hasEarnings = earnA > 1e-7 || earnB > 1e-7;
               const poolInfo = farming.pools.find(p => p.key === item.poolKey);
+              const poolApy = (poolInfo as any)?.apy ?? 0;
+              const firstSeen = getOrSetFirstSeen(address, `farm:${item.poolKey}`, usd > 0);
+              const baseDate = item.firstDepositAt || firstSeen;
+              const days = daysSince(baseDate);
+              const realEarnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
+              const linearEarnUsd = usd * (poolApy / 100) / 365 * days;
+              const earnUsd = Math.max(realEarnUsd, linearEarnUsd);
+              const hasEarnings = earnUsd > 0;
               const busy = farming.isWithdrawing || farming.isClaiming;
 
               return (
@@ -477,17 +483,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       <p className="text-xs text-muted-foreground truncate">
                         {fmt(item.depositedA)} {item.tokenASymbol} + {fmt(item.depositedB, 2)} {item.tokenBSymbol}
                       </p>
-                      {hasEarnings && (
-                        <p className="text-xs text-accent">
-                          Rendimento acumulado: +{fmt(earnA, 6)} {item.tokenASymbol} • +{fmt(earnB, 6)} {item.tokenBSymbol}
-                        </p>
-                      )}
+                      <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
+                      <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
+                        Rendimento acumulado: {yieldDetails(earnUsd, days, brlRate)} <span className="text-muted-foreground">({days.toFixed(2)} dias)</span>
+                      </p>
                     </div>
                     <div className="text-right shrink-0 flex items-start gap-1">
                       <div>
                         <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
                         {hasEarnings && (
-                          <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                          <p className="text-xs text-accent">+{fmtYieldMoney(earnUsd, brlRate)}</p>
                         )}
                       </div>
                       <AlertDialog>
