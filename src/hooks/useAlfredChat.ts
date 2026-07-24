@@ -708,6 +708,7 @@ export function useAlfredChat() {
       const resolvedAddress = addressRef.current;
       let snapshotSolBalance = solBalance;
       let snapshotTokens = tokens;
+      let hasFreshSnapshot = false;
 
       if (resolvedAddress && shouldForceBalanceRefreshForAlfred(text)) {
         const fresh = await refreshBalance().catch((err) => {
@@ -717,6 +718,7 @@ export function useAlfredChat() {
         if (fresh) {
           snapshotSolBalance = fresh.solBalance;
           snapshotTokens = fresh.tokens;
+          hasFreshSnapshot = true;
         }
       }
 
@@ -728,7 +730,7 @@ export function useAlfredChat() {
         walletStatus = "disconnected";
       } else if (!resolvedAddress) {
         walletStatus = "loading";
-      } else if (isLoadingBalanceRef.current) {
+      } else if (isLoadingBalanceRef.current && !hasFreshSnapshot) {
         walletStatus = "loading";
       } else {
         walletStatus = "connected";

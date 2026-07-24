@@ -292,10 +292,6 @@ export function useAlfredOperationExecutor() {
     setTimeout(refreshAfterSwap, 3500);
     setTimeout(refreshAfterSwap, 9000);
 
-    window.dispatchEvent(new CustomEvent('portfolio-updated', {
-      detail: { timestamp: Date.now(), source: 'alfred-swap', fromCrypto: fromNorm, toCrypto: toNorm, fromAmount: quote.inputAmount, toAmount: quote.outputAmount }
-    }));
-
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
   }, [address, signVersionedTx, solBalance, tokens, refreshBalance]);
   const executeStaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
