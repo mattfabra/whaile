@@ -747,7 +747,6 @@ async function fetchTavilySearch(query: string): Promise<string> {
 
     const searchQuery = `cryptocurrency crypto ${query}`;
 
-    // Strict: only last 24h (no 3-day fallback)
     const res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: {
@@ -756,15 +755,16 @@ async function fetchTavilySearch(query: string): Promise<string> {
       },
       body: JSON.stringify({
         query: searchQuery,
-        search_depth: "basic",
+        search_depth: "advanced",
         include_answer: true,
         include_raw_content: false,
-        max_results: 5,
+        max_results: 8,
         sort_by: "date",
-        days: 1,
+        days: 7,
         include_domains: [
-          "coindesk.com", "cointelegraph.com", "decrypt.co",
-          "reuters.com", "bloomberg.com", "theblock.co", "coingecko.com",
+          "coindesk.com", "cointelegraph.com", "decrypt.co", "theblock.co",
+          "reuters.com", "bloomberg.com", "coingecko.com", "cryptoslate.com",
+          "bitcoinmagazine.com", "solana.com", "messari.io",
         ],
       }),
     });
@@ -779,17 +779,17 @@ async function fetchTavilySearch(query: string): Promise<string> {
     if (json.answer) parts.push(`Resumo: ${json.answer}`);
 
     if (json.results?.length) {
-      for (const r of json.results.slice(0, 5)) {
+      for (const r of json.results.slice(0, 8)) {
         const pub = r.published_date ? new Date(r.published_date).getTime() : Date.now();
         if (!isFresh(pub)) continue;
         const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
-        const snippet = r.content?.substring(0, 150) || "";
+        const snippet = r.content?.substring(0, 200) || "";
         const dateLabel = r.published_date ? ` [${new Date(pub).toISOString().slice(0, 10)}]` : "";
         parts.push(`- ${r.title || "Sem título"}${dateLabel} — ${domain} — ${snippet}`);
       }
     }
 
-    return parts.length ? `\n[TAVILY — últimas 24h]\n${parts.join("\n")}` : "";
+    return parts.length ? `\n[TAVILY — últimos 7 dias]\n${parts.join("\n")}` : "";
   } catch (e) {
     console.error("Tavily fetch error:", e);
     return "";
