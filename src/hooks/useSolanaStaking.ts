@@ -291,7 +291,7 @@ export const useSolanaStaking = (
       prevToken,
       prevSol,
     });
-  }, [walletAddress, readType, calculateEarnings]);
+  }, [walletAddress, readType, calculateEarnings, connection]);
 
   const refreshBalances = useCallback(async () => {
     if (!walletAddress) return;
