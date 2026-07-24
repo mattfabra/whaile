@@ -839,7 +839,7 @@ async function fetchRSSNews(): Promise<string> {
       const date = new Date(n.pubMs).toISOString().slice(0, 16).replace("T", " ");
       return `- [${date}] ${n.title} — ${n.source}${n.desc ? ` — ${n.desc}` : ""}`;
     });
-    return `\n[RSS — últimas 24h]\n${lines.join("\n")}`;
+    return `\n[RSS — últimos 7 dias]\n${lines.join("\n")}`;
   } catch (e) {
     console.error("RSS fetch error:", e);
     return "";
