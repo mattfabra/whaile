@@ -566,7 +566,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       disabled={!isWalletReady || busy}
                       onClick={async () => {
                         const ok = await farming.withdraw(item.poolKey as any);
-                        if (ok) refreshAll();
+                        if (ok) {
+                          clearFirstSeen(address, `farm:${item.poolKey}`);
+                          refreshAll();
+                        }
                       }}
                     >
                       {farming.isWithdrawing ? 'Resgatando...' : 'Resgatar tudo'}
@@ -671,7 +674,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         position={withdrawTarget}
         onConfirm={async (key) => {
           const ok = await liquidity.withdraw(key as LiquidityPoolKey);
-          if (ok) refreshAll();
+          if (ok) {
+            clearFirstSeen(address, `liq:${key}`);
+            refreshAll();
+          }
           return ok;
         }}
         solPrice={solPrice}
