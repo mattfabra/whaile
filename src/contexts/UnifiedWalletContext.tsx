@@ -31,7 +31,7 @@ interface UnifiedWalletContextType {
   lock: () => void;
   unlock: () => void;
   isLoadingBalance: boolean;
-  refreshBalance: () => void;
+  refreshBalance: () => Promise<{ solBalance: number; tokens: TokenInfo[] } | null>;
   walletType: WalletType;
   address: string | null;
   signer: any | null;
@@ -346,12 +346,12 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   // Load Jupiter token cache on mount
   useEffect(() => { loadJupiterTokenList(); }, []);
 
-  const fetchBalances = useCallback(async () => {
+  const fetchBalances = useCallback(async (): Promise<{ solBalance: number; tokens: TokenInfo[] } | null> => {
     if (!activeAddress) {
       setSolBalance(0);
       setTokens([]);
       setLastFetchedBalanceAddress(null);
-      return;
+      return { solBalance: 0, tokens: [] };
     }
 
     console.log('[UnifiedWallet] 🔍 Fetching on-chain balances for active address:', activeAddress, '| type:', activeWalletType);
@@ -402,8 +402,10 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
       if (rpcDisagreements.length > 0) {
         console.warn('[UnifiedWallet] RPC divergence detected for SPL balances:', rpcDisagreements.map((item) => item.rpcUrl));
       }
+      return { solBalance: nextSolBalance, tokens: finalTokens };
     } catch (err) {
       console.error('[Wallet] Error fetching balances:', err);
+      return null;
     } finally {
       setIsLoadingBalance(false);
       setRefreshKey(prev => prev + 1);
