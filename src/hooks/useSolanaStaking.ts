@@ -28,23 +28,38 @@ interface StakingBalances {
   premiumEarnings: number | null;
   classicPrincipalSol: number;
   premiumPrincipalSol: number;
+  classicFirstDepositAt: string | null;
+  premiumFirstDepositAt: string | null;
 }
 
 // Supabase helpers for deposit tracking
-const getStoredDeposit = async (walletAddress: string, type: StakingType): Promise<number | null> => {
+const getStoredDepositInfo = async (
+  walletAddress: string,
+  type: StakingType,
+): Promise<{ total: number | null; firstDepositAt: string | null }> => {
   try {
     const { data, error } = await supabase
       .from('staking_deposits')
-      .select('amount_sol')
+      .select('amount_sol, created_at')
       .eq('wallet_address', walletAddress)
-      .eq('type', type);
+      .eq('type', type)
+      .order('created_at', { ascending: true });
 
-    if (error || !data || data.length === 0) return null;
+    if (error || !data || data.length === 0) return { total: null, firstDepositAt: null };
     const total = data.reduce((sum, row) => sum + Number(row.amount_sol), 0);
-    return total > 0 ? total : null;
+    const firstPositive = data.find((row) => Number(row.amount_sol) > 0);
+    return {
+      total: total > 0 ? total : null,
+      firstDepositAt: firstPositive?.created_at ?? null,
+    };
   } catch {
-    return null;
+    return { total: null, firstDepositAt: null };
   }
+};
+
+const getStoredDeposit = async (walletAddress: string, type: StakingType): Promise<number | null> => {
+  const info = await getStoredDepositInfo(walletAddress, type);
+  return info.total;
 };
 
 const addStoredDeposit = async (
@@ -81,6 +96,7 @@ export const useSolanaStaking = (
     classicSolEquivalent: 0, premiumSolEquivalent: 0,
     classicEarnings: null, premiumEarnings: null,
     classicPrincipalSol: 0, premiumPrincipalSol: 0,
+    classicFirstDepositAt: null, premiumFirstDepositAt: null,
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
@@ -199,7 +215,8 @@ export const useSolanaStaking = (
     // investido". Usamos o max(dbPrincipal, on-chain SOL equivalent) para
     // nunca mostrar principal menor que o pedido, e o yield é medido em
     // cima do principal, floored em 0 no início.
-    const dbPrincipal = (await getStoredDeposit(walletAddress, type)) || 0;
+    const dbInfo = await getStoredDepositInfo(walletAddress, type);
+    const dbPrincipal = dbInfo.total || 0;
     const displaySolEquivalent = Math.max(dbPrincipal, read.solEquivalent);
     const earnings = dbPrincipal > 0 ? Math.max(0, read.solEquivalent - dbPrincipal) : null;
 
@@ -211,12 +228,14 @@ export const useSolanaStaking = (
             classicSolEquivalent: displaySolEquivalent,
             classicEarnings: earnings,
             classicPrincipalSol: dbPrincipal,
+            classicFirstDepositAt: dbInfo.firstDepositAt,
           }
         : {
             premiumBalance: read.tokenBalance,
             premiumSolEquivalent: displaySolEquivalent,
             premiumEarnings: earnings,
             premiumPrincipalSol: dbPrincipal,
+            premiumFirstDepositAt: dbInfo.firstDepositAt,
           }),
     }));
 
@@ -333,8 +352,8 @@ export const useSolanaStaking = (
     setBalances(p => ({
       ...p,
       ...(type === 'classic'
-        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null, classicPrincipalSol: 0 }
-        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null, premiumPrincipalSol: 0 }),
+        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null, classicPrincipalSol: 0, classicFirstDepositAt: null }
+        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null, premiumPrincipalSol: 0, premiumFirstDepositAt: null }),
     }));
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;
