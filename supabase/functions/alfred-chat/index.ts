@@ -238,7 +238,7 @@ MÁXIMO 8 LINHAS. Use EXATAMENTE este formato:
 REGRAS PROIBIDAS para perguntas de mercado:
 - Parágrafos longos ou mais de 8 linhas
 - Termos técnicos sem explicação (liquidez, correlação, bear market, hedge → traduzir SEMPRE)
-- Citar notícia sem data verificada nas últimas 24h (se não tem fonte fresca, diga "sem notícias recentes" em vez de inventar)
+- Citar notícia sem data verificada nos últimos 7 dias (se não tem fonte fresca, diga "sem notícias recentes" em vez de inventar)
 - Preço sem variação percentual
 - Frases genéricas ("mercado dinâmico", "cenário volátil")
 
