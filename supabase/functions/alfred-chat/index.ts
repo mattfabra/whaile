@@ -1697,13 +1697,14 @@ serve(async (req: Request) => {
     }
     console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
-    // Fetch portfolio + prices + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
+    // Fetch portfolio + prices (crypto + xStocks) + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
+    const [portfolioData, prices, xstockPrices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
+      fetchXStockPrices(usdBrlRate),
       doSearch && message ? fetchTavilySearch(message) : Promise.resolve(""),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
       buildUserAssetsContext(userAssets, usdBrlRate, walletAddress),
@@ -1714,7 +1715,7 @@ serve(async (req: Request) => {
     const noFreshNews = doSearch && !newsBlock
       ? "\n[AVISO] Nenhuma notícia recente (últimos 7 dias) foi encontrada. Diga ao usuário: 'Não encontrei notícias recentes nos últimos 7 dias. Posso mostrar os preços atuais.'"
       : "";
-    const realtimeData = [prices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
+    const realtimeData = [prices, xstockPrices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
