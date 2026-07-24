@@ -1,43 +1,45 @@
+Plano para corrigir o problema do Alfred em swaps e saldos
 
-# Substituir MoonPay pelo Onramp do Privy
+1. Impedir “sucesso falso” no chat
+- Ajustar as instruções do Alfred para que ele nunca diga que uma operação foi enviada, concluída ou que o saldo mudou apenas por conversa.
+- Mensagens como “swap concluído”, “transação enviada” e “você não tem mais BTC” só poderão aparecer quando vierem do executor real da operação ou de uma verificação on-chain pós-transação.
+- Se o usuário disser “sim/confirmar” e não existir uma operação pendente válida no app, Alfred deve responder que precisa abrir a confirmação primeiro, não simular execução.
 
-## Objetivo
-Trocar o fluxo atual de "Adicionar fundos" (MoonPay via edge function assinada) pelo onramp nativo do Privy usando o hook `useFundWallet` do `@privy-io/react-auth/solana`, que já suporta BRL e providers como Stripe/Meld/MoonPay/Coinbase agregados pelo Privy.
+2. Separar confirmação conversacional de execução real
+- Reforçar no fluxo de `useAlfredChat.ts` que JSON de `confirmation_required` apenas abre modal; não representa execução.
+- Garantir que `confirmOperation` não gere comprovante de sucesso quando não receber um `executionResult` real.
+- Remover/fechar o fallback atual que cria extrato de sucesso sem resultado de execução, porque esse é um ponto perigoso para experiência financeira.
 
-## Mudanças
+3. Tratar confirmação pendente com segurança
+- Hoje existe um caminho em `useAlfredModalExecution.ts` que, após timeout de confirmação, mostra “transação enviada, pode ter sido concluída”. Vamos manter esse estado como “pendente”, mas impedir que uma mensagem seguinte do usuário faça Alfred transformar isso em “concluído” sem consultar a rede.
+- Para swaps, se houver assinatura, a resposta final deve depender do status on-chain da assinatura; se não houver assinatura, não pode existir mensagem de envio/conclusão.
 
-### 1. `src/components/onramp/AddFundsModal.tsx` (reescrever)
-- Remover chamada `fetch('/functions/v1/moonpay-session')` e todo estado de `url`, `env`, `error`, `loading`, `signature`.
-- Usar `useFundWallet` do Privy Solana:
-  ```ts
-  import { useFundWallet } from '@privy-io/react-auth/solana';
-  ```
-- Manter o seletor de token (SOL / USDC / USDT) e o endereço de destino (walletAddress ativo — funciona tanto para Whaile Wallet quanto external).
-- Ao clicar "Abrir onramp", chamar `fundWallet(walletAddress, { amount, asset, defaultFundingMethod: 'card', card: { preferredProvider: 'moonpay' } })` (ou deixar Privy escolher). Fechar modal em seguida.
-- Remover o card "SANDBOX" e instruções de cartão de teste do MoonPay.
+4. Verificação on-chain antes de responder sobre carteira
+- Antes de Alfred responder “você não tem BTC” ou listar ativos depois de uma operação, forçar refresh de saldo on-chain quando a pergunta envolver saldos, “tenho sim”, “olha direito”, “meus ativos” ou continuação logo após swap.
+- Usar os dados reais de `UnifiedWalletContext`/RPC como fonte de verdade, não inferir saldo a partir de mensagens anteriores da conversa.
 
-### 2. `src/components/onramp/AddFundsButton.tsx`
-- Sem mudanças estruturais; continua abrindo o modal. Validação de `walletAddress` mantida.
+5. Enriquecer snapshot de ativos com valores reais
+- Melhorar o snapshot enviado ao edge function `alfred-chat` para carregar preço USD/BRL de cada SPL relevante, incluindo BTC wrapped, LSTs, RWA e xStocks quando houver preço disponível.
+- Se uma cotação estiver indisponível, Alfred deve mostrar o saldo exato e dizer que a cotação está indisponível, nunca `$0.00` como se fosse valor real.
 
-### 3. Limpeza de MoonPay
-- Deletar `supabase/functions/moonpay-session/` (edge function não é mais chamada).
-- Deletar `supabase/functions/moonpay-webhook/` se não houver outra dependência (verificar refs primeiro; se houver tracking de compras persistido, manter apenas o webhook e remover a session function).
-- Remover secrets do MoonPay via UI depois (mencionar ao usuário — não vou remover programaticamente).
-- Remover entradas de `moonpay-session` / `moonpay-webhook` de `supabase/config.toml` se existirem.
+6. Proteger “swap de tudo” contra dust e saldo stale
+- Revalidar o saldo do token de origem imediatamente antes de montar/executar swap de “tudo”.
+- Para SPL tokens como BTC, usar o saldo on-chain bruto atual no momento da execução, não o número arredondado do LLM.
+- Depois de execução confirmada, disparar refresh e só afirmar saldo atualizado depois da nova leitura.
 
-### 4. Privy config
-- Confirmar em `PrivyWrapper.tsx` que o `PrivyProvider` está configurado. Nenhuma mudança de código necessária se o onramp já foi habilitado no dashboard do Privy (você já fez).
-- O hook `useFundWallet` funciona automaticamente com a wallet ativa (Privy embedded ou external conectada via Privy).
+7. Validar UX do modal
+- Garantir que todo swap vindo do Alfred abra obrigatoriamente o modal de confirmação antes de qualquer execução.
+- O botão do modal só executa uma vez, exige assinatura, e a conversa só recebe “concluído” depois do resultado real.
 
-## Notas técnicas
-- `useFundWallet` do Privy Solana aceita `asset: 'native-currency' | 'USDC'`. USDT talvez não seja suportado nativo — se não for, remover USDT do seletor ou manter só SOL/USDC.
-- O onramp abre em modal nativo do Privy (não precisa popup nem iframe próprio).
-- Funciona igual para Whaile Wallet (embedded) e wallet externa conectada via Privy.
+Arquivos principais envolvidos
+- `src/hooks/useAlfredChat.ts`
+- `src/hooks/useAlfredModalExecution.ts`
+- `src/hooks/useAlfredOperationExecutor.ts`
+- `src/contexts/UnifiedWalletContext.tsx`
+- `supabase/functions/alfred-chat/index.ts`
 
-## Fora de escopo
-- Não mexer em nenhum outro fluxo de trading/swap/staking.
-- Não remover secrets automaticamente (você faz em Project Settings depois).
-
-## Verificação
-- Typecheck após as mudanças.
-- Testar clique em "Adicionar fundos" no header — deve abrir modal do Privy com opções de pagamento em BRL.
+Resultado esperado
+- Alfred não vai mais dizer que executou algo sem modal/assinatura/resultado real.
+- Alfred não vai negar um saldo existente usando contexto antigo.
+- “Swap de tudo” usará o saldo on-chain atual e não deixará dust evitável.
+- Valores em reais/dólares serão exibidos com precisão ou marcados como cotação indisponível.
