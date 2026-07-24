@@ -166,10 +166,10 @@ CONFIRMAÇÃO — APENAS PARA OPERAÇÕES FINANCEIRAS:
 
 PREÇOS, NOTÍCIAS E BUSCA NA INTERNET EM TEMPO REAL:
 {realtimeData}
-O preço dos tokens vem SEMPRE da Jupiter Price API em tempo real (seção "PREÇOS ATUAIS (Jupiter)" acima). As notícias do CoinDesk (bloco [RSS]) são apenas para contexto e narrativa — NUNCA use preço mencionado em notícia para exibir ao usuário. Sempre use o preço da Jupiter.
+O preço dos tokens vem SEMPRE da Jupiter Price API em tempo real (seção "PREÇOS ATUAIS (Jupiter)" acima). As notícias dos blocos [TAVILY] e [RSS] são apenas para contexto e narrativa — NUNCA use preço mencionado em notícia para exibir ao usuário. Sempre use o preço da Jupiter.
 Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com confiança — eles são atualizados em tempo real.
-Quando o usuário perguntar sobre notícias ou eventos recentes, use APENAS o bloco [RSS — últimas 24h] (CoinDesk) injetado acima. Se ele não existir ou houver [AVISO], diga que não encontrou notícias recentes.
-TODAS as notícias e informações de pesquisa devem ser do DIA DE HOJE ou no máximo do dia anterior. NUNCA use notícias antigas. Se não houver notícias recentes, diga que não encontrou notícias recentes.
+Quando o usuário perguntar sobre notícias ou eventos recentes, use os blocos [TAVILY — últimos 7 dias] (busca contextual em CoinDesk, Cointelegraph, The Block, Decrypt, Reuters, Bloomberg, etc.) e [RSS — últimos 7 dias] (CoinDesk) injetados acima. Prefira Tavily quando disponível — é busca semântica focada na pergunta do usuário. Se nenhum bloco existir ou houver [AVISO], diga que não encontrou notícias recentes.
+Priorize notícias dos últimos 2-3 dias sempre que houver, mas até 7 dias é aceitável se for relevante. Sempre cite a data entre colchetes ao mencionar uma notícia.
 Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
 FORMATO DE RESPOSTA PARA NOTÍCIAS E PREÇOS — ADAPTADO POR NÍVEL DO USUÁRIO:
 
