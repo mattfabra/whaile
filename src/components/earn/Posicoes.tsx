@@ -332,29 +332,31 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               : (staking.premiumEarnings ?? 0);
             // Fallback linear: enquanto o delta on-chain (bSOL/JitoSOL vs SOL) é
             // pequeno demais para exibir, estimamos pelo APY nominal x tempo.
+            const dbDate = item.type === "classic"
+              ? (staking.classicFirstDepositAt ?? null)
+              : (staking.premiumFirstDepositAt ?? null);
             const firstSeen = getOrSetFirstSeen(address, `staking:${item.type}`, item.solEquiv > 0);
-            const days = firstSeen
-              ? Math.max(0, (Date.now() - new Date(firstSeen).getTime()) / 86400000)
-              : 0;
+            const baseDate = dbDate || firstSeen;
+            const days = daysSince(baseDate);
             const apy = STAKING_APY[item.type];
             const linearEarnSol = item.solEquiv * (apy / 100) / 365 * days;
             const effectiveEarnSol = Math.max(earningsSol, linearEarnSol);
             const earnUsd = Math.max(0, effectiveEarnSol) * (solPrice ?? 0);
-            const hasEarnings = earnUsd > 0.001;
+            const hasEarnings = earnUsd > 0;
             return (
               <Card key={item.type} className="p-4 space-y-3">
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="font-medium">{item.title}</p>
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
+                    <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {apy}% a.a.</p>
                     <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                      Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
-                      {days > 0 && <span className="text-muted-foreground"> ({days.toFixed(1)} dias)</span>}
+                      Rendimento acumulado: {yieldDetails(earnUsd, days, brlRate)} <span className="text-muted-foreground">({days.toFixed(2)} dias)</span>
                     </p>
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
-                    {hasEarnings && <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>}
+                    {hasEarnings && <p className="text-xs text-accent">+{fmtYieldMoney(earnUsd, brlRate)}</p>}
                   </div>
                 </div>
                 <Button
