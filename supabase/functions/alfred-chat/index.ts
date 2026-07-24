@@ -1602,22 +1602,22 @@ serve(async (req: Request) => {
     }
     console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
-    // Fetch portfolio + prices + CoinDesk RSS + user assets in parallel
-    // (Tavily e CryptoCompare desativados temporariamente — usando só CoinDesk)
+    // Fetch portfolio + prices + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, rssNews, userAssetsContext] = await Promise.all([
+    const [portfolioData, prices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
+      doSearch && message ? fetchTavilySearch(message) : Promise.resolve(""),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
       buildUserAssetsContext(userAssets, usdBrlRate, walletAddress),
     ]);
 
     const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
-    const newsBlock = rssNews || "";
+    const newsBlock = [tavilyNews, rssNews].filter(Boolean).join("\n");
     const noFreshNews = doSearch && !newsBlock
-      ? "\n[AVISO] Nenhuma notícia recente (últimas 24h) foi encontrada no CoinDesk. Diga ao usuário: 'Não encontrei notícias recentes nas últimas 24 horas. Posso mostrar os preços atuais.'"
+      ? "\n[AVISO] Nenhuma notícia recente (últimos 7 dias) foi encontrada. Diga ao usuário: 'Não encontrei notícias recentes nos últimos 7 dias. Posso mostrar os preços atuais.'"
       : "";
     const realtimeData = [prices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
