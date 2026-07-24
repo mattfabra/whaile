@@ -175,8 +175,8 @@ export function useAlfredOperationExecutor() {
     const MAX_INTENT_RATIO = 0.95;
     const intentText = `${data.summary || ''} ${JSON.stringify(d || {})}`.toLowerCase();
     const isMaxIntent = /\b(tudo|todo|toda|todos|todas|all|max|máxim|maxim|inteir|100%|full)\b/.test(intentText)
-      || d.max === true || d.sweep === true || d.all === true
-      || String(d.max) === 'true' || String(d.sweep) === 'true' || String(d.all) === 'true';
+      || Boolean((d as any).max) || Boolean((d as any).sweep) || Boolean((d as any).all);
+
 
 
     if (fromNorm === 'SOL') {
