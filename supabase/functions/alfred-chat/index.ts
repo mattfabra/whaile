@@ -733,11 +733,11 @@ function needsWebSearch(message: string): boolean {
   return searchTriggers.some(t => lower.includes(t));
 }
 
-// ── Utility: discard items older than 24h ──
-const TWENTY_FOUR_H_MS = 24 * 60 * 60 * 1000;
+// ── Utility: discard items older than 7 days ──
+const NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 function isFresh(dateMs: number): boolean {
   if (!dateMs || isNaN(dateMs)) return false;
-  return Date.now() - dateMs <= TWENTY_FOUR_H_MS;
+  return Date.now() - dateMs <= NEWS_WINDOW_MS;
 }
 
 async function fetchTavilySearch(query: string): Promise<string> {
