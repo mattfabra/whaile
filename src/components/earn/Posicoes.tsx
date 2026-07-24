@@ -569,11 +569,17 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               : <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de renda real.</Card>;
           }
           return rwaList.map(({ key, name, hook }) => {
-            const days = hook.firstDepositAt
-              ? (Date.now() - new Date(hook.firstDepositAt).getTime()) / (1000 * 60 * 60 * 24)
+            // Data-base: se o hook não tem `firstDepositAt` (linhas antigas sem
+            // created_at ou saldo detectado só via RPC), usamos o momento em que
+            // vimos essa posição pela primeira vez localmente. Isso garante que
+            // "0.0 dias" pare de mascarar rendimento pequeno mas real.
+            const firstSeen = getOrSetFirstSeen(address, `rwa:${key}`, hook.balance > 0);
+            const baseDate = hook.firstDepositAt || firstSeen;
+            const days = baseDate
+              ? Math.max(0, (Date.now() - new Date(baseDate).getTime()) / (1000 * 60 * 60 * 24))
               : 0;
             // Rendimento REAL vindo do on-chain (delta vs principal DB), com
-            // fallback linear apenas se ainda não conseguimos medir on-chain.
+            // fallback linear quando ainda não conseguimos medir on-chain.
             const linearFallback = hook.balance * (hook.apy / 100) / 365 * days;
             const yieldUsd = hook.earningsUsd > 0 ? hook.earningsUsd : linearFallback;
             const totalUsd = hook.balance + yieldUsd;
