@@ -357,8 +357,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             {/* Liquidez clássica (sem auto-compound) */}
             {liquidityItems.map(item => {
               const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
-              const earnUsd = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
-              // Same threshold used by the withdraw modal — fees acumuladas via SDK Meteora.
+              const earnUsdReal = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
+              const poolInfo = liquidity.pools.find(p => p.key === item.poolKey);
+              const poolApy = (poolInfo as any)?.apy ?? 0;
+              const firstSeen = getOrSetFirstSeen(address, `liq:${item.poolKey}`, usd > 0);
+              const days = firstSeen
+                ? Math.max(0, (Date.now() - new Date(firstSeen).getTime()) / 86400000)
+                : 0;
+              const linearEarnUsd = usd * (poolApy / 100) / 365 * days;
+              const earnUsd = Math.max(earnUsdReal, linearEarnUsd);
               const hasEarnings = earnUsd > 0.001;
               const balanceDiffers =
                 Math.abs(item.currentA - item.depositedA) > 1e-6 ||
@@ -387,6 +394,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       </p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                         Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
+                        {days > 0 && <span className="text-muted-foreground"> ({days.toFixed(1)} dias)</span>}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
