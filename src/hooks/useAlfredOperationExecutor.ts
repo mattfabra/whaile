@@ -169,16 +169,22 @@ export function useAlfredOperationExecutor() {
     const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
 
     // ─── Balance clamp + max-intent sweep ───
-    // If the requested amount is close to the full balance (>= 99.5%), promote
-    // to a full sweep so we never leave dust behind. Otherwise just cap at the
-    // current balance to avoid over-spending.
-    const MAX_INTENT_RATIO = 0.995;
+    // If the requested amount is close to the full balance OR the user's intent
+    // hints at "tudo/todo/all/max", promote to a full sweep so we never leave
+    // dust behind. Otherwise just cap at the current balance.
+    const MAX_INTENT_RATIO = 0.95;
+    const intentText = `${data.summary || ''} ${JSON.stringify(d || {})}`.toLowerCase();
+    const isMaxIntent = /\b(tudo|todo|toda|todos|todas|all|max|máxim|maxim|inteir|100%|full)\b/.test(intentText)
+      || Boolean((d as any).max) || Boolean((d as any).sweep) || Boolean((d as any).all);
+
+
+
     if (fromNorm === 'SOL') {
       const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
       if (maxSendable <= 0) {
         return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
       }
-      if (finalAmount >= maxSendable * MAX_INTENT_RATIO) {
+      if (isMaxIntent || finalAmount >= maxSendable * MAX_INTENT_RATIO) {
         console.log(`[AlfredExecutor] Max-intent SOL sweep: ${finalAmount} → ${maxSendable} (balance ${solBalance})`);
         finalAmount = maxSendable;
       } else if (finalAmount > maxSendable) {
@@ -187,7 +193,7 @@ export function useAlfredOperationExecutor() {
     } else {
       const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === fromNorm);
       if (matchingToken) {
-        if (finalAmount >= matchingToken.amount * MAX_INTENT_RATIO) {
+        if (isMaxIntent || finalAmount >= matchingToken.amount * MAX_INTENT_RATIO) {
           console.log(`[AlfredExecutor] Max-intent ${fromNorm} sweep: ${finalAmount} → ${matchingToken.amount}`);
           finalAmount = matchingToken.amount;
         } else if (finalAmount > matchingToken.amount) {
@@ -199,6 +205,7 @@ export function useAlfredOperationExecutor() {
     if (finalAmount <= 0) {
       return { success: false, error: `Saldo de ${fromNorm} insuficiente.` };
     }
+
 
     console.log(`🐋 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`);
 
