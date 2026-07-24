@@ -299,7 +299,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const earningsSol = item.type === "classic"
               ? (staking.classicEarnings ?? 0)
               : (staking.premiumEarnings ?? 0);
-            const earnUsd = Math.max(0, earningsSol) * (solPrice ?? 0);
+            // Fallback linear: enquanto o delta on-chain (bSOL/JitoSOL vs SOL) é
+            // pequeno demais para exibir, estimamos pelo APY nominal x tempo.
+            const firstSeen = getOrSetFirstSeen(address, `staking:${item.type}`, item.solEquiv > 0);
+            const days = firstSeen
+              ? Math.max(0, (Date.now() - new Date(firstSeen).getTime()) / 86400000)
+              : 0;
+            const apy = STAKING_APY[item.type];
+            const linearEarnSol = item.solEquiv * (apy / 100) / 365 * days;
+            const effectiveEarnSol = Math.max(earningsSol, linearEarnSol);
+            const earnUsd = Math.max(0, effectiveEarnSol) * (solPrice ?? 0);
             const hasEarnings = earnUsd > 0.001;
             return (
               <Card key={item.type} className="p-4 space-y-3">
@@ -309,6 +318,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
                     <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                       Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
+                      {days > 0 && <span className="text-muted-foreground"> ({days.toFixed(1)} dias)</span>}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
@@ -319,7 +329,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                 <Button
                   size="sm" variant="destructive" className="w-full"
                   disabled={staking.isWithdrawing}
-                  onClick={() => staking.withdraw(item.type, item.solEquiv, item.tokenBalance, true)}
+                  onClick={async () => {
+                    await staking.withdraw(item.type, item.solEquiv, item.tokenBalance, true);
+                    clearFirstSeen(address, `staking:${item.type}`);
+                  }}
                 >
                   Resgatar tudo
                 </Button>
