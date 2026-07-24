@@ -1170,8 +1170,11 @@ async function buildUserAssetsContext(
     const res = await fetch(`https://api.jup.ag/price/v3?ids=${ids}`);
     if (res.ok) {
       const json = await res.json();
-      for (const [mint, data] of Object.entries(json.data || {}) as any) {
-        if (data?.price) priceMap[mint] = Number(data.price);
+      // Jupiter Price v3 returns `usdPrice`; some legacy responses used `price`.
+      const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
+      for (const [mint, data] of Object.entries(root || {}) as any) {
+        const p = data?.usdPrice ?? data?.price;
+        if (p) priceMap[mint] = Number(p);
       }
     } else {
       console.warn("[alfred-chat] Jupiter price API non-OK:", res.status);
