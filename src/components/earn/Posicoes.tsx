@@ -37,6 +37,10 @@ import type { LiquidityPoolKey } from "@/services/solana/meteoraLiquidity";
 import type { FarmingPoolInfo } from "@/services/solana/meteoraFarming";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
+import { getOrSetFirstSeen, clearFirstSeen } from "@/utils/positionFirstSeen";
+
+// APY nominal para estimativa linear quando o delta on-chain ainda não é mensurável.
+const STAKING_APY: Record<"classic" | "premium", number> = { classic: 7.0, premium: 7.5 };
 
 interface Props {
   onNavigateTab: (tab: string) => void;
@@ -295,7 +299,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const earningsSol = item.type === "classic"
               ? (staking.classicEarnings ?? 0)
               : (staking.premiumEarnings ?? 0);
-            const earnUsd = Math.max(0, earningsSol) * (solPrice ?? 0);
+            // Fallback linear: enquanto o delta on-chain (bSOL/JitoSOL vs SOL) é
+            // pequeno demais para exibir, estimamos pelo APY nominal x tempo.
+            const firstSeen = getOrSetFirstSeen(address, `staking:${item.type}`, item.solEquiv > 0);
+            const days = firstSeen
+              ? Math.max(0, (Date.now() - new Date(firstSeen).getTime()) / 86400000)
+              : 0;
+            const apy = STAKING_APY[item.type];
+            const linearEarnSol = item.solEquiv * (apy / 100) / 365 * days;
+            const effectiveEarnSol = Math.max(earningsSol, linearEarnSol);
+            const earnUsd = Math.max(0, effectiveEarnSol) * (solPrice ?? 0);
             const hasEarnings = earnUsd > 0.001;
             return (
               <Card key={item.type} className="p-4 space-y-3">
@@ -305,6 +318,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
                     <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                       Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
+                      {days > 0 && <span className="text-muted-foreground"> ({days.toFixed(1)} dias)</span>}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
@@ -315,7 +329,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                 <Button
                   size="sm" variant="destructive" className="w-full"
                   disabled={staking.isWithdrawing}
-                  onClick={() => staking.withdraw(item.type, item.solEquiv, item.tokenBalance, true)}
+                  onClick={async () => {
+                    await staking.withdraw(item.type, item.solEquiv, item.tokenBalance, true);
+                    clearFirstSeen(address, `staking:${item.type}`);
+                  }}
                 >
                   Resgatar tudo
                 </Button>
@@ -340,8 +357,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             {/* Liquidez clássica (sem auto-compound) */}
             {liquidityItems.map(item => {
               const usd = tokenUsd(item.tokenASymbol, item.currentA, solPrice) + tokenUsd(item.tokenBSymbol, item.currentB, solPrice);
-              const earnUsd = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
-              // Same threshold used by the withdraw modal — fees acumuladas via SDK Meteora.
+              const earnUsdReal = tokenUsd(item.tokenASymbol, item.earningsA, solPrice) + tokenUsd(item.tokenBSymbol, item.earningsB, solPrice);
+              const poolInfo = liquidity.pools.find(p => p.key === item.poolKey);
+              const poolApy = (poolInfo as any)?.apy ?? 0;
+              const firstSeen = getOrSetFirstSeen(address, `liq:${item.poolKey}`, usd > 0);
+              const days = firstSeen
+                ? Math.max(0, (Date.now() - new Date(firstSeen).getTime()) / 86400000)
+                : 0;
+              const linearEarnUsd = usd * (poolApy / 100) / 365 * days;
+              const earnUsd = Math.max(earnUsdReal, linearEarnUsd);
               const hasEarnings = earnUsd > 0.001;
               const balanceDiffers =
                 Math.abs(item.currentA - item.depositedA) > 1e-6 ||
@@ -370,6 +394,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       </p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                         Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
+                        {days > 0 && <span className="text-muted-foreground"> ({days.toFixed(1)} dias)</span>}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
@@ -544,11 +569,17 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               : <Card className="p-4 text-sm text-muted-foreground text-center">Sem posições de renda real.</Card>;
           }
           return rwaList.map(({ key, name, hook }) => {
-            const days = hook.firstDepositAt
-              ? (Date.now() - new Date(hook.firstDepositAt).getTime()) / (1000 * 60 * 60 * 24)
+            // Data-base: se o hook não tem `firstDepositAt` (linhas antigas sem
+            // created_at ou saldo detectado só via RPC), usamos o momento em que
+            // vimos essa posição pela primeira vez localmente. Isso garante que
+            // "0.0 dias" pare de mascarar rendimento pequeno mas real.
+            const firstSeen = getOrSetFirstSeen(address, `rwa:${key}`, hook.balance > 0);
+            const baseDate = hook.firstDepositAt || firstSeen;
+            const days = baseDate
+              ? Math.max(0, (Date.now() - new Date(baseDate).getTime()) / (1000 * 60 * 60 * 24))
               : 0;
             // Rendimento REAL vindo do on-chain (delta vs principal DB), com
-            // fallback linear apenas se ainda não conseguimos medir on-chain.
+            // fallback linear quando ainda não conseguimos medir on-chain.
             const linearFallback = hook.balance * (hook.apy / 100) / 365 * days;
             const yieldUsd = hook.earningsUsd > 0 ? hook.earningsUsd : linearFallback;
             const totalUsd = hook.balance + yieldUsd;
@@ -582,7 +613,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     disabled={!isWalletReady || busy}
                     onClick={async () => {
                       const res = await hook.withdraw();
-                      if (res.success) refreshAll();
+                      if (res.success) {
+                        clearFirstSeen(address, `rwa:${key}`);
+                        refreshAll();
+                      }
                     }}
                   >
                     {hook.status === 'withdrawing' ? 'Resgatando...' : 'Resgatar'}
