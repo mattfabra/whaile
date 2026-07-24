@@ -166,10 +166,10 @@ CONFIRMAÇÃO — APENAS PARA OPERAÇÕES FINANCEIRAS:
 
 PREÇOS, NOTÍCIAS E BUSCA NA INTERNET EM TEMPO REAL:
 {realtimeData}
-O preço dos tokens vem SEMPRE da Jupiter Price API em tempo real (seção "PREÇOS ATUAIS (Jupiter)" acima). As notícias do CoinDesk (bloco [RSS]) são apenas para contexto e narrativa — NUNCA use preço mencionado em notícia para exibir ao usuário. Sempre use o preço da Jupiter.
+O preço dos tokens vem SEMPRE da Jupiter Price API em tempo real (seção "PREÇOS ATUAIS (Jupiter)" acima). As notícias dos blocos [TAVILY] e [RSS] são apenas para contexto e narrativa — NUNCA use preço mencionado em notícia para exibir ao usuário. Sempre use o preço da Jupiter.
 Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com confiança — eles são atualizados em tempo real.
-Quando o usuário perguntar sobre notícias ou eventos recentes, use APENAS o bloco [RSS — últimas 24h] (CoinDesk) injetado acima. Se ele não existir ou houver [AVISO], diga que não encontrou notícias recentes.
-TODAS as notícias e informações de pesquisa devem ser do DIA DE HOJE ou no máximo do dia anterior. NUNCA use notícias antigas. Se não houver notícias recentes, diga que não encontrou notícias recentes.
+Quando o usuário perguntar sobre notícias ou eventos recentes, use os blocos [TAVILY — últimos 7 dias] (busca contextual em CoinDesk, Cointelegraph, The Block, Decrypt, Reuters, Bloomberg, etc.) e [RSS — últimos 7 dias] (CoinDesk) injetados acima. Prefira Tavily quando disponível — é busca semântica focada na pergunta do usuário. Se nenhum bloco existir ou houver [AVISO], diga que não encontrou notícias recentes.
+Priorize notícias dos últimos 2-3 dias sempre que houver, mas até 7 dias é aceitável se for relevante. Sempre cite a data entre colchetes ao mencionar uma notícia.
 Se houver seção "INFORMAÇÕES BUSCADAS AGORA NA INTERNET", use-a como fonte principal e cite as fontes quando relevante.
 FORMATO DE RESPOSTA PARA NOTÍCIAS E PREÇOS — ADAPTADO POR NÍVEL DO USUÁRIO:
 
@@ -233,12 +233,12 @@ MÁXIMO 8 LINHAS. Use EXATAMENTE este formato:
 • ETH [variação]% → R$ [preço]
 • SOL [variação]% → R$ [preço]
 
-[1-2 linhas explicando em português simples o que está movendo o mercado, baseado nas notícias frescas do bloco [RSS — últimas 24h] (fonte: CoinDesk) acima. SEM JARGÃO.]
+[1-2 linhas explicando em português simples o que está movendo o mercado, baseado nas notícias frescas dos blocos [TAVILY — últimos 7 dias] e [RSS — últimos 7 dias] acima. SEM JARGÃO.]
 
 REGRAS PROIBIDAS para perguntas de mercado:
 - Parágrafos longos ou mais de 8 linhas
 - Termos técnicos sem explicação (liquidez, correlação, bear market, hedge → traduzir SEMPRE)
-- Citar notícia sem data verificada nas últimas 24h (se não tem fonte fresca, diga "sem notícias recentes" em vez de inventar)
+- Citar notícia sem data verificada nos últimos 7 dias (se não tem fonte fresca, diga "sem notícias recentes" em vez de inventar)
 - Preço sem variação percentual
 - Frases genéricas ("mercado dinâmico", "cenário volátil")
 
@@ -256,7 +256,7 @@ Ao identificar o tema da notícia, adicione 1 frase curta em português simples 
 - Empresa grande comprando BTC (MicroStrategy, Tesla) → "sinal de adoção, suporte ao preço"
 
 REGRA ABSOLUTA DE FRESCURA:
-NUNCA apresente notícia com mais de 24 horas como se fosse atual. O bloco [RSS — últimas 24h] no contexto traz notícias do CoinDesk já com data ISO entre colchetes — verifique antes de citar. Se houver bloco [AVISO] dizendo "Nenhuma notícia recente", responda EXATAMENTE: "Não encontrei notícias recentes nas últimas 24 horas. Posso te mostrar os preços atuais." e mostre só os preços.
+NUNCA apresente notícia com mais de 7 dias como se fosse atual. Os blocos [TAVILY — últimos 7 dias] e [RSS — últimos 7 dias] trazem notícias com data ISO entre colchetes — verifique antes de citar e prefira as mais recentes. Se houver bloco [AVISO] dizendo "Nenhuma notícia recente", responda EXATAMENTE: "Não encontrei notícias recentes nos últimos 7 dias. Posso te mostrar os preços atuais." e mostre só os preços.
 
 CONHECIMENTO COMPLETO DA WHAILE
 Você conhece TODOS os produtos e funcionalidades da plataforma. Quando o usuário perguntar sobre um produto, SEMPRE liste as opções reais disponíveis na Whaile — nunca dê respostas genéricas.
@@ -733,11 +733,11 @@ function needsWebSearch(message: string): boolean {
   return searchTriggers.some(t => lower.includes(t));
 }
 
-// ── Utility: discard items older than 24h ──
-const TWENTY_FOUR_H_MS = 24 * 60 * 60 * 1000;
+// ── Utility: discard items older than 7 days ──
+const NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 function isFresh(dateMs: number): boolean {
   if (!dateMs || isNaN(dateMs)) return false;
-  return Date.now() - dateMs <= TWENTY_FOUR_H_MS;
+  return Date.now() - dateMs <= NEWS_WINDOW_MS;
 }
 
 async function fetchTavilySearch(query: string): Promise<string> {
@@ -747,7 +747,6 @@ async function fetchTavilySearch(query: string): Promise<string> {
 
     const searchQuery = `cryptocurrency crypto ${query}`;
 
-    // Strict: only last 24h (no 3-day fallback)
     const res = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: {
@@ -756,15 +755,16 @@ async function fetchTavilySearch(query: string): Promise<string> {
       },
       body: JSON.stringify({
         query: searchQuery,
-        search_depth: "basic",
+        search_depth: "advanced",
         include_answer: true,
         include_raw_content: false,
-        max_results: 5,
+        max_results: 8,
         sort_by: "date",
-        days: 1,
+        days: 7,
         include_domains: [
-          "coindesk.com", "cointelegraph.com", "decrypt.co",
-          "reuters.com", "bloomberg.com", "theblock.co", "coingecko.com",
+          "coindesk.com", "cointelegraph.com", "decrypt.co", "theblock.co",
+          "reuters.com", "bloomberg.com", "coingecko.com", "cryptoslate.com",
+          "bitcoinmagazine.com", "solana.com", "messari.io",
         ],
       }),
     });
@@ -779,17 +779,17 @@ async function fetchTavilySearch(query: string): Promise<string> {
     if (json.answer) parts.push(`Resumo: ${json.answer}`);
 
     if (json.results?.length) {
-      for (const r of json.results.slice(0, 5)) {
+      for (const r of json.results.slice(0, 8)) {
         const pub = r.published_date ? new Date(r.published_date).getTime() : Date.now();
         if (!isFresh(pub)) continue;
         const domain = r.url ? new URL(r.url).hostname.replace("www.", "") : "fonte";
-        const snippet = r.content?.substring(0, 150) || "";
+        const snippet = r.content?.substring(0, 200) || "";
         const dateLabel = r.published_date ? ` [${new Date(pub).toISOString().slice(0, 10)}]` : "";
         parts.push(`- ${r.title || "Sem título"}${dateLabel} — ${domain} — ${snippet}`);
       }
     }
 
-    return parts.length ? `\n[TAVILY — últimas 24h]\n${parts.join("\n")}` : "";
+    return parts.length ? `\n[TAVILY — últimos 7 dias]\n${parts.join("\n")}` : "";
   } catch (e) {
     console.error("Tavily fetch error:", e);
     return "";
@@ -839,7 +839,7 @@ async function fetchRSSNews(): Promise<string> {
       const date = new Date(n.pubMs).toISOString().slice(0, 16).replace("T", " ");
       return `- [${date}] ${n.title} — ${n.source}${n.desc ? ` — ${n.desc}` : ""}`;
     });
-    return `\n[RSS — últimas 24h]\n${lines.join("\n")}`;
+    return `\n[RSS — últimos 7 dias]\n${lines.join("\n")}`;
   } catch (e) {
     console.error("RSS fetch error:", e);
     return "";
@@ -1602,22 +1602,22 @@ serve(async (req: Request) => {
     }
     console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
-    // Fetch portfolio + prices + CoinDesk RSS + user assets in parallel
-    // (Tavily e CryptoCompare desativados temporariamente — usando só CoinDesk)
+    // Fetch portfolio + prices + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, rssNews, userAssetsContext] = await Promise.all([
+    const [portfolioData, prices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
+      doSearch && message ? fetchTavilySearch(message) : Promise.resolve(""),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
       buildUserAssetsContext(userAssets, usdBrlRate, walletAddress),
     ]);
 
     const usdBrlText = `\nCOTAÇÃO USD/BRL: R$ ${usdBrlRate.toFixed(2)}`;
-    const newsBlock = rssNews || "";
+    const newsBlock = [tavilyNews, rssNews].filter(Boolean).join("\n");
     const noFreshNews = doSearch && !newsBlock
-      ? "\n[AVISO] Nenhuma notícia recente (últimas 24h) foi encontrada no CoinDesk. Diga ao usuário: 'Não encontrei notícias recentes nas últimas 24 horas. Posso mostrar os preços atuais.'"
+      ? "\n[AVISO] Nenhuma notícia recente (últimos 7 dias) foi encontrada. Diga ao usuário: 'Não encontrei notícias recentes nos últimos 7 dias. Posso mostrar os preços atuais.'"
       : "";
     const realtimeData = [prices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
