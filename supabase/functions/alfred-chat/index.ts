@@ -755,12 +755,95 @@ function isFresh(dateMs: number): boolean {
   return Date.now() - dateMs <= NEWS_WINDOW_MS;
 }
 
+// ── xStocks (Backed Finance) — usados p/ preço via Jupiter e detecção de query ──
+const XSTOCK_REFS: Array<{ symbol: string; ticker: string; company: string; mint: string; aliases: string[] }> = [
+  { symbol: "AAPLx",  ticker: "AAPL",  company: "Apple",          mint: "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp", aliases: ["apple"] },
+  { symbol: "TSLAx",  ticker: "TSLA",  company: "Tesla",          mint: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB", aliases: ["tesla"] },
+  { symbol: "NVDAx",  ticker: "NVDA",  company: "Nvidia",         mint: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", aliases: ["nvidia"] },
+  { symbol: "MSFTx",  ticker: "MSFT",  company: "Microsoft",      mint: "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN", aliases: ["microsoft"] },
+  { symbol: "GOOGLx", ticker: "GOOGL", company: "Alphabet (Google)", mint: "XsCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2Wm", aliases: ["google", "alphabet"] },
+  { symbol: "METAx",  ticker: "META",  company: "Meta Platforms", mint: "Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu", aliases: ["meta", "facebook"] },
+  { symbol: "AMZNx",  ticker: "AMZN",  company: "Amazon",         mint: "Xs3eBt7uVfZLm2ceHRAAcVaqLK7CyBg1RiCFCJ7RkFH", aliases: ["amazon"] },
+  { symbol: "COINx",  ticker: "COIN",  company: "Coinbase",       mint: "XsueG8BtpquVJX9LVLrcNRrUaudTh9Zwbn3zLKZjt73", aliases: ["coinbase"] },
+  { symbol: "MSTRx",  ticker: "MSTR",  company: "MicroStrategy",  mint: "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ", aliases: ["microstrategy", "strategy"] },
+  { symbol: "SPYx",   ticker: "SPY",   company: "S&P 500 (SPY ETF)", mint: "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W", aliases: ["s&p", "s&p 500", "sp500", "spx", "spy"] },
+];
+
+function detectStockRefs(query: string): typeof XSTOCK_REFS {
+  const q = ` ${query.toLowerCase()} `;
+  const hits: typeof XSTOCK_REFS = [];
+  for (const ref of XSTOCK_REFS) {
+    const needles = [ref.symbol.toLowerCase(), ref.ticker.toLowerCase(), ref.company.toLowerCase(), ...ref.aliases];
+    if (needles.some((n) => q.includes(` ${n} `) || q.includes(` ${n},`) || q.includes(` ${n}.`) || q.includes(` ${n}?`))) {
+      hits.push(ref);
+    }
+  }
+  return hits;
+}
+
+async function fetchXStockPrices(usdBrlRate?: number): Promise<string> {
+  try {
+    const mintIds = XSTOCK_REFS.map((r) => r.mint).join(",");
+    const res = await fetch(`https://api.jup.ag/price/v3?ids=${mintIds}`);
+    if (!res.ok) return "";
+    const json = await res.json();
+    const root = (json && typeof json === "object" && json.data && typeof json.data === "object") ? json.data : json;
+    const bySymbol = new Map(XSTOCK_REFS.map((r) => [r.mint, r]));
+    const lines: string[] = [];
+    for (const [mint, data] of Object.entries(root || {}) as any) {
+      const ref = bySymbol.get(mint);
+      if (!ref) continue;
+      const price = data?.usdPrice ?? data?.price;
+      if (!price) continue;
+      const usd = Number(price);
+      const change = typeof data?.priceChange24h === "number"
+        ? ` (${data.priceChange24h > 0 ? "+" : ""}${data.priceChange24h.toFixed(2)}%)`
+        : "";
+      const brlPart = usdBrlRate && usdBrlRate > 0
+        ? ` | R$ ${(usd * usdBrlRate).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`
+        : "";
+      lines.push(`${ref.symbol} (${ref.company}): $${usd.toLocaleString("en-US", { maximumFractionDigits: 2 })}${brlPart}${change}`);
+    }
+    if (!lines.length) return "";
+    return `PREÇOS AÇÕES TOKENIZADAS (Jupiter - tempo real) — formato "SÍMBOLO (empresa): $USD | R$ BRL":\n${lines.join("\n")}`;
+  } catch (e) {
+    console.error("xStock price fetch error:", e);
+    return "";
+  }
+}
+
 async function fetchTavilySearch(query: string): Promise<string> {
   try {
     const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY");
     if (!TAVILY_API_KEY) return "";
 
-    const searchQuery = `cryptocurrency crypto ${query}`;
+    const stockRefs = detectStockRefs(query);
+    const isStockQuery = stockRefs.length > 0;
+
+    let searchQuery: string;
+    let includeDomains: string[];
+    let blockLabel: string;
+
+    if (isStockQuery) {
+      const focus = stockRefs.map((r) => `${r.company} (${r.ticker})`).join(", ");
+      // Foco em desempenho da AÇÃO/EMPRESA no mercado tradicional, não exposição a cripto.
+      searchQuery = `${focus} stock price today earnings guidance analyst outlook market performance — ${query}`;
+      includeDomains = [
+        "reuters.com", "bloomberg.com", "cnbc.com", "wsj.com", "ft.com",
+        "marketwatch.com", "finance.yahoo.com", "seekingalpha.com",
+        "investors.com", "barrons.com", "forbes.com", "businessinsider.com",
+        "nasdaq.com", "morningstar.com",
+      ];
+      blockLabel = `[TAVILY — ações tokenizadas / mercado tradicional — últimos 7 dias]\n(Foco: ${focus}. Use estas fontes p/ falar do desempenho da ação e da empresa. NÃO fale sobre exposição a Bitcoin/cripto a menos que o usuário pergunte explicitamente.)`;
+    } else {
+      searchQuery = `cryptocurrency crypto ${query}`;
+      includeDomains = [
+        "coindesk.com", "cointelegraph.com", "decrypt.co", "theblock.co",
+        "reuters.com", "bloomberg.com", "coingecko.com", "cryptoslate.com",
+        "bitcoinmagazine.com", "solana.com", "messari.io",
+      ];
+      blockLabel = "[TAVILY — últimos 7 dias]";
+    }
 
     const res = await fetch("https://api.tavily.com/search", {
       method: "POST",
@@ -776,11 +859,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
         max_results: 8,
         sort_by: "date",
         days: 7,
-        include_domains: [
-          "coindesk.com", "cointelegraph.com", "decrypt.co", "theblock.co",
-          "reuters.com", "bloomberg.com", "coingecko.com", "cryptoslate.com",
-          "bitcoinmagazine.com", "solana.com", "messari.io",
-        ],
+        include_domains: includeDomains,
       }),
     });
 
@@ -804,7 +883,7 @@ async function fetchTavilySearch(query: string): Promise<string> {
       }
     }
 
-    return parts.length ? `\n[TAVILY — últimos 7 dias]\n${parts.join("\n")}` : "";
+    return parts.length ? `\n${blockLabel}\n${parts.join("\n")}` : "";
   } catch (e) {
     console.error("Tavily fetch error:", e);
     return "";
@@ -1468,6 +1547,35 @@ COMO O ALFRED EXECUTA (operation = swap):
 - Se o usuário disser "Apple", "Tesla", "Nvidia" etc., converta para o símbolo do token (AAPLx, TSLAx, NVDAx). Se disser um ticker que NÃO está na lista acima (ex: "compra Netflix"), avise que essa ação ainda não está disponível na Whaile e mostre as 10 disponíveis.
 
 Ações NÃO são investimento em Renda Real. NÃO liste xStocks no template de Renda Real (o template continua tendo apenas 4 opções: Dólar Rendendo, Renda Fixa Americana, Ouro Digital, Investimento Protegido). Ações são tokens de mercado — aparecem na carteira do usuário como qualquer outro token.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+COMO RESPONDER PERGUNTAS SOBRE AÇÕES TOKENIZADAS (TSLAx, AAPLx, NVDAx, etc.)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Quando o usuário perguntar "como está a Tesla?", "e a Apple?", "o que está acontecendo com a Nvidia?" (ou qualquer xStock):
+
+1) PREÇO — sempre use o bloco "PREÇOS AÇÕES TOKENIZADAS" (formato "TSLAx (Tesla): $XXX,XX | R$ YYY,YY (±Z%)"). Mostre SEMPRE o preço em REAIS junto com o de dólar. NUNCA diga "opera a R$ 0,00" — se o bloco não trouxer preço, diga "Não consegui puxar a cotação da TSLAx agora, tenta em alguns segundos."
+
+2) FOCO DA RESPOSTA — fale da EMPRESA e da AÇÃO no mercado tradicional:
+   - Como a ação está performando (preço, variação, tendência recente)
+   - O que a empresa faz e como está o negócio (receita, lucro, produtos, guidance)
+   - Eventos recentes que mexem com a ação (earnings, lançamentos, decisões regulatórias, mercado em geral)
+   - Perspectiva de analistas quando aparecer nas fontes
+
+3) NÃO FAÇA — não gire a resposta em torno da exposição da empresa a Bitcoin/cripto (ex: reserva de BTC da Tesla ou MicroStrategy) A MENOS QUE o usuário pergunte explicitamente sobre cripto/Bitcoin. Isso é ruído: a pessoa quer saber da AÇÃO, não da tese cripto.
+
+4) FONTES — as notícias vêm de Reuters/Bloomberg/CNBC/WSJ/Yahoo Finance/MarketWatch (bloco [TAVILY — ações tokenizadas]). Use-as para narrativa, sem citar o nome da fonte.
+
+5) FORMATO SUGERIDO:
+   **[Empresa] ([TICKERx])** opera a **R$ Y,YY** ($X,XX) hoje, [variação]%.
+
+   📌 O que está acontecendo:
+   • [fato de negócio / earnings / produto]
+   • [movimento de mercado / setor / analista]
+   • [contexto macro relevante, se houver]
+
+   💬 [1 frase resumindo o momento da ação em linguagem simples.]
+
+   Quer comprar/vender [TICKERx]? Posso abrir a ordem.
 `;
 
 
@@ -1618,13 +1726,14 @@ serve(async (req: Request) => {
     }
     console.log(`[alfred-chat] USD/BRL = ${usdBrlRate} (fonte: ${rateSource})`);
 
-    // Fetch portfolio + prices + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
+    // Fetch portfolio + prices (crypto + xStocks) + news (Tavily contextual + CoinDesk RSS) + user assets in parallel
     const doSearch = message ? needsWebSearch(message) : false;
-    const [portfolioData, prices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
+    const [portfolioData, prices, xstockPrices, tavilyNews, rssNews, userAssetsContext] = await Promise.all([
       walletAddress
         ? fetchPortfolio(supabaseAdmin, walletAddress)
         : Promise.resolve({ portfolio: "Nenhum investimento ainda", totalYield: "R$ 0,00" }),
       fetchRealtimePrices(usdBrlRate),
+      fetchXStockPrices(usdBrlRate),
       doSearch && message ? fetchTavilySearch(message) : Promise.resolve(""),
       doSearch ? fetchRSSNews() : Promise.resolve(""),
       buildUserAssetsContext(userAssets, usdBrlRate, walletAddress),
@@ -1635,7 +1744,7 @@ serve(async (req: Request) => {
     const noFreshNews = doSearch && !newsBlock
       ? "\n[AVISO] Nenhuma notícia recente (últimos 7 dias) foi encontrada. Diga ao usuário: 'Não encontrei notícias recentes nos últimos 7 dias. Posso mostrar os preços atuais.'"
       : "";
-    const realtimeData = [prices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
+    const realtimeData = [prices, xstockPrices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
     const systemPrompt = buildSystemPrompt(
       userProfile?.userName || "Usuário",
