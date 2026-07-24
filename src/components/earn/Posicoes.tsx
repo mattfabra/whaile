@@ -613,7 +613,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     disabled={!isWalletReady || busy}
                     onClick={async () => {
                       const res = await hook.withdraw();
-                      if (res.success) refreshAll();
+                      if (res.success) {
+                        clearFirstSeen(address, `rwa:${key}`);
+                        refreshAll();
+                      }
                     }}
                   >
                     {hook.status === 'withdrawing' ? 'Resgatando...' : 'Resgatar'}
