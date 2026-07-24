@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAlfredWhatsApp, WhatsAppAction } from "@/hooks/useAlfredWhatsApp";
 import { jupiterService } from "@/services/solana/jupiterService";
+import { useCryptoPrices } from "@/services/crypto/priceHooks";
 
 const TOKEN_ALIASES: Record<string, string> = {
   TETHER: 'USDT', BITCOIN: 'BTC', ETHEREUM: 'ETH', SOLANA: 'SOL',
@@ -79,6 +80,12 @@ const formatBrlPlain = (value: number): string => {
 
 const formatBrlCurrency = (value: number): string =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const shouldForceBalanceRefreshForAlfred = (text: string): boolean => {
+  const lower = String(text || '').toLowerCase();
+  return /\b(swap|troca|trocar|vender|comprar|ativo|ativos|carteira|saldo|portf[oó]lio|tenho|olha|verifica|confere|direito|tudo|todo|todos|100%|max|confirmar|confirmo|sim)\b/.test(lower)
+    || /\b(sol|solana|btc|bitcoin|eth|ethereum|usdc|usdt|paxg|usdy|bsol|jitosol)\b/.test(lower);
+};
 
 const extractLiquiditySource = (text: string): string => {
   const lower = String(text || '').toLowerCase();
@@ -262,7 +269,8 @@ export function useAlfredChat() {
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
   const { user, profile } = useAuth();
-  const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading } = useUnifiedWallet();
+  const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading, refreshBalance } = useUnifiedWallet();
+  const { prices: cryptoPrices } = useCryptoPrices();
   const earn = usePositionsSnapshot();
   const { positions: lendingPositions } = useKaminoLendingPositions(address);
   const { snapshot: borrowSnap } = useKaminoBorrowPositions(address);
@@ -698,6 +706,19 @@ export function useAlfredChat() {
       }
 
       const resolvedAddress = addressRef.current;
+      let snapshotSolBalance = solBalance;
+      let snapshotTokens = tokens;
+
+      if (resolvedAddress && shouldForceBalanceRefreshForAlfred(text)) {
+        const fresh = await refreshBalance().catch((err) => {
+          console.warn('[Alfred] Forced balance refresh failed:', err);
+          return null;
+        });
+        if (fresh) {
+          snapshotSolBalance = fresh.solBalance;
+          snapshotTokens = fresh.tokens;
+        }
+      }
 
       // Determine wallet status — anchored on privyReady to avoid premature "disconnected".
       let walletStatus: "connected" | "loading" | "disconnected";
@@ -735,8 +756,13 @@ export function useAlfredChat() {
       const isReady = walletStatus === "connected";
       const solPrice = earn.solPrice || 0;
       const brlRate = earn.brlRate || 0;
-      const tokenUsd = (sym: string, amt: number) =>
-        sym === "SOL" ? amt * solPrice : amt; // stablecoins ≈ USD
+      const priceBySymbol = (sym: string): number => {
+        const upper = String(sym || '').toUpperCase();
+        if (upper === 'SOL') return solPrice;
+        if (upper === 'USDC' || upper === 'USDT') return 1;
+        return cryptoPrices.find((p) => p.symbol.toUpperCase() === upper)?.price || 0;
+      };
+      const tokenUsd = (sym: string, amt: number) => amt * priceBySymbol(sym);
       const STAKING_APY: Record<string, number> = { classic: 6.8, premium: 7.5 };
       const FARMING_APY = 0; // Whaile não tem Farming — manter por compatibilidade do tipo
       const LIQUIDITY_APY = 9;
@@ -804,8 +830,8 @@ export function useAlfredChat() {
       }));
 
       const walletUsd = isReady
-        ? solBalance * solPrice +
-          tokens.reduce((s, t) => s + tokenUsd(t.symbol || "", t.amount), 0)
+        ? snapshotSolBalance * solPrice +
+          snapshotTokens.reduce((s, t) => s + tokenUsd(t.symbol || "", t.amount), 0)
         : 0;
       const positionsUsd = earn.summary.totalCurrentUsd;
 
@@ -844,9 +870,9 @@ export function useAlfredChat() {
 
       const userAssets: UserAssetsSnapshot = {
         walletStatus,
-        solBalance: isReady ? solBalance : 0,
+        solBalance: isReady ? snapshotSolBalance : 0,
         tokens: isReady
-          ? tokens.map(t => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals }))
+          ? snapshotTokens.map(t => ({ mint: t.mint, symbol: t.symbol, amount: t.amount, decimals: t.decimals }))
           : [],
         positions: {
           staking: stakingEnriched,
@@ -981,7 +1007,7 @@ export function useAlfredChat() {
         setIsLoading(false);
       }
     },
-    [isLoading, messages, profileDisplayName, profileMemberSince, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage]
+    [isLoading, messages, profileDisplayName, profileMemberSince, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage, refreshBalance, cryptoPrices]
   );
 
   const confirmOperation = useCallback(async (executionResult?: AlfredExecutionResult) => {
@@ -1030,14 +1056,14 @@ export function useAlfredChat() {
         ]);
       }
     } else {
-      // Fallback: no execution result (shouldn't happen in normal flow)
-      const extrato = generateExtrato(confirmationData);
+      // Safety guard: a financial operation is only successful after the
+      // executor returns a real result. Never fabricate a receipt from chat.
       setMessages((prev) => [
         ...prev,
         {
           id: genId(),
           role: "assistant" as const,
-          content: extrato,
+          content: "Não executei essa operação porque não recebi confirmação real da rede. Vou abrir a confirmação de novo se você quiser tentar.",
           timestamp: new Date(),
         },
       ]);

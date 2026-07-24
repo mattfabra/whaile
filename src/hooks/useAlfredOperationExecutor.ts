@@ -103,7 +103,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 
 export function useAlfredOperationExecutor() {
   const [isExecuting, setIsExecuting] = useState(false);
-  const { address, solBalance, tokens } = useUnifiedWallet();
+  const { address, solBalance, tokens, refreshBalance } = useUnifiedWallet();
   const { signVersionedTx, signLegacyTx, validateSignReady } = useSolanaSign();
   const navigate = useNavigate();
   const kaminoProduct = useOndoUsdyDR();
@@ -179,19 +179,26 @@ export function useAlfredOperationExecutor() {
 
 
 
+    const freshBalances = await refreshBalance().catch((err) => {
+      console.warn('[AlfredExecutor] Fresh balance check failed:', err);
+      return null;
+    });
+    const liveSolBalance = freshBalances?.solBalance ?? solBalance;
+    const liveTokens = freshBalances?.tokens ?? tokens;
+
     if (fromNorm === 'SOL') {
-      const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
+      const maxSendable = Math.max(0, liveSolBalance - SOL_FEE_BUFFER);
       if (maxSendable <= 0) {
         return { success: false, error: 'Saldo de SOL insuficiente para cobrir taxas de rede.' };
       }
       if (isMaxIntent || finalAmount >= maxSendable * MAX_INTENT_RATIO) {
-        console.log(`[AlfredExecutor] Max-intent SOL sweep: ${finalAmount} → ${maxSendable} (balance ${solBalance})`);
+        console.log(`[AlfredExecutor] Max-intent SOL sweep: ${finalAmount} → ${maxSendable} (balance ${liveSolBalance})`);
         finalAmount = maxSendable;
       } else if (finalAmount > maxSendable) {
         finalAmount = maxSendable;
       }
     } else {
-      const matchingToken = tokens.find(t => (t.symbol || '').toUpperCase() === fromNorm);
+      const matchingToken = liveTokens.find(t => (t.symbol || '').toUpperCase() === fromNorm);
       if (matchingToken) {
         if (isMaxIntent || finalAmount >= matchingToken.amount * MAX_INTENT_RATIO) {
           console.log(`[AlfredExecutor] Max-intent ${fromNorm} sweep: ${finalAmount} → ${matchingToken.amount}`);
@@ -199,6 +206,8 @@ export function useAlfredOperationExecutor() {
         } else if (finalAmount > matchingToken.amount) {
           finalAmount = matchingToken.amount;
         }
+      } else if (isMaxIntent) {
+        return { success: false, error: `Não encontrei saldo de ${fromNorm} na leitura on-chain atual.` };
       }
     }
 
@@ -273,12 +282,22 @@ export function useAlfredOperationExecutor() {
       }
     } catch (e) { console.warn('[AlfredExecutor] DB save failed:', e); }
 
+    const refreshAfterSwap = () => {
+      void refreshBalance();
+      window.dispatchEvent(new CustomEvent('portfolio-updated', {
+        detail: { timestamp: Date.now(), source: 'alfred-swap', fromCrypto: fromNorm, toCrypto: toNorm, fromAmount: quote.inputAmount, toAmount: quote.outputAmount }
+      }));
+    };
+    refreshAfterSwap();
+    setTimeout(refreshAfterSwap, 3500);
+    setTimeout(refreshAfterSwap, 9000);
+
     window.dispatchEvent(new CustomEvent('portfolio-updated', {
       detail: { timestamp: Date.now(), source: 'alfred-swap', fromCrypto: fromNorm, toCrypto: toNorm, fromAmount: quote.inputAmount, toAmount: quote.outputAmount }
     }));
 
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
-  }, [address, signVersionedTx, solBalance, tokens]);
+  }, [address, signVersionedTx, solBalance, tokens, refreshBalance]);
   const executeStaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 

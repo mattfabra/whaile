@@ -272,7 +272,7 @@ class JupiterService {
       throw new Error(`Token não encontrado: ${!inputToken ? inputSymbol : outputSymbol}`);
     }
 
-    const amountInSmallestUnit = Math.floor(amountIn * Math.pow(10, inputToken.decimals));
+    const amountInSmallestUnit = Math.round(amountIn * Math.pow(10, inputToken.decimals));
 
     if (amountInSmallestUnit <= 0) return null;
 
