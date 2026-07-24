@@ -175,7 +175,9 @@ export function useAlfredOperationExecutor() {
     const MAX_INTENT_RATIO = 0.95;
     const intentText = `${data.summary || ''} ${JSON.stringify(d || {})}`.toLowerCase();
     const isMaxIntent = /\b(tudo|todo|toda|todos|todas|all|max|máxim|maxim|inteir|100%|full)\b/.test(intentText)
-      || d.max === true || d.sweep === true || d.all === true;
+      || d.max === true || d.sweep === true || d.all === true
+      || String(d.max) === 'true' || String(d.sweep) === 'true' || String(d.all) === 'true';
+
 
     if (fromNorm === 'SOL') {
       const maxSendable = Math.max(0, solBalance - SOL_FEE_BUFFER);
