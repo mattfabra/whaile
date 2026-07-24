@@ -37,6 +37,10 @@ import type { LiquidityPoolKey } from "@/services/solana/meteoraLiquidity";
 import type { FarmingPoolInfo } from "@/services/solana/meteoraFarming";
 import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
+import { getOrSetFirstSeen, clearFirstSeen } from "@/utils/positionFirstSeen";
+
+// APY nominal para estimativa linear quando o delta on-chain ainda não é mensurável.
+const STAKING_APY: Record<"classic" | "premium", number> = { classic: 7.0, premium: 7.5 };
 
 interface Props {
   onNavigateTab: (tab: string) => void;
