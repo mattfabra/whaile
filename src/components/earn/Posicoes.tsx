@@ -394,12 +394,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const poolInfo = liquidity.pools.find(p => p.key === item.poolKey);
               const poolApy = (poolInfo as any)?.apy ?? 0;
               const firstSeen = getOrSetFirstSeen(address, `liq:${item.poolKey}`, usd > 0);
-              const days = firstSeen
-                ? Math.max(0, (Date.now() - new Date(firstSeen).getTime()) / 86400000)
-                : 0;
+              const baseDate = item.firstDepositAt || firstSeen;
+              const days = daysSince(baseDate);
               const linearEarnUsd = usd * (poolApy / 100) / 365 * days;
               const earnUsd = Math.max(earnUsdReal, linearEarnUsd);
-              const hasEarnings = earnUsd > 0.001;
+              const hasEarnings = earnUsd > 0;
               const balanceDiffers =
                 Math.abs(item.currentA - item.depositedA) > 1e-6 ||
                 Math.abs(item.currentB - item.depositedB) > 1e-6;
@@ -425,15 +424,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                           </TooltipProvider>
                         )}
                       </p>
+                      <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                        Rendimento acumulado: {hasEarnings ? `+${fmtMoney(earnUsd, brlRate)}` : fmtMoney(0, brlRate)}
-                        {days > 0 && <span className="text-muted-foreground"> ({days.toFixed(1)} dias)</span>}
+                        Rendimento acumulado: {yieldDetails(earnUsd, days, brlRate)} <span className="text-muted-foreground">({days.toFixed(2)} dias)</span>
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
                       {hasEarnings && (
-                        <p className="text-xs text-accent">+{fmtMoney(earnUsd, brlRate)}</p>
+                        <p className="text-xs text-accent">+{fmtYieldMoney(earnUsd, brlRate)}</p>
                       )}
                     </div>
                   </div>
