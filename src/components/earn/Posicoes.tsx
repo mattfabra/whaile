@@ -53,6 +53,32 @@ const fmtMoney = (usd: number, brl: number | null) =>
   brl ? `R$ ${(usd * brl).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `$ ${usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const fmtYieldMoney = (usd: number, brl: number | null) => {
+  const value = brl ? usd * brl : usd;
+  const decimals = Math.abs(value) > 0 && Math.abs(value) < 0.01 ? 4 : 2;
+  const prefix = brl ? "R$" : "$";
+  return `${prefix} ${value.toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+};
+
+const fmtDateTime = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
+
+const daysSince = (iso: string | null) =>
+  iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / 86400000) : 0;
+
+const yieldDetails = (usd: number, days: number, brl: number | null) => {
+  const dailyUsd = days > 0 ? usd / days : 0;
+  return `+${fmtYieldMoney(Math.max(0, usd), brl)} • ~${fmtYieldMoney(Math.max(0, dailyUsd), brl)}/dia`;
+};
+
 const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
   sym === "SOL" ? amt * (solPrice ?? 0) : amt;
 
@@ -151,7 +177,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     const items: Array<{
       poolKey: string; tokenASymbol: string; tokenBSymbol: string;
       currentA: number; currentB: number; earningsA: number; earningsB: number;
-      depositedA: number; depositedB: number;
+      depositedA: number; depositedB: number; firstDepositAt: string | null;
     }> = [];
 
     // FONTE PRIMÁRIA: onChainPositions (com fallback de ref)
@@ -181,6 +207,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         currentB: pos.totalTokenB,
         depositedA: depA,
         depositedB: depB,
+        firstDepositAt: dep?.createdAt ?? null,
         // Rendimento = somente fees reais do SDK (não confundir com variação de preço)
         earningsA: pos.feeA ?? 0,
         earningsB: pos.feeB ?? 0,
@@ -204,6 +231,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         currentB: dep.totalB,
         depositedA: dep.totalA,
         depositedB: dep.totalB,
+        firstDepositAt: dep.createdAt ?? null,
         earningsA: 0,
         earningsB: 0,
       });
@@ -233,9 +261,12 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       const agg = farming.getPoolDeposit(poolKey);
       if (!agg || (agg.totalA <= 0 && agg.totalB <= 0)) return null;
       const [a, b] = poolKey.split("/");
-      return { poolKey, tokenASymbol: a, tokenBSymbol: b, depositedA: agg.totalA, depositedB: agg.totalB };
+      const firstDepositAt = farming.userDeposits
+        .filter(d => d.pool === poolKey)
+        .sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime())[0]?.createdAt ?? null;
+      return { poolKey, tokenASymbol: a, tokenBSymbol: b, depositedA: agg.totalA, depositedB: agg.totalB, firstDepositAt };
     })
-    .filter(Boolean) as Array<{ poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number }>;
+    .filter(Boolean) as Array<{ poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number; firstDepositAt: string | null }>;
 
   // ─── Totals ───
   const stakingUsd = stakingItems.reduce((s, i) => s + i.solEquiv * (solPrice ?? 0), 0);
