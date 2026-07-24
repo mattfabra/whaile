@@ -612,9 +612,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             // "0.0 dias" pare de mascarar rendimento pequeno mas real.
             const firstSeen = getOrSetFirstSeen(address, `rwa:${key}`, hook.balance > 0);
             const baseDate = hook.firstDepositAt || firstSeen;
-            const days = baseDate
-              ? Math.max(0, (Date.now() - new Date(baseDate).getTime()) / (1000 * 60 * 60 * 24))
-              : 0;
+            const days = daysSince(baseDate);
             // Rendimento REAL vindo do on-chain (delta vs principal DB), com
             // fallback linear quando ainda não conseguimos medir on-chain.
             const linearFallback = hook.balance * (hook.apy / 100) / 365 * days;
@@ -629,8 +627,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="text-xs text-muted-foreground">
                       Investido: {fmtMoney(hook.balance, brlRate)} • {hook.apy > 0 ? `${hook.apy}% a.a.` : 'Variação do ouro'}
                     </p>
+                    <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)}</p>
                     <p className="text-xs text-accent">
-                      Rendimento acumulado: +{fmtMoney(yieldUsd, brlRate)} ({days.toFixed(1)} dias)
+                      Rendimento acumulado: {yieldDetails(yieldUsd, days, brlRate)} ({days.toFixed(2)} dias)
                     </p>
                   </div>
                   <div className="text-right shrink-0">
