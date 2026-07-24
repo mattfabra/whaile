@@ -256,7 +256,7 @@ export const useSolanaStaking = (
     // cima do principal, floored em 0 no início.
     const dbInfo = await getStoredDepositInfo(walletAddress, type);
     const mintAddress = type === 'classic' ? BSOL_MINT : JITOSOL_MINT;
-    const onchainFirstSeenAt = dbInfo.firstDepositAt || read.tokenBalance <= EPS
+    const onchainFirstSeenAt = (dbInfo.firstDepositAt || read.tokenBalance <= EPS)
       ? null
       : await getFirstTokenActivityDate(connection, walletAddress, mintAddress);
     const firstDepositAt = dbInfo.firstDepositAt || onchainFirstSeenAt;
