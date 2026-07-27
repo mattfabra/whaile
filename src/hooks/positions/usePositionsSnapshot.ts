@@ -264,24 +264,22 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const days = firstDepositAt
         ? Math.max(0, (Date.now() - new Date(firstDepositAt).getTime()) / (1000 * 60 * 60 * 24))
         : 0;
-      const linearYieldUsd = balance * (apy / 100) / 365 * days;
-      const yieldUsd = overrideYieldUsd != null
-        ? Math.max(overrideYieldUsd, linearYieldUsd)
-        : linearYieldUsd;
+      // Rendimento REAL on-chain apenas. Sem fallback linear —
+      // "o que você vê é o que resgata".
+      const yieldUsd = overrideYieldUsd ?? 0;
       items.push({ id, productKey, asset, balance, apy, firstDepositAt, daysActive: days, yieldUsd });
     };
-    if (ondoDR.balance > 0) mk("rwa-ONDO-USDY-DR", "ondo-dr", "Dólar Rendendo", ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt);
-    if (maple.balance > 0) mk("rwa-MAPLE-SYRUPUSDC", "maple", "Renda Fixa Americana", maple.balance, maple.apy, maple.firstDepositAt);
+    if (ondoDR.balance > 0) mk("rwa-ONDO-USDY-DR", "ondo-dr", "Dólar Rendendo", ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt, ondoDR.earningsUsd);
+    if (maple.balance > 0) mk("rwa-MAPLE-SYRUPUSDC", "maple", "Renda Fixa Americana", maple.balance, maple.apy, maple.firstDepositAt, maple.earningsUsd);
     if (gold.balance > 0) mk("rwa-PAXG-GOLD", "gold", "Ouro Digital", gold.balance, gold.apy, gold.firstDepositAt, gold.earningsUsd);
-    if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt);
-    // Legacy: Kamino USDC positions (produto descontinuado como Renda Real) — só se ainda houver saldo residual
-    if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt);
+    if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt, protectedRwa.earningsUsd);
+    if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.earningsUsd);
     return items;
   }, [
-    ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt,
-    kamino.balance, kamino.apy, kamino.firstDepositAt,
-    maple.balance, maple.apy, maple.firstDepositAt,
-    protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt,
+    ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt, ondoDR.earningsUsd,
+    kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.earningsUsd,
+    maple.balance, maple.apy, maple.firstDepositAt, maple.earningsUsd,
+    protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt, protectedRwa.earningsUsd,
     gold.balance, gold.apy, gold.firstDepositAt, gold.earningsUsd,
   ]);
 
