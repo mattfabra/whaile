@@ -53,11 +53,13 @@ const fmtMoney = (usd: number, brl: number | null) =>
   brl ? `R$ ${(usd * brl).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `$ ${usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const fmtYieldMoney = (usd: number, brl: number | null) => {
+const fmtYieldMoney = (usd: number, brl: number | null, allowSign = false) => {
   const value = brl ? usd * brl : usd;
-  const decimals = Math.abs(value) > 0 && Math.abs(value) < 0.01 ? 4 : 2;
+  const abs = Math.abs(value);
+  const decimals = abs > 0 && abs < 0.01 ? 4 : 2;
   const prefix = brl ? "R$" : "$";
-  return `${prefix} ${value.toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  const sign = allowSign && value < 0 ? "-" : "";
+  return `${sign}${prefix} ${abs.toLocaleString("pt-BR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 };
 
 const fmtDateTime = (iso: string | null) =>
@@ -74,9 +76,20 @@ const fmtDateTime = (iso: string | null) =>
 const daysSince = (iso: string | null) =>
   iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / 86400000) : 0;
 
-const yieldDetails = (usd: number, days: number, brl: number | null) => {
-  const dailyUsd = days > 0 ? usd / days : 0;
-  return `+${fmtYieldMoney(Math.max(0, usd), brl)} • ~${fmtYieldMoney(Math.max(0, dailyUsd), brl)}/dia`;
+// Rendimento REAL (on-chain) — o que o usuário resgataria agora.
+// Pode ser negativo (ex: ouro caiu). Sem projeção linear.
+const fmtRealYield = (usd: number, brl: number | null) => {
+  const value = brl ? usd * brl : usd;
+  const prefix = value >= 0 ? "+" : "";
+  return `${prefix}${fmtYieldMoney(usd, brl, true)}`;
+};
+
+// Estimativa de quanto rende por dia com base no APY nominal.
+// Serve apenas como referência de ritmo, nunca como valor resgatável.
+const fmtDailyEstimate = (principalUsd: number, apy: number, brl: number | null) => {
+  const dailyUsd = principalUsd * (apy / 100) / 365;
+  if (dailyUsd <= 0) return null;
+  return `≈ ${fmtYieldMoney(dailyUsd, brl)}/dia estimado`;
 };
 
 const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
