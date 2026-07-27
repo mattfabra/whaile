@@ -188,7 +188,6 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const days = daysFrom(firstDepositAt);
       const apy = STAKING_APY.classic;
       const onChainEarn = Math.max(0, staking.classicEarnings || 0);
-      const linearEarn = staking.classicSolEquivalent * (apy / 100) / 365 * days;
       items.push({
         id: "staking-classic",
         type: "classic",
