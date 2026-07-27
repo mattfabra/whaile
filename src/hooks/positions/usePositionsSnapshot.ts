@@ -206,7 +206,6 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const days = daysFrom(firstDepositAt);
       const apy = STAKING_APY.premium;
       const onChainEarn = Math.max(0, staking.premiumEarnings || 0);
-      const linearEarn = staking.premiumSolEquivalent * (apy / 100) / 365 * days;
       items.push({
         id: "staking-premium",
         type: "premium",
@@ -214,7 +213,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         tokenBalance: staking.premiumBalance,
         solEquivalent: staking.premiumSolEquivalent,
         principalSol: staking.premiumPrincipalSol || 0,
-        earningsSol: Math.max(onChainEarn, linearEarn),
+        earningsSol: onChainEarn,
         firstDepositAt,
         daysActive: days,
         apy,
