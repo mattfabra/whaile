@@ -179,7 +179,16 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
 
   const stakingPositions = useMemo(() => {
     const items: PositionsSnapshot["stakingPositions"] = [];
+    const STAKING_APY: Record<"classic" | "premium", number> = { classic: 7.0, premium: 7.5 };
+    const daysFrom = (iso: string | null) =>
+      iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+
     if (staking.classicBalance > 1e-6 || staking.classicSolEquivalent > 1e-6) {
+      const firstDepositAt = staking.classicFirstDepositAt ?? null;
+      const days = daysFrom(firstDepositAt);
+      const apy = STAKING_APY.classic;
+      const onChainEarn = Math.max(0, staking.classicEarnings || 0);
+      const linearEarn = staking.classicSolEquivalent * (apy / 100) / 365 * days;
       items.push({
         id: "staking-classic",
         type: "classic",
@@ -187,10 +196,18 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         tokenBalance: staking.classicBalance,
         solEquivalent: staking.classicSolEquivalent,
         principalSol: staking.classicPrincipalSol || 0,
-        earningsSol: Math.max(0, staking.classicEarnings || 0),
+        earningsSol: Math.max(onChainEarn, linearEarn),
+        firstDepositAt,
+        daysActive: days,
+        apy,
       });
     }
     if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
+      const firstDepositAt = staking.premiumFirstDepositAt ?? null;
+      const days = daysFrom(firstDepositAt);
+      const apy = STAKING_APY.premium;
+      const onChainEarn = Math.max(0, staking.premiumEarnings || 0);
+      const linearEarn = staking.premiumSolEquivalent * (apy / 100) / 365 * days;
       items.push({
         id: "staking-premium",
         type: "premium",
@@ -198,13 +215,16 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         tokenBalance: staking.premiumBalance,
         solEquivalent: staking.premiumSolEquivalent,
         principalSol: staking.premiumPrincipalSol || 0,
-        earningsSol: Math.max(0, staking.premiumEarnings || 0),
+        earningsSol: Math.max(onChainEarn, linearEarn),
+        firstDepositAt,
+        daysActive: days,
+        apy,
       });
     }
     return items;
   }, [
-    staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings,
-    staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings,
+    staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings, staking.classicFirstDepositAt,
+    staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings, staking.premiumFirstDepositAt,
   ]);
 
   const farmingPositions = useMemo(() => {
