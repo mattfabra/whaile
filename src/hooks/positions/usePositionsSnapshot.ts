@@ -195,7 +195,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         tokenBalance: staking.classicBalance,
         solEquivalent: staking.classicSolEquivalent,
         principalSol: staking.classicPrincipalSol || 0,
-        earningsSol: Math.max(onChainEarn, linearEarn),
+        earningsSol: onChainEarn,
         firstDepositAt,
         daysActive: days,
         apy,
