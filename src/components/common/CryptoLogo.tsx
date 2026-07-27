@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Coins } from "lucide-react";
+import { getLogoForSymbol } from "@/config/tokenLogos";
 
 interface CryptoLogoProps {
   symbol: string;
@@ -15,10 +16,13 @@ const imageCache: Record<string, boolean> = {};
 
 export const CryptoLogo: React.FC<CryptoLogoProps> = ({
   symbol,
-  image,
+  image: imageProp,
   size = "md",
   className = "",
 }) => {
+  // Fallback para logos conhecidos (cripto + ações tokenizadas) quando
+  // a API de preços não devolve o campo `image`.
+  const image = imageProp || getLogoForSymbol(symbol);
   const [loading, setLoading] = useState(!imageCache[image || ""]);
   const [error, setError] = useState(!image || imageCache[image] === false);
 
