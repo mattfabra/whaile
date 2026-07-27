@@ -776,13 +776,15 @@ export function useAlfredChat() {
           type: p.type,
           tokenBalance: p.tokenBalance,
           solEquivalent: p.solEquivalent,
-          apy: STAKING_APY[p.type] ?? 7,
+          apy: p.apy ?? STAKING_APY[p.type] ?? 7,
           valueUsd,
           valueBrl: valueUsd * brlRate,
           principalSol: p.principalSol,
           earningsSol: p.earningsSol,
           earningsUsd,
           earningsBrl: earningsUsd * brlRate,
+          firstDepositAt: p.firstDepositAt,
+          daysActive: p.daysActive,
         };
       });
       const farmingEnriched = (earn.farmingPositions || []).map((p) => {
