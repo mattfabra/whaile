@@ -352,10 +352,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const baseDate = dbDate || firstSeen;
             const days = daysSince(baseDate);
             const apy = STAKING_APY[item.type];
-            const linearEarnSol = item.solEquiv * (apy / 100) / 365 * days;
-            const effectiveEarnSol = Math.max(earningsSol, linearEarnSol);
-            const earnUsd = Math.max(0, effectiveEarnSol) * (solPrice ?? 0);
+            // Rendimento REAL on-chain apenas: (LST × taxa atual do protocolo) − principal.
+            // É literalmente o que o unstake devolveria acima do depósito original.
+            const earnUsd = Math.max(0, earningsSol) * (solPrice ?? 0);
             const hasEarnings = earnUsd > 0;
+            const dailyEst = fmtDailyEstimate(usd, apy, brlRate);
             return (
               <Card key={item.type} className="p-4 space-y-3">
                 <div className="flex justify-between items-start">
@@ -364,12 +365,13 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {apy}% a.a.</p>
                     <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                      Rendimento acumulado: {yieldDetails(earnUsd, days, brlRate)} <span className="text-muted-foreground">({days.toFixed(2)} dias)</span>
+                      Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
                     </p>
+                    {dailyEst && <p className="text-[11px] text-muted-foreground">{dailyEst}</p>}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
-                    {hasEarnings && <p className="text-xs text-accent">+{fmtYieldMoney(earnUsd, brlRate)}</p>}
+                    {hasEarnings && <p className="text-xs text-accent">{fmtRealYield(earnUsd, brlRate)}</p>}
                   </div>
                 </div>
                 <Button
