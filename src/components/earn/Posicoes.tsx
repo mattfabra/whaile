@@ -633,11 +633,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const firstSeen = getOrSetFirstSeen(address, `rwa:${key}`, hook.balance > 0);
             const baseDate = hook.firstDepositAt || firstSeen;
             const days = daysSince(baseDate);
-            // Rendimento REAL vindo do on-chain (delta vs principal DB), com
-            // fallback linear quando ainda não conseguimos medir on-chain.
-            const linearFallback = hook.balance * (hook.apy / 100) / 365 * days;
-            const yieldUsd = hook.earningsUsd > 0 ? hook.earningsUsd : linearFallback;
-            const totalUsd = hook.balance + yieldUsd;
+            // Rendimento REAL on-chain apenas — o que sai no resgate.
+            // Ouro pode ser negativo (variação de mercado).
+            const yieldUsd = hook.earningsUsd ?? 0;
+            const totalUsd = hook.balance + Math.max(0, yieldUsd);
+            const hasEarnings = Math.abs(yieldUsd) > 0.0001;
+            const isGold = key === 'gold';
+            const dailyEst = isGold ? null : fmtDailyEstimate(hook.balance, hook.apy, brlRate);
+            const yieldColor = yieldUsd >= 0 ? 'text-accent' : 'text-destructive';
             const busy = hook.status === 'withdrawing' || hook.status === 'depositing' || hook.status === 'loading';
             return (
               <Card key={key} className="p-4 space-y-3">
@@ -645,16 +648,17 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtMoney(hook.balance, brlRate)} • {hook.apy > 0 ? `${hook.apy}% a.a.` : 'Variação do ouro'}
+                      Investido: {fmtMoney(hook.balance, brlRate)} • {isGold ? 'acompanha o preço do ouro' : `${hook.apy}% a.a.`}
                     </p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)}</p>
-                    <p className="text-xs text-accent">
-                      Rendimento acumulado: {yieldDetails(yieldUsd, days, brlRate)} ({days.toFixed(2)} dias)
+                    <p className={`text-xs ${hasEarnings ? yieldColor : 'text-muted-foreground'}`}>
+                      {isGold ? 'Variação até agora' : 'Rendimento até agora'}: {fmtRealYield(yieldUsd, brlRate)}
                     </p>
+                    {dailyEst && <p className="text-[11px] text-muted-foreground">{dailyEst}</p>}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-semibold">{fmtMoney(totalUsd, brlRate)}</p>
-                    {yieldUsd > 0 && <p className="text-xs text-accent">+{fmtYieldMoney(yieldUsd, brlRate)}</p>}
+                    {hasEarnings && <p className={`text-xs ${yieldColor}`}>{fmtRealYield(yieldUsd, brlRate)}</p>}
                   </div>
                 </div>
                 <div className="flex gap-2">
