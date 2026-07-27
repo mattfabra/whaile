@@ -411,9 +411,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const firstSeen = getOrSetFirstSeen(address, `liq:${item.poolKey}`, usd > 0);
               const baseDate = item.firstDepositAt || firstSeen;
               const days = daysSince(baseDate);
-              const linearEarnUsd = usd * (poolApy / 100) / 365 * days;
-              const earnUsd = Math.max(earnUsdReal, linearEarnUsd);
+              const earnUsd = earnUsdReal;
               const hasEarnings = earnUsd > 0;
+              const dailyEst = fmtDailyEstimate(usd, poolApy, brlRate);
               const balanceDiffers =
                 Math.abs(item.currentA - item.depositedA) > 1e-6 ||
                 Math.abs(item.currentB - item.depositedB) > 1e-6;
