@@ -25,6 +25,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Apple',
     mint: 'XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/AAPL',
   },
   {
     symbol: 'TSLAx',
@@ -32,6 +33,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Tesla',
     mint: 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/TSLA',
   },
   {
     symbol: 'NVDAx',
@@ -39,6 +41,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Nvidia',
     mint: 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/NVDA',
   },
   {
     symbol: 'MSFTx',
@@ -46,6 +49,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Microsoft',
     mint: 'XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/MSFT',
   },
   {
     symbol: 'GOOGLx',
@@ -53,6 +57,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Google (Alphabet)',
     mint: 'XsCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2Wm',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/GOOGL',
   },
   {
     symbol: 'METAx',
@@ -60,6 +65,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Meta (Facebook)',
     mint: 'Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/META',
   },
   {
     symbol: 'AMZNx',
@@ -67,6 +73,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Amazon',
     mint: 'Xs3eBt7uVfZLm2ceHRAAcVaqLK7CyBg1RiCFCJ7RkFH',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/AMZN',
   },
   {
     symbol: 'COINx',
@@ -74,6 +81,7 @@ export const XSTOCKS: XStock[] = [
     name: 'Coinbase',
     mint: 'XsueG8BtpquVJX9LVLrcNRrUaudTh9Zwbn3zLKZjt73',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/COIN',
   },
   {
     symbol: 'MSTRx',
@@ -81,6 +89,7 @@ export const XSTOCKS: XStock[] = [
     name: 'MicroStrategy',
     mint: 'XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/MSTR',
   },
   {
     symbol: 'SPYx',
@@ -88,6 +97,7 @@ export const XSTOCKS: XStock[] = [
     name: 'S&P 500 (SPY ETF)',
     mint: 'XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W',
     decimals: 8,
+    logoURI: 'https://assets.parqet.com/logos/symbol/SPY',
   },
 ];
 

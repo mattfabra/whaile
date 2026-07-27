@@ -68,6 +68,7 @@ export const useCryptoPrices = () => {
             volume24h: 0,
             marketCap: 0,
             lastUpdated: new Date().toISOString(),
+            image: s.logoURI,
           } as CryptoPrice;
         }),
       );
