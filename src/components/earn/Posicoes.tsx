@@ -480,9 +480,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const baseDate = item.firstDepositAt || firstSeen;
               const days = daysSince(baseDate);
               const realEarnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
-              const linearEarnUsd = usd * (poolApy / 100) / 365 * days;
-              const earnUsd = Math.max(realEarnUsd, linearEarnUsd);
+              const earnUsd = realEarnUsd;
               const hasEarnings = earnUsd > 0;
+              const dailyEst = fmtDailyEstimate(usd, poolApy, brlRate);
               const busy = farming.isWithdrawing || farming.isClaiming;
 
               return (
