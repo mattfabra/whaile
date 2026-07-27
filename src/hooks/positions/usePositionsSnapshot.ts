@@ -266,10 +266,11 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       const days = firstDepositAt
         ? Math.max(0, (Date.now() - new Date(firstDepositAt).getTime()) / (1000 * 60 * 60 * 24))
         : 0;
-      const yieldUsd = overrideYieldUsd != null ? overrideYieldUsd : balance * (apy / 100) / 365 * days;
+      const linearYieldUsd = balance * (apy / 100) / 365 * days;
+      const yieldUsd = overrideYieldUsd != null
+        ? Math.max(overrideYieldUsd, linearYieldUsd)
+        : linearYieldUsd;
       items.push({ id, productKey, asset, balance, apy, firstDepositAt, daysActive: days, yieldUsd });
-    };
-    if (ondoDR.balance > 0) mk("rwa-ONDO-USDY-DR", "ondo-dr", "Dólar Rendendo", ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt);
     if (maple.balance > 0) mk("rwa-MAPLE-SYRUPUSDC", "maple", "Renda Fixa Americana", maple.balance, maple.apy, maple.firstDepositAt);
     if (gold.balance > 0) mk("rwa-PAXG-GOLD", "gold", "Ouro Digital", gold.balance, gold.apy, gold.firstDepositAt, gold.earningsUsd);
     if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt);
