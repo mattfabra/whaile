@@ -501,8 +501,9 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       </p>
                       <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                        Rendimento acumulado: {yieldDetails(earnUsd, days, brlRate)} <span className="text-muted-foreground">({days.toFixed(2)} dias)</span>
+                        Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
                       </p>
+                      {dailyEst && <p className="text-[11px] text-muted-foreground">{dailyEst}</p>}
                     </div>
                     <div className="text-right shrink-0 flex items-start gap-1">
                       <div>
