@@ -8,29 +8,11 @@ import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { useMemo, useState } from "react";
 import { AssetDistributionTooltip } from "./AssetDistributionTooltip";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
+import { BRAND_COLORS } from "@/config/tokenLogos";
 
-// Define colors for different cryptocurrencies with gradients
-const CRYPTO_COLORS: Record<string, string> = {
-  BTC: "#F7931A",
-  ETH: "#627EEA", 
-  SOL: "#00FFA3",
-  XRP: "#23292F",
-  ADA: "#0033AD",
-  DOT: "#E6007A",
-  AVAX: "#E84142",
-  MATIC: "#8247E5",
-  LINK: "#2A5ADA",
-  USDT: "#26A17B",
-  // Add more vibrant colors
-  USDC: "#2775CA",
-  BNB: "#F3BA2F",
-  ATOM: "#2E3148",
-  LUNA: "#FFD83D",
-  NEAR: "#00C08B",
-};
-
-// Default color for cryptocurrencies not in the above list
+// Cor default para tokens sem marca conhecida
 const DEFAULT_COLOR = "#38BDF8";
+const CRYPTO_COLORS = BRAND_COLORS;
 
 
 export const AssetDistribution = () => {
