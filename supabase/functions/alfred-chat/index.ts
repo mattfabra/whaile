@@ -1328,7 +1328,7 @@ async function buildUserAssetsContext(
     const apy = r.apy != null ? `${r.apy.toFixed(1)}%` : "?";
     const since = r.firstDepositAt ? new Date(r.firstDepositAt).toLocaleDateString("pt-BR") : "?";
     posLines.push(
-      `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | APY ${apy} | ${days} dias ativo desde ${since} | rendimento acumulado estimado +$${yUsd.toFixed(4)} (${fmtBrl(yBrl)})`
+      `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | APY ${apy} | ${days} dias ativo desde ${since} | rendimento real on-chain +$${yUsd.toFixed(4)} (${fmtBrl(yBrl)})`
     );
   }
   for (const d of p.lending || []) {
