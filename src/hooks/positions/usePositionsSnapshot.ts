@@ -50,6 +50,9 @@ export interface PositionsSnapshot {
     solEquivalent: number;
     principalSol: number;
     earningsSol: number;
+    firstDepositAt: string | null;
+    daysActive: number;
+    apy: number;
   }>;
   farmingPositions: Array<{
     id: string;
