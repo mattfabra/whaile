@@ -448,7 +448,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <div className="text-right shrink-0">
                       <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
                       {hasEarnings && (
-                        <p className="text-xs text-accent">+{fmtYieldMoney(earnUsd, brlRate)}</p>
+                        <p className="text-xs text-accent">{fmtRealYield(earnUsd, brlRate)}</p>
                       )}
                     </div>
                   </div>
