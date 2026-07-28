@@ -30,7 +30,7 @@ export const PortfolioChartSection = ({
       </p>
     )}
     <div className="h-[200px] w-full rounded-lg overflow-hidden">
-      {isLoading ? (
+      {isLoading && data.length === 0 ? (
         <PortfolioChartSpinner />
       ) : (
         <PortfolioLineChart data={data} isLoading={false} />
