@@ -1,9 +1,15 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useWallet } from "@/contexts/WalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
+import {
+  readPortfolioCache,
+  writePortfolioCache,
+  clearPortfolioCache,
+} from "@/utils/portfolioCache";
 
 import { Asset } from "@/types/wallet";
 
@@ -23,12 +29,30 @@ interface UsePortfolioCalculationsOptions {
 export const usePortfolioCalculations = (options: UsePortfolioCalculationsOptions = {}) => {
   const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0, assetsReady = true, extraPositionsReady = true } = options;
   const { assets: localAssets, stakingPositions, lendingPositions } = useWallet();
+  const { walletAddress } = useUnifiedWallet();
   const { prices, getPriceBySymbol } = useCryptoPrices();
-  const [portfolioValue, setPortfolioValue] = useState<number | null>(null);
-  const [availableValue, setAvailableValue] = useState<number | null>(null);
-  const [portfolioChange, setPortfolioChange] = useState(0);
-  const [isReady, setIsReady] = useState(false);
+
+  // Optimistic seed from sessionStorage — UI only. If a cache entry for this
+  // wallet exists (< 5 min old), render its number immediately so navigating
+  // back to Home doesn't show a skeleton. The fresh value overrides it as
+  // soon as all downstream hooks are ready.
+  const seed = useMemo(() => readPortfolioCache(walletAddress), [walletAddress]);
+  const [portfolioValue, setPortfolioValue] = useState<number | null>(seed?.portfolioValue ?? null);
+  const [availableValue, setAvailableValue] = useState<number | null>(seed?.availableValue ?? null);
+  const [portfolioChange, setPortfolioChange] = useState(seed?.portfolioChange ?? 0);
+  const [isReady, setIsReady] = useState<boolean>(!!seed);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  // Invalidate the optimistic cache the moment a real transaction happens.
+  // Fresh recompute takes over from that point.
+  useEffect(() => {
+    const drop = () => {
+      if (walletAddress) clearPortfolioCache(walletAddress);
+    };
+    const events = ['transaction-complete', 'swap-completed', 'dex-swap-success', 'portfolio-updated'];
+    events.forEach((e) => window.addEventListener(e, drop));
+    return () => events.forEach((e) => window.removeEventListener(e, drop));
+  }, [walletAddress]);
 
   // Usar assets on-chain quando disponíveis, senão local — memoizar para deps estáveis
   const assets = useMemo(
@@ -47,15 +71,15 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
 
   // Enhanced calculation for portfolio value including staking and lending positions
   useEffect(() => {
+    // Don't flash back to skeleton if we already have a value (fresh or cached).
+    const hasExisting = portfolioValue !== null;
     if (!assetsReady || !extraPositionsReady) {
-      setIsReady(false);
+      if (!hasExisting) setIsReady(false);
       return;
     }
 
     if (!Array.isArray(prices) || prices.length === 0) {
-      // Prices not loaded yet — don't publish a value based on mocks.
-      // Keep isReady=false so the UI can show a skeleton.
-      setIsReady(false);
+      if (!hasExisting) setIsReady(false);
       return;
     }
 
@@ -126,8 +150,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     }
 
     if (missingPrice) {
-      // Wait for the remaining real prices before publishing a value.
-      setIsReady(false);
+      if (!hasExisting) setIsReady(false);
       return;
     }
 
@@ -142,7 +165,18 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     setAvailableValue(finalAvailable);
     setPortfolioChange(percentChange);
     setIsReady(true);
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, assetsReady, extraPositionsReady]);
+
+    // Persist fresh value for optimistic seeding on next mount.
+    if (walletAddress) {
+      writePortfolioCache(walletAddress, {
+        portfolioValue: finalTotal,
+        availableValue: finalAvailable,
+        portfolioChange: percentChange,
+        extraPositionsUsd: extraPositionsUsd || 0,
+        savedAt: Date.now(),
+      });
+    }
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, assetsReady, extraPositionsReady, walletAddress]);
 
   return {
     // Numeric fallbacks for existing consumers that expect a number.

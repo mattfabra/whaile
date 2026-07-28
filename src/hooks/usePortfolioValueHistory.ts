@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { readChartCache, writeChartCache } from "@/utils/portfolioCache";
 
 export type PortfolioHistoryPeriod = 7 | 30 | 90;
 
@@ -34,6 +35,12 @@ export function usePortfolioValueHistory({ portfolioValue, period }: Params) {
   const [isLoading, setIsLoading] = useState(false);
   const upsertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  // Optimistic seed: paint cached chart immediately so navigation doesn't flash.
+  const seed = useMemo(() => readChartCache(walletAddress, period), [walletAddress, period]);
+  const [seededPoints, setSeededPoints] = useState<PortfolioHistoryPoint[] | null>(
+    seed?.points ?? null,
+  );
 
   // Load history for current wallet + period
   useEffect(() => {
@@ -170,7 +177,20 @@ export function usePortfolioValueHistory({ portfolioValue, period }: Params) {
     return points;
   }, [rawSnapshots, period, portfolioValue, walletAddress]);
 
-  const refresh = useCallback(() => setRefreshTick((n) => n + 1), []);
+  // Persist freshly computed chart for optimistic seeding on next mount.
+  useEffect(() => {
+    if (!walletAddress) return;
+    if (!chartData || chartData.length === 0) return;
+    writeChartCache(walletAddress, period, chartData);
+  }, [walletAddress, period, chartData]);
 
-  return { chartData, isLoading, refresh };
+  // Prefer fresh data as soon as we have any; otherwise show the cached seed.
+  const displayed = chartData.length > 0 ? chartData : (seededPoints ?? []);
+
+  const refresh = useCallback(() => {
+    setSeededPoints(null);
+    setRefreshTick((n) => n + 1);
+  }, []);
+
+  return { chartData: displayed, isLoading, refresh };
 }
