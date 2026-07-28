@@ -166,7 +166,18 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     setAvailableValue(finalAvailable);
     setPortfolioChange(percentChange);
     setIsReady(true);
-  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, assetsReady, extraPositionsReady]);
+
+    // Persist fresh value for optimistic seeding on next mount.
+    if (walletAddress) {
+      writePortfolioCache(walletAddress, {
+        portfolioValue: finalTotal,
+        availableValue: finalAvailable,
+        portfolioChange: percentChange,
+        extraPositionsUsd: extraPositionsUsd || 0,
+        savedAt: Date.now(),
+      });
+    }
+  }, [prices, assets, stakingPositions, lendingPositions, refreshTrigger, useOnchainOnly, extraPositionsUsd, assetsReady, extraPositionsReady, walletAddress]);
 
   return {
     // Numeric fallbacks for existing consumers that expect a number.
