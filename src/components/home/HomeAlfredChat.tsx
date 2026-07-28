@@ -76,6 +76,19 @@ export const HomeAlfredChat: React.FC = () => {
     }
   }, [messages]);
 
+  // Ao expandir o chat, rolar para a última mensagem
+  useEffect(() => {
+    if (isExpanded && scrollRef.current) {
+      // Pequeno delay para garantir que o conteúdo foi renderizado
+      requestAnimationFrame(() => {
+        if (scrollRef.current) {
+          scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }
+      });
+    }
+  }, [isExpanded]);
+
+
   const handleSend = () => {
     if (!inputValue.trim()) return;
     sendMessage(inputValue);
