@@ -177,7 +177,20 @@ export function usePortfolioValueHistory({ portfolioValue, period }: Params) {
     return points;
   }, [rawSnapshots, period, portfolioValue, walletAddress]);
 
-  const refresh = useCallback(() => setRefreshTick((n) => n + 1), []);
+  // Persist freshly computed chart for optimistic seeding on next mount.
+  useEffect(() => {
+    if (!walletAddress) return;
+    if (!chartData || chartData.length === 0) return;
+    writeChartCache(walletAddress, period, chartData);
+  }, [walletAddress, period, chartData]);
 
-  return { chartData, isLoading, refresh };
+  // Prefer fresh data as soon as we have any; otherwise show the cached seed.
+  const displayed = chartData.length > 0 ? chartData : (seededPoints ?? []);
+
+  const refresh = useCallback(() => {
+    setSeededPoints(null);
+    setRefreshTick((n) => n + 1);
+  }, []);
+
+  return { chartData: displayed, isLoading, refresh };
 }
