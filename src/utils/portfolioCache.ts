@@ -35,7 +35,7 @@ export interface CachedChart {
 
 const storage = (): Storage | null => {
   try {
-    return typeof window !== "undefined" ? window.sessionStorage : null;
+    return typeof window !== "undefined" ? window.localStorage : null;
   } catch {
     return null;
   }
