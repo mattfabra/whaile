@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
+import { readChartCache, writeChartCache } from "@/utils/portfolioCache";
 
 export type PortfolioHistoryPeriod = 7 | 30 | 90;
 
@@ -34,6 +35,12 @@ export function usePortfolioValueHistory({ portfolioValue, period }: Params) {
   const [isLoading, setIsLoading] = useState(false);
   const upsertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  // Optimistic seed: paint cached chart immediately so navigation doesn't flash.
+  const seed = useMemo(() => readChartCache(walletAddress, period), [walletAddress, period]);
+  const [seededPoints, setSeededPoints] = useState<PortfolioHistoryPoint[] | null>(
+    seed?.points ?? null,
+  );
 
   // Load history for current wallet + period
   useEffect(() => {
