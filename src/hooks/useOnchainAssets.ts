@@ -47,8 +47,14 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
 
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const prevTotalRef = useRef<number>(0);
-  const retryCountRef = useRef(0);
+  const refreshingRef = useRef(false);
+
+  // Live refs so async retry loops always compare against the freshest
+  // balance state instead of a stale closure snapshot.
+  const solBalanceRef = useRef(solBalance);
+  const tokensRef = useRef(tokens);
+  useEffect(() => { solBalanceRef.current = solBalance; }, [solBalance]);
+  useEffect(() => { tokensRef.current = tokens; }, [tokens]);
 
   // Build assets from UnifiedWalletContext data
   const assets = useMemo<OnchainAsset[]>(() => {
@@ -62,8 +68,6 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
       symbol: 'SOL',
       name: 'Solana',
       amount: solBalance,
-      // Use 0 when real price isn't available yet so UI can show a skeleton
-      // instead of an inflated mock-based value.
       value: solPriceReal ? solBalance * solPriceReal : 0,
       isNative: true,
       decimals: 9,
@@ -73,17 +77,9 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     for (const token of tokens) {
       const known = SOLANA_KNOWN_TOKENS.find(k => k.address === token.mint);
       if (known && known.isWrappedNative) continue;
-      // 🔒 Investment tokens (bSOL, jitoSOL, syrupUSDC, kUSDC, mSOL) NÃO entram
-      // no Personal Portfolio como tokens. Eles aparecem apenas nas seções
-      // de investimento (Staking, Renda Real, Lending). O valor entra no
-      // Portfolio Value total via extraPositionsUsd no PortfolioSummary.
       if (known?.isInvestmentToken) continue;
 
-
-      // Use token.symbol from context (already resolved via jupiterTokenCache)
-      // Fall back to resolveToken for name
       const cached = resolveToken(token.mint);
-      // Known mapping wins over Jupiter cache (so we can rename e.g. syrupUSDC → "Renda Fixa Americana")
       const symbol = known?.symbol || token.symbol || cached.symbol;
       const name = known?.name || (cached.name !== 'Unknown Token' ? cached.name : symbol);
       const decimals = known?.decimals || token.decimals;
@@ -94,7 +90,6 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
           symbol,
           name,
           amount: token.amount,
-          // No mock fallback here — display code decides how to render "loading"
           value: realPrice ? token.amount * realPrice : 0,
           isNative: false,
           address: token.mint,
@@ -108,7 +103,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
 
   // pricesReady: every asset with amount > 0 has a real price available
   const pricesReady = useMemo(() => {
-    if (!isConnected) return true; // nothing to price
+    if (!isConnected) return true;
     if (!isBalanceReady) return false;
     const hasPricedBalance = solBalance > 0 || assets.some(asset => !asset.isNative && asset.amount > 0);
     if (!hasPricedBalance) return true;
@@ -123,60 +118,68 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     return true;
   }, [isConnected, isBalanceReady, prices, solBalance, assets]);
 
-  // Update lastUpdated when assets change
   useEffect(() => {
-    if (assets.length > 0) {
-      setLastUpdated(new Date());
-    }
+    if (assets.length > 0) setLastUpdated(new Date());
   }, [assets]);
 
-  // Smart retry: after transaction events, check if balance actually changed
+  /**
+   * Snapshot the on-chain state as a comparable fingerprint. The retry loop
+   * uses this — not the memoized `assets` closure — so it always compares
+   * fresh data straight from Context state (via refs).
+   */
+  const snapshotFingerprint = useCallback((): string => {
+    const parts: string[] = [`sol:${solBalanceRef.current.toFixed(9)}`];
+    for (const t of tokensRef.current) parts.push(`${t.mint}:${t.amount}`);
+    return parts.sort().join('|');
+  }, []);
+
+  /**
+   * Smart refresh after a transaction: immediate refresh + short-backoff
+   * retries, stopping as soon as any balance actually changed compared to
+   * the pre-op fingerprint. Guarded so bursts of events collapse into one
+   * retry cycle (multiple hooks broadcasting the same completion).
+   */
   const smartRefresh = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setIsRefreshing(true);
     try {
-      setIsRefreshing(true);
-      retryCountRef.current = 0;
-      prevTotalRef.current = assets.reduce((sum, a) => sum + a.amount, 0);
-
-      // Initial refresh after 3s delay (wait for RPC indexing)
-      await new Promise(r => setTimeout(r, 3000));
-      await refreshBalance();
-
-      // Check if balance changed, retry up to 3 times with increasing delay
-      const delays = [5000, 5000, 8000];
-      for (const delay of delays) {
-        await new Promise(r => setTimeout(r, delay));
-        const newTotal = assets.reduce((sum, a) => sum + a.amount, 0);
-        if (Math.abs(newTotal - prevTotalRef.current) > 0.0001) {
-          console.log('🔗 [ONCHAIN] Balance changed, refresh complete');
-          break;
+      const baseline = snapshotFingerprint();
+      // 0 → 800ms → 2s → 4s → 7s (total ~14s worst case).
+      const delays = [0, 800, 2000, 4000, 7000];
+      for (let i = 0; i < delays.length; i++) {
+        if (delays[i] > 0) await new Promise(r => setTimeout(r, delays[i]));
+        try {
+          await refreshBalance();
+        } catch (e) {
+          console.warn('[ONCHAIN] refresh iteration failed:', e);
         }
-        retryCountRef.current++;
-        console.log(`🔗 [ONCHAIN] Balance unchanged, retry ${retryCountRef.current}/3...`);
-        await refreshBalance();
+        const now = snapshotFingerprint();
+        if (now !== baseline) {
+          console.log(`🔗 [ONCHAIN] Balance change detected after ${i + 1} refresh(es)`);
+          return;
+        }
       }
-    } catch (err) {
-      console.warn('[ONCHAIN] Smart refresh error:', err);
+      console.log('🔗 [ONCHAIN] Smart refresh finished without detecting change');
     } finally {
+      refreshingRef.current = false;
       setIsRefreshing(false);
     }
-  }, [assets, refreshBalance]);
+  }, [refreshBalance, snapshotFingerprint]);
 
   // Refresh on transaction events
   useEffect(() => {
     const handleTransaction = () => {
-      console.log('🔗 [ONCHAIN ASSETS] Transaction event, smart refreshing...');
-      // Immediate refresh + smart retry
-      refreshBalance();
-      smartRefresh();
+      console.log('🔗 [ONCHAIN ASSETS] Transaction event → smart refresh');
+      void smartRefresh();
     };
-
     const events = [
       'transaction-complete', 'swap-completed', 'dex-swap-success',
       'staking-position-created', 'portfolio-updated'
     ];
     events.forEach(e => window.addEventListener(e, handleTransaction));
     return () => events.forEach(e => window.removeEventListener(e, handleTransaction));
-  }, [refreshBalance, smartRefresh]);
+  }, [smartRefresh]);
 
   const nativeAsset = useMemo(() => assets.find(a => a.isNative) || null, [assets]);
   const tokenAssets = useMemo(() => assets.filter(a => !a.isNative), [assets]);
