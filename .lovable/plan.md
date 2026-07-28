@@ -1,45 +1,48 @@
-Plano para corrigir o problema do Alfred em swaps e saldos
+## Diagnóstico
 
-1. Impedir “sucesso falso” no chat
-- Ajustar as instruções do Alfred para que ele nunca diga que uma operação foi enviada, concluída ou que o saldo mudou apenas por conversa.
-- Mensagens como “swap concluído”, “transação enviada” e “você não tem mais BTC” só poderão aparecer quando vierem do executor real da operação ou de uma verificação on-chain pós-transação.
-- Se o usuário disser “sim/confirmar” e não existir uma operação pendente válida no app, Alfred deve responder que precisa abrir a confirmação primeiro, não simular execução.
+O cache otimista que fizemos **está funcionando**, mas foi salvo em `sessionStorage`. `sessionStorage` é apagado quando:
 
-2. Separar confirmação conversacional de execução real
-- Reforçar no fluxo de `useAlfredChat.ts` que JSON de `confirmation_required` apenas abre modal; não representa execução.
-- Garantir que `confirmOperation` não gere comprovante de sucesso quando não receber um `executionResult` real.
-- Remover/fechar o fallback atual que cria extrato de sucesso sem resultado de execução, porque esse é um ponto perigoso para experiência financeira.
+- Você fecha a aba e abre a Whaile de novo (nova sessão).
+- Em alguns casos de "hard reload" / abrir em nova aba.
 
-3. Tratar confirmação pendente com segurança
-- Hoje existe um caminho em `useAlfredModalExecution.ts` que, após timeout de confirmação, mostra “transação enviada, pode ter sido concluída”. Vamos manter esse estado como “pendente”, mas impedir que uma mensagem seguinte do usuário faça Alfred transformar isso em “concluído” sem consultar a rede.
-- Para swaps, se houver assinatura, a resposta final deve depender do status on-chain da assinatura; se não houver assinatura, não pode existir mensagem de envio/conclusão.
+Resultado: no primeiro carregamento de cada sessão o cache está vazio e você espera todos os hooks (preços + staking + farming + kamino + ondo + paxg + syrup + liquidez) resolverem antes do número grande e do gráfico aparecerem — daí os ~5s.
 
-4. Verificação on-chain antes de responder sobre carteira
-- Antes de Alfred responder “você não tem BTC” ou listar ativos depois de uma operação, forçar refresh de saldo on-chain quando a pergunta envolver saldos, “tenho sim”, “olha direito”, “meus ativos” ou continuação logo após swap.
-- Usar os dados reais de `UnifiedWalletContext`/RPC como fonte de verdade, não inferir saldo a partir de mensagens anteriores da conversa.
+Além disso, `usePortfolioCalculations` só marca `isReady=true` quando **todos** os preços dos assets com saldo estão disponíveis. Em cold start isso trava a UI até o `useCryptoPrices` popular.
 
-5. Enriquecer snapshot de ativos com valores reais
-- Melhorar o snapshot enviado ao edge function `alfred-chat` para carregar preço USD/BRL de cada SPL relevante, incluindo BTC wrapped, LSTs, RWA e xStocks quando houver preço disponível.
-- Se uma cotação estiver indisponível, Alfred deve mostrar o saldo exato e dizer que a cotação está indisponível, nunca `$0.00` como se fosse valor real.
+## Solução (UI-only, zero risco operacional)
 
-6. Proteger “swap de tudo” contra dust e saldo stale
-- Revalidar o saldo do token de origem imediatamente antes de montar/executar swap de “tudo”.
-- Para SPL tokens como BTC, usar o saldo on-chain bruto atual no momento da execução, não o número arredondado do LLM.
-- Depois de execução confirmada, disparar refresh e só afirmar saldo atualizado depois da nova leitura.
+Manter o cache exatamente com a mesma semântica (leitura só para pintar UI, nunca lido por fluxos de operação), mas com duas mudanças:
 
-7. Validar UX do modal
-- Garantir que todo swap vindo do Alfred abra obrigatoriamente o modal de confirmação antes de qualquer execução.
-- O botão do modal só executa uma vez, exige assinatura, e a conversa só recebe “concluído” depois do resultado real.
+### 1. Trocar `sessionStorage` por `localStorage` em `src/utils/portfolioCache.ts`
+- Persiste entre sessões / reloads / novas abas.
+- Mesmas chaves por wallet, mesma invalidação nos eventos de transação (`transaction-complete`, `swap-completed`, `dex-swap-success`, `portfolio-updated`).
+- TTL aumentado de 5 min para **30 min** (tempo suficiente para render instantâneo; refresh em background sobrescreve com valor fresco em ~1-2s).
 
-Arquivos principais envolvidos
-- `src/hooks/useAlfredChat.ts`
-- `src/hooks/useAlfredModalExecution.ts`
-- `src/hooks/useAlfredOperationExecutor.ts`
-- `src/contexts/UnifiedWalletContext.tsx`
-- `supabase/functions/alfred-chat/index.ts`
+### 2. Não voltar para skeleton se já temos valor pintado
+`usePortfolioCalculations` e `usePortfolioValueHistory` já têm essa lógica, mas vamos endurecer:
+- Se `seed` existe, **nunca** setar `isReady=false` durante o recompute, mesmo que preços estejam faltando temporariamente. O valor cached fica até o fresco chegar.
+- `PortfolioSummary` já usa `isLoading` combinado — vamos garantir que ele leve em conta a presença do seed do gráfico para não mostrar spinner sobre a linha já desenhada.
 
-Resultado esperado
-- Alfred não vai mais dizer que executou algo sem modal/assinatura/resultado real.
-- Alfred não vai negar um saldo existente usando contexto antigo.
-- “Swap de tudo” usará o saldo on-chain atual e não deixará dust evitável.
-- Valores em reais/dólares serão exibidos com precisão ou marcados como cotação indisponível.
+### 3. Persistir imediatamente no primeiro cálculo bem-sucedido
+Hoje o cache é escrito no fim do effect. Vamos garantir que também escreva assim que `portfolioValue` mudar para um número finito > 0, para que mesmo uma navegação rápida capture o valor mais recente.
+
+## O que NÃO vamos mexer
+
+- Nenhum fluxo de operação (Alfred, swaps, staking, RWA, liquidez, lending).
+- Nenhum hook de RPC / Helius / Jupiter.
+- Nenhuma lógica de cálculo de saldos on-chain.
+- Nenhum provider global novo.
+
+Só UI/cache — o pior caso possível é o valor "piscar" uma vez se você fizer uma operação em outra aba, e mesmo isso já é coberto pelos eventos de invalidação.
+
+## Resultado esperado
+
+- Cold start (nova aba, reload duro): número grande + gráfico aparecem **instantâneos** com o último valor conhecido (até 30 min atrás), e são substituídos pelo valor fresco em background.
+- Trocar de página e voltar: instantâneo (já é hoje via sessionStorage, continua igual).
+- Após operação: cache é limpo, próximo mount recalcula do zero — comportamento intencional para não mostrar valor obsoleto após swap.
+
+## Arquivos a alterar
+
+- `src/utils/portfolioCache.ts` — trocar storage e TTL.
+- `src/components/portfolio/hooks/usePortfolioCalculations.ts` — reforçar "não voltar pro skeleton se tem seed".
+- `src/hooks/usePortfolioValueHistory.ts` — mesma proteção no chart.

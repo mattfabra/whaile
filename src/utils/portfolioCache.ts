@@ -11,7 +11,7 @@
  */
 const PREFIX = "portfolio:last:";
 const CHART_PREFIX = "portfolio:chart:";
-const TTL_MS = 5 * 60 * 1000; // 5 minutes
+const TTL_MS = 30 * 60 * 1000; // 30 minutes — cross-session persistence
 
 export interface CachedPortfolio {
   portfolioValue: number;
@@ -35,7 +35,7 @@ export interface CachedChart {
 
 const storage = (): Storage | null => {
   try {
-    return typeof window !== "undefined" ? window.sessionStorage : null;
+    return typeof window !== "undefined" ? window.localStorage : null;
   } catch {
     return null;
   }
