@@ -1,9 +1,15 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useWallet } from "@/contexts/WalletContext";
+import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useCryptoPrices } from "@/services/crypto/priceHooks";
 import { collateralManagementService } from "@/contexts/wallet/hooks/borrowing/collateralManagementService";
 import { calculateAccumulatedInterest } from "@/services/crypto/lending/calculations";
+import {
+  readPortfolioCache,
+  writePortfolioCache,
+  clearPortfolioCache,
+} from "@/utils/portfolioCache";
 
 import { Asset } from "@/types/wallet";
 
@@ -23,12 +29,30 @@ interface UsePortfolioCalculationsOptions {
 export const usePortfolioCalculations = (options: UsePortfolioCalculationsOptions = {}) => {
   const { onchainAssets, useOnchainOnly = false, extraPositionsUsd = 0, assetsReady = true, extraPositionsReady = true } = options;
   const { assets: localAssets, stakingPositions, lendingPositions } = useWallet();
+  const { walletAddress } = useUnifiedWallet();
   const { prices, getPriceBySymbol } = useCryptoPrices();
-  const [portfolioValue, setPortfolioValue] = useState<number | null>(null);
-  const [availableValue, setAvailableValue] = useState<number | null>(null);
-  const [portfolioChange, setPortfolioChange] = useState(0);
-  const [isReady, setIsReady] = useState(false);
+
+  // Optimistic seed from sessionStorage — UI only. If a cache entry for this
+  // wallet exists (< 5 min old), render its number immediately so navigating
+  // back to Home doesn't show a skeleton. The fresh value overrides it as
+  // soon as all downstream hooks are ready.
+  const seed = useMemo(() => readPortfolioCache(walletAddress), [walletAddress]);
+  const [portfolioValue, setPortfolioValue] = useState<number | null>(seed?.portfolioValue ?? null);
+  const [availableValue, setAvailableValue] = useState<number | null>(seed?.availableValue ?? null);
+  const [portfolioChange, setPortfolioChange] = useState(seed?.portfolioChange ?? 0);
+  const [isReady, setIsReady] = useState<boolean>(!!seed);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  // Invalidate the optimistic cache the moment a real transaction happens.
+  // Fresh recompute takes over from that point.
+  useEffect(() => {
+    const drop = () => {
+      if (walletAddress) clearPortfolioCache(walletAddress);
+    };
+    const events = ['transaction-complete', 'swap-completed', 'dex-swap-success', 'portfolio-updated'];
+    events.forEach((e) => window.addEventListener(e, drop));
+    return () => events.forEach((e) => window.removeEventListener(e, drop));
+  }, [walletAddress]);
 
   // Usar assets on-chain quando disponíveis, senão local — memoizar para deps estáveis
   const assets = useMemo(
