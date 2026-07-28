@@ -71,15 +71,15 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
 
   // Enhanced calculation for portfolio value including staking and lending positions
   useEffect(() => {
+    // Don't flash back to skeleton if we already have a value (fresh or cached).
+    const hasExisting = portfolioValue !== null;
     if (!assetsReady || !extraPositionsReady) {
-      setIsReady(false);
+      if (!hasExisting) setIsReady(false);
       return;
     }
 
     if (!Array.isArray(prices) || prices.length === 0) {
-      // Prices not loaded yet — don't publish a value based on mocks.
-      // Keep isReady=false so the UI can show a skeleton.
-      setIsReady(false);
+      if (!hasExisting) setIsReady(false);
       return;
     }
 
