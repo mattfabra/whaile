@@ -150,8 +150,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
     }
 
     if (missingPrice) {
-      // Wait for the remaining real prices before publishing a value.
-      setIsReady(false);
+      if (!hasExisting) setIsReady(false);
       return;
     }
 
