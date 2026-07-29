@@ -67,7 +67,7 @@ export const RwaSection = () => {
         emoji="💵"
         title="Dólar Rendendo"
         description="Seu dinheiro em USDY da Ondo — dólar tokenizado lastreado em títulos do Tesouro dos Estados Unidos, com rendimento diário em dólar."
-        apyText="~4,5% a.a."
+        apyText={`~${fmt(liveApy.rwa.ondoUsdy)}% a.a.`}
         profile="Estável"
         product={kamino}
         investOpen={openState.kamino.invest}
