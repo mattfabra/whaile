@@ -20,6 +20,7 @@ import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
+import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 
 export interface LiquidityPositionLite {
   id: string;
