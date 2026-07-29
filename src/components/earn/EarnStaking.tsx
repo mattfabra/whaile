@@ -52,6 +52,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
 
   const isBusy = isDepositing || isWithdrawing;
   const { rate: usdBrlRate } = useUsdBrlRate();
+  const liveApy = useLiveApyRates();
   const [solUsdPrice, setSolUsdPrice] = useState<number | null>(null);
 
   useEffect(() => {
