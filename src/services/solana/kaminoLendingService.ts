@@ -46,11 +46,22 @@ export interface KaminoReserveInfo {
   totalBorrow: number;
 }
 
-/** Reserve data — best-effort static fallback (Kamino REST is CORS-blocked in browser). */
+/** Reserve data — usa APY ao vivo via edge `apy-rates` (Kamino API); cai em
+ *  fallback estático quando a rota falha. */
 export async function fetchKaminoReserves(): Promise<KaminoReserveInfo[]> {
+  let live: { usdc?: number; usdt?: number; sol?: number } = {};
+  try {
+    const { getLiveApyRates } = await import('@/hooks/useLiveApyRates');
+    const r = await getLiveApyRates();
+    live = { usdc: r.lending.usdc, usdt: r.lending.usdt, sol: r.lending.sol };
+  } catch { /* fallback abaixo */ }
+  const fallback: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
   return LENDING_TOKENS.map(token => ({
     token,
-    supplyApy: token === 'SOL' ? 4.2 : 8.5,
+    supplyApy:
+      token === 'USDC' ? (live.usdc ?? fallback.USDC) :
+      token === 'USDT' ? (live.usdt ?? fallback.USDT) :
+      (live.sol ?? fallback.SOL),
     borrowApy: token === 'SOL' ? 6.1 : 11.3,
     utilization: 0.7,
     totalSupply: 0,
