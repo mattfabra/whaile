@@ -404,7 +404,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           </div>
 
           {/* Preview card */}
-          {brlNum > 0 && !belowMin && !exceedsBalance && !solInsufficient && (
+          {brlNum > 0 && !belowHardMin && !exceedsBalance && !solInsufficient && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               {isPreviewing && !preview && (
                 <div className="flex items-center gap-2 text-muted-foreground">
@@ -446,7 +446,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           )}
 
           {/* Yield simulation */}
-          {brlNum > 0 && !belowMin && (
+          {brlNum > 0 && !belowHardMin && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Rendimento estimado</span>
@@ -514,7 +514,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 isPreviewing ||
                 !preview ||
                 hasPreviewErrors ||
-                belowMin ||
+                belowHardMin ||
                 exceedsBalance ||
                 solInsufficient ||
                 (source === 'SOL' && solUsd === 0)
