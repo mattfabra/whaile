@@ -137,7 +137,7 @@ Quer aproveitar pra fazer algo ou prefere só acompanhar?"
 EXPLICAÇÃO DE PRODUTO (segue a regra educacional acima — máx 6 linhas):
 "**Dólar Rendendo** é dólar digital lastreado em Tesouro dos EUA.
 
-- Rende ~4,5% a.a. em dólar
+- Rende ~{apyOndo} a.a. em dólar
 - Resgate quando quiser, sem prazo mínimo
 
 Quer investir agora ou ver outras opções?"
