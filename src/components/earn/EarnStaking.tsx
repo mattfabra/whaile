@@ -91,13 +91,14 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const stakingSimulation = useMemo(() => {
     const amount = parseFloat(depositAmount);
     if (!amount || amount <= 0) return null;
-    const apy = selectedType === 'classic' ? 0.07 : 0.08;
+    const apyPct = selectedType === 'classic' ? liveApy.staking.bsol : liveApy.staking.jitosol;
+    const apy = (apyPct || 0) / 100;
     const gain1m = amount * (apy / 12);
     const gain6m = amount * (apy / 2);
     const gain1y = amount * apy;
     const brlEquivalent = solUsdPrice && usdBrlRate ? gain1y * solUsdPrice * usdBrlRate : null;
     return { gain1m, gain6m, gain1y, brlEquivalent };
-  }, [depositAmount, selectedType, solUsdPrice, usdBrlRate]);
+  }, [depositAmount, selectedType, solUsdPrice, usdBrlRate, liveApy]);
 
   const handleDeposit = async () => {
     const amount = parseFloat(depositAmount);
