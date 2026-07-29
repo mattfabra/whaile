@@ -31,11 +31,33 @@ export function useTransactionToast() {
     return toastId;
   };
 
+  /**
+   * Called as soon as the signature is broadcast. Keeps the SAME toast id but
+   * upgrades the copy and already exposes the Solscan link, so the user gets
+   * immediate feedback instead of staring at "Enviando..." for 30-60s.
+   */
+  const sent = (
+    toastId: string | number,
+    txSignature?: string,
+    label: string = "Confirmando na rede Solana"
+  ) => {
+    const link = txSignature ? `https://solscan.io/tx/${txSignature}` : "";
+    toast.loading(`${label}...`, {
+      id: toastId,
+      duration: Infinity,
+      description: txSignature ? `Tx: ${txSignature.slice(0, 8)}...` : undefined,
+      action: link
+        ? { label: "Ver no Solscan", onClick: () => window.open(link, "_blank") }
+        : undefined,
+    });
+  };
+
   const confirm = (
     toastId: string | number,
     txSignature?: string,
     label: string = "Operação concluída"
   ) => {
+
     // Dismiss the loading first, then create a brand-new success toast.
     // Avoids any chance of the loading lingering if sonner internally lost
     // track of the id during sequential ops.
