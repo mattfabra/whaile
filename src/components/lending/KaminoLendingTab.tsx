@@ -343,7 +343,7 @@ export function KaminoLendingTab() {
                 </Badge>
               </div>
               <p className="text-sm text-muted-foreground">
-                Seu {tokenInfo.label} é emprestado via Kamino Lend para traders profissionais, gerando rendimento diário. Resgate quando quiser.
+                Seu {tokenInfo.label} é emprestado via Kamino Lend, gerando rendimento diário. Resgate quando quiser.
               </p>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Perfil:</span> <span className="font-medium">{copy.profile}</span></div>
