@@ -46,6 +46,7 @@ async function fetchUsdyBalance(wallet: string): Promise<number | null> {
 export const useOndoUsdyDR = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
+  const APY = useLiveApyRates().rwa.ondoUsdy;
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
   const [earningsUsd, setEarningsUsd] = useState(0);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
