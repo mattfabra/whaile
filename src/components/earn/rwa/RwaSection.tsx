@@ -102,19 +102,6 @@ export const RwaSection = () => {
         defaultInvestAmount={openState.gold.amount}
       />
 
-      <RwaCard
-        emoji="🛡️"
-        title="Investimento Protegido"
-        description="70% protegido em Kamino USDC + 30% rentabilizado via Maple syrupUSDC. Equilíbrio entre proteção e rendimento."
-        apyText="~15% a.a."
-        profile="Misto"
-        product={protectedRwa}
-        investOpen={openState.protected.invest}
-        onInvestOpenChange={(v) => setOpen('protected', 'invest', v)}
-        redeemOpen={openState.protected.redeem}
-        onRedeemOpenChange={(v) => setOpen('protected', 'redeem', v)}
-        defaultInvestAmount={openState.protected.amount}
-      />
     </div>
   );
 };
