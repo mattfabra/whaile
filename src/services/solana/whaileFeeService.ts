@@ -4,10 +4,11 @@ import { supabase } from '@/integrations/supabase/client';
 // Fee wallet
 export const WHAILE_FEE_WALLET = 'remqXNDbFcFy8J69szpv38jYCg6QHfyUXf3cFRuBG9M';
 
-// Fee rates
-export const SWAP_FEE_RATE = 0.001;      // 0.1%
-export const YIELD_FEE_RATE = 0.05;      // 5%
-export const BORROW_FEE_RATE = 0.001;    // 0.1%
+// Fee rates — TEMPORARIAMENTE DESATIVADAS (kill switch global).
+// Para reativar, restaurar: SWAP=0.001, YIELD=0.05, BORROW=0.001.
+export const SWAP_FEE_RATE = 0;
+export const YIELD_FEE_RATE = 0;
+export const BORROW_FEE_RATE = 0;
 
 // Fee calculation helpers
 export const calculateSwapFee = (amount: number): number => amount * SWAP_FEE_RATE;
