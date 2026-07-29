@@ -293,8 +293,12 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     return (kaminoLending.positions || [])
       .filter((p) => p.amount > 0)
       .map((p) => {
-        // APYs aproximadas Kamino supply (mesmas usadas no Alfred)
-        const SUPPLY_APY: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
+        // Kamino supply APY ao vivo (Kamino market metrics API).
+        const SUPPLY_APY: Record<string, number> = {
+          USDC: liveApy.lending.usdc,
+          USDT: liveApy.lending.usdt,
+          SOL: liveApy.lending.sol,
+        };
         return {
           id: `lending-${p.token}`,
           token: p.token,
@@ -304,7 +308,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
           earningsAmount: Math.max(0, p.earningsAmount || 0),
         };
       });
-  }, [kaminoLending.positions]);
+  }, [kaminoLending.positions, liveApy.lending.usdc, liveApy.lending.usdt, liveApy.lending.sol]);
 
   const summary = useMemo(() => {
     const liquidityCurrentUsd = liquidityPositions.reduce(
