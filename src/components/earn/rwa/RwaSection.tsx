@@ -15,6 +15,8 @@ export const RwaSection = () => {
   const maple = useMapleSyrup();
   const protectedRwa = useProtectedRwa();
   const gold = usePaxgGold();
+  const liveApy = useLiveApyRates();
+  const fmt = (n: number) => n.toFixed(1).replace('.', ',');
 
   const [openState, setOpenState] = useState<Record<ProductKey, { invest: boolean; redeem: boolean; amount?: number }>>({
     kamino: { invest: false, redeem: false },
