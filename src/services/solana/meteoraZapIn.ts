@@ -205,6 +205,19 @@ export async function getZapInPreview(
 export const LIQUIDITY_SOL_TOTAL_RESERVE = 0.10;
 
 /**
+ * Valor mínimo (em R$) para abrir uma posição de liquidez.
+ * Abaixo disso, os custos fixos da rede (aluguel da posição + taxas)
+ * — ~0.07 SOL — comem uma fatia grande do depósito. Ver mem://features/solana/liquidity-implementation-spec.
+ *
+ * - HARD: bloqueio duro (botão desabilitado, Alfred não abre modal).
+ * - RECOMMENDED: aviso amarelo, mas usuário pode prosseguir.
+ * - FIXED_COST_SOL_ESTIMATE: usado para calcular o custo em BRL em tempo real.
+ */
+export const LIQUIDITY_MIN_HARD_BRL = 80;
+export const LIQUIDITY_MIN_RECOMMENDED_BRL = 150;
+export const LIQUIDITY_FIXED_COST_SOL_ESTIMATE = 0.07;
+
+/**
  * Validate user has enough balance for the zap-in.
  *
  * When the pool contains SOL and the user pays with SOL, the wallet must retain
