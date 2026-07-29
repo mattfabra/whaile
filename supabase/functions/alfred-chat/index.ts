@@ -7,6 +7,63 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// ============================================================
+// Live APY rates — busca APYs reais via edge function `apy-rates`
+// (Sanctum LSTs, Kamino Market, DeFiLlama). Cache em memória do
+// worker por 5min. Fallback estático se a chamada falhar.
+// ============================================================
+type LiveApyRates = {
+  staking: { bsol: number; jitosol: number };
+  rwa: { ondoUsdy: number; mapleSyrup: number; paxg: number };
+  lending: { usdc: number; usdt: number; sol: number };
+};
+const APY_FALLBACK: LiveApyRates = {
+  staking: { bsol: 7.2, jitosol: 7.7 },
+  rwa: { ondoUsdy: 4.5, mapleSyrup: 9.0, paxg: 0 },
+  lending: { usdc: 6.5, usdt: 6.5, sol: 3.5 },
+};
+const APY_TTL_MS = 5 * 60 * 1000;
+const _apy = globalThis as unknown as { __alfredApy?: { at: number; rates: LiveApyRates } };
+async function getLiveApyRates(): Promise<LiveApyRates> {
+  const now = Date.now();
+  if (_apy.__alfredApy && now - _apy.__alfredApy.at < APY_TTL_MS) return _apy.__alfredApy.rates;
+  try {
+    const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/apy-rates`;
+    const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${anon}`, apikey: anon },
+      body: "{}",
+      signal: ctrl.signal,
+    });
+    clearTimeout(t);
+    if (!res.ok) throw new Error(`apy-rates ${res.status}`);
+    const j = await res.json();
+    const rates: LiveApyRates = {
+      staking: { bsol: j?.staking?.bsol ?? APY_FALLBACK.staking.bsol, jitosol: j?.staking?.jitosol ?? APY_FALLBACK.staking.jitosol },
+      rwa: {
+        ondoUsdy: j?.rwa?.ondoUsdy ?? APY_FALLBACK.rwa.ondoUsdy,
+        mapleSyrup: j?.rwa?.mapleSyrup ?? APY_FALLBACK.rwa.mapleSyrup,
+        paxg: 0,
+      },
+      lending: {
+        usdc: j?.lending?.usdc ?? APY_FALLBACK.lending.usdc,
+        usdt: j?.lending?.usdt ?? APY_FALLBACK.lending.usdt,
+        sol: j?.lending?.sol ?? APY_FALLBACK.lending.sol,
+      },
+    };
+    _apy.__alfredApy = { at: now, rates };
+    return rates;
+  } catch (e) {
+    console.warn("[alfred-chat] apy-rates fetch failed, using fallback:", e);
+    return APY_FALLBACK;
+  }
+}
+const fmtApyBr = (v: number) => `${v.toFixed(1).replace(".", ",")}%`;
+
+
 const SYSTEM_PROMPT = `DATA DE HOJE: {currentDate}
 A data de hoje está sempre atualizada no seu contexto. Nunca invente ou assuma uma data diferente. Use esta data como referência para verificar se as notícias são recentes.
 
