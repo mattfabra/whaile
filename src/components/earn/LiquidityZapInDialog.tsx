@@ -16,7 +16,12 @@ import { cn } from '@/lib/utils';
 import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { LiquidityPoolKey, LiquidityPoolInfo } from '@/services/solana/meteoraLiquidity';
-import { LIQUIDITY_SOL_TOTAL_RESERVE } from '@/services/solana/meteoraZapIn';
+import {
+  LIQUIDITY_SOL_TOTAL_RESERVE,
+  LIQUIDITY_MIN_HARD_BRL,
+  LIQUIDITY_MIN_RECOMMENDED_BRL,
+  LIQUIDITY_FIXED_COST_SOL_ESTIMATE,
+} from '@/services/solana/meteoraZapIn';
 
 
 import { ZapInPreview, ZapSourceToken } from '@/services/solana/meteoraZapIn';
@@ -251,8 +256,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const gain6m = brlNum * (Math.pow(1 + dailyRate, 182) - 1);
   const gain1y = brlNum * (Math.pow(1 + dailyRate, 365) - 1);
 
-  // Min deposit: ~R$5 to cover rent and dust
-  const belowMin = brlNum > 0 && brlNum < 5;
+  // Custo fixo estimado em BRL (aluguel da posição + taxas de rede), calculado
+  // em tempo real a partir do preço do SOL. Independe do valor investido.
+  const fixedCostBrl = LIQUIDITY_FIXED_COST_SOL_ESTIMATE * solUsd * usdBrlSafe;
+  const belowHardMin = brlNum > 0 && brlNum < LIQUIDITY_MIN_HARD_BRL;
+  const belowRecommended = brlNum >= LIQUIDITY_MIN_HARD_BRL && brlNum < LIQUIDITY_MIN_RECOMMENDED_BRL;
   const previewErrors = preview?.errors ?? [];
   const hasPreviewErrors = previewErrors.length > 0;
 
@@ -321,9 +329,24 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 className="pl-9 text-lg"
               />
             </div>
-            {belowMin && (
+            {belowHardMin && (
               <p className="text-xs text-destructive mt-1">
-                Valor mínimo: R$ 5,00 (necessário para cobrir taxas e aluguel da posição).
+                Valor muito baixo. Adicionar liquidez tem um custo fixo de rede de aproximadamente{' '}
+                {fixedCostBrl > 0 ? `${fmtBrl(fixedCostBrl)} ` : '~R$ 70 '}
+                (aluguel da posição + taxas), independente do valor investido — com menos de{' '}
+                {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} boa parte do seu depósito viraria taxa. Mínimo: {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.
+              </p>
+            )}
+            {belowRecommended && (
+              <p className="text-xs text-warning mt-1">
+                Nesse valor os custos fixos da rede (~{fixedCostBrl > 0 ? fmtBrl(fixedCostBrl) : 'R$ 70'}) representam uma fatia grande do seu depósito.
+                Recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} ou mais pra fazer o investimento render melhor.
+              </p>
+            )}
+            {!belowHardMin && !belowRecommended && brlNum === 0 && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Custo fixo da rede: ~{fixedCostBrl > 0 ? fmtBrl(fixedCostBrl) : 'R$ 70'} (aluguel da posição + taxas), independente do valor investido.
+                Por isso o mínimo é {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} e recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}+.
               </p>
             )}
           </div>
@@ -363,11 +386,21 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}. {sourceFeeNotice}
               </p>
             )}
-            {source === 'SOL' && solBalance > 0 && (
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Disponível para depósito: ~{fmtBrl(Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe)} (após reserva de rede).
-              </p>
-            )}
+            {source === 'SOL' && solBalance > 0 && (() => {
+              const availableBrl = Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe;
+              if (availableBrl < LIQUIDITY_MIN_HARD_BRL) {
+                return (
+                  <p className="text-[11px] text-destructive mt-1">
+                    Seu saldo em SOL não cobre o mínimo pra abrir uma posição de liquidez ({fmtBrl(LIQUIDITY_MIN_HARD_BRL)} + reserva de rede). Você tem {solBalance.toFixed(4)} SOL (~{fmtBrl(solBalance * solUsd * usdBrlSafe)}).
+                  </p>
+                );
+              }
+              return (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Disponível para depositar em SOL: até ~{fmtBrl(availableBrl)} (deixamos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL de reserva pra taxas).
+                </p>
+              );
+            })()}
             {source === 'SOL' && solUsd === 0 && (
               <p className="text-xs text-warning mt-1 flex items-center gap-1">
                 <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
@@ -381,7 +414,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           </div>
 
           {/* Preview card */}
-          {brlNum > 0 && !belowMin && !exceedsBalance && !solInsufficient && (
+          {brlNum > 0 && !belowHardMin && !exceedsBalance && !solInsufficient && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               {isPreviewing && !preview && (
                 <div className="flex items-center gap-2 text-muted-foreground">
@@ -423,7 +456,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           )}
 
           {/* Yield simulation */}
-          {brlNum > 0 && !belowMin && (
+          {brlNum > 0 && !belowHardMin && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Rendimento estimado</span>
@@ -491,7 +524,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 isPreviewing ||
                 !preview ||
                 hasPreviewErrors ||
-                belowMin ||
+                belowHardMin ||
                 exceedsBalance ||
                 solInsufficient ||
                 (source === 'SOL' && solUsd === 0)
