@@ -1156,8 +1156,12 @@ export function useAlfredChat() {
         timestamp: new Date(),
       },
     ]);
-    setConfirmationData(null);
+    executingRef.current = null;
+    const pending = pendingConfirmationRef.current;
+    pendingConfirmationRef.current = null;
+    setConfirmationData(pending || null);
   }, []);
+
 
   const dismissConfirmation = useCallback(() => {
     setConfirmationData(null);
