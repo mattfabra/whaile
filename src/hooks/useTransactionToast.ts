@@ -108,5 +108,5 @@ export function useTransactionToast() {
     toast.dismiss(toastId);
   };
 
-  return { start, confirm, pending, fail, dismiss };
+  return { start, sent, confirm, pending, fail, dismiss };
 }
