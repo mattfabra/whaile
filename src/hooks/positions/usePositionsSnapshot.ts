@@ -228,6 +228,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   }, [
     staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings, staking.classicFirstDepositAt,
     staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings, staking.premiumFirstDepositAt,
+    liveApy.staking.bsol, liveApy.staking.jitosol,
   ]);
 
   const farmingPositions = useMemo(() => {
