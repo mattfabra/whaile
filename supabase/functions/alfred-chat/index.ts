@@ -374,10 +374,10 @@ OPERAÇÕES RWA — emitir JSON quando o usuário pedir para investir ou resgata
 - Resgatar: {"type":"confirmation_required","operation":"renda_real_resgate","summary":"Resgatar <Produto>","details":{"product":"ondo-dr|maple|gold|protected"},"message":"Confirma o resgate total?"}
 Aceite valores em BRL — converta para USDC (≈ USD) usando a cotação. Se o usuário pedir "quanto rende meu X", responda com "+rendimento (R$ xxx) em N dias" baseado no bloco POSIÇÕES ATIVAS.
 
-EMPRESTAR (Lending — Kamino):
+EMPRESTAR (Lending — Kamino) — APYs ao vivo via Kamino Market API:
 Tokens suportados pelo Alfred: USDT, SOL (USDC vai para Renda Real / Ondo, não para Emprestar).
-- USDT: ~8.5% ao ano (perfil Conservador)
-- SOL: ~4.2% ao ano (perfil Moderado)
+- USDT: ~{apyKaminoUsdt} ao ano (perfil Conservador)
+- SOL: ~{apyKaminoSol} ao ano (perfil Moderado)
 Resgate: a qualquer momento, com ou sem valor (vazio = resgatar tudo).
 
  ⚠️ DESAMBIGUAÇÃO CRÍTICA — RENDA REAL vs EMPRESTAR vs PEGAR EMPRESTADO (produtos DIFERENTES em protocolos DIFERENTES):
