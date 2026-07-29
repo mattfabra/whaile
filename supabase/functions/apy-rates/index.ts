@@ -127,16 +127,20 @@ async function fetchLlamaRwa(): Promise<{ ondoUsdy?: number; mapleSyrup?: number
 }
 
 async function buildRates(): Promise<Rates> {
-  const [lst, kam, rwa] = await Promise.all([
+  const [lst, lstLlama, kam, rwa] = await Promise.all([
     fetchSanctumLstApys(),
+    fetchLlamaLstApys(),
     fetchKaminoSupplyApys(),
     fetchLlamaRwa(),
   ]);
   const src: Record<string, string> = {};
-  const bsol = lst.bsol ?? FALLBACK.staking.bsol;
-  const jitosol = lst.jitosol ?? FALLBACK.staking.jitosol;
-  src.bsol = lst.bsol != null ? 'sanctum' : 'fallback';
-  src.jitosol = lst.jitosol != null ? 'sanctum' : 'fallback';
+  const bsolLlama = lstLlama.bsol;
+  const jitoLlama = lstLlama.jitosol;
+  const bsol = lst.bsol ?? bsolLlama ?? FALLBACK.staking.bsol;
+  const jitosol = lst.jitosol ?? jitoLlama ?? FALLBACK.staking.jitosol;
+  src.bsol = lst.bsol != null ? 'sanctum' : bsolLlama != null ? 'defillama' : 'fallback';
+  src.jitosol = lst.jitosol != null ? 'sanctum' : jitoLlama != null ? 'defillama' : 'fallback';
+
 
   const usdc = kam.usdc ?? FALLBACK.lending.usdc;
   const usdt = kam.usdt ?? FALLBACK.lending.usdt;
