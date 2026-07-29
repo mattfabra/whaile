@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
+import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 const TIMEOUT_MS = 90_000;
 
@@ -32,7 +33,7 @@ export const RwaRedeemModal = ({
         ),
       ]);
       if (res.success) {
-        toast.success(`Resgate de ${title} confirmado!`);
+        emitOperationReceipt({ kind: 'renda_real_resgate', title: `Resgate de ${title} confirmado`, txSignature: (res as any).txSignature });
       } else {
         toast.error(res.error || 'Falha no resgate');
       }

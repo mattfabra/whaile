@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { UseRwaProduct } from '@/hooks/rwa/useKaminoUsdc';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
+import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 const TIMEOUT_MS = 90_000;
 
@@ -43,7 +44,7 @@ export const RwaInvestModal = ({
         ),
       ]);
       if (res.success) {
-        toast.success(`Investimento em ${title} confirmado!`);
+        emitOperationReceipt({ kind: 'renda_real', title: `Investimento em ${title} confirmado`, sent: `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, txSignature: (res as any).txSignature });
         onOpenChange(false);
       } else {
         toast.error(res.error || 'Falha no investimento');

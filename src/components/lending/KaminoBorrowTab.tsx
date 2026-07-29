@@ -36,6 +36,7 @@ import {
   type KaminoReserveInfo,
 } from '@/services/solana/kaminoLendingService';
 import { calculateBorrowFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 const MAX_LTV_UX = 0.50; // Whaile UX cap — máximo 50% do colateral
 
@@ -186,7 +187,7 @@ export function KaminoBorrowTab() {
         }
       }
 
-      toast.success('Empréstimo realizado com sucesso!');
+      emitOperationReceipt({ kind: 'pegar_emprestado', received: `${amount}`, detail: 'Kamino', txSignature: (result as any)?.txSignature });
       setOpenWizard(false);
       setCollateralAmount('');
       setBorrowPct(25);
@@ -217,7 +218,7 @@ export function KaminoBorrowTab() {
       const signed = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signed);
       if (!result.success) throw new Error(result.error || 'Falha ao pagar');
-      toast.success('Pagamento realizado!');
+      emitOperationReceipt({ kind: 'pagar_emprestimo', sent: `${amount}`, detail: 'Kamino', txSignature: (result as any)?.txSignature });
       setRepayToken(null);
       setRepayAmount('');
       window.dispatchEvent(new CustomEvent('portfolio-updated'));
@@ -239,7 +240,7 @@ export function KaminoBorrowTab() {
       const signed = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signed);
       if (!result.success) throw new Error(result.error || 'Falha ao adicionar garantia');
-      toast.success('Garantia adicionada!');
+      emitOperationReceipt({ kind: 'emprestar', title: 'Garantia adicionada', sent: `${amount}`, detail: 'Kamino', txSignature: (result as any)?.txSignature });
       setAddCollatToken(null);
       setAddCollatAmount('');
       window.dispatchEvent(new CustomEvent('portfolio-updated'));

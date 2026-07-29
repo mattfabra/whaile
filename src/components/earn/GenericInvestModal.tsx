@@ -8,6 +8,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useUsdBrlRate } from '@/hooks/useUsdBrlRate';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Info } from 'lucide-react';
+import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 interface GenericInvestModalProps {
   open: boolean;
@@ -46,7 +47,7 @@ export const GenericInvestModal = ({
     const result = await deposit(numAmount);
     if (result.success) {
       setSuccess(true);
-      toast.success('Investimento realizado com sucesso!');
+      emitOperationReceipt({ kind: 'renda_real', sent: `R$ ${formatBrl(numAmount)}`, detail: `APY ~${apyPercent}%`, txSignature: (result as any).txSignature });
       onSuccess?.();
     } else {
       toast.error(result.error || 'Erro ao realizar investimento');
