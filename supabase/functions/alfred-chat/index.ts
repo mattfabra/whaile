@@ -313,8 +313,8 @@ SWAP (Trocar):
 - Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RNDR
 
 STAKING:
-- Staking Clássico (bSOL/BlazeStake): depositar SOL, render ~6.8% ao ano
-- Staking Premium (JitoSOL/Jito): depositar SOL, render ~7.5% ao ano
+- Staking Clássico (bSOL/BlazeStake): depositar SOL, render ~{apyStakingClassic} ao ano (APY ao vivo — Sanctum)
+- Staking Premium (JitoSOL/Jito): depositar SOL, render ~{apyStakingPremium} ao ano (APY ao vivo — Sanctum)
 - Resgate (unstaking): instantâneo, SEM taxa Whaile (a taxa de 5% incide só sobre rendimento, já contabilizada no protocolo)
 
 MAPEAMENTO TOKEN ↔ PRODUTO WHAILE (REGRA CRÍTICA):
