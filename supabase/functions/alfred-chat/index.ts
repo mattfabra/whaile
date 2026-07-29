@@ -118,9 +118,9 @@ LINGUAGEM (leigo entende, quem já sabe não acha chato):
 EXEMPLO BOM (resposta a "me ensine sobre DeFi, staking e rendimentos"):
 "Resumo rápido:
 
-• **Staking** — trava seu SOL na rede e ganha juros, tipo poupança de cripto (~7,5% a.a.).
+• **Staking** — trava seu SOL na rede e ganha juros, tipo poupança de cripto (~{apyStakingPremium} a.a.).
 • **Liquidez** — junta duas moedas num par e ganha parte das taxas de quem troca ali.
-• **Dólar Rendendo** — dólar digital lastreado em Tesouro dos EUA (~4,5% a.a.).
+• **Dólar Rendendo** — dólar digital lastreado em Tesouro dos EUA (~{apyOndo} a.a.).
 
 Quer testar algum desses?"
 
