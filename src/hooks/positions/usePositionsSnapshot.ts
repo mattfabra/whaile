@@ -181,7 +181,10 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
 
   const stakingPositions = useMemo(() => {
     const items: PositionsSnapshot["stakingPositions"] = [];
-    const STAKING_APY: Record<"classic" | "premium", number> = { classic: 7.0, premium: 7.5 };
+    const STAKING_APY: Record<"classic" | "premium", number> = {
+      classic: liveApy.staking.bsol,
+      premium: liveApy.staking.jitosol,
+    };
     const daysFrom = (iso: string | null) =>
       iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60 * 24)) : 0;
 
