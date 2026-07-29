@@ -16,6 +16,7 @@ import { jupiterService } from '@/services/solana/jupiterService';
 import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/services/solana/rpcCache';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
+import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 import { getRwaTokenUsdRate } from './rwaPriceCache';
 import {
   getCachedRwaBalance,
@@ -43,6 +44,7 @@ async function fetchSyrupBalance(wallet: string): Promise<number | null> {
 export const useMapleSyrup = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
+  const apy = useLiveApyRates().rwa.mapleSyrup;
   // Seed from cross-instance cache so newly mounted components don't start
   // at 0 and stay at 0 when their first refresh hits a transient error.
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
@@ -276,5 +278,5 @@ export const useMapleSyrup = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, earningsUsd, status, error, firstDepositAt, apy: 8, deposit, withdraw, refresh, isReady: hasLoaded };
+  return { balance, earningsUsd, status, error, firstDepositAt, apy, deposit, withdraw, refresh, isReady: hasLoaded };
 };

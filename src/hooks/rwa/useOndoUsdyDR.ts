@@ -28,11 +28,11 @@ import {
   emitRwaBalanceChanged,
   subscribeRwaBalanceChanged,
 } from './rwaBalanceCache';
+import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 
 
 const USDY_MINT = 'A1KLoBrKBde8Ty9qtNQUtq3C2ortoC3u7twggz7sEto6';
 const ASSET = 'ONDO-USDY-DR';
-const APY = 4.5;
 
 async function fetchUsdyBalance(wallet: string): Promise<number | null> {
   try {
@@ -46,6 +46,7 @@ async function fetchUsdyBalance(wallet: string): Promise<number | null> {
 export const useOndoUsdyDR = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
+  const APY = useLiveApyRates().rwa.ondoUsdy;
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
   const [earningsUsd, setEarningsUsd] = useState(0);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);

@@ -20,6 +20,7 @@ import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
+import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 
 export interface LiquidityPositionLite {
   id: string;
@@ -108,6 +109,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const protectedRwa = useProtectedRwa();
   const gold = usePaxgGold();
   const kaminoLending = useKaminoLendingPositions(address);
+  const liveApy = useLiveApyRates();
 
   const isReady =
     (!isAuthenticated || !address) ||
@@ -179,7 +181,10 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
 
   const stakingPositions = useMemo(() => {
     const items: PositionsSnapshot["stakingPositions"] = [];
-    const STAKING_APY: Record<"classic" | "premium", number> = { classic: 7.0, premium: 7.5 };
+    const STAKING_APY: Record<"classic" | "premium", number> = {
+      classic: liveApy.staking.bsol,
+      premium: liveApy.staking.jitosol,
+    };
     const daysFrom = (iso: string | null) =>
       iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60 * 24)) : 0;
 
@@ -223,6 +228,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   }, [
     staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings, staking.classicFirstDepositAt,
     staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings, staking.premiumFirstDepositAt,
+    liveApy.staking.bsol, liveApy.staking.jitosol,
   ]);
 
   const farmingPositions = useMemo(() => {
@@ -287,8 +293,12 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     return (kaminoLending.positions || [])
       .filter((p) => p.amount > 0)
       .map((p) => {
-        // APYs aproximadas Kamino supply (mesmas usadas no Alfred)
-        const SUPPLY_APY: Record<string, number> = { USDC: 8.5, USDT: 8.5, SOL: 4.2 };
+        // Kamino supply APY ao vivo (Kamino market metrics API).
+        const SUPPLY_APY: Record<string, number> = {
+          USDC: liveApy.lending.usdc,
+          USDT: liveApy.lending.usdt,
+          SOL: liveApy.lending.sol,
+        };
         return {
           id: `lending-${p.token}`,
           token: p.token,
@@ -298,7 +308,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
           earningsAmount: Math.max(0, p.earningsAmount || 0),
         };
       });
-  }, [kaminoLending.positions]);
+  }, [kaminoLending.positions, liveApy.lending.usdc, liveApy.lending.usdt, liveApy.lending.sol]);
 
   const summary = useMemo(() => {
     const liquidityCurrentUsd = liquidityPositions.reduce(

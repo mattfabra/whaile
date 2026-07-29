@@ -7,6 +7,63 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// ============================================================
+// Live APY rates — busca APYs reais via edge function `apy-rates`
+// (Sanctum LSTs, Kamino Market, DeFiLlama). Cache em memória do
+// worker por 5min. Fallback estático se a chamada falhar.
+// ============================================================
+type LiveApyRates = {
+  staking: { bsol: number; jitosol: number };
+  rwa: { ondoUsdy: number; mapleSyrup: number; paxg: number };
+  lending: { usdc: number; usdt: number; sol: number };
+};
+const APY_FALLBACK: LiveApyRates = {
+  staking: { bsol: 7.2, jitosol: 7.7 },
+  rwa: { ondoUsdy: 4.5, mapleSyrup: 9.0, paxg: 0 },
+  lending: { usdc: 6.5, usdt: 6.5, sol: 3.5 },
+};
+const APY_TTL_MS = 5 * 60 * 1000;
+const _apy = globalThis as unknown as { __alfredApy?: { at: number; rates: LiveApyRates } };
+async function getLiveApyRates(): Promise<LiveApyRates> {
+  const now = Date.now();
+  if (_apy.__alfredApy && now - _apy.__alfredApy.at < APY_TTL_MS) return _apy.__alfredApy.rates;
+  try {
+    const url = `${Deno.env.get("SUPABASE_URL")}/functions/v1/apy-rates`;
+    const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${anon}`, apikey: anon },
+      body: "{}",
+      signal: ctrl.signal,
+    });
+    clearTimeout(t);
+    if (!res.ok) throw new Error(`apy-rates ${res.status}`);
+    const j = await res.json();
+    const rates: LiveApyRates = {
+      staking: { bsol: j?.staking?.bsol ?? APY_FALLBACK.staking.bsol, jitosol: j?.staking?.jitosol ?? APY_FALLBACK.staking.jitosol },
+      rwa: {
+        ondoUsdy: j?.rwa?.ondoUsdy ?? APY_FALLBACK.rwa.ondoUsdy,
+        mapleSyrup: j?.rwa?.mapleSyrup ?? APY_FALLBACK.rwa.mapleSyrup,
+        paxg: 0,
+      },
+      lending: {
+        usdc: j?.lending?.usdc ?? APY_FALLBACK.lending.usdc,
+        usdt: j?.lending?.usdt ?? APY_FALLBACK.lending.usdt,
+        sol: j?.lending?.sol ?? APY_FALLBACK.lending.sol,
+      },
+    };
+    _apy.__alfredApy = { at: now, rates };
+    return rates;
+  } catch (e) {
+    console.warn("[alfred-chat] apy-rates fetch failed, using fallback:", e);
+    return APY_FALLBACK;
+  }
+}
+const fmtApyBr = (v: number) => `${v.toFixed(1).replace(".", ",")}%`;
+
+
 const SYSTEM_PROMPT = `DATA DE HOJE: {currentDate}
 A data de hoje está sempre atualizada no seu contexto. Nunca invente ou assuma uma data diferente. Use esta data como referência para verificar se as notícias são recentes.
 
@@ -118,9 +175,9 @@ LINGUAGEM (leigo entende, quem já sabe não acha chato):
 EXEMPLO BOM (resposta a "me ensine sobre DeFi, staking e rendimentos"):
 "Resumo rápido:
 
-• **Staking** — trava seu SOL na rede e ganha juros, tipo poupança de cripto (~7,5% a.a.).
+• **Staking** — trava seu SOL na rede e ganha juros, tipo poupança de cripto (~{apyStakingPremium} a.a.).
 • **Liquidez** — junta duas moedas num par e ganha parte das taxas de quem troca ali.
-• **Dólar Rendendo** — dólar digital lastreado em Tesouro dos EUA (~4,5% a.a.).
+• **Dólar Rendendo** — dólar digital lastreado em Tesouro dos EUA (~{apyOndo} a.a.).
 
 Quer testar algum desses?"
 
@@ -137,7 +194,7 @@ Quer aproveitar pra fazer algo ou prefere só acompanhar?"
 EXPLICAÇÃO DE PRODUTO (segue a regra educacional acima — máx 6 linhas):
 "**Dólar Rendendo** é dólar digital lastreado em Tesouro dos EUA.
 
-- Rende ~4,5% a.a. em dólar
+- Rende ~{apyOndo} a.a. em dólar
 - Resgate quando quiser, sem prazo mínimo
 
 Quer investir agora ou ver outras opções?"
@@ -313,8 +370,8 @@ SWAP (Trocar):
 - Tokens disponíveis: SOL, USDT, USDC, Bitcoin, Ethereum, BONK, JUP, RAY, PYTH, RNDR
 
 STAKING:
-- Staking Clássico (bSOL/BlazeStake): depositar SOL, render ~6.8% ao ano
-- Staking Premium (JitoSOL/Jito): depositar SOL, render ~7.5% ao ano
+- Staking Clássico (bSOL/BlazeStake): depositar SOL, render ~{apyStakingClassic} ao ano (APY ao vivo — Sanctum)
+- Staking Premium (JitoSOL/Jito): depositar SOL, render ~{apyStakingPremium} ao ano (APY ao vivo — Sanctum)
 - Resgate (unstaking): instantâneo, SEM taxa Whaile (a taxa de 5% incide só sobre rendimento, já contabilizada no protocolo)
 
 MAPEAMENTO TOKEN ↔ PRODUTO WHAILE (REGRA CRÍTICA):
@@ -334,19 +391,19 @@ ATENÇÃO: A Whaile NÃO TEM produto de Farming. NUNCA mencione "farming", "grup
 RENDA REAL — REGRA ABSOLUTA E INEGOCIÁVEL:
 A Whaile tem EXATAMENTE 4 (QUATRO) produtos de Renda Real. Nem mais, nem menos. NUNCA invente, agrupe por "Conservador/Moderado/Arrojado", nem cite qualquer produto fora desta lista:
 
-1. 💵 "Dólar Rendendo" — Ondo Finance USDY, ~4,5% a.a. em USDC, perfil Conservador. (productKey: ondo-dr)
+1. 💵 "Dólar Rendendo" — Ondo Finance USDY, ~{apyOndo} a.a. em USDC, perfil Conservador. (productKey: ondo-dr)
    • O que é: USDY é um token da Ondo Finance, lastreado 1:1 em títulos do Tesouro americano (T-Bills) e depósitos bancários regulados nos EUA.
    • De onde vem o rendimento: dos juros pagos pelo governo americano nos T-Bills.
    • Como é distribuído: por rebase — o preço do USDY sobe em relação ao USD ao longo do tempo.
    • Resgate a qualquer momento (Ondo → USDC via Jupiter).
-2. 🇺🇸 "Renda Fixa Americana" — Maple Finance syrupUSDC, ~8% a.a., perfil Estável. (productKey: maple)
+2. 🇺🇸 "Renda Fixa Americana" — Maple Finance syrupUSDC, ~{apyMaple} a.a., perfil Estável. (productKey: maple)
 3. 🥇 "Ouro Digital" — Paxos Gold (PAXG) na Solana, sem juros — rendimento vem da valorização do ouro em dólar. Perfil Reserva de Valor. (productKey: gold)
    • O que é: PAXG é um token da Paxos onde cada unidade equivale a 1 onça troy de ouro físico (LBMA-approved) custodiado em cofres em Londres.
    • De onde vem o "rendimento": NÃO é juro. É a variação do preço do ouro em dólar. O ouro é o clássico protetor contra inflação e crises.
    • Como funciona na Whaile: USDC entra → swap via Jupiter para PAXG → PAXG fica na carteira do usuário → resgate faz o caminho inverso (PAXG → USDC).
    • Sem prazo mínimo, resgate a qualquer momento.
    • IMPORTANTE: Ouro NÃO paga juros. Não invente APY para ouro. Diga "rende conforme o preço do ouro em dólar".
-4. 🛡️ "Investimento Protegido" — 70% Ondo USDY + 30% Maple syrupUSDC, ~5,55% a.a. (média ponderada), perfil Misto. (productKey: protected)
+4. 🛡️ "Investimento Protegido" — 70% Ondo USDY + 30% Maple syrupUSDC, ~{apyProtected} a.a. (média ponderada ao vivo), perfil Misto. (productKey: protected)
 
 PRODUTOS PROIBIDOS — NUNCA, JAMAIS mencione (não existem na Whaile):
 Kamino como Renda Real (Kamino é APENAS Emprestar/Pegar Emprestado), Marginfi, Meteora Vaults USDC, Parcl, "Dólar Todo Dia", "Dólar com Proteção", "Dólar no Piloto Automático", "Financie o Mundo", "Mercado Imobiliário Global", "RWA Imobiliário", categorias "Conservador/Moderado/Arrojado", "Em breve".
@@ -355,10 +412,14 @@ TEMPLATE OBRIGATÓRIO quando o usuário perguntar sobre Renda Real, "quero inves
 
 A Whaile tem 4 opções de Renda Real:
 
-• 💵 Dólar Rendendo — ~4,5% a.a. (Ondo, USDY / Treasuries dos EUA)
-• 🇺🇸 Renda Fixa Americana — ~8% a.a. (Maple, syrupUSDC)
+• 💵 Dólar Rendendo — ~{apyOndo} a.a. (Ondo, USDY / Treasuries dos EUA)
+
+• 🇺🇸 Renda Fixa Americana — ~{apyMaple} a.a. (Maple, syrupUSDC)
+
 • 🥇 Ouro Digital — variação do ouro em dólar (Paxos, PAXG)
-• 🛡️ Investimento Protegido — ~5,55% a.a. (70% Ondo + 30% Maple)
+
+• 🛡️ Investimento Protegido — ~{apyProtected} a.a. (70% Ondo + 30% Maple)
+
 
 Qual deles te interessa?
 
@@ -370,10 +431,10 @@ OPERAÇÕES RWA — emitir JSON quando o usuário pedir para investir ou resgata
 - Resgatar: {"type":"confirmation_required","operation":"renda_real_resgate","summary":"Resgatar <Produto>","details":{"product":"ondo-dr|maple|gold|protected"},"message":"Confirma o resgate total?"}
 Aceite valores em BRL — converta para USDC (≈ USD) usando a cotação. Se o usuário pedir "quanto rende meu X", responda com "+rendimento (R$ xxx) em N dias" baseado no bloco POSIÇÕES ATIVAS.
 
-EMPRESTAR (Lending — Kamino):
+EMPRESTAR (Lending — Kamino) — APYs ao vivo via Kamino Market API:
 Tokens suportados pelo Alfred: USDT, SOL (USDC vai para Renda Real / Ondo, não para Emprestar).
-- USDT: ~8.5% ao ano (perfil Conservador)
-- SOL: ~4.2% ao ano (perfil Moderado)
+- USDT: ~{apyKaminoUsdt} ao ano (perfil Conservador)
+- SOL: ~{apyKaminoSol} ao ano (perfil Moderado)
 Resgate: a qualquer momento, com ou sem valor (vazio = resgatar tudo).
 
  ⚠️ DESAMBIGUAÇÃO CRÍTICA — RENDA REAL vs EMPRESTAR vs PEGAR EMPRESTADO (produtos DIFERENTES em protocolos DIFERENTES):
@@ -1163,6 +1224,7 @@ async function buildUserAssetsContext(
   walletAddress?: string
 ): Promise<string> {
   if (!assets) return "";
+  const liveApy = await getLiveApyRates();
   const walletHeader = walletAddress
     ? `CARTEIRA DO USUÁRIO (endereço público, rede Solana — mesma para SOL, USDC, USDT, BTC/ETH wrapped e LSTs):\n${walletAddress}\n\n`
     : "";
@@ -1328,11 +1390,11 @@ async function buildUserAssetsContext(
   const hasPremiumInPositions = (p.staking || []).some(s => s.type === "premium" && (s.tokenBalance > 0 || s.solEquivalent > 0));
   if (bSolToken && bSolToken.amount > 0 && !hasClassicInPositions) {
     const solEq = bSolToken.amount * LST_SOL_RATE[BSOL_MINT];
-    posLines.push(`- Staking Clássico (bSOL/BlazeStake): ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~6.8% [derivado do saldo on-chain]`);
+    posLines.push(`- Staking Clássico (bSOL/BlazeStake): ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~${fmtApyBr(liveApy.staking.bsol)} [derivado do saldo on-chain, APY ao vivo via Sanctum]`);
   }
   if (jitoSolToken && jitoSolToken.amount > 0 && !hasPremiumInPositions) {
     const solEq = jitoSolToken.amount * LST_SOL_RATE[JITOSOL_MINT];
-    posLines.push(`- Staking Premium (JitoSOL/Jito): ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~7.5% [derivado do saldo on-chain]`);
+    posLines.push(`- Staking Premium (JitoSOL/Jito): ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~${fmtApyBr(liveApy.staking.jitosol)} [derivado do saldo on-chain, APY ao vivo via Sanctum]`);
   }
   for (const f of p.farming || []) {
     const a = f.tokenASymbol || "A"; const b = f.tokenBSymbol || "B";
@@ -1618,7 +1680,7 @@ Quando o usuário perguntar "como está a Tesla?", "e a Apple?", "o que está ac
 
 // --- Portfolio ---
 
-function buildSystemPrompt(
+async function buildSystemPrompt(
   userName: string,
   userLevel: string,
   portfolio: string,
@@ -1626,18 +1688,34 @@ function buildSystemPrompt(
   memberSince: string,
   realtimeData: string,
   userAssetsContext: string
-): string {
+): Promise<string> {
   const currentDate = new Date().toLocaleDateString('pt-BR', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
+  const apy = await getLiveApyRates();
+  const apyOndo = fmtApyBr(apy.rwa.ondoUsdy);
+  const apyMaple = fmtApyBr(apy.rwa.mapleSyrup);
+  const apyClassic = fmtApyBr(apy.staking.bsol);
+  const apyPremium = fmtApyBr(apy.staking.jitosol);
+  const apyKUsdt = fmtApyBr(apy.lending.usdt);
+  const apyKSol = fmtApyBr(apy.lending.sol);
+  // Investimento Protegido = 70% Ondo + 30% Maple.
+  const apyProtected = fmtApyBr(apy.rwa.ondoUsdy * 0.7 + apy.rwa.mapleSyrup * 0.3);
   return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
-    .replace("{currentDate}", currentDate)
-    .replace("{userName}", userName || "Usuário")
-    .replace("{userLevel}", userLevel || "iniciante")
-    .replace("{userPortfolio}", portfolio || "Nenhum investimento ainda")
-    .replace("{totalYield}", totalYield || "R$ 0,00")
-    .replace("{memberSince}", memberSince || "hoje")
-    .replace("{realtimeData}", realtimeData || "Dados em tempo real indisponíveis no momento. Use valores de referência.");
+    .replaceAll("{currentDate}", currentDate)
+    .replaceAll("{userName}", userName || "Usuário")
+    .replaceAll("{userLevel}", userLevel || "iniciante")
+    .replaceAll("{userPortfolio}", portfolio || "Nenhum investimento ainda")
+    .replaceAll("{totalYield}", totalYield || "R$ 0,00")
+    .replaceAll("{memberSince}", memberSince || "hoje")
+    .replaceAll("{realtimeData}", realtimeData || "Dados em tempo real indisponíveis no momento. Use valores de referência.")
+    .replaceAll("{apyOndo}", apyOndo)
+    .replaceAll("{apyMaple}", apyMaple)
+    .replaceAll("{apyProtected}", apyProtected)
+    .replaceAll("{apyStakingClassic}", apyClassic)
+    .replaceAll("{apyStakingPremium}", apyPremium)
+    .replaceAll("{apyKaminoUsdt}", apyKUsdt)
+    .replaceAll("{apyKaminoSol}", apyKSol);
 }
 
 async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
@@ -1782,7 +1860,7 @@ serve(async (req: Request) => {
       : "";
     const realtimeData = [prices, xstockPrices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
-    const systemPrompt = buildSystemPrompt(
+    const systemPrompt = await buildSystemPrompt(
       userProfile?.userName || "Usuário",
       userProfile?.userLevel || "iniciante",
       portfolioData.portfolio,
