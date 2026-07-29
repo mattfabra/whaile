@@ -256,8 +256,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const gain6m = brlNum * (Math.pow(1 + dailyRate, 182) - 1);
   const gain1y = brlNum * (Math.pow(1 + dailyRate, 365) - 1);
 
-  // Min deposit: ~R$5 to cover rent and dust
-  const belowMin = brlNum > 0 && brlNum < 5;
+  // Custo fixo estimado em BRL (aluguel da posição + taxas de rede), calculado
+  // em tempo real a partir do preço do SOL. Independe do valor investido.
+  const fixedCostBrl = LIQUIDITY_FIXED_COST_SOL_ESTIMATE * solUsd * usdBrlSafe;
+  const belowHardMin = brlNum > 0 && brlNum < LIQUIDITY_MIN_HARD_BRL;
+  const belowRecommended = brlNum >= LIQUIDITY_MIN_HARD_BRL && brlNum < LIQUIDITY_MIN_RECOMMENDED_BRL;
   const previewErrors = preview?.errors ?? [];
   const hasPreviewErrors = previewErrors.length > 0;
 
