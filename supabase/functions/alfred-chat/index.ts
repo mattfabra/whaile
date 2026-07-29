@@ -1680,7 +1680,7 @@ Quando o usuário perguntar "como está a Tesla?", "e a Apple?", "o que está ac
 
 // --- Portfolio ---
 
-function buildSystemPrompt(
+async function buildSystemPrompt(
   userName: string,
   userLevel: string,
   portfolio: string,
@@ -1688,18 +1688,34 @@ function buildSystemPrompt(
   memberSince: string,
   realtimeData: string,
   userAssetsContext: string
-): string {
+): Promise<string> {
   const currentDate = new Date().toLocaleDateString('pt-BR', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
+  const apy = await getLiveApyRates();
+  const apyOndo = fmtApyBr(apy.rwa.ondoUsdy);
+  const apyMaple = fmtApyBr(apy.rwa.mapleSyrup);
+  const apyClassic = fmtApyBr(apy.staking.bsol);
+  const apyPremium = fmtApyBr(apy.staking.jitosol);
+  const apyKUsdt = fmtApyBr(apy.lending.usdt);
+  const apyKSol = fmtApyBr(apy.lending.sol);
+  // Investimento Protegido = 70% Ondo + 30% Maple.
+  const apyProtected = fmtApyBr(apy.rwa.ondoUsdy * 0.7 + apy.rwa.mapleSyrup * 0.3);
   return (SYSTEM_PROMPT + ASSETS_PROMPT_ADDITION + WHAILE_NAVIGATION_PROMPT + XSTOCKS_PROMPT + WALLET_ADDRESS_PROMPT + (userAssetsContext ? `\n\n${userAssetsContext}\n` : ""))
-    .replace("{currentDate}", currentDate)
-    .replace("{userName}", userName || "Usuário")
-    .replace("{userLevel}", userLevel || "iniciante")
-    .replace("{userPortfolio}", portfolio || "Nenhum investimento ainda")
-    .replace("{totalYield}", totalYield || "R$ 0,00")
-    .replace("{memberSince}", memberSince || "hoje")
-    .replace("{realtimeData}", realtimeData || "Dados em tempo real indisponíveis no momento. Use valores de referência.");
+    .replaceAll("{currentDate}", currentDate)
+    .replaceAll("{userName}", userName || "Usuário")
+    .replaceAll("{userLevel}", userLevel || "iniciante")
+    .replaceAll("{userPortfolio}", portfolio || "Nenhum investimento ainda")
+    .replaceAll("{totalYield}", totalYield || "R$ 0,00")
+    .replaceAll("{memberSince}", memberSince || "hoje")
+    .replaceAll("{realtimeData}", realtimeData || "Dados em tempo real indisponíveis no momento. Use valores de referência.")
+    .replaceAll("{apyOndo}", apyOndo)
+    .replaceAll("{apyMaple}", apyMaple)
+    .replaceAll("{apyProtected}", apyProtected)
+    .replaceAll("{apyStakingClassic}", apyClassic)
+    .replaceAll("{apyStakingPremium}", apyPremium)
+    .replaceAll("{apyKaminoUsdt}", apyKUsdt)
+    .replaceAll("{apyKaminoSol}", apyKSol);
 }
 
 async function fetchPortfolio(supabaseAdmin: any, walletAddress: string) {
