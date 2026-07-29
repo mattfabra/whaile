@@ -166,11 +166,12 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     } catch {}
   };
 
+  const fmtApy = (n: number) => (n > 0 ? n.toFixed(1).replace('.', ',') : '—');
   const options = [
     {
       type: 'classic' as StakingType,
       title: 'Rendimento Clássico',
-      rate: '~7% ao ano',
+      rate: `~${fmtApy(liveApy.staking.bsol)}% ao ano`,
       tokenLabel: 'bSOL',
       tokenBalance: classicBalance,
       balance: classicSolEquivalent,
@@ -180,7 +181,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     {
       type: 'premium' as StakingType,
       title: 'Rendimento Premium',
-      rate: '~8% ao ano',
+      rate: `~${fmtApy(liveApy.staking.jitosol)}% ao ano`,
       tokenLabel: 'JitoSOL',
       tokenBalance: premiumBalance,
       balance: premiumSolEquivalent,
