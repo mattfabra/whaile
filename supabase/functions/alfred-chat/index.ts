@@ -1860,7 +1860,7 @@ serve(async (req: Request) => {
       : "";
     const realtimeData = [prices, xstockPrices, usdBrlText, newsBlock, noFreshNews].filter(Boolean).join("\n");
 
-    const systemPrompt = buildSystemPrompt(
+    const systemPrompt = await buildSystemPrompt(
       userProfile?.userName || "Usuário",
       userProfile?.userLevel || "iniciante",
       portfolioData.portfolio,
