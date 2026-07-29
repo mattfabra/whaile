@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, HandCoins, Wallet } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { ArrowLeft, HandCoins, Wallet, Clock } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { KaminoLendingTab } from "@/components/lending/KaminoLendingTab";
-import { KaminoBorrowTab } from "@/components/lending/KaminoBorrowTab";
 
 const LendingPage = () => {
   const navigate = useNavigate();
