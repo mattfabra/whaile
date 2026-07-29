@@ -187,7 +187,7 @@ export function KaminoBorrowTab() {
         }
       }
 
-      emitOperationReceipt({ kind: 'pegar_emprestado', received: `${amount}`, detail: 'Kamino', txSignature: (result as any)?.txSignature });
+      emitOperationReceipt({ kind: 'pegar_emprestado', received: `${targetBorrowAmount} ${borrowToken}`, detail: `Garantia: ${collateralAmount} ${collateralToken}`, txSignature: borrowResult.txSignature });
       setOpenWizard(false);
       setCollateralAmount('');
       setBorrowPct(25);
@@ -218,7 +218,7 @@ export function KaminoBorrowTab() {
       const signed = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signed);
       if (!result.success) throw new Error(result.error || 'Falha ao pagar');
-      emitOperationReceipt({ kind: 'pagar_emprestimo', sent: `${amount}`, detail: 'Kamino', txSignature: (result as any)?.txSignature });
+      emitOperationReceipt({ kind: 'pagar_emprestimo', sent: isAllIntent ? `tudo (${repayToken})` : `${numeric} ${repayToken}`, detail: 'Kamino', txSignature: result.txSignature });
       setRepayToken(null);
       setRepayAmount('');
       window.dispatchEvent(new CustomEvent('portfolio-updated'));
@@ -240,7 +240,7 @@ export function KaminoBorrowTab() {
       const signed = await signVersionedTx(tx, address);
       const result = await sendKaminoLendingTransaction(signed);
       if (!result.success) throw new Error(result.error || 'Falha ao adicionar garantia');
-      emitOperationReceipt({ kind: 'emprestar', title: 'Garantia adicionada', sent: `${amount}`, detail: 'Kamino', txSignature: (result as any)?.txSignature });
+      emitOperationReceipt({ kind: 'emprestar', title: 'Garantia adicionada', sent: `${amt} ${addCollatToken}`, detail: 'Kamino', txSignature: result.txSignature });
       setAddCollatToken(null);
       setAddCollatAmount('');
       window.dispatchEvent(new CustomEvent('portfolio-updated'));
