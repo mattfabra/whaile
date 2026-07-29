@@ -386,11 +386,21 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}. {sourceFeeNotice}
               </p>
             )}
-            {source === 'SOL' && solBalance > 0 && (
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Disponível para depósito: ~{fmtBrl(Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe)} (após reserva de rede).
-              </p>
-            )}
+            {source === 'SOL' && solBalance > 0 && (() => {
+              const availableBrl = Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe;
+              if (availableBrl < LIQUIDITY_MIN_HARD_BRL) {
+                return (
+                  <p className="text-[11px] text-destructive mt-1">
+                    Seu saldo em SOL não cobre o mínimo pra abrir uma posição de liquidez ({fmtBrl(LIQUIDITY_MIN_HARD_BRL)} + reserva de rede). Você tem {solBalance.toFixed(4)} SOL (~{fmtBrl(solBalance * solUsd * usdBrlSafe)}).
+                  </p>
+                );
+              }
+              return (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Disponível para depositar em SOL: até ~{fmtBrl(availableBrl)} (deixamos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL de reserva pra taxas).
+                </p>
+              );
+            })()}
             {source === 'SOL' && solUsd === 0 && (
               <p className="text-xs text-warning mt-1 flex items-center gap-1">
                 <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
