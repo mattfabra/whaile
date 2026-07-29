@@ -52,15 +52,39 @@ async function tryJson(url: string, ms = 6000): Promise<any | null> {
 }
 
 async function fetchSanctumLstApys(): Promise<{ bsol?: number; jitosol?: number }> {
-  // Sanctum extra-api: retorna APY por LST symbol
-  const data = await tryJson('https://extra-api.sanctum.so/v1/apy/latest?lst=bSOL&lst=jitoSOL');
+  // Sanctum extra-api: usa mints (símbolos costumam retornar 0)
+  const BSOL_MINT = 'bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1';
+  const JITOSOL_MINT = 'J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn';
+  const data = await tryJson(
+    `https://extra-api.sanctum.so/v1/apy/latest?lst=${BSOL_MINT}&lst=${JITOSOL_MINT}`,
+  );
   if (!data?.apys) return {};
-  const b = Number(data.apys.bSOL);
-  const j = Number(data.apys.jitoSOL);
+  const b = Number(data.apys[BSOL_MINT]);
+  const j = Number(data.apys[JITOSOL_MINT]);
+  // Sanctum às vezes retorna 0.0 — tratamos como inválido para cair no fallback DeFiLlama.
   return {
-    bsol: Number.isFinite(b) ? b * 100 : undefined,
-    jitosol: Number.isFinite(j) ? j * 100 : undefined,
+    bsol: Number.isFinite(b) && b > 0 ? b * 100 : undefined,
+    jitosol: Number.isFinite(j) && j > 0 ? j * 100 : undefined,
   };
+}
+
+async function fetchLlamaLstApys(): Promise<{ bsol?: number; jitosol?: number }> {
+  const data = await tryJson('https://yields.llama.fi/pools', 10000);
+  const list = data?.data;
+  if (!Array.isArray(list)) return {};
+  let bsol: number | undefined;
+  let jitosol: number | undefined;
+  for (const p of list) {
+    if (p?.chain !== 'Solana') continue;
+    const proj = String(p?.project || '').toLowerCase();
+    const sym = String(p?.symbol || '').toUpperCase();
+    const apy = Number(p?.apy);
+    if (!Number.isFinite(apy) || apy <= 0) continue;
+    if (!bsol && proj === 'blazestake' && sym === 'BSOL') bsol = apy;
+    if (!jitosol && proj === 'jito-liquid-staking' && sym === 'JITOSOL') jitosol = apy;
+    if (bsol && jitosol) break;
+  }
+  return { bsol, jitosol };
 }
 
 async function fetchKaminoSupplyApys(): Promise<{ usdc?: number; usdt?: number; sol?: number }> {
