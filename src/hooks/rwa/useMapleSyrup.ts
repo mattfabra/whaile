@@ -44,6 +44,7 @@ async function fetchSyrupBalance(wallet: string): Promise<number | null> {
 export const useMapleSyrup = (): UseRwaProduct => {
   const { address } = useUnifiedWallet();
   const { signVersionedTx } = useSolanaSign();
+  const apy = useLiveApyRates().rwa.mapleSyrup;
   // Seed from cross-instance cache so newly mounted components don't start
   // at 0 and stay at 0 when their first refresh hits a transient error.
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
