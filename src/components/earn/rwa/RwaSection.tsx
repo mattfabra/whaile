@@ -91,7 +91,7 @@ export const RwaSection = () => {
       <RwaCard
         emoji="🥇"
         title="Ouro Digital"
-        description="Seu dinheiro em PAXG da Paxos — cada token é lastreado por 1 onça de ouro físico custodiada em cofres em Londres (LBMA). Você ganha se o preço do ouro subir em dólar."
+        description="Seu dinheiro em PAXG da Paxos — cada token é lastreado por 1 onça de ouro físico. Você ganha se o preço do ouro subir em dólar."
         apyText="Variação do ouro"
         profile="Reserva de valor"
         product={gold}
