@@ -1177,7 +1177,9 @@ export function useAlfredChat() {
     sendMessage,
     confirmationData,
     confirmOperation,
+    beginExecution,
     cancelOperation,
+
     dismissConfirmation,
     initializeWelcome,
     clearMessages,
