@@ -84,14 +84,6 @@ const fmtRealYield = (usd: number, brl: number | null) => {
   return `${prefix}${fmtYieldMoney(usd, brl, true)}`;
 };
 
-// Estimativa de quanto rende por dia com base no APY nominal.
-// Serve apenas como referência de ritmo, nunca como valor resgatável.
-const fmtDailyEstimate = (principalUsd: number, apy: number, brl: number | null) => {
-  const dailyUsd = principalUsd * (apy / 100) / 365;
-  if (dailyUsd <= 0) return null;
-  return `≈ ${fmtYieldMoney(dailyUsd, brl)}/dia estimado`;
-};
-
 const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
   sym === "SOL" ? amt * (solPrice ?? 0) : amt;
 
@@ -356,7 +348,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             // É literalmente o que o unstake devolveria acima do depósito original.
             const earnUsd = Math.max(0, earningsSol) * (solPrice ?? 0);
             const hasEarnings = earnUsd > 0;
-            const dailyEst = fmtDailyEstimate(usd, apy, brlRate);
             return (
               <Card key={item.type} className="p-4 space-y-3">
                 <div className="flex justify-between items-start">
@@ -367,7 +358,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                       Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
                     </p>
-                    {dailyEst && <p className="text-[11px] text-muted-foreground">{dailyEst}</p>}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
@@ -413,7 +403,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const days = daysSince(baseDate);
               const earnUsd = earnUsdReal;
               const hasEarnings = earnUsd > 0;
-              const dailyEst = fmtDailyEstimate(usd, poolApy, brlRate);
               const balanceDiffers =
                 Math.abs(item.currentA - item.depositedA) > 1e-6 ||
                 Math.abs(item.currentB - item.depositedB) > 1e-6;
@@ -443,7 +432,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                         Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
                       </p>
-                      {dailyEst && <p className="text-[11px] text-muted-foreground">{dailyEst}</p>}
                     </div>
                     <div className="text-right shrink-0">
                       <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
@@ -482,7 +470,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               const realEarnUsd = tokenUsd(item.tokenASymbol, earnA, solPrice) + tokenUsd(item.tokenBSymbol, earnB, solPrice);
               const earnUsd = realEarnUsd;
               const hasEarnings = earnUsd > 0;
-              const dailyEst = fmtDailyEstimate(usd, poolApy, brlRate);
               const busy = farming.isWithdrawing || farming.isClaiming;
 
               return (
@@ -503,7 +490,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                         Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
                       </p>
-                      {dailyEst && <p className="text-[11px] text-muted-foreground">{dailyEst}</p>}
                     </div>
                     <div className="text-right shrink-0 flex items-start gap-1">
                       <div>
@@ -639,7 +625,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const totalUsd = hook.balance + Math.max(0, yieldUsd);
             const hasEarnings = Math.abs(yieldUsd) > 0.0001;
             const isGold = key === 'gold';
-            const dailyEst = isGold ? null : fmtDailyEstimate(hook.balance, hook.apy, brlRate);
             const yieldColor = yieldUsd >= 0 ? 'text-accent' : 'text-destructive';
             const busy = hook.status === 'withdrawing' || hook.status === 'depositing' || hook.status === 'loading';
             return (
@@ -654,7 +639,6 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className={`text-xs ${hasEarnings ? yieldColor : 'text-muted-foreground'}`}>
                       {isGold ? 'Variação até agora' : 'Rendimento até agora'}: {fmtRealYield(yieldUsd, brlRate)}
                     </p>
-                    {dailyEst && <p className="text-[11px] text-muted-foreground">{dailyEst}</p>}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-semibold">{fmtMoney(totalUsd, brlRate)}</p>
