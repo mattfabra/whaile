@@ -109,6 +109,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
   const protectedRwa = useProtectedRwa();
   const gold = usePaxgGold();
   const kaminoLending = useKaminoLendingPositions(address);
+  const liveApy = useLiveApyRates();
 
   const isReady =
     (!isAuthenticated || !address) ||
