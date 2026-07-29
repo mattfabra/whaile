@@ -310,6 +310,41 @@ export function useAlfredChat() {
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
 
+  /**
+   * Single entry point for opening a confirmation modal.
+   * If an operation is still executing, the proposal is queued and flushed as
+   * soon as that operation finishes — so one operation never eats another.
+   */
+  const presentConfirmation = useCallback((data: ConfirmationData) => {
+    const stamped: ConfirmationData = {
+      ...data,
+      id: data.id || `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    };
+
+    if (executingRef.current) {
+      pendingConfirmationRef.current = stamped;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: genId(),
+          role: "assistant" as const,
+          content:
+            "Só um instante — estou finalizando sua operação anterior. Assim que ela confirmar, eu abro essa nova pra você. 👇",
+          timestamp: new Date(),
+        },
+      ]);
+      return;
+    }
+
+    setConfirmationData(stamped);
+  }, []);
+
+  /** Called by the execution layer right before the transaction is sent. */
+  const beginExecution = useCallback((data: ConfirmationData) => {
+    executingRef.current = data;
+  }, []);
+
+
   // Load existing conversation from Supabase (or create a session) once user is known
   useEffect(() => {
     const userId = user?.id;
