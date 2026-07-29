@@ -289,7 +289,7 @@ export function useAlfredOperationExecutor() {
       }));
     };
     refreshAfterSwap();
-    setTimeout(refreshAfterSwap, 3500);
+    setTimeout(refreshAfterSwap, 1500);
     setTimeout(refreshAfterSwap, 9000);
 
     return { success: true, txSignature: result.txSignature, actualOutput: quote.outputAmount, outputSymbol: toNorm };
