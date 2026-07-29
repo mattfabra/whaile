@@ -9,6 +9,7 @@ import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
