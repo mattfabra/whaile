@@ -1224,6 +1224,7 @@ async function buildUserAssetsContext(
   walletAddress?: string
 ): Promise<string> {
   if (!assets) return "";
+  const liveApy = await getLiveApyRates();
   const walletHeader = walletAddress
     ? `CARTEIRA DO USUÁRIO (endereço público, rede Solana — mesma para SOL, USDC, USDT, BTC/ETH wrapped e LSTs):\n${walletAddress}\n\n`
     : "";
