@@ -267,7 +267,13 @@ export function useAlfredChat() {
   const [messages, setMessages] = useState<AlfredMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
+  // Operation currently being executed on-chain. While it's set, any new
+  // proposal coming from Alfred is queued instead of racing with the
+  // completion of the running one (which used to wipe the new modal).
+  const executingRef = useRef<ConfirmationData | null>(null);
+  const pendingConfirmationRef = useRef<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
+
   const { user, profile } = useAuth();
   const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading, refreshBalance } = useUnifiedWallet();
   const { prices: cryptoPrices } = useCryptoPrices();
