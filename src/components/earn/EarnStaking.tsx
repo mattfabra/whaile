@@ -9,6 +9,7 @@ import { useSolanaStaking, StakingType } from "@/hooks/useSolanaStaking";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
+import { useLiveApyRates } from '@/hooks/useLiveApyRates';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -51,6 +52,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
 
   const isBusy = isDepositing || isWithdrawing;
   const { rate: usdBrlRate } = useUsdBrlRate();
+  const liveApy = useLiveApyRates();
   const [solUsdPrice, setSolUsdPrice] = useState<number | null>(null);
 
   useEffect(() => {
@@ -89,13 +91,14 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const stakingSimulation = useMemo(() => {
     const amount = parseFloat(depositAmount);
     if (!amount || amount <= 0) return null;
-    const apy = selectedType === 'classic' ? 0.07 : 0.08;
+    const apyPct = selectedType === 'classic' ? liveApy.staking.bsol : liveApy.staking.jitosol;
+    const apy = (apyPct || 0) / 100;
     const gain1m = amount * (apy / 12);
     const gain6m = amount * (apy / 2);
     const gain1y = amount * apy;
     const brlEquivalent = solUsdPrice && usdBrlRate ? gain1y * solUsdPrice * usdBrlRate : null;
     return { gain1m, gain6m, gain1y, brlEquivalent };
-  }, [depositAmount, selectedType, solUsdPrice, usdBrlRate]);
+  }, [depositAmount, selectedType, solUsdPrice, usdBrlRate, liveApy]);
 
   const handleDeposit = async () => {
     const amount = parseFloat(depositAmount);
@@ -163,11 +166,12 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     } catch {}
   };
 
+  const fmtApy = (n: number) => (n > 0 ? n.toFixed(1).replace('.', ',') : '—');
   const options = [
     {
       type: 'classic' as StakingType,
       title: 'Rendimento Clássico',
-      rate: '~7% ao ano',
+      rate: `~${fmtApy(liveApy.staking.bsol)}% ao ano`,
       tokenLabel: 'bSOL',
       tokenBalance: classicBalance,
       balance: classicSolEquivalent,
@@ -177,7 +181,7 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
     {
       type: 'premium' as StakingType,
       title: 'Rendimento Premium',
-      rate: '~8% ao ano',
+      rate: `~${fmtApy(liveApy.staking.jitosol)}% ao ano`,
       tokenLabel: 'JitoSOL',
       tokenBalance: premiumBalance,
       balance: premiumSolEquivalent,
