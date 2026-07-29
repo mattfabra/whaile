@@ -56,7 +56,19 @@ const LendingPage = () => {
             <KaminoLendingTab />
           </TabsContent>
           <TabsContent value="borrow">
-            <KaminoBorrowTab />
+            <Card className="p-10 text-center space-y-4 bg-muted/40 border-dashed">
+              <div className="flex justify-center">
+                <div className="h-14 w-14 rounded-full bg-muted flex items-center justify-center">
+                  <Clock className="h-7 w-7 text-muted-foreground" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-lg font-semibold">Disponível em breve</h3>
+                <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+                  A opção de pegar emprestado com garantia ainda está em preparação. Enquanto isso, você pode emprestar seus tokens na aba "Emprestar".
+                </p>
+              </div>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>
