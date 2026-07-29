@@ -81,7 +81,7 @@ export const RwaSection = () => {
         emoji="🇺🇸"
         title="Renda Fixa Americana"
         description="Seu dinheiro aplicado em syrupUSDC da Maple Finance — exposição a crédito privado em dólar com rendimento estável."
-        apyText="~8% a.a."
+        apyText={`~${fmt(liveApy.rwa.mapleSyrup)}% a.a.`}
         profile="Estável"
         product={maple}
         investOpen={openState.maple.invest}
