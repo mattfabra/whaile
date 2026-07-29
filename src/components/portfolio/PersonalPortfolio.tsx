@@ -253,13 +253,15 @@ export const PersonalPortfolio: React.FC = () => {
           </div>
         </CardHeader>
         <CardContent>
-          {!onchainDisplayReady ? (
+          {isConnected && !balancesReady ? (
             <div className="space-y-4" aria-label="Carregando ativos reais">
               <Skeleton className="h-16 w-full rounded-lg" />
               <Skeleton className="h-16 w-full rounded-lg" />
               <Skeleton className="h-16 w-full rounded-lg" />
             </div>
           ) : (
+            // Render tokens as soon as balances arrive; per-asset USD/BRL values
+            // fill in as prices resolve (no full-list skeleton gate on prices).
             <AssetList assets={positiveBalanceAssets} prices={prices} />
           )}
         </CardContent>
