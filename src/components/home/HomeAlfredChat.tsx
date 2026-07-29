@@ -34,6 +34,7 @@ export const HomeAlfredChat: React.FC = () => {
     sendMessage,
     confirmationData,
     confirmOperation,
+    beginExecution,
     cancelOperation,
     dismissConfirmation,
     initializeWelcome,
@@ -112,6 +113,7 @@ export const HomeAlfredChat: React.FC = () => {
     execute,
     confirmOperation,
     dismissConfirmation,
+    beginExecution,
     logPrefix: "HomeAlfredChat",
   });
 

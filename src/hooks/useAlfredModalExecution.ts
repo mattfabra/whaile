@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import type { ConfirmationData, AlfredExecutionResult } from "@/hooks/useAlfredChat";
 import type { ExecutionCallbacks } from "@/hooks/useAlfredOperationExecutor";
 import { useTransactionToast } from "@/hooks/useTransactionToast";
+import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 const CONFIRMATION_TIMEOUT_MS = 30_000;
 
@@ -12,8 +13,13 @@ type ExecuteFn = (
 
 interface Params {
   execute: ExecuteFn;
-  confirmOperation: (result?: AlfredExecutionResult) => Promise<void>;
+  confirmOperation: (
+    result?: AlfredExecutionResult,
+    executedData?: ConfirmationData
+  ) => Promise<void>;
   dismissConfirmation: () => void;
+  /** Marks the operation as in-flight so new proposals get queued instead of racing. */
+  beginExecution?: (data: ConfirmationData) => void;
   logPrefix: string;
 }
 
@@ -28,10 +34,32 @@ function isTimeoutError(error?: string) {
   return /demorou|timeout|confirmação|confirmada em 30s|30s/i.test(error || "");
 }
 
+/** Best-effort human summary of what the operation moved, for the receipt. */
+function buildReceiptFields(
+  snapshot: ConfirmationData,
+  result: AlfredExecutionResult
+) {
+  const d: any = snapshot.details || {};
+  const sent = d.de || d.from || d.enviado || d.quantidade || d.amount || undefined;
+  const received =
+    result.actualOutput && result.outputSymbol
+      ? `~${result.actualOutput} ${result.outputSymbol}`
+      : d.para || d.to || d.recebido || undefined;
+  const detail =
+    d.par || d.pool || d.produto || d.asset || d.apy || d.rendimento || undefined;
+
+  return {
+    sent: sent ? String(sent) : undefined,
+    received: received ? String(received) : undefined,
+    detail: detail ? String(detail) : undefined,
+  };
+}
+
 export function useAlfredModalExecution({
   execute,
   confirmOperation,
   dismissConfirmation,
+  beginExecution,
   logPrefix,
 }: Params) {
   const txToast = useTransactionToast();
@@ -61,12 +89,17 @@ export function useAlfredModalExecution({
     };
 
     txToast.start("Enviando à rede Solana", progressToastId);
+    // Lock the chat: any new proposal that arrives while this runs gets queued
+    // instead of being wiped by this operation's completion.
+    beginExecution?.(snapshot);
     dismissConfirmation();
 
     try {
       const executionPromise = execute(snapshot, {
         onSignatureSent: (sig: string) => {
           capturedSignature = sig;
+          // Immediate feedback + Solscan link, same toast id.
+          txToast.sent(progressToastId, sig);
           armConfirmationTimeout(sig);
         },
       });
@@ -83,7 +116,15 @@ export function useAlfredModalExecution({
       const finalResult: AlfredExecutionResult = { ...result, txSignature: sigToShow };
 
       if (finalResult.success) {
-        txToast.confirm(progressToastId, sigToShow, "Operação concluída");
+        const fields = buildReceiptFields(snapshot, finalResult);
+        emitOperationReceipt(
+          {
+            kind: snapshot.operation || "swap",
+            txSignature: sigToShow,
+            ...fields,
+          },
+          progressToastId
+        );
         window.dispatchEvent(new CustomEvent("portfolio-updated", {
           detail: { timestamp: Date.now(), source: "alfred-modal-execution" },
         }));
@@ -100,16 +141,19 @@ export function useAlfredModalExecution({
       }
 
       toastResolved = true;
-      await confirmOperation(finalResult);
+      // Pass the executed snapshot so the chat receipt always describes THIS
+      // operation, even if the user already asked for another one meanwhile.
+      await confirmOperation(finalResult, snapshot);
     } catch (err: any) {
       console.error(`[${logPrefix}] execution error:`, err);
       txToast.fail(progressToastId, err?.message || "Erro inesperado");
       toastResolved = true;
-      await confirmOperation({ success: false, error: err?.message || "Erro inesperado" });
+      await confirmOperation({ success: false, error: err?.message || "Erro inesperado" }, snapshot);
     } finally {
       clearConfirmationTimer();
       if (!toastResolved) txToast.dismiss(progressToastId);
-      dismissConfirmation();
+      // NOTE: no dismissConfirmation() here — a newer proposal may already be
+      // on screen (flushed by confirmOperation) and must not be closed.
     }
-  }, [confirmOperation, dismissConfirmation, execute, logPrefix, txToast]);
+  }, [beginExecution, confirmOperation, dismissConfirmation, execute, logPrefix, txToast]);
 }

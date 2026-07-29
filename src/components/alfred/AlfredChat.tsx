@@ -32,6 +32,7 @@ export function AlfredChat() {
     sendMessage,
     confirmationData,
     confirmOperation,
+    beginExecution,
     cancelOperation,
     dismissConfirmation,
     initializeWelcome,
@@ -97,6 +98,7 @@ export function AlfredChat() {
     execute,
     confirmOperation,
     dismissConfirmation,
+    beginExecution,
     logPrefix: "AlfredChat",
   });
 

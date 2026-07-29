@@ -12,6 +12,7 @@ import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 interface GenericRedeemModalProps {
   open: boolean;
@@ -67,7 +68,7 @@ export const GenericRedeemModal = ({ open, onOpenChange, balance, onSuccess, wit
     const result = await withdraw(numAmount);
     if (result.success) {
       setSuccess(true);
-      toast.success('Resgate realizado com sucesso!');
+      emitOperationReceipt({ kind: 'renda_real_resgate', received: `${numAmount}`, txSignature: (result as any).txSignature });
       onSuccess?.();
     } else {
       toast.error(result.error || 'Erro ao realizar resgate');

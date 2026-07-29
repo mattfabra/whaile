@@ -25,6 +25,7 @@ import {
   getSourceUsdPrice,
 } from '@/services/solana/meteoraZapIn';
 import { LiquidityPoolKey } from '@/services/solana/meteoraLiquidity';
+import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 const TOKEN_MINTS = {
   USDC: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
@@ -151,10 +152,16 @@ export const useMeteoraZapIn = () => {
         console.warn('[useMeteoraZapIn] Failed to persist deposit:', dbErr);
       }
 
-      const successMsg = opts.persistAs?.autoCompound
-        ? '✅ Depósito no Cofre realizado! Seu rendimento será reinvestido automaticamente.'
-        : '✅ Investimento de Liquidez realizado! Acompanhe o rendimento em "Posições"';
-      toast.success(successMsg, { duration: 7000 });
+      emitOperationReceipt({
+        kind: opts.persistAs?.autoCompound ? 'farming' : 'liquidez',
+        title: opts.persistAs?.autoCompound
+          ? 'Depósito no Cofre realizado'
+          : 'Liquidez adicionada',
+        detail: opts.persistAs?.autoCompound
+          ? 'Rendimento reinvestido automaticamente'
+          : 'Acompanhe o rendimento em "Posições"',
+        txSignature: (result as any)?.txSignature ?? (result as any)?.signature,
+      });
       return true;
     } catch (err: any) {
       console.error('[useMeteoraZapIn] Execute error:', err);

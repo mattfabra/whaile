@@ -267,7 +267,13 @@ export function useAlfredChat() {
   const [messages, setMessages] = useState<AlfredMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [confirmationData, setConfirmationData] = useState<ConfirmationData | null>(null);
+  // Operation currently being executed on-chain. While it's set, any new
+  // proposal coming from Alfred is queued instead of racing with the
+  // completion of the running one (which used to wipe the new modal).
+  const executingRef = useRef<ConfirmationData | null>(null);
+  const pendingConfirmationRef = useRef<ConfirmationData | null>(null);
   const messageIdCounter = useRef(0);
+
   const { user, profile } = useAuth();
   const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading, refreshBalance } = useUnifiedWallet();
   const { prices: cryptoPrices } = useCryptoPrices();
@@ -303,6 +309,41 @@ export function useAlfredChat() {
   }, [privyLoading]);
 
   const genId = () => `msg-${Date.now()}-${++messageIdCounter.current}`;
+
+  /**
+   * Single entry point for opening a confirmation modal.
+   * If an operation is still executing, the proposal is queued and flushed as
+   * soon as that operation finishes — so one operation never eats another.
+   */
+  const presentConfirmation = useCallback((data: ConfirmationData) => {
+    const stamped: ConfirmationData = {
+      ...data,
+      id: data.id || `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    };
+
+    if (executingRef.current) {
+      pendingConfirmationRef.current = stamped;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: genId(),
+          role: "assistant" as const,
+          content:
+            "Só um instante — estou finalizando sua operação anterior. Assim que ela confirmar, eu abro essa nova pra você. 👇",
+          timestamp: new Date(),
+        },
+      ]);
+      return;
+    }
+
+    setConfirmationData(stamped);
+  }, []);
+
+  /** Called by the execution layer right before the transaction is sent. */
+  const beginExecution = useCallback((data: ConfirmationData) => {
+    executingRef.current = data;
+  }, []);
+
 
   // Load existing conversation from Supabase (or create a session) once user is known
   useEffect(() => {
@@ -960,23 +1001,23 @@ export function useAlfredChat() {
                 handleConditionalOrder(confirmation);
               } else if (confirmation.operation === "liquidez") {
                 const normalized = normalizeLiquidityConfirmation(confirmation, text.trim());
-                setConfirmationData({ ...normalized, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+                presentConfirmation(normalized);
               } else if (confirmation.operation === "swap") {
                 // Re-derive swap numbers from a real Jupiter quote so the modal
                 // never shows numbers that diverge from what will actually be
                 // executed on-chain. Falls back to the LLM proposal on error.
                 enrichSwapConfirmation(confirmation, text.trim(), earn.solPrice || 0, earn.brlRate || 0)
                   .then((enriched) => {
-                    setConfirmationData({ ...enriched, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+                    presentConfirmation(enriched);
                   })
                   .catch((err) => {
                     console.warn('[Alfred] enrichSwap failed, using LLM proposal:', err);
-                    setConfirmationData({ ...confirmation, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+                    presentConfirmation(confirmation);
                   });
               } else {
-                // Stamp a unique id so the modal remounts cleanly for each proposal
-                setConfirmationData({ ...confirmation, id: `conf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` });
+                presentConfirmation(confirmation);
               }
+
             }
           },
           // onError
@@ -1014,9 +1055,29 @@ export function useAlfredChat() {
     [isLoading, messages, profileDisplayName, profileMemberSince, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage, refreshBalance, cryptoPrices]
   );
 
-  const confirmOperation = useCallback(async (executionResult?: AlfredExecutionResult) => {
-    if (!confirmationData) {
-      setConfirmationData(null);
+  const confirmOperation = useCallback(async (
+    executionResult?: AlfredExecutionResult,
+    executedData?: ConfirmationData
+  ) => {
+    // Always describe the operation that was actually executed — never the
+    // one currently on screen, which may already be a newer proposal.
+    const opData = executedData || executingRef.current || confirmationData;
+
+    // Release the execution lock before flushing any queued proposal.
+    executingRef.current = null;
+
+    const flushPending = () => {
+      const pending = pendingConfirmationRef.current;
+      if (pending) {
+        pendingConfirmationRef.current = null;
+        setConfirmationData(pending);
+        return true;
+      }
+      return false;
+    };
+
+    if (!opData) {
+      if (!flushPending()) setConfirmationData(null);
       return;
     }
 
@@ -1035,7 +1096,7 @@ export function useAlfredChat() {
           },
         ]);
       } else if (executionResult.success) {
-        const extrato = generateExtrato(confirmationData);
+        const extrato = generateExtrato(opData);
         const solscanLink = executionResult.txSignature 
           ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
           : '';
@@ -1073,8 +1134,17 @@ export function useAlfredChat() {
       ]);
     }
 
-    setConfirmationData(null);
+    // Only clear the modal if it still shows the operation we just executed.
+    // Otherwise the user already has a newer proposal on screen — keep it.
+    setConfirmationData((prev) => {
+      if (!prev) return null;
+      if (opData.id && prev.id && prev.id !== opData.id) return prev;
+      return null;
+    });
+
+    flushPending();
   }, [confirmationData]);
+
 
   const cancelOperation = useCallback(() => {
     setMessages((prev) => [
@@ -1086,8 +1156,12 @@ export function useAlfredChat() {
         timestamp: new Date(),
       },
     ]);
-    setConfirmationData(null);
+    executingRef.current = null;
+    const pending = pendingConfirmationRef.current;
+    pendingConfirmationRef.current = null;
+    setConfirmationData(pending || null);
   }, []);
+
 
   const dismissConfirmation = useCallback(() => {
     setConfirmationData(null);
@@ -1103,8 +1177,10 @@ export function useAlfredChat() {
     sendMessage,
     confirmationData,
     confirmOperation,
+    beginExecution,
     cancelOperation,
     dismissConfirmation,
+
     initializeWelcome,
     clearMessages,
   };

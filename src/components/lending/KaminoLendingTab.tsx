@@ -21,6 +21,7 @@ import {
 } from '@/services/solana/kaminoLendingService';
 import { calculateYieldFee, sendWhaileFeeSOL, saveFeeToDB } from '@/services/solana/whaileFeeService';
 import { useKaminoLendingPositions } from '@/hooks/lending/useKaminoLendingPositions';
+import { emitOperationReceipt } from "@/utils/operationReceipt";
 
 
 const TOKEN_COPY: Record<string, { profile: string; freq: string; currency: string }> = {
@@ -145,7 +146,7 @@ export function KaminoLendingTab() {
           amount_usdy: amount,
           tx_hash: result.txSignature || null,
         });
-        toast.success('Depósito realizado com sucesso!');
+        emitOperationReceipt({ kind: 'emprestar', sent: `${amount} ${depositModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
         setDepositModal(null);
         setDepositAmount('');
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
@@ -217,7 +218,7 @@ export function KaminoLendingTab() {
         } catch (e) {
           console.warn('[KaminoLending] falha ao ajustar principal no DB:', e);
         }
-        toast.success(isAll ? 'Posição resgatada por completo!' : 'Resgate realizado com sucesso!');
+        emitOperationReceipt({ kind: 'resgatar', title: isAll ? 'Posição resgatada por completo' : 'Resgate realizado', received: `${amount} ${withdrawModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
         setWithdrawModal(null);
         setWithdrawAmount('');
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
