@@ -1055,9 +1055,29 @@ export function useAlfredChat() {
     [isLoading, messages, profileDisplayName, profileMemberSince, address, user, solBalance, tokens, earn, isLoadingBalance, isConnected, handleWhatsAppAction, handleConditionalOrder, persistMessage, refreshBalance, cryptoPrices]
   );
 
-  const confirmOperation = useCallback(async (executionResult?: AlfredExecutionResult) => {
-    if (!confirmationData) {
-      setConfirmationData(null);
+  const confirmOperation = useCallback(async (
+    executionResult?: AlfredExecutionResult,
+    executedData?: ConfirmationData
+  ) => {
+    // Always describe the operation that was actually executed — never the
+    // one currently on screen, which may already be a newer proposal.
+    const opData = executedData || executingRef.current || confirmationData;
+
+    // Release the execution lock before flushing any queued proposal.
+    executingRef.current = null;
+
+    const flushPending = () => {
+      const pending = pendingConfirmationRef.current;
+      if (pending) {
+        pendingConfirmationRef.current = null;
+        setConfirmationData(pending);
+        return true;
+      }
+      return false;
+    };
+
+    if (!opData) {
+      if (!flushPending()) setConfirmationData(null);
       return;
     }
 
@@ -1076,7 +1096,7 @@ export function useAlfredChat() {
           },
         ]);
       } else if (executionResult.success) {
-        const extrato = generateExtrato(confirmationData);
+        const extrato = generateExtrato(opData);
         const solscanLink = executionResult.txSignature 
           ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
           : '';
@@ -1114,8 +1134,17 @@ export function useAlfredChat() {
       ]);
     }
 
-    setConfirmationData(null);
+    // Only clear the modal if it still shows the operation we just executed.
+    // Otherwise the user already has a newer proposal on screen — keep it.
+    setConfirmationData((prev) => {
+      if (!prev) return null;
+      if (opData.id && prev.id && prev.id !== opData.id) return prev;
+      return null;
+    });
+
+    flushPending();
   }, [confirmationData]);
+
 
   const cancelOperation = useCallback(() => {
     setMessages((prev) => [
