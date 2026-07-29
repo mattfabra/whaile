@@ -1390,11 +1390,11 @@ async function buildUserAssetsContext(
   const hasPremiumInPositions = (p.staking || []).some(s => s.type === "premium" && (s.tokenBalance > 0 || s.solEquivalent > 0));
   if (bSolToken && bSolToken.amount > 0 && !hasClassicInPositions) {
     const solEq = bSolToken.amount * LST_SOL_RATE[BSOL_MINT];
-    posLines.push(`- Staking Clássico (bSOL/BlazeStake): ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~6.8% [derivado do saldo on-chain]`);
+    posLines.push(`- Staking Clássico (bSOL/BlazeStake): ${bSolToken.amount.toFixed(6)} bSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~${fmtApyBr(liveApy.staking.bsol)} [derivado do saldo on-chain, APY ao vivo via Sanctum]`);
   }
   if (jitoSolToken && jitoSolToken.amount > 0 && !hasPremiumInPositions) {
     const solEq = jitoSolToken.amount * LST_SOL_RATE[JITOSOL_MINT];
-    posLines.push(`- Staking Premium (JitoSOL/Jito): ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~7.5% [derivado do saldo on-chain]`);
+    posLines.push(`- Staking Premium (JitoSOL/Jito): ${jitoSolToken.amount.toFixed(6)} jitoSOL (~${solEq.toFixed(6)} SOL equiv.) | APY ~${fmtApyBr(liveApy.staking.jitosol)} [derivado do saldo on-chain, APY ao vivo via Sanctum]`);
   }
   for (const f of p.farming || []) {
     const a = f.tokenASymbol || "A"; const b = f.tokenBSymbol || "B";
