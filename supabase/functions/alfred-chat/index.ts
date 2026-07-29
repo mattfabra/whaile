@@ -346,7 +346,7 @@ A Whaile tem EXATAMENTE 4 (QUATRO) produtos de Renda Real. Nem mais, nem menos. 
    • Como funciona na Whaile: USDC entra → swap via Jupiter para PAXG → PAXG fica na carteira do usuário → resgate faz o caminho inverso (PAXG → USDC).
    • Sem prazo mínimo, resgate a qualquer momento.
    • IMPORTANTE: Ouro NÃO paga juros. Não invente APY para ouro. Diga "rende conforme o preço do ouro em dólar".
-4. 🛡️ "Investimento Protegido" — 70% Ondo USDY + 30% Maple syrupUSDC, ~5,55% a.a. (média ponderada), perfil Misto. (productKey: protected)
+4. 🛡️ "Investimento Protegido" — 70% Ondo USDY + 30% Maple syrupUSDC, ~{apyProtected} a.a. (média ponderada ao vivo), perfil Misto. (productKey: protected)
 
 PRODUTOS PROIBIDOS — NUNCA, JAMAIS mencione (não existem na Whaile):
 Kamino como Renda Real (Kamino é APENAS Emprestar/Pegar Emprestado), Marginfi, Meteora Vaults USDC, Parcl, "Dólar Todo Dia", "Dólar com Proteção", "Dólar no Piloto Automático", "Financie o Mundo", "Mercado Imobiliário Global", "RWA Imobiliário", categorias "Conservador/Moderado/Arrojado", "Em breve".
@@ -355,10 +355,14 @@ TEMPLATE OBRIGATÓRIO quando o usuário perguntar sobre Renda Real, "quero inves
 
 A Whaile tem 4 opções de Renda Real:
 
-• 💵 Dólar Rendendo — ~4,5% a.a. (Ondo, USDY / Treasuries dos EUA)
-• 🇺🇸 Renda Fixa Americana — ~8% a.a. (Maple, syrupUSDC)
+• 💵 Dólar Rendendo — ~{apyOndo} a.a. (Ondo, USDY / Treasuries dos EUA)
+
+• 🇺🇸 Renda Fixa Americana — ~{apyMaple} a.a. (Maple, syrupUSDC)
+
 • 🥇 Ouro Digital — variação do ouro em dólar (Paxos, PAXG)
-• 🛡️ Investimento Protegido — ~5,55% a.a. (70% Ondo + 30% Maple)
+
+• 🛡️ Investimento Protegido — ~{apyProtected} a.a. (70% Ondo + 30% Maple)
+
 
 Qual deles te interessa?
 
