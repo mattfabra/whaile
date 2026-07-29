@@ -329,9 +329,24 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 className="pl-9 text-lg"
               />
             </div>
-            {belowMin && (
+            {belowHardMin && (
               <p className="text-xs text-destructive mt-1">
-                Valor mínimo: R$ 5,00 (necessário para cobrir taxas e aluguel da posição).
+                Valor muito baixo. Adicionar liquidez tem um custo fixo de rede de aproximadamente{' '}
+                {fixedCostBrl > 0 ? `${fmtBrl(fixedCostBrl)} ` : '~R$ 70 '}
+                (aluguel da posição + taxas), independente do valor investido — com menos de{' '}
+                {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} boa parte do seu depósito viraria taxa. Mínimo: {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.
+              </p>
+            )}
+            {belowRecommended && (
+              <p className="text-xs text-warning mt-1">
+                Nesse valor os custos fixos da rede (~{fixedCostBrl > 0 ? fmtBrl(fixedCostBrl) : 'R$ 70'}) representam uma fatia grande do seu depósito.
+                Recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} ou mais pra fazer o investimento render melhor.
+              </p>
+            )}
+            {!belowHardMin && !belowRecommended && brlNum === 0 && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Custo fixo da rede: ~{fixedCostBrl > 0 ? fmtBrl(fixedCostBrl) : 'R$ 70'} (aluguel da posição + taxas), independente do valor investido.
+                Por isso o mínimo é {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} e recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}+.
               </p>
             )}
           </div>
