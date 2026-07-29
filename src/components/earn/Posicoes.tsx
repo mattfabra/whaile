@@ -28,6 +28,7 @@ import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
 import { useProtectedRwa } from "@/hooks/rwa/useProtectedRwa";
 import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { useLiveApyRates } from "@/hooks/useLiveApyRates";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useSolanaSign } from "@/hooks/useSolanaSign";
 import { LiquidityWithdrawDialog } from "./LiquidityWithdrawDialog";
@@ -39,8 +40,8 @@ import { VersionedTransaction } from "@solana/web3.js";
 import { useCallback } from "react";
 import { getOrSetFirstSeen, clearFirstSeen } from "@/utils/positionFirstSeen";
 
-// APY nominal para estimativa linear quando o delta on-chain ainda não é mensurável.
-const STAKING_APY: Record<"classic" | "premium", number> = { classic: 7.0, premium: 7.5 };
+// Fallback só usado se as taxas ao vivo ainda não chegaram.
+const fmtApy = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 interface Props {
   onNavigateTab: (tab: string) => void;
@@ -91,6 +92,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const wallet = useUnifiedWallet();
   const { isAuthenticated, address, login, signTransaction } = wallet;
   const isWalletReady = !!address && typeof signTransaction === 'function';
+  const liveApy = useLiveApyRates();
   const { rate: brlRate } = useUsdBrlRate();
   const solPrice = useSolUsdPrice();
   const { signVersionedTx, signAndSendVersionedTx } = useSolanaSign();
@@ -343,7 +345,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const firstSeen = getOrSetFirstSeen(address, `staking:${item.type}`, item.solEquiv > 0);
             const baseDate = dbDate || firstSeen;
             const days = daysSince(baseDate);
-            const apy = STAKING_APY[item.type];
+            const apy = item.type === "classic" ? liveApy.staking.bsol : liveApy.staking.jitosol;
             // Rendimento REAL on-chain apenas: (LST × taxa atual do protocolo) − principal.
             // É literalmente o que o unstake devolveria acima do depósito original.
             const earnUsd = Math.max(0, earningsSol) * (solPrice ?? 0);
@@ -354,7 +356,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div>
                     <p className="font-medium">{item.title}</p>
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
-                    <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {apy}% a.a.</p>
+                    <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmtApy(apy)}% a.a.</p>
                     <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                       Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
                     </p>
@@ -633,7 +635,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtMoney(hook.balance, brlRate)} • {isGold ? 'acompanha o preço do ouro' : `${hook.apy}% a.a.`}
+                      Investido: {fmtMoney(hook.balance, brlRate)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
                     </p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)}</p>
                     <p className={`text-xs ${hasEarnings ? yieldColor : 'text-muted-foreground'}`}>
