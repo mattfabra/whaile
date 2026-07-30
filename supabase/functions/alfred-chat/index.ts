@@ -864,9 +864,20 @@ function needsWebSearch(message: string): boolean {
     'hoje', 'agora', 'recente', 'última', 'ultima', 'semana', 'ontem',
     'o que houve', 'o que aconteceu', 'por que', 'porque',
     'mercado', 'tendência', 'tendencia', 'análise', 'analise',
+    // Perguntas de "situação/estado atual" de empresa, ativo ou setor
+    'situação', 'situacao', 'como está', 'como esta', 'como anda', 'como tá', 'como ta',
+    'cenário', 'cenario', 'perspectiva', 'perspectivas', 'panorama', 'contexto',
+    'empresa', 'ação', 'acao', 'ações', 'acoes', 'stock', 'resultado', 'resultados',
+    'balanço', 'balanco', 'lucro', 'receita', 'guidance', 'earnings', 'dividendo',
+    'vale a pena', 'está caro', 'esta caro', 'está barato', 'esta barato',
+    'o que sabe', 'me fala sobre', 'fale sobre', 'me conta sobre', 'quem é', 'quem e',
   ];
-  return searchTriggers.some(t => lower.includes(t));
+  if (searchTriggers.some(t => lower.includes(t))) return true;
+  // Qualquer menção a empresa/ticker de ação tokenizada exige dados frescos
+  if (detectStockRefs(message).length > 0) return true;
+  return false;
 }
+
 
 // ── Utility: discard items older than 7 days ──
 const NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
