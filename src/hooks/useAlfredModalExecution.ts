@@ -28,12 +28,8 @@ interface Params {
   logPrefix: string;
 }
 
-function makeToastId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `tx-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
+function isTimeoutError(error?: string) {
+
 
 function isTimeoutError(error?: string) {
   return /demorou|timeout|confirmação|confirmada em 30s|30s/i.test(error || "");
