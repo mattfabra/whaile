@@ -1081,57 +1081,30 @@ export function useAlfredChat() {
       return;
     }
 
+    const pushAssistant = (content: string) => {
+      setMessages((prev) => [
+        ...prev,
+        { id: genId(), role: "assistant" as const, content, timestamp: new Date() },
+      ]);
+      void persistMessage('assistant', content);
+    };
+
     if (executionResult) {
+      const solscanLink = executionResult.txSignature
+        ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
+        : '';
+
       if (executionResult.pending) {
-        const solscanLink = executionResult.txSignature 
-          ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
-          : '';
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: genId(),
-            role: "assistant" as const,
-            content: `⏳ Transação enviada, mas a rede ainda não confirmou. Ela pode ter sido concluída on-chain; confira no Solscan e atualize o saldo em alguns segundos.${solscanLink}`,
-            timestamp: new Date(),
-          },
-        ]);
+        pushAssistant(`⏳ Transação enviada, mas a rede ainda não confirmou. Ela pode ter sido concluída on-chain; confira no Solscan e atualize o saldo em alguns segundos.${solscanLink}`);
       } else if (executionResult.success) {
-        const extrato = generateExtrato(opData);
-        const solscanLink = executionResult.txSignature 
-          ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
-          : '';
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: genId(),
-            role: "assistant" as const,
-            content: extrato + solscanLink,
-            timestamp: new Date(),
-          },
-        ]);
+        pushAssistant(generateExtrato(opData) + solscanLink);
       } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: genId(),
-            role: "assistant" as const,
-            content: `❌ Operação falhou: ${executionResult.error || 'Erro desconhecido'}\n\nVocê pode tentar novamente.`,
-            timestamp: new Date(),
-          },
-        ]);
+        pushAssistant(`❌ Operação falhou: ${executionResult.error || 'Erro desconhecido'}\n\nVocê pode tentar novamente.`);
       }
     } else {
       // Safety guard: a financial operation is only successful after the
       // executor returns a real result. Never fabricate a receipt from chat.
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: genId(),
-          role: "assistant" as const,
-          content: "Não executei essa operação porque não recebi confirmação real da rede. Vou abrir a confirmação de novo se você quiser tentar.",
-          timestamp: new Date(),
-        },
-      ]);
+      pushAssistant("Não executei essa operação porque não recebi confirmação real da rede. Vou abrir a confirmação de novo se você quiser tentar.");
     }
 
     // Only clear the modal if it still shows the operation we just executed.
@@ -1143,7 +1116,7 @@ export function useAlfredChat() {
     });
 
     flushPending();
-  }, [confirmationData]);
+  }, [confirmationData, persistMessage]);
 
 
   const cancelOperation = useCallback(() => {
