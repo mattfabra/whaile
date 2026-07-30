@@ -717,7 +717,7 @@ export function useAlfredOperationExecutor() {
       productKey === 'gold' || productKey === 'paxg' || productKey === 'ouro'
       || /\b(ouro|paxg|gold|ouro digital|paxos gold)\b/.test(haystack)
     );
-    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
+    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana|cr[ée]dito privado/.test(haystack));
     const isOndo = !isProtected && !isGold && !isMaple && (
       productKey === 'ondo-dr' || productKey === 'ondo' || productKey === 'usdy' || productKey === 'kamino'
       || /ondo|usdy|dolar rendendo|dólar rendendo|treasur/.test(haystack)
@@ -771,7 +771,7 @@ export function useAlfredOperationExecutor() {
       productKey === 'gold' || productKey === 'paxg' || productKey === 'ouro'
       || /\b(ouro|paxg|gold|ouro digital|paxos gold)\b/.test(haystack)
     );
-    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
+    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana|cr[ée]dito privado/.test(haystack));
     const isOndo = !isProtected && !isGold && !isMaple && (
       productKey === 'ondo-dr' || productKey === 'ondo' || productKey === 'usdy' || productKey === 'kamino'
       || /ondo|usdy|dolar rendendo|dólar rendendo|treasur/.test(haystack)

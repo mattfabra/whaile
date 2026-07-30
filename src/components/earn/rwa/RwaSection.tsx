@@ -80,7 +80,7 @@ export const RwaSection = () => {
       <RwaCard
         emoji="🇺🇸"
         title="Crédito Privado Americano"
-        description="Seu dinheiro aplicado em syrupUSDC da Maple Finance — exposição a crédito privado em dólar com rendimento estável."
+        description="Seu dinheiro aplicado em syrupUSDC da Maple Finance — crédito privado em dólar, emprestado a instituições com rendimento estável."
         apyText={`~${fmt(liveApy.rwa.mapleSyrup)}% a.a.`}
         profile="Estável"
         product={maple}
