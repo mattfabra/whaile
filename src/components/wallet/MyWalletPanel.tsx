@@ -15,6 +15,8 @@ import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { AddFundsButton } from '@/components/onramp/AddFundsButton';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
+import { getWhaileTokenRole } from '@/config/whaileTokenRoles';
+
 
 interface MyWalletPanelProps {
   open: boolean;
@@ -325,7 +327,11 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-foreground">{displaySymbol}</p>
                         <p className="text-xs text-muted-foreground">{displayName}</p>
+                        {getWhaileTokenRole(displaySymbol) && (
+                          <p className="text-[11px] text-primary mt-0.5">{getWhaileTokenRole(displaySymbol)}</p>
+                        )}
                       </div>
+
                       <div className="text-right">
                         <p className="text-sm font-medium text-foreground">
                           {token.amount >= 1
