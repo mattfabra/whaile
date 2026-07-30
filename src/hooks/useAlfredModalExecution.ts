@@ -1,10 +1,15 @@
 import { useCallback } from "react";
 import type { ConfirmationData, AlfredExecutionResult } from "@/hooks/useAlfredChat";
 import type { ExecutionCallbacks } from "@/hooks/useAlfredOperationExecutor";
-import { useTransactionToast } from "@/hooks/useTransactionToast";
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { watchSignature } from "@/utils/solanaConfirm";
+import { toast } from "sonner";
 
-const CONFIRMATION_TIMEOUT_MS = 30_000;
+/** Only used when the signature never confirms on-chain. */
+const CONFIRMATION_TIMEOUT_MS = 45_000;
+/** Absolute guard so the chat receipt/erro ALWAYS lands, even if a service hangs. */
+const HARD_TIMEOUT_MS = 90_000;
+
 
 type ExecuteFn = (
   data: ConfirmationData,
@@ -23,16 +28,10 @@ interface Params {
   logPrefix: string;
 }
 
-function makeToastId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `tx-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+function isTimeoutError(error?: string) {
+  return /demorou|timeout|confirmação|confirmada em 30s|30s|45s/i.test(error || "");
 }
 
-function isTimeoutError(error?: string) {
-  return /demorou|timeout|confirmação|confirmada em 30s|30s/i.test(error || "");
-}
 
 /** Best-effort human summary of what the operation moved, for the receipt. */
 function buildReceiptFields(
@@ -62,98 +61,121 @@ export function useAlfredModalExecution({
   beginExecution,
   logPrefix,
 }: Params) {
-  const txToast = useTransactionToast();
-
   return useCallback(async (snapshot: ConfirmationData) => {
-    const progressToastId = makeToastId();
     let capturedSignature: string | undefined;
-    let toastResolved = false;
+    let settled = false;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let hardTimeoutId: ReturnType<typeof setTimeout> | null = null;
+    let stopWatch: (() => void) | null = null;
     let resolveRace: ((result: AlfredExecutionResult) => void) | null = null;
 
-    const clearConfirmationTimer = () => {
+    const settle = (result: AlfredExecutionResult) => {
+      if (settled) return;
+      settled = true;
+      resolveRace?.(result);
+    };
+
+    const clearTimers = () => {
       if (timeoutId) clearTimeout(timeoutId);
+      if (hardTimeoutId) clearTimeout(hardTimeoutId);
       timeoutId = null;
+      hardTimeoutId = null;
+      stopWatch?.();
+      stopWatch = null;
     };
 
-    const armConfirmationTimeout = (sig: string) => {
-      clearConfirmationTimer();
-      timeoutId = setTimeout(() => {
-        resolveRace?.({
-          success: false,
-          pending: true,
-          txSignature: sig,
-          error: "Transação enviada, mas a confirmação passou de 30s.",
-        });
-      }, CONFIRMATION_TIMEOUT_MS);
-    };
-
-    txToast.start("Enviando à rede Solana", progressToastId);
-    // Lock the chat: any new proposal that arrives while this runs gets queued
-    // instead of being wiped by this operation's completion.
+    // No in-flight toast: the receipt in the chat is the single feedback surface.
     beginExecution?.(snapshot);
     dismissConfirmation();
+
+    hardTimeoutId = setTimeout(() => {
+      settle({
+        success: false,
+        pending: !!capturedSignature,
+        txSignature: capturedSignature,
+        error: capturedSignature
+          ? "Transação enviada, mas a confirmação demorou demais."
+          : "A operação não respondeu a tempo.",
+      });
+    }, HARD_TIMEOUT_MS);
 
     try {
       const executionPromise = execute(snapshot, {
         onSignatureSent: (sig: string) => {
           capturedSignature = sig;
-          // Immediate feedback + Solscan link, same toast id.
-          txToast.sent(progressToastId, sig);
-          armConfirmationTimeout(sig);
+          // Confirm straight from the network so the receipt lands as soon as
+          // the block confirms — not after the service finishes its bookkeeping.
+          stopWatch = watchSignature(
+            sig,
+            (res) => {
+              if (res.confirmed) {
+                settle({ success: true, txSignature: sig });
+              } else if (res.error) {
+                settle({ success: false, txSignature: sig, error: res.error });
+              }
+            },
+            { timeoutMs: CONFIRMATION_TIMEOUT_MS }
+          );
+          if (timeoutId) clearTimeout(timeoutId);
+          timeoutId = setTimeout(() => {
+            settle({
+              success: false,
+              pending: true,
+              txSignature: sig,
+              error: "Transação enviada, mas a confirmação passou de 45s.",
+            });
+          }, CONFIRMATION_TIMEOUT_MS);
         },
       });
 
       const result = await new Promise<AlfredExecutionResult>((resolve) => {
         resolveRace = resolve;
+        if (settled) return; // already settled synchronously
         executionPromise
-          .then(resolve)
-          .catch((err: any) => resolve({ success: false, error: err?.message || "Erro inesperado" }));
+          .then((r) => {
+            settled = true;
+            resolve(r);
+          })
+          .catch((err: any) => {
+            settled = true;
+            resolve({ success: false, error: err?.message || "Erro inesperado" });
+          });
       });
 
-      clearConfirmationTimer();
+      clearTimers();
       const sigToShow = result.txSignature || capturedSignature;
       const finalResult: AlfredExecutionResult = { ...result, txSignature: sigToShow };
 
+      // Chat receipt FIRST — it is the primary confirmation surface.
+      await confirmOperation(finalResult, snapshot);
+
       if (finalResult.success) {
         const fields = buildReceiptFields(snapshot, finalResult);
-        emitOperationReceipt(
-          {
-            kind: snapshot.operation || "swap",
-            txSignature: sigToShow,
-            ...fields,
-          },
-          progressToastId
-        );
+        emitOperationReceipt({
+          kind: snapshot.operation || "swap",
+          txSignature: sigToShow,
+          ...fields,
+        });
         window.dispatchEvent(new CustomEvent("portfolio-updated", {
           detail: { timestamp: Date.now(), source: "alfred-modal-execution" },
         }));
       } else if (finalResult.pending || (isTimeoutError(finalResult.error) && sigToShow)) {
-        finalResult.pending = true;
-        txToast.pending(progressToastId, sigToShow);
         setTimeout(() => {
           window.dispatchEvent(new CustomEvent("portfolio-updated", {
             detail: { timestamp: Date.now(), source: "alfred-modal-timeout-refresh" },
           }));
         }, 5000);
       } else {
-        txToast.fail(progressToastId, finalResult.error || "Operação falhou");
+        toast.error(finalResult.error || "Operação falhou", { duration: 6000 });
       }
-
-      toastResolved = true;
-      // Pass the executed snapshot so the chat receipt always describes THIS
-      // operation, even if the user already asked for another one meanwhile.
-      await confirmOperation(finalResult, snapshot);
     } catch (err: any) {
       console.error(`[${logPrefix}] execution error:`, err);
-      txToast.fail(progressToastId, err?.message || "Erro inesperado");
-      toastResolved = true;
       await confirmOperation({ success: false, error: err?.message || "Erro inesperado" }, snapshot);
     } finally {
-      clearConfirmationTimer();
-      if (!toastResolved) txToast.dismiss(progressToastId);
+      clearTimers();
       // NOTE: no dismissConfirmation() here — a newer proposal may already be
       // on screen (flushed by confirmOperation) and must not be closed.
     }
-  }, [beginExecution, confirmOperation, dismissConfirmation, execute, logPrefix, txToast]);
+  }, [beginExecution, confirmOperation, dismissConfirmation, execute, logPrefix]);
+
 }
