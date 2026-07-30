@@ -1,10 +1,15 @@
 import { useCallback } from "react";
 import type { ConfirmationData, AlfredExecutionResult } from "@/hooks/useAlfredChat";
 import type { ExecutionCallbacks } from "@/hooks/useAlfredOperationExecutor";
-import { useTransactionToast } from "@/hooks/useTransactionToast";
 import { emitOperationReceipt } from "@/utils/operationReceipt";
+import { watchSignature } from "@/utils/solanaConfirm";
+import { toast } from "sonner";
 
-const CONFIRMATION_TIMEOUT_MS = 30_000;
+/** Only used when the signature never confirms on-chain. */
+const CONFIRMATION_TIMEOUT_MS = 45_000;
+/** Absolute guard so the chat receipt/erro ALWAYS lands, even if a service hangs. */
+const HARD_TIMEOUT_MS = 90_000;
+
 
 type ExecuteFn = (
   data: ConfirmationData,
