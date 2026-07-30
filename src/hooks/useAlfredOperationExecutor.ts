@@ -216,7 +216,7 @@ export function useAlfredOperationExecutor() {
     }
 
 
-    console.log(`🐋 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`);
+    console.log(`🐳 [AlfredExecutor] Swap: ${finalAmount} ${fromNorm} → ${toNorm}`);
 
     let quote;
     try {
@@ -229,7 +229,7 @@ export function useAlfredOperationExecutor() {
       return { success: false, error: `Não foi possível obter cotação para ${fromNorm} → ${toNorm}. Tente novamente.` };
     }
 
-    console.log(`🐋 [AlfredExecutor] Quote: ${quote.inputAmount} ${quote.inputSymbol} → ${quote.outputAmount} ${quote.outputSymbol}`);
+    console.log(`🐳 [AlfredExecutor] Quote: ${quote.inputAmount} ${quote.inputSymbol} → ${quote.outputAmount} ${quote.outputSymbol}`);
 
     const signTransaction = async (tx: VersionedTransaction): Promise<VersionedTransaction> => {
       try {
@@ -324,7 +324,7 @@ export function useAlfredOperationExecutor() {
       return await signVersionedTx(tx, address);
     };
 
-    console.log(`🐋 [AlfredExecutor] Staking ${amount} SOL (${isPremium ? 'Jito' : 'SolBlaze'})`);
+    console.log(`🐳 [AlfredExecutor] Staking ${amount} SOL (${isPremium ? 'Jito' : 'SolBlaze'})`);
 
     const stakingService = isPremium ? jitoStaking : classicStaking;
 
@@ -437,7 +437,7 @@ export function useAlfredOperationExecutor() {
     const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
       await signVersionedTx(tx, address);
 
-    console.log(`🐋 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut}`);
+    console.log(`🐳 [AlfredExecutor] Unstaking ${amountSol} SOL (${type}) tokenAmount=${tokenAmount ?? 'n/a'} exactOut=${exactSolOut}`);
 
     let txId: string;
     let lastSignature: string | undefined;
@@ -592,7 +592,7 @@ export function useAlfredOperationExecutor() {
         return { success: false, error: `Não foi possível preparar a operação: ${blocking.join(' • ')}` };
       }
 
-      console.log(`🐋 [AlfredExecutor] Liquidez zap-in ${sourceAmount} ${source} → ${poolKey}`);
+      console.log(`🐳 [AlfredExecutor] Liquidez zap-in ${sourceAmount} ${source} → ${poolKey}`);
 
       const versionedSign = async (tx: VersionedTransaction): Promise<VersionedTransaction> =>
         await signVersionedTx(tx, address);

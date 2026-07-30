@@ -39,7 +39,7 @@ export const themeColors = [
 ];
 
 // Available emojis for profile selection
-export const availableEmojis = ["🦈", "🐳", "🦊", "🐙", "🦁", "🐯", "🐼", "🐻", "🦄", "🦍", "🐺", "🦈", "🦧", "🦚"];
+export const availableEmojis = ["🐳", "🦈", "🦊", "🐙", "🦁", "🐯", "🐼", "🐻", "🦄", "🦍", "🐺", "🦚"];
 
 export const defaultUserData: UserData = {
   name: "Trader",

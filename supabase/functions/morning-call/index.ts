@@ -122,7 +122,7 @@ function buildMorningCallMessage(
   }
 
   msg += `\n💱 Dólar: R$ ${brlRate.toFixed(2)}`;
-  msg += `\n\n_Enviado pelo Alfred 🐋_`;
+  msg += `\n\n_Enviado pelo Alfred 🐳_`;
 
   return msg;
 }
@@ -150,7 +150,7 @@ function buildWeeklyReportMessage(
   }
 
   msg += `\n💱 Dólar: R$ ${brlRate.toFixed(2)}`;
-  msg += `\n\n_Resumo semanal gerado pelo Alfred 🐋_`;
+  msg += `\n\n_Resumo semanal gerado pelo Alfred 🐳_`;
 
   return msg;
 }

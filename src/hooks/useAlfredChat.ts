@@ -629,7 +629,7 @@ export function useAlfredChat() {
 
     lines += `- Taxa Whaile: ${fee}\n`;
     lines += `- Horário: ${time} — ${date}\n\n`;
-    lines += `Seu saldo foi atualizado. 🐋`;
+    lines += `Seu saldo foi atualizado. 🐳`;
 
     return lines;
   };

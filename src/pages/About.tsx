@@ -29,7 +29,7 @@ const About: React.FC = () => {
       <div className="container mx-auto py-6 px-4 max-w-3xl space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">🐋 Whaile</CardTitle>
+            <CardTitle className="text-2xl">🐳 Whaile</CardTitle>
             <p className="text-sm text-muted-foreground">
               O jeito mais simples de investir em cripto e DeFi, em português e em reais.
             </p>

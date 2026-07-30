@@ -58,7 +58,7 @@ export function useAlfredWhatsApp() {
       const phone = profile?.whatsapp_number;
       if (!phone) return; // silently skip if no WhatsApp
 
-      const message = `🐋 Whaile | ${operationSummary}`;
+      const message = `🐳 Whaile | ${operationSummary}`;
       try {
         await supabase.functions.invoke("send-whatsapp", {
           body: {

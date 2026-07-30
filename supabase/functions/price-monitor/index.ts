@@ -61,7 +61,7 @@ async function sendTelegram(chatId: number, message: string, order: any) {
 
   // For swap orders, add an inline button that deep-links into the app to confirm
   const buttons = order.type === "swap"
-    ? [[{ text: "🐋 Abrir na Whaile", url: `${appUrl}/?action=swap&from=${encodeURIComponent(order.from_token || "")}&to=${encodeURIComponent(order.to_token || "")}&amount=${order.amount || ""}` }]]
+    ? [[{ text: "🐳 Abrir na Whaile", url: `${appUrl}/?action=swap&from=${encodeURIComponent(order.from_token || "")}&to=${encodeURIComponent(order.to_token || "")}&amount=${order.amount || ""}` }]]
     : undefined;
 
   try {

@@ -121,7 +121,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
       <DialogContent className="max-w-sm mx-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
-            <span>🐋</span> Confirmar {label}
+            <span>🐳</span> Confirmar {label}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             Revise os detalhes da operação antes de confirmar
