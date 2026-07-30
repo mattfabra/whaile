@@ -94,7 +94,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
 
           <div className="text-center p-3 sm:p-4 bg-primary/10 rounded-lg border border-primary/20">
             <p className="text-sm font-medium">
-              🐋 <strong>Compartilhe, conecte-se e evolua!</strong>
+              🐳 <strong>Compartilhe, conecte-se e evolua!</strong>
             </p>
           </div>
         </div>

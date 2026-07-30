@@ -73,7 +73,7 @@ serve(async (req: Request) => {
       console.log(`No user found for phone ${senderPhone}`);
       await sendWhatsAppReply(
         senderPhone,
-        "Número não cadastrado na Whaile. Acesse a plataforma para conectar seu WhatsApp. 🐋"
+        "Número não cadastrado na Whaile. Acesse a plataforma para conectar seu WhatsApp. 🐳"
       );
       return new Response(JSON.stringify({ ok: true, unregistered: true }), {
         status: 200,
@@ -131,7 +131,7 @@ serve(async (req: Request) => {
       }
     } else {
       console.error("Alfred-chat error:", alfredResponse.status);
-      alfredReply = "Desculpe, estou com dificuldades no momento. Tente novamente em alguns instantes. 🐋";
+      alfredReply = "Desculpe, estou com dificuldades no momento. Tente novamente em alguns instantes. 🐳";
     }
 
     // Clean markdown from response for WhatsApp

@@ -55,7 +55,7 @@ async function handleStart(
     await sendMessage(
       botToken,
       chatId,
-      `🐋 *Olá! Eu sou o Alfred, seu assistente da Whaile.*
+      `🐳 *Olá! Eu sou o Alfred, seu assistente da Whaile.*
 
 Para conectar sua conta:
 
@@ -162,7 +162,7 @@ async function handleQuickCommand(
 /alertas — seus alertas ativos
 /ajuda — esta mensagem
 
-Ou mande qualquer pergunta — eu respondo como no app! 🐋`
+Ou mande qualquer pergunta — eu respondo como no app! 🐳`
     );
     return true;
   }

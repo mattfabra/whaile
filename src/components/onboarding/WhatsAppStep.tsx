@@ -78,7 +78,7 @@ export const WhatsAppStep: React.FC<WhatsAppStepProps> = ({ onComplete, onSkip }
         const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
           body: {
             phone: formattedPhone,
-            message: "Olá! 👋 Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso! 🐋",
+            message: "Olá! 👋 Sou Alfred, seu assistente financeiro da Whaile. Seu WhatsApp foi conectado com sucesso! 🐳",
             type: "verification",
             userId,
           },

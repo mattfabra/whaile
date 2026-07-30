@@ -227,7 +227,7 @@ const Settings: React.FC = () => {
         const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
           body: {
             phone: formatted,
-            message: "Olá! 👋 Sou Alfred, seu assistente da Whaile. WhatsApp conectado com sucesso! 🐋",
+            message: "Olá! 👋 Sou Alfred, seu assistente da Whaile. WhatsApp conectado com sucesso! 🐳",
             type: "verification",
             userId: userId,
           },

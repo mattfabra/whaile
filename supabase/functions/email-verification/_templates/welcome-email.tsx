@@ -28,7 +28,7 @@ export const WelcomeEmail = ({
     <Body style={main}>
       <Container style={container}>
         <Section style={logoSection}>
-          <Heading style={h1}>🐋 WhAiLe DEX</Heading>
+          <Heading style={h1}>🐳 WhAiLe DEX</Heading>
         </Section>
         
         <Heading style={h2}>Email Verificado! 🎉</Heading>

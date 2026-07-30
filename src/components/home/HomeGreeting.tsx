@@ -40,7 +40,7 @@ export const HomeGreeting: React.FC = () => {
   });
 
   const name = profile?.display_name || profile?.username || "Investidor";
-  const avatar = profile?.avatar_url || (profile?.preferences as any)?.emoji || "🐋";
+  const avatar = profile?.avatar_url || (profile?.preferences as any)?.emoji || "🐳";
 
   const showValue = isReady && !!brlRate;
   const valueBrl = portfolioValue * (brlRate || 0);
