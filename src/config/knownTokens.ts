@@ -47,10 +47,10 @@ export const SOLANA_KNOWN_TOKENS: KnownToken[] = [
     decimals: 6,
   },
   {
-    // Maple Finance syrupUSDC — exibido como "Renda Fixa Americana"
+    // Maple Finance syrupUSDC — exibido como "Crédito Privado Americano"
     address: 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj',
     symbol: 'syrupUSDC',
-    name: 'Renda Fixa Americana',
+    name: 'Crédito Privado Americano',
     decimals: 6,
     isInvestmentToken: true,
   },

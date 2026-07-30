@@ -42,7 +42,7 @@ export const RealYieldBlock: React.FC = () => {
   if (maple.balance > 0) {
     rows.push({
       key: "maple",
-      name: "Renda Fixa Americana",
+      name: "Crédito Privado Americano",
       tokenLabel: `${fmt(maple.balance, 6)} syrupUSDC`,
       balance: maple.balance,
       apy: maple.apy,

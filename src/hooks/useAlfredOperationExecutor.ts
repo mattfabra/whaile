@@ -725,7 +725,7 @@ export function useAlfredOperationExecutor() {
 
     const target = isProtected ? 'protected' : isGold ? 'gold' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
     if (!target) {
-      return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana", "Ouro Digital" ou "Investimento Protegido".' };
+      return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Crédito Privado Americano", "Ouro Digital" ou "Investimento Protegido".' };
     }
 
     // Max-intent sweep em USDC: se o usuário pediu praticamente todo o saldo,
@@ -779,7 +779,7 @@ export function useAlfredOperationExecutor() {
     const target = isProtected ? 'protected' : isGold ? 'gold' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
 
     if (!target) {
-      return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Renda Fixa Americana", "Ouro Digital" ou "Investimento Protegido".' };
+      return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Crédito Privado Americano", "Ouro Digital" ou "Investimento Protegido".' };
     }
 
     const product = target === 'protected' ? protectedProduct

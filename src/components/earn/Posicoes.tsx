@@ -600,7 +600,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         {(() => {
           const rwaList = ([
             { key: 'ondo-dr', name: 'Dólar Rendendo', hook: ondoDR },
-            { key: 'maple',  name: 'Renda Fixa Americana', hook: maple },
+            { key: 'maple',  name: 'Crédito Privado Americano', hook: maple },
             { key: 'gold', name: 'Ouro Digital', hook: gold },
             { key: 'protected', name: 'Investimento Protegido', hook: protectedInv },
             // Legacy: só aparece se ainda houver saldo residual em Kamino USDC (produto descontinuado)

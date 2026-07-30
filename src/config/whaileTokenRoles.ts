@@ -11,7 +11,7 @@ const ROLES: Record<string, string> = {
   USDC: 'Dólar digital',
   USDT: 'Dólar digital',
   USDY: 'Dólar Rendendo',
-  SYRUPUSDC: 'Renda Fixa Americana',
+  SYRUPUSDC: 'Crédito Privado Americano',
   KUSDC: 'Dólar Rendendo',
   PAXG: 'Ouro Digital',
   BSOL: 'Rendimento Clássico (Staking)',

@@ -120,7 +120,7 @@ Seus investimentos rendendo estão assim:
 
 • Dólar Rendendo: R$ 5,13 • rendimento acumulado +R$ 0,01 (11 dias, APY 4,5%)
 
-• Renda Fixa Americana: R$ 6,04 • rendimento acumulado +R$ 0,00 (2 dias, APY 8,0%)
+• Crédito Privado Americano: R$ 6,04 • rendimento acumulado +R$ 0,00 (2 dias, APY 8,0%)
 
 • Ouro Digital: R$ 4,92 • rendimento acumulado +R$ 0,01 (2 dias, APY 0,0%)
 
@@ -430,7 +430,7 @@ A Whaile tem EXATAMENTE 4 (QUATRO) produtos de Renda Real. Nem mais, nem menos. 
    • De onde vem o rendimento: dos juros pagos pelo governo americano nos T-Bills.
    • Como é distribuído: por rebase — o preço do USDY sobe em relação ao USD ao longo do tempo.
    • Resgate a qualquer momento (Ondo → USDC via Jupiter).
-2. 🇺🇸 "Renda Fixa Americana" — Maple Finance syrupUSDC, ~{apyMaple} a.a., perfil Estável. (productKey: maple)
+2. 🇺🇸 "Crédito Privado Americano" — Maple Finance syrupUSDC, ~{apyMaple} a.a., perfil Estável. (productKey: maple)
 3. 🥇 "Ouro Digital" — Paxos Gold (PAXG) na Solana, sem juros — rendimento vem da valorização do ouro em dólar. Perfil Reserva de Valor. (productKey: gold)
    • O que é: PAXG é um token da Paxos onde cada unidade equivale a 1 onça troy de ouro físico (LBMA-approved) custodiado em cofres em Londres.
    • De onde vem o "rendimento": NÃO é juro. É a variação do preço do ouro em dólar. O ouro é o clássico protetor contra inflação e crises.
@@ -448,7 +448,7 @@ A Whaile tem 4 opções de Renda Real:
 
 • 💵 Dólar Rendendo — ~{apyOndo} a.a. (Ondo, USDY / Treasuries dos EUA)
 
-• 🇺🇸 Renda Fixa Americana — ~{apyMaple} a.a. (Maple, syrupUSDC)
+• 🇺🇸 Crédito Privado Americano — ~{apyMaple} a.a. (Maple, syrupUSDC)
 
 • 🥇 Ouro Digital — variação do ouro em dólar (Paxos, PAXG)
 
@@ -1663,7 +1663,7 @@ NAVEGAÇÃO NA WHAILE — MAPA DAS TELAS (use isso para guiar o usuário; NUNCA 
 
 - Home (/) — tela inicial. Mostra saudação com Portfolio Value no topo, grid de ações rápidas (Minha Carteira, Comprar, Trocar, Ganhar, Emprestar), carrossel de recursos e a barra do Alfred fixa no rodapé.
 - Minha Carteira (/wallet) — abre pelo card "Minha Carteira" na Home. Mostra o endereço completo com botão de copiar e QR Code, lista de tokens, botão Enviar (transfere pra qualquer endereço Solana) e Receber.
-- Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Renda Fixa Americana via Maple syrupUSDC, Ouro Digital via Paxos PAXG, Investimento Protegido 70/30) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
+- Ganhar / Earn (/earn) — abre pelo card "Ganhar". Abas: Staking (bSOL Clássico, jitoSOL Premium), Liquidez (pares via Zap-In pagando com um token só), Farming, Renda Real (Dólar Rendendo via Ondo USDY, Crédito Privado Americano via Maple syrupUSDC, Ouro Digital via Paxos PAXG, Investimento Protegido 70/30) e "Minhas Posições" (todas as posições ativas com botão de resgatar).
 - Emprestar / Lending (/lending) — abre pelo card "Emprestar". Depositar USDT ou SOL pra render juros (Kamino), tomar emprestado usando SOL como garantia, ver posições ativas e resgatar.
 - Adicionar Fundos (botão "Adicionar fundos" no header) — comprar SOL ou USDC com cartão/Pix/Apple Pay/Google Pay via onramp do Privy, direto para a carteira do usuário.
 - Comprar Tokens (card na Home) — abre modal com 2 abas: "Cripto" (swap normal via Jupiter) e "Ações" (xStocks: Apple, Tesla, Nvidia, Microsoft, Google, Meta, Amazon, Coinbase, MicroStrategy, S&P 500 — pagando com SOL/USDC/USDT).
@@ -1705,7 +1705,7 @@ COMO O ALFRED EXECUTA (operation = swap):
 - Taxa Whaile: 0,1% sobre o valor trocado (mesma taxa de swap normal).
 - Se o usuário disser "Apple", "Tesla", "Nvidia" etc., converta para o símbolo do token (AAPLx, TSLAx, NVDAx). Se disser um ticker que NÃO está na lista acima (ex: "compra Netflix"), avise que essa ação ainda não está disponível na Whaile e mostre as 10 disponíveis.
 
-Ações NÃO são investimento em Renda Real. NÃO liste xStocks no template de Renda Real (o template continua tendo apenas 4 opções: Dólar Rendendo, Renda Fixa Americana, Ouro Digital, Investimento Protegido). Ações são tokens de mercado — aparecem na carteira do usuário como qualquer outro token.
+Ações NÃO são investimento em Renda Real. NÃO liste xStocks no template de Renda Real (o template continua tendo apenas 4 opções: Dólar Rendendo, Crédito Privado Americano, Ouro Digital, Investimento Protegido). Ações são tokens de mercado — aparecem na carteira do usuário como qualquer outro token.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 COMO RESPONDER PERGUNTAS SOBRE AÇÕES TOKENIZADAS (TSLAx, AAPLx, NVDAx, etc.)
