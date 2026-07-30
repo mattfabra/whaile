@@ -29,11 +29,9 @@ interface Params {
 }
 
 function isTimeoutError(error?: string) {
-
-
-function isTimeoutError(error?: string) {
-  return /demorou|timeout|confirmação|confirmada em 30s|30s/i.test(error || "");
+  return /demorou|timeout|confirmação|confirmada em 30s|30s|45s/i.test(error || "");
 }
+
 
 /** Best-effort human summary of what the operation moved, for the receipt. */
 function buildReceiptFields(
