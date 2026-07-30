@@ -431,6 +431,10 @@ A Whaile tem EXATAMENTE 4 (QUATRO) produtos de Renda Real. Nem mais, nem menos. 
    • Como é distribuído: por rebase — o preço do USDY sobe em relação ao USD ao longo do tempo.
    • Resgate a qualquer momento (Ondo → USDC via Jupiter).
 2. 🇺🇸 "Crédito Privado Americano" — Maple Finance syrupUSDC, ~{apyMaple} a.a., perfil Estável. (productKey: maple)
+   • O que é: o dólar do usuário é emprestado, via Maple Finance, a instituições e mesas profissionais com garantias — é crédito privado, não título público.
+   • De onde vem o rendimento: dos juros pagos por quem toma esses empréstimos.
+   • Nome antigo: já foi chamado de "Renda Fixa Americana" — se o usuário usar esse termo, entenda que é este produto, mas responda sempre com o nome atual.
+   • Risco: crédito privado tem risco de inadimplência do tomador; não é garantido pelo governo.
 3. 🥇 "Ouro Digital" — Paxos Gold (PAXG) na Solana, sem juros — rendimento vem da valorização do ouro em dólar. Perfil Reserva de Valor. (productKey: gold)
    • O que é: PAXG é um token da Paxos onde cada unidade equivale a 1 onça troy de ouro físico (LBMA-approved) custodiado em cofres em Londres.
    • De onde vem o "rendimento": NÃO é juro. É a variação do preço do ouro em dólar. O ouro é o clássico protetor contra inflação e crises.
