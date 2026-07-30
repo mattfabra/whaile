@@ -276,7 +276,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       items.push({ id, productKey, asset, balance, apy, firstDepositAt, daysActive: days, yieldUsd });
     };
     if (ondoDR.balance > 0) mk("rwa-ONDO-USDY-DR", "ondo-dr", "Dólar Rendendo", ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt, ondoDR.earningsUsd);
-    if (maple.balance > 0) mk("rwa-MAPLE-SYRUPUSDC", "maple", "Renda Fixa Americana", maple.balance, maple.apy, maple.firstDepositAt, maple.earningsUsd);
+    if (maple.balance > 0) mk("rwa-MAPLE-SYRUPUSDC", "maple", "Crédito Privado Americano", maple.balance, maple.apy, maple.firstDepositAt, maple.earningsUsd);
     if (gold.balance > 0) mk("rwa-PAXG-GOLD", "gold", "Ouro Digital", gold.balance, gold.apy, gold.firstDepositAt, gold.earningsUsd);
     if (protectedRwa.balance > 0) mk("rwa-PROTECTED", "protected", "Investimento Protegido", protectedRwa.balance, protectedRwa.apy, protectedRwa.firstDepositAt, protectedRwa.earningsUsd);
     if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.earningsUsd);

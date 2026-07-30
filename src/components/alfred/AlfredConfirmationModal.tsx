@@ -50,7 +50,7 @@ function getKaminoProductBanner(operation: string, details: Record<string, any>)
         tone: "yield",
       };
     }
-    if (product === "maple") return { title: "🇺🇸 Renda Fixa Americana", subtitle: "Investimento em syrupUSDC.", tone: "yield" };
+    if (product === "maple") return { title: "🇺🇸 Crédito Privado Americano", subtitle: "Investimento em syrupUSDC.", tone: "yield" };
     if (product === "protected") return { title: "🛡️ Investimento Protegido", subtitle: "70% Kamino + 30% Maple.", tone: "yield" };
   }
   if (operation === "emprestar" || operation === "emprestar_resgate") {

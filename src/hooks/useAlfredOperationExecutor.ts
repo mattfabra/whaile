@@ -717,7 +717,7 @@ export function useAlfredOperationExecutor() {
       productKey === 'gold' || productKey === 'paxg' || productKey === 'ouro'
       || /\b(ouro|paxg|gold|ouro digital|paxos gold)\b/.test(haystack)
     );
-    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
+    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana|cr[ée]dito privado/.test(haystack));
     const isOndo = !isProtected && !isGold && !isMaple && (
       productKey === 'ondo-dr' || productKey === 'ondo' || productKey === 'usdy' || productKey === 'kamino'
       || /ondo|usdy|dolar rendendo|dólar rendendo|treasur/.test(haystack)
@@ -725,7 +725,7 @@ export function useAlfredOperationExecutor() {
 
     const target = isProtected ? 'protected' : isGold ? 'gold' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
     if (!target) {
-      return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Renda Fixa Americana", "Ouro Digital" ou "Investimento Protegido".' };
+      return { success: false, error: 'Não identifiquei o produto de Renda Real. Diga "Dólar Rendendo", "Crédito Privado Americano", "Ouro Digital" ou "Investimento Protegido".' };
     }
 
     // Max-intent sweep em USDC: se o usuário pediu praticamente todo o saldo,
@@ -771,7 +771,7 @@ export function useAlfredOperationExecutor() {
       productKey === 'gold' || productKey === 'paxg' || productKey === 'ouro'
       || /\b(ouro|paxg|gold|ouro digital|paxos gold)\b/.test(haystack)
     );
-    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana/.test(haystack));
+    const isMaple = !isProtected && !isGold && (productKey === 'maple' || /maple|syrup|renda fixa americana|cr[ée]dito privado/.test(haystack));
     const isOndo = !isProtected && !isGold && !isMaple && (
       productKey === 'ondo-dr' || productKey === 'ondo' || productKey === 'usdy' || productKey === 'kamino'
       || /ondo|usdy|dolar rendendo|dólar rendendo|treasur/.test(haystack)
@@ -779,7 +779,7 @@ export function useAlfredOperationExecutor() {
     const target = isProtected ? 'protected' : isGold ? 'gold' : isMaple ? 'maple' : isOndo ? 'kamino' : null;
 
     if (!target) {
-      return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Renda Fixa Americana", "Ouro Digital" ou "Investimento Protegido".' };
+      return { success: false, error: 'Diga qual produto de Renda Real resgatar: "Dólar Rendendo", "Crédito Privado Americano", "Ouro Digital" ou "Investimento Protegido".' };
     }
 
     const product = target === 'protected' ? protectedProduct

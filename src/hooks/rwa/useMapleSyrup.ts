@@ -1,5 +1,5 @@
 /**
- * useMapleSyrup — "Renda Fixa Americana" (Produto 2 / Renda Real)
+ * useMapleSyrup — "Crédito Privado Americano" (Produto 2 / Renda Real)
  *
  * Fonte de saldo: token SPL syrupUSDC na wallet do usuário (on-chain).
  * Fallback: soma de rwa_investments.amount_usdc onde asset='MAPLE-SYRUPUSDC'.
