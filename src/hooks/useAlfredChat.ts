@@ -1091,7 +1091,7 @@ export function useAlfredChat() {
           {
             id: genId(),
             role: "assistant" as const,
-            content: `⏳ Transação enviada, mas a confirmação passou de 30s. Ela pode ter sido concluída on-chain; confira no Solscan e atualize o saldo em alguns segundos.${solscanLink}`,
+            content: `⏳ Transação enviada, mas a rede ainda não confirmou. Ela pode ter sido concluída on-chain; confira no Solscan e atualize o saldo em alguns segundos.${solscanLink}`,
             timestamp: new Date(),
           },
         ]);
