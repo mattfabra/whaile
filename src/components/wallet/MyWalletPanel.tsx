@@ -15,6 +15,8 @@ import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { AddFundsButton } from '@/components/onramp/AddFundsButton';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
+import { getWhaileTokenRole } from '@/config/whaileTokenRoles';
+
 
 interface MyWalletPanelProps {
   open: boolean;
