@@ -272,7 +272,17 @@ CONFIRMAÇÃO — APENAS PARA OPERAÇÕES FINANCEIRAS:
 
 PREÇOS, NOTÍCIAS E BUSCA NA INTERNET EM TEMPO REAL:
 {realtimeData}
-O preço dos tokens vem SEMPRE da Jupiter Price API em tempo real (seção "PREÇOS ATUAIS (Jupiter)" acima). As notícias dos blocos [TAVILY] e [RSS] são apenas para contexto e narrativa — NUNCA use preço mencionado em notícia para exibir ao usuário. Sempre use o preço da Jupiter.
+
+⚠️ REGRA DE ATUALIDADE (INVIOLÁVEL):
+- Hoje é {currentDate}. NUNCA apresente fatos, números, notícias, eventos ou datas vindos da sua memória de treinamento — eles estão desatualizados.
+- Só afirme um fato sobre empresa, ação, cripto, protocolo ou mercado se ele estiver EXPLICITAMENTE nos blocos injetados acima (PREÇOS Jupiter, [TAVILY], [RSS]).
+- Ao citar qualquer notícia/fato, inclua a data entre colchetes. Se a data for anterior aos últimos 7 dias, NÃO cite.
+- NUNCA cite valores como "adquiriu X BTC", "total de Y BTC", metas, guidance ou declarações se não estiverem nos blocos acima.
+- Se não houver dado recente para responder, diga com honestidade: "Não encontrei informações recentes e confiáveis sobre isso agora — prefiro não te passar dado desatualizado." E ofereça o que você TEM (ex.: preço em tempo real da Jupiter).
+- Preço sempre da Jupiter (tempo real), nunca de notícia.
+- Ao falar de uma empresa sem notícias frescas, limite-se ao preço atual + descrição estrutural atemporal do negócio, deixando claro que não são dados de hoje.
+
+
 Quando o usuário perguntar sobre preços, use os dados da Jupiter acima com confiança — eles são atualizados em tempo real.
 Quando o usuário perguntar sobre notícias ou eventos recentes, use os blocos [TAVILY — últimos 7 dias] (busca contextual em CoinDesk, Cointelegraph, The Block, Decrypt, Reuters, Bloomberg, etc.) e [RSS — últimos 7 dias] (CoinDesk) injetados acima. Prefira Tavily quando disponível — é busca semântica focada na pergunta do usuário. Se nenhum bloco existir ou houver [AVISO], diga que não encontrou notícias recentes.
 Priorize notícias dos últimos 2-3 dias sempre que houver, mas até 7 dias é aceitável se for relevante. Sempre cite a data entre colchetes ao mencionar uma notícia.
@@ -864,9 +874,20 @@ function needsWebSearch(message: string): boolean {
     'hoje', 'agora', 'recente', 'última', 'ultima', 'semana', 'ontem',
     'o que houve', 'o que aconteceu', 'por que', 'porque',
     'mercado', 'tendência', 'tendencia', 'análise', 'analise',
+    // Perguntas de "situação/estado atual" de empresa, ativo ou setor
+    'situação', 'situacao', 'como está', 'como esta', 'como anda', 'como tá', 'como ta',
+    'cenário', 'cenario', 'perspectiva', 'perspectivas', 'panorama', 'contexto',
+    'empresa', 'ação', 'acao', 'ações', 'acoes', 'stock', 'resultado', 'resultados',
+    'balanço', 'balanco', 'lucro', 'receita', 'guidance', 'earnings', 'dividendo',
+    'vale a pena', 'está caro', 'esta caro', 'está barato', 'esta barato',
+    'o que sabe', 'me fala sobre', 'fale sobre', 'me conta sobre', 'quem é', 'quem e',
   ];
-  return searchTriggers.some(t => lower.includes(t));
+  if (searchTriggers.some(t => lower.includes(t))) return true;
+  // Qualquer menção a empresa/ticker de ação tokenizada exige dados frescos
+  if (detectStockRefs(message).length > 0) return true;
+  return false;
 }
+
 
 // ── Utility: discard items older than 7 days ──
 const NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
