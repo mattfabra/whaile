@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
           voice: VOICE,
           instructions: INSTRUCTIONS,
           response_format: "mp3",
-          speed: 1.0,
+          speed: Math.min(1.6, Math.max(0.7, Number(body?.speed) || 1.15)),
         }),
       });
 
