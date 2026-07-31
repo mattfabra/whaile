@@ -6,11 +6,14 @@ const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-tts`;
 
 export type VoiceState = "idle" | "listening" | "transcribing" | "thinking" | "speaking";
 
-// Detecção de fala/silêncio (VAD simples por energia do sinal).
-const SPEECH_RMS = 0.018; // acima disso consideramos que a pessoa está falando
-const SILENCE_MS = 1100; // silêncio contínuo que encerra o turno
+// Detecção de fala/silêncio (VAD por energia + piso de ruído adaptativo).
+const MIN_SPEECH_RMS = 0.022; // energia mínima absoluta para considerar fala
+const NOISE_MULTIPLIER = 3.2; // fala precisa ser bem mais forte que o ruído ambiente
+const CALIBRATION_MS = 500; // tempo medindo o ruído do ambiente
+const SPEECH_FRAMES = 3; // frames seguidos acima do limiar para começar um turno
+const SILENCE_MS = 1200; // silêncio contínuo que encerra o turno
 const MAX_TURN_MS = 30000; // trava de segurança
-const MIN_SPEECH_MS = 350;
+const MIN_SPEECH_MS = 400;
 
 function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
   const length = chunks.reduce((s, c) => s + c.length, 0);
@@ -51,6 +54,28 @@ function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
+/** Quebra o texto em blocos curtos para o áudio começar a tocar bem mais rápido. */
+function splitForSpeech(text: string, maxChars = 170): string[] {
+  const sentences = text.match(/[^.!?\n]+[.!?\n]*\s*/g) ?? [text];
+  const out: string[] = [];
+  let current = "";
+  for (const s of sentences) {
+    if (s.length > maxChars) {
+      if (current.trim()) out.push(current.trim());
+      current = "";
+      for (let i = 0; i < s.length; i += maxChars) out.push(s.slice(i, i + maxChars).trim());
+      continue;
+    }
+    if (current.length + s.length > maxChars) {
+      if (current.trim()) out.push(current.trim());
+      current = "";
+    }
+    current += s;
+  }
+  if (current.trim()) out.push(current.trim());
+  return out.filter(Boolean);
+}
+
 interface Options {
   /** Chamado com o texto transcrito de cada turno do usuário. */
   onTranscript: (text: string) => void;
@@ -70,6 +95,7 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   const activeRef = useRef(false);
   const mutedRef = useRef(false);
   const pausedRef = useRef(false);
+  const busyRef = useRef(false); // turno enviado: não reabrir o microfone
   const streamRef = useRef<MediaStream | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
   const nodeRef = useRef<ScriptProcessorNode | null>(null);
@@ -77,6 +103,7 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   const pcmRef = useRef<Float32Array[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const listeningRef = useRef(false);
+  const speakTokenRef = useRef(0);
 
   const onTranscriptRef = useRef(onTranscript);
   const onErrorRef = useRef(onError);
@@ -101,6 +128,8 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   }, []);
 
   const releaseAll = useCallback(() => {
+    speakTokenRef.current += 1;
+    busyRef.current = false;
     teardownMic();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -132,12 +161,14 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
 
   /** Abre o microfone e encerra o turno sozinho quando detecta silêncio. */
   const listen = useCallback(async () => {
-    if (!activeRef.current || pausedRef.current || mutedRef.current) return;
+    if (!activeRef.current || pausedRef.current || mutedRef.current || busyRef.current) return;
     if (listeningRef.current) return;
 
     try {
       if (!streamRef.current) {
-        streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+        streamRef.current = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
       }
       const ctx = new AudioContext();
       if (ctx.state === "suspended") await ctx.resume().catch(() => {});
@@ -151,6 +182,9 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
       const startedAt = Date.now();
       let speechStartedAt = 0;
       let lastLoudAt = 0;
+      let loudFrames = 0;
+      let noiseFloor = 0;
+      let noiseSamples = 0;
 
       const finish = async () => {
         if (!listeningRef.current) return;
@@ -166,11 +200,13 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
           return;
         }
 
+        busyRef.current = true; // a partir daqui, ruído não reabre o microfone
         setState("transcribing");
         const blob = encodeWav(chunks, sampleRate);
         const text = await transcribe(blob);
         if (!activeRef.current) return;
-        if (!text) {
+        if (!text || text.replace(/[^\p{L}\p{N}]/gu, "").length < 2) {
+          busyRef.current = false;
           setTimeout(() => listen(), 120);
           return;
         }
@@ -189,9 +225,24 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         setLevel(Math.min(1, rms * 12));
 
         const now = Date.now();
-        if (rms > SPEECH_RMS) {
-          if (!speechStartedAt) speechStartedAt = now;
-          lastLoudAt = now;
+
+        // Calibra o ruído do ambiente nos primeiros milissegundos do turno.
+        if (now - startedAt < CALIBRATION_MS) {
+          noiseFloor = (noiseFloor * noiseSamples + rms) / (noiseSamples + 1);
+          noiseSamples += 1;
+          return;
+        }
+
+        const threshold = Math.max(MIN_SPEECH_RMS, noiseFloor * NOISE_MULTIPLIER);
+
+        if (rms > threshold) {
+          loudFrames += 1;
+          if (loudFrames >= SPEECH_FRAMES) {
+            if (!speechStartedAt) speechStartedAt = now;
+            lastLoudAt = now;
+          }
+        } else {
+          loudFrames = 0;
         }
 
         const heardSomething = speechStartedAt > 0;
@@ -214,48 +265,93 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     }
   }, [teardownMic, transcribe]);
 
-  /** Fala um texto e, ao terminar, volta a escutar. */
+  /** Gera o áudio de um trecho no servidor. */
+  const fetchSpeech = useCallback(async (chunk: string): Promise<string | null> => {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      const res = await fetch(TTS_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ text: chunk, speed: 1.12 }),
+      });
+      if (!res.ok) return null;
+      return URL.createObjectURL(await res.blob());
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /**
+   * Fala um texto e, ao terminar, volta a escutar. O texto é dividido em trechos
+   * curtos: o primeiro toca assim que fica pronto enquanto os próximos são
+   * gerados em paralelo — isso reduz muito o tempo até o Alfred começar a falar.
+   */
   const speak = useCallback(
     async (text: string) => {
       if (!activeRef.current || !text?.trim()) return;
       teardownMic();
+      busyRef.current = true;
       setState("speaking");
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const token = sessionData.session?.access_token;
-        const res = await fetch(TTS_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({ text, speed: 1.15 }),
-        });
-        if (!res.ok) throw new Error("tts");
-        const url = URL.createObjectURL(await res.blob());
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        const resume = () => {
-          URL.revokeObjectURL(url);
-          audioRef.current = null;
-          if (activeRef.current && !pausedRef.current) void listen();
-          else setState("idle");
-        };
-        audio.onended = resume;
-        audio.onerror = resume;
-        await audio.play();
-      } catch {
+
+      const token = ++speakTokenRef.current;
+      const parts = splitForSpeech(text);
+      const jobs: Array<Promise<string | null>> = [];
+      const kick = (i: number) => {
+        if (i < parts.length && !jobs[i]) jobs[i] = fetchSpeech(parts[i]);
+      };
+      kick(0);
+      kick(1);
+
+      const finishTurn = () => {
+        busyRef.current = false;
         if (activeRef.current && !pausedRef.current) void listen();
         else setState("idle");
+      };
+
+      try {
+        for (let i = 0; i < parts.length; i++) {
+          kick(i);
+          kick(i + 1);
+          kick(i + 2);
+          const url = await jobs[i];
+          if (token !== speakTokenRef.current || !activeRef.current || pausedRef.current) {
+            if (url) URL.revokeObjectURL(url);
+            return;
+          }
+          if (!url) continue;
+
+          await new Promise<void>((resolve) => {
+            const audio = new Audio(url);
+            audioRef.current = audio;
+            const done = () => {
+              URL.revokeObjectURL(url);
+              if (audioRef.current === audio) audioRef.current = null;
+              resolve();
+            };
+            audio.onended = done;
+            audio.onerror = done;
+            audio.play().catch(done);
+          });
+
+          if (token !== speakTokenRef.current) return;
+        }
+        finishTurn();
+      } catch {
+        if (token === speakTokenRef.current) finishTurn();
       }
     },
-    [listen, teardownMic]
+    [fetchSpeech, listen, teardownMic]
   );
 
   const start = useCallback(async () => {
     activeRef.current = true;
     pausedRef.current = false;
     mutedRef.current = false;
+    busyRef.current = false;
     setIsMuted(false);
     setIsActive(true);
     await listen();
@@ -272,6 +368,8 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   /** Pausa a escuta (ex.: enquanto um modal de confirmação está aberto). */
   const pause = useCallback(() => {
     pausedRef.current = true;
+    speakTokenRef.current += 1;
+    busyRef.current = false;
     teardownMic();
     if (audioRef.current) {
       audioRef.current.pause();
@@ -283,6 +381,7 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   const resume = useCallback(() => {
     if (!activeRef.current) return;
     pausedRef.current = false;
+    busyRef.current = false;
     void listen();
   }, [listen]);
 
@@ -294,6 +393,7 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
       teardownMic();
       setState("idle");
     } else if (activeRef.current && !pausedRef.current) {
+      busyRef.current = false;
       void listen();
     }
   }, [listen, teardownMic]);
