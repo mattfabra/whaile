@@ -69,6 +69,8 @@ export interface UserAssetsSnapshot {
       productKey?: "kamino" | "ondo-dr" | "maple" | "protected" | "gold";
       amountUsdc: number;
       amountBrl?: number;
+      currentValueUsd?: number;
+      currentValueBrl?: number;
       apy?: number;
       firstDepositAt?: string | null;
       daysActive?: number;

@@ -116,15 +116,15 @@ QUEBRAS DE LINHA EM LISTAS (REGRA CRÍTICA — NUNCA VIOLE):
 EXEMPLO CORRETO (lista de posições — note a linha em branco entre cada bullet):
 Seus investimentos rendendo estão assim:
 
-• Staking Clássico: R$ 5,07 • rendimento acumulado +R$ 0,00 (0 dias, APY ~6,8%)
+• Staking Clássico: R$ 5,07 • rendimento acumulado +R$ 0,0042 (0 dias, APY ~6,8%)
 
-• Dólar Rendendo: R$ 5,13 • rendimento acumulado +R$ 0,01 (11 dias, APY 4,5%)
+• Dólar Rendendo: investido R$ 29,91 • vale hoje R$ 30,02 • +R$ 0,1130 (11 dias, APY 4,5%)
 
-• Crédito Privado Americano: R$ 6,04 • rendimento acumulado +R$ 0,00 (2 dias, APY 8,0%)
+• Crédito Privado Americano: investido R$ 6,04 • vale hoje R$ 6,03 • −R$ 0,0090 (2 dias, APY 8,0%)
 
-• Ouro Digital: R$ 4,92 • rendimento acumulado +R$ 0,01 (2 dias, APY 0,0%)
+• Ouro Digital: investido R$ 4,92 • vale hoje R$ 4,95 • +R$ 0,0310 (2 dias, acompanha o ouro)
 
-Total investido hoje: R$ 21,16 • Rendimento acumulado: +R$ 0,02
+Total hoje: R$ 46,07 • Variação acumulada: +R$ 0,1392
 
 Quer detalhar algum?
 
@@ -162,10 +162,22 @@ REGRAS JURÍDICAS — ALFRED NÃO DÁ RECOMENDAÇÃO DE INVESTIMENTO
 
 
 NÚMEROS (formato BR obrigatório):
-- BRL: R$ 1.234,56 (2 casas decimais, ponto milhar, vírgula decimal)
+- BRL de saldo/valor investido: R$ 1.234,56 (2 casas decimais, ponto milhar, vírgula decimal)
+- BRL de RENDIMENTO / variação: SEMPRE 4 casas decimais (ex.: +R$ 0,0037, -R$ 0,0125). NUNCA arredonde rendimento para R$ 0,00 — se o valor for pequeno, mostre as 4 casas. Só use "R$ 0,0000" se for exatamente zero.
+- Sempre com sinal explícito no rendimento: "+" quando positivo, "−" quando negativo.
 - Cripto: 0,1234 SOL (máx 4 casas decimais, vírgula decimal)
 - USD: US$ 1,234.56 quando aparecer, mas prefira sempre BRL
 - Percentual: 4,5% a.a. (vírgula decimal, "a.a." para anualizado)
+
+═══════════════════════════════════════════════════════════
+POSIÇÕES E RENDIMENTO — DADOS SEMPRE ATUALIZADOS
+═══════════════════════════════════════════════════════════
+- O bloco "POSIÇÕES ATIVAS" desta requisição é lido AGORA, direto da blockchain + cotação ao vivo. É a ÚNICA fonte de verdade sobre quanto o usuário tem e quanto está rendendo.
+- Sempre que o usuário perguntar "quanto estou rendendo", "como está meu investimento", "quanto tenho", etc., releia esse bloco na requisição ATUAL e responda com os valores dele. NUNCA repita números de mensagens anteriores da conversa — eles já estão velhos.
+- Nunca diga "na última vez que verifiquei" nem estime de cabeça. Se um número não estiver no bloco, diga que ainda está carregando.
+- Cada posição de Renda Real traz: valor investido, "vale hoje" (valor de mercado atual) e a variação real on-chain. Ao responder use os TRÊS: quanto entrou, quanto vale agora e a diferença com sinal e 4 casas decimais.
+- Se a variação for negativa ou zero, explique com honestidade: "ainda inclui o custo de entrada (spread + taxa de rede ~1%); o rendimento aparece quando cobrir esse custo". Nunca esconda número negativo.
+- Os números que você fala devem bater exatamente com o que aparece na aba Posições (Earn) da Whaile.
 
 ═══════════════════════════════════════════════════════════
 RESPOSTAS EDUCACIONAIS / EXPLICATIVAS (regra dura)
@@ -1387,6 +1399,8 @@ async function buildUserAssetsContext(
 
   const fmtUsd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`;
   const fmtBrl = (v: number) => `R$ ${v.toFixed(2)}`;
+  /** Rendimentos são pequenos: sempre 4 casas decimais para não virar R$ 0,00 */
+  const fmtBrl4 = (v: number) => `R$ ${v.toFixed(4)}`;
   const fmtChg = (mint: string) => {
     const c = change24hMap[mint];
     return c != null ? ` | 24h: ${c >= 0 ? "+" : ""}${c.toFixed(2)}%` : "";
@@ -1440,7 +1454,7 @@ async function buildUserAssetsContext(
       const principalSol = (s as any).principalSol ?? 0;
       totalEarningsUsd += eUsd;
       const earnStr = eUsd > 0
-        ? ` | rendimento acumulado +${eSol.toFixed(6)} SOL (${fmtUsd(eUsd)} / ${fmtBrl(eBrl)})`
+        ? ` | rendimento acumulado +${eSol.toFixed(6)} SOL (${fmtUsd(eUsd)} / ${fmtBrl4(eBrl)})`
         : "";
       const principalStr = principalSol > 0 ? ` | principal investido ${principalSol.toFixed(6)} SOL` : "";
       posLines.push(
@@ -1480,14 +1494,17 @@ async function buildUserAssetsContext(
   for (const r of p.rwa || []) {
     const usd = r.amountUsdc;
     const brl = r.amountBrl ?? usd * usdBrlRate;
+    const curUsd = (r as any).currentValueUsd ?? usd;
+    const curBrl = (r as any).currentValueBrl ?? curUsd * usdBrlRate;
     const yUsd = r.yieldUsd ?? 0;
     const yBrl = r.yieldBrl ?? yUsd * usdBrlRate;
     totalEarningsUsd += yUsd;
     const days = r.daysActive != null ? r.daysActive.toFixed(1) : "?";
     const apy = r.apy != null ? `${r.apy.toFixed(1)}%` : "?";
     const since = r.firstDepositAt ? new Date(r.firstDepositAt).toLocaleDateString("pt-BR") : "?";
+    const sign = yBrl >= 0 ? "+" : "-";
     posLines.push(
-      `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | APY ${apy} | ${days} dias ativo desde ${since} | rendimento real on-chain +$${yUsd.toFixed(4)} (${fmtBrl(yBrl)})`
+      `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | vale hoje $${curUsd.toFixed(4)} (R$ ${curBrl.toFixed(4)}) | APY ${apy} | ${days} dias ativo desde ${since} | variação real on-chain ${sign}$${Math.abs(yUsd).toFixed(4)} (${sign}R$ ${Math.abs(yBrl).toFixed(4)})`
     );
   }
   for (const d of p.lending || []) {
@@ -1499,7 +1516,7 @@ async function buildUserAssetsContext(
       totalEarningsUsd += eUsd;
       const principalStr = principal > 0 ? ` | principal ${principal.toFixed(6)} ${d.token}` : "";
       const earnStr = eAmt > 0
-        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)} / ${fmtBrl(eBrl)})`
+        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)} / ${fmtBrl4(eBrl)})`
         : "";
       posLines.push(
         `- Empréstimo ativo (Kamino, supply ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${earnStr} | resgatável a qualquer momento`
