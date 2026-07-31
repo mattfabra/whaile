@@ -40,6 +40,14 @@ export interface UseRwaProduct {
    * 0 quando ainda não há delta positivo detectável on-chain.
    */
   earningsUsd: number;
+  /**
+   * Valor de MERCADO atual da posição em USD (quantidade on-chain × cotação
+   * real). Cai para o principal (`balance`) quando a cotação não está
+   * disponível. É este valor que a carteira também exibe.
+   */
+  currentValueUsd?: number;
+  /** Variação em USD com sinal: currentValueUsd - principal investido. */
+  variationUsd?: number;
   status: RwaStatus;
   error: string | null;
   firstDepositAt: string | null;
