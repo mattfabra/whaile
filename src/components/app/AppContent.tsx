@@ -40,6 +40,7 @@ export const AppContent = () => {
         <TestnetBanner />
       </div>
       <LazyRoutes />
+      <AlfredVoiceMode />
       <Toaster />
       <Sonner />
     </ErrorBoundary>
