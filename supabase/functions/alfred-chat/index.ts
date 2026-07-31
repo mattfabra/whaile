@@ -1480,14 +1480,17 @@ async function buildUserAssetsContext(
   for (const r of p.rwa || []) {
     const usd = r.amountUsdc;
     const brl = r.amountBrl ?? usd * usdBrlRate;
+    const curUsd = (r as any).currentValueUsd ?? usd;
+    const curBrl = (r as any).currentValueBrl ?? curUsd * usdBrlRate;
     const yUsd = r.yieldUsd ?? 0;
     const yBrl = r.yieldBrl ?? yUsd * usdBrlRate;
     totalEarningsUsd += yUsd;
     const days = r.daysActive != null ? r.daysActive.toFixed(1) : "?";
     const apy = r.apy != null ? `${r.apy.toFixed(1)}%` : "?";
     const since = r.firstDepositAt ? new Date(r.firstDepositAt).toLocaleDateString("pt-BR") : "?";
+    const sign = yBrl >= 0 ? "+" : "-";
     posLines.push(
-      `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | APY ${apy} | ${days} dias ativo desde ${since} | rendimento real on-chain +$${yUsd.toFixed(4)} (${fmtBrl(yBrl)})`
+      `- Renda Real "${r.asset}" (${r.productKey ?? "?"}): investido $${usd.toFixed(2)} (${fmtBrl(brl)}) | vale hoje $${curUsd.toFixed(4)} (R$ ${curBrl.toFixed(4)}) | APY ${apy} | ${days} dias ativo desde ${since} | variação real on-chain ${sign}$${Math.abs(yUsd).toFixed(4)} (${sign}R$ ${Math.abs(yBrl).toFixed(4)})`
     );
   }
   for (const d of p.lending || []) {
