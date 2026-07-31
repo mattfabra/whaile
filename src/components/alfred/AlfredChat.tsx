@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, X, ChevronUp } from "lucide-react";
+import { Send, X, ChevronUp, Mic, Square, Volume2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -11,6 +11,10 @@ import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
+import { useAlfredVoice } from "@/hooks/useAlfredVoice";
+import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
+import { toast } from "sonner";
+
 
 const SUGGESTION_CHIPS = [
   { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
