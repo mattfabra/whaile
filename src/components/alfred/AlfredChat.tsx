@@ -98,6 +98,22 @@ export function AlfredChat() {
     sendMessage(msg);
   };
 
+  // Voz: usuário fala (STT) e pode ouvir a resposta do Alfred (TTS).
+  const { speak, speakingId, loadingId } = useAlfredVoice();
+  const voiceInput = useAlfredVoiceInput();
+
+  const handleMicClick = async () => {
+    if (!isExpanded) setIsExpanded(true);
+    if (voiceInput.isRecording) {
+      const text = await voiceInput.stopAndTranscribe();
+      if (text) sendMessage(text);
+      else toast.error("Não consegui entender o áudio. Tente falar novamente.");
+      return;
+    }
+    await voiceInput.start();
+  };
+
+
   const runAlfredExecution = useAlfredModalExecution({
     execute,
     confirmOperation,
