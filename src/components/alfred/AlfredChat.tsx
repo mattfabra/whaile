@@ -256,10 +256,36 @@ export function AlfredChat() {
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => !isExpanded && setIsExpanded(true)}
-            placeholder={privyLoading ? "Carregando sua carteira..." : "Pergunte ao Alfred ou diga o que quer fazer..."}
+            placeholder={
+              voiceInput.isRecording
+                ? "Gravando... toque no quadrado para enviar"
+                : voiceInput.isTranscribing
+                ? "Transcrevendo seu áudio..."
+                : privyLoading
+                ? "Carregando sua carteira..."
+                : "Pergunte ao Alfred ou diga o que quer fazer..."
+            }
             className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
-            disabled={isLoading || privyLoading}
+            disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
           />
+
+          <Button
+            size="icon"
+            variant={voiceInput.isRecording ? "destructive" : "outline"}
+            className="h-9 w-9 shrink-0"
+            onClick={handleMicClick}
+            disabled={isLoading || privyLoading || voiceInput.isTranscribing}
+            aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Alfred"}
+          >
+            {voiceInput.isTranscribing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : voiceInput.isRecording ? (
+              <Square className="h-4 w-4" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </Button>
+
 
           <Button
             size="icon"
