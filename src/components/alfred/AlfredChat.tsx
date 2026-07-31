@@ -207,6 +207,22 @@ export function AlfredChat() {
                           <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
                         </span>
                       )}
+                      {!msg.isStreaming && !!msg.content && (
+                        <button
+                          type="button"
+                          onClick={() => speak(msg.id, msg.content)}
+                          className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                          aria-label="Ouvir a resposta do Alfred"
+                        >
+                          {loadingId === msg.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Volume2 className={cn("h-3.5 w-3.5", speakingId === msg.id && "text-primary")} />
+                          )}
+                          {speakingId === msg.id ? "Parar" : "Ouvir"}
+                        </button>
+                      )}
+
                     </div>
                   ) : (
                     <span>{msg.content}</span>
