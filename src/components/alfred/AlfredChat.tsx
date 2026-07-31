@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, X, ChevronUp } from "lucide-react";
+import { Send, X, ChevronUp, Mic, Square, Volume2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -11,6 +11,10 @@ import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
+import { useAlfredVoice } from "@/hooks/useAlfredVoice";
+import { useAlfredVoiceInput } from "@/hooks/useAlfredVoiceInput";
+import { toast } from "sonner";
+
 
 const SUGGESTION_CHIPS = [
   { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
@@ -93,6 +97,22 @@ export function AlfredChat() {
   const handleChipClick = (msg: string) => {
     sendMessage(msg);
   };
+
+  // Voz: usuário fala (STT) e pode ouvir a resposta do Alfred (TTS).
+  const { speak, speakingId, loadingId } = useAlfredVoice();
+  const voiceInput = useAlfredVoiceInput();
+
+  const handleMicClick = async () => {
+    if (!isExpanded) setIsExpanded(true);
+    if (voiceInput.isRecording) {
+      const text = await voiceInput.stopAndTranscribe();
+      if (text) sendMessage(text);
+      else toast.error("Não consegui entender o áudio. Tente falar novamente.");
+      return;
+    }
+    await voiceInput.start();
+  };
+
 
   const runAlfredExecution = useAlfredModalExecution({
     execute,
@@ -187,6 +207,22 @@ export function AlfredChat() {
                           <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
                         </span>
                       )}
+                      {!msg.isStreaming && !!msg.content && (
+                        <button
+                          type="button"
+                          onClick={() => speak(msg.id, msg.content)}
+                          className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                          aria-label="Ouvir a resposta do Alfred"
+                        >
+                          {loadingId === msg.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Volume2 className={cn("h-3.5 w-3.5", speakingId === msg.id && "text-primary")} />
+                          )}
+                          {speakingId === msg.id ? "Parar" : "Ouvir"}
+                        </button>
+                      )}
+
                     </div>
                   ) : (
                     <span>{msg.content}</span>
@@ -220,10 +256,36 @@ export function AlfredChat() {
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => !isExpanded && setIsExpanded(true)}
-            placeholder={privyLoading ? "Carregando sua carteira..." : "Pergunte ao Alfred ou diga o que quer fazer..."}
+            placeholder={
+              voiceInput.isRecording
+                ? "Gravando... toque no quadrado para enviar"
+                : voiceInput.isTranscribing
+                ? "Transcrevendo seu áudio..."
+                : privyLoading
+                ? "Carregando sua carteira..."
+                : "Pergunte ao Alfred ou diga o que quer fazer..."
+            }
             className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
-            disabled={isLoading || privyLoading}
+            disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
           />
+
+          <Button
+            size="icon"
+            variant={voiceInput.isRecording ? "destructive" : "outline"}
+            className="h-9 w-9 shrink-0"
+            onClick={handleMicClick}
+            disabled={isLoading || privyLoading || voiceInput.isTranscribing}
+            aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Alfred"}
+          >
+            {voiceInput.isTranscribing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : voiceInput.isRecording ? (
+              <Square className="h-4 w-4" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </Button>
+
 
           <Button
             size="icon"
