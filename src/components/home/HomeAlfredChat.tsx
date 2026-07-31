@@ -251,6 +251,16 @@ export const HomeAlfredChat: React.FC = () => {
           </Button>
           <Button
             size="icon"
+            variant="outline"
+            className="h-9 w-9 shrink-0"
+            onClick={() => window.dispatchEvent(new CustomEvent("alfred:voice-mode", { detail: { open: true } }))}
+            aria-label="Conversar por voz com o Alfred"
+            title="Conversar por voz"
+          >
+            <AudioLines className="h-4 w-4" />
+          </Button>
+          <Button
+            size="icon"
             className="h-9 w-9 shrink-0"
             onClick={() => {
               if (!isExpanded) setIsExpanded(true);
