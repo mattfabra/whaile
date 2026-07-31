@@ -113,6 +113,25 @@ export const HomeAlfredChat: React.FC = () => {
     sendMessage(msg);
   };
 
+  // Voz: usuário fala (STT) e pode ouvir a resposta do Alfred (TTS).
+  const { speak, speakingId, loadingId } = useAlfredVoice();
+  const voiceInput = useAlfredVoiceInput();
+
+  const handleMicClick = async () => {
+    if (!isExpanded) setIsExpanded(true);
+    if (voiceInput.isRecording) {
+      const text = await voiceInput.stopAndTranscribe();
+      if (text) {
+        sendMessage(text);
+      } else if (voiceInput.error) {
+        toast.error(voiceInput.error);
+      }
+      return;
+    }
+    await voiceInput.start();
+  };
+
+
   const runAlfredExecution = useAlfredModalExecution({
     execute,
     confirmOperation,
