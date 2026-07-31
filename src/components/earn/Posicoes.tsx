@@ -85,6 +85,18 @@ const fmtRealYield = (usd: number, brl: number | null) => {
   return `${prefix}${fmtYieldMoney(usd, brl, true)}`;
 };
 
+// Nota honesta: no primeiro dia o valor de mercado costuma ficar levemente
+// abaixo do investido por causa do custo de entrada (spread/slippage do swap).
+const ENTRY_COST_NOTE =
+  'Inclui o custo de entrada (~1%). O rendimento aparece assim que cobrir esse custo.';
+
+const fmtPct = (current: number, invested: number) => {
+  if (!invested) return null;
+  const pct = ((current - invested) / invested) * 100;
+  const sign = pct >= 0 ? '+' : '';
+  return `${sign}${pct.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+};
+
 const tokenUsd = (sym: string, amt: number, solPrice: number | null) =>
   sym === "SOL" ? amt * (solPrice ?? 0) : amt;
 
@@ -281,7 +293,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);
   const farmingUsd = farmingItems.reduce((s, i) =>
     s + tokenUsd(i.tokenASymbol, i.depositedA, solPrice) + tokenUsd(i.tokenBSymbol, i.depositedB, solPrice), 0);
-  const rwaUsd = ondoDR.balance + kamino.balance + maple.balance + protectedInv.balance + gold.balance;
+  const rwaMarket = (h: { balance: number; currentValueUsd?: number }) =>
+    h.currentValueUsd && h.currentValueUsd > 0 ? h.currentValueUsd : h.balance;
+  const rwaUsd =
+    rwaMarket(ondoDR) + rwaMarket(kamino) + rwaMarket(maple) + rwaMarket(protectedInv) + rwaMarket(gold);
   const totalUsd = stakingUsd + liquidityUsd + farmingUsd + rwaUsd;
 
   const refreshAll = () => {
@@ -348,8 +363,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const apy = item.type === "classic" ? liveApy.staking.bsol : liveApy.staking.jitosol;
             // Rendimento REAL on-chain apenas: (LST × taxa atual do protocolo) − principal.
             // É literalmente o que o unstake devolveria acima do depósito original.
-            const earnUsd = Math.max(0, earningsSol) * (solPrice ?? 0);
-            const hasEarnings = earnUsd > 0;
+            const principalSol = item.type === "classic"
+              ? (staking.classicPrincipalSol ?? 0)
+              : (staking.premiumPrincipalSol ?? 0);
+            const investedUsd = principalSol * (solPrice ?? 0);
+            // Variação real com sinal: valor de mercado atual − investido.
+            const earnUsd = investedUsd > 0 ? usd - investedUsd : earningsSol * (solPrice ?? 0);
+            const hasEarnings = Math.abs(earnUsd) > 0.0001;
+            const yieldColor = earnUsd > 0 ? 'text-accent' : earnUsd < 0 ? 'text-destructive' : 'text-muted-foreground';
+            const pctLabel = investedUsd > 0 ? fmtPct(usd, investedUsd) : null;
             return (
               <Card key={item.type} className="p-4 space-y-3">
                 <div className="flex justify-between items-start">
@@ -357,13 +379,20 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="font-medium">{item.title}</p>
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmtApy(apy)}% a.a.</p>
-                    <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
-                      Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
+                    {investedUsd > 0 && (
+                      <p className="text-xs text-muted-foreground">Investido: {fmtMoney(investedUsd, brlRate)}</p>
+                    )}
+                    <p className={`text-xs ${yieldColor}`}>
+                      Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
+                      {pctLabel ? ` · ${pctLabel}` : ''})
                     </p>
+                    {earnUsd <= 0 && (
+                      <p className="text-[11px] text-muted-foreground mt-0.5">{ENTRY_COST_NOTE}</p>
+                    )}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-semibold">{fmtMoney(usd, brlRate)}</p>
-                    {hasEarnings && <p className="text-xs text-accent">{fmtRealYield(earnUsd, brlRate)}</p>}
+                    {hasEarnings && <p className={`text-xs ${yieldColor}`}>{fmtRealYield(earnUsd, brlRate)}</p>}
                   </div>
                 </div>
                 <Button
@@ -623,11 +652,15 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
             const days = daysSince(baseDate);
             // Rendimento REAL on-chain apenas — o que sai no resgate.
             // Ouro pode ser negativo (variação de mercado).
-            const yieldUsd = hook.earningsUsd ?? 0;
-            const totalUsd = hook.balance + Math.max(0, yieldUsd);
+            const investedUsd = hook.balance;
+            // Valor de MERCADO — mesmo cálculo usado em Minha Carteira.
+            const totalUsd = hook.currentValueUsd && hook.currentValueUsd > 0 ? hook.currentValueUsd : investedUsd;
+            // Variação REAL com sinal (pode ser negativa logo após o depósito).
+            const yieldUsd = hook.variationUsd ?? (totalUsd - investedUsd);
             const hasEarnings = Math.abs(yieldUsd) > 0.0001;
             const isGold = key === 'gold';
-            const yieldColor = yieldUsd >= 0 ? 'text-accent' : 'text-destructive';
+            const yieldColor = yieldUsd > 0 ? 'text-accent' : yieldUsd < 0 ? 'text-destructive' : 'text-muted-foreground';
+            const pctLabel = fmtPct(totalUsd, investedUsd);
             const busy = hook.status === 'withdrawing' || hook.status === 'depositing' || hook.status === 'loading';
             return (
               <Card key={key} className="p-4 space-y-3">
@@ -635,12 +668,16 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtMoney(hook.balance, brlRate)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
+                      Investido: {fmtMoney(investedUsd, brlRate)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
                     </p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)}</p>
-                    <p className={`text-xs ${hasEarnings ? yieldColor : 'text-muted-foreground'}`}>
-                      {isGold ? 'Variação até agora' : 'Rendimento até agora'}: {fmtRealYield(yieldUsd, brlRate)}
+                    <p className={`text-xs ${yieldColor}`}>
+                      Vale hoje: {fmtMoney(totalUsd, brlRate)} ({fmtRealYield(yieldUsd, brlRate)}
+                      {pctLabel ? ` · ${pctLabel}` : ''})
                     </p>
+                    {yieldUsd <= 0 && !isGold && (
+                      <p className="text-[11px] text-muted-foreground mt-0.5">{ENTRY_COST_NOTE}</p>
+                    )}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-semibold">{fmtMoney(totalUsd, brlRate)}</p>

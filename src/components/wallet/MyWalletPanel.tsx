@@ -15,6 +15,7 @@ import { useSolUsdPrice } from '@/hooks/positions/useSolUsdPrice';
 import { AddFundsButton } from '@/components/onramp/AddFundsButton';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { useCryptoPrices } from '@/services/crypto/priceHooks';
+import { useRwaTokenPrices } from '@/hooks/rwa/useRwaTokenPrices';
 import { getWhaileTokenRole } from '@/config/whaileTokenRoles';
 
 
@@ -34,7 +35,9 @@ type PanelView = 'main' | 'send' | 'review';
 
 const SOL_FEE_BUFFER = 0.01;
 const SEND_TIMEOUT_MS = 30_000;
-const STABLE_SYMBOLS = new Set(['USDC', 'USDT', 'PYUSD', 'USDY', 'SYRUPUSDC']);
+// Apenas stablecoins de verdade valem US$ 1,00. USDY, syrupUSDC e PAXG são
+// tokens de investimento e têm cotação própria (ver useRwaTokenPrices).
+const STABLE_SYMBOLS = new Set(['USDC', 'USDT', 'PYUSD']);
 
 const sentAddrKey = (wallet: string) => `whaile.sentAddresses.${wallet}`;
 const hasSentBefore = (wallet: string, addr: string): boolean => {
@@ -65,6 +68,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   const { rate: usdBrl } = useUsdBrlRate();
   const solUsd = useSolUsdPrice();
   const { prices } = useCryptoPrices();
+  const { getUsdPrice: getRwaUsdPrice, isRwaToken } = useRwaTokenPrices();
 
   const [view, setView] = useState<PanelView>('main');
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -134,9 +138,9 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     const sym = (t.symbol || resolved.symbol || '').toUpperCase();
     const usd = STABLE_SYMBOLS.has(sym)
       ? 1
-      : (prices.find(p => p.symbol.toUpperCase() === sym)?.price ?? 0);
+      : (getRwaUsdPrice(sym) ?? prices.find(p => p.symbol.toUpperCase() === sym)?.price ?? 0);
     return { symbol: t.symbol || resolved.symbol, name: resolved.name, balance: t.amount, decimals: t.decimals, mint: t.mint, usdPrice: usd };
-  }, [sendToken, tokens, solBalance, solUsd, prices]);
+  }, [sendToken, tokens, solBalance, solUsd, prices, getRwaUsdPrice]);
 
   const maxSendable = useMemo(() => {
     if (!selectedTokenInfo) return 0;
@@ -319,7 +323,13 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                   const displayName = resolved.name !== 'Unknown Token' ? resolved.name : displaySymbol;
                   const sym = (displaySymbol || '').toUpperCase();
                   const isStable = STABLE_SYMBOLS.has(sym);
-                  const usdPrice = isStable ? 1 : (prices.find(p => p.symbol.toUpperCase() === sym)?.price ?? 0);
+                  const rwaPrice = getRwaUsdPrice(sym);
+                  const usdPrice = isStable
+                    ? 1
+                    : (rwaPrice ?? prices.find(p => p.symbol.toUpperCase() === sym)?.price ?? 0);
+                  // Token de investimento sem cotação carregada: não mostrar
+                  // valor errado (ex.: tratar USDY como US$ 1,00).
+                  const pricePending = isRwaToken(sym) && rwaPrice === null;
                   const brlValue = usdBrl && usdPrice ? token.amount * usdPrice * usdBrl : null;
                   const usdValue = usdPrice ? token.amount * usdPrice : null;
                   return (
@@ -338,7 +348,9 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
                             ? token.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })
                             : token.amount.toLocaleString('en-US', { maximumFractionDigits: 9, minimumFractionDigits: 0 })}
                         </p>
-                         {usdValue !== null && usdPrice > 0 && (
+                         {pricePending ? (
+                          <div className="h-3 w-24 mt-1 ml-auto rounded bg-muted animate-pulse" />
+                        ) : usdValue !== null && usdPrice > 0 && (
                           <p className="text-[11px] text-muted-foreground">
                             ${usdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             {brlValue !== null && (

@@ -49,6 +49,8 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   const APY = useLiveApyRates().rwa.ondoUsdy;
   const [balance, setBalance] = useState(() => getCachedRwaBalance(address, ASSET));
   const [earningsUsd, setEarningsUsd] = useState(0);
+  const [currentValueUsd, setCurrentValueUsd] = useState(0);
+  const [variationUsd, setVariationUsd] = useState(0);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -122,12 +124,19 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
     // USDY é rebase-token; o preço vs USD sobe com o rendimento das Treasuries.
     if (!onchainErrored && onchainNum > 0 && dbBalance > 0) {
       try {
-        const rate = await getRwaTokenUsdRate('USDY');
-        setEarningsUsd(Math.max(0, onchainNum * rate - dbBalance));
+        const rate = await getRwaTokenUsdRate('USDY' as any);
+        const marketUsd = onchainNum * rate;
+        setCurrentValueUsd(marketUsd);
+        setVariationUsd(marketUsd - dbBalance);
+        setEarningsUsd(Math.max(0, marketUsd - dbBalance));
       } catch {
+        setCurrentValueUsd(finalBal);
+        setVariationUsd(0);
         setEarningsUsd(0);
       }
     } else {
+      setCurrentValueUsd(finalBal);
+      setVariationUsd(0);
       setEarningsUsd(0);
     }
     setStatus('idle');
@@ -302,5 +311,5 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   }, [address, signVersionedTx, refresh]);
 
 
-  return { balance, earningsUsd, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh, isReady: hasLoaded };
+  return { balance, earningsUsd, currentValueUsd: currentValueUsd > 0 ? currentValueUsd : balance, variationUsd, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh, isReady: hasLoaded };
 };
