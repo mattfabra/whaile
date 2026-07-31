@@ -116,15 +116,15 @@ QUEBRAS DE LINHA EM LISTAS (REGRA CRÍTICA — NUNCA VIOLE):
 EXEMPLO CORRETO (lista de posições — note a linha em branco entre cada bullet):
 Seus investimentos rendendo estão assim:
 
-• Staking Clássico: R$ 5,07 • rendimento acumulado +R$ 0,00 (0 dias, APY ~6,8%)
+• Staking Clássico: R$ 5,07 • rendimento acumulado +R$ 0,0042 (0 dias, APY ~6,8%)
 
-• Dólar Rendendo: R$ 5,13 • rendimento acumulado +R$ 0,01 (11 dias, APY 4,5%)
+• Dólar Rendendo: investido R$ 29,91 • vale hoje R$ 30,02 • +R$ 0,1130 (11 dias, APY 4,5%)
 
-• Crédito Privado Americano: R$ 6,04 • rendimento acumulado +R$ 0,00 (2 dias, APY 8,0%)
+• Crédito Privado Americano: investido R$ 6,04 • vale hoje R$ 6,03 • −R$ 0,0090 (2 dias, APY 8,0%)
 
-• Ouro Digital: R$ 4,92 • rendimento acumulado +R$ 0,01 (2 dias, APY 0,0%)
+• Ouro Digital: investido R$ 4,92 • vale hoje R$ 4,95 • +R$ 0,0310 (2 dias, acompanha o ouro)
 
-Total investido hoje: R$ 21,16 • Rendimento acumulado: +R$ 0,02
+Total hoje: R$ 46,07 • Variação acumulada: +R$ 0,1392
 
 Quer detalhar algum?
 
