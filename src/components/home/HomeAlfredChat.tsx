@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, X, Mic, Square, Volume2, Loader2 } from "lucide-react";
+import { Send, X, Mic, Square, Volume2, Loader2, AudioLines } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -248,6 +248,16 @@ export const HomeAlfredChat: React.FC = () => {
             ) : (
               <Mic className="h-4 w-4" />
             )}
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            className="h-9 w-9 shrink-0"
+            onClick={() => window.dispatchEvent(new CustomEvent("alfred:voice-mode", { detail: { open: true } }))}
+            aria-label="Conversar por voz com o Alfred"
+            title="Conversar por voz"
+          >
+            <AudioLines className="h-4 w-4" />
           </Button>
           <Button
             size="icon"
