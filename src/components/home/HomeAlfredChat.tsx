@@ -123,9 +123,10 @@ export const HomeAlfredChat: React.FC = () => {
       const text = await voiceInput.stopAndTranscribe();
       if (text) {
         sendMessage(text);
-      } else if (voiceInput.error) {
-        toast.error(voiceInput.error);
+      } else {
+        toast.error("Não consegui entender o áudio. Tente falar novamente.");
       }
+
       return;
     }
     await voiceInput.start();
