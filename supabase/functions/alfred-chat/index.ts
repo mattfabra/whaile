@@ -1387,6 +1387,8 @@ async function buildUserAssetsContext(
 
   const fmtUsd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`;
   const fmtBrl = (v: number) => `R$ ${v.toFixed(2)}`;
+  /** Rendimentos são pequenos: sempre 4 casas decimais para não virar R$ 0,00 */
+  const fmtBrl4 = (v: number) => `R$ ${v.toFixed(4)}`;
   const fmtChg = (mint: string) => {
     const c = change24hMap[mint];
     return c != null ? ` | 24h: ${c >= 0 ? "+" : ""}${c.toFixed(2)}%` : "";
@@ -1440,7 +1442,7 @@ async function buildUserAssetsContext(
       const principalSol = (s as any).principalSol ?? 0;
       totalEarningsUsd += eUsd;
       const earnStr = eUsd > 0
-        ? ` | rendimento acumulado +${eSol.toFixed(6)} SOL (${fmtUsd(eUsd)} / ${fmtBrl(eBrl)})`
+        ? ` | rendimento acumulado +${eSol.toFixed(6)} SOL (${fmtUsd(eUsd)} / ${fmtBrl4(eBrl)})`
         : "";
       const principalStr = principalSol > 0 ? ` | principal investido ${principalSol.toFixed(6)} SOL` : "";
       posLines.push(
@@ -1502,7 +1504,7 @@ async function buildUserAssetsContext(
       totalEarningsUsd += eUsd;
       const principalStr = principal > 0 ? ` | principal ${principal.toFixed(6)} ${d.token}` : "";
       const earnStr = eAmt > 0
-        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)} / ${fmtBrl(eBrl)})`
+        ? ` | rendimento acumulado +${eAmt.toFixed(6)} ${d.token} (${fmtUsd(eUsd)} / ${fmtBrl4(eBrl)})`
         : "";
       posLines.push(
         `- Empréstimo ativo (Kamino, supply ${d.token}): ${d.amount.toFixed(6)} ${d.token}${fmtVal(d.valueUsd, d.valueBrl)}${fmtApy(d.apy)}${principalStr}${earnStr} | resgatável a qualquer momento`
