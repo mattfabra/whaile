@@ -188,6 +188,21 @@ export const HomeAlfredChat: React.FC = () => {
                           <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
                         </span>
                       )}
+                      {!msg.isStreaming && !!msg.content && (
+                        <button
+                          type="button"
+                          onClick={() => speak(msg.id, msg.content)}
+                          className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                          aria-label="Ouvir a resposta do Alfred"
+                        >
+                          {loadingId === msg.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Volume2 className={cn("h-3.5 w-3.5", speakingId === msg.id && "text-primary")} />
+                          )}
+                          {speakingId === msg.id ? "Parar" : "Ouvir"}
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <span>{msg.content}</span>
@@ -206,10 +221,34 @@ export const HomeAlfredChat: React.FC = () => {
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={() => !isExpanded && setIsExpanded(true)}
-            placeholder={privyLoading ? "Carregando sua carteira..." : "Fale com o Alfred..."}
+            placeholder={
+              voiceInput.isRecording
+                ? "Gravando... toque no quadrado para enviar"
+                : voiceInput.isTranscribing
+                ? "Transcrevendo seu áudio..."
+                : privyLoading
+                ? "Carregando sua carteira..."
+                : "Fale com o Alfred..."
+            }
             className="flex-1 h-9 text-base md:text-sm bg-muted/50 border-border"
-            disabled={isLoading || privyLoading}
+            disabled={isLoading || privyLoading || voiceInput.isRecording || voiceInput.isTranscribing}
           />
+          <Button
+            size="icon"
+            variant={voiceInput.isRecording ? "destructive" : "outline"}
+            className="h-9 w-9 shrink-0"
+            onClick={handleMicClick}
+            disabled={isLoading || privyLoading || voiceInput.isTranscribing}
+            aria-label={voiceInput.isRecording ? "Parar gravação e enviar" : "Falar com o Alfred"}
+          >
+            {voiceInput.isTranscribing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : voiceInput.isRecording ? (
+              <Square className="h-4 w-4" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </Button>
           <Button
             size="icon"
             className="h-9 w-9 shrink-0"
@@ -222,6 +261,7 @@ export const HomeAlfredChat: React.FC = () => {
           >
             <Send className="h-4 w-4" />
           </Button>
+
         </div>
 
         {(!isExpanded || !hasUserMessages) && !privyLoading && (
