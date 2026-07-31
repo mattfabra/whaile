@@ -867,6 +867,8 @@ export function useAlfredChat() {
         productKey: r.productKey,
         amountUsdc: r.balance,
         amountBrl: r.balance * brlRate,
+        currentValueUsd: r.currentValueUsd,
+        currentValueBrl: r.currentValueUsd * brlRate,
         apy: r.apy,
         firstDepositAt: r.firstDepositAt,
         daysActive: r.daysActive,
