@@ -4,8 +4,10 @@ import { buildCorsHeaders } from "../_shared/cors.ts";
 const VOICE = "onyx";
 const INSTRUCTIONS =
   "Fale em português do Brasil, com voz masculina calma, grave e acolhedora. " +
-  "Tom de concierge de investimentos: respeitoso, confiante e simpático, nunca robótico ou apressado. " +
-  "Leia valores em reais de forma natural.";
+  "Tom de concierge de investimentos conversando com um amigo: respeitoso, confiante e simpático, nunca robótico, nunca apressado. " +
+  "Use entonação natural de conversa, com pequenas pausas entre ideias e leve variação de ritmo. " +
+  "NUNCA soletre pontuação: não diga 'ponto', 'vírgula', 'barra', 'cifrão', 'porcento' como símbolo. " +
+  "Leia números, valores em reais e dólares, porcentagens e datas por extenso, do jeito que uma pessoa falaria.";
 
 // Divide o texto em blocos seguros para o modelo de TTS.
 function chunkText(text: string, maxWords = 350): string[] {
@@ -31,6 +33,141 @@ function chunkText(text: string, maxWords = 350): string[] {
   }
   flush();
   return chunks;
+}
+
+/* ------------------------------------------------------------------ */
+/* Leitura humana de números, valores e datas                          */
+/* ------------------------------------------------------------------ */
+
+const UNI = [
+  "zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove",
+  "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete",
+  "dezoito", "dezenove",
+];
+const DEZ = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+const CEM = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+function under1000(n: number): string {
+  if (n === 100) return "cem";
+  const c = Math.floor(n / 100);
+  const r = n % 100;
+  const parts: string[] = [];
+  if (c) parts.push(CEM[c]);
+  if (r) {
+    if (r < 20) parts.push(UNI[r]);
+    else {
+      const d = Math.floor(r / 10);
+      const u = r % 10;
+      parts.push(u ? `${DEZ[d]} e ${UNI[u]}` : DEZ[d]);
+    }
+  }
+  return parts.join(" e ") || "zero";
+}
+
+function intToWords(n: number): string {
+  if (n === 0) return "zero";
+  if (n < 0) return `menos ${intToWords(-n)}`;
+  if (n >= 1_000_000_000) return String(n); // fora do escopo, deixa como está
+  const parts: string[] = [];
+  const mi = Math.floor(n / 1_000_000);
+  const mil = Math.floor((n % 1_000_000) / 1000);
+  const resto = n % 1000;
+  if (mi) parts.push(mi === 1 ? "um milhão" : `${under1000(mi)} milhões`);
+  if (mil) parts.push(mil === 1 ? "mil" : `${under1000(mil)} mil`);
+  if (resto) parts.push(under1000(resto));
+  if (parts.length <= 1) return parts[0] ?? "zero";
+  return parts.slice(0, -1).join(", ") + " e " + parts[parts.length - 1];
+}
+
+function decimalsToWords(dec: string): string {
+  // Lê casas decimais dígito a dígito quando são muitas (ex.: 0,0034 → "zero zero três quatro")
+  if (dec.length <= 2) return intToWords(Number(dec));
+  return dec.split("").map((d) => UNI[Number(d)]).join(" ");
+}
+
+function moneyToWords(value: string, currency: "BRL" | "USD"): string {
+  const clean = value.replace(/\./g, "").replace(",", ".");
+  const num = Number(clean);
+  if (!isFinite(num)) return value;
+  const negative = num < 0;
+  const abs = Math.abs(num);
+  const inteiro = Math.floor(abs);
+  const centsRaw = clean.includes(".") ? clean.split(".")[1].replace(/0+$/, "") : "";
+  const unit = currency === "BRL" ? ["real", "reais"] : ["dólar", "dólares"];
+  const centUnit = currency === "BRL" ? ["centavo", "centavos"] : ["centavo", "centavos"];
+
+  const parts: string[] = [];
+  if (inteiro > 0 || !centsRaw) {
+    parts.push(`${intToWords(inteiro)} ${inteiro === 1 ? unit[0] : unit[1]}`);
+  }
+  if (centsRaw) {
+    if (centsRaw.length <= 2) {
+      const cents = Number(centsRaw.padEnd(2, "0"));
+      if (cents > 0) parts.push(`${intToWords(cents)} ${cents === 1 ? centUnit[0] : centUnit[1]}`);
+    } else {
+      // valores muito pequenos: fala o número por extenso mesmo
+      parts.length = 0;
+      parts.push(
+        `${intToWords(inteiro)} vírgula ${decimalsToWords(centsRaw)} ${inteiro === 1 ? unit[0] : unit[1]}`
+      );
+    }
+  }
+  const text = parts.join(" e ") || `zero ${unit[1]}`;
+  return negative ? `menos ${text}` : text;
+}
+
+function plainNumberToWords(value: string): string {
+  const clean = value.replace(/\./g, "").replace(",", ".");
+  const num = Number(clean);
+  if (!isFinite(num)) return value;
+  const negative = num < 0;
+  const abs = Math.abs(num);
+  const inteiro = Math.floor(abs);
+  const dec = clean.includes(".") ? clean.split(".")[1].replace(/0+$/, "") : "";
+  let text = intToWords(inteiro);
+  if (dec) text += ` vírgula ${decimalsToWords(dec)}`;
+  return negative ? `menos ${text}` : text;
+}
+
+/** Reescreve o texto para soar como conversa (sem ler símbolos). */
+function humanizeForSpeech(raw: string): string {
+  let t = raw;
+
+  // Datas dd/mm/aaaa e dd/mm
+  t = t.replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g, (_m, d, m, y) => {
+    const dia = Number(d);
+    const mes = MESES[Number(m) - 1] ?? m;
+    const diaTxt = dia === 1 ? "primeiro" : intToWords(dia);
+    const ano = y ? ` de ${intToWords(Number(y.length === 2 ? `20${y}` : y))}` : "";
+    return `${diaTxt} de ${mes}${ano}`;
+  });
+
+  // Horas 14:30
+  t = t.replace(/\b(\d{1,2}):(\d{2})\b/g, (_m, h, mi) =>
+    Number(mi) === 0 ? `${intToWords(Number(h))} horas` : `${intToWords(Number(h))} e ${intToWords(Number(mi))}`
+  );
+
+  // Valores em reais e dólares
+  t = t.replace(/R\$\s*(-?[\d.]+(?:,\d+)?)/gi, (_m, v) => moneyToWords(v, "BRL"));
+  t = t.replace(/(?:US\$|USD|\$)\s*(-?[\d.]+(?:,\d+)?)/gi, (_m, v) => moneyToWords(v, "USD"));
+
+  // Porcentagens
+  t = t.replace(/(-?[\d.]+(?:,\d+)?)\s*%/g, (_m, v) => `${plainNumberToWords(v)} por cento`);
+
+  // Números soltos com decimais ou milhar
+  t = t.replace(/(?<![\w/])(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+,\d+)(?![\w/])/g, (m) => plainNumberToWords(m));
+
+  // Símbolos que soariam robóticos
+  t = t
+    .replace(/~/g, "aproximadamente ")
+    .replace(/\bAPY\b/gi, "A P Y")
+    .replace(/\s*\|\s*/g, ", ")
+    .replace(/\s*[-–—]\s+/g, ", ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  return t;
 }
 
 // Remove marcações de markdown/emoji para a leitura soar natural.
@@ -61,7 +198,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const text = cleanForSpeech(String(body?.text ?? ""));
+    const text = humanizeForSpeech(cleanForSpeech(String(body?.text ?? "")));
     if (!text) {
       return new Response(JSON.stringify({ error: "Texto ausente" }), {
         status: 400,
