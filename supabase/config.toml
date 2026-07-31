@@ -133,3 +133,8 @@ inspector_port = 8083
 
 [analytics]
 enabled = false
+[functions.alfred-stt]
+verify_jwt = false
+
+[functions.alfred-tts]
+verify_jwt = false
