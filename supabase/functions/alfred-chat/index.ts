@@ -1866,7 +1866,7 @@ serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets } = body;
+    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets, voiceMode } = body;
 
     console.log('[alfred-chat] Received:', {
       hasWallet: !!walletAddress,
