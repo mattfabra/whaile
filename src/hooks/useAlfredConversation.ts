@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { PcmStreamPlayer, pipeSseSpeech } from "@/lib/voice/pcmPlayer";
+import { PcmStreamPlayer, pipeSseSpeech, unlockVoiceAudio } from "@/lib/voice/pcmPlayer";
 
 const STT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-stt`;
 const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-tts`;
