@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { PcmStreamPlayer, pipeSseSpeech } from "@/lib/voice/pcmPlayer";
+import { PcmStreamPlayer, pipeSseSpeech, unlockVoiceAudio } from "@/lib/voice/pcmPlayer";
 
 const STT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-stt`;
 const TTS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/alfred-tts`;
@@ -143,11 +143,17 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         },
         body: JSON.stringify({ text: chunk, stream: true }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        console.error("[voice] TTS falhou:", res.status, detail.slice(0, 300));
+        return null;
+      }
       return res;
-    } catch {
+    } catch (e) {
+      console.error("[voice] TTS erro de rede:", e);
       return null;
     }
+
   }, []);
 
   const finishSpeakingTurn = useCallback(() => {
@@ -418,8 +424,13 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     setIsMuted(false);
     setIsActive(true);
     setMode("listening");
+    // Destrava o áudio de saída ainda dentro do gesto do usuário — sem isso o
+    // navegador (principalmente dentro de iframe) deixa o contexto suspenso e
+    // a fala do Alfred é agendada em silêncio.
+    await unlockVoiceAudio(24000);
     await openMic();
   }, [openMic, setMode]);
+
 
   const stop = useCallback(() => {
     activeRef.current = false;

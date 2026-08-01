@@ -7,6 +7,37 @@
  * agendado no mesmo playhead de um único AudioContext — o resultado é uma
  * fala contínua que começa a tocar no primeiro chunk.
  */
+let sharedCtx: AudioContext | null = null;
+
+/**
+ * Um único AudioContext para toda a sessão, destravado no clique do usuário.
+ * Criar um contexto novo fora de um gesto (ex.: no meio da conversa, dentro de
+ * um iframe) faz o navegador entregá-lo suspenso — o áudio é agendado, o estado
+ * vira "falando", mas nada sai no alto-falante.
+ */
+export function getVoiceAudioContext(sampleRate = 24000): AudioContext {
+  if (!sharedCtx || sharedCtx.state === "closed") {
+    sharedCtx = new AudioContext({ sampleRate });
+  }
+  return sharedCtx;
+}
+
+/** Chame dentro de um handler de clique/toque antes de qualquer reprodução. */
+export async function unlockVoiceAudio(sampleRate = 24000): Promise<void> {
+  const ctx = getVoiceAudioContext(sampleRate);
+  if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+  try {
+    // Um buffer silencioso garante que o dispositivo de saída realmente inicie.
+    const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {
+    /* noop */
+  }
+}
+
 export class PcmStreamPlayer {
   private ctx: AudioContext;
   private playhead = 0;
@@ -15,12 +46,15 @@ export class PcmStreamPlayer {
   private stopped = false;
 
   constructor(private sampleRate = 24000) {
-    this.ctx = new AudioContext({ sampleRate });
+    this.ctx = getVoiceAudioContext(sampleRate);
   }
 
   async resume(): Promise<void> {
     if (this.ctx.state === "suspended") {
       await this.ctx.resume().catch(() => {});
+    }
+    if (this.ctx.state !== "running") {
+      console.warn("[voice] AudioContext não está rodando:", this.ctx.state);
     }
   }
 
@@ -37,6 +71,7 @@ export class PcmStreamPlayer {
   get isStopped(): boolean {
     return this.stopped;
   }
+
 
   push(incoming: Uint8Array): void {
     if (this.stopped || incoming.length === 0) return;
@@ -96,7 +131,9 @@ export class PcmStreamPlayer {
     }
     this.sources.clear();
     this.pending = new Uint8Array(0);
-    this.ctx.close().catch(() => {});
+    // O contexto é compartilhado e destravado no gesto do usuário — mantê-lo
+    // vivo é o que garante que o próximo turno volte a tocar.
+
   }
 }
 
