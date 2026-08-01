@@ -4,9 +4,9 @@
  * Fonte de saldo: token SPL syrupUSDC na wallet do usuário (on-chain).
  * Fallback: soma de rwa_investments.amount_usdc onde asset='MAPLE-SYRUPUSDC'.
  *
- * Depósito: swap USDC → syrupUSDC via Jupiter (mint validado:
+ * Depósito: swap USDC syrupUSDC via Jupiter (mint validado:
  *   AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj).
- * Resgate: swap syrupUSDC → USDC do saldo total.
+ * Resgate: swap syrupUSDC USDC do saldo total.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -95,14 +95,14 @@ export const useMapleSyrup = (): UseRwaProduct => {
     if (dbBalance > 0) {
       finalBal = dbBalance;
     } else if (onchainErrored) {
-      // RPC failed → never erase a known position.
+      // RPC failed never erase a known position.
       finalBal = Math.max(cached, dbBalance);
     } else if (onchainNum > 0) {
-      // Sem linhas no DB mas há saldo on-chain → posição criada por outro
+      // Sem linhas no DB mas há saldo on-chain posição criada por outro
       // caminho; exibe o que a chain diz.
       finalBal = onchainNum;
     } else {
-      // RPC said 0 and DB said 0 → keep cached value. A real withdraw clears
+      // RPC said 0 and DB said 0 keep cached value. A real withdraw clears
       // the cache explicitly via clearCachedRwaBalance.
       finalBal = cached;
     }
@@ -158,7 +158,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
           restrictIntermediateTokens: true,
           maxAccounts: 32,
         });
-        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC → syrupUSDC');
+        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC syrupUSDC');
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
         if (!result.success) throw new Error(result.error || 'Falha no swap');
@@ -246,7 +246,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
         restrictIntermediateTokens: true,
         maxAccounts: 32,
       });
-      if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação syrupUSDC → USDC');
+      if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação syrupUSDC USDC');
       const signFn = async (tx: any) => signVersionedTx(tx, address);
       const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
       if (!result.success) throw new Error(result.error || 'Falha no swap de resgate');

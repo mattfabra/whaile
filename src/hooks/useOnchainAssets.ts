@@ -145,7 +145,7 @@ export function useOnchainAssets(): UseOnchainAssetsResult {
     setIsRefreshing(true);
     try {
       const baseline = snapshotFingerprint();
-      // 0 → 800ms → 2s → 4s → 7s (total ~14s worst case).
+      // 0 800ms 2s 4s 7s (total ~14s worst case).
       const delays = [0, 800, 2000, 4000, 7000];
       for (let i = 0; i < delays.length; i++) {
         if (delays[i] > 0) await new Promise(r => setTimeout(r, delays[i]));

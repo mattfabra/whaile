@@ -18,7 +18,7 @@ export const NETWORK_MAP: Record<number, NetworkInfo> = {
     chainId: 0,
     name: 'Solana',
     symbol: 'SOL',
-    icon: '◎',
+    icon: '',
     isTestnet: false,
     explorerUrl: 'https://solscan.io',
   },
@@ -40,7 +40,7 @@ export const getNetworkName = (_chainId: number | null): string => {
 };
 
 export const getNetworkIcon = (_chainId: number | null): string => {
-  return '◎';
+  return '';
 };
 
 export const isTestnet = (_chainId: number | null): boolean => {

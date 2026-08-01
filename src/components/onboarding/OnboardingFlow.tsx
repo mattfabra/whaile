@@ -22,7 +22,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const { refreshProfile } = useAuth();
   const { state } = useOnboarding();
 
-  // Flow simplificado: accountCreation → personalization → whatsapp → done
+  // Flow simplificado: accountCreation personalization whatsapp done
   // (Questionário inicial do Alfred removido a pedido do produto.)
   const [showAccountCreation, setShowAccountCreation] = useState(true);
   const [showPersonalization, setShowPersonalization] = useState(false);
@@ -30,7 +30,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
 
-  // After Privy account created → look up prior profile by wallet; if found, restore and skip personalization
+  // After Privy account created look up prior profile by wallet; if found, restore and skip personalization
   const handleAccountCreated = async (address: string) => {
     console.log('✅ [ONBOARDING] Conta criada, wallet:', address);
     setWalletAddress(address);
@@ -78,7 +78,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
     setShowPersonalization(true);
   };
 
-  // After personalization → save profile & show WhatsApp step
+  // After personalization save profile & show WhatsApp step
   const handlePersonalizationComplete = async (username: string, selectedEmoji: string) => {
     setIsCreatingProfile(true);
     try {
@@ -138,13 +138,13 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
   const handleWhatsAppComplete = async () => {
     await refreshProfile();
-    toast.success('Bem-vindo à WhAiLe! 🎉');
+    toast.success('Bem-vindo à WhAiLe!');
     onComplete();
   };
 
   const handleWhatsAppSkip = async () => {
     await refreshProfile();
-    toast.success('Bem-vindo à WhAiLe! 🎉');
+    toast.success('Bem-vindo à WhAiLe!');
     onComplete();
   };
 

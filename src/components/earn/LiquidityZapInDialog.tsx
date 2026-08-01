@@ -114,7 +114,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       }
       getSolUsdPrice().then((price) => {
         setSolUsd(price);
-        // Apply Alfred pre-fills once SOL price is known (needed for SOL→BRL conv)
+        // Apply Alfred pre-fills once SOL price is known (needed for SOLBRL conv)
         if (!normalizedInitialBrl && initialSourceAmount && initialSourceAmount > 0) {
           const src = initialSource || 'SOL';
           let brl = 0;
@@ -153,7 +153,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     }
   }, [brlAmount, autoPickedSource, suggestSource, usdBrlSafe, solUsd, poolHasSol]);
 
-  // Convert BRL → source token amount
+  // Convert BRL source token amount
   const sourceAmount = useMemo(() => {
     const brl = parseBrlInput(brlAmount);
     if (!brl || brl <= 0) return 0;
@@ -179,7 +179,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
-  // ─── Distinguishing "no balance" from "no reserve for fees" ───
+  // Distinguishing "no balance" from "no reserve for fees"
   const rawBalance =
     source === 'SOL' ? solBalance : source === 'USDC' ? usdcBalance : usdtBalance;
   const exceedsBalance = sourceAmount > rawBalance + 1e-9;

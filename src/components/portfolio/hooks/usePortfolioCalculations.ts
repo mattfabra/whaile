@@ -95,7 +95,7 @@ export const usePortfolioCalculations = (options: UsePortfolioCalculationsOption
       const currentPrice = getRealPrice(asset.symbol);
 
       if (currentPrice === undefined) {
-        // Real price still loading for this asset → mark not ready and skip.
+        // Real price still loading for this asset mark not ready and skip.
         missingPrice = true;
         return;
       }

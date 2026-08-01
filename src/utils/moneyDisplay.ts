@@ -27,7 +27,7 @@ export const fmtBRL = (v: number): string =>
  * Build a primary/secondary money display pair.
  * @param usdValue The base USD value (always required).
  * @param opts.symbol Token symbol — used to detect stablecoins.
- * @param opts.rate Current USD→BRL rate (from useUsdBrlRate). If null, USD only.
+ * @param opts.rate Current USDBRL rate (from useUsdBrlRate). If null, USD only.
  */
 export function formatMoneyDisplay(
   usdValue: number,

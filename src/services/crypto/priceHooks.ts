@@ -53,7 +53,7 @@ export const useCryptoPrices = () => {
 
   const { updatePrices, hasSignificantChange, refreshPrices, cleanup } = usePriceUpdateService();
 
-  // Buscar preços das xStocks via Jupiter (1 token → USDC) e re-fetch a cada 60s
+  // Buscar preços das xStocks via Jupiter (1 token USDC) e re-fetch a cada 60s
   useEffect(() => {
     let cancelled = false;
     const fetchXStocks = async () => {

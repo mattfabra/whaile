@@ -153,7 +153,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     );
   }
 
-  // ─── Liquidity items: sync com upstream + fallback apenas durante isDiscovering.
+  // Liquidity items: sync com upstream + fallback apenas durante isDiscovering.
   // Antes, o ref era "additive only" e nunca esquecia uma chave — fazendo posições
   // resgatadas reaparecerem. Agora, quando upstream perde uma chave (e não estamos
   // descobrindo), o ref também perde.
@@ -262,7 +262,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     return items;
   }, [effectiveDeposits, effectiveOnChain, liquidity.pools, liquidity.onChainPositions, liquidity.isRecentlyWithdrawn]);
 
-  // ─── Staking items ───
+  // Staking items
   // Mostrar card sempre que houver QUALQUER saldo do token na carteira (on-chain é a verdade).
   // Threshold mínimo (1e-7) só para evitar dust de arredondamento de RPC.
   const STAKING_DUST = 1e-7;
@@ -274,7 +274,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     stakingItems.push({ type: "premium", title: "Rendimento Premium", tokenBalance: staking.premiumBalance, solEquiv: staking.premiumSolEquivalent });
   }
 
-  // ─── Farming items ───
+  // Farming items
   const farmingItems = [...new Set(farming.userDeposits.filter(d => !d.pool.startsWith("liq-") && d.autoCompound === true).map(d => d.pool))]
     .map(poolKey => {
       const agg = farming.getPoolDeposit(poolKey);
@@ -287,7 +287,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
     })
     .filter(Boolean) as Array<{ poolKey: string; tokenASymbol: string; tokenBSymbol: string; depositedA: number; depositedB: number; firstDepositAt: string | null }>;
 
-  // ─── Totals ───
+  // Totals
   const stakingUsd = stakingItems.reduce((s, i) => s + i.solEquiv * (solPrice ?? 0), 0);
   const liquidityUsd = liquidityItems.reduce((s, i) =>
     s + tokenUsd(i.tokenASymbol, i.currentA, solPrice) + tokenUsd(i.tokenBSymbol, i.currentB, solPrice), 0);

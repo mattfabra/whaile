@@ -130,7 +130,7 @@ export const PriceInfo: React.FC<ExtendedPriceInfoProps> = ({
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">Via:</span>
           <span className="text-xs text-muted-foreground">
-            {calculationResult.route.join(' → ')}
+            {calculationResult.route.join('')}
           </span>
         </div>
       )}

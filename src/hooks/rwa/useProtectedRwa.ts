@@ -2,8 +2,8 @@
  * useProtectedRwa — "Investimento Protegido" (Produto 3 / Renda Real)
  *
  * Estratégia 70/30 com componentes 100% on-chain (sem dependência do legado):
- *   - 70% → Kamino USDC lending (via useKaminoUsdc.deposit) → asset PROTECTED-KAMINO
- *   - 30% → swap USDC → syrupUSDC (Maple, via Jupiter)       → asset PROTECTED-METEORA
+ *   - 70% Kamino USDC lending (via useKaminoUsdc.deposit) asset PROTECTED-KAMINO
+ *   - 30% swap USDC syrupUSDC (Maple, via Jupiter) asset PROTECTED-METEORA
  *
  * Observação de spec: o spec original previa "30% Meteora pool de liquidez USDC".
  * Como Meteora não tem pool USDC-USDC, e o legado nunca executava a parte Meteora
@@ -165,7 +165,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
       const kaminoPart = +(amountUsdc * 0.7).toFixed(6);
       const meteoraPart = +(amountUsdc * 0.3).toFixed(6);
       try {
-        // ── Part 1: 70% → Kamino USDC ──
+        // Part 1: 70% Kamino USDC
         const kTx = await buildKaminoDeposit(new PublicKey(address), kaminoPart);
         const kSigned = await signVersionedTx(kTx, address);
         const kRes = await sendSignedTx(kSigned, onSignatureSent);
@@ -189,7 +189,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
         }
 
 
-        // ── Part 2: 30% → syrupUSDC (Maple) ──
+        // Part 2: 30% syrupUSDC (Maple)
         const quote = await jupiterService.getQuote('USDC', 'SYRUPUSDC', meteoraPart, 100);
         if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação para a parte Meteora');
         const signFn = async (tx: any) => signVersionedTx(tx, address);
@@ -245,7 +245,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
     setStatus('withdrawing');
     setError(null);
     try {
-      // ── Withdraw Kamino part ──
+      // Withdraw Kamino part
       let kaminoWithdrawn = false;
       try {
         const kTx = await buildKaminoWithdraw(new PublicKey(address), 'all');
@@ -262,7 +262,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
       }
 
 
-      // ── Withdraw Meteora part (swap syrupUSDC -> USDC) ──
+      // Withdraw Meteora part (swap syrupUSDC -> USDC)
       let meteoraWithdrawn = false;
       try {
         const SYRUP_MINT = 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj';

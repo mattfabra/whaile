@@ -184,7 +184,7 @@ export const AssetDistribution = () => {
       ) : (
         <div className="flex items-center justify-center h-[160px] text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-muted-foreground/30">
           <div className="text-center">
-            <div className="text-2xl mb-2 opacity-50">📊</div>
+            <div className="text-2xl mb-2 opacity-50"></div>
             <div>No assets in portfolio</div>
           </div>
         </div>

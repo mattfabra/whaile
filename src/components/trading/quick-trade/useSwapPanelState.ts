@@ -125,9 +125,9 @@ export const useSwapPanelState = (onConfirm: TradeFormProps["onConfirm"], initia
     }
   }, [fromCryptoBalance, fromCrypto]);
 
-  // ═══════════════════════════════════════════════════════════════════
+  //
   // handleConfirm — NO CoinGecko dependency. Only Jupiter quote matters.
-  // ═══════════════════════════════════════════════════════════════════
+  //
   const handleConfirm = useCallback(() => {
     if (isAssetsLoading) {
       console.log('⏳ [SWAP] Confirm blocked - assets still loading');

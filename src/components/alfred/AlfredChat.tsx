@@ -17,11 +17,11 @@ import { toast } from "sonner";
 
 
 const SUGGESTION_CHIPS = [
-  { label: "📊 Ver meu portfólio", message: "Me mostra meu portfólio" },
-  { label: "💰 Meu rendimento", message: "Como está meu rendimento?" },
-  { label: "🔄 Trocar moedas", message: "Quero trocar moedas" },
-  { label: "📈 Quero investir", message: "Quero investir" },
-  { label: "❓ Produtos", message: "Me explica os produtos da Whaile" },
+  { label: "Ver meu portfólio", message: "Me mostra meu portfólio" },
+  { label: "Meu rendimento", message: "Como está meu rendimento?" },
+  { label: "Trocar moedas", message: "Quero trocar moedas" },
+  { label: "Quero investir", message: "Quero investir" },
+  { label: "Produtos", message: "Me explica os produtos da Whaile" },
 ];
 
 export function AlfredChat() {
@@ -143,7 +143,7 @@ export function AlfredChat() {
         {isExpanded && (
           <div className="flex items-center justify-between px-4 py-2 border-b border-border">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🐳</span>
+              <span className="text-lg"></span>
               <span className="text-sm font-semibold text-foreground">
                 Alfred — Seu Assistente Financeiro
               </span>
@@ -245,7 +245,7 @@ export function AlfredChat() {
               onClick={() => setIsExpanded(true)}
               className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
             >
-              <span className="text-lg">🐳</span>
+              <span className="text-lg"></span>
               <ChevronUp className="h-3 w-3" />
             </button>
           )}

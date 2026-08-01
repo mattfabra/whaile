@@ -217,7 +217,7 @@ export const TransactionHistory: React.FC = () => {
                   </div>
                   {tx.to_amount && (
                     <div className="text-sm text-muted-foreground">
-                      → {formatCurrency(tx.to_amount)} {tx.to_asset}
+ {formatCurrency(tx.to_amount)} {tx.to_asset}
                     </div>
                   )}
                 </div>

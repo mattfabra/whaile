@@ -241,7 +241,7 @@ export const PortfolioAnalytics: React.FC = () => {
                          tx.type === 'add_liquidity' ? 'Add Liquidity' : 'Remove Liquidity'}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {tx.tokenIn} → {tx.tokenOut}
+                        {tx.tokenIn} {tx.tokenOut}
                       </p>
                     </div>
                   </div>

@@ -19,9 +19,9 @@ import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 export const PortfolioSummary = () => {
   const [period, setPeriod] = useState<PortfolioHistoryPeriod>(30);
   const { assets: localAssets } = useWallet();
-  // 🔒 UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
+  // UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
   const { isConnected } = useUnifiedWallet();
-  // 🔒 UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
+  // UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
   const { 
     assets: onchainAssets, 
     isLoading: isLoadingOnchain,
@@ -33,7 +33,7 @@ export const PortfolioSummary = () => {
   const { transactions } = useTransactionHistory();
   const { summary, isReady: positionsReady } = usePositionsSnapshot();
 
-  // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
+  // REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const effectiveAssets = isConnected ? onchainAssets : localAssets;
 
   // Todas as posições ativas (staking + liquidez + farming + RWA + lending)

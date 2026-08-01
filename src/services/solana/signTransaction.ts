@@ -18,7 +18,7 @@ const toUint8Array = (value: Uint8Array | ArrayLike<number>) => {
   return value instanceof Uint8Array ? value : new Uint8Array(value);
 };
 
-// ─── Wallet Introspection ───
+// Wallet Introspection
 
 const getWalletAddress = (wallet: any): string | null => {
   if (isSolanaAddress(wallet?.address)) return wallet.address.trim();
@@ -47,7 +47,7 @@ const hasStandardSignProvider = (wallet: any): boolean => {
   return typeof wallet?.provider?.signTransaction === 'function';
 };
 
-// ─── Transaction Payer Extraction ───
+// Transaction Payer Extraction
 
 const getVersionedTransactionPayer = (tx: VersionedTransaction): string | null => {
   const payer = (tx as any)?.message?.staticAccountKeys?.[0];
@@ -58,7 +58,7 @@ const getLegacyTransactionPayer = (tx: Transaction): string | null => {
   return tx.feePayer?.toBase58() ?? null;
 };
 
-// ─── Wallet Resolution ───
+// Wallet Resolution
 
 /**
  * Finds the correct wallet from Privy's wallets array.
@@ -103,7 +103,7 @@ const resolveWallet = (wallets: any[], preferredAddress?: string | null): any | 
   return null;
 };
 
-// ─── Error Normalization ───
+// Error Normalization
 
 const normalizeSigningError = (error: any): Error => {
   const message = error?.message || String(error);
@@ -119,7 +119,7 @@ const normalizeSigningError = (error: any): Error => {
   return error instanceof Error ? error : new Error(message);
 };
 
-// ─── Deserialization ───
+// Deserialization
 
 const deserializeSignedVersionedTransaction = (signed: Uint8Array | ArrayLike<number>) => {
   return VersionedTransaction.deserialize(toUint8Array(signed));
@@ -129,7 +129,7 @@ const deserializeSignedLegacyTransaction = (signed: Uint8Array | ArrayLike<numbe
   return Transaction.from(toUint8Array(signed));
 };
 
-// ─── Signing via Standard Provider ───
+// Signing via Standard Provider
 
 const signWithStandardWallet = async (
   serializedTransaction: Uint8Array,
@@ -151,7 +151,7 @@ const signWithStandardWallet = async (
   return toUint8Array(response.signedTransaction);
 };
 
-// ─── Legacy Privy Signing (getProvider fallback) ───
+// Legacy Privy Signing (getProvider fallback)
 
 const signWithLegacyPrivyWallet = async (tx: Transaction | VersionedTransaction, wallet: any) => {
   try {
@@ -165,7 +165,7 @@ const signWithLegacyPrivyWallet = async (tx: Transaction | VersionedTransaction,
   throw new Error('Carteira Privy sem método de assinatura disponível');
 };
 
-// ─── External Wallet (window.solana) — STRICT ───
+// External Wallet (window.solana) — STRICT
 
 /**
  * ONLY use window.solana when:
@@ -223,7 +223,7 @@ const throwPrivyNotReady = (wallets?: any[]): never => {
   );
 };
 
-// ─── Public API ───
+// Public API
 
 export const signVersionedTransaction = async (
   tx: VersionedTransaction,

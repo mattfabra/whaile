@@ -22,7 +22,7 @@ async function getAccessTokenWithTimeout(timeoutMs = 2500): Promise<string | und
   }
 }
 
-// ── Stream Alfred via SSE ──
+// Stream Alfred via SSE
 export interface UserAssetsSnapshot {
   walletStatus?: "connected" | "loading" | "disconnected";
   solBalance: number;
@@ -257,7 +257,7 @@ export async function streamAlfred(
   }
 }
 
-// ── Session management ──
+// Session management
 export async function createSession(): Promise<string | null> {
   try {
     const { data: userData } = await supabase.auth.getUser();

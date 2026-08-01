@@ -348,7 +348,7 @@ class RoutingService {
    * Get route summary for display
    */
   getRouteSummary(route: Route): string {
-    return `${route.path.join(' → ')} (${route.steps.length} hop${route.steps.length > 1 ? 's' : ''})`;
+    return `${route.path.join('')} (${route.steps.length} hop${route.steps.length > 1 ? 's' : ''})`;
   }
 
   /**

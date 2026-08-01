@@ -235,7 +235,7 @@ export const useOnchainSwap = () => {
       const receipt = await tx.wait();
 
       toast({
-        title: '✅ Swap Complete',
+        title: 'Swap Complete',
         description: `Swapped ${params.amountIn} tokens successfully`,
       });
 

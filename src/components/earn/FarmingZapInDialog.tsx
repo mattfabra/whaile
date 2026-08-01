@@ -147,7 +147,7 @@ export const FarmingZapInDialog: React.FC<Props> = ({ open, onClose, pool, onSuc
       sourceAmount,
       preview,
       persistAs: {
-        poolName: pool.key as PoolKey, // sem prefixo → reconhecido pelo hook do farming
+        poolName: pool.key as PoolKey, // sem prefixo reconhecido pelo hook do farming
         autoCompound: true,            // CARACTERÍSTICA-CHAVE do Cofre
       },
     });

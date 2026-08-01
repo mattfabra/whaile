@@ -64,7 +64,7 @@ export const RwaSection = () => {
       </div>
 
       <RwaCard
-        emoji="💵"
+        emoji=""
         title="Dólar Rendendo"
         description="Seu dinheiro em USDY da Ondo — dólar tokenizado lastreado em títulos do Tesouro dos Estados Unidos, com rendimento diário em dólar."
         apyText={`~${fmt(liveApy.rwa.ondoUsdy)}% a.a.`}
@@ -92,7 +92,7 @@ export const RwaSection = () => {
       />
 
       <RwaCard
-        emoji="🥇"
+        emoji=""
         title="Ouro Digital"
         description="Seu dinheiro em PAXG da Paxos — cada token é lastreado por 1 onça de ouro físico. Você ganha se o preço do ouro subir em dólar."
         apyText="Variação do ouro"

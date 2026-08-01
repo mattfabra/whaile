@@ -242,7 +242,7 @@ export const ContractSecurityDashboard = () => {
 
             {/* Gas Analysis */}
             <Card className="p-6">
-              <h4 className="font-semibold mb-3">⛽ Gas Analysis</h4>
+              <h4 className="font-semibold mb-3">Gas Analysis</h4>
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Average Gas Cost:</span>
@@ -266,7 +266,7 @@ export const ContractSecurityDashboard = () => {
 
             {/* Issues List */}
             <div className="space-y-3">
-              <h4 className="font-semibold">🔍 Security Issues</h4>
+              <h4 className="font-semibold">Security Issues</h4>
               {report.issues.length === 0 ? (
                 <Card className="p-6 text-center text-muted-foreground">
                   <CheckCircle className="h-12 w-12 mx-auto mb-2 text-green-500" />
@@ -291,10 +291,10 @@ export const ContractSecurityDashboard = () => {
                         </div>
                         <p className="text-sm text-muted-foreground mb-2">{issue.description}</p>
                         <div className="text-xs font-mono text-muted-foreground mb-2">
-                          📍 {issue.location}
+ {issue.location}
                         </div>
                         <div className="text-sm bg-muted p-2 rounded-md">
-                          <span className="font-medium">💡 Recomendação: </span>
+                          <span className="font-medium">Recomendação: </span>
                           {issue.recommendation}
                         </div>
                         {issue.cwe && (
@@ -312,7 +312,7 @@ export const ContractSecurityDashboard = () => {
             {/* Recommendations */}
             {report.recommendations.length > 0 && (
               <Card className="p-6">
-                <h4 className="font-semibold mb-3">📋 Recomendações</h4>
+                <h4 className="font-semibold mb-3">Recomendações</h4>
                 <ul className="space-y-2">
                   {report.recommendations.map((rec, idx) => (
                     <li key={idx} className="text-sm flex items-start gap-2">

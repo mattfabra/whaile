@@ -1,6 +1,6 @@
 /**
  * Premium Staking via Jito (jitoSOL)
- * Uses Jupiter swap SOL ↔ jitoSOL for deposit/withdraw.
+ * Uses Jupiter swap SOL jitoSOL for deposit/withdraw.
  * Instant unstaking via Jupiter swap (no waiting period).
  */
 import { Connection, PublicKey, LAMPORTS_PER_SOL, VersionedTransaction } from '@solana/web3.js';
@@ -159,7 +159,7 @@ export const jitoStaking = {
     const MIN_LAMPORTS = 1_000_000;
     let quote: any;
 
-    // ────── FORCE FULL BALANCE: manual button always withdraws 100% on-chain ──────
+    // FORCE FULL BALANCE: manual button always withdraws 100% on-chain
     if (forceFullBalance) {
       if (tokenBalanceLamports < MIN_LAMPORTS) {
         throw new Error('Saldo de jitoSOL insuficiente para resgate (dust).');
@@ -173,7 +173,7 @@ export const jitoStaking = {
       });
     }
 
-    // ────── EXACT-OUT path: user wants EXACTLY `amountSOL` SOL out, zero dust ──────
+    // EXACT-OUT path: user wants EXACTLY `amountSOL` SOL out, zero dust
     if (!quote && exactSolOut && amountSOL > 0 && (!tokenAmount || tokenAmount <= 0)) {
       const exactSolLamports = Math.floor(amountSOL * LAMPORTS_PER_SOL);
       console.log(`[jitoStaking] ExactOut withdraw — requesting ${exactSolLamports} lamports SOL out`);
@@ -193,7 +193,7 @@ export const jitoStaking = {
       }
     }
 
-    // ────── EXACT-IN path: compute jitoSOL input, used for full withdraw or fallback ──────
+    // EXACT-IN path: compute jitoSOL input, used for full withdraw or fallback
     if (!quote) {
       let jitosolLamports: number;
       if (tokenAmount && tokenAmount > 0) {

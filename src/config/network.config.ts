@@ -40,9 +40,9 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
       decimals: 9,
     },
     isTestnet: false,
-    icon: '◎',
+    icon: '',
   },
-  // ── Redes futuras (descomente quando necessário) ──────────────
+  // Redes futuras (descomente quando necessário)
   // solanaDevnet: {
   //   id: 'solana-devnet',
   //   name: 'Solana Devnet',
@@ -53,7 +53,7 @@ export const SUPPORTED_NETWORKS: Record<string, NetworkConfig> = {
   //   explorerName: 'Solscan',
   //   nativeCurrency: { name: 'SOL', symbol: 'SOL', decimals: 9 },
   //   isTestnet: true,
-  //   icon: '◎',
+  //   icon: '',
   // },
 };
 

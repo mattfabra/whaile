@@ -89,7 +89,7 @@ export const SocialTradingHub = () => {
                 <div className="mb-3">
                   <p className="text-lg font-semibold">
                     {activity.action === 'swap' ? 
-                      `${activity.fromAsset} → ${activity.toAsset}` : 
+                      `${activity.fromAsset} ${activity.toAsset}` :
                       activity.toAsset
                     }
                   </p>

@@ -8,35 +8,35 @@ export const getTierBadge = (tier: Tier) => {
   switch (tier) {
     case 'contributor':
       return {
-        label: '🟢 Contributor',
+        label: 'Contributor',
         className: 'bg-green-500/10 text-green-500',
         textClass: 'text-green-500',
         color: 'green'
       };
     case 'expert':
       return {
-        label: '🔵 Expert',
+        label: 'Expert',
         className: 'bg-blue-500/10 text-blue-500',
         textClass: 'text-blue-500',
         color: 'blue'
       };
     case 'oracle':
       return {
-        label: '🟣 Oracle',
+        label: 'Oracle',
         className: 'bg-purple-500/10 text-purple-500',
         textClass: 'text-purple-500',
         color: 'purple'
       };
     case 'core_whale':
       return {
-        label: '🔶 Core Whale',
+        label: 'Core Whale',
         className: 'bg-amber-500/10 text-amber-500',
         textClass: 'text-amber-500',
         color: 'amber'
       };
     default:
       return {
-        label: '🟢 Contributor',
+        label: 'Contributor',
         className: 'bg-green-500/10 text-green-500',
         textClass: 'text-green-500',
         color: 'green'

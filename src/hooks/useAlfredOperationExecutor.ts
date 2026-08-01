@@ -121,7 +121,7 @@ export function useAlfredOperationExecutor() {
     return { ok: true };
   }, [address, validateSignReady]);
 
-  // ─── SWAP ───
+  // SWAP
   const executeSwap = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -150,7 +150,7 @@ export function useAlfredOperationExecutor() {
     let finalAmount = amount;
 
     if ((!finalFrom || !finalTo || !finalAmount) && data.summary) {
-      const swapMatch = data.summary.match(/(\d+[.,]?\d*)\s*([A-Za-z]{2,10})\s*(?:para|→|->|to)\s*([A-Za-z]{2,10})/i);
+      const swapMatch = data.summary.match(/(\d+[.,]?\d*)\s*([A-Za-z]{2,10})\s*(?:para||->|to)\s*([A-Za-z]{2,10})/i);
       if (swapMatch) {
         if (!finalAmount || finalAmount <= 0) finalAmount = parseFloat(swapMatch[1].replace(',', '.'));
         if (!finalFrom) finalFrom = swapMatch[2];
@@ -168,7 +168,7 @@ export function useAlfredOperationExecutor() {
     const fromNorm = tokenAliases[finalFrom.toUpperCase()] || finalFrom.toUpperCase();
     const toNorm = tokenAliases[finalTo.toUpperCase()] || finalTo.toUpperCase();
 
-    // ─── Balance clamp + max-intent sweep ───
+    // Balance clamp + max-intent sweep
     // If the requested amount is close to the full balance OR the user's intent
     // hints at "tudo/todo/all/max", promote to a full sweep so we never leave
     // dust behind. Otherwise just cap at the current balance.
@@ -222,11 +222,11 @@ export function useAlfredOperationExecutor() {
     try {
       quote = await withTimeout(jupiterService.getQuote(fromNorm, toNorm, finalAmount), 15000, 'Cotação');
     } catch (quoteErr: any) {
-      return { success: false, error: quoteErr.message || `Não foi possível obter cotação para ${fromNorm} → ${toNorm}` };
+      return { success: false, error: quoteErr.message || `Não foi possível obter cotação para ${fromNorm} ${toNorm}` };
     }
 
     if (!quote || !quote.rawQuote) {
-      return { success: false, error: `Não foi possível obter cotação para ${fromNorm} → ${toNorm}. Tente novamente.` };
+      return { success: false, error: `Não foi possível obter cotação para ${fromNorm} ${toNorm}. Tente novamente.` };
     }
 
     console.log(`🐳 [AlfredExecutor] Quote: ${quote.inputAmount} ${quote.inputSymbol} → ${quote.outputAmount} ${quote.outputSymbol}`);
@@ -300,7 +300,7 @@ export function useAlfredOperationExecutor() {
     const amount = extractAmount(data);
     if (!amount || amount <= 0) return { success: false, error: 'Valor inválido para staking' };
 
-    // ─── Pre-validation: SOL balance must cover deposit + fee buffer ───
+    // Pre-validation: SOL balance must cover deposit + fee buffer
     const requiredSol = amount + SOL_FEE_BUFFER;
     if (solBalance < requiredSol) {
       const maxStakable = Math.max(0, solBalance - SOL_FEE_BUFFER);
@@ -360,7 +360,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: txId, actualOutput: amount, outputSymbol: isPremium ? 'jitoSOL' : 'bSOL' };
   }, [address, signVersionedTx, solBalance]);
 
-  // ─── UNSTAKING (Resgate) ───
+  // UNSTAKING (Resgate)
   const executeUnstaking = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -409,19 +409,19 @@ export function useAlfredOperationExecutor() {
     let effectiveFullWithdraw = fullWithdraw;
 
     if (effectiveFullWithdraw || !amountSol || amountSol <= 0) {
-      // No amount or explicit "tudo/total" → full withdraw using raw on-chain tokenBalance
+      // No amount or explicit "tudo/total" full withdraw using raw on-chain tokenBalance
       effectiveFullWithdraw = true;
       amountSol = balance.solEquivalent;
       tokenAmount = balance.tokenBalance;
       console.log('[AlfredExecutor] Full withdraw — using on-chain tokenBalance:', tokenAmount);
     } else if (amountSol >= balance.solEquivalent) {
-      // Requested ≥ balance → cap and treat as full withdraw
+      // Requested ≥ balance cap and treat as full withdraw
       console.log('[AlfredExecutor] Requested', amountSol, '≥ balance', balance.solEquivalent, '— full withdraw');
       amountSol = balance.solEquivalent;
       tokenAmount = balance.tokenBalance;
       effectiveFullWithdraw = true;
     } else if ((balance.solEquivalent - amountSol) < 0.001) {
-      // Residual after partial would be dust → promote to full withdraw to zero out cleanly
+      // Residual after partial would be dust promote to full withdraw to zero out cleanly
       console.log('[AlfredExecutor] Residual would be dust (', balance.solEquivalent - amountSol, 'SOL) — promoting to full withdraw');
       amountSol = balance.solEquivalent;
       tokenAmount = balance.tokenBalance;
@@ -489,7 +489,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: txId, actualOutput: amountSol, outputSymbol: 'SOL' };
   }, [address, signVersionedTx]);
 
-  // ─── FARMING ───
+  // FARMING
   const executeFarming = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -517,7 +517,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txHash, actualOutput: amount, outputSymbol: poolKey };
   }, [address, signLegacyTx]);
 
-  // ─── LIQUIDEZ (adicionar) ───
+  // LIQUIDEZ (adicionar)
   const executeLiquidez = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -526,7 +526,7 @@ export function useAlfredOperationExecutor() {
     const summaryStr = (data.summary || '').toLowerCase();
     const haystack = `${detailsStr} ${summaryStr}`;
 
-    // ─── Resolve pool key ───
+    // Resolve pool key
     const poolKeyRaw = String(d.poolKey || d.pool || d.par || '').trim();
     const normalized = poolKeyRaw
       .replace(/btc/i, 'Bitcoin').replace(/eth/i, 'Ethereum')
@@ -540,13 +540,13 @@ export function useAlfredOperationExecutor() {
     const pool = getLiquidityPoolByKey(poolKey);
     if (!pool) return { success: false, error: `Par de liquidez "${poolKey}" não encontrado.` };
 
-    // ─── Detect 1-coin (zap-in) vs 2-coin (legacy) flow ───
+    // Detect 1-coin (zap-in) vs 2-coin (legacy) flow
     // If the AI provided BOTH amountA and amountB explicitly, use legacy path.
     const hasExplicitAB = d.amountA && d.amountB
       && parseFloat(String(d.amountA)) > 0
       && parseFloat(String(d.amountB)) > 0;
 
-    // ─── ZAP-IN PATH (single source token) ───
+    // ZAP-IN PATH (single source token)
     if (!hasExplicitAB) {
       // Resolve source token (default to SOL when ambiguous)
       const sourceRaw = String(d.sourceToken || d.source || d.pagarCom || d.payWith || '').toUpperCase().trim();
@@ -575,7 +575,7 @@ export function useAlfredOperationExecutor() {
       const usdcBal = usdcTok?.amount ?? 0;
       const usdtBal = usdtTok?.amount ?? 0;
 
-      // ─── Pre-validation BEFORE any signing ───
+      // Pre-validation BEFORE any signing
       const validation = validateZapInBalance(source, sourceAmount, solBalance, usdcBal, usdtBal);
       if (!validation.ok) {
         return { success: false, error: validation.error || 'Saldo insuficiente para esta operação.' };
@@ -626,7 +626,7 @@ export function useAlfredOperationExecutor() {
       return { success: true, txSignature: lastTx, actualOutput: sourceAmount, outputSymbol: poolKey };
     }
 
-    // ─── LEGACY 2-COIN PATH (both amounts explicit) ───
+    // LEGACY 2-COIN PATH (both amounts explicit)
     const amountA = parseFloat(String(d.amountA));
     const amountB = parseFloat(String(d.amountB));
 
@@ -664,7 +664,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txHash, actualOutput: amountA + amountB, outputSymbol: poolKey };
   }, [address, signLegacyTx, signVersionedTx, solBalance, tokens]);
 
-  // ─── LIQUIDEZ RESGATE ───
+  // LIQUIDEZ RESGATE
   const executeLiquidezResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -699,7 +699,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, outputSymbol: poolKey };
   }, [liquidityHook]);
 
-  // ─── RENDA REAL — invest ───
+  // RENDA REAL — invest
   // Executa o depósito on-chain diretamente via os hooks dos produtos.
   // Sem redirecionar para /earn — assinatura ocorre via Privy na mesma página.
   const executeRendaReal = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
@@ -757,7 +757,7 @@ export function useAlfredOperationExecutor() {
     };
   }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct, tokens]);
 
-  // ─── RENDA REAL — resgate ───
+  // RENDA REAL — resgate
   // Executa o resgate on-chain diretamente via os hooks dos produtos.
   const executeRendaRealResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
@@ -792,7 +792,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: res.txSignature, outputSymbol: target };
   }, [ensureReady, kaminoProduct, mapleProduct, protectedProduct, goldProduct]);
 
-  // ─── EMPRESTAR (lending deposit) — multi-token ───
+  // EMPRESTAR (lending deposit) — multi-token
   const executeEmprestar = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -830,7 +830,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txSignature, actualOutput: amount, outputSymbol: `${token} (Kamino Lending)` };
   }, [address, signVersionedTx, solBalance]);
 
-  // ─── EMPRESTAR — RESGATE (lending withdraw) ───
+  // EMPRESTAR — RESGATE (lending withdraw)
   const executeEmprestarResgate = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -858,9 +858,9 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txSignature, outputSymbol: `${token} (Kamino)` };
   }, [address, signVersionedTx]);
 
-  // ─── PEGAR EMPRESTADO (Borrow) — abre wizard com risco obrigatório ───
+  // PEGAR EMPRESTADO (Borrow) — abre wizard com risco obrigatório
   // Por segurança, Alfred NÃO executa borrow direto. Abre o wizard pré-preenchido
-  // em Ganhar → Pegar Emprestado, onde o usuário precisa marcar o checkbox de risco.
+  // em Ganhar Pegar Emprestado, onde o usuário precisa marcar o checkbox de risco.
   const executePegarEmprestado = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -889,7 +889,7 @@ export function useAlfredOperationExecutor() {
     };
   }, [navigate]);
 
-  // ─── PAGAR EMPRÉSTIMO (Borrow repay) ───
+  // PAGAR EMPRÉSTIMO (Borrow repay)
   const executePagarEmprestimo = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -917,7 +917,7 @@ export function useAlfredOperationExecutor() {
     return { success: true, txSignature: result.txSignature, outputSymbol: `${token} pago` };
   }, [address, signVersionedTx]);
 
-  // ─── ADICIONAR GARANTIA (collateral deposit, same as lending deposit) ───
+  // ADICIONAR GARANTIA (collateral deposit, same as lending deposit)
   const executeAdicionarGarantia = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
@@ -946,7 +946,7 @@ export function useAlfredOperationExecutor() {
 
 
 
-  // ─── TRANSFER (envio para endereço externo) ───
+  // TRANSFER (envio para endereço externo)
   // Por segurança, Alfred NÃO executa o envio diretamente. Ele valida os dados
   // e abre o modal "Enviar" pré-preenchido em My Wallet para o usuário revisar
   // e assinar via Privy. Envio é a operação de maior risco — sempre passa pela
@@ -1014,7 +1014,7 @@ export function useAlfredOperationExecutor() {
     };
   }, [address, solBalance, tokens]);
 
-  // ─── MAIN EXECUTOR ───
+  // MAIN EXECUTOR
   const execute = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     // Always allow new execution — reset state for sequential operations
     setIsExecuting(true);

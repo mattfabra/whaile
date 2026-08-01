@@ -220,7 +220,7 @@ export const useSolanaStaking = (
       read = await readType(type);
     }
 
-    // If still zero but DB says we have a position AND user did NOT withdraw this type → keep last known.
+    // If still zero but DB says we have a position AND user did NOT withdraw this type keep last known.
     if (read.tokenBalance < EPS && prevToken > EPS && withdrawingTypeRef.current !== type && !isRecentlyWithdrawn(type)) {
       const dbDeposit = await getStoredDeposit(walletAddress, type);
       if (dbDeposit && dbDeposit > EPS) {
@@ -229,7 +229,7 @@ export const useSolanaStaking = (
       }
     }
 
-    // Confirmed zero on-chain → clear the recently-withdrawn suppression flag.
+    // Confirmed zero on-chain clear the recently-withdrawn suppression flag.
     if (read.tokenBalance < EPS && isRecentlyWithdrawn(type)) {
       delete recentlyWithdrawnRef.current[type];
     }
@@ -250,7 +250,7 @@ export const useSolanaStaking = (
     }
 
     // Principal do DB = valor exato que o usuário pediu para investir (sem
-    // sofrer slippage/spread do swap SOL→LST). É o que exibimos como "valor
+    // sofrer slippage/spread do swap SOLLST). É o que exibimos como "valor
     // investido". Usamos o max(dbPrincipal, on-chain SOL equivalent) para
     // nunca mostrar principal menor que o pedido, e o yield é medido em
     // cima do principal, floored em 0 no início.

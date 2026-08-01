@@ -130,7 +130,7 @@ export const TradingConfirmationDialog: React.FC<TradingConfirmationDialogProps>
         onClose();
       };
 
-      setExecutionStep('Confirmando transação na rede Solana... ⏳');
+      setExecutionStep('Confirmando transação na rede Solana...');
       const result = await jupiterService.executeSwap(quote.rawQuote, walletAddress, signTx, onSignatureSent);
 
       if (result.success) {

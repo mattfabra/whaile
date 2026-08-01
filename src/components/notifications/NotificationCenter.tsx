@@ -34,15 +34,15 @@ export function NotificationCenter() {
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case 'price_alert':
-        return '📈';
+        return '';
       case 'transaction':
-        return '💸';
+        return '';
       case 'governance':
-        return '🗳️';
+        return '';
       case 'security':
-        return '🔒';
+        return '';
       default:
-        return '🔔';
+        return '';
     }
   };
 

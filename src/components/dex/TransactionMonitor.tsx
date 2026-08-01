@@ -124,7 +124,7 @@ export const TransactionMonitor = ({ transactions, onRemove }: TransactionMonito
                   {tx.details && (
                     <p className="text-xs text-muted-foreground">
                       {tx.details.tokenIn && tx.details.tokenOut && (
-                        <span>{tx.details.tokenIn} → {tx.details.tokenOut}</span>
+                        <span>{tx.details.tokenIn} {tx.details.tokenOut}</span>
                       )}
                       {tx.details.amount && (
                         <span className="ml-2">Amount: {tx.details.amount}</span>

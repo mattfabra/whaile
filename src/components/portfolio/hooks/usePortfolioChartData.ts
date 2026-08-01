@@ -17,7 +17,7 @@ const CHART_DATA_KEY = "portfolio_chart_data";
 const CHART_TIMESTAMP_KEY = "portfolio_chart_timestamp";
 const CHART_DIGEST_KEY = "portfolio_chart_digest";
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const DAYS = 6; // → 7 points
+const DAYS = 6; // 7 points
 
 function fmt(d: Date) {
   return `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}`;

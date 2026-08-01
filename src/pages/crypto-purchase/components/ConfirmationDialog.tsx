@@ -55,9 +55,9 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
               <span className="flex items-center gap-1">
                 ${rate.toLocaleString()}
                 {getPriceBySymbol(safeSymbol) ? (
-                  <span className="text-green-600 text-xs">●</span>
+                  <span className="text-green-600 text-xs"></span>
                 ) : (
-                  <span className="text-yellow-600 text-xs">●</span>
+                  <span className="text-yellow-600 text-xs"></span>
                 )}
               </span>
             </div>

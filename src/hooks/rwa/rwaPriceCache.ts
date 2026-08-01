@@ -3,7 +3,7 @@
  * (USDY, syrupUSDC) para USDC. Usado para calcular RENDIMENTO REAL das
  * posições de Renda Real: `onchainQty * rate - dbPrincipal`.
  *
- * A cotação vem do jupiterService (1 token → USDC) e é cacheada por 60s
+ * A cotação vem do jupiterService (1 token USDC) e é cacheada por 60s
  * para não estourar a API a cada refresh das telas.
  */
 import { jupiterService } from '@/services/solana/jupiterService';
@@ -15,7 +15,7 @@ const inflight = new Map<string, Promise<number>>();
 
 async function fetchRate(fromSymbol: string): Promise<number> {
   try {
-    // Cotação de 1 unidade → USDC (Jupiter aceita quantidade humana).
+    // Cotação de 1 unidade USDC (Jupiter aceita quantidade humana).
     const quote = await jupiterService.getQuote(fromSymbol, 'USDC', 1, 100, {
       restrictIntermediateTokens: true,
       maxAccounts: 32,

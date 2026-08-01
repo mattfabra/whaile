@@ -1,5 +1,5 @@
 /**
- * xstockPriceCache — Cache leve de preço USD (1 xStock → USDC) via Jupiter.
+ * xstockPriceCache — Cache leve de preço USD (1 xStock USDC) via Jupiter.
  * Usado para popular useCryptoPrices com cotações das ações tokenizadas
  * (AAPLx, TSLAx, ...) que o CoinGecko não cobre.
  */

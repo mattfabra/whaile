@@ -2,7 +2,7 @@
  * Hook: useJupiterTokenList
  * 
  * Loads and caches the official Jupiter verified token list.
- * Sanitizes display names (removes "Wrapped" prefixes, wBTC→Bitcoin, etc.)
+ * Sanitizes display names (removes "Wrapped" prefixes, wBTCBitcoin, etc.)
  * Pins priority tokens to the top.
  */
 

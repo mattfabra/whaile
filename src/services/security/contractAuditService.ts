@@ -130,31 +130,31 @@ export class ContractAuditService {
   private auditRouter(): SecurityIssue[] {
     const issues: SecurityIssue[] = [];
 
-    // ✅ POSITIVO: ReentrancyGuard implementado
+    // POSITIVO: ReentrancyGuard implementado
     issues.push({
       id: 'ROUTER-001',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ ReentrancyGuard Implementado',
+      title: 'ReentrancyGuard Implementado',
       description: 'Todas as funções críticas usam o modifier nonReentrant',
       location: 'WhaileRouter.sol',
       recommendation: 'Manter proteção contra reentrancy em todas as funções state-changing',
       status: 'fixed'
     });
 
-    // ✅ POSITIVO: Deadline checks
+    // POSITIVO: Deadline checks
     issues.push({
       id: 'ROUTER-002',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ Deadline Protection',
+      title: 'Deadline Protection',
       description: 'Modifier ensure(deadline) protege contra transações expiradas',
       location: 'WhaileRouter.sol:32-35',
       recommendation: 'Manter validação de deadline em todas as funções time-sensitive',
       status: 'fixed'
     });
 
-    // ⚠️ ATENÇÃO: Falta emergency pause
+    // ATENÇÃO: Falta emergency pause
     issues.push({
       id: 'ROUTER-003',
       severity: 'medium',
@@ -167,7 +167,7 @@ export class ContractAuditService {
       cwe: 'CWE-691'
     });
 
-    // ⚠️ OTIMIZAÇÃO: SafeTransfer implementation
+    // OTIMIZAÇÃO: SafeTransfer implementation
     issues.push({
       id: 'ROUTER-004',
       severity: 'low',
@@ -179,7 +179,7 @@ export class ContractAuditService {
       status: 'open'
     });
 
-    // ⚠️ GAS: Unchecked arithmetic
+    // GAS: Unchecked arithmetic
     issues.push({
       id: 'ROUTER-005',
       severity: 'low',
@@ -201,7 +201,7 @@ export class ContractAuditService {
       id: 'PAIR-001',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ ReentrancyGuard Implementado',
+      title: 'ReentrancyGuard Implementado',
       description: 'Funções mint, burn e swap protegidas contra reentrancy',
       location: 'WhailePair.sol',
       recommendation: 'Manter proteções existentes',
@@ -253,7 +253,7 @@ export class ContractAuditService {
       id: 'FACTORY-002',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ Create2 Deployment',
+      title: 'Create2 Deployment',
       description: 'Uso correto de create2 para endereços determinísticos de pairs',
       location: 'WhaileFactory.sol:29-33',
       recommendation: 'Manter implementação atual',
@@ -281,7 +281,7 @@ export class ContractAuditService {
       id: 'STAKING-001',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ SafeERC20 Usado',
+      title: 'SafeERC20 Usado',
       description: 'Todas as transferências usam SafeERC20',
       location: 'WhaileStaking.sol:10',
       recommendation: 'Manter uso de SafeERC20',
@@ -315,7 +315,7 @@ export class ContractAuditService {
       id: 'STAKING-004',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ Lock Periods Bem Implementados',
+      title: 'Lock Periods Bem Implementados',
       description: 'Sistema de lock periods com multipliers está correto',
       location: 'WhaileStaking.sol:59-66',
       recommendation: 'Manter estrutura atual',
@@ -355,7 +355,7 @@ export class ContractAuditService {
       id: 'MINING-003',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ Pool Update Logic Correto',
+      title: 'Pool Update Logic Correto',
       description: 'updatePool() está implementado corretamente',
       location: 'LiquidityMining.sol:105-119',
       recommendation: 'Manter implementação',
@@ -372,7 +372,7 @@ export class ContractAuditService {
       id: 'TOKEN-001',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ OpenZeppelin Standards',
+      title: 'OpenZeppelin Standards',
       description: 'Usa ERC20, ERC20Burnable, ERC20Votes do OpenZeppelin',
       location: 'WhaileToken.sol:9-14',
       recommendation: 'Manter uso de padrões OpenZeppelin',
@@ -395,7 +395,7 @@ export class ContractAuditService {
       id: 'TOKEN-003',
       severity: 'info',
       category: 'best-practices',
-      title: '✅ MAX_SUPPLY Implementado',
+      title: 'MAX_SUPPLY Implementado',
       description: 'Cap de 1 bilhão de tokens protege contra inflação infinita',
       location: 'WhaileToken.sol:10',
       recommendation: 'Manter MAX_SUPPLY',
@@ -437,27 +437,27 @@ export class ContractAuditService {
     const highCount = issues.filter(i => i.severity === 'high').length;
 
     if (criticalCount > 0) {
-      recommendations.push('🚨 URGENTE: Resolver issues CRÍTICOS antes de deploy em mainnet');
+      recommendations.push('URGENTE: Resolver issues CRÍTICOS antes de deploy em mainnet');
     }
 
     if (highCount > 0) {
-      recommendations.push('⚠️ ALTA PRIORIDADE: Resolver issues HIGH antes de produção');
+      recommendations.push('ALTA PRIORIDADE: Resolver issues HIGH antes de produção');
     }
 
     const accessControlIssues = issues.filter(i => i.category === 'access-control' && i.status === 'open');
     if (accessControlIssues.length > 0) {
-      recommendations.push('🔐 Implementar Timelock para funções privilegiadas');
-      recommendations.push('🔐 Considerar multi-sig para owner role');
+      recommendations.push('Implementar Timelock para funções privilegiadas');
+      recommendations.push('Considerar multi-sig para owner role');
     }
 
     const pauseIssues = issues.filter(i => i.title.includes('Emergency Pause'));
     if (pauseIssues.length > 0) {
-      recommendations.push('⏸️ Implementar Pausable em contratos críticos');
+      recommendations.push('Implementar Pausable em contratos críticos');
     }
 
-    recommendations.push('📊 Realizar testes de stress com valores extremos');
-    recommendations.push('🔍 Considerar auditoria profissional antes de mainnet');
-    recommendations.push('📝 Documentar todas as funções privilegiadas e seus riscos');
+    recommendations.push('Realizar testes de stress com valores extremos');
+    recommendations.push('Considerar auditoria profissional antes de mainnet');
+    recommendations.push('Documentar todas as funções privilegiadas e seus riscos');
 
     return recommendations;
   }
@@ -490,22 +490,22 @@ export class ContractAuditService {
     const overallScore = totalScore / reports.size;
 
     const systemRecommendations = [
-      '🔐 Implementar sistema de Timelock para governança',
-      '🛡️ Adicionar Pausable em todos os contratos críticos',
-      '👥 Usar Multi-Sig Wallet para owner role',
-      '📊 Realizar testes de integração end-to-end',
-      '🔍 Auditoria profissional recomendada',
-      '📝 Criar documentação de segurança completa',
-      '🚨 Implementar sistema de monitoring on-chain',
-      '💰 Configurar bug bounty program'
+      'Implementar sistema de Timelock para governança',
+      'Adicionar Pausable em todos os contratos críticos',
+      'Usar Multi-Sig Wallet para owner role',
+      'Realizar testes de integração end-to-end',
+      'Auditoria profissional recomendada',
+      'Criar documentação de segurança completa',
+      'Implementar sistema de monitoring on-chain',
+      'Configurar bug bounty program'
     ];
 
     if (criticalIssues > 0) {
-      systemRecommendations.unshift('🚨 NÃO FAZER DEPLOY EM MAINNET - Issues críticos detectados!');
+      systemRecommendations.unshift('NÃO FAZER DEPLOY EM MAINNET - Issues críticos detectados!');
     } else if (highIssues > 0) {
-      systemRecommendations.unshift('⚠️ DEPLOY EM MAINNET NÃO RECOMENDADO - Resolver issues HIGH primeiro');
+      systemRecommendations.unshift('DEPLOY EM MAINNET NÃO RECOMENDADO - Resolver issues HIGH primeiro');
     } else if (overallScore >= 80) {
-      systemRecommendations.unshift('✅ Sistema relativamente seguro para testnet - Resolver issues MEDIUM antes de mainnet');
+      systemRecommendations.unshift('Sistema relativamente seguro para testnet - Resolver issues MEDIUM antes de mainnet');
     }
 
     return {

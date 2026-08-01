@@ -48,25 +48,25 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
   const allFeatures: FeatureItem[] = [
     { 
       id: "quicktrade", 
-      title: "Quick Trade 💰", 
+      title: "Quick Trade",
       description: "Trade crypto instantly with minimal steps",
       component: <QuickTrade /> 
     },
     { 
       id: "trendscrypto", 
-      title: "Crypto Market 📈", 
+      title: "Crypto Market",
       description: "Pesquise e analise criptomoedas do mercado",
       component: <CryptoMarket /> 
     },
     { 
       id: "earn", 
-      title: "Earn 🌱", 
+      title: "Earn",
       description: "Staking, Liquidez e Renda Real - ganhe rendimentos com seus ativos",
       redirectPath: "/earn"
     },
     { 
       id: "borrow", 
-      title: "Lending & Borrow 💸", 
+      title: "Lending & Borrow",
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
       redirectPath: "/lending"
     },

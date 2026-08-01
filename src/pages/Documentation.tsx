@@ -64,7 +64,7 @@ const Documentation = () => {
               </p>
               <div className="bg-muted p-4 rounded-lg">
                 <code className="text-sm">
-                  Click "Connect Wallet" → Select Provider → Approve Connection
+                  Click "Connect Wallet" Select Provider Approve Connection
                 </code>
               </div>
             </CardContent>
@@ -83,7 +83,7 @@ const Documentation = () => {
               </p>
               <div className="bg-muted p-4 rounded-lg">
                 <code className="text-sm">
-                  Navigate to Settings → Security → KYC Verification
+                  Navigate to Settings Security KYC Verification
                 </code>
               </div>
             </CardContent>
@@ -436,7 +436,7 @@ async function getAnalytics(userId: string) {
                   Two-factor authentication adds an extra layer of security to your account.
                 </p>
                 <div className="bg-muted p-3 rounded-lg text-sm">
-                  Settings → Security → Two-Factor Authentication → Enable
+                  Settings Security Two-Factor Authentication Enable
                 </div>
               </div>
               <div>
@@ -471,10 +471,10 @@ async function getAnalytics(userId: string) {
                   Store your recovery phrase securely:
                 </p>
                 <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>✅ Write on paper, store in safe</li>
-                  <li>✅ Use metal backup plates</li>
-                  <li>❌ Never store digitally</li>
-                  <li>❌ Never share with anyone</li>
+                  <li>Write on paper, store in safe</li>
+                  <li>Use metal backup plates</li>
+                  <li>Never store digitally</li>
+                  <li>Never share with anyone</li>
                 </ul>
               </div>
             </CardContent>
@@ -701,20 +701,20 @@ npm run build`}
               <div className="bg-muted p-4 rounded-lg">
                 <pre className="text-sm overflow-x-auto">
 {`src/
-├── components/        # React components
-│   ├── auth/         # Authentication components
-│   ├── dex/          # DEX components
-│   ├── staking/      # Staking components
-│   └── ui/           # UI components (shadcn)
-├── contexts/         # React contexts
-├── hooks/            # Custom hooks
-├── pages/            # Page components
-├── services/         # Business logic
-│   ├── crypto/       # Crypto services
-│   ├── analytics/    # Analytics services
-│   └── security/     # Security services
-├── lib/              # Utilities
-└── integrations/     # Third-party integrations`}
+components/        # React components
+auth/         # Authentication components
+dex/          # DEX components
+staking/      # Staking components
+ui/           # UI components (shadcn)
+contexts/         # React contexts
+hooks/            # Custom hooks
+pages/            # Page components
+services/         # Business logic
+crypto/       # Crypto services
+analytics/    # Analytics services
+security/     # Security services
+lib/              # Utilities
+integrations/     # Third-party integrations`}
                 </pre>
               </div>
             </CardContent>
@@ -865,7 +865,7 @@ npm run test:e2e:ui        # Run with UI`}
                 Join our community for support and discussions
               </p>
               <a href="/community" className="text-sm text-primary hover:underline">
-                Visit Community →
+                Visit Community
               </a>
             </CardContent>
           </Card>
@@ -897,13 +897,13 @@ npm run test:e2e:ui        # Run with UI`}
             </CardHeader>
             <CardContent className="space-y-2">
               <a href="/security-audit" className="text-sm text-primary hover:underline block">
-                Security Audit →
+                Security Audit
               </a>
               <a href="/compliance" className="text-sm text-primary hover:underline block">
-                Compliance →
+                Compliance
               </a>
               <a href="/analytics" className="text-sm text-primary hover:underline block">
-                Analytics →
+                Analytics
               </a>
             </CardContent>
           </Card>

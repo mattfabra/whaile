@@ -252,7 +252,7 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   });
 
 
-  // ─── Reactive wallet address resolution ───
+  // Reactive wallet address resolution
   // Re-runs whenever Privy populates wallets[] or user.linkedAccounts — no timeout window.
   useEffect(() => {
     if (!ready) return;
@@ -307,13 +307,13 @@ export const UnifiedWalletProviderInner: React.FC<{ children: ReactNode }> = ({ 
   }, [authenticated, ready, wallets, user]);
 
 
-  // ─── Derive active address based on mutual exclusion policy ───
+  // Derive active address based on mutual exclusion policy
   // Privy (Whaile Wallet) takes priority. External only if no Privy.
   const activeAddress = privyAddress ?? externalAddress ?? null;
   const activeWalletType: WalletType = privyAddress ? 'whaile' : externalAddress ? 'external' : null;
   const isExternalConnected = Boolean(externalAddress && !privyAddress);
 
-  // ─── Robust signability check ───
+  // Robust signability check
   const walletCanSign = React.useMemo(() => {
     if (!ready || !activeAddress) return false;
     // Privy embedded requer autenticação

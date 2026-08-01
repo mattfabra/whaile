@@ -162,7 +162,7 @@ export const TelegramConnectCard: React.FC = () => {
               <CheckCircle2 className="h-4 w-4 text-green-500" />
               <div>
                 <p className="text-sm font-medium">
-                  ✅ Conectado
+ Conectado
                   {conn.telegram_username && ` como @${conn.telegram_username}`}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -177,7 +177,7 @@ export const TelegramConnectCard: React.FC = () => {
 
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="tg-master" className="font-medium">📩 Notificações no Telegram</Label>
+              <Label htmlFor="tg-master" className="font-medium">Notificações no Telegram</Label>
               <Switch
                 id="tg-master"
                 checked={prefs.telegram_enabled}
@@ -188,7 +188,7 @@ export const TelegramConnectCard: React.FC = () => {
             {prefs.telegram_enabled && (
               <div className="space-y-3 pl-2 border-l-2 border-muted">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="tg-mc" className="text-sm">☀️ Morning Call</Label>
+                  <Label htmlFor="tg-mc" className="text-sm">Morning Call</Label>
                   <Switch
                     id="tg-mc"
                     checked={prefs.telegram_morning_call}
@@ -196,7 +196,7 @@ export const TelegramConnectCard: React.FC = () => {
                   />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="tg-wr" className="text-sm">📊 Resumo semanal</Label>
+                  <Label htmlFor="tg-wr" className="text-sm">Resumo semanal</Label>
                   <Switch
                     id="tg-wr"
                     checked={prefs.telegram_weekly_report}
@@ -204,7 +204,7 @@ export const TelegramConnectCard: React.FC = () => {
                   />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="tg-ds" className="text-sm">🌅 Resumo diário</Label>
+                  <Label htmlFor="tg-ds" className="text-sm">Resumo diário</Label>
                   <Switch
                     id="tg-ds"
                     checked={prefs.telegram_daily_summary}
@@ -212,7 +212,7 @@ export const TelegramConnectCard: React.FC = () => {
                   />
                 </div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="tg-pa" className="text-sm">🎯 Alertas de preço & ordens</Label>
+                  <Label htmlFor="tg-pa" className="text-sm">Alertas de preço & ordens</Label>
                   <Switch
                     id="tg-pa"
                     checked={prefs.telegram_price_alerts}

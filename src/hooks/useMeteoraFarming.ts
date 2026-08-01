@@ -205,7 +205,7 @@ export const useMeteoraFarming = () => {
       toast.dismiss('auto-compound');
     } finally {
       setIsCompounding(false);
-      toast.success('Rendimento reinvestido com sucesso ✓', { id: 'auto-compound' });
+      toast.success('Rendimento reinvestido com sucesso', { id: 'auto-compound' });
       await loadUserDeposits();
     }
   }, [address, signTransaction, userDeposits, loadUserDeposits]);

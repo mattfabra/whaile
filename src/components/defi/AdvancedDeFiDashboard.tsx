@@ -40,7 +40,7 @@ const AdvancedDeFiDashboard: React.FC = () => {
             <CardContent className="space-y-4">
               <div className="p-4 bg-yellow-50 dark:bg-yellow-950 rounded-lg">
                 <p className="text-sm font-semibold text-yellow-900 dark:text-yellow-100 mb-2">
-                  ⚡ What are Flash Loans?
+ What are Flash Loans?
                 </p>
                 <p className="text-sm text-yellow-800 dark:text-yellow-200">
                   Uncollateralized loans that must be borrowed and repaid within the same transaction. 
@@ -96,7 +96,7 @@ const AdvancedDeFiDashboard: React.FC = () => {
                     <div>
                       <p className="font-medium">{opp.pair}</p>
                       <p className="text-sm text-muted-foreground">
-                        Buy: {opp.buy} → Sell: {opp.sell}
+                        Buy: {opp.buy} Sell: {opp.sell}
                       </p>
                     </div>
                     <div className="text-right">

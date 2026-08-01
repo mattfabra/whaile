@@ -607,7 +607,7 @@ export const useMeteoraLiquidity = () => {
         console.error('[useMeteoraLiquidity] Supabase delete threw:', delErr);
       }
 
-      toast.success('✅ Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
+      toast.success('Liquidez resgatada com sucesso! Os tokens foram devolvidos à sua carteira', { duration: 7000 });
 
       // 4. Background re-discovery to confirm on-chain state. Delayed so the close has time to propagate.
       void (async () => {

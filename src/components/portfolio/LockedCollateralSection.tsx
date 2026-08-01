@@ -57,7 +57,7 @@ export const LockedCollateralSection: React.FC = () => {
         </div>
         <div className="mt-3 p-2 bg-orange-500/10 rounded-md">
           <p className="text-xs text-orange-400">
-            💼 Este valor está bloqueado como garantia dos seus empréstimos ativos e será automaticamente liberado quando você quitar os empréstimos.
+ Este valor está bloqueado como garantia dos seus empréstimos ativos e será automaticamente liberado quando você quitar os empréstimos.
           </p>
         </div>
       </CardContent>
