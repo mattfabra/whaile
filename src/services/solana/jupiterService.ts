@@ -6,6 +6,7 @@
 
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getSolanaRpcUrl } from './rpc';
+import { XSTOCKS } from '@/config/xstocks';
 
 const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
