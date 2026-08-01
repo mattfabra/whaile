@@ -51,9 +51,6 @@ export const PurchaseForm: React.FC<PurchaseFormProps> = ({
           <span>Taxa de câmbio:</span>
           <span className="flex items-center gap-1">
             1 {safeSymbol} = ${rate.toLocaleString()}
-            {getPriceBySymbol(safeSymbol) ? (
-            ) : (
-            )}
           </span>
         </div>
         {!getPriceBySymbol(safeSymbol) && (
