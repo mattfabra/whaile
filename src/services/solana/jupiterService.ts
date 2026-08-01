@@ -243,7 +243,14 @@ class JupiterService {
         address: knownMint,
         symbol: upperSymbol,
         name: upperSymbol,
-        decimals: KNOWN_DECIMALS[upperSymbol] ?? 6,
+        decimals:
+          KNOWN_DECIMALS[upperSymbol] ??
+          XSTOCKS.find(
+            (s) =>
+              s.symbol.toUpperCase() === upperSymbol ||
+              s.ticker.toUpperCase() === upperSymbol,
+          )?.decimals ??
+          6,
       };
     }
 
