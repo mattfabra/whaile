@@ -8,6 +8,7 @@ import { useAlfredOperationExecutor } from "@/hooks/useAlfredOperationExecutor";
 import { useAlfredModalExecution } from "@/hooks/useAlfredModalExecution";
 import { AlfredConfirmationModal } from "@/components/alfred/AlfredConfirmationModal";
 import { AlfredLiquidityDialog } from "@/components/alfred/AlfredLiquidityDialog";
+import { unlockVoiceAudio } from "@/lib/voice/pcmPlayer";
 
 const STATE_LABEL: Record<string, string> = {
   idle: "Pausado",
@@ -214,6 +215,10 @@ export const AlfredVoiceMode: React.FC = () => {
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
+      // O evento nasce diretamente do clique no botão. Destravar aqui preserva
+      // a ativação do usuário; esperar o componente montar já é tarde em Safari
+      // e em previews dentro de iframe.
+      void unlockVoiceAudio(24000);
       setOpen((prev) => (typeof detail.open === "boolean" ? detail.open : !prev));
     };
     window.addEventListener("alfred:voice-mode", handler as EventListener);
