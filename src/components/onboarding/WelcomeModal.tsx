@@ -28,7 +28,7 @@ import { availableEmojis } from "../user/types";
 const WELCOME_STEPS = [
   {
     id: 0,
-    title: "Personalize Seu Perfil 🎨",
+    title: "Personalize Seu Perfil",
     description: "Como você gostaria de ser chamado?",
     icon: <User className="h-12 w-12 text-primary" />,
     isPersonalization: true
@@ -47,7 +47,7 @@ const WELCOME_STEPS = [
   },
   {
     id: 2,
-    title: "Autenticação Híbrida 🔐",
+    title: "Autenticação Híbrida",
     description: "Conecte sua carteira e tenha dados persistentes",
     icon: <Shield className="h-12 w-12 text-primary" />,
     features: [
@@ -59,7 +59,7 @@ const WELCOME_STEPS = [
   },
   {
     id: 3,
-    title: "AI Assistant 🤖",
+    title: "Assistente de IA",
     description: "Seu assistente pessoal para DeFi",
     icon: <TrendingUp className="h-12 w-12 text-primary" />,
     features: [
