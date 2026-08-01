@@ -162,6 +162,7 @@ export const SmartAlerts = () => {
                 <span className="text-sm font-medium text-success">$58,500</span>
               </div>
               <div className="h-1 bg-primary/20 rounded-full overflow-hidden">
+                <div className="h-full bg-success" style={{width: '85%'}}></div>
               </div>
               <div className="flex justify-between text-xs mt-1">
                 <span>Atual: $51,890</span>
@@ -175,6 +176,7 @@ export const SmartAlerts = () => {
                 <span className="text-sm font-medium text-destructive">$2,750</span>
               </div>
               <div className="h-1 bg-primary/20 rounded-full overflow-hidden">
+                <div className="h-full bg-destructive" style={{width: '25%'}}></div>
               </div>
               <div className="flex justify-between text-xs mt-1">
                 <span>Atual: $3,120</span>

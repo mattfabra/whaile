@@ -71,6 +71,9 @@ const CryptoDetails = () => {
     return (
       <main className="container mx-auto px-4 py-6 max-w-4xl">
         <div className="animate-pulse space-y-6">
+          <div className="h-10 bg-muted rounded w-32"></div>
+          <div className="h-16 bg-muted rounded"></div>
+          <div className="h-64 bg-muted rounded"></div>
         </div>
       </main>
     );

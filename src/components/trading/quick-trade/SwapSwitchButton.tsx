@@ -10,6 +10,7 @@ interface SwapSwitchButtonProps {
 export const SwapSwitchButton: React.FC<SwapSwitchButtonProps> = ({ onClick }) => (
   <div className="relative flex justify-center">
     <div className="absolute inset-0 flex items-center">
+      <div className="w-full border-t border-border"></div>
     </div>
     <Button
       variant="outline"

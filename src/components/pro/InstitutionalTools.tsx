@@ -229,6 +229,7 @@ export const InstitutionalTools = () => {
               <div className="flex justify-between items-center">
                 <span>BTC -30%</span>
                 <div className="h-2 w-32 bg-primary/20 rounded-full overflow-hidden">
+                  <div className="h-full bg-destructive" style={{width: '80%'}}></div>
                 </div>
                 <span className="text-destructive">-18.5%</span>
               </div>
@@ -236,6 +237,7 @@ export const InstitutionalTools = () => {
               <div className="flex justify-between items-center">
                 <span>ETH -40%</span>
                 <div className="h-2 w-32 bg-primary/20 rounded-full overflow-hidden">
+                  <div className="h-full bg-destructive" style={{width: '50%'}}></div>
                 </div>
                 <span className="text-destructive">-12.2%</span>
               </div>
@@ -243,6 +245,7 @@ export const InstitutionalTools = () => {
               <div className="flex justify-between items-center">
                 <span>ALT -60%</span>
                 <div className="h-2 w-32 bg-primary/20 rounded-full overflow-hidden">
+                  <div className="h-full bg-destructive" style={{width: '40%'}}></div>
                 </div>
                 <span className="text-destructive">-9.5%</span>
               </div>

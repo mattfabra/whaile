@@ -142,6 +142,8 @@ export const CryptoDropdown: React.FC<CryptoDropdownProps> = ({
                 <div key={i} className="flex items-center p-2">
                   <CryptoLogo symbol={`Crypto${i}`} size="sm" className="mr-2" />
                   <div className="space-y-1">
+                    <div className="w-12 h-4 bg-muted animate-pulse rounded"></div>
+                    <div className="w-24 h-3 bg-muted animate-pulse rounded"></div>
                   </div>
                 </div>
               ))}
