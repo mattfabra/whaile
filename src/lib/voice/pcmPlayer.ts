@@ -1,0 +1,153 @@
+/**
+ * Player de PCM em streaming.
+ *
+ * O TTS do gateway devolve PCM cru (24kHz, 16-bit, mono) em chunks via SSE.
+ * Em vez de esperar o arquivo inteiro e tocar um <audio> por trecho (o que
+ * gerava micro-pausas entre as frases), aqui cada chunk vira um AudioBuffer
+ * agendado no mesmo playhead de um único AudioContext — o resultado é uma
+ * fala contínua que começa a tocar no primeiro chunk.
+ */
+export class PcmStreamPlayer {
+  private ctx: AudioContext;
+  private playhead = 0;
+  private pending = new Uint8Array(0);
+  private sources = new Set<AudioBufferSourceNode>();
+  private stopped = false;
+
+  constructor(private sampleRate = 24000) {
+    this.ctx = new AudioContext({ sampleRate });
+  }
+
+  async resume(): Promise<void> {
+    if (this.ctx.state === "suspended") {
+      await this.ctx.resume().catch(() => {});
+    }
+  }
+
+  /** Instante (em segundos do contexto) em que o áudio já agendado termina. */
+  get endsAt(): number {
+    return Math.max(this.playhead, this.ctx.currentTime);
+  }
+
+  /** Tempo restante de áudio agendado, em milissegundos. */
+  get remainingMs(): number {
+    return Math.max(0, (this.playhead - this.ctx.currentTime) * 1000);
+  }
+
+  get isStopped(): boolean {
+    return this.stopped;
+  }
+
+  push(incoming: Uint8Array): void {
+    if (this.stopped || incoming.length === 0) return;
+
+    const bytes = new Uint8Array(this.pending.length + incoming.length);
+    bytes.set(this.pending);
+    bytes.set(incoming, this.pending.length);
+
+    // PCM 16-bit: só podemos consumir um número par de bytes.
+    const usable = bytes.length - (bytes.length % 2);
+    this.pending = bytes.slice(usable);
+    if (usable === 0) return;
+
+    const samples = new Int16Array(bytes.buffer.slice(0, usable));
+    const floats = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) floats[i] = samples[i] / 32768;
+
+    const buffer = this.ctx.createBuffer(1, floats.length, this.sampleRate);
+    buffer.copyToChannel(floats, 0);
+
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.ctx.destination);
+
+    if (this.playhead === 0) {
+      // Um pequeno avanço evita que os primeiros milissegundos sejam cortados
+      // enquanto o dispositivo de saída ainda está iniciando.
+      this.playhead = this.ctx.currentTime + 0.06;
+    } else {
+      this.playhead = Math.max(this.playhead, this.ctx.currentTime);
+    }
+
+    source.start(this.playhead);
+    this.playhead += buffer.duration;
+
+    this.sources.add(source);
+    source.onended = () => this.sources.delete(source);
+  }
+
+  /** Espera todo o áudio já agendado terminar de tocar. */
+  async waitUntilDrained(): Promise<void> {
+    while (!this.stopped && this.remainingMs > 20) {
+      await new Promise((r) => setTimeout(r, Math.min(200, this.remainingMs)));
+    }
+  }
+
+  /** Corta a fala imediatamente (usado no barge-in). */
+  stop(): void {
+    if (this.stopped) return;
+    this.stopped = true;
+    for (const source of this.sources) {
+      try {
+        source.stop();
+      } catch {
+        /* noop */
+      }
+    }
+    this.sources.clear();
+    this.pending = new Uint8Array(0);
+    this.ctx.close().catch(() => {});
+  }
+}
+
+/**
+ * Lê o stream SSE do endpoint de TTS e empurra cada chunk de áudio no player.
+ * Resolve quando o servidor termina de enviar o áudio.
+ */
+export async function pipeSseSpeech(
+  response: Response,
+  player: PcmStreamPlayer,
+  shouldAbort: () => boolean
+): Promise<void> {
+  const body = response.body;
+  if (!body) return;
+
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (shouldAbort()) {
+        await reader.cancel().catch(() => {});
+        return;
+      }
+
+      buffer += value;
+      const events = buffer.split("\n\n");
+      buffer = events.pop() ?? "";
+
+      for (const event of events) {
+        for (const line of event.split("\n")) {
+          if (!line.startsWith("data:")) continue;
+          const raw = line.slice(5).trim();
+          if (!raw || raw === "[DONE]") continue;
+          let payload: { type?: string; audio?: string };
+          try {
+            payload = JSON.parse(raw);
+          } catch {
+            continue;
+          }
+          if (payload.type !== "speech.audio.delta" || !payload.audio) continue;
+          const binary = atob(payload.audio);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          player.push(bytes);
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+}

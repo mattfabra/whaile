@@ -1,13 +1,15 @@
 import { buildCorsHeaders } from "../_shared/cors.ts";
 
 // Voz do Alfred: masculina, grave e acolhedora — respeito + simpatia.
-const VOICE = "onyx";
+const VOICE = Deno.env.get("ALFRED_TTS_VOICE") || "ash";
 const INSTRUCTIONS =
-  "Fale em português do Brasil, com voz masculina calma, grave e acolhedora. " +
-  "Tom de concierge de investimentos conversando com um amigo: respeitoso, confiante e simpático, nunca robótico, nunca apressado. " +
-  "Use entonação natural de conversa, com pequenas pausas entre ideias e leve variação de ritmo. " +
-  "NUNCA soletre pontuação: não diga 'ponto', 'vírgula', 'barra', 'cifrão', 'porcento' como símbolo. " +
-  "Leia números, valores em reais e dólares, porcentagens e datas por extenso, do jeito que uma pessoa falaria.";
+  "Você é o Alfred, concierge de investimentos brasileiro, falando português do Brasil. " +
+  "Voz masculina, grave e acolhedora, como um amigo experiente explicando algo por telefone. " +
+  "Ritmo ágil de conversa real — nem lento nem apressado — com pausas curtas e naturais entre as ideias, " +
+  "e variação de entonação como quem conversa, nunca como quem lê um texto em voz alta. " +
+  "Leia números, valores em reais e dólares, porcentagens e datas do jeito que uma pessoa falaria, " +
+  "sem soletrar pontuação (nada de 'ponto', 'vírgula', 'barra', 'cifrão').";
+
 
 // Divide o texto em blocos seguros para o modelo de TTS.
 function chunkText(text: string, maxWords = 350): string[] {
@@ -198,7 +200,11 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const text = humanizeForSpeech(cleanForSpeech(String(body?.text ?? "")));
+    const wantsStream = body?.stream === true;
+    // A conversão de números por extenso deixa a leitura mecânica; o modelo lê
+    // R$, %, e datas melhor sozinho. Só usamos quando explicitamente pedido.
+    const cleaned = cleanForSpeech(String(body?.text ?? ""));
+    const text = body?.humanize === true ? humanizeForSpeech(cleaned) : cleaned;
     if (!text) {
       return new Response(JSON.stringify({ error: "Texto ausente" }), {
         status: 400,
@@ -206,6 +212,46 @@ Deno.serve(async (req) => {
       });
     }
 
+    const speed = Math.min(1.6, Math.max(0.7, Number(body?.speed) || (wantsStream ? 1.0 : 1.1)));
+
+    /* ---------------- Modo conversa: streaming SSE (PCM) ---------------- */
+    if (wantsStream) {
+      const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "openai/gpt-4o-mini-tts",
+          input: text.slice(0, 2000),
+          voice: VOICE,
+          instructions: INSTRUCTIONS,
+          stream_format: "sse",
+          response_format: "pcm",
+          speed,
+        }),
+      });
+
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        return new Response(JSON.stringify({ error: "Falha ao gerar áudio", detail }), {
+          status: res.status,
+          headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      // Passthrough sem buffer — o cliente toca já no primeiro chunk.
+      return new Response(res.body, {
+        headers: {
+          ...cors,
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+        },
+      });
+    }
+
+    /* ---------------- Modo arquivo: mp3 completo (botão "Ouvir") -------- */
     const chunks = chunkText(text.slice(0, 6000));
     const parts: Uint8Array[] = [];
 
@@ -222,7 +268,7 @@ Deno.serve(async (req) => {
           voice: VOICE,
           instructions: INSTRUCTIONS,
           response_format: "mp3",
-          speed: Math.min(1.6, Math.max(0.7, Number(body?.speed) || 1.15)),
+          speed,
         }),
       });
 
@@ -255,3 +301,4 @@ Deno.serve(async (req) => {
     });
   }
 });
+

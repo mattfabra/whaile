@@ -17,6 +17,18 @@ const STATE_LABEL: Record<string, string> = {
   speaking: "Alfred está falando",
 };
 
+/** Última fronteira de frase dentro do texto ainda não falado. */
+function lastSentenceBoundary(text: string): number {
+  const match = /^[\s\S]*[.!?…](\s|$)/.exec(text);
+  if (match && match[0].trim().length >= 20) return match[0].length;
+  // Frases muito longas sem pontuação: quebra numa vírgula para não atrasar a fala.
+  if (text.length > 140) {
+    const comma = text.lastIndexOf(", ");
+    if (comma > 60) return comma + 2;
+  }
+  return 0;
+}
+
 const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const {
     messages,
@@ -30,18 +42,20 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   } = useAlfredChat();
 
   const { execute, isExecuting } = useAlfredOperationExecutor();
-  const spokenRef = useRef<Set<string>>(new Set());
+  const consumedRef = useRef<Record<string, number>>({});
+  const skipRef = useRef<Set<string>>(new Set());
+  const doneRef = useRef<Set<string>>(new Set());
   const pendingRef = useRef(false);
 
   const conversation = useAlfredConversation({
     onTranscript: (text) => {
       pendingRef.current = true;
-      sendMessage(text);
+      sendMessage(text, { voiceMode: true });
     },
     onError: (msg) => toast.error(msg),
   });
 
-  const { speak, start, stop, pause, resume, isActive } = conversation;
+  const { enqueueSpeech, endSpeech, start, stop, pause, resume, isActive } = conversation;
 
   useEffect(() => {
     initializeWelcome();
@@ -50,16 +64,52 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Quando o Alfred termina de escrever a resposta, ele fala e volta a escutar.
+  /**
+   * Fala a resposta enquanto ela ainda está sendo escrita: cada frase completa
+   * já vai para a fila de áudio, então o Alfred começa a falar em ~1s em vez de
+   * esperar o texto inteiro.
+   */
   useEffect(() => {
     if (!isActive || !pendingRef.current) return;
     const last = [...messages].reverse().find((m) => m.role === "assistant");
-    if (!last || last.isStreaming || !last.content?.trim()) return;
-    if (spokenRef.current.has(last.id)) return;
-    spokenRef.current.add(last.id);
+    if (!last || doneRef.current.has(last.id)) return;
+
+    const content = last.content || "";
+
+    // Se a resposta contém JSON de operação, não falamos durante o streaming —
+    // o modal vai abrir e a voz é pausada de qualquer forma.
+    if (content.includes("{")) skipRef.current.add(last.id);
+
+    if (skipRef.current.has(last.id)) {
+      if (!last.isStreaming) {
+        doneRef.current.add(last.id);
+        pendingRef.current = false;
+        if (content.trim() && !content.includes("{")) {
+          enqueueSpeech(content);
+          endSpeech();
+        }
+      }
+      return;
+    }
+
+    const consumed = consumedRef.current[last.id] ?? 0;
+    const remaining = content.slice(consumed);
+
+    if (last.isStreaming) {
+      const cut = lastSentenceBoundary(remaining);
+      if (cut > 0) {
+        enqueueSpeech(remaining.slice(0, cut));
+        consumedRef.current[last.id] = consumed + cut;
+      }
+      return;
+    }
+
+    if (remaining.trim()) enqueueSpeech(remaining);
+    consumedRef.current[last.id] = content.length;
+    doneRef.current.add(last.id);
     pendingRef.current = false;
-    void speak(last.content);
-  }, [messages, isActive, speak]);
+    endSpeech();
+  }, [messages, isActive, enqueueSpeech, endSpeech]);
 
   // Enquanto um modal de confirmação está aberto, a voz fica em silêncio.
   useEffect(() => {
@@ -67,6 +117,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     else if (isActive) resume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [confirmationData]);
+
 
   const runAlfredExecution = useAlfredModalExecution({
     execute,
