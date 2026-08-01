@@ -198,7 +198,7 @@ export const Header = () => {
             size="sm"
           >
             <Settings className="h-4 w-4" />
-            <span className="text-xs">Settings</span>
+            <span className="text-xs">Configurações</span>
           </Button>
         </div>
       </div>
