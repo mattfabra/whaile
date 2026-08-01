@@ -1964,6 +1964,19 @@ serve(async (req: Request) => {
         "- Seja ainda mais direto e conciso que no chat web";
     }
 
+    if (voiceMode) {
+      finalSystemPrompt += "\n\nCANAL: CONVERSA POR VOZ\n" +
+        "Sua resposta sera FALADA em voz alta, entao escreva como uma pessoa fala ao telefone:\n" +
+        "- MAXIMO 3 frases curtas (2 se der). Va direto ao ponto e ofereca detalhes so se perguntarem.\n" +
+        "- ZERO markdown: sem *, -, #, bullets, tabelas, links ou emojis.\n" +
+        "- Escreva os valores por extenso do jeito falado: 'cinco reais e trinta centavos', 'seis vírgula oito por cento', 'doze de marco'.\n" +
+        "- Nao leia enderecos de carteira, hashes nem numeros longos; resuma ('sua carteira principal').\n" +
+        "- Use conectores naturais de fala ('olha', 'entao', 'perfeito') com moderacao, sem soar forcado.\n" +
+        "- Nada de listas: se houver varios itens, fale os 2 ou 3 principais em uma frase corrida.\n" +
+        "- Se a resposta exigir JSON de operacao, escreva UMA frase curta antes do JSON e nada depois.";
+    }
+
+
     // Build OpenAI-compatible messages
     const messages: any[] = [
       { role: "system", content: finalSystemPrompt },
