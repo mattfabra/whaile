@@ -143,7 +143,6 @@ export function AlfredChat() {
         {isExpanded && (
           <div className="flex items-center justify-between px-4 py-2 border-b border-border">
             <div className="flex items-center gap-2">
-              <span className="text-lg"></span>
               <span className="text-sm font-semibold text-foreground">
                 Alfred — Seu Assistente Financeiro
               </span>
@@ -245,7 +244,6 @@ export function AlfredChat() {
               onClick={() => setIsExpanded(true)}
               className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
             >
-              <span className="text-lg"></span>
               <ChevronUp className="h-3 w-3" />
             </button>
           )}

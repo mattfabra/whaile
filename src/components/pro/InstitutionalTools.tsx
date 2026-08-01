@@ -78,11 +78,9 @@ export const InstitutionalTools = () => {
               <span className="font-medium">Strategy 1: +30.4%</span>
             </div>
             <div className="flex justify-between mb-1">
-              <span></span>
               <span className="font-medium">Strategy 2: +22.7%</span>
             </div>
             <div className="flex justify-between">
-              <span></span>
               <span className="font-medium">Mercado: +11.7%</span>
             </div>
           </div>

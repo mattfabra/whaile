@@ -80,7 +80,6 @@ export const PortfolioValueHeader: React.FC<PortfolioValueHeaderProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-4 rounded-xl border border-border/40 hover:border-border/60 transition-all duration-200 bg-transparent">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-2xl"></span>
                     <span className="text-sm font-medium text-foreground">Disponível</span>
                   </div>
                   <div className="text-lg font-bold">
@@ -90,7 +89,6 @@ export const PortfolioValueHeader: React.FC<PortfolioValueHeaderProps> = ({
                 
                 <div className="p-4 rounded-xl border border-border/40 hover:border-border/60 transition-all duration-200 bg-transparent">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-2xl"></span>
                     <span className="text-sm font-medium text-foreground">Bloqueado</span>
                   </div>
                   <div className="text-lg font-bold">

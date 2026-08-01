@@ -52,9 +52,7 @@ export const PurchaseForm: React.FC<PurchaseFormProps> = ({
           <span className="flex items-center gap-1">
             1 {safeSymbol} = ${rate.toLocaleString()}
             {getPriceBySymbol(safeSymbol) ? (
-              <span className="text-green-600"></span>
             ) : (
-              <span className="text-yellow-600"></span>
             )}
           </span>
         </div>
