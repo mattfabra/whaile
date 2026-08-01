@@ -6,6 +6,7 @@
 
 import { Connection, VersionedTransaction } from '@solana/web3.js';
 import { getSolanaRpcUrl } from './rpc';
+import { XSTOCKS } from '@/config/xstocks';
 
 const SOLANA_RPC_URL = getSolanaRpcUrl();
 const SUPABASE_URL = 'https://ugbpfywxmeiiouwjoowz.supabase.co';
@@ -87,18 +88,14 @@ const TOKEN_MINTS: Record<string, string> = {
   'SYRUPUSDC': 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj',
   'PAXG': '5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW',
   'paxg': '5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW',
-  // Backed Finance xStocks (ações tokenizadas — decimais: 8)
-  'AAPLX': 'XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp',
-  'TSLAX': 'XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB',
-  'NVDAX': 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh',
-  'MSFTX': 'XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN',
-  'GOOGLX': 'XsCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2Wm',
-  'METAX': 'Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu',
-  'AMZNX': 'Xs3eBt7uVfZLm2ceHRAAcVaqLK7CyBg1RiCFCJ7RkFH',
-  'COINX': 'XsueG8BtpquVJX9LVLrcNRrUaudTh9Zwbn3zLKZjt73',
-  'MSTRX': 'XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ',
-  'SPYX': 'XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W',
 };
+
+// Backed Finance xStocks — sempre derivados de src/config/xstocks.ts
+// (fonte única da verdade; evita mints divergentes/não negociáveis).
+for (const s of XSTOCKS) {
+  TOKEN_MINTS[s.symbol.toUpperCase()] = s.mint;
+  TOKEN_MINTS[s.ticker.toUpperCase()] = s.mint;
+}
 
 /**
  * Call jupiter-proxy edge function using direct fetch (not supabase SDK).
@@ -246,7 +243,14 @@ class JupiterService {
         address: knownMint,
         symbol: upperSymbol,
         name: upperSymbol,
-        decimals: KNOWN_DECIMALS[upperSymbol] ?? 6,
+        decimals:
+          KNOWN_DECIMALS[upperSymbol] ??
+          XSTOCKS.find(
+            (s) =>
+              s.symbol.toUpperCase() === upperSymbol ||
+              s.ticker.toUpperCase() === upperSymbol,
+          )?.decimals ??
+          6,
       };
     }
 
