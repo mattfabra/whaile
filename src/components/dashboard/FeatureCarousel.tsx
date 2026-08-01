@@ -14,7 +14,6 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { QuickTrade } from "@/components/trading/QuickTrade";
 import { CryptoMarket } from "@/components/trading/crypto-market/CryptoMarket";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LendingDialog } from "@/components/lending/LendingDialog";
@@ -48,25 +47,25 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
   const allFeatures: FeatureItem[] = [
     { 
       id: "quicktrade", 
-      title: "Quick Trade",
-      description: "Trade crypto instantly with minimal steps",
-      component: <QuickTrade /> 
+      title: "Comprar Tokens",
+      description: "Criptomoedas ou ações de empresas, digitalmente",
+      redirectPath: "/comprar-tokens"
     },
     { 
       id: "trendscrypto", 
-      title: "Crypto Market",
+      title: "Mercado Cripto",
       description: "Pesquise e analise criptomoedas do mercado",
       component: <CryptoMarket /> 
     },
     { 
       id: "earn", 
-      title: "Earn",
+      title: "Investir",
       description: "Staking, Liquidez e Renda Real - ganhe rendimentos com seus ativos",
       redirectPath: "/earn"
     },
     { 
       id: "borrow", 
-      title: "Lending & Borrow",
+      title: "Emprestar",
       description: "Empreste seus ativos para ganhar juros ou faça empréstimos usando colateral",
       redirectPath: "/lending"
     },
@@ -161,7 +160,7 @@ export const FeatureCarousel = (_props: FeatureCarouselProps = {}) => {
                         {feature.description}
                       </p>
                       <span className="text-xs text-primary">
-                        {feature.redirectPath ? "Clique para acessar" : "Tap to expand"}
+                        {feature.redirectPath ? "Clique para acessar" : "Toque para abrir"}
                       </span>
                     </div>
                   </div>
