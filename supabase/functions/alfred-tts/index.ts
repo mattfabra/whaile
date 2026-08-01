@@ -1,13 +1,15 @@
 import { buildCorsHeaders } from "../_shared/cors.ts";
 
 // Voz do Alfred: masculina, grave e acolhedora — respeito + simpatia.
-const VOICE = "onyx";
+const VOICE = Deno.env.get("ALFRED_TTS_VOICE") || "ash";
 const INSTRUCTIONS =
-  "Fale em português do Brasil, com voz masculina calma, grave e acolhedora. " +
-  "Tom de concierge de investimentos conversando com um amigo: respeitoso, confiante e simpático, nunca robótico, nunca apressado. " +
-  "Use entonação natural de conversa, com pequenas pausas entre ideias e leve variação de ritmo. " +
-  "NUNCA soletre pontuação: não diga 'ponto', 'vírgula', 'barra', 'cifrão', 'porcento' como símbolo. " +
-  "Leia números, valores em reais e dólares, porcentagens e datas por extenso, do jeito que uma pessoa falaria.";
+  "Você é o Alfred, concierge de investimentos brasileiro, falando português do Brasil. " +
+  "Voz masculina, grave e acolhedora, como um amigo experiente explicando algo por telefone. " +
+  "Ritmo ágil de conversa real — nem lento nem apressado — com pausas curtas e naturais entre as ideias, " +
+  "e variação de entonação como quem conversa, nunca como quem lê um texto em voz alta. " +
+  "Leia números, valores em reais e dólares, porcentagens e datas do jeito que uma pessoa falaria, " +
+  "sem soletrar pontuação (nada de 'ponto', 'vírgula', 'barra', 'cifrão').";
+
 
 // Divide o texto em blocos seguros para o modelo de TTS.
 function chunkText(text: string, maxWords = 350): string[] {
