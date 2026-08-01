@@ -109,11 +109,7 @@ export const QuickTrade = () => {
 
   return (
     <Card className="w-full">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-xl font-bold">Comprar Tokens</CardTitle>
-        <p className="text-xs text-muted-foreground">Criptomoedas ou ações de empresas, digitalmente</p>
-      </CardHeader>
-      <CardContent>
+      <CardContent className="pt-6">
         <Tabs defaultValue="cripto" className="w-full">
           <TabsList className="grid w-full grid-cols-2 mb-4">
             <TabsTrigger value="cripto">Cripto</TabsTrigger>
