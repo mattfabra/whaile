@@ -131,7 +131,9 @@ export class PcmStreamPlayer {
     }
     this.sources.clear();
     this.pending = new Uint8Array(0);
-    this.ctx.close().catch(() => {});
+    // O contexto é compartilhado e destravado no gesto do usuário — mantê-lo
+    // vivo é o que garante que o próximo turno volte a tocar.
+
   }
 }
 
