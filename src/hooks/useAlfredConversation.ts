@@ -193,7 +193,15 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         if (token !== speakTokenRef.current || !activeRef.current) return;
         if (!res) continue;
 
-        await pipeSseSpeech(res, player, () => token !== speakTokenRef.current || !activeRef.current);
+        const audioChunks = await pipeSseSpeech(
+          res,
+          player,
+          () => token !== speakTokenRef.current || !activeRef.current
+        );
+        if (audioChunks === 0 && token === speakTokenRef.current) {
+          console.error("[voice] TTS terminou sem nenhum chunk de áudio");
+          onErrorRef.current?.("A voz do Alfred não recebeu áudio. Tente novamente.");
+        }
         if (token !== speakTokenRef.current) return;
       }
 
@@ -418,6 +426,9 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
   }, [stopSpeech, teardownMic]);
 
   const start = useCallback(async () => {
+    // Deve ser a primeira chamada: resume() precisa acontecer enquanto o gesto
+    // que abriu o modo de voz ainda está ativo no navegador.
+    await unlockVoiceAudio(24000);
     activeRef.current = true;
     pausedRef.current = false;
     mutedRef.current = false;
@@ -427,7 +438,6 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     // Destrava o áudio de saída ainda dentro do gesto do usuário — sem isso o
     // navegador (principalmente dentro de iframe) deixa o contexto suspenso e
     // a fala do Alfred é agendada em silêncio.
-    await unlockVoiceAudio(24000);
     await openMic();
   }, [openMic, setMode]);
 

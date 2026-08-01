@@ -145,12 +145,33 @@ export async function pipeSseSpeech(
   response: Response,
   player: PcmStreamPlayer,
   shouldAbort: () => boolean
-): Promise<void> {
+): Promise<number> {
   const body = response.body;
-  if (!body) return;
+  if (!body) return 0;
 
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
+  let audioChunks = 0;
+
+  const consumeEvent = (event: string) => {
+    for (const line of event.split("\n")) {
+      if (!line.startsWith("data:")) continue;
+      const raw = line.slice(5).trim();
+      if (!raw || raw === "[DONE]") continue;
+      let payload: { type?: string; audio?: string };
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+      if (payload.type !== "speech.audio.delta" || !payload.audio) continue;
+      const binary = atob(payload.audio);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      player.push(bytes);
+      audioChunks += 1;
+    }
+  };
 
   try {
     while (true) {
@@ -158,33 +179,19 @@ export async function pipeSseSpeech(
       if (done) break;
       if (shouldAbort()) {
         await reader.cancel().catch(() => {});
-        return;
+        return audioChunks;
       }
 
-      buffer += value;
+      // SSE permite CRLF. Normalizar é essencial: dividir apenas por "\n\n"
+      // fazia o navegador acumular o stream inteiro sem reconhecer eventos.
+      buffer += value.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
       const events = buffer.split("\n\n");
       buffer = events.pop() ?? "";
-
-      for (const event of events) {
-        for (const line of event.split("\n")) {
-          if (!line.startsWith("data:")) continue;
-          const raw = line.slice(5).trim();
-          if (!raw || raw === "[DONE]") continue;
-          let payload: { type?: string; audio?: string };
-          try {
-            payload = JSON.parse(raw);
-          } catch {
-            continue;
-          }
-          if (payload.type !== "speech.audio.delta" || !payload.audio) continue;
-          const binary = atob(payload.audio);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-          player.push(bytes);
-        }
-      }
+      for (const event of events) consumeEvent(event);
     }
+    if (buffer.trim()) consumeEvent(buffer);
   } finally {
     reader.releaseLock?.();
   }
+  return audioChunks;
 }

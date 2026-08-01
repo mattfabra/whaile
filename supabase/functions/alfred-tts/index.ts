@@ -246,7 +246,8 @@ Deno.serve(async (req) => {
         headers: {
           ...cors,
           "Content-Type": "text/event-stream",
-          "Cache-Control": "no-cache",
+          "Cache-Control": "no-cache, no-transform",
+          "X-Accel-Buffering": "no",
         },
       });
     }
