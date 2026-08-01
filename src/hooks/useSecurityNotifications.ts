@@ -10,7 +10,7 @@ export const useSecurityNotifications = () => {
       const { activity } = event.detail;
       sendNotification({
         type: 'security',
-        title: '⚠️ Security Alert',
+        title: 'Security Alert',
         message: `Suspicious activity detected: ${activity.description}`,
         action: {
           label: 'Review',

@@ -83,7 +83,7 @@ export function emitOperationReceipt(
     ? `https://solscan.io/tx/${receipt.txSignature}`
     : "";
 
-  toast.success(`✅ ${receipt.title || receiptTitle(receipt.kind)}`, {
+  toast.success(`${receipt.title || receiptTitle(receipt.kind)}`, {
     duration: 9000,
     description: receiptDescription(receipt) || undefined,
     action: link

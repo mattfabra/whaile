@@ -32,7 +32,7 @@ export function useAlfredWhatsApp() {
         });
 
         if (error) throw error;
-        toast.success("Mensagem enviada no WhatsApp! 📱");
+        toast.success("Mensagem enviada no WhatsApp!");
         return true;
       } catch (e) {
         console.error("WhatsApp send error:", e);
@@ -58,7 +58,7 @@ export function useAlfredWhatsApp() {
       const phone = profile?.whatsapp_number;
       if (!phone) return; // silently skip if no WhatsApp
 
-      const message = `🐳 Whaile | ${operationSummary}`;
+      const message = `Whaile | ${operationSummary}`;
       try {
         await supabase.functions.invoke("send-whatsapp", {
           body: {

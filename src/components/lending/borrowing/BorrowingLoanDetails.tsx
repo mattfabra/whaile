@@ -34,7 +34,7 @@ export function BorrowingLoanDetails({
           <span className="text-sm">Razão de colateral</span>
           <span className="text-sm font-medium">
             {collateralRatio.toFixed(2)}% 
-            {collateralRatio < minCollateralRatio ? " ❌" : " ✅"}
+            {collateralRatio < minCollateralRatio ? "" : ""}
           </span>
         </div>
       )}

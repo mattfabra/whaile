@@ -47,7 +47,7 @@ export default function InstallPWA() {
     window.addEventListener('appinstalled', () => {
       setIsInstalled(true);
       toast({
-        title: "App Installed! 🎉",
+        title: "App Installed!",
         description: "WhAiLe has been added to your home screen.",
       });
     });
@@ -118,7 +118,7 @@ export default function InstallPWA() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/20 rounded-full mb-4">
             <Check className="h-8 w-8 text-primary" />
           </div>
-          <h2 className="text-2xl font-bold mb-2">App Already Installed! 🎉</h2>
+          <h2 className="text-2xl font-bold mb-2">App Already Installed!</h2>
           <p className="text-muted-foreground mb-6">
             WhAiLe is installed on your device. Open it from your home screen!
           </p>

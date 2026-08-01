@@ -23,7 +23,7 @@ const TOKEN_APYS: Record<string, number> = {
   SOL: 3, USDC: 8, USDT: 7, BTC: 2, ETH: 2.5,
 };
 
-// ─── Lending Position Card ───────────────────────────────────────────
+// Lending Position Card
 
 interface LendingPositionCardProps {
   token: string;
@@ -110,7 +110,7 @@ export const LendingPositionCard = ({
   );
 };
 
-// ─── Borrow Position Card ────────────────────────────────────────────
+// Borrow Position Card
 
 interface BorrowPositionCardProps {
   collateralToken: string;

@@ -1,12 +1,12 @@
 /**
  * SERVICE: WETHService
  * 
- * Serviço para wrap/unwrap automático de ETH ↔ WETH.
+ * Serviço para wrap/unwrap automático de ETH WETH.
  * 
  * REGRAS IMUTÁVEIS (CADEADO):
  * 1. ETH nativo NÃO pode ser usado diretamente em swap/staking/lending
  * 2. Usuário vê "ETH" mas sistema usa WETH internamente
- * 3. Fluxo: ETH → wrap → WETH → operação → unwrap (se aplicável)
+ * 3. Fluxo: ETH wrap WETH operação unwrap (se aplicável)
  * 4. Esta lógica NÃO pode ser alterada em refatorações futuras
  */
 

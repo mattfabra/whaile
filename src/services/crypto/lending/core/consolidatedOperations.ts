@@ -334,8 +334,8 @@ export class ConsolidatedLendingOperations {
     );
     
     const message = integrityReport.healthy 
-      ? "✅ Sistema íntegro - Nenhum problema detectado"
-      : `⚠️ ${integrityReport.criticalIssues.length} problemas críticos, ${integrityReport.warnings.length} avisos`;
+      ? "Sistema íntegro - Nenhum problema detectado"
+      : `${integrityReport.criticalIssues.length} problemas críticos, ${integrityReport.warnings.length} avisos`;
     
     return {
       success: integrityReport.healthy,

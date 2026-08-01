@@ -40,7 +40,7 @@ function canonicalToken(raw: string): string | null {
 
 /**
  * Robustly resolves the pool key sent by Alfred, tolerating any casing and
- * either token order (SOL/ETH → Ethereum/SOL). Returns null when the pair
+ * either token order (SOL/ETH Ethereum/SOL). Returns null when the pair
  * simply doesn't exist in Whaile — the caller surfaces an error and cancels
  * the flow instead of opening a broken modal.
  */

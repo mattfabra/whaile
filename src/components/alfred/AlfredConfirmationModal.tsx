@@ -45,24 +45,24 @@ function getKaminoProductBanner(operation: string, details: Record<string, any>)
     const product = String(details?.product || "").toLowerCase();
     if (product === "kamino") {
       return {
-        title: "💵 Dólar Rendendo (Renda Real)",
+        title: "Dólar Rendendo (Renda Real)",
         subtitle: "Investimento em USDC pra render ~6% a.a. Não é empréstimo nem garantia.",
         tone: "yield",
       };
     }
     if (product === "maple") return { title: "🇺🇸 Crédito Privado Americano", subtitle: "Investimento em syrupUSDC.", tone: "yield" };
-    if (product === "protected") return { title: "🛡️ Investimento Protegido", subtitle: "70% Kamino + 30% Maple.", tone: "yield" };
+    if (product === "protected") return { title: "Investimento Protegido", subtitle: "70% Kamino + 30% Maple.", tone: "yield" };
   }
   if (operation === "emprestar" || operation === "emprestar_resgate") {
     return {
-      title: "🔒 Emprestar — Depósito de garantia (Kamino Lending)",
+      title: "Emprestar — Depósito de garantia (Kamino Lending)",
       subtitle: "Deposita o token como colateral para liberar crédito depois. Não é o produto Dólar Rendendo.",
       tone: "collateral",
     };
   }
   if (operation === "pegar_emprestado" || operation === "pagar_emprestimo" || operation === "adicionar_garantia") {
     return {
-      title: "💳 Empréstimo (Kamino)",
+      title: "Empréstimo (Kamino)",
       subtitle: "Operação de crédito — diferente de Renda Real.",
       tone: "borrow",
     };
@@ -109,7 +109,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
     setHasCompleted(true);
     onConfirm();
     if (hasWhatsApp) {
-      const msg = `✅ ${label} confirmado!\n${data.summary}`;
+      const msg = `${label} confirmado!\n${data.summary}`;
       sendOperationNotification(msg);
     }
   };
@@ -121,7 +121,7 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
       <DialogContent className="max-w-sm mx-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
-            <span>🐳</span> Confirmar {label}
+            Confirmar {label}
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             Revise os detalhes da operação antes de confirmar
@@ -155,10 +155,10 @@ export function AlfredConfirmationModal({ data, onConfirm, onCancel, isExecuting
                 Transferência para endereço externo
               </div>
               <ul className="space-y-1 text-destructive/90 text-xs">
-                <li>⛔ Esta ação é IRREVERSÍVEL</li>
-                <li>⛔ Verifique o endereço com cuidado</li>
-                <li>⛔ Certifique-se que é a rede Solana</li>
-                <li>⛔ Nunca envie para exchanges sem verificar a rede</li>
+                <li>Esta ação é IRREVERSÍVEL</li>
+                <li>Verifique o endereço com cuidado</li>
+                <li>Certifique-se que é a rede Solana</li>
+                <li>Nunca envie para exchanges sem verificar a rede</li>
               </ul>
               {data.details?.toAddress && (
                 <div className="mt-2 rounded bg-background/50 p-2">

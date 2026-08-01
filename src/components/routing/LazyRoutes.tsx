@@ -22,6 +22,7 @@ const EducationPage = lazy(() => import('../../pages/Education'));
 const RewardsCenter = lazy(() => import('../../pages/RewardsCenter'));
 const DepositPage = lazy(() => import('../../pages/Deposit'));
 const CryptoPurchase = lazy(() => import('../../pages/CryptoPurchase'));
+const BuyTokens = lazy(() => import('../../pages/BuyTokens'));
 const CryptoDetails = lazy(() => import('../../pages/CryptoDetails'));
 
 // Lazy load - Advanced features
@@ -55,6 +56,8 @@ export const LazyRoutes = () => {
         <Route path="/buy/:symbol" element={<CryptoPurchase />} />
         <Route path="/crypto/:symbol" element={<CryptoDetails />} />
         <Route path="/deposit" element={<DepositPage />} />
+        <Route path="/comprar-tokens" element={<BuyTokens />} />
+        <Route path="/quick-trade" element={<Navigate to="/comprar-tokens" replace />} />
         
         {/* Core features - Unified Earn page */}
         <Route path="/wallet" element={<Wallet />} />

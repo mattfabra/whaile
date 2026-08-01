@@ -70,12 +70,12 @@ export const useMEVProtection = () => {
 
       // MEV Protection recommendations
       if (config.enabled) {
-        recommendations.push(`✓ MEV protection enabled (max ${config.maxSlippage}% slippage)`);
+        recommendations.push(`MEV protection enabled (max ${config.maxSlippage}% slippage)`);
         if (config.usePrivateRPC) {
-          recommendations.push('✓ Using private RPC to prevent frontrunning');
+          recommendations.push('Using private RPC to prevent frontrunning');
         }
       } else {
-        recommendations.push('⚠️ MEV protection disabled - enable for better prices');
+        recommendations.push('MEV protection disabled - enable for better prices');
       }
 
       return {

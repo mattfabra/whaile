@@ -1,7 +1,7 @@
 /**
  * HOOK: useOnchainSwapWithWETH
  * 
- * Hook para execução de swaps on-chain com suporte automático a ETH↔WETH.
+ * Hook para execução de swaps on-chain com suporte automático a ETHWETH.
  * 
  * REGRAS IMUTÁVEIS (CADEADO):
  * 1. ETH nativo é automaticamente convertido para WETH antes do swap
@@ -164,7 +164,7 @@ export const useOnchainSwapWithWETH = () => {
   }, [signer, address, getRouterAddress, toast]);
 
   /**
-   * Executa swap com suporte automático a ETH↔WETH
+   * Executa swap com suporte automático a ETHWETH
    */
   const executeSwap = useCallback(async (
     params: OnchainSwapParams
@@ -205,9 +205,9 @@ export const useOnchainSwapWithWETH = () => {
       let tx: ethers.TransactionResponse;
       let path: string[];
 
-      // ═══════════════════════════════════════════════════════════════════
-      // CASO 1: ETH → Token (usar swapExactETHForTokens)
-      // ═══════════════════════════════════════════════════════════════════
+      //
+      // CASO 1: ETH Token (usar swapExactETHForTokens)
+      //
       if (isFromNativeETH) {
         path = [wethAddress, params.tokenOutAddress];
         
@@ -216,7 +216,7 @@ export const useOnchainSwapWithWETH = () => {
         const amountOutMin = amounts[1] * BigInt(Math.floor(slippageMultiplier * 1000)) / 1000n;
 
         toast({
-          title: 'Swap ETH → Token',
+          title: 'Swap ETH Token',
           description: 'Confirme a transação na sua wallet...'
         });
 
@@ -228,9 +228,9 @@ export const useOnchainSwapWithWETH = () => {
           { value: amountInWei }
         );
       }
-      // ═══════════════════════════════════════════════════════════════════
-      // CASO 2: Token → ETH (usar swapExactTokensForETH)
-      // ═══════════════════════════════════════════════════════════════════
+      //
+      // CASO 2: Token ETH (usar swapExactTokensForETH)
+      //
       else if (isToNativeETH) {
         path = [params.tokenInAddress, wethAddress];
 
@@ -246,7 +246,7 @@ export const useOnchainSwapWithWETH = () => {
         const amountOutMin = amounts[1] * BigInt(Math.floor(slippageMultiplier * 1000)) / 1000n;
 
         toast({
-          title: 'Swap Token → ETH',
+          title: 'Swap Token ETH',
           description: 'Confirme a transação na sua wallet...'
         });
 
@@ -258,9 +258,9 @@ export const useOnchainSwapWithWETH = () => {
           deadline
         );
       }
-      // ═══════════════════════════════════════════════════════════════════
-      // CASO 3: Token → Token (usar swapExactTokensForTokens)
-      // ═══════════════════════════════════════════════════════════════════
+      //
+      // CASO 3: Token Token (usar swapExactTokensForTokens)
+      //
       else {
         path = [params.tokenInAddress, params.tokenOutAddress];
 
@@ -311,7 +311,7 @@ export const useOnchainSwapWithWETH = () => {
       }));
 
       toast({
-        title: '✅ Swap Concluído!',
+        title: 'Swap Concluído!',
         description: `${params.amountIn} ${params.tokenIn} trocados com sucesso`
       });
 
@@ -347,7 +347,7 @@ export const useOnchainSwapWithWETH = () => {
   }, [signer, address, getRouterAddress, getWETHAddress, isNativeETH, approveToken, toast]);
 
   /**
-   * Wrap ETH → WETH manualmente
+   * Wrap ETH WETH manualmente
    */
   const wrapETH = useCallback(async (amount: string): Promise<boolean> => {
     if (!signer) return false;
@@ -359,7 +359,7 @@ export const useOnchainSwapWithWETH = () => {
       
       if (result.success) {
         toast({
-          title: '✅ ETH Wrapped',
+          title: 'ETH Wrapped',
           description: `${amount} ETH convertido para WETH`
         });
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
@@ -378,7 +378,7 @@ export const useOnchainSwapWithWETH = () => {
   }, [signer, activeChainId, toast]);
 
   /**
-   * Unwrap WETH → ETH manualmente
+   * Unwrap WETH ETH manualmente
    */
   const unwrapWETH = useCallback(async (amount: string): Promise<boolean> => {
     if (!signer) return false;
@@ -390,7 +390,7 @@ export const useOnchainSwapWithWETH = () => {
       
       if (result.success) {
         toast({
-          title: '✅ WETH Unwrapped',
+          title: 'WETH Unwrapped',
           description: `${amount} WETH convertido para ETH`
         });
         window.dispatchEvent(new CustomEvent('portfolio-updated'));

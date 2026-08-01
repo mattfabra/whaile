@@ -131,7 +131,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     }
 
     // Ghost-position cleanup: on-chain Kamino obligation confirmed 0 AND
-    // nenhum cache local → limpa linhas órfãs de KAMINO-USDC no DB para
+    // nenhum cache local limpa linhas órfãs de KAMINO-USDC no DB para
     // o card fantasma desaparecer. Não mexe em KAMINO-SYRUPUSDC (esse
     // resgata via Jupiter e é tratado no withdraw()).
     if (!onchainErrored && onchainNum === 0 && cached === 0 && dbBalance > 0) {
@@ -150,7 +150,7 @@ export const useKaminoUsdc = (): UseRwaProduct => {
     if (finalBal > 0) setCachedRwaBalance(address, KAMINO_ASSET, finalBal);
     setFirstDepositAt(earliest);
     // Rendimento real: on-chain USDC depositado no Kamino - principal DB.
-    // Kamino Lend acumula yield direto no cToken → o depositedUsdc já cresce.
+    // Kamino Lend acumula yield direto no cToken o depositedUsdc já cresce.
     if (!onchainErrored && dbBalance > 0 && onchainNum > 0) {
       setEarningsUsd(Math.max(0, onchainNum - dbBalance));
     } else {

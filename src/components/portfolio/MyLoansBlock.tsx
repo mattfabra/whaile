@@ -2,7 +2,7 @@
  * MyLoansBlock — "Meus Empréstimos Ativos" no Personal Portfolio.
  *
  * Mostra posições on-chain de Kamino: depósitos (lending) e dívidas (borrow).
- * Clique → navega para /lending (lending tab) ou /lending?tab=borrow.
+ * Clique navega para /lending (lending tab) ou /lending?tab=borrow.
  */
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";

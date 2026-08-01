@@ -231,7 +231,7 @@ function parseProgramErrorLogs(error: any, tokenASymbol: string, tokenBSymbol: s
     const pairHasSol = tokenASymbol === 'SOL' || tokenBSymbol === 'SOL';
 
     // Heuristic: if `SyncNative` appears before the failing TransferChecked,
-    // the failure is on the SOL/WSOL leg (Meteora wraps SOL → WSOL right before the transfer).
+    // the failure is on the SOL/WSOL leg (Meteora wraps SOL WSOL right before the transfer).
     const idxFail = fullText.search(/Error: insufficient funds/i);
     const beforeFail = idxFail >= 0 ? fullText.slice(0, idxFail) : fullText;
     const syncNativeBefore = /Instruction: SyncNative/i.test(beforeFail);
@@ -426,7 +426,7 @@ export async function addLiquidityToPool(
 
     console.log(`[MeteoraLiquidity] Adding liquidity to ${poolKey}: ${amountA} ${pool.tokenA.displayName} + ${amountB} ${pool.tokenB.displayName}`);
 
-    // ─── Pre-flight balance validation ───
+    // Pre-flight balance validation
     const isASol = pool.tokenA.mint === TOKEN_MINTS.SOL;
     const isBSol = pool.tokenB.mint === TOKEN_MINTS.SOL;
 
@@ -491,7 +491,7 @@ export async function addLiquidityToPool(
     const maxBinId = activeBin.binId + TOTAL_RANGE_INTERVAL;
 
     // Generate a real Keypair for the position. The position account must be a co-signer
-    // (System Program creates it). Using PublicKey.unique() leaves the slot zeroed →
+    // (System Program creates it). Using PublicKey.unique() leaves the slot zeroed
     // serialize fails later with "Missing signature for 1111...112".
     const positionKeypair = Keypair.generate();
 
@@ -510,7 +510,7 @@ export async function addLiquidityToPool(
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
     const transactions = Array.isArray(createPositionTx) ? createPositionTx : [createPositionTx];
 
-    // ─── Pre-flight simulation on FIRST tx (catch insufficient funds before signing) ───
+    // Pre-flight simulation on FIRST tx (catch insufficient funds before signing)
     try {
       const firstTx = transactions[0];
       firstTx.recentBlockhash = blockhash;
@@ -761,7 +761,7 @@ export interface OnchainLiquidityDiscovery {
   feeB: number;
 }
 
-// Reverse lookup: lbPair address (lowercased) → poolKey
+// Reverse lookup: lbPair address (lowercased) poolKey
 const POOL_ADDRESS_TO_KEY: Record<string, LiquidityPoolKey> = Object.entries(LIQUIDITY_POOLS).reduce(
   (acc, [key, pool]) => {
     acc[pool.address.toLowerCase()] = key as LiquidityPoolKey;

@@ -1,5 +1,5 @@
 /**
- * useSolUsdPrice — single source for SOL→USD price across the Positions UI.
+ * useSolUsdPrice — single source for SOLUSD price across the Positions UI.
  * Returns null until a real market price is available.
  */
 import { useEffect, useState } from "react";

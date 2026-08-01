@@ -151,7 +151,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Label htmlFor="morning-call" className="font-medium">
-              ☀️ Morning Call
+ Morning Call
             </Label>
             <Switch
               id="morning-call"
@@ -189,7 +189,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <Label htmlFor="weekly-report" className="font-medium">
-              📊 Resumo Semanal
+ Resumo Semanal
             </Label>
             <Switch
               id="weekly-report"
@@ -225,7 +225,7 @@ export const AlfredWhatsAppSettings: React.FC = () => {
 
         {/* Tokens of interest */}
         <div className="space-y-3">
-          <Label className="font-medium">🪙 Tokens de interesse</Label>
+          <Label className="font-medium">Tokens de interesse</Label>
           <p className="text-xs text-muted-foreground">
             Selecione quais tokens você quer acompanhar no Morning Call e Resumo Semanal.
           </p>

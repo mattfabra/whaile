@@ -18,7 +18,7 @@ export const ChainSelector: React.FC = () => {
   const { currentNetwork, currentNetworkKey, switchNetwork, allNetworks, isLoading } = useNetwork();
   const { walletType } = useUnifiedWallet();
 
-  // 🔒 Se a wallet externa está conectada, não permitir mudança de rede pelo app
+  // Se a wallet externa está conectada, não permitir mudança de rede pelo app
   const isExternalWallet = walletType === 'external';
 
   const handleNetworkSwitch = async (networkKey: string) => {

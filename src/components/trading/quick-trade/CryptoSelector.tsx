@@ -32,9 +32,9 @@ export const CryptoSelector: React.FC<CryptoSelectorProps> = ({
   const [open, setOpen] = useState(false);
   const { prices } = useCryptoPrices();
   
-  // ═══════════════════════════════════════════════════════════════════
+  //
   // SALDOS ON-CHAIN REAIS (não mockados)
-  // ═══════════════════════════════════════════════════════════════════
+  //
   const { getAssetBalance, isOnChain } = useOnchainAssets();
   
   // Filter out excluded symbols

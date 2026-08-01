@@ -157,7 +157,7 @@ export const CryptoMarket = () => {
           
           <div className="mt-3 p-2 bg-success/10 rounded-md">
             <p className="text-xs text-success">
-              📈 Top 5 criptomoedas com maior crescimento nas últimas 24h
+ Top 5 criptomoedas com maior crescimento nas últimas 24h
             </p>
           </div>
         </div>

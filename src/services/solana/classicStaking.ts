@@ -1,6 +1,6 @@
 /**
  * Classic Staking via SolBlaze (bSOL)
- * Uses Jupiter swap SOL ↔ bSOL for deposit/withdraw instead of SPL Stake Pool SDK
+ * Uses Jupiter swap SOL bSOL for deposit/withdraw instead of SPL Stake Pool SDK
  * to avoid "invalid account data" errors from SDK version incompatibility.
  */
 import { Connection, PublicKey, LAMPORTS_PER_SOL, VersionedTransaction } from '@solana/web3.js';
@@ -77,7 +77,7 @@ export const classicStaking = {
   ): Promise<string> {
     const lamports = Math.floor(amountSOL * LAMPORTS_PER_SOL);
 
-    // Get quote: SOL → bSOL
+    // Get quote: SOL bSOL
     const quote = await callJupiterProxy('quote', {
       inputMint: SOL_MINT,
       outputMint: BSOL_MINT,
@@ -138,7 +138,7 @@ export const classicStaking = {
     const MIN_LAMPORTS = 1_000_000;
     let quote: any;
 
-    // ────── FORCE FULL BALANCE: manual button always withdraws 100% on-chain ──────
+    // FORCE FULL BALANCE: manual button always withdraws 100% on-chain
     if (forceFullBalance) {
       if (tokenBalanceLamports < MIN_LAMPORTS) {
         throw new Error('Saldo de bSOL insuficiente para resgate (dust).');
@@ -152,7 +152,7 @@ export const classicStaking = {
       });
     }
 
-    // ────── EXACT-OUT path: user wants EXACTLY `amountSOL` SOL out, zero dust ──────
+    // EXACT-OUT path: user wants EXACTLY `amountSOL` SOL out, zero dust
     if (!quote && exactSolOut && amountSOL > 0 && (!tokenAmount || tokenAmount <= 0)) {
       const exactSolLamports = Math.floor(amountSOL * LAMPORTS_PER_SOL);
       console.log(`[classicStaking] ExactOut withdraw — requesting ${exactSolLamports} lamports SOL out`);
@@ -171,7 +171,7 @@ export const classicStaking = {
       }
     }
 
-    // ────── EXACT-IN path ──────
+    // EXACT-IN path
     if (!quote) {
       let bsolLamports: number;
       if (tokenAmount && tokenAmount > 0) {

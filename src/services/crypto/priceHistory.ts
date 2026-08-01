@@ -4,7 +4,7 @@
 
 const COINGECKO_API_URL = "https://api.coingecko.com/api/v3";
 
-// Symbol → CoinGecko id
+// Symbol CoinGecko id
 const CG_IDS: Record<string, string> = {
   SOL: "solana",
   BTC: "bitcoin",
@@ -17,7 +17,7 @@ const CG_IDS: Record<string, string> = {
   PAXG: "pax-gold",
 };
 
-type Series = number[]; // length = days + 1 (oldest → today)
+type Series = number[]; // length = days + 1 (oldest today)
 
 interface CacheEntry {
   ts: number;
@@ -51,7 +51,7 @@ async function fetchOneSeries(cgId: string, days: number): Promise<Series | null
 
 /**
  * Fetch historical daily USD price series for the last `days` days (inclusive of today).
- * Returns a map from symbol → series (length days+1). Missing symbols get a flat
+ * Returns a map from symbol series (length days+1). Missing symbols get a flat
  * series at their current price (fallback).
  */
 export async function fetchHistoricalPrices(

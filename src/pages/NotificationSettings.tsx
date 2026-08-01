@@ -74,11 +74,11 @@ export default function NotificationSettings() {
   };
 
   const notificationTypes = [
-    { value: 'price_alert', label: 'Price Alerts', icon: '📈' },
-    { value: 'transaction', label: 'Transactions', icon: '💸' },
-    { value: 'governance', label: 'Governance', icon: '🗳️' },
-    { value: 'security', label: 'Security', icon: '🔒' },
-    { value: 'system', label: 'System Updates', icon: '🔔' },
+    { value: 'price_alert', label: 'Price Alerts', icon: '' },
+    { value: 'transaction', label: 'Transactions', icon: '' },
+    { value: 'governance', label: 'Governance', icon: '' },
+    { value: 'security', label: 'Security', icon: '' },
+    { value: 'system', label: 'System Updates', icon: '' },
   ];
 
   return (

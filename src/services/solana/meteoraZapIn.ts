@@ -56,7 +56,7 @@ function getConnection(): Connection {
 
 /**
  * Approximate USD value of 1 unit of the source token.
- * SOL is fetched live via Jupiter (1 SOL → USDC). Stables assumed at $1.
+ * SOL is fetched live via Jupiter (1 SOL USDC). Stables assumed at $1.
  */
 async function getSourceUsdPrice(source: ZapSourceToken): Promise<number> {
   if (source === 'USDC' || source === 'USDT') return 1;
@@ -148,7 +148,7 @@ export async function getZapInPreview(
     try {
       swapAQuote = await jupiterService.getQuote(source, symA, halfA, 100);
       if (!swapAQuote) {
-        errors.push(`Não foi possível obter cotação ${source} → ${pool.tokenA.displayName}.`);
+        errors.push(`Não foi possível obter cotação ${source} ${pool.tokenA.displayName}.`);
       } else {
         amountAEstimated = swapAQuote.outputAmount;
         if (swapAQuote.priceImpact > 2) {
@@ -156,7 +156,7 @@ export async function getZapInPreview(
         }
       }
     } catch (err: any) {
-      errors.push(`Falha ao cotar ${source} → ${pool.tokenA.displayName}: ${err?.message || 'erro'}`);
+      errors.push(`Falha ao cotar ${source} ${pool.tokenA.displayName}: ${err?.message || 'erro'}`);
     }
   }
 
@@ -167,7 +167,7 @@ export async function getZapInPreview(
     try {
       swapBQuote = await jupiterService.getQuote(source, symB, halfB, 100);
       if (!swapBQuote) {
-        errors.push(`Não foi possível obter cotação ${source} → ${pool.tokenB.displayName}.`);
+        errors.push(`Não foi possível obter cotação ${source} ${pool.tokenB.displayName}.`);
       } else {
         amountBEstimated = swapBQuote.outputAmount;
         if (swapBQuote.priceImpact > 2) {
@@ -175,7 +175,7 @@ export async function getZapInPreview(
         }
       }
     } catch (err: any) {
-      errors.push(`Falha ao cotar ${source} → ${pool.tokenB.displayName}: ${err?.message || 'erro'}`);
+      errors.push(`Falha ao cotar ${source} ${pool.tokenB.displayName}: ${err?.message || 'erro'}`);
     }
   }
 
@@ -340,7 +340,7 @@ export async function executeZapIn(opts: {
   const baselineSolLamports = await conn.getBalance(userPk);
   const baselineSol = baselineSolLamports / LAMPORTS_PER_SOL;
 
-  // ─── Swap A ───
+  // Swap A
   if (swapAQuote) {
     onProgress?.('swap-a', 'start');
     const res = await jupiterService.executeSwap(swapAQuote.rawQuote, walletAddress, signVersionedTx, onSignatureSent);
@@ -357,7 +357,7 @@ export async function executeZapIn(opts: {
     onProgress?.('swap-a', 'done');
   }
 
-  // ─── Swap B ───
+  // Swap B
   if (swapBQuote) {
     onProgress?.('swap-b', 'start');
     const res = await jupiterService.executeSwap(swapBQuote.rawQuote, walletAddress, signVersionedTx, onSignatureSent);
@@ -374,7 +374,7 @@ export async function executeZapIn(opts: {
     onProgress?.('swap-b', 'done');
   }
 
-  // ─── Wait for both swaps to settle on-chain (real balance increase) ───
+  // Wait for both swaps to settle on-chain (real balance increase)
   // Skip polling for SOL (native, no SPL ATA) — just wait briefly.
   const isASol = pool.tokenA.symbol === 'SOL';
   const isBSol = pool.tokenB.symbol === 'SOL';
@@ -401,7 +401,7 @@ export async function executeZapIn(opts: {
     realBalanceB = (await getSplTokenBalance(conn, userPk, pool.tokenB.mint, pool.tokenB.decimals)) ?? baselineB;
   }
 
-  // ─── Read current SOL balance after swaps (for accurate SOL-leg sizing) ───
+  // Read current SOL balance after swaps (for accurate SOL-leg sizing)
   // Wait briefly for swap settlement before reading SOL balance
   if (isASol || isBSol || opts.source === 'SOL') {
     await new Promise(r => setTimeout(r, 2500));
@@ -409,7 +409,7 @@ export async function executeZapIn(opts: {
   const currentSolLamports = await conn.getBalance(userPk);
   const currentSol = currentSolLamports / LAMPORTS_PER_SOL;
 
-  // ─── Compute deposit amounts ───
+  // Compute deposit amounts
   // For SPL tokens: cap by ACTUAL on-chain balance (with margin) so we never overshoot.
   // For SOL: derive from current on-chain balance minus reserved buffer (with extra safety).
   const SPL_SAFETY = 0.99;
@@ -504,7 +504,7 @@ export async function executeZapIn(opts: {
     };
   }
 
-  // ─── Add Liquidity (with retry for transient Privy "initializing" errors) ───
+  // Add Liquidity (with retry for transient Privy "initializing" errors)
   onProgress?.('add-liquidity', 'start');
   let addRes: Awaited<ReturnType<typeof addLiquidityToPool>> | null = null;
   const MAX_ATTEMPTS = 3;
@@ -542,7 +542,7 @@ export async function executeZapIn(opts: {
 }
 
 /**
- * Quick helper: read SOL balance in lamports → SOL.
+ * Quick helper: read SOL balance in lamports SOL.
  */
 export async function fetchSolBalanceForZap(walletAddress: string): Promise<number> {
   try {

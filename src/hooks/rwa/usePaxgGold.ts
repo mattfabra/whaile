@@ -10,8 +10,8 @@
  * marcadas como PAXOS-PAXG-GOLD (amount_usdc = principal em USDC,
  * amount_usdy = quantidade de PAXG comprada).
  *
- * Depósito: swap USDC → PAXG via Jupiter.
- * Resgate: swap PAXG → USDC (quantidade proporcional às linhas Gold do usuário).
+ * Depósito: swap USDC PAXG via Jupiter.
+ * Resgate: swap PAXG USDC (quantidade proporcional às linhas Gold do usuário).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -180,7 +180,7 @@ export const usePaxgGold = (): UseRwaProduct => {
         if (!quote?.rawQuote) {
           quote = await jupiterService.getQuote('USDC', 'PAXG', amountUsdc, 500).catch(() => null);
         }
-        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC → PAXG');
+        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC PAXG');
 
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
@@ -269,7 +269,7 @@ export const usePaxgGold = (): UseRwaProduct => {
         quote = await jupiterService.getQuote('PAXG', 'USDC', amountToSwap, 500).catch(() => null);
       }
       if (!quote?.rawQuote) {
-        throw new Error('Não foi possível obter rota PAXG → USDC no momento. Tente novamente em instantes.');
+        throw new Error('Não foi possível obter rota PAXG USDC no momento. Tente novamente em instantes.');
       }
 
       const signFn = async (tx: any) => signVersionedTx(tx, address);

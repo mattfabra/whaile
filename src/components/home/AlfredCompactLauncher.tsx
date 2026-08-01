@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 const SUGGESTION_CHIPS = [
-  { label: "💰 Meu rendimento", message: "Como está meu rendimento?" },
-  { label: "🔄 Trocar moedas", message: "Quero trocar moedas" },
-  { label: "📈 Quero investir", message: "Quero investir" },
-  { label: "🪙 Fazer staking", message: "Quero fazer staking" },
-  { label: "📚 Me ensine sobre...", message: "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto" },
-  { label: "❓ Produtos", message: "Me explica de forma bem curta e simples quais são os produtos da Whaile" },
+  { label: "Meu rendimento", message: "Como está meu rendimento?" },
+  { label: "Trocar moedas", message: "Quero trocar moedas" },
+  { label: "Quero investir", message: "Quero investir" },
+  { label: "Fazer staking", message: "Quero fazer staking" },
+  { label: "Me ensine sobre...", message: "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto" },
+  { label: "Produtos", message: "Me explica de forma bem curta e simples quais são os produtos da Whaile" },
 
 ];
 
@@ -32,7 +32,6 @@ export const AlfredCompactLauncher: React.FC = () => {
   return (
     <Card className="p-3 mb-4 border-primary/20">
       <div className="flex items-center gap-2">
-        <span className="text-lg" aria-hidden>🐳</span>
         <Input
           value={value}
           onChange={(e) => setValue(e.target.value)}

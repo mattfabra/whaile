@@ -17,12 +17,12 @@ import { toast } from "sonner";
 
 
 const SUGGESTION_CHIPS = [
-  { label: "💰 Meu rendimento", message: "Como está meu rendimento?" },
-  { label: "🔄 Trocar moedas", message: "Quero trocar moedas" },
-  { label: "📈 Quero investir", message: "Quero investir" },
-  { label: "🪙 Fazer staking", message: "Quero fazer staking" },
-  { label: "📚 Me ensine sobre...", message: "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto" },
-  { label: "❓ Produtos", message: "Me explica de forma bem curta e simples quais são os produtos da Whaile" },
+  { label: "Meu rendimento", message: "Como está meu rendimento?" },
+  { label: "Trocar moedas", message: "Quero trocar moedas" },
+  { label: "Quero investir", message: "Quero investir" },
+  { label: "Fazer staking", message: "Quero fazer staking" },
+  { label: "Me ensine sobre...", message: "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto" },
+  { label: "Produtos", message: "Me explica de forma bem curta e simples quais são os produtos da Whaile" },
 
 ];
 
@@ -154,7 +154,6 @@ export const HomeAlfredChat: React.FC = () => {
         {isExpanded && (
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🐳</span>
               <span className="text-sm font-semibold text-foreground">Alfred — Seu Assistente Financeiro</span>
             </div>
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsExpanded(false)}>
@@ -214,7 +213,6 @@ export const HomeAlfredChat: React.FC = () => {
         )}
 
         <div className="flex items-center gap-2">
-          <span className="text-lg" aria-hidden>🐳</span>
           <Input
             ref={inputRef}
             value={inputValue}

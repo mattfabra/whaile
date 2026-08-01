@@ -98,17 +98,17 @@ export const SlippageControl = ({
       {/* Warning Messages */}
       {warningLevel === 'warning' && (
         <p className="text-xs text-warning">
-          ⚠️ High slippage tolerance may result in unfavorable trade execution
+ High slippage tolerance may result in unfavorable trade execution
         </p>
       )}
       {warningLevel === 'danger' && (
         <p className="text-xs text-destructive">
-          🚨 Very high slippage - you may lose a significant amount of funds!
+ Very high slippage - you may lose a significant amount of funds!
         </p>
       )}
       {warningLevel === 'safe' && value < 0.5 && (
         <p className="text-xs text-muted-foreground">
-          ℹ️ Low slippage may cause transaction failures on volatile pairs
+          ℹLow slippage may cause transaction failures on volatile pairs
         </p>
       )}
     </Card>

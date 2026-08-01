@@ -15,7 +15,7 @@ export function LendingPageHeader() {
         Voltar
       </Button>
       
-      <h1 className="text-3xl font-bold mb-6">📦 Empréstimos e Financiamentos 💸</h1>
+      <h1 className="text-3xl font-bold mb-6">Empréstimos e Financiamentos</h1>
       
       <Dialog>
         <DialogTrigger asChild>

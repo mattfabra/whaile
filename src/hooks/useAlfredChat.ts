@@ -143,7 +143,7 @@ async function enrichSwapConfirmation(
   let fromTok = normToken(conf.fromToken || d.fromToken || d.from || d.de || d.origem);
   let toTok = normToken(conf.toToken || d.toToken || d.to || d.para || d.destino);
   if (!fromTok || !toTok) {
-    const m = (conf.summary || '').match(/([A-Za-z]{2,10})\s*(?:para|→|->|to)\s*([A-Za-z]{2,10})/i);
+    const m = (conf.summary || '').match(/([A-Za-z]{2,10})\s*(?:para||->|to)\s*([A-Za-z]{2,10})/i);
     if (m) { fromTok = fromTok || normToken(m[1]); toTok = toTok || normToken(m[2]); }
   }
   if (!fromTok || !toTok) return conf;
@@ -329,7 +329,7 @@ export function useAlfredChat() {
           id: genId(),
           role: "assistant" as const,
           content:
-            "Só um instante — estou finalizando sua operação anterior. Assim que ela confirmar, eu abro essa nova pra você. 👇",
+            "Só um instante — estou finalizando sua operação anterior. Assim que ela confirmar, eu abro essa nova pra você.",
           timestamp: new Date(),
         },
       ]);
@@ -441,7 +441,7 @@ export function useAlfredChat() {
   const initializeWelcome = useCallback(() => {
     if (messages.length > 0) return;
 
-    const welcomeMsg = `Olá ${profileDisplayName}! 👋 Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?`;
+    const welcomeMsg = `Olá ${profileDisplayName}! Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?`;
 
     setMessages([
       {
@@ -457,7 +457,7 @@ export function useAlfredChat() {
     setMessages((prev) => {
       if (prev.length !== 1 || prev[0].role !== "assistant") return prev;
       if (!prev[0].content.startsWith("Olá ")) return prev;
-      return [{ ...prev[0], content: `Olá ${profileDisplayName}! 👋 Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?` }];
+      return [{ ...prev[0], content: `Olá ${profileDisplayName}! Sou Alfred, seu assistente financeiro pessoal. Como posso te ajudar hoje?` }];
     });
   }, [profileDisplayName]);
 
@@ -591,7 +591,7 @@ export function useAlfredChat() {
     const label = operationLabels[data.operation || ''] || data.operation || 'Operação';
     const fee = d.whaileFeeBRL || d.whaileFee || 'R$ 0,00';
 
-    let lines = `✅ ${label === 'Troca de moedas' ? 'Swap realizado' : label + ' realizado'} com sucesso!\n\n📋 Extrato:\n- Operação: ${label}\n`;
+    let lines = `${label === 'Troca de moedas' ? 'Swap realizado' : label +' realizado'} com sucesso!\n\nExtrato:\n- Operação: ${label}\n`;
 
     switch (data.operation) {
       case 'swap':
@@ -629,7 +629,7 @@ export function useAlfredChat() {
 
     lines += `- Taxa Whaile: ${fee}\n`;
     lines += `- Horário: ${time} — ${date}\n\n`;
-    lines += `Seu saldo foi atualizado. 🐳`;
+    lines += `Seu saldo foi atualizado.`;
 
     return lines;
   };
@@ -667,7 +667,7 @@ export function useAlfredChat() {
           status: "active",
         } as any);
         if (error) throw error;
-        toast.success(isPortfolioAlert ? "Alerta de portfólio criado! 🔔" : "Ordem condicional registrada! 🎯");
+        toast.success(isPortfolioAlert ? "Alerta de portfólio criado!" : "Ordem condicional registrada!");
       } else if (data.type === "cancel_order") {
         const { error } = await supabase
           .from("conditional_orders")
@@ -676,7 +676,7 @@ export function useAlfredChat() {
           .eq("trigger_token", data.triggerToken!)
           .eq("status", "active");
         if (error) throw error;
-        toast.success("Ordem cancelada! ✅");
+        toast.success("Ordem cancelada!");
       }
     } catch (e) {
       console.error("Conditional order error:", e);
@@ -1094,15 +1094,15 @@ export function useAlfredChat() {
 
     if (executionResult) {
       const solscanLink = executionResult.txSignature
-        ? `\n\n🔗 [Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
+        ? `\n\n[Ver no Solscan](https://solscan.io/tx/${executionResult.txSignature})`
         : '';
 
       if (executionResult.pending) {
-        pushAssistant(`⏳ Transação enviada, mas a rede ainda não confirmou. Ela pode ter sido concluída on-chain; confira no Solscan e atualize o saldo em alguns segundos.${solscanLink}`);
+        pushAssistant(`Transação enviada, mas a rede ainda não confirmou. Ela pode ter sido concluída on-chain; confira no Solscan e atualize o saldo em alguns segundos.${solscanLink}`);
       } else if (executionResult.success) {
         pushAssistant(generateExtrato(opData) + solscanLink);
       } else {
-        pushAssistant(`❌ Operação falhou: ${executionResult.error || 'Erro desconhecido'}\n\nVocê pode tentar novamente.`);
+        pushAssistant(`Operação falhou: ${executionResult.error || 'Erro desconhecido'}\n\nVocê pode tentar novamente.`);
       }
     } else {
       // Safety guard: a financial operation is only successful after the
@@ -1128,7 +1128,7 @@ export function useAlfredChat() {
       {
         id: genId(),
         role: "assistant" as const,
-        content: "Operação cancelada. Pode me pedir outra coisa! 😊",
+        content: "Operação cancelada. Pode me pedir outra coisa!",
         timestamp: new Date(),
       },
     ]);

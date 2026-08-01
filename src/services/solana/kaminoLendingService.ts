@@ -28,9 +28,9 @@ export interface KaminoTokenInfo {
 }
 
 export const KAMINO_TOKENS: Record<string, KaminoTokenInfo> = {
-  USDC: { label: 'USDC', icon: '💵', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6 },
-  USDT: { label: 'USDT', icon: '💵', mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6 },
-  SOL:  { label: 'SOL',  icon: '◎',  mint: 'So11111111111111111111111111111111111111112', decimals: 9 },
+  USDC: { label: 'USDC', icon: '', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6 },
+  USDT: { label: 'USDT', icon: '', mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', decimals: 6 },
+  SOL:  { label: 'SOL',  icon: '',  mint: 'So11111111111111111111111111111111111111112', decimals: 9 },
 };
 
 export const LENDING_TOKENS = ['USDC', 'USDT', 'SOL'];

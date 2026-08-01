@@ -25,9 +25,9 @@ const LOCAL_DUST = 0.00001;
 
 export const PersonalPortfolio: React.FC = () => {
   const { assets: localAssets, setAssets, borrowingPositions } = useWallet();
-  // 🔒 UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
+  // UNIFICADO: Usar useUnifiedWallet como fonte única de verdade
   const { isConnected, walletType } = useUnifiedWallet();
-  // 🔒 UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
+  // UNIFICADO: Usar useOnchainAssets que respeita a wallet ativa
   const { 
     assets: onchainAssets, 
     isLoading: isLoadingOnchain,
@@ -48,7 +48,7 @@ export const PersonalPortfolio: React.FC = () => {
     totalUsers: 1240
   });
 
-  // 🔒 REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
+  // REGRA: Sempre usar assets on-chain quando conectado (qualquer wallet)
   const assets = isConnected ? onchainAssets : localAssets;
   const onchainDisplayReady = !isConnected || (balancesReady && pricesReady);
   
@@ -96,7 +96,7 @@ export const PersonalPortfolio: React.FC = () => {
           
           // Show a toast notification for successful swap
           if (event.detail?.fromCrypto && event.detail?.toCrypto) {
-            toast.success(`Swap concluído: ${event.detail?.fromAmount} ${event.detail?.fromCrypto} → ${event.detail?.toCrypto}`, {
+            toast.success(`Swap concluído: ${event.detail?.fromAmount} ${event.detail?.fromCrypto} ${event.detail?.toCrypto}`, {
               duration: 5000,
             });
           }

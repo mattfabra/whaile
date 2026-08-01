@@ -345,7 +345,7 @@ class JupiterService {
     signTransaction: (tx: VersionedTransaction) => Promise<VersionedTransaction>,
     onSignatureSent?: (txSignature: string) => void
   ): Promise<JupiterSwapResult> {
-    // ── 1) Build transaction via Jupiter proxy ──────────────────────────
+    // 1) Build transaction via Jupiter proxy
     let transaction: VersionedTransaction;
     let blockhash: string;
     let lastValidBlockHeight: number;
@@ -368,7 +368,7 @@ class JupiterService {
       const transactionBuffer = Buffer.from(swapTransaction, 'base64');
       transaction = VersionedTransaction.deserialize(transactionBuffer);
 
-      // ── 1b) Replace blockhash with a FRESH one (every attempt) ──────
+      // 1b) Replace blockhash with a FRESH one (every attempt)
       // Jupiter embeds a blockhash, but it can be ~30s old by the time
       // the user signs. We overwrite it just before signing so the network
       // never rejects the tx as expired.
@@ -387,7 +387,7 @@ class JupiterService {
       };
     }
 
-    // ── 2) Sign with Privy ──────────────────────────────────────────────
+    // 2) Sign with Privy
     let signedTransaction: VersionedTransaction;
     try {
       console.log('🪐 [Jupiter] Signing transaction...');
@@ -401,7 +401,7 @@ class JupiterService {
       return { success: false, error: `Erro ao assinar: ${signErr.message || 'tente novamente'}` };
     }
 
-    // ── 3) Send raw transaction ─────────────────────────────────────────
+    // 3) Send raw transaction
     let txSignature: string;
     try {
       console.log('🪐 [Jupiter] Sending transaction...');
@@ -430,10 +430,10 @@ class JupiterService {
       return { success: false, error: `Falha ao enviar transação: ${raw || 'erro desconhecido'}` };
     }
 
-    // Notify caller immediately so the UI can transition (modal close → toast)
+    // Notify caller immediately so the UI can transition (modal close toast)
     try { onSignatureSent?.(txSignature); } catch (cbErr) { console.warn('[Jupiter] onSignatureSent callback error:', cbErr); }
 
-    // ── 4) Confirm with hard 30s timeout ────────────────────────────────
+    // 4) Confirm with hard 30s timeout
     const CONFIRM_TIMEOUT_MS = 30_000;
     try {
       const confirmation = await Promise.race([

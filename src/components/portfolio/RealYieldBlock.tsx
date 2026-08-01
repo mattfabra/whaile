@@ -2,71 +2,42 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Landmark, ChevronRight } from "lucide-react";
-import { useKaminoUsdc } from "@/hooks/rwa/useKaminoUsdc";
-import { useOndoUsdyDR } from "@/hooks/rwa/useOndoUsdyDR";
-import { useMapleSyrup } from "@/hooks/rwa/useMapleSyrup";
-import { useUsdBrlRate } from "@/hooks/useUsdBrlRate";
+import { usePositionsSnapshot } from "@/hooks/positions/usePositionsSnapshot";
 
 const fmt = (n: number, d = 2) =>
   n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: d });
 
-interface Row {
-  key: string;
-  name: string;
-  tokenLabel: string;
-  balance: number;
-  apy: number;
-  firstDepositAt: string | null;
-  earningsUsd: number;
-}
+const PRODUCT_LABEL: Record<string, string> = {
+  "ondo-dr": "Dólar Rendendo",
+  maple: "Crédito Privado Americano",
+  kamino: "Dólar Rendendo (Kamino - legado)",
+};
 
+/**
+ * Bloco "Renda Real" do Personal Portfolio.
+ * Lê exatamente os mesmos números da aba Posições (usePositionsSnapshot),
+ * evitando divergência entre as duas telas: valor de mercado atual e
+ * variação real com sinal (mercado − investido).
+ */
 export const RealYieldBlock: React.FC = () => {
-  const kamino = useKaminoUsdc();
-  const ondoDR = useOndoUsdyDR();
-  const maple = useMapleSyrup();
-  const { rate: brlRate } = useUsdBrlRate();
+  const { rwaPositions, brlRate } = usePositionsSnapshot();
   const navigate = useNavigate();
 
-  const rows: Row[] = [];
-  if (ondoDR.balance > 0) {
-    rows.push({
-      key: "ondo-dr",
-      name: "Dólar Rendendo",
-      tokenLabel: `${fmt(ondoDR.balance, 6)} USDY`,
-      balance: ondoDR.balance,
-      apy: ondoDR.apy,
-      firstDepositAt: ondoDR.firstDepositAt,
-      earningsUsd: ondoDR.earningsUsd,
-    });
-  }
-  if (maple.balance > 0) {
-    rows.push({
-      key: "maple",
-      name: "Crédito Privado Americano",
-      tokenLabel: `${fmt(maple.balance, 6)} syrupUSDC`,
-      balance: maple.balance,
-      apy: maple.apy,
-      firstDepositAt: maple.firstDepositAt,
-      earningsUsd: maple.earningsUsd,
-    });
-  }
-  // Legacy: só aparece se ainda houver saldo em Kamino USDC (produto descontinuado como Renda Real)
-  if (kamino.balance > 0) {
-    rows.push({
-      key: "kamino",
-      name: "Dólar Rendendo (Kamino - legado)",
-      tokenLabel: `${fmt(kamino.balance, 6)} kUSDC`,
-      balance: kamino.balance,
-      apy: kamino.apy,
-      firstDepositAt: kamino.firstDepositAt,
-      earningsUsd: kamino.earningsUsd,
-    });
-  }
+  const rows = rwaPositions.filter(
+    (p) => PRODUCT_LABEL[p.productKey] && (p.currentValueUsd > 0 || p.balance > 0)
+  );
 
   if (rows.length === 0) return null;
 
   const fmtMoney = (usd: number) =>
     brlRate ? `R$ ${fmt(usd * brlRate)}` : `$ ${fmt(usd)}`;
+
+  const fmtSigned = (usd: number) => {
+    const v = brlRate ? usd * brlRate : usd;
+    const prefix = v >= 0 ? "+" : "-";
+    const unit = brlRate ? "R$" : "$";
+    return `${prefix}${unit} ${fmt(Math.abs(v), 4)}`;
+  };
 
   return (
     <Card
@@ -86,29 +57,25 @@ export const RealYieldBlock: React.FC = () => {
       </CardHeader>
       <CardContent className="space-y-2">
         {rows.map((r) => {
-          const days = r.firstDepositAt
-            ? Math.max(0, (Date.now() - new Date(r.firstDepositAt).getTime()) / 86400000)
-            : 0;
-          const linearFallback = r.balance * (r.apy / 100) / 365 * days;
-          const yieldUsd = r.earningsUsd > 0 ? r.earningsUsd : linearFallback;
+          const positive = r.yieldUsd >= 0;
           return (
-            <div key={r.key} className="flex items-center justify-between rounded-lg border p-3">
+            <div key={r.id} className="flex items-center justify-between rounded-lg border p-3">
               <div className="min-w-0">
-                <p className="font-medium text-sm">{r.name}</p>
+                <p className="font-medium text-sm">{PRODUCT_LABEL[r.productKey]}</p>
                 <p className="text-xs text-muted-foreground truncate">
-                  {r.tokenLabel} • {r.apy}% a.a.
+                  {fmt(r.balance, 6)} {r.asset} • {r.apy}% a.a.
                 </p>
-                {yieldUsd > 0 && (
-                  <p className="text-[11px] text-accent mt-0.5">
-                    Rendimento: +{fmtMoney(yieldUsd)}
-                  </p>
-                )}
+                <p
+                  className={`text-[11px] mt-0.5 ${positive ? "text-accent" : "text-destructive"}`}
+                >
+                  Variação: {fmtSigned(r.yieldUsd)}
+                </p>
               </div>
               <div className="text-right shrink-0 ml-3">
-                <p className="font-semibold text-sm">{fmtMoney(r.balance)}</p>
-                {yieldUsd > 0 && (
-                  <p className="text-xs text-accent">+{fmtMoney(yieldUsd)}</p>
-                )}
+                <p className="font-semibold text-sm">{fmtMoney(r.currentValueUsd)}</p>
+                <p className={`text-xs ${positive ? "text-accent" : "text-destructive"}`}>
+                  {fmtSigned(r.yieldUsd)}
+                </p>
               </div>
             </div>
           );

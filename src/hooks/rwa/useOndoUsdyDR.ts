@@ -9,8 +9,8 @@
  * Fonte de saldo: token SPL USDY on-chain + linhas de rwa_investments
  * marcadas como ONDO-USDY-DR.
  *
- * Depósito: swap USDC → USDY via Jupiter.
- * Resgate: swap USDY → USDC (quantidade proporcional às linhas DR do usuário).
+ * Depósito: swap USDC USDY via Jupiter.
+ * Resgate: swap USDY USDC (quantidade proporcional às linhas DR do usuário).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
@@ -89,7 +89,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
     // DB é a fonte de verdade do PRINCIPAL (valor que o usuário pediu para
     // investir). O on-chain só serve para detectar posição zerada e calcular
     // rendimento. Nunca substitui o principal por um valor menor causado
-    // por slippage/spread do swap USDC→USDY.
+    // por slippage/spread do swap USDCUSDY.
     let finalBal: number;
     if (dbBalance > 0) {
       finalBal = dbBalance;
@@ -102,7 +102,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
     }
 
     // Ghost-position cleanup: RPC confirmed 0 USDY on-chain AND we have DB rows
-    // AND no cached balance → wipe the orphan rows so the card disappears.
+    // AND no cached balance wipe the orphan rows so the card disappears.
     if (!onchainErrored && onchainNum === 0 && rows.length > 0 && cached === 0) {
       console.log('[useOndoUsdyDR] limpando posição fantasma (on-chain=0, sem cache):', rows.length, 'linhas');
       const { error: cleanupErr } = await supabase
@@ -167,7 +167,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
           restrictIntermediateTokens: true,
           maxAccounts: 32,
         });
-        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC → USDY');
+        if (!quote?.rawQuote) throw new Error('Não foi possível obter cotação USDC USDY');
         const signFn = async (tx: any) => signVersionedTx(tx, address);
         const result = await jupiterService.executeSwap(quote.rawQuote, address, signFn, onSignatureSent);
         if (!result.success) throw new Error(result.error || 'Falha no swap');
@@ -273,7 +273,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       }
 
       if (!quote?.rawQuote) {
-        throw new Error('Não foi possível obter rota USDY → USDC no momento. Tente novamente em instantes.');
+        throw new Error('Não foi possível obter rota USDY USDC no momento. Tente novamente em instantes.');
       }
 
       console.log('[OndoUsdyDR][withdraw] quote OK, executando swap…', { outAmount: quote.outputAmount });

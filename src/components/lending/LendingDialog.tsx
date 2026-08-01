@@ -8,7 +8,7 @@ export function LendingDialog() {
     <DialogContent className="sm:max-w-md md:max-w-lg">
       <DialogHeader>
         <DialogTitle className="text-xl font-bold text-center">
-          📦 Empréstimos e Financiamentos 💸
+ Empréstimos e Financiamentos
         </DialogTitle>
       </DialogHeader>
       <LendingTabs />

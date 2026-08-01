@@ -22,13 +22,13 @@ export function NetworkBadge() {
   const getNetworkIcon = (name: string) => {
     const lowerName = name.toLowerCase();
     if (lowerName.includes('ethereum')) return '⟠';
-    if (lowerName.includes('bsc') || lowerName.includes('binance')) return '⬤';
-    if (lowerName.includes('polygon')) return '⬢';
-    if (lowerName.includes('arbitrum')) return '◆';
-    if (lowerName.includes('optimism')) return '○';
-    if (lowerName.includes('base')) return '◇';
-    if (lowerName.includes('avalanche')) return '▲';
-    return '●';
+    if (lowerName.includes('bsc') || lowerName.includes('binance')) return '';
+    if (lowerName.includes('polygon')) return '';
+    if (lowerName.includes('arbitrum')) return '';
+    if (lowerName.includes('optimism')) return '';
+    if (lowerName.includes('base')) return '';
+    if (lowerName.includes('avalanche')) return '';
+    return '';
   };
 
   return (

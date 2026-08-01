@@ -227,7 +227,7 @@ const Settings: React.FC = () => {
         const { error: sendError } = await supabase.functions.invoke("send-whatsapp", {
           body: {
             phone: formatted,
-            message: "Olá! 👋 Sou Alfred, seu assistente da Whaile. WhatsApp conectado com sucesso! 🐳",
+            message: "Olá! Sou Alfred, seu assistente da Whaile. WhatsApp conectado com sucesso!",
             type: "verification",
             userId: userId,
           },
@@ -373,7 +373,7 @@ const Settings: React.FC = () => {
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
                 <div className="flex items-center gap-3">
                   <Phone className="h-4 w-4 text-green-500" />
-                  <p className="text-sm font-medium">✅ WhatsApp conectado: +{whatsappSaved}</p>
+                  <p className="text-sm font-medium">WhatsApp conectado: +{whatsappSaved}</p>
                 </div>
                 <Button
                   variant="outline"
@@ -441,8 +441,7 @@ const Settings: React.FC = () => {
             {isExternalConnected && externalAccount && (
               <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">
                 <div className="flex items-center gap-3">
-                  <span className="text-xl">🦊</span>
-                  <div>
+                                    <div>
                     <p className="text-sm font-medium text-foreground">Carteira externa</p>
                     <p className="text-xs text-muted-foreground">{truncateAddress(externalAccount)}</p>
                   </div>

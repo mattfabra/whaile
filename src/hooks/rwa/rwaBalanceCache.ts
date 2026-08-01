@@ -82,7 +82,7 @@ export function clearCachedRwaBalance(wallet: string | null | undefined, asset: 
   persist();
 }
 
-// ─────────────────────────────────────────────────────────────────────────
+//
 // Cross-instance pub/sub para atualização imediata de saldo RWA.
 // Cada hook (useOndoUsdyDR, useMapleSyrup, useKaminoUsdc, useProtectedRwa)
 // é instanciado em vários lugares (RwaSection, Posicoes, usePositionsSnapshot,
@@ -90,7 +90,7 @@ export function clearCachedRwaBalance(wallet: string | null | undefined, asset: 
 // atualiza só o próprio state; as outras dependem do `portfolio-updated`
 // com coalesce de 2500ms + refresh RPC/DB, o que faz os cards demorarem
 // a aparecer/sumir. Aqui propagamos a mudança em <16ms.
-// ─────────────────────────────────────────────────────────────────────────
+//
 
 export interface RwaBalanceChangedDetail {
   wallet: string;

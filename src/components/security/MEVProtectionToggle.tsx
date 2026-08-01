@@ -87,7 +87,7 @@ export const MEVProtectionToggle = () => {
       {!config.enabled && (
         <div className="pt-4 border-t">
           <p className="text-sm text-muted-foreground">
-            ⚠️ Without MEV protection, your trades may be frontrun, resulting in worse prices.
+ Without MEV protection, your trades may be frontrun, resulting in worse prices.
           </p>
         </div>
       )}

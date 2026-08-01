@@ -105,7 +105,7 @@ export const useTransactionSecurity = () => {
       // Show toast for high/critical risk
       if (risk === 'high' || risk === 'critical') {
         toast({
-          title: risk === 'critical' ? '⛔ Transaction Blocked' : '⚠️ High Risk Transaction',
+          title: risk === 'critical' ? 'Transaction Blocked' : 'High Risk Transaction',
           description: blockReasons.length > 0 
             ? blockReasons.join(', ')
             : warnings.join(', '),

@@ -112,8 +112,8 @@ export function BorrowingFormInputs({
                     : 'text-red-600'
                 }`}>
                   {parseFloat(collateralAmount) >= minRequiredCollateral 
-                    ? '✅ Colateral suficiente para garantir o empréstimo'
-                    : '⚠️ Colateral insuficiente. Aumente o valor para garantir o empréstimo'
+                    ? 'Colateral suficiente para garantir o empréstimo'
+                    : 'Colateral insuficiente. Aumente o valor para garantir o empréstimo'
                   }
                 </div>
               )}
