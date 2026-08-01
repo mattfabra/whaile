@@ -418,8 +418,13 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     setIsMuted(false);
     setIsActive(true);
     setMode("listening");
+    // Destrava o áudio de saída ainda dentro do gesto do usuário — sem isso o
+    // navegador (principalmente dentro de iframe) deixa o contexto suspenso e
+    // a fala do Alfred é agendada em silêncio.
+    await unlockVoiceAudio(24000);
     await openMic();
   }, [openMic, setMode]);
+
 
   const stop = useCallback(() => {
     activeRef.current = false;
