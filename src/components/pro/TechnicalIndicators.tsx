@@ -129,7 +129,6 @@ export const TechnicalIndicators = () => {
               <div key={index} className="bg-muted/50 p-3 rounded-lg">
                 <div className="flex justify-between mb-1">
                   <span className="flex items-center">
-                    <div className="w-3 h-3 mr-2" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
                     <span>{item.name}</span>
                   </span>
                   <span className="font-medium">{item.value}%</span>

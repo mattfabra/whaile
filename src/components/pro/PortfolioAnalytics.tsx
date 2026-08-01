@@ -104,7 +104,6 @@ export const PortfolioAnalytics = () => {
           <div className="mt-4 md:mt-0 space-y-2">
             {sectorExposureData.map((item, index) => (
               <div key={index} className="flex items-center">
-                <div className="w-3 h-3 mr-2" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
                 <span className="text-sm">{item.name}: {item.value}%</span>
               </div>
             ))}
@@ -122,7 +121,6 @@ export const PortfolioAnalytics = () => {
                 <span className="font-medium">1.82</span>
               </div>
               <div className="h-2 bg-primary/20 rounded-full overflow-hidden">
-                <div className="h-full bg-primary" style={{width: '75%'}}></div>
               </div>
             </div>
             
@@ -132,7 +130,6 @@ export const PortfolioAnalytics = () => {
                 <span className="font-medium">2.14</span>
               </div>
               <div className="h-2 bg-primary/20 rounded-full overflow-hidden">
-                <div className="h-full bg-primary" style={{width: '85%'}}></div>
               </div>
             </div>
             
@@ -142,7 +139,6 @@ export const PortfolioAnalytics = () => {
                 <span className="font-medium">12.8%</span>
               </div>
               <div className="h-2 bg-primary/20 rounded-full overflow-hidden">
-                <div className="h-full bg-primary" style={{width: '65%'}}></div>
               </div>
             </div>
           </div>

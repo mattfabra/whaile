@@ -78,8 +78,6 @@ export const DEXAnalytics: React.FC = () => {
           {[1,2,3,4].map(i => (
             <Card key={i} className="animate-pulse">
               <CardContent className="p-6">
-                <div className="h-6 bg-muted rounded mb-2"></div>
-                <div className="h-8 bg-muted rounded"></div>
               </CardContent>
             </Card>
           ))}
