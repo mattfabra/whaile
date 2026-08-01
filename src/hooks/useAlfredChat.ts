@@ -685,7 +685,7 @@ export function useAlfredChat() {
   }, [user, address]);
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, opts?: { voiceMode?: boolean }) => {
       if (!text.trim() || isLoading) return;
 
       const userMsg: AlfredMessage = {
@@ -964,6 +964,7 @@ export function useAlfredChat() {
             conversationHistory: history,
             userProfile,
             userAssets,
+            voiceMode: opts?.voiceMode || undefined,
           },
           // onToken
           (_token, fullText) => {

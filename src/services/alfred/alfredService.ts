@@ -124,6 +124,8 @@ export async function streamAlfred(
       memberSince?: string;
     };
     userAssets?: UserAssetsSnapshot;
+    /** Modo conversa por voz: respostas curtas, sem markdown, feitas para serem faladas. */
+    voiceMode?: boolean;
   },
   onToken: (token: string, fullText: string) => void,
   onComplete: (fullText: string) => void,
