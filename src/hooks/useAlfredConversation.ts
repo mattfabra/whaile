@@ -143,11 +143,17 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         },
         body: JSON.stringify({ text: chunk, stream: true }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        console.error("[voice] TTS falhou:", res.status, detail.slice(0, 300));
+        return null;
+      }
       return res;
-    } catch {
+    } catch (e) {
+      console.error("[voice] TTS erro de rede:", e);
       return null;
     }
+
   }, []);
 
   const finishSpeakingTurn = useCallback(() => {
