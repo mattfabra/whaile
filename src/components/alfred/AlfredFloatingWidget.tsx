@@ -1,0 +1,85 @@
+import React, { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { MessageCircle, Minus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { AlfredChatPanel } from "@/components/alfred/AlfredChatPanel";
+
+/** Rotas onde a bolha não deve aparecer (Home já tem o chat embutido). */
+const HIDDEN_PATHS = ["/", "/auth", "/confirm"];
+
+export const AlfredFloatingWidget: React.FC = () => {
+  const location = useLocation();
+  const [isOpen, setIsOpen] = useState(false);
+
+  const hidden = HIDDEN_PATHS.includes(location.pathname.replace(/\/+$/, "") || "/");
+
+  // Abrir via evento global (launchers e atalhos existentes)
+  useEffect(() => {
+    if (hidden) return;
+    const handler = () => setIsOpen(true);
+    window.addEventListener("alfred:open", handler);
+    return () => window.removeEventListener("alfred:open", handler);
+  }, [hidden]);
+
+  if (hidden) return null;
+
+  return (
+    <>
+      {!isOpen && (
+        <Button
+          onClick={() => setIsOpen(true)}
+          aria-label="Abrir o Alfred"
+          className={cn(
+            "fixed right-4 z-50 h-14 w-14 rounded-full shadow-lg p-0",
+            "bottom-[calc(1rem+env(safe-area-inset-bottom))]"
+          )}
+        >
+          <MessageCircle className="h-6 w-6" />
+        </Button>
+      )}
+
+      {isOpen && (
+        <div
+          className={cn(
+            "fixed z-50 flex flex-col rounded-2xl border border-border bg-background shadow-2xl overflow-hidden",
+            "right-3 left-3 sm:left-auto",
+            "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]",
+            "sm:right-4 sm:bottom-4 sm:w-[380px]",
+            "h-[70vh] max-h-[560px]"
+          )}
+          role="dialog"
+          aria-label="Chat do Alfred"
+        >
+          <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-muted/40 shrink-0">
+            <span className="text-sm font-semibold text-foreground truncate">
+              Alfred — Seu Assistente Financeiro
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setIsOpen(false)}
+                aria-label="Minimizar"
+              >
+                <Minus className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setIsOpen(false)}
+                aria-label="Fechar"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          <AlfredChatPanel variant="floating" onRequestOpen={() => setIsOpen(true)} />
+        </div>
+      )}
+    </>
+  );
+};
