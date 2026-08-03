@@ -18,17 +18,26 @@ const STATE_LABEL: Record<string, string> = {
   speaking: "Alfred está falando",
 };
 
-/** Última fronteira de frase dentro do texto ainda não falado. */
+/**
+ * Última fronteira de frase dentro do texto ainda não falado.
+ *
+ * Preferimos blocos maiores (2 frases ou ~180 caracteres): cada requisição de
+ * TTS recomeça a entonação do zero, então cortar cedo demais é o que mais deixa
+ * a fala com cara de robô.
+ */
 function lastSentenceBoundary(text: string): number {
   const match = /^[\s\S]*[.!?…](\s|$)/.exec(text);
-  if (match && match[0].trim().length >= 20) return match[0].length;
+  if (match && match[0].trim().length >= 120) return match[0].length;
+  // Primeira frase do turno: solta mais cedo para o Alfred começar a falar logo.
+  if (match && match[0].trim().length >= 40) return match[0].length;
   // Frases muito longas sem pontuação: quebra numa vírgula para não atrasar a fala.
-  if (text.length > 140) {
+  if (text.length > 220) {
     const comma = text.lastIndexOf(", ");
-    if (comma > 60) return comma + 2;
+    if (comma > 100) return comma + 2;
   }
   return 0;
 }
+
 
 const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const {
