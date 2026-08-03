@@ -320,11 +320,21 @@ Deno.serve(async (req) => {
       });
     }
 
-    /* ---------------- Modo arquivo: mp3 completo (botão "Ouvir") -------- */
+    /* ------- Modo arquivo: WAV completo (botão "Ouvir", Gemini TTS) ------ */
+    const geminiVoice = Deno.env.get("ALFRED_TTS_GEMINI_VOICE") || "Charon";
     const chunks = chunkText(text.slice(0, 6000));
     const parts: Uint8Array[] = [];
 
-    for (const chunk of chunks) {
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+      const direction =
+        "Fale em português do Brasil como um concierge de investimentos conversando por telefone " +
+        "com um amigo: voz masculina grave, calorosa e confiante, ritmo natural de conversa, " +
+        "com respiração, ênfase no que importa e nenhum tom de locutor" +
+        (i > 0 ? ", continuando na mesma emoção do trecho anterior" : "") +
+        (i < chunks.length - 1 ? ", sem entonação de encerramento porque a fala continua" : "") +
+        ". Diga apenas: ";
+
       const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
         method: "POST",
         headers: {
@@ -332,37 +342,41 @@ Deno.serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "openai/gpt-4o-mini-tts",
-          input: chunk,
-          voice: VOICE,
-          instructions: INSTRUCTIONS,
-          response_format: "mp3",
-          speed,
+          model: "google/gemini-2.5-flash-tts",
+          stream_format: "sse",
+          contents: [{ role: "user", parts: [{ text: direction + chunk }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoice } },
+            },
+          },
         }),
       });
 
-      if (!res.ok) {
+      if (!res.ok || !res.body) {
         const detail = await res.text().catch(() => "");
         return new Response(JSON.stringify({ error: "Falha ao gerar áudio", detail }), {
-          status: res.status,
+          status: res.ok ? 502 : res.status,
           headers: { ...cors, "Content-Type": "application/json" },
         });
       }
 
-      parts.push(new Uint8Array(await res.arrayBuffer()));
+      parts.push(await collectPcmFromSse(res.body));
     }
 
     const total = parts.reduce((sum, p) => sum + p.length, 0);
-    const merged = new Uint8Array(total);
+    const pcm = new Uint8Array(total);
     let offset = 0;
     for (const p of parts) {
-      merged.set(p, offset);
+      pcm.set(p, offset);
       offset += p.length;
     }
 
-    return new Response(merged, {
-      headers: { ...cors, "Content-Type": "audio/mpeg" },
+    return new Response(wrapPcmAsWav(pcm, 24000), {
+      headers: { ...cors, "Content-Type": "audio/wav" },
     });
+
   } catch (e) {
     return new Response(JSON.stringify({ error: String(e) }), {
       status: 500,
