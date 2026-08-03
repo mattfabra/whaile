@@ -222,13 +222,13 @@ export const PersonalPortfolio: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <Card className="bg-card shadow-md border-green-800/20">
+      <Card className="bg-card shadow-md">
         <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg flex items-center">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="text-lg flex items-center shrink-0">
               Portfólio Pessoal
             </CardTitle>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <OnchainBalanceIndicator 
                 isLoading={isLoadingOnchain}
                 lastUpdated={lastUpdated}
@@ -236,7 +236,7 @@ export const PersonalPortfolio: React.FC = () => {
               />
 
               {userImpact.hasEcoMode && (
-                <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30">
+                <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30 shrink-0">
                   <Leaf className="h-3 w-3 mr-1" /> WhAiLe Verde
                 </Badge>
               )}

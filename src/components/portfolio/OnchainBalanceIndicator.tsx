@@ -28,14 +28,14 @@ export const OnchainBalanceIndicator = ({
   }
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <Badge variant="default" className="gap-1 bg-green-500/10 text-green-600 border-green-500/20">
+    <div className="flex items-center gap-2 flex-nowrap">
+      <Badge variant="default" className="gap-1 bg-green-500/10 text-green-600 border-green-500/20 shrink-0">
         <Link2 className="w-3 h-3" />
         Conectado
       </Badge>
       
       {address && (
-        <Badge variant="outline" className="font-mono text-xs gap-1">
+        <Badge variant="outline" className="font-mono text-xs gap-1 shrink-0">
           {address.slice(0, 6)}...{address.slice(-4)}
         </Badge>
       )}
@@ -44,7 +44,7 @@ export const OnchainBalanceIndicator = ({
         <Button
           variant="ghost"
           size="icon"
-          className="h-6 w-6"
+          className="h-6 w-6 shrink-0"
           onClick={onRefresh}
           disabled={isLoading}
         >
@@ -53,7 +53,7 @@ export const OnchainBalanceIndicator = ({
       )}
       
       {lastUpdated && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground hidden sm:inline shrink-0">
           {lastUpdated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
         </span>
       )}
