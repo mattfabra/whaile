@@ -38,6 +38,9 @@ export async function unlockVoiceAudio(sampleRate = 24000): Promise<void> {
   }
 }
 
+/** Amostras abaixo disso são consideradas silêncio nas emendas entre blocos. */
+const SILENCE_THRESHOLD = 0.004;
+
 export class PcmStreamPlayer {
   private ctx: AudioContext;
   private playhead = 0;
@@ -45,8 +48,15 @@ export class PcmStreamPlayer {
   private sources = new Set<AudioBufferSourceNode>();
   private stopped = false;
 
+  /** Corta o silêncio inicial do bloco atual (emenda entre frases). */
+  private trimLeading = true;
+  /** Segura o final do bloco para poder aparar o silêncio de fecho. */
+  private tail: Float32Array | null = null;
+  private holdSamples: number;
+
   constructor(private sampleRate = 24000) {
     this.ctx = getVoiceAudioContext(sampleRate);
+    this.holdSamples = Math.floor(sampleRate * 0.25);
   }
 
   async resume(): Promise<void> {
@@ -72,25 +82,28 @@ export class PcmStreamPlayer {
     return this.stopped;
   }
 
+  /** Marca o início de um novo bloco de fala (uma requisição de TTS). */
+  beginBlock(): void {
+    this.trimLeading = true;
+    this.pending = new Uint8Array(0);
+  }
 
-  push(incoming: Uint8Array): void {
-    if (this.stopped || incoming.length === 0) return;
+  /** Fecha o bloco atual, aparando o silêncio final antes de agendá-lo. */
+  endBlock(): void {
+    const tail = this.tail;
+    this.tail = null;
+    if (!tail || this.stopped) return;
+    let end = tail.length;
+    while (end > 0 && Math.abs(tail[end - 1]) < SILENCE_THRESHOLD) end--;
+    // Deixa ~30ms de respiro para o corte não soar abrupto.
+    end = Math.min(tail.length, end + Math.floor(this.sampleRate * 0.03));
+    if (end > 0) this.schedule(tail.subarray(0, end));
+  }
 
-    const bytes = new Uint8Array(this.pending.length + incoming.length);
-    bytes.set(this.pending);
-    bytes.set(incoming, this.pending.length);
-
-    // PCM 16-bit: só podemos consumir um número par de bytes.
-    const usable = bytes.length - (bytes.length % 2);
-    this.pending = bytes.slice(usable);
-    if (usable === 0) return;
-
-    const samples = new Int16Array(bytes.buffer.slice(0, usable));
-    const floats = new Float32Array(samples.length);
-    for (let i = 0; i < samples.length; i++) floats[i] = samples[i] / 32768;
-
+  private schedule(floats: Float32Array): void {
+    if (this.stopped || floats.length === 0) return;
     const buffer = this.ctx.createBuffer(1, floats.length, this.sampleRate);
-    buffer.copyToChannel(floats, 0);
+    buffer.copyToChannel(floats instanceof Float32Array ? floats.slice() : floats, 0);
 
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
@@ -110,6 +123,47 @@ export class PcmStreamPlayer {
     this.sources.add(source);
     source.onended = () => this.sources.delete(source);
   }
+
+  push(incoming: Uint8Array): void {
+    if (this.stopped || incoming.length === 0) return;
+
+    const bytes = new Uint8Array(this.pending.length + incoming.length);
+    bytes.set(this.pending);
+    bytes.set(incoming, this.pending.length);
+
+    // PCM 16-bit: só podemos consumir um número par de bytes.
+    const usable = bytes.length - (bytes.length % 2);
+    this.pending = bytes.slice(usable);
+    if (usable === 0) return;
+
+    const samples = new Int16Array(bytes.buffer.slice(0, usable));
+    let floats = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++) floats[i] = samples[i] / 32768;
+
+    // Emenda entre frases: descarta o silêncio de abertura do bloco.
+    if (this.trimLeading) {
+      let start = 0;
+      while (start < floats.length && Math.abs(floats[start]) < SILENCE_THRESHOLD) start++;
+      if (start >= floats.length) return; // bloco ainda todo em silêncio
+      this.trimLeading = false;
+      floats = floats.slice(Math.max(0, start - Math.floor(this.sampleRate * 0.01)));
+    }
+
+    // Mantém uma cauda em espera para poder aparar o silêncio final do bloco.
+    const prev = this.tail;
+    const merged = new Float32Array((prev?.length ?? 0) + floats.length);
+    if (prev) merged.set(prev);
+    merged.set(floats, prev?.length ?? 0);
+
+    if (merged.length <= this.holdSamples) {
+      this.tail = merged;
+      return;
+    }
+    const cut = merged.length - this.holdSamples;
+    this.schedule(merged.subarray(0, cut));
+    this.tail = merged.slice(cut);
+  }
+
 
   /** Espera todo o áudio já agendado terminar de tocar. */
   async waitUntilDrained(): Promise<void> {
