@@ -221,7 +221,71 @@ function cleanForSpeech(raw: string): string {
     .trim();
 }
 
+/** Lê um stream SSE de áudio e devolve todo o PCM concatenado. */
+async function collectPcmFromSse(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  const parts: Uint8Array[] = [];
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const data = trimmed.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const payload = JSON.parse(data);
+        if (payload?.type === "speech.audio.delta" && payload.audio) {
+          const bin = atob(payload.audio);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          parts.push(bytes);
+        }
+      } catch {
+        // ignora eventos fora do formato esperado
+      }
+    }
+  }
+  const total = parts.reduce((sum, p) => sum + p.length, 0);
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const p of parts) {
+    merged.set(p, offset);
+    offset += p.length;
+  }
+  return merged;
+}
+
+/** Envelopa PCM 16-bit mono em um arquivo WAV tocável pelo <audio>. */
+function wrapPcmAsWav(pcm: Uint8Array, sampleRate: number): Uint8Array {
+  const out = new Uint8Array(44 + pcm.length);
+  const view = new DataView(out.buffer);
+  const ascii = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+  };
+  ascii(0, "RIFF");
+  view.setUint32(4, 36 + pcm.length, true);
+  ascii(8, "WAVE");
+  ascii(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  ascii(36, "data");
+  view.setUint32(40, pcm.length, true);
+  out.set(pcm, 44);
+  return out;
+}
+
 Deno.serve(async (req) => {
+
   const cors = buildCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
