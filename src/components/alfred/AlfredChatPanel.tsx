@@ -302,7 +302,7 @@ export const AlfredChatPanel: React.FC<AlfredChatPanelProps> = ({
         </Button>
       </div>
 
-      {(!isExpanded || !hasUserMessages) && !privyLoading && (
+      {(!isExpanded || !hasUserMessages) && !privyLoading && !isFloating && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
           {SUGGESTION_CHIPS.map((chip) => (
             <button
