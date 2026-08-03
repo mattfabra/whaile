@@ -197,28 +197,6 @@ export class SecurityScanner {
         .eq('user_id', userId)
         .limit(10);
 
-      // Check KYC data encryption
-      const { data: kycData } = await supabase
-        .from('kyc_verifications')
-        .select('status')
-        .eq('user_id', userId)
-        .single();
-
-      if (kycData && kycData.status === 'pending') {
-        vulnerabilities.push({
-          id: this.generateId(),
-          type: 'data_security',
-          level: 'medium',
-          title: 'Pending KYC Verification',
-          description: 'KYC verification is pending completion',
-          impact: 'Account may have limited functionality and increased risk',
-          recommendation: 'Complete KYC verification process',
-          detected_at: new Date(),
-          status: 'open',
-          affected_resources: ['kyc_data']
-        });
-      }
-
       // Check for excessive data retention
       const { count } = await supabase
         .from('suspicious_activities')
@@ -358,41 +336,6 @@ export class SecurityScanner {
     const vulnerabilities: SecurityVulnerability[] = [];
 
     try {
-      // Check KYC compliance
-      const { data: kycStatus } = await supabase
-        .from('kyc_verifications')
-        .select('status, submitted_at')
-        .eq('user_id', userId)
-        .single();
-
-      if (!kycStatus) {
-        vulnerabilities.push({
-          id: this.generateId(),
-          type: 'compliance',
-          level: 'high',
-          title: 'KYC Not Completed',
-          description: 'User has not completed KYC verification',
-          impact: 'Regulatory compliance violation, limited account functionality',
-          recommendation: 'Complete KYC verification immediately',
-          detected_at: new Date(),
-          status: 'open',
-          affected_resources: ['kyc_system']
-        });
-      } else if (kycStatus.status === 'rejected') {
-        vulnerabilities.push({
-          id: this.generateId(),
-          type: 'compliance',
-          level: 'critical',
-          title: 'KYC Verification Rejected',
-          description: 'KYC verification was rejected',
-          impact: 'Account may be suspended, regulatory issues',
-          recommendation: 'Contact support and resubmit verification',
-          detected_at: new Date(),
-          status: 'open',
-          affected_resources: ['kyc_system']
-        });
-      }
-
       // Check for tax reporting compliance
       const currentYear = new Date().getFullYear();
       const { data: transactions } = await supabase
