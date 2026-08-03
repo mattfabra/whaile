@@ -2,13 +2,48 @@ import { buildCorsHeaders } from "../_shared/cors.ts";
 
 // Voz do Alfred: masculina, grave e acolhedora — respeito + simpatia.
 const VOICE = Deno.env.get("ALFRED_TTS_VOICE") || "ash";
+
+/** Instruções para o botão "Ouvir" (leitura de uma resposta escrita). */
 const INSTRUCTIONS =
   "Você é o Alfred, concierge de investimentos brasileiro, falando português do Brasil. " +
   "Voz masculina, grave e acolhedora, como um amigo experiente explicando algo por telefone. " +
-  "Ritmo ágil de conversa real — nem lento nem apressado — com pausas curtas e naturais entre as ideias, " +
-  "e variação de entonação como quem conversa, nunca como quem lê um texto em voz alta. " +
-  "Leia números, valores em reais e dólares, porcentagens e datas do jeito que uma pessoa falaria, " +
-  "sem soletrar pontuação (nada de 'ponto', 'vírgula', 'barra', 'cifrão').";
+  "Ritmo ágil de conversa real, com pausas curtas e naturais entre as ideias e variação de " +
+  "entonação como quem conversa, nunca como quem lê um texto em voz alta. " +
+  "Leia números, valores e datas do jeito que uma pessoa falaria, sem soletrar pontuação.";
+
+/**
+ * Instruções do modo conversa. Aqui o objetivo não é locução: é soar como
+ * alguém falando com você. Pedimos respiração, ênfase e variação de ritmo, e
+ * damos o contexto das frases vizinhas para a entonação não reiniciar a cada
+ * bloco de áudio.
+ */
+function conversationInstructions(previousText: string, nextText: string): string {
+  let base =
+    "Você é o Alfred, um concierge de investimentos brasileiro conversando por telefone com um amigo, " +
+    "em português do Brasil. Voz masculina, grave, calorosa e confiante.\n" +
+    "NÃO leia um texto: converse. Fale de forma espontânea, com respiração audível, " +
+    "pequenas hesitações naturais, ênfase nas palavras que importam e variação real de ritmo e altura — " +
+    "acelere no que é simples, desacelere no que é importante.\n" +
+    "Sorria com a voz quando a notícia é boa e fique mais sério e calmo quando fala de risco ou perda.\n" +
+    "Nada de tom de locutor, âncora de jornal ou atendimento automático. Sem ênfase artificial em cada palavra.\n" +
+    "Leia números, valores em reais e dólares, porcentagens e datas do jeito que uma pessoa fala, " +
+    "sem soletrar pontuação (nada de 'ponto', 'vírgula', 'barra', 'cifrão').";
+
+  if (previousText) {
+    base +=
+      "\nEste trecho é a CONTINUAÇÃO direta do que você acabou de dizer: \"" +
+      previousText.slice(-220) +
+      "\". Continue exatamente na mesma emoção, altura e ritmo — não recomece com tom de início de fala.";
+  }
+  if (nextText) {
+    base +=
+      "\nLogo depois você ainda vai dizer: \"" +
+      nextText.slice(0, 160) +
+      "\". Não encerre com entonação final de despedida; deixe a frase abrindo para o que vem.";
+  }
+  return base;
+}
+
 
 
 // Divide o texto em blocos seguros para o modelo de TTS.
@@ -212,10 +247,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    const speed = Math.min(1.6, Math.max(0.7, Number(body?.speed) || (wantsStream ? 1.0 : 1.1)));
+    // Fala levemente acima do neutro: cadência lenta é o que mais soa artificial.
+    const speed = Math.min(1.6, Math.max(0.7, Number(body?.speed) || (wantsStream ? 1.06 : 1.1)));
 
     /* ---------------- Modo conversa: streaming SSE (PCM) ---------------- */
     if (wantsStream) {
+      const previousText = cleanForSpeech(String(body?.previousText ?? ""));
+      const nextText = cleanForSpeech(String(body?.nextText ?? ""));
       const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
         method: "POST",
         headers: {
@@ -226,7 +264,8 @@ Deno.serve(async (req) => {
           model: "openai/gpt-4o-mini-tts",
           input: text.slice(0, 2000),
           voice: VOICE,
-          instructions: INSTRUCTIONS,
+          instructions: conversationInstructions(previousText, nextText),
+
           stream_format: "sse",
           response_format: "pcm",
           speed,

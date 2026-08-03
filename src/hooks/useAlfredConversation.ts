@@ -17,6 +17,9 @@ const SILENCE_MS = 700; // silêncio contínuo que encerra o turno
 const MAX_TURN_MS = 30000; // trava de segurança
 const MIN_SPEECH_MS = 350;
 const PREROLL_FRAMES = 5; // ~0,4s de áudio antes do gatilho, para não cortar a 1ª sílaba
+/** Tamanho mínimo de um bloco enviado ao TTS — menos emendas, prosódia melhor. */
+const MIN_BLOCK_CHARS = 180;
+
 
 function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
   const length = chunks.reduce((s, c) => s + c.length, 0);
@@ -131,30 +134,33 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     playerRef.current = null;
   }, []);
 
-  const fetchSpeechStream = useCallback(async (chunk: string): Promise<Response | null> => {
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      const res = await fetch(TTS_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ text: chunk, stream: true }),
-      });
-      if (!res.ok) {
-        const detail = await res.text().catch(() => "");
-        console.error("[voice] TTS falhou:", res.status, detail.slice(0, 300));
+  const fetchSpeechStream = useCallback(
+    async (chunk: string, previousText: string, nextText: string): Promise<Response | null> => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        const res = await fetch(TTS_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ text: chunk, stream: true, previousText, nextText }),
+        });
+        if (!res.ok) {
+          const detail = await res.text().catch(() => "");
+          console.error("[voice] TTS falhou:", res.status, detail.slice(0, 300));
+          return null;
+        }
+        return res;
+      } catch (e) {
+        console.error("[voice] TTS erro de rede:", e);
         return null;
       }
-      return res;
-    } catch (e) {
-      console.error("[voice] TTS erro de rede:", e);
-      return null;
-    }
+    },
+    []
+  );
 
-  }, []);
 
   const finishSpeakingTurn = useCallback(() => {
     playerRef.current?.stop();
@@ -171,15 +177,38 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     if (drainingRef.current) return;
     drainingRef.current = true;
     const token = speakTokenRef.current;
+    let previousText = "";
 
     try {
       while (activeRef.current && token === speakTokenRef.current) {
-        const next = queueRef.current.shift();
-        if (!next) {
+        if (queueRef.current.length === 0) {
           if (turnClosedRef.current) break;
           await new Promise((r) => setTimeout(r, 60));
           continue;
         }
+
+        // Agrupa frases curtas em um bloco maior: cada requisição de TTS
+        // recomeça a entonação do zero, então quanto menos emendas, mais a fala
+        // soa contínua e humana.
+        let block = queueRef.current.shift() as string;
+        if (!turnClosedRef.current || queueRef.current.length > 0) {
+          while (
+            block.length < MIN_BLOCK_CHARS &&
+            (queueRef.current.length > 0 || !turnClosedRef.current) &&
+            token === speakTokenRef.current
+          ) {
+            const next = queueRef.current.shift();
+            if (next) {
+              block = `${block} ${next}`.trim();
+              continue;
+            }
+            // Espera um instante pela próxima frase do streaming — mas não
+            // trava a fala se a resposta acabou.
+            await new Promise((r) => setTimeout(r, 80));
+            if (turnClosedRef.current && queueRef.current.length === 0) break;
+          }
+        }
+        if (token !== speakTokenRef.current || !activeRef.current) return;
 
         if (modeRef.current !== "speaking") setMode("speaking");
 
@@ -189,9 +218,11 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
         }
         const player = playerRef.current;
 
-        const res = await fetchSpeechStream(next);
+        const nextText = queueRef.current[0] ?? "";
+        const res = await fetchSpeechStream(block, previousText, nextText);
         if (token !== speakTokenRef.current || !activeRef.current) return;
         if (!res) continue;
+        previousText = block;
 
         const audioChunks = await pipeSseSpeech(
           res,
@@ -214,6 +245,7 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
       drainingRef.current = false;
     }
   }, [fetchSpeechStream, finishSpeakingTurn, setMode]);
+
 
   /** Enfileira uma frase pronta para ser falada (pode ser chamada durante o streaming). */
   const enqueueSpeech = useCallback(

@@ -1978,15 +1978,19 @@ serve(async (req: Request) => {
 
     if (voiceMode) {
       finalSystemPrompt += "\n\nCANAL: CONVERSA POR VOZ\n" +
-        "Sua resposta sera FALADA em voz alta, entao escreva como uma pessoa fala ao telefone:\n" +
+        "Sua resposta sera FALADA em voz alta. Escreva EXATAMENTE como voce falaria ao telefone com um amigo:\n" +
         "- MAXIMO 3 frases curtas (2 se der). Va direto ao ponto e ofereca detalhes so se perguntarem.\n" +
         "- ZERO markdown: sem *, -, #, bullets, tabelas, links ou emojis.\n" +
-        "- Escreva os valores por extenso do jeito falado: 'cinco reais e trinta centavos', 'seis vírgula oito por cento', 'doze de marco'.\n" +
+        "- Escreva os numeros normalmente (R$ 5,30 / 6,8% / 12 de marco). NAO escreva por extenso — a voz ja le certo, e por extenso soa robotico.\n" +
+        "- Use pontuacao de fala: virgulas para respirar e reticencias para uma pausa curta de pensamento.\n" +
+        "- Comece de forma natural, respondendo a pessoa, nao anunciando um dado ('Olha, deu...', 'Entao, hoje...', 'Boa pergunta...'). Varie a abertura, nunca repita a mesma.\n" +
+        "- Um marcador de conversa ocasional ('sabe', 'na real', 'ó') e bem-vindo, no maximo um por resposta.\n" +
         "- Nao leia enderecos de carteira, hashes nem numeros longos; resuma ('sua carteira principal').\n" +
-        "- Use conectores naturais de fala ('olha', 'entao', 'perfeito') com moderacao, sem soar forcado.\n" +
         "- Nada de listas: se houver varios itens, fale os 2 ou 3 principais em uma frase corrida.\n" +
+        "- Nada de frases de atendimento automatico ('Como posso ajudar?', 'Estou a disposicao', 'Segue abaixo').\n" +
         "- Se a resposta exigir JSON de operacao, escreva UMA frase curta antes do JSON e nada depois.";
     }
+
 
 
     // Build OpenAI-compatible messages
