@@ -1,11 +1,10 @@
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TwoFactorManagement } from "@/components/auth/TwoFactorManagement";
-import { KYCVerification } from "@/components/security/KYCVerification";
 import { SecurityMonitor } from "@/components/security/SecurityMonitor";
 import { ActivityLogs } from "@/components/security/ActivityLogs";
 import { AlertSettings } from "@/components/security/AlertSettings";
-import { Shield, FileCheck, Activity, ScrollText, Bell } from "lucide-react";
+import { Shield, Activity, ScrollText, Bell } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 
 const SecuritySettings = () => {
@@ -21,7 +20,7 @@ const SecuritySettings = () => {
         </div>
 
         <Tabs defaultValue="monitor" className="w-full">
-          <TabsList className="grid w-full max-w-4xl grid-cols-5">
+          <TabsList className="grid w-full max-w-4xl grid-cols-4">
             <TabsTrigger value="monitor" className="flex items-center gap-2">
               <Activity className="h-4 w-4" />
               Monitor
@@ -37,10 +36,6 @@ const SecuritySettings = () => {
             <TabsTrigger value="2fa" className="flex items-center gap-2">
               <Shield className="h-4 w-4" />
               2FA
-            </TabsTrigger>
-            <TabsTrigger value="kyc" className="flex items-center gap-2">
-              <FileCheck className="h-4 w-4" />
-              KYC
             </TabsTrigger>
           </TabsList>
 
@@ -60,9 +55,6 @@ const SecuritySettings = () => {
             <TwoFactorManagement />
           </TabsContent>
 
-          <TabsContent value="kyc" className="mt-6">
-            <KYCVerification />
-          </TabsContent>
         </Tabs>
       </div>
     </div>

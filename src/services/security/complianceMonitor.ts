@@ -102,37 +102,18 @@ export class ComplianceMonitor {
     return report;
   }
 
-  // Check KYC compliance
-  private async checkKYCCompliance(userId: string): Promise<ComplianceCheck> {
-    try {
-      const { data: kycData } = await supabase
-        .from('kyc_verifications')
-        .select('*')
-        .eq('user_id', userId)
-        .single();
-
-      const status = !kycData ? 'non_compliant' :
-        kycData.status === 'approved' ? 'compliant' :
-        kycData.status === 'pending' ? 'pending' : 'non_compliant';
-
-      return {
-        id: this.generateId(),
-        category: 'kyc',
-        name: 'KYC Verification',
-        description: 'Know Your Customer identity verification',
-        status,
-        last_checked: new Date(),
-        next_check: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
-        details: {
-          kyc_status: kycData?.status || 'not_started',
-          submitted_at: kycData?.submitted_at,
-          verified_at: kycData?.verified_at
-        }
-      };
-    } catch (error) {
-      console.error('[COMPLIANCE] Error checking KYC:', error);
-      return this.createErrorCheck('kyc', 'KYC Verification');
-    }
+  // KYC is not performed by Whaile (non-custodial, no identity data collected)
+  private async checkKYCCompliance(_userId: string): Promise<ComplianceCheck> {
+    return {
+      id: this.generateId(),
+      category: 'kyc',
+      name: 'KYC Verification',
+      description: 'Not applicable: Whaile does not collect or store identity documents',
+      status: 'compliant',
+      last_checked: new Date(),
+      next_check: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      details: { kyc_status: 'not_applicable' }
+    };
   }
 
   // Check AML compliance
