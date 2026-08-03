@@ -254,23 +254,52 @@ Deno.serve(async (req) => {
     if (wantsStream) {
       const previousText = cleanForSpeech(String(body?.previousText ?? ""));
       const nextText = cleanForSpeech(String(body?.nextText ?? ""));
+      // Motor de voz do modo conversa: "gemini" (padrão, novo teste) ou "openai".
+      const engine = String(body?.engine ?? Deno.env.get("ALFRED_TTS_ENGINE") ?? "gemini").toLowerCase();
+
+      let payload: Record<string, unknown>;
+      if (engine === "gemini") {
+        // Gemini-TTS usa o formato do Google: a direção de estilo vai no próprio texto.
+        const geminiVoice = Deno.env.get("ALFRED_TTS_GEMINI_VOICE") || "Charon";
+        const direction =
+          "Fale em português do Brasil como um concierge de investimentos conversando por telefone " +
+          "com um amigo: voz masculina grave, calorosa e confiante, ritmo natural de conversa, " +
+          "com respiração, ênfase no que importa e nenhum tom de locutor" +
+          (previousText ? ", continuando na mesma emoção do que acabou de dizer" : "") +
+          (nextText ? ", sem entonação de encerramento porque a fala continua" : "") +
+          ". Diga apenas: ";
+        payload = {
+          model: "google/gemini-2.5-flash-tts",
+          stream_format: "sse",
+          contents: [{ role: "user", parts: [{ text: direction + text.slice(0, 2000) }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoice } },
+            },
+          },
+        };
+      } else {
+        payload = {
+          model: "openai/gpt-4o-mini-tts",
+          input: text.slice(0, 2000),
+          voice: VOICE,
+          instructions: conversationInstructions(previousText, nextText),
+          stream_format: "sse",
+          response_format: "pcm",
+          speed,
+        };
+      }
+
       const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          model: "openai/gpt-4o-mini-tts",
-          input: text.slice(0, 2000),
-          voice: VOICE,
-          instructions: conversationInstructions(previousText, nextText),
-
-          stream_format: "sse",
-          response_format: "pcm",
-          speed,
-        }),
+        body: JSON.stringify(payload),
       });
+
 
       if (!res.ok) {
         const detail = await res.text().catch(() => "");
