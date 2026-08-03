@@ -1,11 +1,10 @@
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TwoFactorManagement } from "@/components/auth/TwoFactorManagement";
-import { KYCVerification } from "@/components/security/KYCVerification";
 import { SecurityMonitor } from "@/components/security/SecurityMonitor";
 import { ActivityLogs } from "@/components/security/ActivityLogs";
 import { AlertSettings } from "@/components/security/AlertSettings";
-import { Shield, FileCheck, Activity, ScrollText, Bell } from "lucide-react";
+import { Shield, Activity, ScrollText, Bell } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 
 const SecuritySettings = () => {
