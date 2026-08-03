@@ -221,7 +221,71 @@ function cleanForSpeech(raw: string): string {
     .trim();
 }
 
+/** Lê um stream SSE de áudio e devolve todo o PCM concatenado. */
+async function collectPcmFromSse(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  const parts: Uint8Array[] = [];
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const data = trimmed.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const payload = JSON.parse(data);
+        if (payload?.type === "speech.audio.delta" && payload.audio) {
+          const bin = atob(payload.audio);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          parts.push(bytes);
+        }
+      } catch {
+        // ignora eventos fora do formato esperado
+      }
+    }
+  }
+  const total = parts.reduce((sum, p) => sum + p.length, 0);
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const p of parts) {
+    merged.set(p, offset);
+    offset += p.length;
+  }
+  return merged;
+}
+
+/** Envelopa PCM 16-bit mono em um arquivo WAV tocável pelo <audio>. */
+function wrapPcmAsWav(pcm: Uint8Array, sampleRate: number): Uint8Array {
+  const out = new Uint8Array(44 + pcm.length);
+  const view = new DataView(out.buffer);
+  const ascii = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+  };
+  ascii(0, "RIFF");
+  view.setUint32(4, 36 + pcm.length, true);
+  ascii(8, "WAVE");
+  ascii(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  ascii(36, "data");
+  view.setUint32(40, pcm.length, true);
+  out.set(pcm, 44);
+  return out;
+}
+
 Deno.serve(async (req) => {
+
   const cors = buildCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
@@ -320,11 +384,21 @@ Deno.serve(async (req) => {
       });
     }
 
-    /* ---------------- Modo arquivo: mp3 completo (botão "Ouvir") -------- */
+    /* ------- Modo arquivo: WAV completo (botão "Ouvir", Gemini TTS) ------ */
+    const geminiVoice = Deno.env.get("ALFRED_TTS_GEMINI_VOICE") || "Charon";
     const chunks = chunkText(text.slice(0, 6000));
     const parts: Uint8Array[] = [];
 
-    for (const chunk of chunks) {
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+      const direction =
+        "Fale em português do Brasil como um concierge de investimentos conversando por telefone " +
+        "com um amigo: voz masculina grave, calorosa e confiante, ritmo natural de conversa, " +
+        "com respiração, ênfase no que importa e nenhum tom de locutor" +
+        (i > 0 ? ", continuando na mesma emoção do trecho anterior" : "") +
+        (i < chunks.length - 1 ? ", sem entonação de encerramento porque a fala continua" : "") +
+        ". Diga apenas: ";
+
       const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
         method: "POST",
         headers: {
@@ -332,37 +406,41 @@ Deno.serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "openai/gpt-4o-mini-tts",
-          input: chunk,
-          voice: VOICE,
-          instructions: INSTRUCTIONS,
-          response_format: "mp3",
-          speed,
+          model: "google/gemini-2.5-flash-tts",
+          stream_format: "sse",
+          contents: [{ role: "user", parts: [{ text: direction + chunk }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoice } },
+            },
+          },
         }),
       });
 
-      if (!res.ok) {
+      if (!res.ok || !res.body) {
         const detail = await res.text().catch(() => "");
         return new Response(JSON.stringify({ error: "Falha ao gerar áudio", detail }), {
-          status: res.status,
+          status: res.ok ? 502 : res.status,
           headers: { ...cors, "Content-Type": "application/json" },
         });
       }
 
-      parts.push(new Uint8Array(await res.arrayBuffer()));
+      parts.push(await collectPcmFromSse(res.body));
     }
 
     const total = parts.reduce((sum, p) => sum + p.length, 0);
-    const merged = new Uint8Array(total);
+    const pcm = new Uint8Array(total);
     let offset = 0;
     for (const p of parts) {
-      merged.set(p, offset);
+      pcm.set(p, offset);
       offset += p.length;
     }
 
-    return new Response(merged, {
-      headers: { ...cors, "Content-Type": "audio/mpeg" },
+    return new Response(wrapPcmAsWav(pcm, 24000), {
+      headers: { ...cors, "Content-Type": "audio/wav" },
     });
+
   } catch (e) {
     return new Response(JSON.stringify({ error: String(e) }), {
       status: 500,
