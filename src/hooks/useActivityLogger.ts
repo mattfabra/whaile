@@ -42,16 +42,6 @@ export const useActivityLogger = () => {
     });
   }, [logActivity]);
 
-  const logKYCEvent = useCallback(async (
-    type: 'verification_started' | 'verification_completed' | 'verification_failed' | 'level_upgraded',
-    details: Record<string, any>
-  ) => {
-    await logActivity(`kyc_${type}`, {
-      message: `KYC ${type.replace(/_/g, ' ')}`,
-      ...details
-    });
-  }, [logActivity]);
-
   const logWalletEvent = useCallback(async (
     type: 'connected' | 'disconnected' | 'verified' | 'changed',
     details: Record<string, any>
@@ -66,7 +56,6 @@ export const useActivityLogger = () => {
     logTransaction,
     logAuthentication,
     logSecurityEvent,
-    logKYCEvent,
     logWalletEvent,
   };
 };
