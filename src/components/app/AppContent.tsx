@@ -42,6 +42,7 @@ export const AppContent = () => {
       </div>
       <LazyRoutes />
       <AlfredVoiceMode />
+      <AlfredFloatingWidget />
       <Toaster />
       <Sonner />
     </ErrorBoundary>
