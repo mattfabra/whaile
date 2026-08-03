@@ -131,30 +131,33 @@ export function useAlfredConversation({ onTranscript, onError }: Options) {
     playerRef.current = null;
   }, []);
 
-  const fetchSpeechStream = useCallback(async (chunk: string): Promise<Response | null> => {
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      const res = await fetch(TTS_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ text: chunk, stream: true }),
-      });
-      if (!res.ok) {
-        const detail = await res.text().catch(() => "");
-        console.error("[voice] TTS falhou:", res.status, detail.slice(0, 300));
+  const fetchSpeechStream = useCallback(
+    async (chunk: string, previousText: string, nextText: string): Promise<Response | null> => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        const res = await fetch(TTS_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ text: chunk, stream: true, previousText, nextText }),
+        });
+        if (!res.ok) {
+          const detail = await res.text().catch(() => "");
+          console.error("[voice] TTS falhou:", res.status, detail.slice(0, 300));
+          return null;
+        }
+        return res;
+      } catch (e) {
+        console.error("[voice] TTS erro de rede:", e);
         return null;
       }
-      return res;
-    } catch (e) {
-      console.error("[voice] TTS erro de rede:", e);
-      return null;
-    }
+    },
+    []
+  );
 
-  }, []);
 
   const finishSpeakingTurn = useCallback(() => {
     playerRef.current?.stop();
