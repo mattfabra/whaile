@@ -34,8 +34,6 @@ verify_jwt = true
 [functions.email-verification]
 verify_jwt = false
 
-[functions.kyc-verification]
-verify_jwt = true
 
 [functions.security-monitor]
 verify_jwt = true
