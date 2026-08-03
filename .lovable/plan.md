@@ -1,48 +1,36 @@
-## O que descobri na pesquisa
+# Alfred em todas as páginas + consciência de página
 
-A OpenAI documenta duas arquiteturas de voz (`developers.openai.com/api/docs/guides/voice-agents`):
+## Objetivo
+O Alfred deixa de existir só na Home. Em qualquer página da Whaile aparece uma bolha flutuante no canto inferior direito; ao clicar, abre um balão de chat (não ocupa a tela toda), minimizável de volta à bolha. É o mesmo chat da Home — mesma lógica, mesmas operações, mesmo histórico — apenas em outra posição. Além disso, o Alfred passa a saber em que página o usuário está e usa isso nas respostas.
 
-1. **Speech-to-speech (Realtime API, WebRTC)** — o que o app do ChatGPT usa. Áudio entra e sai direto do modelo, com barge-in (você interrompe falando), turn-taking com VAD do servidor e primeiro áudio em ~300–500ms. Exige a Realtime API da OpenAI com chave própria + sessão efêmera; **o Lovable AI Gateway hoje só expõe `/audio/speech` e `/audio/transcriptions`**, então esse caminho só é possível com uma conta OpenAI direta.
-2. **Chained voice pipeline** — STT → LLM texto → TTS. É o que a Whaile usa. Pode ficar *muito* perto do ChatGPT em sensação, desde que o pipeline seja **streamado ponta a ponta**. Hoje o nosso não é — e é aí que está toda a lentidão.
+## Comportamento definido
+- Home: mantém o chat embutido atual e **não** mostra a bolha flutuante.
+- Demais páginas: bolha no canto inferior direito.
+- Mobile: painel ancorado ao canto, largura quase total com margem, altura limitada (~70% da tela), respeitando safe-area e a barra de navegação inferior; bolha acima dela.
+- Desktop: painel de ~380px de largura e ~560px de altura, acima da bolha.
+- Minimizar volta à bolha preservando as mensagens; fechar/reabrir não perde a conversa (já persistida no Supabase).
+- Voz (microfone/ouvir), modais de confirmação, liquidez e execução de operações funcionam igual ao chat da Home.
 
-## Diagnóstico do que está lento/robótico hoje
+## Implementação
 
-Lendo `useAlfredConversation.ts`, `AlfredVoiceMode.tsx` e `alfred-tts/index.ts`:
+1. **Extrair o chat para um componente compartilhado**
+   - Novo `src/components/alfred/AlfredChatPanel.tsx` com todo o corpo hoje duplicado em `HomeAlfredChat.tsx` (mensagens, markdown, chips, input, mic, TTS, `useAlfredChat`, `useAlfredOperationExecutor`, `useAlfredModalExecution`, `AlfredConfirmationModal`, `AlfredLiquidityDialog`).
+   - Props de apresentação: `variant: "inline" | "floating"`, `onMinimize?`, `className`.
+   - `HomeAlfredChat.tsx` passa a renderizar `AlfredChatPanel variant="inline"`, mantendo o visual atual.
+   - O componente antigo `src/components/alfred/AlfredChat.tsx` (versão duplicada e não usada em rotas) é removido para não haver duas implementações divergentes.
 
-- **Espera a resposta inteira antes de falar.** `AlfredVoiceMode` só chama `speak()` quando `last.isStreaming === false`. Ou seja: o Alfred termina de *escrever* a resposta toda (2–5s) e só então começa a gerar áudio. Essa é a maior fonte de atraso.
-- **TTS não é streamado.** A edge function faz `await res.arrayBuffer()` e devolve o mp3 completo. O conhecimento da própria Lovable recomenda `stream_format: "sse"` + `response_format: "pcm"` para tocar enquanto gera. Somando: espera texto completo + espera áudio completo.
-- **Áudio picotado.** O texto é quebrado em blocos de 170 chars, cada um vira um `new Audio()` tocado em sequência → micro-pausas entre blocos e entonação reiniciando a cada trecho. Isso é boa parte do "som robótico".
-- **`humanizeForSpeech` está atrapalhando.** Converter "R$ 1.234,56" para "mil duzentos e trinta e quatro reais..." em código força uma leitura mecânica; o `gpt-4o-mini-tts` já lê números e datas naturalmente em PT-BR e com prosódia melhor do que texto pré-mastigado. Também troca travessões por vírgulas, o que quebra o ritmo.
-- **`speed: 1.15`** acelera o sinal — deixa mais rápido e mais artificial ao mesmo tempo. Ritmo se pede via `instructions`, não via `speed`.
-- **Texto de chat sendo falado.** A resposta é markdown com bullets, "APY", emojis — feita para os olhos. Falada, soa como leitura de relatório.
-- **VAD**: 500ms de calibração + 1200ms de silêncio antes de encerrar o turno. O ChatGPT usa ~500–700ms.
+2. **Bolha flutuante global**
+   - Novo `src/components/alfred/AlfredFloatingWidget.tsx`: botão circular fixo (`fixed bottom-4 right-4`, `z-50`, ícone/logo do Alfred) e, quando aberto, um card com cabeçalho (nome + botões minimizar e fechar) contendo `AlfredChatPanel variant="floating"`.
+   - Renderizado uma única vez em `src/components/app/AppContent.tsx`, ao lado de `AlfredVoiceMode`.
+   - Oculto quando `location.pathname === "/"` e nas rotas `/auth` e `/confirm`.
+   - Continua ouvindo o evento `alfred:open` (usado pelos launchers existentes) para abrir já com uma mensagem.
 
-## Plano
+3. **Consciência de página**
+   - Novo `src/config/alfredPages.ts`: mapa rota → `{ nome, descrição curta do que dá pra fazer ali }` para as rotas reais (`/`, `/wallet`, `/earn`, `/lending`, `/comprar-tokens`, `/deposit`, `/settings`, `/education`, `/crypto/:symbol`, etc.), com resolução por correspondência de padrão e fallback genérico.
+   - `useAlfredChat` passa a ler `useLocation()` e enviar `pageContext: { path, name, description }` no payload para a edge function (via `src/services/alfred/alfredService.ts`).
+   - Em `supabase/functions/alfred-chat/index.ts`: ler `pageContext` do body e injetar no system prompt um bloco curto ("O usuário está agora na página X — ...; considere isso ao responder e evite mandar ele para onde já está"). Sem `pageContext` (ex.: WhatsApp), nada muda.
 
-### 1. Falar enquanto o Alfred ainda escreve (maior ganho)
-Trocar o efeito de `AlfredVoiceMode` que espera `!isStreaming` por um consumidor incremental: conforme o texto streama, ao fechar a **primeira frase** (`.`, `?`, `!`, `\n`), já dispara o TTS dela; as próximas frases entram numa fila que vai sendo gerada em paralelo e tocada em ordem. Isso tira 2–4s do tempo até a primeira palavra.
-
-### 2. TTS streamado por SSE + fila de áudio contínua
-- Edge function `alfred-tts`: aceitar `stream: true`, chamar o gateway com `stream_format: "sse"` e `response_format: "pcm"`, e repassar `response.body` sem bufferizar.
-- Cliente: novo player que decodifica os chunks PCM (24kHz mono) e agenda num único `AudioContext`, encadeando os buffers no mesmo playhead — som contínuo, sem gaps entre frases, e começa a tocar no primeiro chunk.
-- Manter o modo mp3 atual para o botão "Ouvir" das mensagens do chat (ali não há pressa).
-
-### 3. Voz mais humana
-- Remover `humanizeForSpeech` do caminho de voz (manter só a limpeza de markdown/emoji), deixando o modelo ler números, R$/US$, % e datas.
-- `speed` de volta para 1.0 e o ritmo pedido nas `instructions`: fala de concierge brasileiro, ritmo ágil de conversa, pausas curtas entre ideias, sem tom de locutor.
-- Avaliar as vozes masculinas disponíveis (`onyx`, `ash`, `verse`) num teste A/B rápido — `ash`/`verse` costumam soar menos "narrador" que `onyx`.
-
-### 4. Alfred fala em modo voz diferente de como escreve
-Passar uma flag `voiceMode` na chamada do `alfred-chat` e, quando ativa, acrescentar ao system prompt: respostas curtas (1–3 frases), sem markdown, sem bullets, sem emoji, números arredondados ao falar ("uns cinco reais e dez"), oferecer detalhe em vez de despejar lista. As regras jurídicas e o catálogo fechado continuam valendo iguais.
-
-### 5. Turn-taking mais rápido e barge-in
-- Silêncio para encerrar o turno: 1200ms → 700ms; calibração 500ms → 300ms (reaproveitando o piso de ruído do turno anterior em vez de recalibrar do zero).
-- **Barge-in**: manter o microfone aberto enquanto o Alfred fala; se detectar fala do usuário acima do limiar por alguns frames, cortar o áudio imediatamente e abrir o turno — igual ao ChatGPT. Com `echoCancellation` já ativo, a própria voz do Alfred não dispara o gatilho; adiciono uma margem extra de limiar durante a fala como proteção.
-
-### Detalhes técnicos
-- Arquivos: `src/hooks/useAlfredConversation.ts` (reescrita do loop: fila de fala, player PCM, barge-in, VAD), novo `src/lib/voice/pcmPlayer.ts`, `src/components/alfred/AlfredVoiceMode.tsx` (consumo incremental do stream), `supabase/functions/alfred-tts/index.ts` (SSE passthrough + instructions), `supabase/functions/alfred-chat/index.ts` (bloco de prompt para `voiceMode`).
-- Sem mudanças em execução de operações, modais ou lógica financeira — o fluxo de confirmação continua idêntico.
-- Latência esperada: fim da fala do usuário → primeira palavra do Alfred em ~1,2–1,8s (hoje ~4–7s).
-
-### Fora deste plano
-Speech-to-speech real (Realtime API/WebRTC) — só faz sentido se você quiser usar uma chave OpenAI própria; posso planejar como fase 2 depois.
+## Detalhes técnicos
+- Nenhuma mudança em lógica de operações, execução on-chain, taxas ou persistência — apenas extração de UI, um novo contêiner flutuante e um campo extra no payload/prompt.
+- Só uma instância de `useAlfredChat` fica montada por vez (Home embutido ou bolha), então não há risco de estado duplicado.
+- Redeploy da edge function `alfred-chat` necessário para o `pageContext`.
