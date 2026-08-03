@@ -17,6 +17,9 @@ const SILENCE_MS = 700; // silêncio contínuo que encerra o turno
 const MAX_TURN_MS = 30000; // trava de segurança
 const MIN_SPEECH_MS = 350;
 const PREROLL_FRAMES = 5; // ~0,4s de áudio antes do gatilho, para não cortar a 1ª sílaba
+/** Tamanho mínimo de um bloco enviado ao TTS — menos emendas, prosódia melhor. */
+const MIN_BLOCK_CHARS = 180;
+
 
 function encodeWav(chunks: Float32Array[], sampleRate: number): Blob {
   const length = chunks.reduce((s, c) => s + c.length, 0);
