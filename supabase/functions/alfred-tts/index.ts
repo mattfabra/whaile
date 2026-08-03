@@ -247,10 +247,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    const speed = Math.min(1.6, Math.max(0.7, Number(body?.speed) || (wantsStream ? 1.0 : 1.1)));
+    // Fala levemente acima do neutro: cadência lenta é o que mais soa artificial.
+    const speed = Math.min(1.6, Math.max(0.7, Number(body?.speed) || (wantsStream ? 1.06 : 1.1)));
 
     /* ---------------- Modo conversa: streaming SSE (PCM) ---------------- */
     if (wantsStream) {
+      const previousText = cleanForSpeech(String(body?.previousText ?? ""));
+      const nextText = cleanForSpeech(String(body?.nextText ?? ""));
       const res = await fetch("https://ai.gateway.lovable.dev/v1/audio/speech", {
         method: "POST",
         headers: {
@@ -261,7 +264,8 @@ Deno.serve(async (req) => {
           model: "openai/gpt-4o-mini-tts",
           input: text.slice(0, 2000),
           voice: VOICE,
-          instructions: INSTRUCTIONS,
+          instructions: conversationInstructions(previousText, nextText),
+
           stream_format: "sse",
           response_format: "pcm",
           speed,
