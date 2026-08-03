@@ -5,6 +5,7 @@ import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
+import { Card } from '@/components/ui/card';
 import { RwaCard } from './RwaCard';
 
 type ProductKey = 'kamino' | 'maple' | 'protected' | 'gold';
