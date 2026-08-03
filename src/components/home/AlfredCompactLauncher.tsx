@@ -9,8 +9,8 @@ const SUGGESTION_CHIPS = [
   { label: "Trocar moedas", message: "Quero trocar moedas" },
   { label: "Quero investir", message: "Quero investir" },
   { label: "Fazer staking", message: "Quero fazer staking" },
-  { label: "Me ensine sobre...", message: "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto" },
-  { label: "Produtos", message: "Me explica de forma bem curta e simples quais são os produtos da Whaile" },
+  { label: "Aprender sobre DeFi", message: "Me explica de forma bem curta e simples, como se eu fosse iniciante, o que é DeFi, staking e como dá pra ganhar rendimentos com cripto" },
+  { label: "Produtos Whaile", message: "Me explica de forma bem curta e simples quais são os produtos da Whaile" },
 
 ];
 
@@ -54,12 +54,12 @@ export const AlfredCompactLauncher: React.FC = () => {
           <Send className="h-4 w-4" />
         </Button>
       </div>
-      <div className="flex flex-wrap gap-2 mt-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
         {SUGGESTION_CHIPS.map((chip) => (
           <button
             key={chip.label}
             onClick={() => openAlfred(chip.message, true)}
-            className="text-xs px-3 py-1.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
+            className="w-full h-9 px-3 flex items-center justify-center text-center text-xs leading-tight rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
           >
             {chip.label}
           </button>

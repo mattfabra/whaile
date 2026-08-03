@@ -226,24 +226,15 @@ export const PersonalPortfolio: React.FC = () => {
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg flex items-center">
-              Personal Portfolio
+              Portfólio Pessoal
             </CardTitle>
             <div className="flex items-center gap-2">
               <OnchainBalanceIndicator 
                 isLoading={isLoadingOnchain}
                 lastUpdated={lastUpdated}
-                onRefresh={refreshOnchain}
+                onRefresh={handleRefreshPortfolio}
               />
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                onClick={handleRefreshPortfolio}
-                className="h-7 px-2"
-                disabled={isLoadingOnchain}
-              >
-                <RefreshCw className={`h-3 w-3 mr-1 ${isLoadingOnchain ? 'animate-spin' : ''}`} />
-                <span className="text-xs">Refresh</span>
-              </Button>
+
               {userImpact.hasEcoMode && (
                 <Badge className="bg-green-500/20 text-green-400 hover:bg-green-500/30">
                   <Leaf className="h-3 w-3 mr-1" /> WhAiLe Verde

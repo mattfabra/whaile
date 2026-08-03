@@ -5,6 +5,7 @@ import { useMapleSyrup } from '@/hooks/rwa/useMapleSyrup';
 import { useProtectedRwa } from '@/hooks/rwa/useProtectedRwa';
 import { usePaxgGold } from '@/hooks/rwa/usePaxgGold';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
+import { Card } from '@/components/ui/card';
 import { RwaCard } from './RwaCard';
 
 type ProductKey = 'kamino' | 'maple' | 'protected' | 'gold';
@@ -62,6 +63,15 @@ export const RwaSection = () => {
         <h2 className="text-2xl font-bold mb-1">Renda Real</h2>
         <p className="text-muted-foreground">Invista em ativos reais e receba rendimento estável.</p>
       </div>
+
+      <Card className="p-5 bg-primary/5 border-primary/20">
+        <p className="text-sm text-foreground leading-relaxed">
+          Aqui seu dinheiro fica aplicado em ativos do mundo real — títulos do Tesouro americano,
+          crédito privado em dólar e ouro físico — tudo em versão digital. Você investe em dólar (USDC),
+          acompanha o rendimento todos os dias e resgata quando quiser.
+        </p>
+      </Card>
+
 
       <RwaCard
         emoji=""

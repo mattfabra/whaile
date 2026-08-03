@@ -21,7 +21,7 @@ export const OnchainBalanceIndicator = ({
       <div className="flex items-center gap-2">
         <Badge variant="outline" className="gap-1 text-muted-foreground">
           <Link2Off className="w-3 h-3" />
-          Demo Mode
+          Modo Demonstração
         </Badge>
       </div>
     );
@@ -31,7 +31,7 @@ export const OnchainBalanceIndicator = ({
     <div className="flex items-center gap-2 flex-wrap">
       <Badge variant="default" className="gap-1 bg-green-500/10 text-green-600 border-green-500/20">
         <Link2 className="w-3 h-3" />
-        Connected
+        Conectado
       </Badge>
       
       {address && (

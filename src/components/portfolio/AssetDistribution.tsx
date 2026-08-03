@@ -95,7 +95,7 @@ export const AssetDistribution = () => {
 
   return (
     <div>
-      <h2 className="mb-3 text-sm font-semibold text-foreground">Asset Distribution</h2>
+      <h2 className="mb-3 text-sm font-semibold text-foreground">Distribuição de Ativos</h2>
       
       {distributionData.length > 0 ? (
         <div className="flex flex-col gap-2">
