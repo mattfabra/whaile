@@ -513,45 +513,6 @@ export type Database = {
           },
         ]
       }
-      kyc_verifications: {
-        Row: {
-          created_at: string
-          documents: Json | null
-          id: string
-          rejection_reason: string | null
-          status: string
-          submitted_at: string | null
-          updated_at: string
-          user_id: string
-          verification_data: Json | null
-          verified_at: string | null
-        }
-        Insert: {
-          created_at?: string
-          documents?: Json | null
-          id?: string
-          rejection_reason?: string | null
-          status: string
-          submitted_at?: string | null
-          updated_at?: string
-          user_id: string
-          verification_data?: Json | null
-          verified_at?: string | null
-        }
-        Update: {
-          created_at?: string
-          documents?: Json | null
-          id?: string
-          rejection_reason?: string | null
-          status?: string
-          submitted_at?: string | null
-          updated_at?: string
-          user_id?: string
-          verification_data?: Json | null
-          verified_at?: string | null
-        }
-        Relationships: []
-      }
       liquidity_mining_rewards: {
         Row: {
           apy: number | null
@@ -750,33 +711,6 @@ export type Database = {
           metric_type?: string
           metric_value?: number
           timestamp?: string
-        }
-        Relationships: []
-      }
-      moonpay_webhook_events: {
-        Row: {
-          created_at: string
-          event_type: string
-          id: string
-          moonpay_id: string | null
-          payload: Json
-          status: string | null
-        }
-        Insert: {
-          created_at?: string
-          event_type: string
-          id?: string
-          moonpay_id?: string | null
-          payload: Json
-          status?: string | null
-        }
-        Update: {
-          created_at?: string
-          event_type?: string
-          id?: string
-          moonpay_id?: string | null
-          payload?: Json
-          status?: string | null
         }
         Relationships: []
       }
@@ -1128,8 +1062,6 @@ export type Database = {
           email_verified: boolean | null
           id: string
           is_active: boolean | null
-          kyc_level: number | null
-          kyc_status: string | null
           last_wallet_connection: string | null
           preferences: Json | null
           privacy_accepted_at: string | null
@@ -1155,8 +1087,6 @@ export type Database = {
           email_verified?: boolean | null
           id?: string
           is_active?: boolean | null
-          kyc_level?: number | null
-          kyc_status?: string | null
           last_wallet_connection?: string | null
           preferences?: Json | null
           privacy_accepted_at?: string | null
@@ -1182,8 +1112,6 @@ export type Database = {
           email_verified?: boolean | null
           id?: string
           is_active?: boolean | null
-          kyc_level?: number | null
-          kyc_status?: string | null
           last_wallet_connection?: string | null
           preferences?: Json | null
           privacy_accepted_at?: string | null
@@ -1789,7 +1717,6 @@ export type Database = {
         }[]
       }
       get_user_voting_power: { Args: { p_user_id: string }; Returns: number }
-      is_email_verified: { Args: { p_user_id: string }; Returns: boolean }
       is_owner_wallet: { Args: { p_wallet: string }; Returns: boolean }
       verify_wallet_ownership: {
         Args: {
