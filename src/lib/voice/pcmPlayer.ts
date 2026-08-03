@@ -250,6 +250,8 @@ export async function pipeSseSpeech(
     if (buffer.trim()) consumeEvent(buffer);
   } finally {
     reader.releaseLock?.();
+    player.endBlock();
   }
   return audioChunks;
 }
+
