@@ -11,6 +11,7 @@ import { ThemeManager } from "@/components/theme/ThemeManager";
 import { TestnetBanner } from "@/components/layout/TestnetBanner";
 import { NotificationListeners } from "@/components/app/NotificationListeners";
 import { AlfredVoiceMode } from "@/components/alfred/AlfredVoiceMode";
+import { AlfredFloatingWidget } from "@/components/alfred/AlfredFloatingWidget";
 
 export const AppContent = () => {
   const navigate = useNavigate();
