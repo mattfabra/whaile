@@ -417,9 +417,8 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
           <Droplets className="h-4 w-4 text-primary" />
           <h3 className="font-semibold">Minha Liquidez</h3>
         </div>
-        <p className="text-xs text-muted-foreground -mt-1">
-          Posições com <span className="text-accent font-medium">Auto-reinveste</span> capitalizam os ganhos sozinhas. As demais acumulam rendimento para você sacar quando quiser.
-        </p>
+
+
 
         {(liquidityItems.length > 0 || farmingItems.length > 0) ? (
           <>

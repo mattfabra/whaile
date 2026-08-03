@@ -206,6 +206,10 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   return (
     <div className="space-y-6">
       {/* Explicação */}
+      <div>
+        <h2 className="text-2xl font-bold mb-1">Staking</h2>
+        <p className="text-muted-foreground">Deposite Solana e receba rendimento automático todos os dias.</p>
+      </div>
       <Card className="p-5 bg-primary/5 border-primary/20">
         <p className="text-sm text-foreground leading-relaxed">
           Deposite Solana e ela trabalha por você. Seu saldo cresce automaticamente todo dia. 

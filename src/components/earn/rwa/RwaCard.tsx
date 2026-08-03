@@ -42,10 +42,6 @@ export const RwaCard = ({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <span className="text-lg">{emoji}</span>
-        <h3 className="text-lg font-semibold">{title}</h3>
-      </div>
       <Card className="p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="font-semibold">{title}</h4>
