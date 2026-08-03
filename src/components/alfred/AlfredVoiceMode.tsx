@@ -146,7 +146,7 @@ const VoiceSession: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   return (
     <>
-      <div className="fixed bottom-4 left-1/2 z-[60] w-[min(94vw,420px)] -translate-x-1/2">
+      <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] sm:bottom-4 left-1/2 z-[60] w-[min(92vw,420px)] -translate-x-1/2">
         <div className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-card/95 px-4 py-3 shadow-xl backdrop-blur">
           <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10">
             {conversation.state === "listening" && (
