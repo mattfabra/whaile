@@ -1,4 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import { getAlfredPageContext } from "@/config/alfredPages";
 import { streamAlfred, ChatMessage, UserAssetsSnapshot } from "@/services/alfred/alfredService";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
@@ -275,6 +277,12 @@ export function useAlfredChat() {
   const messageIdCounter = useRef(0);
 
   const { user, profile } = useAuth();
+  // Página atual — o Alfred usa isso para responder com consciência de contexto
+  const location = useLocation();
+  const pageContextRef = useRef(getAlfredPageContext(location.pathname));
+  useEffect(() => {
+    pageContextRef.current = getAlfredPageContext(location.pathname);
+  }, [location.pathname]);
   const { address, solBalance, tokens, isLoadingBalance, isConnected, isLoading: privyLoading, refreshBalance } = useUnifiedWallet();
   const { prices: cryptoPrices } = useCryptoPrices();
   const earn = usePositionsSnapshot();
@@ -965,6 +973,7 @@ export function useAlfredChat() {
             userProfile,
             userAssets,
             voiceMode: opts?.voiceMode || undefined,
+            pageContext: pageContextRef.current,
           },
           // onToken
           (_token, fullText) => {

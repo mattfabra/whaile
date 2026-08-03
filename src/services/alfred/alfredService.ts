@@ -126,6 +126,8 @@ export async function streamAlfred(
     userAssets?: UserAssetsSnapshot;
     /** Modo conversa por voz: respostas curtas, sem markdown, feitas para serem faladas. */
     voiceMode?: boolean;
+    /** Página em que o usuário está agora (consciência de contexto). */
+    pageContext?: { path: string; name: string; description: string };
   },
   onToken: (token: string, fullText: string) => void,
   onComplete: (fullText: string) => void,

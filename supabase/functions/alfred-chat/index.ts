@@ -1866,7 +1866,7 @@ serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets, voiceMode } = body;
+    const { message, walletAddress, userId, conversationHistory, userProfile, channel, userAssets, voiceMode, pageContext } = body;
 
     console.log('[alfred-chat] Received:', {
       hasWallet: !!walletAddress,
@@ -1954,6 +1954,18 @@ serve(async (req: Request) => {
 
     // Add WhatsApp channel instructions if needed
     let finalSystemPrompt = systemPrompt;
+
+    // Consciência de página: o usuário está navegando em uma tela específica da Whaile
+    if (pageContext?.name) {
+      finalSystemPrompt += `\n\nPÁGINA ATUAL DO USUÁRIO\n` +
+        `O usuário está agora na página "${pageContext.name}" (${pageContext.path}).\n` +
+        `O que existe nessa página: ${pageContext.description}\n` +
+        `Regras:\n` +
+        `- Considere essa página ao interpretar perguntas vagas ("como faço isso?", "e aqui?").\n` +
+        `- NÃO mande o usuário ir para a página em que ele já está; oriente pelos elementos dela.\n` +
+        `- Se a ação pedida for de outra página, diga o caminho curto até lá.\n` +
+        `- Nunca cite esse contexto explicitamente como "seu contexto diz"; use com naturalidade.`;
+    }
     if (isWhatsApp) {
       finalSystemPrompt += "\n\nCANAL: WHATSAPP\n" +
         "Voce esta respondendo via WhatsApp. Regras especiais:\n" +
