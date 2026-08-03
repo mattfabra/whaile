@@ -205,9 +205,11 @@ export async function pipeSseSpeech(
   const body = response.body;
   if (!body) return 0;
 
+  player.beginBlock();
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   let audioChunks = 0;
+
 
   const consumeEvent = (event: string) => {
     for (const line of event.split("\n")) {
