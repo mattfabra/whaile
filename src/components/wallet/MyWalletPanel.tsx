@@ -634,6 +634,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
   const [justOpenedAt, setJustOpenedAt] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
+  const [pendingTransfer, setPendingTransfer] = useState<PendingTransferRequest | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -642,6 +643,19 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
       setJustOpenedAt(Date.now());
     }
   }, [open]);
+
+  // Listener global: fica fora do Sheet porque o conteúdo é desmontado
+  // enquanto o painel está fechado (era por isso que o pedido do Alfred sumia).
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = ((e as CustomEvent).detail || {}) as Record<string, unknown>;
+      setPendingTransfer({ ...(detail as any), nonce: Date.now() });
+      onOpenChange(true);
+    };
+    window.addEventListener('alfred-open-transfer', handler as EventListener);
+    return () => window.removeEventListener('alfred-open-transfer', handler as EventListener);
+  }, [onOpenChange]);
+
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
