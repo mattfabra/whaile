@@ -9,7 +9,7 @@ import {
   LIQUIDITY_MIN_HARD_BRL,
   LIQUIDITY_MIN_RECOMMENDED_BRL,
   validateZapInBalance,
-} from '@/services/solana/meteoraZapIn';
+} from '@/services/solana/liquidityRules';
 import {
   SWAP_FEE_RATE,
   YIELD_FEE_RATE,
