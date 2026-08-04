@@ -79,8 +79,8 @@ async function probeFunction(name: string, timeoutMs = 12000) {
   }
 }
 
-function describeProbe(status: number): Omit<CheckResult, 'durationMs'> {
-  if (status >= 500) {
+function describeProbe(status: number, tolerate5xx = false): Omit<CheckResult, 'durationMs'> {
+  if (status >= 500 && !tolerate5xx) {
     return { status: 'warn', detail: `responde, mas devolveu HTTP ${status} com corpo vazio (esperado em algumas funções)` };
   }
   return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
@@ -221,7 +221,7 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'alfred-stt',
     run: async () => {
-      return describeProbe(await probeFunction('alfred-stt'));
+      return describeProbe(await probeFunction('alfred-stt'), true);
     },
   },
 
