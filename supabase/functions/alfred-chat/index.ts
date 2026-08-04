@@ -1453,12 +1453,17 @@ async function buildUserAssetsContext(
       const eSol = (s as any).earningsSol ?? 0;
       const principalSol = (s as any).principalSol ?? 0;
       totalEarningsUsd += eUsd;
-      const earnStr = eUsd > 0
-        ? ` | rendimento acumulado +${eSol.toFixed(6)} SOL (${fmtUsd(eUsd)} / ${fmtBrl4(eBrl)})`
+      // Variação REAL com sinal (mercado − investido) — idêntica ao card de Posições.
+      const sign = eUsd >= 0 ? "+" : "-";
+      const earnStr = ` | rendimento acumulado ${sign}${fmtUsd(Math.abs(eUsd)).replace("$", "$")} (${sign}R$ ${Math.abs(eBrl).toFixed(4)})`;
+      const invUsd = (s as any).investedUsd ?? 0;
+      const invBrl = (s as any).investedBrl ?? invUsd * usdBrlRate;
+      const daysStr = (s as any).daysActive != null ? ` | ${(s as any).daysActive.toFixed(1)} dias ativo` : "";
+      const principalStr = principalSol > 0
+        ? ` | investido ${principalSol.toFixed(6)} SOL (${fmtUsd(invUsd)} / ${fmtBrl(invBrl)})`
         : "";
-      const principalStr = principalSol > 0 ? ` | principal investido ${principalSol.toFixed(6)} SOL` : "";
       posLines.push(
-        `- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.)${fmtVal(s.valueUsd, s.valueBrl)}${fmtApy(s.apy)}${principalStr}${earnStr}`
+        `- ${label}: ${s.tokenBalance.toFixed(6)} (${s.solEquivalent.toFixed(6)} SOL equiv.) | vale hoje${fmtVal(s.valueUsd, s.valueBrl)}${fmtApy(s.apy)}${principalStr}${daysStr}${earnStr}`
       );
     }
   }
