@@ -88,8 +88,9 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
             Configure seu Perfil
           </h1>
           <p className="text-muted-foreground text-lg">
-            Escolha seu nome de usuário e avatar para a comunidade
+            Escolha seu nome de usuário
           </p>
+
         </div>
 
         {/* Form */}
