@@ -21,6 +21,7 @@ import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
+import { getOrSetFirstSeen } from "@/utils/positionFirstSeen";
 
 export interface LiquidityPositionLite {
   id: string;
@@ -296,10 +297,13 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       asset: string,
       balance: number,
       apy: number,
-      firstDepositAt: string | null,
+      firstDepositAtRaw: string | null,
       overrideYieldUsd?: number,
       currentValueUsd?: number,
     ) => {
+      // Mesma data-base do card de Posições: DB, com fallback local.
+      const firstDepositAt =
+        firstDepositAtRaw ?? getOrSetFirstSeen(address, `rwa:${productKey}`, balance > 0);
       const days = firstDepositAt
         ? Math.max(0, (Date.now() - new Date(firstDepositAt).getTime()) / (1000 * 60 * 60 * 24))
         : 0;
