@@ -327,6 +327,7 @@ export const useSolanaStaking = (
             premiumEarnings: earnings,
             premiumPrincipalSol: dbPrincipal,
             premiumFirstDepositAt: firstDepositAt,
+            premiumInvestedBrl: dbInfo.investedBrl,
           }),
     }));
 
