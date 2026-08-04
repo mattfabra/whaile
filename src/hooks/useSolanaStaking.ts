@@ -319,6 +319,7 @@ export const useSolanaStaking = (
             classicEarnings: earnings,
             classicPrincipalSol: dbPrincipal,
             classicFirstDepositAt: firstDepositAt,
+            classicInvestedBrl: dbInfo.investedBrl,
           }
         : {
             premiumBalance: read.tokenBalance,
