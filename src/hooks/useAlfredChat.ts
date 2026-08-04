@@ -819,8 +819,9 @@ export function useAlfredChat() {
       const LIQUIDITY_APY = 9;
 
       const stakingEnriched = (earn.stakingPositions || []).map((p) => {
-        const valueUsd = p.solEquivalent * solPrice;
-        const earningsUsd = (p.earningsSol || 0) * solPrice;
+        // Fonte única de verdade: mesmos números dos cards de "Posições".
+        const valueUsd = p.currentUsd || p.solEquivalent * solPrice;
+        const earningsUsd = p.variationUsd ?? (p.earningsSol || 0) * solPrice;
         return {
           type: p.type,
           tokenBalance: p.tokenBalance,
@@ -830,6 +831,8 @@ export function useAlfredChat() {
           valueBrl: valueUsd * brlRate,
           principalSol: p.principalSol,
           earningsSol: p.earningsSol,
+          investedUsd: p.investedUsd,
+          investedBrl: p.investedUsd * brlRate,
           earningsUsd,
           earningsBrl: earningsUsd * brlRate,
           firstDepositAt: p.firstDepositAt,

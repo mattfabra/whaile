@@ -21,6 +21,7 @@ import { usePaxgGold } from "@/hooks/rwa/usePaxgGold";
 import { useKaminoLendingPositions } from "@/hooks/lending/useKaminoLendingPositions";
 import { useSolUsdPrice } from "@/hooks/positions/useSolUsdPrice";
 import { useLiveApyRates } from "@/hooks/useLiveApyRates";
+import { getOrSetFirstSeen } from "@/utils/positionFirstSeen";
 
 export interface LiquidityPositionLite {
   id: string;
@@ -51,6 +52,12 @@ export interface PositionsSnapshot {
     solEquivalent: number;
     principalSol: number;
     earningsSol: number;
+    /** Principal investido em USD (principalSol × preço SOL) — igual ao card */
+    investedUsd: number;
+    /** Valor de mercado atual em USD — igual ao card */
+    currentUsd: number;
+    /** Variação real COM SINAL (mercado − investido) — igual ao card */
+    variationUsd: number;
     firstDepositAt: string | null;
     daysActive: number;
     apy: number;
@@ -191,38 +198,59 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     };
     const daysFrom = (iso: string | null) =>
       iso ? Math.max(0, (Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+    const px = solPrice ?? 0;
 
     if (staking.classicBalance > 1e-6 || staking.classicSolEquivalent > 1e-6) {
-      const firstDepositAt = staking.classicFirstDepositAt ?? null;
+      // Mesma data-base do card: DB, com fallback local "primeira vez que vimos".
+      const firstDepositAt =
+        staking.classicFirstDepositAt ??
+        getOrSetFirstSeen(address, "staking:classic", staking.classicSolEquivalent > 0);
       const days = daysFrom(firstDepositAt);
       const apy = STAKING_APY.classic;
       const onChainEarn = Math.max(0, staking.classicEarnings || 0);
+      const principalSol = staking.classicPrincipalSol || 0;
+      const investedUsd = principalSol * px;
+      const currentUsd = staking.classicSolEquivalent * px;
+      // Idêntico ao card de Posições: variação real COM SINAL.
+      const variationUsd = investedUsd > 0 ? currentUsd - investedUsd : onChainEarn * px;
       items.push({
         id: "staking-classic",
         type: "classic",
         title: "Rendimento Clássico",
         tokenBalance: staking.classicBalance,
         solEquivalent: staking.classicSolEquivalent,
-        principalSol: staking.classicPrincipalSol || 0,
+        principalSol,
         earningsSol: onChainEarn,
+        investedUsd,
+        currentUsd,
+        variationUsd,
         firstDepositAt,
         daysActive: days,
         apy,
       });
     }
     if (staking.premiumBalance > 1e-6 || staking.premiumSolEquivalent > 1e-6) {
-      const firstDepositAt = staking.premiumFirstDepositAt ?? null;
+      const firstDepositAt =
+        staking.premiumFirstDepositAt ??
+        getOrSetFirstSeen(address, "staking:premium", staking.premiumSolEquivalent > 0);
       const days = daysFrom(firstDepositAt);
       const apy = STAKING_APY.premium;
       const onChainEarn = Math.max(0, staking.premiumEarnings || 0);
+      const principalSol = staking.premiumPrincipalSol || 0;
+      const investedUsd = principalSol * px;
+      const currentUsd = staking.premiumSolEquivalent * px;
+      const variationUsd = investedUsd > 0 ? currentUsd - investedUsd : onChainEarn * px;
       items.push({
         id: "staking-premium",
         type: "premium",
         title: "Rendimento Premium",
         tokenBalance: staking.premiumBalance,
         solEquivalent: staking.premiumSolEquivalent,
-        principalSol: staking.premiumPrincipalSol || 0,
+        principalSol,
         earningsSol: onChainEarn,
+        investedUsd,
+        currentUsd,
+        variationUsd,
         firstDepositAt,
         daysActive: days,
         apy,
@@ -230,6 +258,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     }
     return items;
   }, [
+    address, solPrice,
     staking.classicBalance, staking.classicSolEquivalent, staking.classicPrincipalSol, staking.classicEarnings, staking.classicFirstDepositAt,
     staking.premiumBalance, staking.premiumSolEquivalent, staking.premiumPrincipalSol, staking.premiumEarnings, staking.premiumFirstDepositAt,
     liveApy.staking.bsol, liveApy.staking.jitosol,
@@ -268,10 +297,13 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       asset: string,
       balance: number,
       apy: number,
-      firstDepositAt: string | null,
+      firstDepositAtRaw: string | null,
       overrideYieldUsd?: number,
       currentValueUsd?: number,
     ) => {
+      // Mesma data-base do card de Posições: DB, com fallback local.
+      const firstDepositAt =
+        firstDepositAtRaw ?? getOrSetFirstSeen(address, `rwa:${productKey}`, balance > 0);
       const days = firstDepositAt
         ? Math.max(0, (Date.now() - new Date(firstDepositAt).getTime()) / (1000 * 60 * 60 * 24))
         : 0;
@@ -291,6 +323,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd);
     return items;
   }, [
+    address,
     ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt, ondoDR.variationUsd, ondoDR.currentValueUsd,
     kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd,
     maple.balance, maple.apy, maple.firstDepositAt, maple.variationUsd, maple.currentValueUsd,
