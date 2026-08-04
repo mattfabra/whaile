@@ -5,7 +5,6 @@
  * - NENHUMA checagem assina ou envia transação. Só leitura e cotação (`quote`).
  * - Nada de mock: se o serviço externo estiver fora, a linha fica vermelha.
  */
-import { supabase } from '@/integrations/supabase/client';
 import { getSolanaConnection, getSolanaRpcUrl } from '@/services/solana/rpc';
 import { jupiterService } from '@/services/solana/jupiterService';
 import { getLiquidityPoolsInfo, LIQUIDITY_POOL_KEYS } from '@/services/solana/meteoraLiquidity';
@@ -139,7 +138,7 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
       const pools = await getLiquidityPoolsInfo();
       const live = pools.filter((p) => (p.tvl ?? 0) > 0);
       if (!live.length) throw new Error('nenhum pool com TVL — API Meteora provavelmente fora');
-      const missing = pools.filter((p) => !((p.tvl ?? 0) > 0)).map((p) => p.name ?? p.key ?? '?');
+      const missing = pools.filter((p) => !((p.tvl ?? 0) > 0)).map((p) => p.name);
       return {
         status: live.length === LIQUIDITY_POOL_KEYS.length ? 'ok' : 'warn',
         detail:
