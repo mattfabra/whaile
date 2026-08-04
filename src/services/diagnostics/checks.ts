@@ -23,7 +23,7 @@ export interface DiagnosticCheck {
   id: string;
   group: 'Infraestrutura' | 'Funções do servidor' | 'Cotações (sem assinar)';
   label: string;
-  run: () => Promise<{ status: 'ok' | 'warn'; detail: string }>;
+  run: () => Promise<Omit<CheckResult, 'durationMs'>>;
 }
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
