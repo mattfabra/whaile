@@ -94,33 +94,7 @@ export const PersonalizationStep: React.FC<PersonalizationStepProps> = ({
 
         {/* Form */}
         <div className="space-y-6 bg-card p-8 rounded-2xl border shadow-lg">
-          {/* Emoji Selection */}
-          <div className="space-y-4">
-            <Label className="text-sm font-medium flex items-center gap-2">
-              <User className="h-4 w-4" />
-              Escolha seu Avatar
-            </Label>
-            <div className="flex flex-col gap-4">
-              <div className="text-6xl text-center animate-bounce-subtle">
-                {selectedEmoji}
-              </div>
-              <div className="grid grid-cols-6 gap-2">
-                {availableEmojis.map((emoji, index) => (
-                  <button
-                    key={`${emoji}-${index}`}
-                    onClick={() => setSelectedEmoji(emoji)}
-                    className={`h-11 w-11 rounded-lg flex items-center justify-center text-2xl transition-all hover:scale-110 ${
-                      selectedEmoji === emoji 
-                        ? 'bg-primary/20 ring-2 ring-primary' 
-                        : 'bg-secondary/50 hover:bg-secondary'
-                    }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+
 
           {/* Username Input */}
           <div className="space-y-3">
