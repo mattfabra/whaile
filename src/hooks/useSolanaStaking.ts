@@ -32,6 +32,9 @@ interface StakingBalances {
   premiumPrincipalSol: number;
   classicFirstDepositAt: string | null;
   premiumFirstDepositAt: string | null;
+  /** Valor investido em BRL congelado na data dos aportes (null = usar câmbio ao vivo) */
+  classicInvestedBrl: number | null;
+  premiumInvestedBrl: number | null;
 }
 
 // Supabase helpers for deposit tracking
