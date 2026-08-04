@@ -47,6 +47,34 @@ async function pingFunction(name: string, body: Record<string, unknown>) {
   return { status: res.status, text };
 }
 
+/**
+ * Checagem de disponibilidade sem efeito colateral: um preflight CORS valida
+ * que a função está publicada e que a origem atual está liberada, sem executar
+ * TTS, STT nem consultas Kamino com carteira falsa.
+ */
+async function preflightFunction(name: string, timeoutMs = 12000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+      method: 'OPTIONS',
+      headers: {
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'authorization, content-type, apikey',
+      },
+      signal: ctrl.signal,
+    });
+    if (res.status >= 400) throw new Error(`preflight HTTP ${res.status}`);
+    return res.status;
+  } catch (e) {
+    const msg = (e as Error)?.message || String(e);
+    if (msg.includes('abort')) throw new Error('sem resposta em 12s');
+    throw new Error(`${msg} (função fora do ar ou origem bloqueada no CORS)`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
   // ---------------------------------------------------------------- infra
   {
@@ -80,7 +108,10 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     run: async () => {
       const list = await jupiterService.loadTokenList();
       if (!list.length) throw new Error('lista vazia');
-      const missing = ['SOL', 'USDC', 'USDT', 'USDY', 'PAXG', 'bSOL', 'jitoSOL'].filter(
+      // Só os pares base precisam estar na lista de exibição. USDY, PAXG, bSOL,
+      // jitoSOL e xStocks são resolvidos por mint na hora da cotação — as
+      // checagens de cotação abaixo é que provam se eles estão negociáveis.
+      const missing = ['SOL', 'USDC', 'USDT'].filter(
         (s) => !list.some((t) => t.symbol.toUpperCase() === s.toUpperCase()),
       );
       if (missing.length) return { status: 'warn', detail: `${list.length} tokens · ausentes: ${missing.join(', ')}` };
@@ -108,9 +139,13 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
       const pools = await getLiquidityPoolsInfo();
       const live = pools.filter((p) => (p.tvl ?? 0) > 0);
       if (!live.length) throw new Error('nenhum pool com TVL — API Meteora provavelmente fora');
+      const missing = pools.filter((p) => !((p.tvl ?? 0) > 0)).map((p) => p.name ?? p.key ?? '?');
       return {
         status: live.length === LIQUIDITY_POOL_KEYS.length ? 'ok' : 'warn',
-        detail: `${live.length}/${LIQUIDITY_POOL_KEYS.length} pools com dados`,
+        detail:
+          live.length === LIQUIDITY_POOL_KEYS.length
+            ? `${live.length}/${LIQUIDITY_POOL_KEYS.length} pools com dados`
+            : `${live.length}/${LIQUIDITY_POOL_KEYS.length} pools com TVL — sem dado da API: ${missing.join(', ')} (o depósito continua funcionando; só o TVL não aparece)`,
       };
     },
   },
@@ -150,11 +185,8 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'kamino-ktx',
     run: async () => {
-      const { data, error } = await supabase.functions.invoke('kamino-ktx', {
-        body: { action: 'obligation', wallet: '11111111111111111111111111111111' },
-      });
-      if (error) throw new Error(error.message);
-      return { status: 'ok', detail: data ? 'obligation respondida' : 'sem corpo, mas sem erro' };
+      const status = await preflightFunction('kamino-ktx');
+      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
     },
   },
   {
@@ -171,8 +203,8 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'alfred-tts',
     run: async () => {
-      const { status } = await pingFunction('alfred-tts', { healthCheck: true });
-      return { status: 'ok', detail: `respondeu HTTP ${status}` };
+      const status = await preflightFunction('alfred-tts');
+      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
     },
   },
   {
@@ -180,8 +212,8 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'alfred-stt',
     run: async () => {
-      const { status } = await pingFunction('alfred-stt', { healthCheck: true });
-      return { status: 'ok', detail: `respondeu HTTP ${status}` };
+      const status = await preflightFunction('alfred-stt');
+      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
     },
   },
 
