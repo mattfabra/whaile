@@ -686,6 +686,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
         <MyWalletContent
           variant="panel"
           resetSignal={resetSignal}
+          pendingTransfer={pendingTransfer}
           onRequestOpen={() => onOpenChange(true)}
           onRequestClose={() => onOpenChange(false)}
         />
