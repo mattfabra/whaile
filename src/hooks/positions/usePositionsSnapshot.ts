@@ -323,6 +323,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
     if (kamino.balance > 0) mk("rwa-KAMINO-USDC", "kamino", "Dólar Rendendo (Kamino - legado)", kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd);
     return items;
   }, [
+    address,
     ondoDR.balance, ondoDR.apy, ondoDR.firstDepositAt, ondoDR.variationUsd, ondoDR.currentValueUsd,
     kamino.balance, kamino.apy, kamino.firstDepositAt, kamino.variationUsd, kamino.currentValueUsd,
     maple.balance, maple.apy, maple.firstDepositAt, maple.variationUsd, maple.currentValueUsd,
