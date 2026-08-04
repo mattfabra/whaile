@@ -246,7 +246,7 @@ export const useSolanaStaking = (
     // saldo em memória e ele foi a zero. Um RPC que retorna 0 transitoriamente
     // no primeiro carregamento NÃO pode apagar o principal do usuário.
     const zeroIsTrustworthy =
-      isRecentlyWithdrawn(type) || prevToken > EPS || contextBalanceFor(type) > EPS;
+      isRecentlyWithdrawn(type) || prevToken > EPS || (type === 'classic' ? contextBsolBalance : contextJitoBalance) > EPS;
     if (
       read.tokenBalance < EPS &&
       withdrawingTypeRef.current !== type &&
