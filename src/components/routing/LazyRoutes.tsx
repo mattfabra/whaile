@@ -42,6 +42,8 @@ const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('../../pages/PrivacyPolicy'));
 const About = lazy(() => import('../../pages/About'));
 const NotFound = lazy(() => import('../../pages/NotFound'));
+const Diagnostico = lazy(() => import('../../pages/Diagnostico'));
+
 const ConfirmOperation = lazy(() => import('../../pages/ConfirmOperation'));
 
 export const LazyRoutes = () => {
