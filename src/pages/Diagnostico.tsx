@@ -63,12 +63,13 @@ const Diagnostico = () => {
     })),
   ];
 
+  useEffect(() => {
+    document.title = 'Diagnóstico interno | Whaile';
+  }, []);
+
   return (
     <div className="container mx-auto max-w-4xl px-4 py-8 space-y-6">
-      <Helmet>
-        <title>Diagnóstico interno | Whaile</title>
-        <meta name="description" content="Painel interno de verificação das integrações e operações da Whaile." />
-      </Helmet>
+
 
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">Diagnóstico das operações</h1>
