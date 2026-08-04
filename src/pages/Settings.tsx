@@ -340,63 +340,25 @@ const Settings: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* ── SEÇÃO 2: WHATSAPP ── */}
-        <Card>
+        {/* ── SEÇÃO 2: WHATSAPP (em breve) ── */}
+        <Card className="opacity-80">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <MessageCircle className="h-4 w-4" />
               Conecte seu WhatsApp
+              <span className="ml-auto text-xs font-normal px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                Em breve
+              </span>
             </CardTitle>
-            <CardDescription>Receba alertas e notícias direto no seu WhatsApp.</CardDescription>
+            <CardDescription>
+              Converse com o Alfred sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {whatsappSaved ? (
-              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
-                <div className="flex items-center gap-3">
-                  <Phone className="h-4 w-4 text-green-500" />
-                  <p className="text-sm font-medium">WhatsApp conectado: +{whatsappSaved}</p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive border-destructive/30"
-                  disabled={savingWhatsApp}
-                  onClick={handleDisconnectWhatsApp}
-                >
-                  Desconectar
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label>Número do WhatsApp</Label>
-                  <Input
-                    value={whatsappInput}
-                    onChange={(e) => setWhatsappInput(e.target.value)}
-                    placeholder="+55 11 99999-9999"
-                    className="text-sm"
-                  />
-                  {whatsappDigits.length > 0 && whatsappDigits.length < 10 && (
-                    <p className="text-xs text-destructive">Digite um número de WhatsApp válido com DDD</p>
-                  )}
-                </div>
-                <Button
-                  size="sm"
-                  disabled={savingWhatsApp || !canConnect}
-                  onClick={handleConnectWhatsApp}
-                >
-                  {savingWhatsApp ? "Conectando..." : "Conectar"}
-                </Button>
-              </div>
-            )}
-          </CardContent>
         </Card>
 
         {/* ── SEÇÃO 3: ALFRED NO WHATSAPP ── */}
         <AlfredWhatsAppSettings />
 
-        {/* ── SEÇÃO 3.5: TELEGRAM ── */}
-        <TelegramConnectCard />
 
 
         {/* ── SEÇÃO 4: MINHAS CARTEIRAS ── */}
