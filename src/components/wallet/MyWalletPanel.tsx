@@ -72,6 +72,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   resetSignal = 0,
   onRequestOpen,
   onRequestClose,
+  pendingTransfer = null,
 }) => {
   const { walletAddress, solBalance, tokens, lock, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
   const { signLegacyTx, validateSignReady } = useSolanaSign();
@@ -100,27 +101,40 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     if (resetSignal > 0) resetSendState();
   }, [resetSignal, resetSendState]);
 
+  const applyTransferRequest = useCallback((detail: any) => {
+    const { to, amount, token, mint, autoReview } = detail || {};
+    if (mint) setSendToken(mint);
+    else if (token) {
+      const upper = String(token).toUpperCase();
+      if (upper === 'SOL') setSendToken('SOL');
+      else {
+        const match = tokens.find(t => (t.symbol || '').toUpperCase() === upper);
+        if (match) setSendToken(match.mint);
+      }
+    }
+    if (to) setSendTo(String(to));
+    if (amount != null) setSendAmount(String(amount));
+    setView(autoReview ? 'review' : 'send');
+  }, [tokens]);
+
+  // Pedido vindo do painel pai (o listener global vive fora do Sheet,
+  // que é desmontado quando fechado).
+  const appliedNonceRef = useRef<number>(0);
+  useEffect(() => {
+    if (!pendingTransfer || pendingTransfer.nonce === appliedNonceRef.current) return;
+    appliedNonceRef.current = pendingTransfer.nonce;
+    applyTransferRequest(pendingTransfer);
+  }, [pendingTransfer, applyTransferRequest]);
+
+  // Listener direto (usado na página /wallet, onde o conteúdo está sempre montado).
   useEffect(() => {
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent).detail || {};
-      const { to, amount, token, mint, autoReview } = detail as any;
       onRequestOpen?.();
-      if (mint) setSendToken(mint);
-      else if (token) {
-        const upper = String(token).toUpperCase();
-        if (upper === 'SOL') setSendToken('SOL');
-        else {
-          const match = tokens.find(t => (t.symbol || '').toUpperCase() === upper);
-          if (match) setSendToken(match.mint);
-        }
-      }
-      if (to) setSendTo(String(to));
-      if (amount != null) setSendAmount(String(amount));
-      setView(autoReview ? 'review' : 'send');
+      applyTransferRequest((e as CustomEvent).detail || {});
     };
     window.addEventListener('alfred-open-transfer', handler as EventListener);
     return () => window.removeEventListener('alfred-open-transfer', handler as EventListener);
-  }, [tokens, onRequestOpen]);
+  }, [applyTransferRequest, onRequestOpen]);
 
   const copyAddress = () => {
     if (walletAddress) {
