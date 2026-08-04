@@ -51,6 +51,12 @@ export interface PositionsSnapshot {
     solEquivalent: number;
     principalSol: number;
     earningsSol: number;
+    /** Principal investido em USD (principalSol × preço SOL) — igual ao card */
+    investedUsd: number;
+    /** Valor de mercado atual em USD — igual ao card */
+    currentUsd: number;
+    /** Variação real COM SINAL (mercado − investido) — igual ao card */
+    variationUsd: number;
     firstDepositAt: string | null;
     daysActive: number;
     apy: number;
