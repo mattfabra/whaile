@@ -160,6 +160,7 @@ export const useSolanaStaking = (
     classicEarnings: null, premiumEarnings: null,
     classicPrincipalSol: 0, premiumPrincipalSol: 0,
     classicFirstDepositAt: null, premiumFirstDepositAt: null,
+    classicInvestedBrl: null, premiumInvestedBrl: null,
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
