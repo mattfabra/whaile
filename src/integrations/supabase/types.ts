@@ -1172,6 +1172,7 @@ export type Database = {
       }
       rwa_investments: {
         Row: {
+          amount_brl: number | null
           amount_usdc: number
           amount_usdy: number
           asset: string
@@ -1181,6 +1182,7 @@ export type Database = {
           wallet_address: string
         }
         Insert: {
+          amount_brl?: number | null
           amount_usdc: number
           amount_usdy: number
           asset?: string
@@ -1190,6 +1192,7 @@ export type Database = {
           wallet_address: string
         }
         Update: {
+          amount_brl?: number | null
           amount_usdc?: number
           amount_usdy?: number
           asset?: string
@@ -1295,6 +1298,7 @@ export type Database = {
       }
       staking_deposits: {
         Row: {
+          amount_brl: number | null
           amount_sol: number
           created_at: string
           exchange_rate: number
@@ -1303,6 +1307,7 @@ export type Database = {
           wallet_address: string
         }
         Insert: {
+          amount_brl?: number | null
           amount_sol: number
           created_at?: string
           exchange_rate: number
@@ -1311,6 +1316,7 @@ export type Database = {
           wallet_address: string
         }
         Update: {
+          amount_brl?: number | null
           amount_sol?: number
           created_at?: string
           exchange_rate?: number
