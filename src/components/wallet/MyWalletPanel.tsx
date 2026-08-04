@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,11 +24,21 @@ interface MyWalletPanelProps {
   onOpenChange: (open: boolean) => void;
 }
 
+export interface PendingTransferRequest {
+  to?: string;
+  amount?: number | string;
+  token?: string;
+  mint?: string | null;
+  autoReview?: boolean;
+  nonce: number;
+}
+
 interface MyWalletContentProps {
   variant?: 'panel' | 'page';
   resetSignal?: number;
   onRequestOpen?: () => void;
   onRequestClose?: () => void;
+  pendingTransfer?: PendingTransferRequest | null;
 }
 
 type PanelView = 'main' | 'send' | 'review';
@@ -62,6 +72,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   resetSignal = 0,
   onRequestOpen,
   onRequestClose,
+  pendingTransfer = null,
 }) => {
   const { walletAddress, solBalance, tokens, lock, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
   const { signLegacyTx, validateSignReady } = useSolanaSign();
@@ -90,27 +101,40 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     if (resetSignal > 0) resetSendState();
   }, [resetSignal, resetSendState]);
 
+  const applyTransferRequest = useCallback((detail: any) => {
+    const { to, amount, token, mint, autoReview } = detail || {};
+    if (mint) setSendToken(mint);
+    else if (token) {
+      const upper = String(token).toUpperCase();
+      if (upper === 'SOL') setSendToken('SOL');
+      else {
+        const match = tokens.find(t => (t.symbol || '').toUpperCase() === upper);
+        if (match) setSendToken(match.mint);
+      }
+    }
+    if (to) setSendTo(String(to));
+    if (amount != null) setSendAmount(String(amount));
+    setView(autoReview ? 'review' : 'send');
+  }, [tokens]);
+
+  // Pedido vindo do painel pai (o listener global vive fora do Sheet,
+  // que é desmontado quando fechado).
+  const appliedNonceRef = useRef<number>(0);
+  useEffect(() => {
+    if (!pendingTransfer || pendingTransfer.nonce === appliedNonceRef.current) return;
+    appliedNonceRef.current = pendingTransfer.nonce;
+    applyTransferRequest(pendingTransfer);
+  }, [pendingTransfer, applyTransferRequest]);
+
+  // Listener direto (usado na página /wallet, onde o conteúdo está sempre montado).
   useEffect(() => {
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent).detail || {};
-      const { to, amount, token, mint, autoReview } = detail as any;
       onRequestOpen?.();
-      if (mint) setSendToken(mint);
-      else if (token) {
-        const upper = String(token).toUpperCase();
-        if (upper === 'SOL') setSendToken('SOL');
-        else {
-          const match = tokens.find(t => (t.symbol || '').toUpperCase() === upper);
-          if (match) setSendToken(match.mint);
-        }
-      }
-      if (to) setSendTo(String(to));
-      if (amount != null) setSendAmount(String(amount));
-      setView(autoReview ? 'review' : 'send');
+      applyTransferRequest((e as CustomEvent).detail || {});
     };
     window.addEventListener('alfred-open-transfer', handler as EventListener);
     return () => window.removeEventListener('alfred-open-transfer', handler as EventListener);
-  }, [tokens, onRequestOpen]);
+  }, [applyTransferRequest, onRequestOpen]);
 
   const copyAddress = () => {
     if (walletAddress) {
@@ -610,6 +634,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
 export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange }) => {
   const [justOpenedAt, setJustOpenedAt] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
+  const [pendingTransfer, setPendingTransfer] = useState<PendingTransferRequest | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -618,6 +643,19 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
       setJustOpenedAt(Date.now());
     }
   }, [open]);
+
+  // Listener global: fica fora do Sheet porque o conteúdo é desmontado
+  // enquanto o painel está fechado (era por isso que o pedido do Alfred sumia).
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = ((e as CustomEvent).detail || {}) as Record<string, unknown>;
+      setPendingTransfer({ ...(detail as any), nonce: Date.now() });
+      onOpenChange(true);
+    };
+    window.addEventListener('alfred-open-transfer', handler as EventListener);
+    return () => window.removeEventListener('alfred-open-transfer', handler as EventListener);
+  }, [onOpenChange]);
+
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -648,6 +686,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
         <MyWalletContent
           variant="panel"
           resetSignal={resetSignal}
+          pendingTransfer={pendingTransfer}
           onRequestOpen={() => onOpenChange(true)}
           onRequestClose={() => onOpenChange(false)}
         />
