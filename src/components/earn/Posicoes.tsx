@@ -54,6 +54,18 @@ const fmtMoney = (usd: number, brl: number | null) =>
   brl ? `R$ ${(usd * brl).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `$ ${usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+/** Valor já em reais (congelado no aporte) — não passa pelo câmbio de hoje. */
+const fmtBrl = (brlValue: number) =>
+  `R$ ${brlValue.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * "Investido" congelado: usa o valor em reais gravado na data do aporte quando
+ * existe; senão converte o principal em USD pelo câmbio atual (linhas antigas).
+ */
+const fmtInvested = (usd: number, brl: number | null, frozenBrl?: number | null) =>
+  frozenBrl && frozenBrl > 0 ? fmtBrl(frozenBrl) : fmtMoney(usd, brl);
+
+
 const fmtYieldMoney = (usd: number, brl: number | null, allowSign = false) => {
   const value = brl ? usd * brl : usd;
   const abs = Math.abs(value);
