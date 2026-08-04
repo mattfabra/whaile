@@ -42,6 +42,8 @@ const TermsOfService = lazy(() => import('../../pages/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('../../pages/PrivacyPolicy'));
 const About = lazy(() => import('../../pages/About'));
 const NotFound = lazy(() => import('../../pages/NotFound'));
+const Diagnostico = lazy(() => import('../../pages/Diagnostico'));
+
 const ConfirmOperation = lazy(() => import('../../pages/ConfirmOperation'));
 
 export const LazyRoutes = () => {
@@ -90,7 +92,11 @@ export const LazyRoutes = () => {
         <Route path="/p2p-insurance" element={<Navigate to="/" replace />} />
         <Route path="/dex/pools/:poolId" element={<Navigate to="/earn?tab=liquidity" replace />} />
         
+        {/* Diagnóstico interno */}
+        <Route path="/diagnostico" element={<Diagnostico />} />
+
         {/* Documentation */}
+
         <Route path="/docs" element={<Documentation />} />
         <Route path="/documentation" element={<Documentation />} />
         <Route path="/install" element={<InstallPWA />} />
