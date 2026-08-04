@@ -24,11 +24,21 @@ interface MyWalletPanelProps {
   onOpenChange: (open: boolean) => void;
 }
 
+export interface PendingTransferRequest {
+  to?: string;
+  amount?: number | string;
+  token?: string;
+  mint?: string | null;
+  autoReview?: boolean;
+  nonce: number;
+}
+
 interface MyWalletContentProps {
   variant?: 'panel' | 'page';
   resetSignal?: number;
   onRequestOpen?: () => void;
   onRequestClose?: () => void;
+  pendingTransfer?: PendingTransferRequest | null;
 }
 
 type PanelView = 'main' | 'send' | 'review';
