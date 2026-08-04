@@ -47,31 +47,43 @@ async function pingFunction(name: string, body: Record<string, unknown>) {
 }
 
 /**
- * Checagem de disponibilidade sem efeito colateral: um preflight CORS valida
- * que a função está publicada e que a origem atual está liberada, sem executar
- * TTS, STT nem consultas Kamino com carteira falsa.
+ * Checagem de disponibilidade sem efeito colateral.
+ *
+ * Importante: não dá para disparar um OPTIONS "na mão" pelo navegador — os
+ * headers Access-Control-Request-* são proibidos e um OPTIONS manual vira ele
+ * mesmo um pedido não simples, que o gateway rejeita antes de chegar na função
+ * (era daí o "Failed to fetch" falso).
+ *
+ * Aqui usamos um POST simples (Content-Type text/plain, sem headers custom),
+ * que não gera preflight. Qualquer resposta HTTP prova que a função está
+ * publicada e que a origem está liberada; 4xx é esperado porque o corpo é vazio.
  */
-async function preflightFunction(name: string, timeoutMs = 12000) {
+async function probeFunction(name: string, timeoutMs = 12000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
-      method: 'OPTIONS',
-      headers: {
-        'Access-Control-Request-Method': 'POST',
-        'Access-Control-Request-Headers': 'authorization, content-type, apikey',
-      },
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: '{}',
       signal: ctrl.signal,
     });
-    if (res.status >= 400) throw new Error(`preflight HTTP ${res.status}`);
+    await res.text().catch(() => '');
     return res.status;
   } catch (e) {
     const msg = (e as Error)?.message || String(e);
-    if (msg.includes('abort')) throw new Error('sem resposta em 12s');
+    if (msg.toLowerCase().includes('abort')) throw new Error('sem resposta em 12s');
     throw new Error(`${msg} (função fora do ar ou origem bloqueada no CORS)`);
   } finally {
     clearTimeout(timer);
   }
+}
+
+function describeProbe(status: number, tolerate5xx = false): Omit<CheckResult, 'durationMs'> {
+  if (status >= 500 && !tolerate5xx) {
+    return { status: 'warn', detail: `responde, mas devolveu HTTP ${status} com corpo vazio (esperado em algumas funções)` };
+  }
+  return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
 }
 
 export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
@@ -184,8 +196,7 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'kamino-ktx',
     run: async () => {
-      const status = await preflightFunction('kamino-ktx');
-      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
+      return describeProbe(await probeFunction('kamino-ktx'));
     },
   },
   {
@@ -202,8 +213,7 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'alfred-tts',
     run: async () => {
-      const status = await preflightFunction('alfred-tts');
-      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
+      return describeProbe(await probeFunction('alfred-tts'));
     },
   },
   {
@@ -211,8 +221,7 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'alfred-stt',
     run: async () => {
-      const status = await preflightFunction('alfred-stt');
-      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
+      return describeProbe(await probeFunction('alfred-stt'), true);
     },
   },
 
