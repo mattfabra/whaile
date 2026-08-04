@@ -379,6 +379,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               ? (staking.classicPrincipalSol ?? 0)
               : (staking.premiumPrincipalSol ?? 0);
             const investedUsd = principalSol * (solPrice ?? 0);
+            // Valor em reais congelado na data do aporte (quando disponível).
+            const investedFrozenBrl = item.type === "classic"
+              ? (staking as any).classicInvestedBrl ?? null
+              : (staking as any).premiumInvestedBrl ?? null;
             // Variação real com sinal: valor de mercado atual − investido.
             const earnUsd = investedUsd > 0 ? usd - investedUsd : earningsSol * (solPrice ?? 0);
             const hasEarnings = Math.abs(earnUsd) > 0.0001;
