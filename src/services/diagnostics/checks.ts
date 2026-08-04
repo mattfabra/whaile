@@ -79,7 +79,7 @@ async function probeFunction(name: string, timeoutMs = 12000) {
   }
 }
 
-function describeProbe(status: number): CheckResult {
+function describeProbe(status: number): Omit<CheckResult, 'durationMs'> {
   if (status >= 500) {
     return { status: 'warn', detail: `responde, mas devolveu HTTP ${status} com corpo vazio (esperado em algumas funções)` };
   }
@@ -196,8 +196,7 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'kamino-ktx',
     run: async () => {
-      const status = await preflightFunction('kamino-ktx');
-      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
+      return describeProbe(await probeFunction('kamino-ktx'));
     },
   },
   {
@@ -214,8 +213,7 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'alfred-tts',
     run: async () => {
-      const status = await preflightFunction('alfred-tts');
-      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
+      return describeProbe(await probeFunction('alfred-tts'));
     },
   },
   {
@@ -223,8 +221,7 @@ export const DIAGNOSTIC_CHECKS: DiagnosticCheck[] = [
     group: 'Funções do servidor',
     label: 'alfred-stt',
     run: async () => {
-      const status = await preflightFunction('alfred-stt');
-      return { status: 'ok', detail: `publicada e liberada no CORS (HTTP ${status})` };
+      return describeProbe(await probeFunction('alfred-stt'));
     },
   },
 
