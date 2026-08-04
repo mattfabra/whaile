@@ -155,8 +155,11 @@ export const useSolanaStaking = (
     }
     return true;
   }, []);
+  // Lock para não inserir compensações duplicadas de auto-heal.
+  const healingRef = useRef<{ classic?: boolean; premium?: boolean }>({});
   const balancesRef = useRef<StakingBalances>(balances);
   balancesRef.current = balances;
+
   const { toast } = useToast();
 
   const connection = useMemo(() => new Connection(RPC_URL, 'confirmed'), []);
