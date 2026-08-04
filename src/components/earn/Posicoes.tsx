@@ -392,7 +392,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmtApy(apy)}% a.a.</p>
                     {investedUsd > 0 && (
-                      <p className="text-xs text-muted-foreground">Investido: {fmtMoney(investedUsd, brlRate)}</p>
+                      <p className="text-xs text-muted-foreground">Investido: {fmtInvested(investedUsd, brlRate, investedFrozenBrl)}</p>
                     )}
                     <p className={`text-xs ${yieldColor}`}>
                       Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
