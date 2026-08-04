@@ -47,7 +47,6 @@ Roteiro fixo, com valores mínimos, executado na mesma ordem. Para cada item: ex
 7. Alfred texto: pedir cada operação acima por texto e conferir o modal (valor certo, botão clicável).
 8. Alfred voz: mesma coisa por voz, conferir áudio e barge-in.
 9. Rendimentos: perguntar "como estão meus rendimentos" e comparar número a número com a aba Posições.
-10. WhatsApp/Telegram: gerar uma operação pendente e confirmar o link.
 
 O resultado de cada rodada fica registrado numa tabela simples (data, item, ok/falhou, observação).
 
