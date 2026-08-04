@@ -444,8 +444,8 @@ export const useSolanaStaking = (
     setBalances(p => ({
       ...p,
       ...(type === 'classic'
-        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null, classicPrincipalSol: 0, classicFirstDepositAt: null }
-        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null, premiumPrincipalSol: 0, premiumFirstDepositAt: null }),
+        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null, classicPrincipalSol: 0, classicFirstDepositAt: null, classicInvestedBrl: null }
+        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null, premiumPrincipalSol: 0, premiumFirstDepositAt: null, premiumInvestedBrl: null }),
     }));
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;
