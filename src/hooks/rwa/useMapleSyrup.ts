@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
+import { usdToBrlNow } from '@/services/exchange/costBasis';
 import { jupiterService } from '@/services/solana/jupiterService';
 import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/services/solana/rpcCache';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
@@ -51,6 +52,8 @@ export const useMapleSyrup = (): UseRwaProduct => {
   const [earningsUsd, setEarningsUsd] = useState(0);
   const [currentValueUsd, setCurrentValueUsd] = useState(0);
   const [variationUsd, setVariationUsd] = useState(0);
+  /** Valor investido em BRL congelado na data dos aportes (null = converter ao vivo) */
+  const [investedBrl, setInvestedBrl] = useState<number | null>(null);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +74,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
       fetchSyrupBalance(address),
       supabase
         .from('rwa_investments' as any)
-        .select('amount_usdc, created_at')
+        .select('amount_usdc, amount_brl, created_at')
         .eq('wallet_address', address)
         .eq('asset', ASSET)
         .order('created_at', { ascending: true }),
@@ -80,6 +83,12 @@ export const useMapleSyrup = (): UseRwaProduct => {
     let earliest: string | null = null;
     if (!dbRows.error && Array.isArray(dbRows.data)) {
       dbBalance = dbRows.data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
+      // Soma dos valores em reais gravados no aporte. Só usamos se TODAS as
+      // linhas tiverem o histórico; senão o card converte pelo câmbio de hoje.
+      const brlRows = (dbRows.data as any[]) || [];
+      const allHaveBrl = brlRows.length > 0 && brlRows.every((r: any) => r?.amount_brl !== null && r?.amount_brl !== undefined);
+      const brlSum = brlRows.reduce((sum: number, r: any) => sum + Number(r?.amount_brl || 0), 0);
+      setInvestedBrl(allHaveBrl && brlSum > 0 ? brlSum : null);
       if (dbBalance < 0) dbBalance = 0;
       earliest = (dbRows.data[0] as any)?.created_at || null;
     }
@@ -171,6 +180,8 @@ export const useMapleSyrup = (): UseRwaProduct => {
             wallet_address: address,
             asset: ASSET,
             amount_usdc: amountUsdc,
+            // Congela o valor em reais do aporte (evita o "Investido" oscilar com o dólar)
+            amount_brl: await usdToBrlNow(amountUsdc),
             amount_usdy: quote.outputAmount,
             tx_hash: result.txSignature || null,
           })
@@ -287,5 +298,5 @@ export const useMapleSyrup = (): UseRwaProduct => {
     }
   }, [address, signVersionedTx, refresh]);
 
-  return { balance, earningsUsd, currentValueUsd: currentValueUsd > 0 ? currentValueUsd : balance, variationUsd, status, error, firstDepositAt, apy, deposit, withdraw, refresh, isReady: hasLoaded };
+  return { balance, investedBrl, earningsUsd, currentValueUsd: currentValueUsd > 0 ? currentValueUsd : balance, variationUsd, status, error, firstDepositAt, apy, deposit, withdraw, refresh, isReady: hasLoaded };
 };

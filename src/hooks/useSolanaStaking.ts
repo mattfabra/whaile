@@ -6,6 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useUnifiedWallet } from '@/contexts/UnifiedWalletContext';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
+import { solToBrlNow } from '@/services/exchange/costBasis';
 
 const RPC_URL = import.meta.env.VITE_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=701d5521-920e-4e1f-81eb-6a1094eb85ef';
 
@@ -31,30 +32,39 @@ interface StakingBalances {
   premiumPrincipalSol: number;
   classicFirstDepositAt: string | null;
   premiumFirstDepositAt: string | null;
+  /** Valor investido em BRL congelado na data dos aportes (null = usar câmbio ao vivo) */
+  classicInvestedBrl: number | null;
+  premiumInvestedBrl: number | null;
 }
 
 // Supabase helpers for deposit tracking
 const getStoredDepositInfo = async (
   walletAddress: string,
   type: StakingType,
-): Promise<{ total: number | null; firstDepositAt: string | null }> => {
+): Promise<{ total: number | null; firstDepositAt: string | null; investedBrl: number | null }> => {
   try {
     const { data, error } = await supabase
       .from('staking_deposits')
-      .select('amount_sol, created_at')
+      .select('amount_sol, amount_brl, created_at')
       .eq('wallet_address', walletAddress)
       .eq('type', type)
       .order('created_at', { ascending: true });
 
-    if (error || !data || data.length === 0) return { total: null, firstDepositAt: null };
+    if (error || !data || data.length === 0) return { total: null, firstDepositAt: null, investedBrl: null };
     const total = data.reduce((sum, row) => sum + Number(row.amount_sol), 0);
     const firstPositive = data.find((row) => Number(row.amount_sol) > 0);
+    // Valor investido em reais CONGELADO: soma do que foi gravado na data de
+    // cada aporte. Só é usado quando todas as linhas têm o valor histórico —
+    // linhas antigas (sem amount_brl) caem no cálculo ao vivo.
+    const allHaveBrl = data.every((row: any) => row.amount_brl !== null && row.amount_brl !== undefined);
+    const investedBrlSum = data.reduce((sum, row: any) => sum + Number(row.amount_brl || 0), 0);
     return {
       total: total > 0 ? total : null,
       firstDepositAt: firstPositive?.created_at ?? null,
+      investedBrl: allHaveBrl && investedBrlSum > 0 ? investedBrlSum : null,
     };
   } catch {
-    return { total: null, firstDepositAt: null };
+    return { total: null, firstDepositAt: null, investedBrl: null };
   }
 };
 
@@ -69,22 +79,36 @@ const addStoredDeposit = async (
   amount: number,
   exchangeRate: number
 ) => {
+  // Congela o valor em reais no momento do aporte para o card não ficar
+  // oscilando com o câmbio / preço do SOL.
+  const amountBrl = await solToBrlNow(amount);
   await supabase.from('staking_deposits').insert({
     wallet_address: walletAddress,
     type,
     amount_sol: amount,
     exchange_rate: exchangeRate,
+    amount_brl: amountBrl,
   });
 };
 
 const subtractStoredDeposit = async (walletAddress: string, type: StakingType, amount: number) => {
+  // No resgate, tiramos a fatia PROPORCIONAL do valor investido histórico —
+  // nunca reconvertendo pelo câmbio de hoje (isso distorceria o principal).
+  const info = await getStoredDepositInfo(walletAddress, type);
+  const totalSol = info.total ?? 0;
+  const amountBrl =
+    info.investedBrl !== null && totalSol > 0
+      ? -Math.min(info.investedBrl, (amount / totalSol) * info.investedBrl)
+      : null;
   await supabase.from('staking_deposits').insert({
     wallet_address: walletAddress,
     type,
     amount_sol: -amount,
     exchange_rate: 1,
+    amount_brl: amountBrl,
   });
 };
+
 
 const getFirstTokenActivityDate = async (
   connection: Connection,
@@ -136,6 +160,7 @@ export const useSolanaStaking = (
     classicEarnings: null, premiumEarnings: null,
     classicPrincipalSol: 0, premiumPrincipalSol: 0,
     classicFirstDepositAt: null, premiumFirstDepositAt: null,
+    classicInvestedBrl: null, premiumInvestedBrl: null,
   });
   const [isLoading, setIsLoading] = useState(false);
   const [isDepositing, setIsDepositing] = useState(false);
@@ -294,6 +319,7 @@ export const useSolanaStaking = (
             classicEarnings: earnings,
             classicPrincipalSol: dbPrincipal,
             classicFirstDepositAt: firstDepositAt,
+            classicInvestedBrl: dbInfo.investedBrl,
           }
         : {
             premiumBalance: read.tokenBalance,
@@ -301,6 +327,7 @@ export const useSolanaStaking = (
             premiumEarnings: earnings,
             premiumPrincipalSol: dbPrincipal,
             premiumFirstDepositAt: firstDepositAt,
+            premiumInvestedBrl: dbInfo.investedBrl,
           }),
     }));
 
@@ -417,8 +444,8 @@ export const useSolanaStaking = (
     setBalances(p => ({
       ...p,
       ...(type === 'classic'
-        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null, classicPrincipalSol: 0, classicFirstDepositAt: null }
-        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null, premiumPrincipalSol: 0, premiumFirstDepositAt: null }),
+        ? { classicBalance: 0, classicSolEquivalent: 0, classicEarnings: null, classicPrincipalSol: 0, classicFirstDepositAt: null, classicInvestedBrl: null }
+        : { premiumBalance: 0, premiumSolEquivalent: 0, premiumEarnings: null, premiumPrincipalSol: 0, premiumFirstDepositAt: null, premiumInvestedBrl: null }),
     }));
     try {
       const service = type === 'classic' ? classicStaking : jitoStaking;

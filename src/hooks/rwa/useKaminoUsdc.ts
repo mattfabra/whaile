@@ -47,7 +47,13 @@ export interface UseRwaProduct {
    */
   currentValueUsd?: number;
   /** Variação em USD com sinal: currentValueUsd - principal investido. */
+  /** Variação em USD com sinal: currentValueUsd - principal investido. */
   variationUsd?: number;
+  /**
+   * Valor investido em BRL CONGELADO na data de cada aporte (soma).
+   * `null`/ausente = não há histórico gravado; a UI converte pelo câmbio atual.
+   */
+  investedBrl?: number | null;
   status: RwaStatus;
   error: string | null;
   firstDepositAt: string | null;

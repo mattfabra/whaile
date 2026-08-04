@@ -54,6 +54,18 @@ const fmtMoney = (usd: number, brl: number | null) =>
   brl ? `R$ ${(usd * brl).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `$ ${usd.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+/** Valor já em reais (congelado no aporte) — não passa pelo câmbio de hoje. */
+const fmtBrl = (brlValue: number) =>
+  `R$ ${brlValue.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * "Investido" congelado: usa o valor em reais gravado na data do aporte quando
+ * existe; senão converte o principal em USD pelo câmbio atual (linhas antigas).
+ */
+const fmtInvested = (usd: number, brl: number | null, frozenBrl?: number | null) =>
+  frozenBrl && frozenBrl > 0 ? fmtBrl(frozenBrl) : fmtMoney(usd, brl);
+
+
 const fmtYieldMoney = (usd: number, brl: number | null, allowSign = false) => {
   const value = brl ? usd * brl : usd;
   const abs = Math.abs(value);
@@ -367,6 +379,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
               ? (staking.classicPrincipalSol ?? 0)
               : (staking.premiumPrincipalSol ?? 0);
             const investedUsd = principalSol * (solPrice ?? 0);
+            // Valor em reais congelado na data do aporte (quando disponível).
+            const investedFrozenBrl = item.type === "classic"
+              ? (staking as any).classicInvestedBrl ?? null
+              : (staking as any).premiumInvestedBrl ?? null;
             // Variação real com sinal: valor de mercado atual − investido.
             const earnUsd = investedUsd > 0 ? usd - investedUsd : earningsSol * (solPrice ?? 0);
             const hasEarnings = Math.abs(earnUsd) > 0.0001;
@@ -380,7 +396,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="text-xs text-muted-foreground">{fmt(item.tokenBalance)} {item.type === "classic" ? "bSOL" : "JitoSOL"} • ~{fmt(item.solEquiv)} SOL</p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmtApy(apy)}% a.a.</p>
                     {investedUsd > 0 && (
-                      <p className="text-xs text-muted-foreground">Investido: {fmtMoney(investedUsd, brlRate)}</p>
+                      <p className="text-xs text-muted-foreground">Investido: {fmtInvested(investedUsd, brlRate, investedFrozenBrl)}</p>
                     )}
                     <p className={`text-xs ${yieldColor}`}>
                       Vale hoje: {fmtMoney(usd, brlRate)} ({fmtRealYield(earnUsd, brlRate)}
@@ -667,7 +683,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtMoney(investedUsd, brlRate)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
+                      Investido: {fmtInvested(investedUsd, brlRate, hook.investedBrl ?? null)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
                     </p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)}</p>
                     <p className={`text-xs ${yieldColor}`}>
