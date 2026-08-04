@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save, Pencil, MessageCircle, Phone } from "lucide-react";
 import { AlfredWhatsAppSettings } from "@/components/settings/AlfredWhatsAppSettings";
-import { TelegramConnectCard } from "@/components/settings/TelegramConnectCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -323,25 +322,6 @@ const Settings: React.FC = () => {
               <p className="text-xs text-muted-foreground">3-20 caracteres. Letras, números e underline apenas.</p>
             </div>
 
-            {/* Emoji avatar */}
-            <div className="space-y-2">
-              <Label>Avatar</Label>
-              <div className="flex flex-wrap gap-2">
-                {ANIMAL_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    onClick={() => handleEmojiSelect(emoji)}
-                    className={`text-2xl w-11 h-11 rounded-xl flex items-center justify-center transition-all
-                      ${selectedEmoji === emoji
-                        ? "bg-primary/20 ring-2 ring-primary scale-110"
-                        : "bg-muted hover:bg-muted/80"
-                      }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </div>
 
             {isEditingName && (
               <Button
@@ -359,63 +339,25 @@ const Settings: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* ── SEÇÃO 2: WHATSAPP ── */}
-        <Card>
+        {/* ── SEÇÃO 2: WHATSAPP (em breve) ── */}
+        <Card className="opacity-80">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <MessageCircle className="h-4 w-4" />
               Conecte seu WhatsApp
+              <span className="ml-auto text-xs font-normal px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                Em breve
+              </span>
             </CardTitle>
-            <CardDescription>Receba alertas e notícias direto no seu WhatsApp.</CardDescription>
+            <CardDescription>
+              Converse com o Alfred sem abrir o app: receba alertas, notícias e faça operações direto pelo WhatsApp.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {whatsappSaved ? (
-              <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border">
-                <div className="flex items-center gap-3">
-                  <Phone className="h-4 w-4 text-green-500" />
-                  <p className="text-sm font-medium">WhatsApp conectado: +{whatsappSaved}</p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive border-destructive/30"
-                  disabled={savingWhatsApp}
-                  onClick={handleDisconnectWhatsApp}
-                >
-                  Desconectar
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label>Número do WhatsApp</Label>
-                  <Input
-                    value={whatsappInput}
-                    onChange={(e) => setWhatsappInput(e.target.value)}
-                    placeholder="+55 11 99999-9999"
-                    className="text-sm"
-                  />
-                  {whatsappDigits.length > 0 && whatsappDigits.length < 10 && (
-                    <p className="text-xs text-destructive">Digite um número de WhatsApp válido com DDD</p>
-                  )}
-                </div>
-                <Button
-                  size="sm"
-                  disabled={savingWhatsApp || !canConnect}
-                  onClick={handleConnectWhatsApp}
-                >
-                  {savingWhatsApp ? "Conectando..." : "Conectar"}
-                </Button>
-              </div>
-            )}
-          </CardContent>
         </Card>
 
         {/* ── SEÇÃO 3: ALFRED NO WHATSAPP ── */}
         <AlfredWhatsAppSettings />
 
-        {/* ── SEÇÃO 3.5: TELEGRAM ── */}
-        <TelegramConnectCard />
 
 
         {/* ── SEÇÃO 4: MINHAS CARTEIRAS ── */}
