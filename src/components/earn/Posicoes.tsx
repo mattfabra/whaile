@@ -683,7 +683,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                   <div className="min-w-0">
                     <p className="font-medium">{name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Investido: {fmtMoney(investedUsd, brlRate)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
+                      Investido: {fmtInvested(investedUsd, brlRate, hook.investedBrl ?? null)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
                     </p>
                     <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)}</p>
                     <p className={`text-xs ${yieldColor}`}>
