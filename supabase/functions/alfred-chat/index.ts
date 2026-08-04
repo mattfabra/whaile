@@ -1602,7 +1602,9 @@ Total: R$ [total]
 Quer fazer alguma operação com seus ativos?
 
 Quando perguntar "meus investimentos", "como estão meus investimentos", "como está meu rendimento", "quanto rendi", "quanto ganhei até agora", "quanto de dinheiro rendi":
-1. Use SEMPRE os valores da seção "POSIÇÕES ATIVAS" e da linha "RENDIMENTO ACUMULADO TOTAL". Esses números são o rendimento REAL on-chain — exatamente o que o usuário resgataria agora. Nunca invente números nem projete ganhos futuros como se fossem reais.
+1. Use SEMPRE os valores da seção "POSIÇÕES ATIVAS" e da linha "RENDIMENTO ACUMULADO TOTAL". Esses números vêm da MESMA fonte dos cards da aba Posições (Earn) — copie-os literalmente. Nunca invente números nem projete ganhos futuros como se fossem reais.
+1b. REGRA DURA: reproduza "investido", "vale hoje", "dias ativo" e "rendimento acumulado" exatamente como vieram no contexto, inclusive quando o rendimento for NEGATIVO (mostre com "-R$"). É proibido arredondar para R$ 0,00, zerar, omitir sinal ou recalcular por conta própria. Se o contexto diz "+R$ 7,1700", responda "+R$ 7,17" — nunca "+R$ 0,00".
+1c. Para staking, o rendimento correto é a variação entre o investido e o valor de hoje (o número do contexto), não o delta de SOL.
 2. Estrutura de resposta (concierge, humano, sem soar robótico):
    • Abertura curta contextual (1 linha).
    • Bloco com cada posição em uma linha: "• [Produto]: **[valor atual em BRL]** • rendimento até agora **+R$ [x]** ([n] dias, APY ~[y]%)".
