@@ -237,17 +237,35 @@ export const useSolanaStaking = (
     // Auto-heal ghost positions: on-chain confirmed 0 but DB still has residual
     // principal (from prior withdraw rounding). Insert a compensating negative
     // entry so getStoredDeposit returns 0 and the UI stops showing a phantom.
-    if (read.tokenBalance < EPS && withdrawingTypeRef.current !== type) {
-      const dbResidual = await getStoredDeposit(walletAddress, type);
-      if (dbResidual && dbResidual > EPS) {
-        console.warn(`[useSolanaStaking] auto-healing ghost ${type} position: zeroing DB residual of ${dbResidual} SOL`);
-        try {
+    //
+    // SEGURANÇA: só executa quando temos CERTEZA de que a posição foi zerada —
+    // ou seja, logo após um resgate (recentlyWithdrawn) ou quando já tínhamos
+    // saldo em memória e ele foi a zero. Um RPC que retorna 0 transitoriamente
+    // no primeiro carregamento NÃO pode apagar o principal do usuário.
+    const zeroIsTrustworthy =
+      isRecentlyWithdrawn(type) || prevToken > EPS || contextBalanceFor(type) > EPS;
+    if (
+      read.tokenBalance < EPS &&
+      withdrawingTypeRef.current !== type &&
+      zeroIsTrustworthy &&
+      !healingRef.current[type]
+    ) {
+      healingRef.current[type] = true;
+      try {
+        // Segunda leitura de confirmação — evita apagar principal por RPC instável.
+        const confirm = await readType(type);
+        const dbResidual = await getStoredDeposit(walletAddress, type);
+        if (confirm.tokenBalance < EPS && dbResidual && dbResidual > EPS) {
+          console.warn(`[useSolanaStaking] auto-healing ghost ${type} position: zeroing DB residual of ${dbResidual} SOL`);
           await subtractStoredDeposit(walletAddress, type, dbResidual);
-        } catch (e) {
-          console.error('[useSolanaStaking] failed to auto-heal residual:', e);
         }
+      } catch (e) {
+        console.error('[useSolanaStaking] failed to auto-heal residual:', e);
+      } finally {
+        healingRef.current[type] = false;
       }
     }
+
 
     // Principal do DB = valor exato que o usuário pediu para investir (sem
     // sofrer slippage/spread do swap SOLLST). É o que exibimos como "valor
