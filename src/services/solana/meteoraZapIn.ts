@@ -197,85 +197,17 @@ export async function getZapInPreview(
   };
 }
 
-/**
- * Total SOL reservation used at deposit time (rent buffer + priority-fee headroom
- * + last-mile cushion). Mirrors the constants used inside `executeZapIn` so the
- * upstream validators and UI advertise the SAME cap the runtime enforces.
- */
-export const LIQUIDITY_SOL_TOTAL_RESERVE = 0.10;
+// Regras puras (constantes + validação de saldo) vivem em `liquidityRules.ts`
+// para poderem ser testadas sem carregar o SDK do Meteora.
+export {
+  LIQUIDITY_SOL_TOTAL_RESERVE,
+  LIQUIDITY_MIN_HARD_BRL,
+  LIQUIDITY_MIN_RECOMMENDED_BRL,
+  LIQUIDITY_FIXED_COST_SOL_ESTIMATE,
+  validateZapInBalance,
+} from './liquidityRules';
 
-/**
- * Valor mínimo (em R$) para abrir uma posição de liquidez.
- * Abaixo disso, os custos fixos da rede (aluguel da posição + taxas)
- * — ~0.07 SOL — comem uma fatia grande do depósito. Ver mem://features/solana/liquidity-implementation-spec.
- *
- * - HARD: bloqueio duro (botão desabilitado, Alfred não abre modal).
- * - RECOMMENDED: aviso amarelo, mas usuário pode prosseguir.
- * - FIXED_COST_SOL_ESTIMATE: usado para calcular o custo em BRL em tempo real.
- */
-export const LIQUIDITY_MIN_HARD_BRL = 80;
-export const LIQUIDITY_MIN_RECOMMENDED_BRL = 150;
-export const LIQUIDITY_FIXED_COST_SOL_ESTIMATE = 0.07;
 
-/**
- * Validate user has enough balance for the zap-in.
- *
- * When the pool contains SOL and the user pays with SOL, the wallet must retain
- * TOTAL_RESERVE **on top of** the amount that will leave (half swapped, half
- * deposited as the SOL leg). Same net rule as stable-source pools, but we keep
- * the flag to phrase the error and compute the max clearly.
- */
-export function validateZapInBalance(
-  source: ZapSourceToken,
-  sourceAmount: number,
-  solBalance: number,
-  usdcBalance: number,
-  usdtBalance: number,
-  poolContainsSol: boolean = true,
-): { ok: boolean; error?: string; maxDepositable?: number } {
-  if (sourceAmount <= 0) return { ok: false, error: 'Valor inválido.' };
-
-  const RESERVE = LIQUIDITY_SOL_TOTAL_RESERVE;
-
-  if (source === 'SOL') {
-    if (solBalance < RESERVE) {
-      return {
-        ok: false,
-        maxDepositable: 0,
-        error: `Você precisa de pelo menos ${RESERVE.toFixed(2)} SOL livre na carteira só para taxa de rede e aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
-      };
-    }
-    const needed = sourceAmount + RESERVE;
-    if (solBalance < needed) {
-      const maxDepositable = Math.max(0, solBalance - RESERVE);
-      const extraHint = poolContainsSol
-        ? ' Como este par contém SOL, metade fica como perna SOL do depósito e metade é convertida no outro token — os dois lados saem do seu saldo.'
-        : '';
-      return {
-        ok: false,
-        maxDepositable,
-        error: `Você tem ${solBalance.toFixed(4)} SOL. Para depositar ${sourceAmount.toFixed(4)} SOL precisaria de ${needed.toFixed(4)} SOL (depósito + ${RESERVE.toFixed(2)} reservados para rede/rent).${extraHint} Reduza para no máximo ${maxDepositable.toFixed(4)} SOL.`,
-      };
-    }
-    return { ok: true, maxDepositable: Math.max(0, solBalance - RESERVE) };
-  }
-
-  if (solBalance < RESERVE) {
-    return {
-      ok: false,
-      error: `Você precisa de pelo menos ${RESERVE.toFixed(2)} SOL na carteira para pagar a taxa de rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`,
-    };
-  }
-  const balance = source === 'USDC' ? usdcBalance : usdtBalance;
-  if (balance < sourceAmount) {
-    return {
-      ok: false,
-      maxDepositable: balance,
-      error: `Saldo insuficiente de ${source}. Você tem ${balance.toFixed(2)} e precisa de ${sourceAmount.toFixed(2)}.`,
-    };
-  }
-  return { ok: true, maxDepositable: balance };
-}
 
 
 /**
