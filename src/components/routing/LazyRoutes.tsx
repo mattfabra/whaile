@@ -92,7 +92,11 @@ export const LazyRoutes = () => {
         <Route path="/p2p-insurance" element={<Navigate to="/" replace />} />
         <Route path="/dex/pools/:poolId" element={<Navigate to="/earn?tab=liquidity" replace />} />
         
+        {/* Diagnóstico interno */}
+        <Route path="/diagnostico" element={<Diagnostico />} />
+
         {/* Documentation */}
+
         <Route path="/docs" element={<Documentation />} />
         <Route path="/documentation" element={<Documentation />} />
         <Route path="/install" element={<InstallPWA />} />
