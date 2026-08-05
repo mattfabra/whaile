@@ -69,8 +69,8 @@ describe('Buffer de SOL na liquidez', () => {
 });
 
 describe('Valor mínimo de liquidez', () => {
-  it('mantém o bloqueio duro em R$ 80 e o aviso em R$ 150', () => {
-    expect(LIQUIDITY_MIN_HARD_BRL).toBe(80);
+  it('mantém o bloqueio duro em R$ 50 e o aviso em R$ 150', () => {
+    expect(LIQUIDITY_MIN_HARD_BRL).toBe(50);
     expect(LIQUIDITY_MIN_RECOMMENDED_BRL).toBe(150);
     expect(LIQUIDITY_MIN_RECOMMENDED_BRL).toBeGreaterThan(LIQUIDITY_MIN_HARD_BRL);
   });

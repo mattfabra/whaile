@@ -96,7 +96,7 @@ export const SolanaLiquidityPools = () => {
                 <div className="flex items-center gap-1">
                   <Badge variant="secondary" className="text-xs">
                     {pool.estimatedApy > 0 && pool.estimatedApy <= 300
-                      ? `~${pool.estimatedApy.toFixed(1)}% estimado ao ano`
+                      ? `~${pool.estimatedApy.toFixed(1)}% ao ano`
                       : 'Rendimento variável'}
                   </Badge>
                   <TooltipProvider>
@@ -104,12 +104,16 @@ export const SolanaLiquidityPools = () => {
                       <TooltipTrigger asChild>
                         <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
                       </TooltipTrigger>
-                      <TooltipContent className="max-w-[220px] text-xs">
-                        O rendimento varia conforme o volume de trocas realizadas neste par. Quanto mais trocas, maior o seu ganho.
+                      <TooltipContent className="max-w-[240px] text-xs">
+                        {pool.apyLow && pool.apyHigh && pool.apyHigh > pool.apyLow
+                          ? `Nos últimos dias variou entre ${pool.apyLow.toFixed(1)}% e ${pool.apyHigh.toFixed(1)}% ao ano. `
+                          : ''}
+                        O rendimento vem das taxas das trocas feitas neste par e muda todo dia. Rendimento passado não garante rendimento futuro.
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 </div>
+
               </div>
             </CardHeader>
             <CardContent className="space-y-4">

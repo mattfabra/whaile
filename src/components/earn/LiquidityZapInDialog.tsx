@@ -20,7 +20,10 @@ import {
   LIQUIDITY_SOL_TOTAL_RESERVE,
   LIQUIDITY_MIN_HARD_BRL,
   LIQUIDITY_MIN_RECOMMENDED_BRL,
-} from '@/services/solana/meteoraZapIn';
+  LIQUIDITY_RENT_DEPOSIT_SOL,
+  LIQUIDITY_NETWORK_FEE_SOL,
+  LIQUIDITY_SWAP_SPREAD_PCT,
+} from '@/services/solana/liquidityRules';
 
 
 import { ZapInPreview, ZapSourceToken } from '@/services/solana/meteoraZapIn';
@@ -178,8 +181,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
-  // Fixed network cost shown to the user (rent + fees) in BRL.
-  const fixedCostBrl = useMemo(() => LIQUIDITY_SOL_TOTAL_RESERVE * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
+  // Caução (rent) devolvida ao encerrar a posição vs. custo realmente gasto.
+  const rentDepositBrl = useMemo(() => LIQUIDITY_RENT_DEPOSIT_SOL * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
+  const networkFeeBrl = useMemo(() => LIQUIDITY_NETWORK_FEE_SOL * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
 
 
   // Distinguishing "no balance" from "no reserve for fees"
@@ -251,7 +255,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const fmtBrl = (v: number) =>
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-  const apy = pool && pool.estimatedApy > 0 ? pool.estimatedApy / 100 : 0.10;
+  // Número principal = mediana das janelas recentes; simulação usa o piso da
+  // faixa para não prometer mais do que a pool costuma entregar.
+  const apyMedian = pool && pool.estimatedApy > 0 ? pool.estimatedApy : 0;
+  const apyLow = pool?.apyLow && pool.apyLow > 0 ? pool.apyLow : apyMedian;
+  const apyHigh = pool?.apyHigh && pool.apyHigh > 0 ? pool.apyHigh : apyMedian;
+  const apy = (apyLow > 0 ? apyLow : 10) / 100;
   const brlNum = parseBrlInput(brlAmount) || 0;
   // Juros compostos diários (padrão Whaile mem://features/earn/yield-simulation-standard)
   const dailyRate = apy / 365;
@@ -318,13 +327,25 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Fixed network cost — single, prominent explanation */}
+          {/* Custos: caução devolvida vs. custo real */}
           <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-start gap-2">
             <Info className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
-            <p className="text-xs text-primary">
-              Custo fixo da rede: {fmtBrl(fixedCostBrl)} (aluguel da posição + taxas), independente do valor investido. Por isso o mínimo é {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} e recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}+.
-            </p>
+            <div className="text-xs text-primary space-y-1">
+              <p>
+                <span className="font-semibold">Caução da posição: {fmtBrl(rentDepositBrl)}</span> — fica bloqueada na rede e volta pra sua carteira quando você encerrar.
+              </p>
+              <p>
+                <span className="font-semibold">
+                  Custo real da operação: {fmtBrl(networkFeeBrl + brlNum * LIQUIDITY_SWAP_SPREAD_PCT)}
+                </span>{' '}
+                (taxa de rede + spread das conversões, ~{(LIQUIDITY_SWAP_SPREAD_PCT * 100).toFixed(0)}% do valor).
+              </p>
+              <p className="text-primary/80">
+                Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}; a partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} a caução pesa menos no seu capital.
+              </p>
+            </div>
           </div>
+
 
           {/* Source selector — inline buttons (no portal) */}
           <div>
@@ -420,15 +441,18 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           {brlNum > 0 && !belowHardMin && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Rendimento estimado</span>
-                <span>
-                  {pool && pool.estimatedApy > 0
-                    ? `~${pool.estimatedApy.toFixed(1)}% ao ano`
-                    : 'Rendimento variável (~10%)'}
+                <span className="text-muted-foreground">Rendimento recente</span>
+                <span className="text-right">
+                  {apyMedian > 0 ? `~${apyMedian.toFixed(1)}% ao ano` : 'Variável'}
                 </span>
               </div>
+              {apyHigh > apyLow && (
+                <p className="text-xs text-muted-foreground -mt-1">
+                  Variou entre {apyLow.toFixed(1)}% e {apyHigh.toFixed(1)}% ao ano nos últimos dias.
+                </p>
+              )}
               <div className="border-t border-border pt-2 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado:</p>
+                <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado (cenário conservador):</p>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Em 1 mês</span>
                   <span className="text-accent font-medium">+{fmtBrl(gain1m)} estimado</span>
@@ -443,8 +467,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Taxa Whaile de 5% sobre o rendimento será descontada no resgate.
+                Rendimento passado não garante rendimento futuro. Taxa Whaile de 5% sobre o rendimento é descontada no resgate.
               </p>
+
             </div>
           )}
 
