@@ -67,6 +67,10 @@ export interface LiquidityPoolInfo {
   tokenA: { symbol: string; displayName: string; mint: string; decimals: number };
   tokenB: { symbol: string; displayName: string; mint: string; decimals: number };
   estimatedApy: number;
+  /** Menor APY observado nas janelas 1h/6h/24h (faixa exibida ao usuário). */
+  apyLow?: number | null;
+  /** Maior APY observado nas janelas 1h/6h/24h. */
+  apyHigh?: number | null;
   tvl: number | null;
   feeRate: number | null;
   activeBinId: number | null;
