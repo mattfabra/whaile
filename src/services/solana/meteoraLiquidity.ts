@@ -259,9 +259,14 @@ function parseProgramErrorLogs(error: any, tokenASymbol: string, tokenBSymbol: s
   return null;
 }
 
-// Fetch real APY/TVL data from DexScreener API
-async function fetchDexScreenerData(): Promise<Record<string, { apy: number; tvl: number; volume24h: number }>> {
-  const result: Record<string, { apy: number; tvl: number; volume24h: number }> = {};
+// Fetch real APY/TVL data from DexScreener API.
+//
+// APY de pool DLMM oscila MUITO. Anualizar apenas as últimas 24h produz
+// números irreais (ex.: 112% a.a. num dia de volume alto). Por isso
+// calculamos o APY em três janelas (1h, 6h, 24h), usamos a MEDIANA como
+// número principal e min/max como faixa exibida ao usuário.
+async function fetchDexScreenerData(): Promise<Record<string, { apy: number; apyLow: number; apyHigh: number; tvl: number; volume24h: number }>> {
+  const result: Record<string, { apy: number; apyLow: number; apyHigh: number; tvl: number; volume24h: number }> = {};
   try {
     const addresses = Object.entries(LIQUIDITY_POOLS).map(([, p]) => p.address).join(',');
     const resp = await fetch(`https://api.dexscreener.com/latest/dex/pairs/solana/${addresses}`);
@@ -274,18 +279,38 @@ async function fetchDexScreenerData(): Promise<Record<string, { apy: number; tvl
 
       const volume24h = pair.volume?.h24 || 0;
       const liquidity = pair.liquidity?.usd || 0;
-      // Note: APY recalculated below in getLiquidityPoolsInfo using real Meteora feeRate
-      // when SDK is available. This 0.3% is a fallback only.
-      const dailyFees = volume24h * 0.003;
-      const apy = liquidity > 0 ? (dailyFees / liquidity) * 365 * 100 : 0;
+      // Note: fee rate refined below with the real Meteora baseFactor when the
+      // SDK is available. 0.3% is a fallback only.
+      const feeRate = 0.003;
 
-      result[poolEntry[0]] = { apy: Math.round(apy * 10) / 10, tvl: liquidity, volume24h };
+      const annualize = (dailyVolume: number) =>
+        liquidity > 0 ? ((dailyVolume * feeRate) / liquidity) * 365 * 100 : 0;
+
+      const samples = [
+        annualize(volume24h),
+        annualize((pair.volume?.h6 || 0) * 4),
+        annualize((pair.volume?.h1 || 0) * 24),
+      ].filter((v) => Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
+
+      const apy = samples.length ? samples[Math.floor(samples.length / 2)] : 0;
+      const apyLow = samples.length ? samples[0] : 0;
+      const apyHigh = samples.length ? samples[samples.length - 1] : 0;
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+
+      result[poolEntry[0]] = {
+        apy: r1(apy),
+        apyLow: r1(apyLow),
+        apyHigh: r1(apyHigh),
+        tvl: liquidity,
+        volume24h,
+      };
     }
   } catch (err) {
     console.warn('[MeteoraLiquidity] DexScreener fetch failed:', err);
   }
   return result;
 }
+
 
 function toAtomicUnits(amount: number, decimals: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
