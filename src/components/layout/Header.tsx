@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { LogOut, Settings, Lock, Wallet, ExternalLink } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { MyWalletPanel } from "@/components/wallet/MyWalletPanel";
@@ -23,7 +22,6 @@ const abbreviateAddress = (addr: string) =>
 
 export const Header = () => {
   const navigate = useNavigate();
-  const { user: supabaseUser, profile, signOut } = useAuth();
   const { isAuthenticated, isConnected, walletAddress, isLocked, login, connectExternalWallet, logout, externalWalletClientType } = useUnifiedWallet();
   const location = useLocation();
   const isMobile = useIsMobile();
@@ -31,13 +29,6 @@ export const Header = () => {
   const [walletPanelOpen, setWalletPanelOpen] = useState(false);
   const [unlockModalOpen, setUnlockModalOpen] = useState(false);
 
-  const handleAuthAction = async () => {
-    if (supabaseUser) {
-      await signOut();
-    } else {
-      navigate('/auth');
-    }
-  };
 
   // Ensure theme is applied whenever Header is rendered or route changes
   useEffect(() => {
@@ -86,69 +77,48 @@ export const Header = () => {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="px-4 py-3">
-        <div className="flex flex-col items-center">
-          <div className="flex items-center justify-center w-full relative">
-            <div className="flex flex-col items-center">
-              <h1 className="text-3xl font-bold text-center tracking-tight">🐳 WhAiLe</h1>
-              <p className="text-sm text-muted-foreground text-center font-medium">Plataforma de investimentos com IA</p>
-            </div>
-            {(supabaseUser && profile) && (
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <button className="absolute right-0 flex flex-col items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity min-h-0">
-                    <div className="w-9 h-9 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-base">
-                      {profile.preferences?.emoji || "👤"}
-                    </div>
-                    <span className="text-[10px] text-muted-foreground leading-tight max-w-[70px] truncate">
-                      {profile.display_name || "Usuário"}
-                    </span>
-                  </button>
-                </DropdownMenuTrigger>
-                 <DropdownMenuContent align="end" className="w-40" onCloseAutoFocus={(e) => e.preventDefault()}>
-                  <DropdownMenuItem onClick={handleAuthAction} className="cursor-pointer text-destructive">
-                    <LogOut className="h-3.5 w-3.5 mr-2" />
-                    Sair
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+      <div className="w-full max-w-full overflow-x-hidden px-3 py-2">
+        <div className="flex flex-col items-center gap-2">
+          {/* Brand */}
+          <div className="flex flex-col items-center leading-tight">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Whaile</h1>
+            <p className="text-[11px] sm:text-xs text-muted-foreground font-medium">
+              Plataforma de investimentos com IA
+            </p>
           </div>
 
           {/* Wallet section */}
-          <div className="flex items-center justify-center gap-2 mt-2 w-full">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 w-full min-w-0">
             {!isConnected ? (
               <>
-                <Button onClick={handleWalletButtonClick} variant="default" size="sm" className="gap-2">
-                  <Wallet className="h-4 w-4" />
+                <Button onClick={handleWalletButtonClick} variant="default" size="sm" className="gap-1.5 h-8">
+                  <Wallet className="h-3.5 w-3.5" />
                   <span className="text-xs">Whaile Wallet</span>
                 </Button>
-                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" className="gap-2">
-                  <ExternalLink className="h-4 w-4" />
-                  <span className="text-xs">Conectar wallet externa</span>
+                <Button onClick={() => connectExternalWallet()} variant="outline" size="sm" className="gap-1.5 h-8">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span className="text-xs">Wallet externa</span>
                 </Button>
               </>
             ) : isLocked ? (
-              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" className="gap-2">
-                <Lock className="h-4 w-4" />
+              <Button onClick={handleWalletButtonClick} variant="outline" size="sm" className="gap-1.5 h-8">
+                <Lock className="h-3.5 w-3.5" />
                 <span className="text-xs">Whaile Wallet</span>
               </Button>
             ) : (
-              <div className="flex items-center gap-2">
+              <>
                 {/* Solana network indicator */}
-                <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-muted/50 border border-border">
-                  <div className="w-3 h-3 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195]" />
+                <div className="flex items-center gap-1 px-2 h-8 rounded-md bg-muted/50 border border-border">
+                  <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195]" />
                   <span className="text-[10px] text-muted-foreground">Solana</span>
                 </div>
 
-                {/* External wallet badge (Phantom, Solflare, etc.) */}
                 <ExternalWalletBadge clientType={externalWalletClientType} />
-
 
                 {/* Address dropdown */}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-1 text-xs font-mono">
+                    <Button variant="outline" size="sm" className="h-8 gap-1 text-xs font-mono max-w-[110px] truncate">
                       {walletAddress ? abbreviateAddress(walletAddress) : '...'}
                     </Button>
                   </DropdownMenuTrigger>
@@ -160,39 +130,35 @@ export const Header = () => {
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                {/* Add Funds button */}
                 <AddFundsButton
                   label="Adicionar fundos"
-                  className="gap-1 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold"
+                  className="h-8 gap-1 bg-gradient-to-r from-primary to-accent text-primary-foreground font-semibold"
                 />
 
-                {/* My Wallet button */}
                 <Button
                   onPointerDown={(event) => event.stopPropagation()}
                   onTouchStart={(event) => event.stopPropagation()}
                   onClick={handleOpenWallet}
                   variant="default"
                   size="sm"
-                  className="gap-1 text-xs"
+                  className="h-8 gap-1 text-xs"
                 >
                   <Wallet className="h-3.5 w-3.5" />
-                  My Wallet
+                  Minha carteira
                 </Button>
-              </div>
+              </>
             )}
-          </div>
-        </div>
 
-        <div className="flex justify-center items-center gap-2 mt-3 flex-wrap">
-          <Button
-            onClick={() => navigate('/settings')}
-            variant="outline"
-            className={`gap-1 px-3 py-1 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
-            size="sm"
-          >
-            <Settings className="h-4 w-4" />
-            <span className="text-xs">Configurações</span>
-          </Button>
+            <Button
+              onClick={() => navigate('/settings')}
+              variant="outline"
+              size="sm"
+              aria-label="Configurações"
+              className={`h-8 w-8 p-0 ${location.pathname === '/settings' ? 'bg-accent text-accent-foreground' : ''}`}
+            >
+              <Settings className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -202,3 +168,4 @@ export const Header = () => {
     </header>
   );
 };
+
