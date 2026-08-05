@@ -90,36 +90,31 @@ export const Header = () => {
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="px-4 py-3">
         <div className="flex flex-col items-center">
-          <div className="flex items-center justify-between w-full">
-            <div className="w-10"></div>
+          <div className="flex items-center justify-center w-full relative">
             <div className="flex flex-col items-center">
-              <h1 className="text-2xl font-bold text-center">🐳 WhAiLe</h1>
-              <p className="text-xs text-muted-foreground text-center">Plataforma de investimentos com IA</p>
+              <h1 className="text-3xl font-bold text-center tracking-tight">🐳 WhAiLe</h1>
+              <p className="text-sm text-muted-foreground text-center font-medium">Plataforma de investimentos com IA</p>
             </div>
-            <div className="flex items-center gap-2">
-              <SecurityAlerts />
-              <NotificationCenter />
-              {(supabaseUser && profile) && (
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger asChild>
-                    <button className="flex flex-col items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity min-h-0">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-base">
-                        {profile.preferences?.emoji || "👤"}
-                      </div>
-                      <span className="text-[9px] text-muted-foreground leading-tight max-w-[60px] truncate">
-                        {profile.display_name || "Usuário"}
-                      </span>
-                    </button>
-                  </DropdownMenuTrigger>
-                   <DropdownMenuContent align="end" className="w-40" onCloseAutoFocus={(e) => e.preventDefault()}>
-                    <DropdownMenuItem onClick={handleAuthAction} className="cursor-pointer text-destructive">
-                      <LogOut className="h-3.5 w-3.5 mr-2" />
-                      Sair
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
+            {(supabaseUser && profile) && (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <button className="absolute right-0 flex flex-col items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity min-h-0">
+                    <div className="w-9 h-9 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-base">
+                      {profile.preferences?.emoji || "👤"}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground leading-tight max-w-[70px] truncate">
+                      {profile.display_name || "Usuário"}
+                    </span>
+                  </button>
+                </DropdownMenuTrigger>
+                 <DropdownMenuContent align="end" className="w-40" onCloseAutoFocus={(e) => e.preventDefault()}>
+                  <DropdownMenuItem onClick={handleAuthAction} className="cursor-pointer text-destructive">
+                    <LogOut className="h-3.5 w-3.5 mr-2" />
+                    Sair
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
 
           {/* Wallet section */}
