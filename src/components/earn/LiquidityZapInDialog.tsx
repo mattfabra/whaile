@@ -300,17 +300,6 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
               </div>
             </div>
           )}
-          {!exceedsBalance && solInsufficient && (
-            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex items-start gap-2">
-              <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
-              <div className="text-xs text-foreground space-y-1">
-                <p className="font-semibold">Reserve SOL para taxas de rede</p>
-                <p className="text-muted-foreground">
-                  Mantenha pelo menos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre na carteira para cobrir taxas e rent. Saldo atual: {solBalance.toFixed(4)} SOL.
-                </p>
-              </div>
-            </div>
-          )}
 
           {/* BRL input */}
           <div>
