@@ -332,22 +332,17 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             </div>
             {belowHardMin && (
               <p className="text-xs text-destructive mt-1">
-                Valor muito baixo. Adicionar liquidez tem um custo fixo de rede de aproximadamente{' '}
-                {fixedCostBrl > 0 ? `${fmtBrl(fixedCostBrl)} ` : '~R$ 70 '}
-                (aluguel da posição + taxas), independente do valor investido — com menos de{' '}
-                {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} boa parte do seu depósito viraria taxa. Mínimo: {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.
+                Mínimo de {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.
               </p>
             )}
             {belowRecommended && (
               <p className="text-xs text-warning mt-1">
-                Nesse valor os custos fixos da rede (~{fixedCostBrl > 0 ? fmtBrl(fixedCostBrl) : 'R$ 70'}) representam uma fatia grande do seu depósito.
-                Recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} ou mais pra fazer o investimento render melhor.
+                A partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} o investimento rende melhor.
               </p>
             )}
             {!belowHardMin && !belowRecommended && brlNum === 0 && (
               <p className="text-[11px] text-muted-foreground mt-1">
-                Custo fixo da rede: ~{fixedCostBrl > 0 ? fmtBrl(fixedCostBrl) : 'R$ 70'} (aluguel da posição + taxas), independente do valor investido.
-                Por isso o mínimo é {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} e recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}+.
+                Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} · recomendado {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}
               </p>
             )}
           </div>
@@ -384,24 +379,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             </div>
             {sourceAmount > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
-                Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}. {sourceFeeNotice}
+                Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}
               </p>
             )}
-            {source === 'SOL' && solBalance > 0 && (() => {
+            {source === 'SOL' && solBalance > 0 && solUsd > 0 && (() => {
               const availableBrl = Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe;
-              if (availableBrl < LIQUIDITY_MIN_HARD_BRL) {
-                return (
-                  <p className="text-[11px] text-destructive mt-1">
-                    Seu saldo em SOL não cobre o mínimo pra abrir uma posição de liquidez ({fmtBrl(LIQUIDITY_MIN_HARD_BRL)} + reserva de rede). Você tem {solBalance.toFixed(4)} SOL (~{fmtBrl(solBalance * solUsd * usdBrlSafe)}).
-                  </p>
-                );
-              }
+              const cls = availableBrl < LIQUIDITY_MIN_HARD_BRL ? 'text-destructive' : 'text-muted-foreground';
               return (
-                <p className="text-[11px] text-muted-foreground mt-1">
-                  Disponível para depositar em SOL: até ~{fmtBrl(availableBrl)} (deixamos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL de reserva pra taxas).
+                <p className={cn('text-[11px] mt-1', cls)}>
+                  Dá pra investir até {fmtBrl(availableBrl)} (guardamos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL para a taxa de rede).
                 </p>
               );
             })()}
+
             {source === 'SOL' && solUsd === 0 && (
               <p className="text-xs text-warning mt-1 flex items-center gap-1">
                 <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
