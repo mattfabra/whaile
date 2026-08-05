@@ -172,12 +172,13 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     return usdtBalance;
   }, [source, solBalance, usdcBalance, usdtBalance]);
 
-  // BRL value of each token's NET available balance (after reserve for SOL).
+  // BRL value of the FULL balance of each token (what the user really has).
   const balancesBrl = useMemo(() => ({
-    SOL: Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe,
+    SOL: solBalance * solUsd * usdBrlSafe,
     USDC: usdcBalance * usdBrlSafe,
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
+
 
   // Distinguishing "no balance" from "no reserve for fees"
   const rawBalance =
