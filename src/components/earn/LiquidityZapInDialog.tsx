@@ -255,7 +255,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const fmtBrl = (v: number) =>
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-  const apy = pool && pool.estimatedApy > 0 ? pool.estimatedApy / 100 : 0.10;
+  // Número principal = mediana das janelas recentes; simulação usa o piso da
+  // faixa para não prometer mais do que a pool costuma entregar.
+  const apyMedian = pool && pool.estimatedApy > 0 ? pool.estimatedApy : 0;
+  const apyLow = pool?.apyLow && pool.apyLow > 0 ? pool.apyLow : apyMedian;
+  const apyHigh = pool?.apyHigh && pool.apyHigh > 0 ? pool.apyHigh : apyMedian;
+  const apy = (apyLow > 0 ? apyLow : 10) / 100;
   const brlNum = parseBrlInput(brlAmount) || 0;
   // Juros compostos diários (padrão Whaile mem://features/earn/yield-simulation-standard)
   const dailyRate = apy / 365;
