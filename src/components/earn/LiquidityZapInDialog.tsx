@@ -361,15 +361,6 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}
               </p>
             )}
-            {source === 'SOL' && solBalance > 0 && solUsd > 0 && (() => {
-              const availableBrl = Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe;
-              const cls = availableBrl < LIQUIDITY_MIN_HARD_BRL ? 'text-destructive' : 'text-muted-foreground';
-              return (
-                <p className={cn('text-[11px] mt-1', cls)}>
-                  Dá pra investir até {fmtBrl(availableBrl)} (guardamos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL para a taxa de rede).
-                </p>
-              );
-            })()}
 
             {source === 'SOL' && solUsd === 0 && (
               <p className="text-xs text-warning mt-1 flex items-center gap-1">
