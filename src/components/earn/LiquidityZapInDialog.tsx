@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CheckCircle2, Loader2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { CheckCircle2, Loader2, AlertTriangle, ArrowRight, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 import { useMeteoraZapIn } from '@/hooks/useMeteoraZapIn';
@@ -178,6 +178,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
+  // Fixed network cost shown to the user (rent + fees) in BRL.
+  const fixedCostBrl = useMemo(() => LIQUIDITY_SOL_TOTAL_RESERVE * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
+
 
   // Distinguishing "no balance" from "no reserve for fees"
   const rawBalance =
@@ -297,17 +300,6 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
               </div>
             </div>
           )}
-          {!exceedsBalance && solInsufficient && (
-            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 flex items-start gap-2">
-              <AlertTriangle className="h-4 w-4 text-warning mt-0.5 flex-shrink-0" />
-              <div className="text-xs text-foreground space-y-1">
-                <p className="font-semibold">Reserve SOL para taxas de rede</p>
-                <p className="text-muted-foreground">
-                  Mantenha pelo menos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre na carteira para cobrir taxas e rent. Saldo atual: {solBalance.toFixed(4)} SOL.
-                </p>
-              </div>
-            </div>
-          )}
 
           {/* BRL input */}
           <div>
@@ -324,21 +316,14 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 className="pl-9 text-lg"
               />
             </div>
-            {belowHardMin && (
-              <p className="text-xs text-destructive mt-1">
-                Mínimo de {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.
-              </p>
-            )}
-            {belowRecommended && (
-              <p className="text-xs text-warning mt-1">
-                A partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} o investimento rende melhor.
-              </p>
-            )}
-            {!belowHardMin && !belowRecommended && brlNum === 0 && (
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} · recomendado {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}
-              </p>
-            )}
+          </div>
+
+          {/* Fixed network cost — single, prominent explanation */}
+          <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-start gap-2">
+            <Info className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
+            <p className="text-xs text-primary">
+              Custo fixo da rede: {fmtBrl(fixedCostBrl)} (aluguel da posição + taxas), independente do valor investido. Por isso o mínimo é {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} e recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}+.
+            </p>
           </div>
 
           {/* Source selector — inline buttons (no portal) */}
@@ -376,15 +361,6 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}
               </p>
             )}
-            {source === 'SOL' && solBalance > 0 && solUsd > 0 && (() => {
-              const availableBrl = Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe;
-              const cls = availableBrl < LIQUIDITY_MIN_HARD_BRL ? 'text-destructive' : 'text-muted-foreground';
-              return (
-                <p className={cn('text-[11px] mt-1', cls)}>
-                  Dá pra investir até {fmtBrl(availableBrl)} (guardamos {LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL para a taxa de rede).
-                </p>
-              );
-            })()}
 
             {source === 'SOL' && solUsd === 0 && (
               <p className="text-xs text-warning mt-1 flex items-center gap-1">
