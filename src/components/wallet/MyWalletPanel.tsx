@@ -75,6 +75,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   onRequestOpen,
   onRequestClose,
   pendingTransfer = null,
+  onSigningChange,
 }) => {
   const { walletAddress, solBalance, tokens, lock, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
   const { signLegacyTx, validateSignReady } = useSolanaSign();
