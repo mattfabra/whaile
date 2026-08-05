@@ -18,7 +18,7 @@ import { useSolanaSign } from '@/hooks/useSolanaSign';
 import { supabase } from '@/integrations/supabase/client';
 import { VersionedTransaction, Transaction, Connection, PublicKey } from '@solana/web3.js';
 import { ConfirmationData } from '@/hooks/useAlfredChat';
-import { isValidSolanaAddress } from '@/services/solana/solanaTransferService';
+import { isValidSolanaAddress, sendSolTransfer, sendSplTransfer } from '@/services/solana/solanaTransferService';
 import { resolveToken } from '@/services/solana/jupiterTokenCache';
 import { useKaminoUsdc } from '@/hooks/rwa/useKaminoUsdc';
 import { useOndoUsdyDR } from '@/hooks/rwa/useOndoUsdyDR';
@@ -947,11 +947,9 @@ export function useAlfredOperationExecutor() {
 
 
   // TRANSFER (envio para endereço externo)
-  // Por segurança, Alfred NÃO executa o envio diretamente. Ele valida os dados
-  // e abre o modal "Enviar" pré-preenchido em My Wallet para o usuário revisar
-  // e assinar via Privy. Envio é a operação de maior risco — sempre passa pela
-  // tela de revisão.
-  const executeTransfer = useCallback(async (data: ConfirmationData): Promise<ExecutionResult> => {
+  // O modal do Alfred é a etapa de revisão. Ao confirmar, a transação é montada
+  // imediatamente e enviada ao signer oficial do Privy — sem abrir My Wallet.
+  const executeTransfer = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
     { const _r = ensureReady(); if (_r.ok === false) return { success: false, error: _r.error }; }
 
     const d: any = data.details || {};
@@ -994,25 +992,28 @@ export function useAlfredOperationExecutor() {
       }
     }
 
-    // Abre o modal "Enviar" pré-preenchido e já na tela de revisão.
-    // O usuário precisa confirmar e assinar via Privy.
-    window.dispatchEvent(new CustomEvent('alfred-open-transfer', {
-      detail: {
-        to: toAddress,
-        amount,
-        token: tokenSymbol,
-        mint,
-        autoReview: true,
-      },
+    const signer = (tx: Transaction) => signLegacyTx(tx, address);
+    const result = tokenSymbol === 'SOL'
+      ? await sendSolTransfer(address, toAddress, amount, signer)
+      : await sendSplTransfer(address, toAddress, mint as string, amount, signer);
+
+    if (!result.success) {
+      return { success: false, error: result.error || 'Não foi possível concluir o envio.' };
+    }
+
+    if (result.signature) cb?.onSignatureSent?.(result.signature);
+    void refreshBalance();
+    window.dispatchEvent(new CustomEvent('portfolio-updated', {
+      detail: { timestamp: Date.now(), source: 'alfred-transfer', token: tokenSymbol, amount },
     }));
 
     return {
       success: true,
+      txSignature: result.signature,
       actualOutput: amount,
       outputSymbol: tokenSymbol,
-      // Sem txSignature — a transação ainda precisa ser assinada pelo usuário no modal.
     };
-  }, [address, solBalance, tokens]);
+  }, [address, solBalance, tokens, signLegacyTx, refreshBalance]);
 
   // MAIN EXECUTOR
   const execute = useCallback(async (data: ConfirmationData, cb?: ExecutionCallbacks): Promise<ExecutionResult> => {
@@ -1075,7 +1076,7 @@ export function useAlfredOperationExecutor() {
         case 'transferencia':
         case 'envio':
         case 'enviar':
-          return await executeTransfer(data);
+          return await executeTransfer(data, wrappedCb);
         default:
           return { success: false, error: `Operação desconhecida: ${data.operation}` };
       }
