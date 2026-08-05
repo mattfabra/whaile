@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { LogOut, Settings, Lock, Wallet, ExternalLink } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { hexToHslConverter } from "@/utils/themeUtils";
 import { MyWalletPanel } from "@/components/wallet/MyWalletPanel";
