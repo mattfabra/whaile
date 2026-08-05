@@ -39,12 +39,14 @@ interface MyWalletContentProps {
   onRequestOpen?: () => void;
   onRequestClose?: () => void;
   pendingTransfer?: PendingTransferRequest | null;
+  onSigningChange?: (signing: boolean) => void;
 }
 
 type PanelView = 'main' | 'send' | 'review';
 
 const SOL_FEE_BUFFER = 0.01;
-const SEND_TIMEOUT_MS = 30_000;
+// O usuário precisa confirmar no modal do Privy — dar tempo suficiente.
+const SEND_TIMEOUT_MS = 180_000;
 // Apenas stablecoins de verdade valem US$ 1,00. USDY, syrupUSDC e PAXG são
 // tokens de investimento e têm cotação própria (ver useRwaTokenPrices).
 const STABLE_SYMBOLS = new Set(['USDC', 'USDT', 'PYUSD']);
