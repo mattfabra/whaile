@@ -20,7 +20,10 @@ import {
   LIQUIDITY_SOL_TOTAL_RESERVE,
   LIQUIDITY_MIN_HARD_BRL,
   LIQUIDITY_MIN_RECOMMENDED_BRL,
-} from '@/services/solana/meteoraZapIn';
+  LIQUIDITY_RENT_DEPOSIT_SOL,
+  LIQUIDITY_NETWORK_FEE_SOL,
+  LIQUIDITY_SWAP_SPREAD_PCT,
+} from '@/services/solana/liquidityRules';
 
 
 import { ZapInPreview, ZapSourceToken } from '@/services/solana/meteoraZapIn';
