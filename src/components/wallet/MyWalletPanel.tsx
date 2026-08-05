@@ -39,12 +39,14 @@ interface MyWalletContentProps {
   onRequestOpen?: () => void;
   onRequestClose?: () => void;
   pendingTransfer?: PendingTransferRequest | null;
+  onSigningChange?: (signing: boolean) => void;
 }
 
 type PanelView = 'main' | 'send' | 'review';
 
 const SOL_FEE_BUFFER = 0.01;
-const SEND_TIMEOUT_MS = 30_000;
+// O usuário precisa confirmar no modal do Privy — dar tempo suficiente.
+const SEND_TIMEOUT_MS = 180_000;
 // Apenas stablecoins de verdade valem US$ 1,00. USDY, syrupUSDC e PAXG são
 // tokens de investimento e têm cotação própria (ver useRwaTokenPrices).
 const STABLE_SYMBOLS = new Set(['USDC', 'USDT', 'PYUSD']);
@@ -73,6 +75,7 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
   onRequestOpen,
   onRequestClose,
   pendingTransfer = null,
+  onSigningChange,
 }) => {
   const { walletAddress, solBalance, tokens, lock, isLoadingBalance, isBalanceReady, refreshBalance, connectExternalWallet, logout } = useUnifiedWallet();
   const { signLegacyTx, validateSignReady } = useSolanaSign();
@@ -221,9 +224,14 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     }
 
     setIsSending(true);
+    // Libera o foco/pointer-events do Sheet (Radix modal) para que o modal
+    // do Privy possa aparecer e ser clicado por cima do painel.
+    onSigningChange?.(true);
+    try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch {}
+    await new Promise((r) => setTimeout(r, 60));
 
     const timeoutPromise = new Promise<{ success: false; error: string }>((resolve) =>
-      setTimeout(() => resolve({ success: false, error: 'Tempo esgotado (30s). Tente novamente.' }), SEND_TIMEOUT_MS)
+      setTimeout(() => resolve({ success: false, error: 'Tempo esgotado. Tente novamente.' }), SEND_TIMEOUT_MS)
     );
 
     try {
@@ -252,8 +260,9 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
       toast.error(err?.message || 'Erro inesperado');
     } finally {
       setIsSending(false);
+      onSigningChange?.(false);
     }
-  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signLegacyTx, validateSignReady, refreshBalance, resetSendState]);
+  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signLegacyTx, validateSignReady, refreshBalance, resetSendState, onSigningChange]);
 
   const tokensWithBalance = tokens.filter(t => t.amount > 0);
   const topSpacing = variant === 'page' ? 'space-y-6' : 'mt-6 space-y-6';
@@ -635,6 +644,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   const [justOpenedAt, setJustOpenedAt] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const [pendingTransfer, setPendingTransfer] = useState<PendingTransferRequest | null>(null);
+  const [signing, setSigning] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -656,28 +666,30 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     return () => window.removeEventListener('alfred-open-transfer', handler as EventListener);
   }, [onOpenChange]);
 
+  const guardOutside = (e: { target: EventTarget | null; preventDefault: () => void }) => {
+    // Enquanto a assinatura está em andamento o painel não pode fechar
+    // (o conteúdo seria desmontado e o fluxo do Privy morreria).
+    if (signing) {
+      e.preventDefault();
+      return;
+    }
+    const target = e.target as Element | null;
+    if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
+      e.preventDefault();
+      return;
+    }
+    if (Date.now() - justOpenedAt < 350) e.preventDefault();
+  };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(next) => { if (signing && !next) return; onOpenChange(next); }} modal={!signing}>
       <SheetContent
         side="right"
         className="w-full sm:max-w-md overflow-y-auto"
-        onPointerDownOutside={(e) => {
-          const target = e.target as Element | null;
-          if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
-            e.preventDefault();
-            return;
-          }
-          if (Date.now() - justOpenedAt < 350) e.preventDefault();
-        }}
-        onInteractOutside={(e) => {
-          const target = e.target as Element | null;
-          if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
-            e.preventDefault();
-            return;
-          }
-          if (Date.now() - justOpenedAt < 350) e.preventDefault();
-        }}
+        onPointerDownOutside={guardOutside}
+        onInteractOutside={guardOutside}
+        onFocusOutside={(e) => { if (signing) e.preventDefault(); }}
+        onEscapeKeyDown={(e) => { if (signing) e.preventDefault(); }}
       >
         <SheetHeader>
           <SheetTitle className="text-lg">Minha Carteira</SheetTitle>
@@ -689,6 +701,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
           pendingTransfer={pendingTransfer}
           onRequestOpen={() => onOpenChange(true)}
           onRequestClose={() => onOpenChange(false)}
+          onSigningChange={setSigning}
         />
       </SheetContent>
     </Sheet>
