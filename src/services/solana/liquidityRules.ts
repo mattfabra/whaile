@@ -13,17 +13,27 @@ export type ZapSourceToken = 'SOL' | 'USDC' | 'USDT';
 export const LIQUIDITY_SOL_TOTAL_RESERVE = 0.10;
 
 /**
- * Valor mínimo (em R$) para abrir uma posição de liquidez.
- * Abaixo disso, os custos fixos da rede (aluguel da posição + taxas)
- * — ~0.07 SOL — comem uma fatia grande do depósito.
+ * Custos de uma posição Meteora DLMM, separados por natureza:
  *
- * - HARD: bloqueio duro (botão desabilitado, Alfred não abre modal).
- * - RECOMMENDED: aviso amarelo, mas usuário pode prosseguir.
- * - FIXED_COST_SOL_ESTIMATE: usado para calcular o custo em BRL em tempo real.
+ * - RENT_DEPOSIT_SOL: aluguel (rent) da conta de posição + bin arrays.
+ *   NÃO é taxa: fica bloqueado na rede e VOLTA para a carteira quando a
+ *   posição é encerrada.
+ * - NETWORK_FEE_SOL: taxa de rede realmente gasta (2 swaps + add liquidity),
+ *   com folga para priority fee. Irrecuperável, mas de centavos.
+ * - SWAP_SPREAD_PCT: spread/slippage das conversões, proporcional ao valor.
+ *
+ * Mínimo em R$: com custo irrecuperável ~1% do valor, o que limita valores
+ * pequenos é o rent bloqueado (~0,06 SOL). Abaixo de R$ 50 o capital travado
+ * como caução fica desproporcional à posição.
  */
-export const LIQUIDITY_MIN_HARD_BRL = 80;
+export const LIQUIDITY_RENT_DEPOSIT_SOL = 0.06;
+export const LIQUIDITY_NETWORK_FEE_SOL = 0.002;
+export const LIQUIDITY_SWAP_SPREAD_PCT = 0.01;
+
+export const LIQUIDITY_MIN_HARD_BRL = 50;
 export const LIQUIDITY_MIN_RECOMMENDED_BRL = 150;
 export const LIQUIDITY_FIXED_COST_SOL_ESTIMATE = 0.07;
+
 
 /**
  * Validate user has enough balance for the zap-in.
