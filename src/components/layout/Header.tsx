@@ -23,7 +23,6 @@ const abbreviateAddress = (addr: string) =>
 
 export const Header = () => {
   const navigate = useNavigate();
-  const { user: supabaseUser, profile, signOut } = useAuth();
   const { isAuthenticated, isConnected, walletAddress, isLocked, login, connectExternalWallet, logout, externalWalletClientType } = useUnifiedWallet();
   const location = useLocation();
   const isMobile = useIsMobile();
@@ -31,13 +30,6 @@ export const Header = () => {
   const [walletPanelOpen, setWalletPanelOpen] = useState(false);
   const [unlockModalOpen, setUnlockModalOpen] = useState(false);
 
-  const handleAuthAction = async () => {
-    if (supabaseUser) {
-      await signOut();
-    } else {
-      navigate('/auth');
-    }
-  };
 
   // Ensure theme is applied whenever Header is rendered or route changes
   useEffect(() => {
