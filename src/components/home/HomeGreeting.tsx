@@ -48,23 +48,23 @@ export const HomeGreeting: React.FC = () => {
   const isPositive = (portfolioChange || 0) >= 0;
 
   return (
-    <div className="text-center mb-4 mt-2">
-      <div className="text-sm text-muted-foreground">
+    <div className="text-center mb-6 mt-4 space-y-2">
+      <div className="text-base font-bold text-foreground">
         {greetingByHour()}, {name} <span aria-hidden>{avatar}</span>
       </div>
       {showValue ? (
         <>
-          <div className="text-3xl font-bold text-primary mt-1">
+          <div className="text-4xl font-extrabold text-primary tracking-tight">
             {formatBRL(valueBrl)}
           </div>
-          <div className={`text-xs mt-1 ${isPositive ? "text-green-500" : "text-red-500"}`}>
+          <div className={`text-sm font-bold mt-1 ${isPositive ? "text-green-500" : "text-red-500"}`}>
             {isPositive ? "+" : ""}{formatBRL(dayChangeBrl)} hoje ({isPositive ? "+" : ""}{(portfolioChange || 0).toFixed(2)}%)
           </div>
         </>
       ) : (
         <>
-          <div className="mt-1 mx-auto h-9 w-40 rounded-md bg-muted animate-pulse" aria-label="Carregando saldo" />
-          <div className="mt-2 mx-auto h-3 w-28 rounded bg-muted animate-pulse" />
+          <div className="mt-2 mx-auto h-11 w-48 rounded-lg bg-muted animate-pulse" aria-label="Carregando saldo" />
+          <div className="mt-3 mx-auto h-4 w-32 rounded-md bg-muted animate-pulse" />
         </>
       )}
     </div>
