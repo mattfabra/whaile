@@ -644,6 +644,7 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
   const [justOpenedAt, setJustOpenedAt] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const [pendingTransfer, setPendingTransfer] = useState<PendingTransferRequest | null>(null);
+  const [signing, setSigning] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -665,28 +666,30 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
     return () => window.removeEventListener('alfred-open-transfer', handler as EventListener);
   }, [onOpenChange]);
 
+  const guardOutside = (e: { target: EventTarget | null; preventDefault: () => void }) => {
+    // Enquanto a assinatura está em andamento o painel não pode fechar
+    // (o conteúdo seria desmontado e o fluxo do Privy morreria).
+    if (signing) {
+      e.preventDefault();
+      return;
+    }
+    const target = e.target as Element | null;
+    if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
+      e.preventDefault();
+      return;
+    }
+    if (Date.now() - justOpenedAt < 350) e.preventDefault();
+  };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(next) => { if (signing && !next) return; onOpenChange(next); }} modal={!signing}>
       <SheetContent
         side="right"
         className="w-full sm:max-w-md overflow-y-auto"
-        onPointerDownOutside={(e) => {
-          const target = e.target as Element | null;
-          if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
-            e.preventDefault();
-            return;
-          }
-          if (Date.now() - justOpenedAt < 350) e.preventDefault();
-        }}
-        onInteractOutside={(e) => {
-          const target = e.target as Element | null;
-          if (target?.closest('[data-radix-popper-content-wrapper]') || target?.closest('[role="listbox"]') || target?.closest('[role="option"]')) {
-            e.preventDefault();
-            return;
-          }
-          if (Date.now() - justOpenedAt < 350) e.preventDefault();
-        }}
+        onPointerDownOutside={guardOutside}
+        onInteractOutside={guardOutside}
+        onFocusOutside={(e) => { if (signing) e.preventDefault(); }}
+        onEscapeKeyDown={(e) => { if (signing) e.preventDefault(); }}
       >
         <SheetHeader>
           <SheetTitle className="text-lg">Minha Carteira</SheetTitle>
@@ -698,8 +701,11 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
           pendingTransfer={pendingTransfer}
           onRequestOpen={() => onOpenChange(true)}
           onRequestClose={() => onOpenChange(false)}
+          onSigningChange={setSigning}
         />
       </SheetContent>
+    </Sheet>
+  );
     </Sheet>
   );
 };
