@@ -441,15 +441,18 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           {brlNum > 0 && !belowHardMin && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Rendimento estimado</span>
-                <span>
-                  {pool && pool.estimatedApy > 0
-                    ? `~${pool.estimatedApy.toFixed(1)}% ao ano`
-                    : 'Rendimento variável (~10%)'}
+                <span className="text-muted-foreground">Rendimento recente</span>
+                <span className="text-right">
+                  {apyMedian > 0 ? `~${apyMedian.toFixed(1)}% ao ano` : 'Variável'}
                 </span>
               </div>
+              {apyHigh > apyLow && (
+                <p className="text-xs text-muted-foreground -mt-1">
+                  Variou entre {apyLow.toFixed(1)}% e {apyHigh.toFixed(1)}% ao ano nos últimos dias.
+                </p>
+              )}
               <div className="border-t border-border pt-2 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado:</p>
+                <p className="text-xs font-medium text-muted-foreground mb-1">Ganho estimado (cenário conservador):</p>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Em 1 mês</span>
                   <span className="text-accent font-medium">+{fmtBrl(gain1m)} estimado</span>
@@ -464,8 +467,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Taxa Whaile de 5% sobre o rendimento será descontada no resgate.
+                Rendimento passado não garante rendimento futuro. Taxa Whaile de 5% sobre o rendimento é descontada no resgate.
               </p>
+
             </div>
           )}
 
