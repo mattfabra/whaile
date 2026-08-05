@@ -224,9 +224,14 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
     }
 
     setIsSending(true);
+    // Libera o foco/pointer-events do Sheet (Radix modal) para que o modal
+    // do Privy possa aparecer e ser clicado por cima do painel.
+    onSigningChange?.(true);
+    try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch {}
+    await new Promise((r) => setTimeout(r, 60));
 
     const timeoutPromise = new Promise<{ success: false; error: string }>((resolve) =>
-      setTimeout(() => resolve({ success: false, error: 'Tempo esgotado (30s). Tente novamente.' }), SEND_TIMEOUT_MS)
+      setTimeout(() => resolve({ success: false, error: 'Tempo esgotado. Tente novamente.' }), SEND_TIMEOUT_MS)
     );
 
     try {
@@ -255,8 +260,9 @@ export const MyWalletContent: React.FC<MyWalletContentProps> = ({
       toast.error(err?.message || 'Erro inesperado');
     } finally {
       setIsSending(false);
+      onSigningChange?.(false);
     }
-  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signLegacyTx, validateSignReady, refreshBalance, resetSendState]);
+  }, [walletAddress, selectedTokenInfo, sendToken, sendTo, amountNum, signLegacyTx, validateSignReady, refreshBalance, resetSendState, onSigningChange]);
 
   const tokensWithBalance = tokens.filter(t => t.amount > 0);
   const topSpacing = variant === 'page' ? 'space-y-6' : 'mt-6 space-y-6';
