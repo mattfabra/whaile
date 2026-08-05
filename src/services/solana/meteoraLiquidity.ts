@@ -346,18 +346,20 @@ export function getLiquidityPoolsSkeleton(): LiquidityPoolInfo[] {
   });
 }
 
-// Realistic ceiling for sustainable APYs. 24h-extrapolated values above this
+// Realistic ceiling for sustainable APYs. Extrapolated values above this
 // are treated as outliers (volume spike days) and rendered as "variable".
 const APY_REASONABLE_CEILING = 300;
 const APY_VARIABLE_SENTINEL = -1;
 
 async function fetchLiquidityPoolSingle(
   poolKey: LiquidityPoolKey,
-  dexData: { apy: number; tvl: number; volume24h: number } | undefined
+  dexData: { apy: number; apyLow?: number; apyHigh?: number; tvl: number; volume24h: number } | undefined
 ): Promise<LiquidityPoolInfo> {
   const pool = LIQUIDITY_POOLS[poolKey];
-  // Prefer the API's own APY when present (more stable than 24h extrapolation).
+  // Mediana das janelas 1h/6h/24h (mais estável que só 24h).
   let estimatedApy = dexData?.apy && dexData.apy > 0 ? dexData.apy : 0;
+  let apyLow = dexData?.apyLow ?? 0;
+  let apyHigh = dexData?.apyHigh ?? 0;
   const tvl: number | null = dexData?.tvl || null;
   let feeRate: number | null = null;
   let activeBinId: number | null = null;
@@ -369,10 +371,20 @@ async function fetchLiquidityPoolSingle(
     const lbPair = dlmmPool.lbPair;
     feeRate = lbPair.parameters.baseFactor / 10000;
 
-    // Only fall back to 24h-extrapolation if the API didn't supply an APY.
+    // Reescala as amostras com a taxa real do par (o DexScreener assume 0.3%).
+    if (feeRate > 0 && estimatedApy > 0) {
+      const scale = feeRate / 0.003;
+      estimatedApy = Math.round(estimatedApy * scale * 10) / 10;
+      apyLow = Math.round(apyLow * scale * 10) / 10;
+      apyHigh = Math.round(apyHigh * scale * 10) / 10;
+    }
+
+    // Fallback: sem amostras, anualiza as 24h.
     if (estimatedApy <= 0 && dexData && feeRate > 0 && dexData.tvl > 0) {
       const dailyFees = dexData.volume24h * feeRate;
       estimatedApy = Math.round(((dailyFees / dexData.tvl) * 365 * 100) * 10) / 10;
+      apyLow = estimatedApy;
+      apyHigh = estimatedApy;
     }
 
     // Cap unrealistic values: anything above the ceiling is treated as "variable".
@@ -382,7 +394,7 @@ async function fetchLiquidityPoolSingle(
     } else if (estimatedApy < 0) {
       estimatedApy = 0;
     }
-    console.log(`[MeteoraLiquidity] ${poolKey}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}%`);
+    console.log(`[MeteoraLiquidity] ${poolKey}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}% (faixa ${apyLow}-${apyHigh})`);
   } catch (err) {
     console.warn(`[MeteoraLiquidity] Pool ${poolKey} SDK unavailable, using market data only:`, err);
   }
@@ -394,10 +406,13 @@ async function fetchLiquidityPoolSingle(
     tokenA: { ...pool.tokenA },
     tokenB: { ...pool.tokenB },
     estimatedApy,
+    apyLow: apyLow > 0 ? apyLow : null,
+    apyHigh: apyHigh > 0 ? apyHigh : null,
     tvl,
     feeRate,
     activeBinId,
     available: true,
+
   };
 }
 
