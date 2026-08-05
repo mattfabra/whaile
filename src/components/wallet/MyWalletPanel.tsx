@@ -706,6 +706,4 @@ export const MyWalletPanel: React.FC<MyWalletPanelProps> = ({ open, onOpenChange
       </SheetContent>
     </Sheet>
   );
-    </Sheet>
-  );
 };
