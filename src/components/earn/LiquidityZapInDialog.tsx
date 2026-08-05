@@ -316,21 +316,14 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 className="pl-9 text-lg"
               />
             </div>
-            {belowHardMin && (
-              <p className="text-xs text-destructive mt-1">
-                Mínimo de {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.
-              </p>
-            )}
-            {belowRecommended && (
-              <p className="text-xs text-warning mt-1">
-                A partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} o investimento rende melhor.
-              </p>
-            )}
-            {!belowHardMin && !belowRecommended && brlNum === 0 && (
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} · recomendado {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}
-              </p>
-            )}
+          </div>
+
+          {/* Fixed network cost — single, prominent explanation */}
+          <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-start gap-2">
+            <Info className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
+            <p className="text-xs text-primary">
+              Custo fixo da rede: {fmtBrl(fixedCostBrl)} (aluguel da posição + taxas), independente do valor investido. Por isso o mínimo é {fmtBrl(LIQUIDITY_MIN_HARD_BRL)} e recomendamos {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}+.
+            </p>
           </div>
 
           {/* Source selector — inline buttons (no portal) */}
