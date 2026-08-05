@@ -181,8 +181,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
 
-  // Fixed network cost shown to the user (rent + fees) in BRL.
-  const fixedCostBrl = useMemo(() => LIQUIDITY_SOL_TOTAL_RESERVE * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
+  // Caução (rent) devolvida ao encerrar a posição vs. custo realmente gasto.
+  const rentDepositBrl = useMemo(() => LIQUIDITY_RENT_DEPOSIT_SOL * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
+  const networkFeeBrl = useMemo(() => LIQUIDITY_NETWORK_FEE_SOL * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
 
 
   // Distinguishing "no balance" from "no reserve for fees"
