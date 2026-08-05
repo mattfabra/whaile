@@ -5,8 +5,6 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUnifiedWallet } from "@/contexts/UnifiedWalletContext";
 import { hexToHslConverter } from "@/utils/themeUtils";
-import { SecurityAlerts } from "@/components/security/SecurityAlerts";
-import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MyWalletPanel } from "@/components/wallet/MyWalletPanel";
 import { UnlockModal } from "@/components/wallet/UnlockModal";
 import { ExternalWalletBadge } from "@/components/wallet/ExternalWalletBadge";
