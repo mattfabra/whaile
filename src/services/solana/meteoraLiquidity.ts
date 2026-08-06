@@ -20,7 +20,8 @@ const TOKEN_MINTS = {
 // DLMM pool addresses (most liquid mainnet pools)
 const LIQUIDITY_POOLS = {
   'SOL/USDT': {
-    address: '5DxCxFnf3mDREm9AVtpqHeaNrQv9kyzWKjYZ71gGf2yj',
+    // Pool DLMM real SOL(X)/USDT(Y) verificado on-chain.
+    address: 'FPXNPrY6m3JKxiLsPxrgmq83txm7MjR6HbcmuagHDkHm',
     tokenA: { symbol: 'SOL', displayName: 'SOL', mint: TOKEN_MINTS.SOL, decimals: 9 },
     tokenB: { symbol: 'USDT', displayName: 'USDT', mint: TOKEN_MINTS.USDT, decimals: 6 },
   },
