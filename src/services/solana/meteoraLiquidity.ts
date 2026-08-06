@@ -423,19 +423,30 @@ async function fetchLiquidityPoolSingle(
     const dlmmPool = await getDlmmPool(poolKey);
     const activeBin = await dlmmPool.getActiveBin();
     activeBinId = activeBin.binId;
-    const lbPair = dlmmPool.lbPair;
-    feeRate = lbPair.parameters.baseFactor / 10000;
+
+    // Taxa real do par: o SDK devolve a taxa base em PERCENTUAL.
+    // (usar `baseFactor` cru inflava o rendimento em centenas de vezes)
+    try {
+      const feeInfo: any = await (dlmmPool as any).getFeeInfo?.();
+      const basePct = Number(feeInfo?.baseFeeRatePercentage ?? NaN);
+      if (Number.isFinite(basePct) && basePct > 0 && basePct < 10) {
+        feeRate = basePct / 100;
+      }
+    } catch (feeErr) {
+      console.warn(`[MeteoraLiquidity] ${poolKey}: getFeeInfo indisponível`, feeErr);
+    }
+    if (!feeRate || feeRate <= 0) feeRate = 0.003; // fallback conservador
 
     // Reescala as amostras com a taxa real do par (o DexScreener assume 0.3%).
-    if (feeRate > 0 && estimatedApy > 0) {
-      const scale = feeRate / 0.003;
+    const scale = feeRate / 0.003;
+    if (scale > 0 && estimatedApy > 0) {
       estimatedApy = Math.round(estimatedApy * scale * 10) / 10;
       apyLow = Math.round(apyLow * scale * 10) / 10;
       apyHigh = Math.round(apyHigh * scale * 10) / 10;
     }
 
     // Fallback: sem amostras, anualiza as 24h.
-    if (estimatedApy <= 0 && dexData && feeRate > 0 && dexData.tvl > 0) {
+    if (estimatedApy <= 0 && dexData && dexData.tvl > 0) {
       const dailyFees = dexData.volume24h * feeRate;
       estimatedApy = Math.round(((dailyFees / dexData.tvl) * 365 * 100) * 10) / 10;
       apyLow = estimatedApy;
@@ -449,10 +460,14 @@ async function fetchLiquidityPoolSingle(
     } else if (estimatedApy < 0) {
       estimatedApy = 0;
     }
+    // A faixa nunca pode passar do teto exibido ao usuário.
+    apyLow = Math.min(Math.max(apyLow, 0), APY_REASONABLE_CEILING);
+    apyHigh = Math.min(Math.max(apyHigh, 0), APY_REASONABLE_CEILING);
     console.log(`[MeteoraLiquidity] ${poolKey}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}% (faixa ${apyLow}-${apyHigh})`);
   } catch (err) {
     console.warn(`[MeteoraLiquidity] Pool ${poolKey} SDK unavailable, using market data only:`, err);
   }
+
 
   return {
     key: poolKey,
