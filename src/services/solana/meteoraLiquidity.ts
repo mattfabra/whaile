@@ -596,6 +596,20 @@ export async function addLiquidityToPool(
     }
 
     const dlmmPool = await getDlmmPool(poolKey);
+
+    // Guard-rail: garante que os mints configurados batem com a pool on-chain.
+    // Se não baterem, abortamos ANTES de qualquer conversão — evita gastar taxa
+    // e cair em "insufficient funds" no meio da operação.
+    const onchainX = dlmmPool.lbPair.tokenXMint.toBase58();
+    const onchainY = dlmmPool.lbPair.tokenYMint.toBase58();
+    if (onchainX !== pool.tokenA.mint || onchainY !== pool.tokenB.mint) {
+      console.error(`[MeteoraLiquidity] Mint mismatch em ${poolKey}: onchain ${onchainX}/${onchainY} vs config ${pool.tokenA.mint}/${pool.tokenB.mint}`);
+      return {
+        success: false,
+        error: `O par ${pool.tokenA.displayName}/${pool.tokenB.displayName} está temporariamente indisponível para depósito. Escolha outro par.`,
+      };
+    }
+
     const activeBin = await dlmmPool.getActiveBin();
 
     const amountALamports = new BN(Math.floor(amountA * 10 ** pool.tokenA.decimals));
