@@ -20,7 +20,8 @@ const TOKEN_MINTS = {
 // DLMM pool addresses (most liquid mainnet pools)
 const LIQUIDITY_POOLS = {
   'SOL/USDT': {
-    address: '5DxCxFnf3mDREm9AVtpqHeaNrQv9kyzWKjYZ71gGf2yj',
+    // Pool DLMM real SOL(X)/USDT(Y) verificado on-chain.
+    address: 'FPXNPrY6m3JKxiLsPxrgmq83txm7MjR6HbcmuagHDkHm',
     tokenA: { symbol: 'SOL', displayName: 'SOL', mint: TOKEN_MINTS.SOL, decimals: 9 },
     tokenB: { symbol: 'USDT', displayName: 'USDT', mint: TOKEN_MINTS.USDT, decimals: 6 },
   },
@@ -36,7 +37,8 @@ const LIQUIDITY_POOLS = {
     tokenB: { symbol: 'USDT', displayName: 'USDT', mint: TOKEN_MINTS.USDT, decimals: 6 },
   },
   'Bitcoin/USDC': {
-    address: 'GTWJXE6874pHfKo5cTNCaSDtW9M8FH3xsmWxmBkpMdsB',
+    // Pool DLMM real WBTC(X)/USDC(Y) verificado on-chain.
+    address: '3sehQcVywWcFJZ1ri3NmJ7MRkrXbViJMRNN5b6kz8Mqn',
     tokenA: { symbol: 'WBTC', displayName: 'Bitcoin', mint: TOKEN_MINTS.WBTC, decimals: 8 },
     tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
   },
@@ -46,7 +48,8 @@ const LIQUIDITY_POOLS = {
     tokenB: { symbol: 'SOL', displayName: 'SOL', mint: TOKEN_MINTS.SOL, decimals: 9 },
   },
   'Ethereum/USDC': {
-    address: 'EpZqh2vJGmKq41izZZKZaxqGuHj7HgFvTp2uSuc2zHdq',
+    // Pool DLMM real WETH(X)/USDC(Y) verificado on-chain.
+    address: '4tN1E9jWftNPv2eFeTbGTDRFYCPH8Sauo3q5N2AJnQXn',
     tokenA: { symbol: 'WETH', displayName: 'Ethereum', mint: TOKEN_MINTS.WETH, decimals: 8 },
     tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
   },
@@ -315,6 +318,54 @@ async function fetchDexScreenerData(): Promise<Record<string, { apy: number; apy
   return result;
 }
 
+// Fallback de dados de mercado para pools que o DexScreener não indexa.
+// GeckoTerminal cobre praticamente todas as pools DLMM da Meteora.
+async function fetchGeckoTerminalData(
+  keys: LiquidityPoolKey[],
+): Promise<Record<string, { apy: number; apyLow: number; apyHigh: number; tvl: number; volume24h: number }>> {
+  const result: Record<string, { apy: number; apyLow: number; apyHigh: number; tvl: number; volume24h: number }> = {};
+  if (keys.length === 0) return result;
+  try {
+    const addresses = keys.map((k) => LIQUIDITY_POOLS[k].address).join(',');
+    const resp = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/multi/${addresses}`);
+    if (!resp.ok) return result;
+    const json = await resp.json();
+
+    for (const item of json.data || []) {
+      const attrs = item?.attributes || {};
+      const address = attrs.address;
+      const poolEntry = Object.entries(LIQUIDITY_POOLS).find(([, p]) => p.address === address);
+      if (!poolEntry) continue;
+
+      const tvl = Number(attrs.reserve_in_usd) || 0;
+      const volume24h = Number(attrs.volume_usd?.h24) || 0;
+      const feeRate = 0.003; // reescalado depois com a taxa real do par
+      const annualize = (dailyVolume: number) =>
+        tvl > 0 ? ((dailyVolume * feeRate) / tvl) * 365 * 100 : 0;
+
+      const samples = [
+        annualize(volume24h),
+        annualize((Number(attrs.volume_usd?.h6) || 0) * 4),
+        annualize((Number(attrs.volume_usd?.h1) || 0) * 24),
+      ].filter((v) => Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
+
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+      result[poolEntry[0]] = {
+        apy: r1(samples.length ? samples[Math.floor(samples.length / 2)] : 0),
+        apyLow: r1(samples.length ? samples[0] : 0),
+        apyHigh: r1(samples.length ? samples[samples.length - 1] : 0),
+        tvl,
+        volume24h,
+      };
+    }
+  } catch (err) {
+    console.warn('[MeteoraLiquidity] GeckoTerminal fetch failed:', err);
+  }
+  return result;
+}
+
+
+
 
 function toAtomicUnits(amount: number, decimals: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
@@ -372,19 +423,30 @@ async function fetchLiquidityPoolSingle(
     const dlmmPool = await getDlmmPool(poolKey);
     const activeBin = await dlmmPool.getActiveBin();
     activeBinId = activeBin.binId;
-    const lbPair = dlmmPool.lbPair;
-    feeRate = lbPair.parameters.baseFactor / 10000;
+
+    // Taxa real do par: o SDK devolve a taxa base em PERCENTUAL.
+    // (usar `baseFactor` cru inflava o rendimento em centenas de vezes)
+    try {
+      const feeInfo: any = await (dlmmPool as any).getFeeInfo?.();
+      const basePct = Number(feeInfo?.baseFeeRatePercentage ?? NaN);
+      if (Number.isFinite(basePct) && basePct > 0 && basePct < 10) {
+        feeRate = basePct / 100;
+      }
+    } catch (feeErr) {
+      console.warn(`[MeteoraLiquidity] ${poolKey}: getFeeInfo indisponível`, feeErr);
+    }
+    if (!feeRate || feeRate <= 0) feeRate = 0.003; // fallback conservador
 
     // Reescala as amostras com a taxa real do par (o DexScreener assume 0.3%).
-    if (feeRate > 0 && estimatedApy > 0) {
-      const scale = feeRate / 0.003;
+    const scale = feeRate / 0.003;
+    if (scale > 0 && estimatedApy > 0) {
       estimatedApy = Math.round(estimatedApy * scale * 10) / 10;
       apyLow = Math.round(apyLow * scale * 10) / 10;
       apyHigh = Math.round(apyHigh * scale * 10) / 10;
     }
 
     // Fallback: sem amostras, anualiza as 24h.
-    if (estimatedApy <= 0 && dexData && feeRate > 0 && dexData.tvl > 0) {
+    if (estimatedApy <= 0 && dexData && dexData.tvl > 0) {
       const dailyFees = dexData.volume24h * feeRate;
       estimatedApy = Math.round(((dailyFees / dexData.tvl) * 365 * 100) * 10) / 10;
       apyLow = estimatedApy;
@@ -398,10 +460,14 @@ async function fetchLiquidityPoolSingle(
     } else if (estimatedApy < 0) {
       estimatedApy = 0;
     }
+    // A faixa nunca pode passar do teto exibido ao usuário.
+    apyLow = Math.min(Math.max(apyLow, 0), APY_REASONABLE_CEILING);
+    apyHigh = Math.min(Math.max(apyHigh, 0), APY_REASONABLE_CEILING);
     console.log(`[MeteoraLiquidity] ${poolKey}: activeBin=${activeBinId}, feeRate=${feeRate}, apy=${estimatedApy}% (faixa ${apyLow}-${apyHigh})`);
   } catch (err) {
     console.warn(`[MeteoraLiquidity] Pool ${poolKey} SDK unavailable, using market data only:`, err);
   }
+
 
   return {
     key: poolKey,
@@ -426,6 +492,11 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
   }
   const marketData = await fetchDexScreenerData();
   const keys = Object.keys(LIQUIDITY_POOLS) as LiquidityPoolKey[];
+  // Preenche com GeckoTerminal os pares que o DexScreener não indexa.
+  const missing = keys.filter((k) => !marketData[k] || !marketData[k].tvl);
+  if (missing.length > 0) {
+    Object.assign(marketData, await fetchGeckoTerminalData(missing));
+  }
   const results = await Promise.all(keys.map((k) => fetchLiquidityPoolSingle(k, marketData[k])));
   poolsInfoCache = { data: results, timestamp: Date.now() };
   return results;
@@ -525,6 +596,20 @@ export async function addLiquidityToPool(
     }
 
     const dlmmPool = await getDlmmPool(poolKey);
+
+    // Guard-rail: garante que os mints configurados batem com a pool on-chain.
+    // Se não baterem, abortamos ANTES de qualquer conversão — evita gastar taxa
+    // e cair em "insufficient funds" no meio da operação.
+    const onchainX = dlmmPool.lbPair.tokenXMint.toBase58();
+    const onchainY = dlmmPool.lbPair.tokenYMint.toBase58();
+    if (onchainX !== pool.tokenA.mint || onchainY !== pool.tokenB.mint) {
+      console.error(`[MeteoraLiquidity] Mint mismatch em ${poolKey}: onchain ${onchainX}/${onchainY} vs config ${pool.tokenA.mint}/${pool.tokenB.mint}`);
+      return {
+        success: false,
+        error: `O par ${pool.tokenA.displayName}/${pool.tokenB.displayName} está temporariamente indisponível para depósito. Escolha outro par.`,
+      };
+    }
+
     const activeBin = await dlmmPool.getActiveBin();
 
     const amountALamports = new BN(Math.floor(amountA * 10 ** pool.tokenA.decimals));
