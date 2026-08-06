@@ -318,6 +318,54 @@ async function fetchDexScreenerData(): Promise<Record<string, { apy: number; apy
   return result;
 }
 
+// Fallback de dados de mercado para pools que o DexScreener não indexa.
+// GeckoTerminal cobre praticamente todas as pools DLMM da Meteora.
+async function fetchGeckoTerminalData(
+  keys: LiquidityPoolKey[],
+): Promise<Record<string, { apy: number; apyLow: number; apyHigh: number; tvl: number; volume24h: number }>> {
+  const result: Record<string, { apy: number; apyLow: number; apyHigh: number; tvl: number; volume24h: number }> = {};
+  if (keys.length === 0) return result;
+  try {
+    const addresses = keys.map((k) => LIQUIDITY_POOLS[k].address).join(',');
+    const resp = await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/pools/multi/${addresses}`);
+    if (!resp.ok) return result;
+    const json = await resp.json();
+
+    for (const item of json.data || []) {
+      const attrs = item?.attributes || {};
+      const address = attrs.address;
+      const poolEntry = Object.entries(LIQUIDITY_POOLS).find(([, p]) => p.address === address);
+      if (!poolEntry) continue;
+
+      const tvl = Number(attrs.reserve_in_usd) || 0;
+      const volume24h = Number(attrs.volume_usd?.h24) || 0;
+      const feeRate = 0.003; // reescalado depois com a taxa real do par
+      const annualize = (dailyVolume: number) =>
+        tvl > 0 ? ((dailyVolume * feeRate) / tvl) * 365 * 100 : 0;
+
+      const samples = [
+        annualize(volume24h),
+        annualize((Number(attrs.volume_usd?.h6) || 0) * 4),
+        annualize((Number(attrs.volume_usd?.h1) || 0) * 24),
+      ].filter((v) => Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
+
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+      result[poolEntry[0]] = {
+        apy: r1(samples.length ? samples[Math.floor(samples.length / 2)] : 0),
+        apyLow: r1(samples.length ? samples[0] : 0),
+        apyHigh: r1(samples.length ? samples[samples.length - 1] : 0),
+        tvl,
+        volume24h,
+      };
+    }
+  } catch (err) {
+    console.warn('[MeteoraLiquidity] GeckoTerminal fetch failed:', err);
+  }
+  return result;
+}
+
+
+
 
 function toAtomicUnits(amount: number, decimals: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0;
