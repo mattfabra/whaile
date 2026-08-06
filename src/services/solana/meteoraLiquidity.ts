@@ -492,6 +492,11 @@ export async function getLiquidityPoolsInfo(): Promise<LiquidityPoolInfo[]> {
   }
   const marketData = await fetchDexScreenerData();
   const keys = Object.keys(LIQUIDITY_POOLS) as LiquidityPoolKey[];
+  // Preenche com GeckoTerminal os pares que o DexScreener não indexa.
+  const missing = keys.filter((k) => !marketData[k] || !marketData[k].tvl);
+  if (missing.length > 0) {
+    Object.assign(marketData, await fetchGeckoTerminalData(missing));
+  }
   const results = await Promise.all(keys.map((k) => fetchLiquidityPoolSingle(k, marketData[k])));
   poolsInfoCache = { data: results, timestamp: Date.now() };
   return results;
