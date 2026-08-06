@@ -37,7 +37,8 @@ const LIQUIDITY_POOLS = {
     tokenB: { symbol: 'USDT', displayName: 'USDT', mint: TOKEN_MINTS.USDT, decimals: 6 },
   },
   'Bitcoin/USDC': {
-    address: 'GTWJXE6874pHfKo5cTNCaSDtW9M8FH3xsmWxmBkpMdsB',
+    // Pool DLMM real WBTC(X)/USDC(Y) verificado on-chain.
+    address: '3sehQcVywWcFJZ1ri3NmJ7MRkrXbViJMRNN5b6kz8Mqn',
     tokenA: { symbol: 'WBTC', displayName: 'Bitcoin', mint: TOKEN_MINTS.WBTC, decimals: 8 },
     tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
   },
