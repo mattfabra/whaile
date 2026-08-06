@@ -48,7 +48,8 @@ const LIQUIDITY_POOLS = {
     tokenB: { symbol: 'SOL', displayName: 'SOL', mint: TOKEN_MINTS.SOL, decimals: 9 },
   },
   'Ethereum/USDC': {
-    address: 'EpZqh2vJGmKq41izZZKZaxqGuHj7HgFvTp2uSuc2zHdq',
+    // Pool DLMM real WETH(X)/USDC(Y) verificado on-chain.
+    address: '4tN1E9jWftNPv2eFeTbGTDRFYCPH8Sauo3q5N2AJnQXn',
     tokenA: { symbol: 'WETH', displayName: 'Ethereum', mint: TOKEN_MINTS.WETH, decimals: 8 },
     tokenB: { symbol: 'USDC', displayName: 'USDC', mint: TOKEN_MINTS.USDC, decimals: 6 },
   },
