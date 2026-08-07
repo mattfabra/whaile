@@ -184,6 +184,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   // Caução (rent) devolvida ao encerrar a posição vs. custo realmente gasto.
   const rentDepositBrl = useMemo(() => LIQUIDITY_RENT_DEPOSIT_SOL * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
   const networkFeeBrl = useMemo(() => LIQUIDITY_NETWORK_FEE_SOL * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
+  void rentDepositBrl; void networkFeeBrl;
 
 
   // Distinguishing "no balance" from "no reserve for fees"
