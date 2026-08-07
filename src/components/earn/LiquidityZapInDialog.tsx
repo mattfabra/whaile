@@ -512,31 +512,28 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           )}
 
           {/* Actions */}
-          <div className="flex gap-2 pt-1">
-            <Button variant="outline" onClick={onClose} disabled={isExecuting} className="flex-1">
-              Cancelar
-            </Button>
-            <Button
-              className="flex-1"
-              onClick={handleConfirm}
-              disabled={
-                isExecuting ||
-                isPreviewing ||
-                !preview ||
-                hasPreviewErrors ||
-                belowHardMin ||
-                exceedsBalance ||
-                solInsufficient ||
-                (source === 'SOL' && solUsd === 0)
-              }
-            >
-              {isExecuting ? (
-                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Processando...</>
-              ) : (
-                'Confirmar depósito'
-              )}
-            </Button>
+          <div className="space-y-2 pt-1">
+            {blockReason && (
+              <p className="text-xs text-muted-foreground text-center">{blockReason}</p>
+            )}
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={onClose} disabled={isExecuting} className="flex-1">
+                Cancelar
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={handleConfirm}
+                disabled={isExecuting || blockReason !== null}
+              >
+                {isExecuting ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Processando...</>
+                ) : (
+                  'Confirmar depósito'
+                )}
+              </Button>
+            </div>
           </div>
+
         </div>
       </DialogContent>
     </Dialog>
