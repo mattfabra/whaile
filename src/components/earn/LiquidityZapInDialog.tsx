@@ -184,6 +184,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   // Caução (rent) devolvida ao encerrar a posição vs. custo realmente gasto.
   const rentDepositBrl = useMemo(() => LIQUIDITY_RENT_DEPOSIT_SOL * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
   const networkFeeBrl = useMemo(() => LIQUIDITY_NETWORK_FEE_SOL * solUsd * usdBrlSafe, [solUsd, usdBrlSafe]);
+  void rentDepositBrl; void networkFeeBrl;
 
 
   // Distinguishing "no balance" from "no reserve for fees"
@@ -197,6 +198,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const solAfterPosition = solBalance - solUsedInPosition;
   const solInsufficient = !exceedsBalance && solAfterPosition < LIQUIDITY_SOL_TOTAL_RESERVE - 1e-9;
 
+
+  // Cotação do SOL é obrigatória para converter reais em SOL. Se a primeira
+  // busca falhar, tenta de novo — senão o botão ficaria travado para sempre.
+  useEffect(() => {
+    if (!open || solUsd > 0) return;
+    let alive = true;
+    const handle = setInterval(() => {
+      getSolUsdPrice()
+        .then((price) => { if (alive && price > 0) setSolUsd(price); })
+        .catch(() => {});
+    }, 4000);
+    return () => { alive = false; clearInterval(handle); };
+  }, [open, solUsd, getSolUsdPrice]);
 
   // Debounced preview fetch — gated on SOL sufficiency to avoid wasteful Jupiter calls
   useEffect(() => {
@@ -240,6 +254,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       source,
       sourceAmount,
       preview,
+      amountBrl: parseBrlInput(brlAmount) || 0,
       // Liquidez clássica: sempre persiste como `liq-{poolKey}` com auto_compound=false.
       // (é o default do useMeteoraZapIn quando persistAs é omitido)
     });
@@ -274,6 +289,20 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const belowRecommended = brlNum >= LIQUIDITY_MIN_HARD_BRL && brlNum < LIQUIDITY_MIN_RECOMMENDED_BRL;
   const previewErrors = preview?.errors ?? [];
   const hasPreviewErrors = previewErrors.length > 0;
+
+  // Motivo pelo qual o botão está travado — sempre visível para o usuário.
+  const blockReason = (() => {
+    if (isExecuting) return null;
+    if (brlNum <= 0) return 'Informe quanto quer investir.';
+    if (belowHardMin) return `O valor mínimo para liquidez é ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
+    if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
+    if (exceedsBalance) return `Saldo insuficiente de ${source}.`;
+    if (solInsufficient) return `Deixe pelo menos ${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre na carteira para a rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`;
+    if (hasPreviewErrors) return previewErrors[0];
+    if (isPreviewing || !preview) return 'Calculando a operação...';
+    return null;
+  })();
+
 
   const stepLabel = (s: typeof progress[number]) => {
     if (s.step === 'swap-a') return `Convertendo para ${pool?.tokenA.displayName}`;
@@ -329,24 +358,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Custos: caução devolvida vs. custo real */}
-          <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-start gap-2">
-            <Info className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
-            <div className="text-xs text-primary space-y-1">
-              <p>
-                <span className="font-semibold">Caução da posição: {fmtBrl(rentDepositBrl)}</span> — fica bloqueada na rede e volta pra sua carteira quando você encerrar.
-              </p>
-              <p>
-                <span className="font-semibold">
-                  Custo real da operação: {fmtBrl(networkFeeBrl + brlNum * LIQUIDITY_SWAP_SPREAD_PCT)}
-                </span>{' '}
-                (taxa de rede + spread das conversões, ~{(LIQUIDITY_SWAP_SPREAD_PCT * 100).toFixed(0)}% do valor).
-              </p>
-              <p className="text-primary/80">
-                Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}; a partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} a caução pesa menos no seu capital.
-              </p>
-            </div>
-          </div>
+          {/* Faixa de valores */}
+          <p className="text-xs text-muted-foreground">
+            Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}. Recomendado a partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}.
+          </p>
+
 
 
           {/* Source selector — inline buttons (no portal) */}
@@ -509,31 +525,28 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           )}
 
           {/* Actions */}
-          <div className="flex gap-2 pt-1">
-            <Button variant="outline" onClick={onClose} disabled={isExecuting} className="flex-1">
-              Cancelar
-            </Button>
-            <Button
-              className="flex-1"
-              onClick={handleConfirm}
-              disabled={
-                isExecuting ||
-                isPreviewing ||
-                !preview ||
-                hasPreviewErrors ||
-                belowHardMin ||
-                exceedsBalance ||
-                solInsufficient ||
-                (source === 'SOL' && solUsd === 0)
-              }
-            >
-              {isExecuting ? (
-                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Processando...</>
-              ) : (
-                'Confirmar depósito'
-              )}
-            </Button>
+          <div className="space-y-2 pt-1">
+            {blockReason && (
+              <p className="text-xs text-muted-foreground text-center">{blockReason}</p>
+            )}
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={onClose} disabled={isExecuting} className="flex-1">
+                Cancelar
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={handleConfirm}
+                disabled={isExecuting || blockReason !== null}
+              >
+                {isExecuting ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Processando...</>
+                ) : (
+                  'Confirmar depósito'
+                )}
+              </Button>
+            </div>
           </div>
+
         </div>
       </DialogContent>
     </Dialog>

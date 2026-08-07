@@ -79,6 +79,8 @@ export const useMeteoraZapIn = () => {
     source: ZapSourceToken;
     sourceAmount: number;
     preview: ZapInPreview;
+    /** Valor em reais informado pelo usuário — congelado como "Investido". */
+    amountBrl?: number;
     /** Persistence overrides — used by the Farming "Cofres" flow */
     persistAs?: { poolName: string; autoCompound: boolean };
     onSignatureSent?: (txSignature: string) => void;
@@ -146,6 +148,7 @@ export const useMeteoraZapIn = () => {
           pool: poolName,
           amount_token_a: result.amountADeposited,
           amount_token_b: result.amountBDeposited,
+          amount_brl: opts.amountBrl && opts.amountBrl > 0 ? opts.amountBrl : null,
           auto_compound: autoCompound,
         });
       } catch (dbErr) {
