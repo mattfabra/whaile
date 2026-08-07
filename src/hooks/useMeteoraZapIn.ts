@@ -148,6 +148,7 @@ export const useMeteoraZapIn = () => {
           pool: poolName,
           amount_token_a: result.amountADeposited,
           amount_token_b: result.amountBDeposited,
+          amount_brl: opts.amountBrl && opts.amountBrl > 0 ? opts.amountBrl : null,
           auto_compound: autoCompound,
         });
       } catch (dbErr) {
