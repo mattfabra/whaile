@@ -241,6 +241,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       source,
       sourceAmount,
       preview,
+      amountBrl: parseBrlInput(brlAmount) || 0,
       // Liquidez clássica: sempre persiste como `liq-{poolKey}` com auto_compound=false.
       // (é o default do useMeteoraZapIn quando persistAs é omitido)
     });
