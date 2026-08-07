@@ -277,6 +277,20 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const previewErrors = preview?.errors ?? [];
   const hasPreviewErrors = previewErrors.length > 0;
 
+  // Motivo pelo qual o botão está travado — sempre visível para o usuário.
+  const blockReason = (() => {
+    if (isExecuting) return null;
+    if (brlNum <= 0) return 'Informe quanto quer investir.';
+    if (belowHardMin) return `O valor mínimo para liquidez é ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
+    if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
+    if (exceedsBalance) return `Saldo insuficiente de ${source}.`;
+    if (solInsufficient) return `Deixe pelo menos ${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre na carteira para a rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`;
+    if (hasPreviewErrors) return previewErrors[0];
+    if (isPreviewing || !preview) return 'Calculando a operação...';
+    return null;
+  })();
+
+
   const stepLabel = (s: typeof progress[number]) => {
     if (s.step === 'swap-a') return `Convertendo para ${pool?.tokenA.displayName}`;
     if (s.step === 'swap-b') return `Convertendo para ${pool?.tokenB.displayName}`;
