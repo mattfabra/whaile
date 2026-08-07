@@ -25,6 +25,8 @@ export interface UserLiquidityDeposit {
   totalA: number;
   totalB: number;
   createdAt: string;
+  /** Valor em reais informado no aporte (congelado). 0 quando não gravado. */
+  investedBrl?: number;
 }
 
 const LEGACY_POOL_KEY_ALIASES: Record<string, LiquidityPoolKey> = {
@@ -269,10 +271,12 @@ export const useMeteoraLiquidity = () => {
         const poolKey = normalizeLiquidityPoolKey(d.pool);
         if (!poolKey) continue;
         if (!aggregated[poolKey]) {
-          aggregated[poolKey] = { pool: poolKey, totalA: 0, totalB: 0, createdAt: d.created_at };
+          aggregated[poolKey] = { pool: poolKey, totalA: 0, totalB: 0, createdAt: d.created_at, investedBrl: 0 };
         }
         aggregated[poolKey].totalA += Number(d.amount_token_a);
         aggregated[poolKey].totalB += Number(d.amount_token_b);
+        aggregated[poolKey].investedBrl =
+          (aggregated[poolKey].investedBrl ?? 0) + Number((d as any).amount_brl || 0);
       }
 
       const dbDeposits = Object.values(aggregated);
