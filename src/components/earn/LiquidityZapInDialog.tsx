@@ -329,24 +329,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Custos: caução devolvida vs. custo real */}
-          <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-start gap-2">
-            <Info className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
-            <div className="text-xs text-primary space-y-1">
-              <p>
-                <span className="font-semibold">Caução da posição: {fmtBrl(rentDepositBrl)}</span> — fica bloqueada na rede e volta pra sua carteira quando você encerrar.
-              </p>
-              <p>
-                <span className="font-semibold">
-                  Custo real da operação: {fmtBrl(networkFeeBrl + brlNum * LIQUIDITY_SWAP_SPREAD_PCT)}
-                </span>{' '}
-                (taxa de rede + spread das conversões, ~{(LIQUIDITY_SWAP_SPREAD_PCT * 100).toFixed(0)}% do valor).
-              </p>
-              <p className="text-primary/80">
-                Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}; a partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)} a caução pesa menos no seu capital.
-              </p>
-            </div>
-          </div>
+          {/* Faixa de valores */}
+          <p className="text-xs text-muted-foreground">
+            Mínimo {fmtBrl(LIQUIDITY_MIN_HARD_BRL)}. Recomendado a partir de {fmtBrl(LIQUIDITY_MIN_RECOMMENDED_BRL)}.
+          </p>
+
 
 
           {/* Source selector — inline buttons (no portal) */}
