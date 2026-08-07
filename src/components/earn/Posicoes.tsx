@@ -209,6 +209,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
       poolKey: string; tokenASymbol: string; tokenBSymbol: string;
       currentA: number; currentB: number; earningsA: number; earningsB: number;
       depositedA: number; depositedB: number; firstDepositAt: string | null;
+      investedBrl: number;
     }> = [];
 
     // FONTE PRIMÁRIA: onChainPositions (com fallback de ref)
@@ -238,6 +239,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         currentB: pos.totalTokenB,
         depositedA: depA,
         depositedB: depB,
+        investedBrl: dep?.investedBrl ?? 0,
         firstDepositAt: dep?.createdAt ?? null,
         // Rendimento = somente fees reais do SDK (não confundir com variação de preço)
         earningsA: pos.feeA ?? 0,
@@ -262,6 +264,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
         currentB: dep.totalB,
         depositedA: dep.totalA,
         depositedB: dep.totalB,
+        investedBrl: dep.investedBrl ?? 0,
         firstDepositAt: dep.createdAt ?? null,
         earningsA: 0,
         earningsB: 0,
@@ -474,6 +477,11 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                           </TooltipProvider>
                         )}
                       </p>
+                      {item.investedBrl > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Investido: {item.investedBrl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </p>
+                      )}
                       <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                         Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
