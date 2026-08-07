@@ -357,6 +357,7 @@ export type Database = {
       }
       farming_deposits: {
         Row: {
+          amount_brl: number | null
           amount_token_a: number
           amount_token_b: number
           auto_compound: boolean
@@ -368,6 +369,7 @@ export type Database = {
           wallet_address: string
         }
         Insert: {
+          amount_brl?: number | null
           amount_token_a?: number
           amount_token_b?: number
           auto_compound?: boolean
@@ -379,6 +381,7 @@ export type Database = {
           wallet_address: string
         }
         Update: {
+          amount_brl?: number | null
           amount_token_a?: number
           amount_token_b?: number
           auto_compound?: boolean

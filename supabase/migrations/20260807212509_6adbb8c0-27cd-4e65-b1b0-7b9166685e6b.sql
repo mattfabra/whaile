@@ -1,0 +1,1 @@
+ALTER TABLE public.farming_deposits ADD COLUMN IF NOT EXISTS amount_brl numeric;
