@@ -199,6 +199,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   const solInsufficient = !exceedsBalance && solAfterPosition < LIQUIDITY_SOL_TOTAL_RESERVE - 1e-9;
 
 
+  // Cotação do SOL é obrigatória para converter reais em SOL. Se a primeira
+  // busca falhar, tenta de novo — senão o botão ficaria travado para sempre.
+  useEffect(() => {
+    if (!open || solUsd > 0) return;
+    let alive = true;
+    const handle = setInterval(() => {
+      getSolUsdPrice()
+        .then((price) => { if (alive && price > 0) setSolUsd(price); })
+        .catch(() => {});
+    }, 4000);
+    return () => { alive = false; clearInterval(handle); };
+  }, [open, solUsd, getSolUsdPrice]);
+
   // Debounced preview fetch — gated on SOL sufficiency to avoid wasteful Jupiter calls
   useEffect(() => {
     if (!pool || !sourceAmount || sourceAmount <= 0 || exceedsBalance || solInsufficient) {
