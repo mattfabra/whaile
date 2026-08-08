@@ -75,7 +75,7 @@ export const usePaxgGold = (): UseRwaProduct => {
       fetchPaxgBalance(address),
       supabase
         .from('rwa_investments' as any)
-        .select('amount_usdc, amount_brl, created_at')
+        .select('amount_usdc, amount_usdy, amount_brl, created_at')
         .eq('wallet_address', address)
         .eq('asset', ASSET)
         .order('created_at', { ascending: true }),
@@ -85,6 +85,7 @@ export const usePaxgGold = (): UseRwaProduct => {
     let earliest: string | null = null;
     const rows = !dbRows.error && Array.isArray(dbRows.data) ? dbRows.data : [];
     dbBalance = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
+    const dbTokenQty = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0);
     // Soma dos valores em reais gravados no aporte. Só usamos se TODAS as
     // linhas tiverem o histórico; senão o card converte pelo câmbio de hoje.
     const brlRows = (rows as any[]) || [];
@@ -114,20 +115,6 @@ export const usePaxgGold = (): UseRwaProduct => {
       finalBal = 0;
     }
 
-    // Ghost-position cleanup
-    if (!onchainErrored && onchainNum === 0 && rows.length > 0 && cached === 0) {
-      console.log('[usePaxgGold] limpando posição fantasma:', rows.length, 'linhas');
-      const { error: cleanupErr } = await supabase
-        .from('rwa_investments' as any)
-        .delete()
-        .eq('wallet_address', address)
-        .eq('asset', ASSET);
-      if (cleanupErr) console.warn('[usePaxgGold] cleanup falhou:', cleanupErr);
-      dbBalance = 0;
-      finalBal = 0;
-      earliest = null;
-    }
-
     // Sem posição registrada: garante que outras instâncias do hook
     // (Posicoes, RwaSection, snapshot) sincronizem o zero imediatamente.
     if (!onchainErrored && rows.length === 0) {
@@ -142,19 +129,20 @@ export const usePaxgGold = (): UseRwaProduct => {
     setFirstDepositAt(earliest);
 
     // Rendimento real: (PAXG on-chain * preço PAXG em USD) - principal DB.
-    if (!onchainErrored && onchainNum > 0 && dbBalance > 0) {
+    if (dbTokenQty > 0 && dbBalance > 0) {
       try {
         const rate = await getRwaTokenUsdRate('PAXG' as any);
-        const marketUsd = onchainNum * rate;
+        const pricedQty = !onchainErrored && onchainNum > 0
+          ? Math.min(dbTokenQty, onchainNum)
+          : dbTokenQty;
+        const marketUsd = pricedQty * rate;
         setCurrentValueUsd(marketUsd);
         setVariationUsd(marketUsd - dbBalance);
         setEarningsUsd(Math.max(0, marketUsd - dbBalance));
       } catch {
-        setCurrentValueUsd(finalBal);
-        setVariationUsd(0);
-        setEarningsUsd(0);
+        // Preserva último preço válido.
       }
-    } else {
+    } else if (rows.length === 0) {
       setCurrentValueUsd(finalBal);
       setVariationUsd(0);
       setEarningsUsd(0);

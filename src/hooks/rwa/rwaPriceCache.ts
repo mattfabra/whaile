@@ -10,22 +10,49 @@ import { jupiterService } from '@/services/solana/jupiterService';
 
 type CacheEntry = { rate: number; ts: number };
 const TTL_MS = 60_000;
+const STORAGE_KEY = 'whaile:rwa-rates:v1';
 const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<number>>();
+
+try {
+  const raw = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_KEY) : null;
+  const stored = raw ? JSON.parse(raw) as Record<string, CacheEntry> : {};
+  for (const [symbol, entry] of Object.entries(stored)) {
+    if (Number.isFinite(entry?.rate) && entry.rate > 0) cache.set(symbol, entry);
+  }
+} catch {
+  // Cache persistente é apenas fallback; uma falha aqui não bloqueia preços.
+}
+
+const persist = () => {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(cache)));
+  } catch {
+    // Sem armazenamento, o cache em memória continua funcionando.
+  }
+};
 
 async function fetchRate(fromSymbol: string): Promise<number> {
   try {
     // Cotação de 1 unidade USDC (Jupiter aceita quantidade humana).
-    const quote = await jupiterService.getQuote(fromSymbol, 'USDC', 1, 100, {
+    let quote = await jupiterService.getQuote(fromSymbol, 'USDC', 1, 100, {
       restrictIntermediateTokens: true,
       maxAccounts: 32,
     });
+    // Tokens RWA têm liquidez mais fina. Se a rota restrita não existir,
+    // repete sem filtros antes de considerar a cotação indisponível.
+    if (!quote?.outputAmount) {
+      quote = await jupiterService.getQuote(fromSymbol, 'USDC', 1, 200);
+    }
     const out = Number(quote?.outputAmount || 0);
     if (out > 0) return out;
   } catch (e) {
     console.warn(`[rwaPriceCache] fetch ${fromSymbol}→USDC falhou:`, (e as any)?.message);
   }
-  return 1; // fallback conservador: assume paridade
+  const stale = cache.get(fromSymbol)?.rate;
+  if (stale && stale > 0) return stale;
+  throw new Error(`Cotação ${fromSymbol}→USDC indisponível`);
 }
 
 export type RwaPricedSymbol = 'USDY' | 'SYRUPUSDC' | 'PAXG';
@@ -39,8 +66,12 @@ export async function getRwaTokenUsdRate(fromSymbol: RwaPricedSymbol): Promise<n
   if (pending) return pending;
   const p = fetchRate(fromSymbol).then((rate) => {
     cache.set(key, { rate, ts: Date.now() });
+    persist();
     inflight.delete(key);
     return rate;
+  }).catch((error) => {
+    inflight.delete(key);
+    throw error;
   });
   inflight.set(key, p);
   return p;

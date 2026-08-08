@@ -41,12 +41,15 @@ export const useRwaTokenPrices = () => {
     let cancelled = false;
     const load = async () => {
       const entries = await Promise.all(
-        SYMBOLS.map(async (s) => [s, await getRwaTokenUsdRate(s)] as const),
+        SYMBOLS.map(async (s) => {
+          try { return [s, await getRwaTokenUsdRate(s)] as const; }
+          catch { return [s, null] as const; }
+        }),
       );
       if (cancelled) return;
       setPrices((prev) => {
         const next = { ...prev };
-        for (const [s, rate] of entries) if (rate > 0) next[s] = rate;
+        for (const [s, rate] of entries) if (rate !== null && rate > 0) next[s] = rate;
         return next;
       });
     };

@@ -73,7 +73,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       fetchUsdyBalance(address),
       supabase
         .from('rwa_investments' as any)
-        .select('amount_usdc, amount_brl, created_at')
+        .select('amount_usdc, amount_usdy, amount_brl, created_at')
         .eq('wallet_address', address)
         .eq('asset', ASSET)
         .order('created_at', { ascending: true }),
@@ -83,6 +83,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
     let earliest: string | null = null;
     const rows = !dbRows.error && Array.isArray(dbRows.data) ? dbRows.data : [];
     dbBalance = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
+    const dbTokenQty = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0);
     // Soma dos valores em reais gravados no aporte. Só usamos se TODAS as
     // linhas tiverem o histórico; senão o card converte pelo câmbio de hoje.
     const brlRows = (rows as any[]) || [];
@@ -110,40 +111,29 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
       finalBal = cached;
     }
 
-    // Ghost-position cleanup: RPC confirmed 0 USDY on-chain AND we have DB rows
-    // AND no cached balance wipe the orphan rows so the card disappears.
-    if (!onchainErrored && onchainNum === 0 && rows.length > 0 && cached === 0) {
-      console.log('[useOndoUsdyDR] limpando posição fantasma (on-chain=0, sem cache):', rows.length, 'linhas');
-      const { error: cleanupErr } = await supabase
-        .from('rwa_investments' as any)
-        .delete()
-        .eq('wallet_address', address)
-        .eq('asset', ASSET);
-      if (cleanupErr) console.warn('[useOndoUsdyDR] cleanup falhou:', cleanupErr);
-      dbBalance = 0;
-      finalBal = 0;
-      earliest = null;
-    }
-
-    console.log('[useOndoUsdyDR] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, earliest });
+    console.log('[useOndoUsdyDR] refresh', { wallet: address, onchain, dbBalance, dbTokenQty, cached, finalBal, earliest });
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
     setFirstDepositAt(earliest);
     // Rendimento real: valor on-chain (USDY * rate) - principal DB.
     // USDY é rebase-token; o preço vs USD sobe com o rendimento das Treasuries.
-    if (!onchainErrored && onchainNum > 0 && dbBalance > 0) {
+    if (dbTokenQty > 0 && dbBalance > 0) {
       try {
         const rate = await getRwaTokenUsdRate('USDY' as any);
-        const marketUsd = onchainNum * rate;
+        // `amount_usdy` é o comprovante persistido da quantidade comprada.
+        // Assim uma falha temporária de RPC não vira rendimento zero. Quando
+        // a chain responde, ela apenas limita a quantidade para não superavaliar.
+        const pricedQty = !onchainErrored && onchainNum > 0
+          ? Math.min(dbTokenQty, onchainNum)
+          : dbTokenQty;
+        const marketUsd = pricedQty * rate;
         setCurrentValueUsd(marketUsd);
         setVariationUsd(marketUsd - dbBalance);
         setEarningsUsd(Math.max(0, marketUsd - dbBalance));
       } catch {
-        setCurrentValueUsd(finalBal);
-        setVariationUsd(0);
-        setEarningsUsd(0);
+        // Mantém o último valor válido. "Sem cotação" nunca significa zero.
       }
-    } else {
+    } else if (rows.length === 0) {
       setCurrentValueUsd(finalBal);
       setVariationUsd(0);
       setEarningsUsd(0);
