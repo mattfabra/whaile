@@ -347,17 +347,15 @@ export async function executeZapIn(opts: {
   // For SPL tokens: cap by ACTUAL on-chain balance (with margin) so we never overshoot.
   // For SOL: derive from current on-chain balance minus reserved buffer (with extra safety).
   const SPL_SAFETY = 0.99;
-  const SOL_SAFETY = 0.95;
-  // Extra reserve for priority fee fluctuation + wrap rounding on top of LIQUIDITY_SOL_BUFFER
-  const SOL_EXTRA_RESERVE = 0.025;
-  // Final fixed cushion (5 milisol) to absorb any last-mile arithmetic drift
-  const SOL_FINAL_CUSHION = 0.005;
+  const SOL_SAFETY = 0.99;
   // Minimum SOL leg accepted by Meteora — anything below is rejected as dust
   const SOL_MIN_LEG = 0.01;
 
   const computeSolLeg = (plannedAmount: number): number => {
     // Subtract ALL absolute reserves first, then apply percentage safety on the remainder
-    const usable = currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE - SOL_FINAL_CUSHION;
+    // A mesma reserva total anunciada e validada antes da assinatura. Não
+    // somar colchões ocultos aqui: isso reduz o aporte depois da confirmação.
+    const usable = currentSol - LIQUIDITY_SOL_TOTAL_RESERVE;
     if (usable <= 0) return 0;
     return Math.min(Math.max(0, plannedAmount), usable * SOL_SAFETY);
   };
@@ -394,7 +392,7 @@ export async function executeZapIn(opts: {
     finalB = computeSplLeg(realBalanceB, baselineB, planned);
   }
 
-  const solUsableRaw = currentSol - LIQUIDITY_SOL_BUFFER - SOL_EXTRA_RESERVE - SOL_FINAL_CUSHION;
+  const solUsableRaw = currentSol - LIQUIDITY_SOL_TOTAL_RESERVE;
   console.log('[MeteoraZapIn] Pre-deposit diagnostics:', {
     poolKey,
     source: opts.source,
@@ -403,9 +401,7 @@ export async function executeZapIn(opts: {
     baselineA, realBalanceA, deltaA: realBalanceA - baselineA,
     baselineB, realBalanceB, deltaB: realBalanceB - baselineB,
     baselineSol, currentSol,
-    LIQUIDITY_SOL_BUFFER,
-    SOL_EXTRA_RESERVE,
-    SOL_FINAL_CUSHION,
+    LIQUIDITY_SOL_TOTAL_RESERVE,
     solUsableRaw,
     solUsableAfterSafety: Math.max(0, solUsableRaw) * SOL_SAFETY,
     finalA, finalB,
@@ -416,7 +412,7 @@ export async function executeZapIn(opts: {
   // Guard: SOL leg below dust minimum — Meteora rejects, fail fast with clear message
   const solLegTooSmall = (isASol && finalA < SOL_MIN_LEG) || (isBSol && finalB < SOL_MIN_LEG);
   if (solLegTooSmall) {
-    const totalReserve = LIQUIDITY_SOL_BUFFER + SOL_EXTRA_RESERVE + SOL_FINAL_CUSHION;
+    const totalReserve = LIQUIDITY_SOL_TOTAL_RESERVE;
     return {
       success: false,
       txHashes,

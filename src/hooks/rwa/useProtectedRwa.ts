@@ -116,7 +116,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
         const [ob, syrupBal, syrupRate] = await Promise.all([
           fetchKaminoObligation(address).catch(() => ({ depositedUsdc: 0 })),
           getTokenAccountsByOwnerCached(address, SYRUP_MINT).catch(() => 0),
-          getRwaTokenUsdRate('SYRUPUSDC').catch(() => 1),
+          getRwaTokenUsdRate('SYRUPUSDC'),
         ]);
         const kaminoOnchain = Number((ob as any)?.depositedUsdc || 0);
         const syrupOnchainUsd = Number(syrupBal || 0) * syrupRate;
@@ -136,7 +136,7 @@ export const useProtectedRwa = (): UseRwaProduct => {
         setEarningsUsd(kaminoDelta * kaminoShare + syrupDelta * syrupShare);
       } catch (e) {
         console.warn('[useProtectedRwa] earnings calc falhou:', (e as any)?.message);
-        setEarningsUsd(0);
+        // Mantém o último rendimento válido em falhas transitórias.
       }
     } else {
       setEarningsUsd(0);
