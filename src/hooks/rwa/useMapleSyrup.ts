@@ -74,7 +74,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
       fetchSyrupBalance(address),
       supabase
         .from('rwa_investments' as any)
-        .select('amount_usdc, amount_brl, created_at')
+        .select('amount_usdc, amount_usdy, amount_brl, created_at')
         .eq('wallet_address', address)
         .eq('asset', ASSET)
         .order('created_at', { ascending: true }),
@@ -83,6 +83,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
     let earliest: string | null = null;
     if (!dbRows.error && Array.isArray(dbRows.data)) {
       dbBalance = dbRows.data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
+      const dbTokenQty = dbRows.data.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0);
       // Soma dos valores em reais gravados no aporte. Só usamos se TODAS as
       // linhas tiverem o histórico; senão o card converte pelo câmbio de hoje.
       const brlRows = (dbRows.data as any[]) || [];
@@ -91,6 +92,21 @@ export const useMapleSyrup = (): UseRwaProduct => {
       setInvestedBrl(allHaveBrl && brlSum > 0 ? brlSum : null);
       if (dbBalance < 0) dbBalance = 0;
       earliest = (dbRows.data[0] as any)?.created_at || null;
+      // Rendimento real baseado na quantidade efetivamente comprada. A linha
+      // persistida permite precificar mesmo quando o RPC oscila.
+      if (dbTokenQty > 0 && dbBalance > 0) {
+        try {
+          const rate = await getRwaTokenUsdRate('SYRUPUSDC' as any);
+          const onchainQty = onchain ?? 0;
+          const pricedQty = onchainQty > 0 ? Math.min(dbTokenQty, onchainQty) : dbTokenQty;
+          const marketUsd = pricedQty * rate;
+          setCurrentValueUsd(marketUsd);
+          setVariationUsd(marketUsd - dbBalance);
+          setEarningsUsd(Math.max(0, marketUsd - dbBalance));
+        } catch {
+          // Preserva último preço válido.
+        }
+      }
     }
     // onchain === null means RPC errored — treat as "unknown", not 0.
     const onchainErrored = onchain === null;
@@ -120,19 +136,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
     setFirstDepositAt(earliest);
     // Rendimento real: syrupUSDC on-chain × rate USD - principal DB.
-    if (!onchainErrored && onchainNum > 0 && dbBalance > 0) {
-      try {
-        const rate = await getRwaTokenUsdRate('SYRUPUSDC' as any);
-        const marketUsd = onchainNum * rate;
-        setCurrentValueUsd(marketUsd);
-        setVariationUsd(marketUsd - dbBalance);
-        setEarningsUsd(Math.max(0, marketUsd - dbBalance));
-      } catch {
-        setCurrentValueUsd(finalBal);
-        setVariationUsd(0);
-        setEarningsUsd(0);
-      }
-    } else {
+    if (dbBalance <= 0) {
       setCurrentValueUsd(finalBal);
       setVariationUsd(0);
       setEarningsUsd(0);

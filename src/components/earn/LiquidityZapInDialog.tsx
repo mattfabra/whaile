@@ -23,6 +23,7 @@ import {
   LIQUIDITY_RENT_DEPOSIT_SOL,
   LIQUIDITY_NETWORK_FEE_SOL,
   LIQUIDITY_SWAP_SPREAD_PCT,
+  validateZapInBalance,
 } from '@/services/solana/liquidityRules';
 
 
@@ -94,7 +95,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   // Liquidez clássica: nunca faz auto-reinveste. Auto-reinveste vive somente
   // na seção Farming (Cofres), evitando cards duplicados nas Posições.
 
-  const usdBrlSafe = usdBrl ?? 5;
+  const usdBrlSafe = usdBrl ?? 0;
 
   // Detect if pool involves SOL on either leg
   const poolHasSol = useMemo(() => {
@@ -160,6 +161,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     const brl = parseBrlInput(brlAmount);
     if (!brl || brl <= 0) return 0;
     const usd = brl / usdBrlSafe;
+    if (usdBrlSafe <= 0) return 0;
     if (source === 'USDC' || source === 'USDT') return usd;
     if (source === 'SOL' && solUsd > 0) return usd / solUsd;
     return 0;
@@ -187,16 +189,15 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   void rentDepositBrl; void networkFeeBrl;
 
 
-  // Distinguishing "no balance" from "no reserve for fees"
   const rawBalance =
     source === 'SOL' ? solBalance : source === 'USDC' ? usdcBalance : usdtBalance;
-  const exceedsBalance = sourceAmount > rawBalance + 1e-9;
-
-  // After spending the position amount in SOL (or 0 if paying with stables),
-  // is there still ≥ FULL reserve free for fees/rent?
-  const solUsedInPosition = source === 'SOL' ? sourceAmount : 0;
-  const solAfterPosition = solBalance - solUsedInPosition;
-  const solInsufficient = !exceedsBalance && solAfterPosition < LIQUIDITY_SOL_TOTAL_RESERVE - 1e-9;
+  // Uma única regra alimenta o botão, a prévia e a execução. Isso evita o
+  // modal aprovar um valor que o runtime rejeita (ou bloquear um valor válido).
+  const balanceValidation = useMemo(
+    () => validateZapInBalance(source, sourceAmount, solBalance, usdcBalance, usdtBalance, poolHasSol),
+    [source, sourceAmount, solBalance, usdcBalance, usdtBalance, poolHasSol],
+  );
+  const balanceBlocked = sourceAmount > 0 && !balanceValidation.ok;
 
 
   // Cotação do SOL é obrigatória para converter reais em SOL. Se a primeira
@@ -214,7 +215,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
   // Debounced preview fetch — gated on SOL sufficiency to avoid wasteful Jupiter calls
   useEffect(() => {
-    if (!pool || !sourceAmount || sourceAmount <= 0 || exceedsBalance || solInsufficient) {
+    if (!pool || !sourceAmount || sourceAmount <= 0 || balanceBlocked) {
       setPreview(null);
       return;
     }
@@ -227,7 +228,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       setPreview(p);
     }, 600);
     return () => clearTimeout(handle);
-  }, [pool, source, sourceAmount, exceedsBalance, solInsufficient, buildPreview]);
+  }, [pool, source, sourceAmount, balanceBlocked, buildPreview]);
 
   const handleConfirm = async () => {
     if (!pool || !preview) return;
@@ -236,13 +237,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       toast.error(previewErrors[0] || 'Não foi possível cotar essa operação agora.');
       return;
     }
-    if (exceedsBalance) {
-      toast.error(`Saldo insuficiente. Você tem ${rawBalance.toFixed(source === 'SOL' ? 4 : 2)} ${source} disponível.`);
-      return;
-    }
-    if (solInsufficient) {
-      toast.error(`Reserve pelo menos ${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre para taxa de rede e aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`, { duration: 7000 });
-
+    if (!balanceValidation.ok) {
+      toast.error(balanceValidation.error || 'Saldo insuficiente para concluir a operação.', { duration: 7000 });
       return;
     }
     // Both manual and Alfred (readOnly) paths run the same execute() so the
@@ -295,9 +291,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (isExecuting) return null;
     if (brlNum <= 0) return 'Informe quanto quer investir.';
     if (belowHardMin) return `O valor mínimo para liquidez é ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
+    if (!usdBrl) return 'Buscando a cotação do dólar...';
     if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
-    if (exceedsBalance) return `Saldo insuficiente de ${source}.`;
-    if (solInsufficient) return `Deixe pelo menos ${LIQUIDITY_SOL_TOTAL_RESERVE.toFixed(2)} SOL livre na carteira para a rede e o aluguel da posição. Saldo atual: ${solBalance.toFixed(4)} SOL.`;
+    if (!balanceValidation.ok) return balanceValidation.error || `Saldo insuficiente de ${source}.`;
     if (hasPreviewErrors) return previewErrors[0];
     if (isPreviewing || !preview) return 'Calculando a operação...';
     return null;
@@ -329,7 +325,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
 
         <div className="space-y-4">
           {/* Balance/buffer banners — distinct messages */}
-          {exceedsBalance && (
+          {balanceBlocked && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-destructive mt-0.5 flex-shrink-0" />
               <div className="text-xs text-foreground space-y-1">
@@ -406,15 +402,15 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
               </p>
             )}
-            {exceedsBalance && (
+            {balanceBlocked && (
               <p className="text-xs text-destructive mt-1">
-                Saldo insuficiente. Você tem {rawBalance.toFixed(source === 'SOL' ? 4 : 2)} {source} disponível.
+                {balanceValidation.error || `Saldo insuficiente. Você tem ${rawBalance.toFixed(source === 'SOL' ? 4 : 2)} ${source} disponível.`}
               </p>
             )}
           </div>
 
           {/* Preview card */}
-          {brlNum > 0 && !belowHardMin && !exceedsBalance && !solInsufficient && (
+          {brlNum > 0 && !belowHardMin && !balanceBlocked && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               {isPreviewing && !preview && (
                 <div className="flex items-center gap-2 text-muted-foreground">
