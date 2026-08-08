@@ -22,9 +22,14 @@ export const useUsdBrlRate = () => {
     };
 
     fetchRate();
+    // Enquanto ainda não há cotação, tenta novamente rapidamente. Depois de
+    // carregar, mantém a atualização normal a cada cinco minutos.
+    const retry = setInterval(() => {
+      if (!cancelled && rate === null) void fetchRate();
+    }, 4000);
     const interval = setInterval(fetchRate, 5 * 60 * 1000);
-    return () => { cancelled = true; clearInterval(interval); };
-  }, []);
+    return () => { cancelled = true; clearInterval(retry); clearInterval(interval); };
+  }, [rate]);
 
   return { rate, isLoading };
 };

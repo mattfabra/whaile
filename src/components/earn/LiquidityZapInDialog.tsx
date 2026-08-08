@@ -95,7 +95,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
   // Liquidez clássica: nunca faz auto-reinveste. Auto-reinveste vive somente
   // na seção Farming (Cofres), evitando cards duplicados nas Posições.
 
-  const usdBrlSafe = usdBrl ?? 5;
+  const usdBrlSafe = usdBrl ?? 0;
 
   // Detect if pool involves SOL on either leg
   const poolHasSol = useMemo(() => {
@@ -161,6 +161,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     const brl = parseBrlInput(brlAmount);
     if (!brl || brl <= 0) return 0;
     const usd = brl / usdBrlSafe;
+    if (usdBrlSafe <= 0) return 0;
     if (source === 'USDC' || source === 'USDT') return usd;
     if (source === 'SOL' && solUsd > 0) return usd / solUsd;
     return 0;
@@ -290,6 +291,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (isExecuting) return null;
     if (brlNum <= 0) return 'Informe quanto quer investir.';
     if (belowHardMin) return `O valor mínimo para liquidez é ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
+    if (!usdBrl) return 'Buscando a cotação do dólar...';
     if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
     if (!balanceValidation.ok) return balanceValidation.error || `Saldo insuficiente de ${source}.`;
     if (hasPreviewErrors) return previewErrors[0];
