@@ -51,6 +51,17 @@ describe('Buffer de SOL na liquidez', () => {
     expect(r.ok).toBe(true);
   });
 
+  it('aceita carteira com 0,2068 SOL quando o depósito mantém 0,10 SOL livres', () => {
+    const r = validateZapInBalance('SOL', 0.1068, 0.2068, 0, 0, true);
+    expect(r.ok).toBe(true);
+  });
+
+  it('explica depósito e reserva quando o total necessário excede o saldo', () => {
+    const r = validateZapInBalance('SOL', 0.11, 0.2068, 0, 0, true);
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain('Para depositar 0.1100 SOL precisaria de 0.2100 SOL');
+  });
+
   it('bloqueia carteira sem SOL para taxa mesmo pagando com stablecoin', () => {
     const r = validateZapInBalance('USDC', 50, 0.001, 100, 0, true);
     expect(r.ok).toBe(false);
