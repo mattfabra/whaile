@@ -400,15 +400,15 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 <Loader2 className="w-3 h-3 animate-spin" /> Carregando preço do SOL...
               </p>
             )}
-            {exceedsBalance && (
+            {balanceBlocked && (
               <p className="text-xs text-destructive mt-1">
-                Saldo insuficiente. Você tem {rawBalance.toFixed(source === 'SOL' ? 4 : 2)} {source} disponível.
+                {balanceValidation.error || `Saldo insuficiente. Você tem ${rawBalance.toFixed(source === 'SOL' ? 4 : 2)} ${source} disponível.`}
               </p>
             )}
           </div>
 
           {/* Preview card */}
-          {brlNum > 0 && !belowHardMin && !exceedsBalance && !solInsufficient && (
+          {brlNum > 0 && !belowHardMin && !balanceBlocked && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
               {isPreviewing && !preview && (
                 <div className="flex items-center gap-2 text-muted-foreground">
