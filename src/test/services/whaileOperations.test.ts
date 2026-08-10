@@ -35,8 +35,8 @@ describe('Taxas da Whaile', () => {
 });
 
 describe('Buffer de SOL na liquidez', () => {
-  it('mantém a reserva de rede em 0,10 SOL', () => {
-    expect(LIQUIDITY_SOL_TOTAL_RESERVE).toBe(0.1);
+  it('mantém 0,07 SOL para caução e custos operacionais', () => {
+    expect(LIQUIDITY_SOL_TOTAL_RESERVE).toBe(0.07);
   });
 
   it('nunca deixa o usuário gastar a reserva quando paga com SOL', () => {
@@ -51,15 +51,15 @@ describe('Buffer de SOL na liquidez', () => {
     expect(r.ok).toBe(true);
   });
 
-  it('aceita carteira com 0,2068 SOL quando o depósito mantém 0,10 SOL livres', () => {
-    const r = validateZapInBalance('SOL', 0.1068, 0.2068, 0, 0, true);
+  it('aceita carteira com 0,2068 SOL quando o depósito mantém 0,07 SOL livres', () => {
+    const r = validateZapInBalance('SOL', 0.1368, 0.2068, 0, 0, true);
     expect(r.ok).toBe(true);
   });
 
   it('explica depósito e reserva quando o total necessário excede o saldo', () => {
-    const r = validateZapInBalance('SOL', 0.11, 0.2068, 0, 0, true);
+    const r = validateZapInBalance('SOL', 0.14, 0.2068, 0, 0, true);
     expect(r.ok).toBe(false);
-    expect(r.error).toContain('Para depositar 0.1100 SOL precisaria de 0.2100 SOL');
+    expect(r.error).toContain('Para depositar 0.1400 SOL precisaria de 0.2100 SOL');
   });
 
   it('bloqueia carteira sem SOL para taxa mesmo pagando com stablecoin', () => {

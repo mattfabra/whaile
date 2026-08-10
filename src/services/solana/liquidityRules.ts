@@ -10,7 +10,7 @@ export type ZapSourceToken = 'SOL' | 'USDC' | 'USDT';
  * + last-mile cushion). Mirrors the constants used inside `executeZapIn` so the
  * upstream validators and UI advertise the SAME cap the runtime enforces.
  */
-export const LIQUIDITY_SOL_TOTAL_RESERVE = 0.10;
+export const LIQUIDITY_SOL_TOTAL_RESERVE = 0.07;
 
 /**
  * Custos de uma posição Meteora DLMM, separados por natureza:
