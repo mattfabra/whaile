@@ -68,11 +68,10 @@ export const LiquidityPositionsBlock: React.FC = () => {
         {liquidityPositions.map((p) => {
           const currentUsd =
             tokenUsd(p.tokenASymbol, p.currentA) + tokenUsd(p.tokenBSymbol, p.currentB);
-          const investedUsd =
-            tokenUsd(p.tokenASymbol, p.depositedA) + tokenUsd(p.tokenBSymbol, p.depositedB);
-          const earningsTokenUsd =
+          // Rendimento real = somente taxas acumuladas na pool (igual à aba Posições).
+          const earningsUsd =
             tokenUsd(p.tokenASymbol, p.earningsA) + tokenUsd(p.tokenBSymbol, p.earningsB);
-          const earningsUsd = Math.max(earningsTokenUsd, currentUsd - investedUsd, 0);
+          const hasEarnings = earningsUsd > 0;
 
           return (
             <div
@@ -86,7 +85,7 @@ export const LiquidityPositionsBlock: React.FC = () => {
                 <p className="text-xs text-muted-foreground truncate">
                   {fmt(p.currentA)} {p.tokenASymbol} + {fmt(p.currentB)} {p.tokenBSymbol}
                 </p>
-                {(p.earningsA > 0 || p.earningsB > 0) && (
+                {hasEarnings && (
                   <p className="text-[11px] text-accent mt-0.5">
                     Rendimento: +{fmt(p.earningsA, 6)} {p.tokenASymbol} • +{fmt(p.earningsB, 6)} {p.tokenBSymbol}
                   </p>
@@ -94,7 +93,9 @@ export const LiquidityPositionsBlock: React.FC = () => {
               </div>
               <div className="text-right shrink-0 ml-3">
                 <p className="font-semibold text-sm">{fmtMoney(currentUsd)}</p>
-                <p className="text-xs text-accent">+{fmtMoney(earningsUsd)}</p>
+                <p className={`text-xs ${hasEarnings ? "text-accent" : "text-muted-foreground"}`}>
+                  {hasEarnings ? `+${fmtMoney(earningsUsd)}` : "Rendimento: R$ 0,00"}
+                </p>
               </div>
             </div>
           );
