@@ -57,6 +57,8 @@ export interface UseRwaProduct {
   status: RwaStatus;
   error: string | null;
   firstDepositAt: string | null;
+  /** true quando a data/custo vieram do preço observado (posição sem comprovante de aporte) */
+  approximateDate?: boolean;
   apy: number;
   deposit: (amountUsdc: number, onSignatureSent?: (sig: string) => void) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
   withdraw: (onSignatureSent?: (sig: string) => void) => Promise<{ success: boolean; error?: string; txSignature?: string }>;
