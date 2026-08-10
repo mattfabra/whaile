@@ -18,6 +18,7 @@ import {
   getLiquidityPoolsInfo,
 } from '@/services/solana/meteoraLiquidity';
 import { ZapSourceToken } from '@/services/solana/meteoraZapIn';
+import { getAllowedSources } from '@/services/solana/liquidityRules';
 import type { ConfirmationData } from '@/hooks/useAlfredChat';
 
 interface Props {
@@ -207,7 +208,11 @@ export const AlfredLiquidityDialog: React.FC<Props> = ({ data, onExecute, onCanc
     return () => { alive = false; };
   }, [poolKey]);
 
-  const source = useMemo(() => resolveSource(data, pool), [data, pool]);
+  const source = useMemo(() => {
+    const requested = resolveSource(data, pool);
+    const allowed = getAllowedSources(poolKey);
+    return allowed.includes(requested) ? requested : allowed[0];
+  }, [data, pool, poolKey]);
   const brlAmount = useMemo(() => resolveBrlAmount(data), [data]);
   const sourceAmount = useMemo(() => brlAmount ? 0 : resolveAmount(data), [data, brlAmount]);
 
