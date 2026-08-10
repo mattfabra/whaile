@@ -69,6 +69,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   const refresh = useCallback(async () => {
     if (!address) { setHasLoaded(true); return; }
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
+    void flushRwaInsertQueue(address);
     const [onchain, dbRows] = await Promise.all([
       fetchUsdyBalance(address),
       supabase
@@ -78,65 +79,35 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         .eq('asset', ASSET)
         .order('created_at', { ascending: true }),
     ]);
+    const rows = (!dbRows.error && Array.isArray(dbRows.data) ? dbRows.data : []) as any[];
 
-    let dbBalance = 0;
-    let earliest: string | null = null;
-    const rows = !dbRows.error && Array.isArray(dbRows.data) ? dbRows.data : [];
-    dbBalance = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
-    const dbTokenQty = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0);
-    // Soma dos valores em reais gravados no aporte. Só usamos se TODAS as
-    // linhas tiverem o histórico; senão o card converte pelo câmbio de hoje.
-    const brlRows = (rows as any[]) || [];
-    const allHaveBrl = brlRows.length > 0 && brlRows.every((r: any) => r?.amount_brl !== null && r?.amount_brl !== undefined);
-    const brlSum = brlRows.reduce((sum: number, r: any) => sum + Number(r?.amount_brl || 0), 0);
-    setInvestedBrl(allHaveBrl && brlSum > 0 ? brlSum : null);
-    if (dbBalance < 0) dbBalance = 0;
-    earliest = (rows[0] as any)?.created_at || null;
+    const resolved = await resolveRwaPosition({
+      wallet: address,
+      asset: ASSET,
+      symbol: 'USDY',
+      dbRows: rows,
+      onchainQty: onchain,
+    });
 
-    const onchainErrored = onchain === null;
-    const onchainNum = onchain ?? 0;
     const cached = getCachedRwaBalance(address, ASSET);
-    // DB é a fonte de verdade do PRINCIPAL (valor que o usuário pediu para
-    // investir). O on-chain só serve para detectar posição zerada e calcular
-    // rendimento. Nunca substitui o principal por um valor menor causado
-    // por slippage/spread do swap USDCUSDY.
-    let finalBal: number;
-    if (dbBalance > 0) {
-      finalBal = dbBalance;
-    } else if (onchainErrored) {
-      finalBal = Math.max(cached, dbBalance);
-    } else if (onchainNum > 0) {
-      finalBal = onchainNum;
-    } else {
-      finalBal = cached;
-    }
+    const onchainErrored = onchain === null;
+    let finalBal = resolved.principalUsd;
+    if (finalBal <= 0) finalBal = onchainErrored ? cached : (resolved.marketUsd > 0 ? resolved.marketUsd : cached);
 
-    console.log('[useOndoUsdyDR] refresh', { wallet: address, onchain, dbBalance, dbTokenQty, cached, finalBal, earliest });
+    console.log('[useOndoUsdyDR] refresh', {
+      wallet: address, onchain, rows: rows.length, principal: resolved.principalUsd,
+      market: resolved.marketUsd, variation: resolved.variationUsd, firstAt: resolved.firstAt,
+    });
+
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
-    setFirstDepositAt(earliest);
-    // Rendimento real: valor on-chain (USDY * rate) - principal DB.
-    // USDY é rebase-token; o preço vs USD sobe com o rendimento das Treasuries.
-    if (dbTokenQty > 0 && dbBalance > 0) {
-      try {
-        const rate = await getRwaTokenUsdRate('USDY' as any);
-        // `amount_usdy` é o comprovante persistido da quantidade comprada.
-        // Assim uma falha temporária de RPC não vira rendimento zero. Quando
-        // a chain responde, ela apenas limita a quantidade para não superavaliar.
-        const pricedQty = !onchainErrored && onchainNum > 0
-          ? Math.min(dbTokenQty, onchainNum)
-          : dbTokenQty;
-        const marketUsd = pricedQty * rate;
-        setCurrentValueUsd(marketUsd);
-        setVariationUsd(marketUsd - dbBalance);
-        setEarningsUsd(Math.max(0, marketUsd - dbBalance));
-      } catch {
-        // Mantém o último valor válido. "Sem cotação" nunca significa zero.
-      }
-    } else if (rows.length === 0) {
-      setCurrentValueUsd(finalBal);
-      setVariationUsd(0);
-      setEarningsUsd(0);
+    setInvestedBrl(resolved.investedBrl);
+    setFirstDepositAt(resolved.firstAt);
+    setApproximate(resolved.approximate);
+    if (!resolved.priceUnavailable) {
+      setCurrentValueUsd(resolved.marketUsd > 0 ? resolved.marketUsd : finalBal);
+      setVariationUsd(resolved.variationUsd);
+      setEarningsUsd(Math.max(0, resolved.variationUsd));
     }
     setStatus('idle');
     setHasLoaded(true);
