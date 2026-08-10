@@ -24,6 +24,7 @@ import {
   LIQUIDITY_NETWORK_FEE_SOL,
   LIQUIDITY_SWAP_SPREAD_PCT,
   validateZapInBalance,
+  getAllowedSources,
 } from '@/services/solana/liquidityRules';
 
 
@@ -47,7 +48,6 @@ interface Props {
   readOnly?: boolean;
 }
 
-const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 
 function parseBrlInput(raw: string): number {
   let value = String(raw || '').replace(/R\$|BRL/gi, '').replace(/\s/g, '').replace(/[^0-9,.-]/g, '');
@@ -129,32 +129,42 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           }
         }
       }).catch(() => setSolUsd(0));
-      // Source: explicit prefill > stable-stable preference > SOL
+      // Source: explicit prefill > stable-stable preference > SOL,
+      // sempre limitado às moedas aceitas pelo par.
+      const allowed = getAllowedSources(pool?.key);
+      const pick = (s: ZapSourceToken) => (allowed.includes(s) ? s : allowed[0]);
       if (initialSource) {
-        setSource(initialSource);
+        setSource(pick(initialSource));
         setAutoPickedSource(true);
       } else if (pool && !poolHasSol) {
-        if (usdcBalance > 0) setSource('USDC');
-        else if (usdtBalance > 0) setSource('USDT');
-        else setSource('SOL');
+        if (usdcBalance > 0) setSource(pick('USDC'));
+        else if (usdtBalance > 0) setSource(pick('USDT'));
+        else setSource(pick('SOL'));
       } else {
-        setSource('SOL');
+        setSource(pick('SOL'));
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const allowedSources = useMemo(() => getAllowedSources(pool?.key), [pool?.key]);
 
   // Auto-pick best source on first amount entry
   useEffect(() => {
     const amount = parseBrlInput(brlAmount);
     if (!autoPickedSource && amount > 0 && solUsd > 0) {
       const suggested = suggestSource(amount, usdBrlSafe, solUsd, poolHasSol);
-      if (suggested) {
+      if (suggested && allowedSources.includes(suggested)) {
         setSource(suggested);
         setAutoPickedSource(true);
       }
     }
-  }, [brlAmount, autoPickedSource, suggestSource, usdBrlSafe, solUsd, poolHasSol]);
+  }, [brlAmount, autoPickedSource, suggestSource, usdBrlSafe, solUsd, poolHasSol, allowedSources]);
+
+  // Se o par não aceita a moeda atual, cai para a primeira permitida.
+  useEffect(() => {
+    if (!allowedSources.includes(source)) setSource(allowedSources[0]);
+  }, [allowedSources, source]);
 
   // Convert the user's total budget from BRL to source-token units.
   const requestedSourceAmount = useMemo(() => {
@@ -370,8 +380,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           {/* Source selector — inline buttons (no portal) */}
           <div>
             <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Alfred)' : 'Pagar com'}</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {SOURCE_OPTIONS.map(opt => {
+            <div className={cn('grid gap-2', allowedSources.length === 1 ? 'grid-cols-1' : allowedSources.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+              {allowedSources.map(opt => {
                 const isActive = source === opt;
                 const lockedOut = readOnly && !isActive;
                 return (
@@ -397,6 +407,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 );
               })}
             </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Este par aceita apenas {allowedSources.join(', ')} como moeda de entrada.
+            </p>
             {requestedSourceAmount > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
                 Equivale a ~{requestedSourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}
