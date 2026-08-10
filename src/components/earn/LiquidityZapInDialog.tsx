@@ -197,8 +197,10 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (source === 'SOL') return sourceAmount * solUsd * usdBrlSafe;
     return sourceAmount * usdBrlSafe;
   }, [sourceAmount, source, solUsd, usdBrlSafe]);
+  // mantido apenas para depuração
   const wasClampedByReserve =
-    source === 'SOL' && requestedSourceAmount > 0 && sourceAmount < requestedSourceAmount - 1e-9;
+    source === "SOL" && requestedSourceAmount > 0 && sourceAmount < requestedSourceAmount - 1e-9;
+  void wasClampedByReserve;
 
 
   // Available balance for the selected source token (token units).
@@ -290,7 +292,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       source,
       sourceAmount,
       preview,
-      amountBrl: effectiveBrl > 0 ? effectiveBrl : (parseBrlInput(brlAmount) || 0),
+      // "Investido" = valor total comprometido pelo usuário (inclui a reserva
+      // de rede/aluguel quando paga com SOL). Vale para todos os pares.
+      amountBrl: parseBrlInput(brlAmount) || effectiveBrl,
       // Liquidez clássica: sempre persiste como `liq-{poolKey}` com auto_compound=false.
       // (é o default do useMeteoraZapIn quando persistAs é omitido)
     });
@@ -437,15 +441,6 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             )}
           </div>
 
-          {/* Aviso: parte do valor ficou de fora para cobrir rede + aluguel */}
-          {wasClampedByReserve && !isExecuting && (
-            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
-              Vamos investir <strong>{fmtBrl(effectiveBrl)}</strong> em vez de {fmtBrl(brlNum)}.
-              O restante fica na carteira como reserva de SOL ({LIQUIDITY_SOL_TOTAL_RESERVE} SOL)
-              para a taxa de rede e o aluguel da posição — esse aluguel volta para você quando
-              encerrar a posição.
-            </div>
-          )}
 
 
           {/* Preview card */}
