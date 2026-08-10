@@ -130,32 +130,42 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           }
         }
       }).catch(() => setSolUsd(0));
-      // Source: explicit prefill > stable-stable preference > SOL
+      // Source: explicit prefill > stable-stable preference > SOL,
+      // sempre limitado às moedas aceitas pelo par.
+      const allowed = getAllowedSources(pool?.key);
+      const pick = (s: ZapSourceToken) => (allowed.includes(s) ? s : allowed[0]);
       if (initialSource) {
-        setSource(initialSource);
+        setSource(pick(initialSource));
         setAutoPickedSource(true);
       } else if (pool && !poolHasSol) {
-        if (usdcBalance > 0) setSource('USDC');
-        else if (usdtBalance > 0) setSource('USDT');
-        else setSource('SOL');
+        if (usdcBalance > 0) setSource(pick('USDC'));
+        else if (usdtBalance > 0) setSource(pick('USDT'));
+        else setSource(pick('SOL'));
       } else {
-        setSource('SOL');
+        setSource(pick('SOL'));
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const allowedSources = useMemo(() => getAllowedSources(pool?.key), [pool?.key]);
 
   // Auto-pick best source on first amount entry
   useEffect(() => {
     const amount = parseBrlInput(brlAmount);
     if (!autoPickedSource && amount > 0 && solUsd > 0) {
       const suggested = suggestSource(amount, usdBrlSafe, solUsd, poolHasSol);
-      if (suggested) {
+      if (suggested && allowedSources.includes(suggested)) {
         setSource(suggested);
         setAutoPickedSource(true);
       }
     }
-  }, [brlAmount, autoPickedSource, suggestSource, usdBrlSafe, solUsd, poolHasSol]);
+  }, [brlAmount, autoPickedSource, suggestSource, usdBrlSafe, solUsd, poolHasSol, allowedSources]);
+
+  // Se o par não aceita a moeda atual, cai para a primeira permitida.
+  useEffect(() => {
+    if (!allowedSources.includes(source)) setSource(allowedSources[0]);
+  }, [allowedSources, source]);
 
   // Convert the user's total budget from BRL to source-token units.
   const requestedSourceAmount = useMemo(() => {
