@@ -197,7 +197,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     () => validateZapInBalance(source, sourceAmount, solBalance, usdcBalance, usdtBalance, poolHasSol),
     [source, sourceAmount, solBalance, usdcBalance, usdtBalance, poolHasSol],
   );
-  const balanceBlocked = sourceAmount > 0 && !balanceValidation.ok;
+  // Durante a execução o saldo naturalmente cai (o primeiro swap já gastou SOL).
+  // Nesse momento o aviso de saldo só assusta — a operação já está em andamento.
+  const balanceBlocked =
+    sourceAmount > 0 && !balanceValidation.ok && !isExecuting && progress.length === 0;
+  // Mensagem curta e humana no lugar do texto técnico de reserva/rent.
+  const balanceMessage = `Esse valor passa do seu saldo disponível de ${source}. Tente um valor um pouco menor.`;
 
 
   // Cotação do SOL é obrigatória para converter reais em SOL. Se a primeira
