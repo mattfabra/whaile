@@ -253,6 +253,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
         detail: { timestamp: Date.now(), source: 'maple-syrup-withdraw' },
       }));
       clearCachedRwaBalance(address, ASSET);
+      clearLocalRwaDeposits(address, ASSET);
       invalidateTokenAccountCache(address, SYRUP_MINT);
       setStatus('success');
       setTimeout(() => setStatus('idle'), 3000);
