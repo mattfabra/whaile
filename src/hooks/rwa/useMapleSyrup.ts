@@ -18,7 +18,8 @@ import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/se
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
 import { useLiveApyRates } from '@/hooks/useLiveApyRates';
-import { getRwaTokenUsdRate } from './rwaPriceCache';
+import { resolveRwaPosition, clearLocalRwaDeposits } from './rwaCostBasis';
+import { persistRwaDeposit, flushRwaInsertQueue } from './rwaDepositPersistence';
 import {
   getCachedRwaBalance,
   setCachedRwaBalance,
