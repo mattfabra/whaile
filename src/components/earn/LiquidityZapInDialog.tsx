@@ -48,7 +48,6 @@ interface Props {
   readOnly?: boolean;
 }
 
-const SOURCE_OPTIONS: ZapSourceToken[] = ['SOL', 'USDC', 'USDT'];
 
 function parseBrlInput(raw: string): number {
   let value = String(raw || '').replace(/R\$|BRL/gi, '').replace(/\s/g, '').replace(/[^0-9,.-]/g, '');
@@ -408,6 +407,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 );
               })}
             </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Este par aceita apenas {allowedSources.join(', ')} como moeda de entrada.
+            </p>
             {requestedSourceAmount > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
                 Equivale a ~{requestedSourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}
