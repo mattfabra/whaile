@@ -233,9 +233,12 @@ export const usePaxgGold = (): UseRwaProduct => {
         .eq('wallet_address', address)
         .eq('asset', ASSET);
       if (dbErr) throw dbErr;
-      const targetPaxg = Array.isArray(rows)
+      const dbPaxg = Array.isArray(rows)
         ? rows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0)
         : 0;
+      // Comprovante local cobre aportes cujo insert no banco falhou.
+      const localPaxg = getLocalRwaDeposits(address, ASSET).reduce((s, e) => s + Number(e.qty || 0), 0);
+      const targetPaxg = dbPaxg > 0 ? dbPaxg : localPaxg;
 
       invalidateTokenAccountCache(address, PAXG_MINT);
       const onchainBal = await fetchPaxgBalance(address);
