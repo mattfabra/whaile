@@ -93,3 +93,27 @@ export function validateZapInBalance(
   }
   return { ok: true, maxDepositable: balance };
 }
+
+/**
+ * Moedas aceitas como origem ("Pagar com") em cada par de liquidez.
+ * Restringe rotas de swap ruins/desnecessárias: cada par só aceita as moedas
+ * que fazem parte dele (ou SOL, quando o par tem SOL).
+ */
+export const LIQUIDITY_ALLOWED_SOURCES: Record<string, ZapSourceToken[]> = {
+  'SOL/USDT': ['SOL', 'USDT'],
+  'SOL/USDC': ['SOL', 'USDC'],
+  'USDT/USDC': ['SOL', 'USDC', 'USDT'],
+  'Bitcoin/USDC': ['SOL', 'USDC'],
+  'Bitcoin/SOL': ['SOL'],
+  'Ethereum/USDC': ['USDC'],
+  'Ethereum/SOL': ['SOL'],
+};
+
+export function getAllowedSources(poolKey?: string | null): ZapSourceToken[] {
+  if (!poolKey) return ['SOL', 'USDC', 'USDT'];
+  return LIQUIDITY_ALLOWED_SOURCES[poolKey] ?? ['SOL', 'USDC', 'USDT'];
+}
+
+export function isSourceAllowed(poolKey: string | null | undefined, source: ZapSourceToken): boolean {
+  return getAllowedSources(poolKey).includes(source);
+}
