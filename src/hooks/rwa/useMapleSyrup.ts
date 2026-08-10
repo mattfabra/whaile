@@ -70,6 +70,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
   const refresh = useCallback(async () => {
     if (!address) { setHasLoaded(true); return; }
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
+    void flushRwaInsertQueue(address);
     const [onchain, dbRows] = await Promise.all([
       fetchSyrupBalance(address),
       supabase
@@ -79,67 +80,37 @@ export const useMapleSyrup = (): UseRwaProduct => {
         .eq('asset', ASSET)
         .order('created_at', { ascending: true }),
     ]);
-    let dbBalance = 0;
-    let earliest: string | null = null;
-    if (!dbRows.error && Array.isArray(dbRows.data)) {
-      dbBalance = dbRows.data.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
-      const dbTokenQty = dbRows.data.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0);
-      // Soma dos valores em reais gravados no aporte. Só usamos se TODAS as
-      // linhas tiverem o histórico; senão o card converte pelo câmbio de hoje.
-      const brlRows = (dbRows.data as any[]) || [];
-      const allHaveBrl = brlRows.length > 0 && brlRows.every((r: any) => r?.amount_brl !== null && r?.amount_brl !== undefined);
-      const brlSum = brlRows.reduce((sum: number, r: any) => sum + Number(r?.amount_brl || 0), 0);
-      setInvestedBrl(allHaveBrl && brlSum > 0 ? brlSum : null);
-      if (dbBalance < 0) dbBalance = 0;
-      earliest = (dbRows.data[0] as any)?.created_at || null;
-      // Rendimento real baseado na quantidade efetivamente comprada. A linha
-      // persistida permite precificar mesmo quando o RPC oscila.
-      if (dbTokenQty > 0 && dbBalance > 0) {
-        try {
-          const rate = await getRwaTokenUsdRate('SYRUPUSDC' as any);
-          const onchainQty = onchain ?? 0;
-          const pricedQty = onchainQty > 0 ? Math.min(dbTokenQty, onchainQty) : dbTokenQty;
-          const marketUsd = pricedQty * rate;
-          setCurrentValueUsd(marketUsd);
-          setVariationUsd(marketUsd - dbBalance);
-          setEarningsUsd(Math.max(0, marketUsd - dbBalance));
-        } catch {
-          // Preserva último preço válido.
-        }
-      }
-    }
-    // onchain === null means RPC errored — treat as "unknown", not 0.
-    const onchainErrored = onchain === null;
-    const onchainNum = onchain ?? 0;
+    const rows = (!dbRows.error && Array.isArray(dbRows.data) ? dbRows.data : []) as any[];
+
+    const resolved = await resolveRwaPosition({
+      wallet: address,
+      asset: ASSET,
+      symbol: 'SYRUPUSDC',
+      dbRows: rows,
+      onchainQty: onchain,
+    });
+
     const cached = getCachedRwaBalance(address, ASSET);
-    // DB é a fonte de verdade do PRINCIPAL (valor que o usuário pediu para
-    // investir). O on-chain só serve para (a) detectar posição zerada e
-    // (b) calcular yield futuro. Nunca substitui o principal por um valor
-    // menor causado por slippage/spread do swap.
-    let finalBal: number;
-    if (dbBalance > 0) {
-      finalBal = dbBalance;
-    } else if (onchainErrored) {
-      // RPC failed never erase a known position.
-      finalBal = Math.max(cached, dbBalance);
-    } else if (onchainNum > 0) {
-      // Sem linhas no DB mas há saldo on-chain posição criada por outro
-      // caminho; exibe o que a chain diz.
-      finalBal = onchainNum;
-    } else {
-      // RPC said 0 and DB said 0 keep cached value. A real withdraw clears
-      // the cache explicitly via clearCachedRwaBalance.
-      finalBal = cached;
-    }
-    console.log('[useMapleSyrup] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, earliest });
+    const onchainErrored = onchain === null;
+    // Principal: banco > registro local > preço observado. Só cai para o
+    // cache quando não temos nenhuma origem de custo (falha transitória).
+    let finalBal = resolved.principalUsd;
+    if (finalBal <= 0) finalBal = onchainErrored ? cached : (resolved.marketUsd > 0 ? resolved.marketUsd : cached);
+
+    console.log('[useMapleSyrup] refresh', {
+      wallet: address, onchain, rows: rows.length, principal: resolved.principalUsd,
+      market: resolved.marketUsd, variation: resolved.variationUsd, firstAt: resolved.firstAt,
+    });
+
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
-    setFirstDepositAt(earliest);
-    // Rendimento real: syrupUSDC on-chain × rate USD - principal DB.
-    if (dbBalance <= 0) {
-      setCurrentValueUsd(finalBal);
-      setVariationUsd(0);
-      setEarningsUsd(0);
+    setInvestedBrl(resolved.investedBrl);
+    setFirstDepositAt(resolved.firstAt);
+    setApproximate(resolved.approximate);
+    if (!resolved.priceUnavailable) {
+      setCurrentValueUsd(resolved.marketUsd > 0 ? resolved.marketUsd : finalBal);
+      setVariationUsd(resolved.variationUsd);
+      setEarningsUsd(Math.max(0, resolved.variationUsd));
     }
     setStatus('idle');
     setHasLoaded(true);
