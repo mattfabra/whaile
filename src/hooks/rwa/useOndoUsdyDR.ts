@@ -54,6 +54,8 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   const [variationUsd, setVariationUsd] = useState(0);
   /** Valor investido em BRL congelado na data dos aportes (null = converter ao vivo) */
   const [investedBrl, setInvestedBrl] = useState<number | null>(null);
+  /** true quando a data/custo vieram do preço observado (posição sem comprovante) */
+  const [approximate, setApproximate] = useState(false);
   const [firstDepositAt, setFirstDepositAt] = useState<string | null>(null);
   const [status, setStatus] = useState<UseRwaProduct['status']>('idle');
   const [error, setError] = useState<string | null>(null);
