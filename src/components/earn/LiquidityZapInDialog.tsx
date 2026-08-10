@@ -333,7 +333,10 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (belowHardMin) return `O valor mínimo para liquidez é ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
     if (!usdBrl) return 'Buscando a cotação do dólar...';
     if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
+    if (effectiveBrl > 0 && effectiveBrl < LIQUIDITY_MIN_HARD_BRL)
+      return `Depois da reserva de rede sobrariam ${fmtBrl(effectiveBrl)} — abaixo do mínimo de ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
     if (!balanceValidation.ok) return balanceMessage;
+
     if (hasPreviewErrors) return previewErrors[0];
     if (isPreviewing || !preview) return 'Calculando a operação...';
     return null;
