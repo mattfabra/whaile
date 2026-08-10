@@ -156,8 +156,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     }
   }, [brlAmount, autoPickedSource, suggestSource, usdBrlSafe, solUsd, poolHasSol]);
 
-  // Convert BRL source token amount
-  const sourceAmount = useMemo(() => {
+  // Convert the user's total budget from BRL to source-token units.
+  const requestedSourceAmount = useMemo(() => {
     const brl = parseBrlInput(brlAmount);
     if (!brl || brl <= 0) return 0;
     const usd = brl / usdBrlSafe;
@@ -166,6 +166,19 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (source === 'SOL' && solUsd > 0) return usd / solUsd;
     return 0;
   }, [brlAmount, source, usdBrlSafe, solUsd]);
+
+  // When paying with SOL, the amount typed is the total committed budget.
+  // If that budget reaches the wallet balance, keep the operational reserve
+  // inside it instead of asking the user to hold extra SOL on top.
+  const sourceAmount = useMemo(() => {
+    if (source !== 'SOL' || requestedSourceAmount <= 0 || requestedSourceAmount > solBalance) {
+      return requestedSourceAmount;
+    }
+    return Math.min(
+      requestedSourceAmount,
+      Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE),
+    );
+  }, [source, requestedSourceAmount, solBalance]);
 
   // Available balance for the selected source token (token units).
   // For SOL: subtract the FULL runtime reserve (rent + priority fee + cushion).
@@ -176,10 +189,11 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     return usdtBalance;
   }, [source, solBalance, usdcBalance, usdtBalance]);
 
-  // BRL available for the deposit. For SOL, the operational reserve cannot be
-  // invested because it is used to create the position and finish the flow.
+  // Total balance in BRL. The SOL operational reserve is accounted for inside
+  // the user's budget when necessary; it must not make the displayed balance
+  // look smaller than the wallet balance.
   const balancesBrl = useMemo(() => ({
-    SOL: Math.max(0, solBalance - LIQUIDITY_SOL_TOTAL_RESERVE) * solUsd * usdBrlSafe,
+    SOL: solBalance * solUsd * usdBrlSafe,
     USDC: usdcBalance * usdBrlSafe,
     USDT: usdtBalance * usdBrlSafe,
   }), [solBalance, usdcBalance, usdtBalance, solUsd, usdBrlSafe]);
@@ -196,10 +210,12 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     () => validateZapInBalance(source, sourceAmount, solBalance, usdcBalance, usdtBalance, poolHasSol),
     [source, sourceAmount, solBalance, usdcBalance, usdtBalance, poolHasSol],
   );
+  const selectedBalance = source === 'SOL' ? solBalance : source === 'USDC' ? usdcBalance : usdtBalance;
+  const exceedsWalletBalance = requestedSourceAmount > selectedBalance;
   // Durante a execução o saldo naturalmente cai (o primeiro swap já gastou SOL).
   // Nesse momento o aviso de saldo só assusta — a operação já está em andamento.
   const balanceBlocked =
-    sourceAmount > 0 && !balanceValidation.ok && !isExecuting && progress.length === 0;
+    requestedSourceAmount > 0 && (exceedsWalletBalance || !balanceValidation.ok) && !isExecuting && progress.length === 0;
   const balanceMessage = `Disponível para investir com ${source}: ${balancesBrl[source].toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`;
 
 
@@ -381,9 +397,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
                 );
               })}
             </div>
-            {sourceAmount > 0 && (
+            {requestedSourceAmount > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
-                Equivale a ~{sourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}
+                Equivale a ~{requestedSourceAmount.toFixed(source === 'SOL' ? 4 : 2)} {source}
               </p>
             )}
 
