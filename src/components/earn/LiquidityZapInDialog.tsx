@@ -434,6 +434,17 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             )}
           </div>
 
+          {/* Aviso: parte do valor ficou de fora para cobrir rede + aluguel */}
+          {wasClampedByReserve && !isExecuting && (
+            <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
+              Vamos investir <strong>{fmtBrl(effectiveBrl)}</strong> em vez de {fmtBrl(brlNum)}.
+              O restante fica na carteira como reserva de SOL ({LIQUIDITY_SOL_TOTAL_RESERVE} SOL)
+              para a taxa de rede e o aluguel da posição — esse aluguel volta para você quando
+              encerrar a posição.
+            </div>
+          )}
+
+
           {/* Preview card */}
           {brlNum > 0 && !belowHardMin && !balanceBlocked && (
             <div className="rounded-lg bg-muted/50 p-3 space-y-2 text-sm">
