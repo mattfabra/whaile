@@ -286,6 +286,7 @@ export const usePaxgGold = (): UseRwaProduct => {
         detail: { timestamp: Date.now(), source: 'paxg-gold-withdraw' },
       }));
       clearCachedRwaBalance(address, ASSET);
+      clearLocalRwaDeposits(address, ASSET);
       invalidateTokenAccountCache(address, PAXG_MINT);
       setBalance(0);
       emitRwaBalanceChanged(address, ASSET, 0);
