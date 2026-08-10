@@ -252,6 +252,7 @@ export const usePaxgGold = (): UseRwaProduct => {
           .eq('asset', ASSET);
         if (delErr) console.error('[PaxgGold] delete órfão:', delErr);
         clearCachedRwaBalance(address, ASSET);
+        clearLocalRwaDeposits(address, ASSET);
         setBalance(0);
         emitRwaBalanceChanged(address, ASSET, 0);
         return { success: true };
