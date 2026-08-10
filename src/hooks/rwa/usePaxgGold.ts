@@ -71,6 +71,7 @@ export const usePaxgGold = (): UseRwaProduct => {
   const refresh = useCallback(async () => {
     if (!address) { setHasLoaded(true); return; }
     setStatus((s) => (s === 'idle' || s === 'success' || s === 'error' ? 'loading' : s));
+    void flushRwaInsertQueue(address);
     const [onchain, dbRows] = await Promise.all([
       fetchPaxgBalance(address),
       supabase
@@ -80,72 +81,35 @@ export const usePaxgGold = (): UseRwaProduct => {
         .eq('asset', ASSET)
         .order('created_at', { ascending: true }),
     ]);
+    const rows = (!dbRows.error && Array.isArray(dbRows.data) ? dbRows.data : []) as any[];
 
-    let dbBalance = 0;
-    let earliest: string | null = null;
-    const rows = !dbRows.error && Array.isArray(dbRows.data) ? dbRows.data : [];
-    dbBalance = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdc || 0), 0);
-    const dbTokenQty = rows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0);
-    // Soma dos valores em reais gravados no aporte. Só usamos se TODAS as
-    // linhas tiverem o histórico; senão o card converte pelo câmbio de hoje.
-    const brlRows = (rows as any[]) || [];
-    const allHaveBrl = brlRows.length > 0 && brlRows.every((r: any) => r?.amount_brl !== null && r?.amount_brl !== undefined);
-    const brlSum = brlRows.reduce((sum: number, r: any) => sum + Number(r?.amount_brl || 0), 0);
-    setInvestedBrl(allHaveBrl && brlSum > 0 ? brlSum : null);
-    if (dbBalance < 0) dbBalance = 0;
-    earliest = (rows[0] as any)?.created_at || null;
+    const resolved = await resolveRwaPosition({
+      wallet: address,
+      asset: ASSET,
+      symbol: 'PAXG',
+      dbRows: rows,
+      onchainQty: onchain,
+    });
 
-    const onchainErrored = onchain === null;
-    const onchainNum = onchain ?? 0;
     const cached = getCachedRwaBalance(address, ASSET);
-    // DB é a fonte de verdade do PRINCIPAL (valor em USDC investido).
-    // Sem linhas no DB = sem posição Whaile: eventual PAXG on-chain é do
-    // usuário (fora do produto) e não deve reaparecer como posição ativa.
-    let finalBal: number;
-    if (onchainErrored) {
-      // Falha de RPC: preserva cache para evitar flicker do card.
-      finalBal = Math.max(cached, dbBalance);
-    } else if (rows.length === 0) {
-      finalBal = 0;
-    } else if (dbBalance > 0) {
-      finalBal = dbBalance;
-    } else if (onchainNum > 0) {
-      finalBal = onchainNum; // sem principal registrado, mostra qty PAXG (~USD approx)
-    } else {
-      finalBal = 0;
-    }
+    const onchainErrored = onchain === null;
+    let finalBal = resolved.principalUsd;
+    if (finalBal <= 0) finalBal = onchainErrored ? cached : (resolved.marketUsd > 0 ? resolved.marketUsd : cached);
 
-    // Sem posição registrada: garante que outras instâncias do hook
-    // (Posicoes, RwaSection, snapshot) sincronizem o zero imediatamente.
-    if (!onchainErrored && rows.length === 0) {
-      earliest = null;
-      clearCachedRwaBalance(address, ASSET);
-      emitRwaBalanceChanged(address, ASSET, 0);
-    }
+    console.log('[usePaxgGold] refresh', {
+      wallet: address, onchain, rows: rows.length, principal: resolved.principalUsd,
+      market: resolved.marketUsd, variation: resolved.variationUsd, firstAt: resolved.firstAt,
+    });
 
-    console.log('[usePaxgGold] refresh', { wallet: address, onchain, dbBalance, cached, finalBal, rows: rows.length });
     setBalance(finalBal);
     if (finalBal > 0) setCachedRwaBalance(address, ASSET, finalBal);
-    setFirstDepositAt(earliest);
-
-    // Rendimento real: (PAXG on-chain * preço PAXG em USD) - principal DB.
-    if (dbTokenQty > 0 && dbBalance > 0) {
-      try {
-        const rate = await getRwaTokenUsdRate('PAXG' as any);
-        const pricedQty = !onchainErrored && onchainNum > 0
-          ? Math.min(dbTokenQty, onchainNum)
-          : dbTokenQty;
-        const marketUsd = pricedQty * rate;
-        setCurrentValueUsd(marketUsd);
-        setVariationUsd(marketUsd - dbBalance);
-        setEarningsUsd(Math.max(0, marketUsd - dbBalance));
-      } catch {
-        // Preserva último preço válido.
-      }
-    } else if (rows.length === 0) {
-      setCurrentValueUsd(finalBal);
-      setVariationUsd(0);
-      setEarningsUsd(0);
+    setInvestedBrl(resolved.investedBrl);
+    setFirstDepositAt(resolved.firstAt);
+    setApproximate(resolved.approximate);
+    if (!resolved.priceUnavailable) {
+      setCurrentValueUsd(resolved.marketUsd > 0 ? resolved.marketUsd : finalBal);
+      setVariationUsd(resolved.variationUsd);
+      setEarningsUsd(Math.max(0, resolved.variationUsd));
     }
     setStatus('idle');
     setHasLoaded(true);
