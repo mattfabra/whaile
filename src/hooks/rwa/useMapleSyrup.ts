@@ -213,6 +213,7 @@ export const useMapleSyrup = (): UseRwaProduct => {
           console.log('[MapleSyrup] delete ok, rows removidas:', delData?.length ?? 0);
         }
         clearCachedRwaBalance(address, ASSET);
+        clearLocalRwaDeposits(address, ASSET);
         invalidateTokenAccountCache(address, SYRUP_MINT);
         setStatus('success');
         setBalance(0);
