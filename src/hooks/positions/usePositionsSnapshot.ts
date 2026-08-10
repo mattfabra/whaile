@@ -161,8 +161,10 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         tokenBSymbol: poolInfo?.tokenB.symbol ?? poolKey.split("/")[1],
         currentA: pos.totalTokenA,
         currentB: pos.totalTokenB,
-        earningsA: Math.max(0, pos.totalTokenA - depA) + (pos.feeA ?? 0),
-        earningsB: Math.max(0, pos.totalTokenB - depB) + (pos.feeB ?? 0),
+        // Rendimento REAL = apenas taxas acumuladas do pool (fees).
+        // Diferença de saldo vem do rebalanceamento da faixa, não é lucro.
+        earningsA: pos.feeA ?? 0,
+        earningsB: pos.feeB ?? 0,
         depositedA: depA,
         depositedB: depB,
       });
