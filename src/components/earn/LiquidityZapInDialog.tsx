@@ -381,8 +381,8 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
           {/* Source selector — inline buttons (no portal) */}
           <div>
             <Label className="mb-1 block">{readOnly ? 'Pagando com (definido pelo Alfred)' : 'Pagar com'}</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {SOURCE_OPTIONS.map(opt => {
+            <div className={cn('grid gap-2', allowedSources.length === 1 ? 'grid-cols-1' : allowedSources.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+              {allowedSources.map(opt => {
                 const isActive = source === opt;
                 const lockedOut = readOnly && !isActive;
                 return (
