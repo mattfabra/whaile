@@ -197,8 +197,10 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (source === 'SOL') return sourceAmount * solUsd * usdBrlSafe;
     return sourceAmount * usdBrlSafe;
   }, [sourceAmount, source, solUsd, usdBrlSafe]);
+  // mantido apenas para depuração
   const wasClampedByReserve =
-    source === 'SOL' && requestedSourceAmount > 0 && sourceAmount < requestedSourceAmount - 1e-9;
+    source === "SOL" && requestedSourceAmount > 0 && sourceAmount < requestedSourceAmount - 1e-9;
+  void wasClampedByReserve;
 
 
   // Available balance for the selected source token (token units).
