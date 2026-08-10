@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => ({
     mode === 'development' && componentTagger(),
     ...(mode === 'production' ? [VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
         name: 'WhAiLe - DeFi Platform',
         short_name: 'WhAiLe',
