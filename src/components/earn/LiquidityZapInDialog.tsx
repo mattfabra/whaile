@@ -290,7 +290,9 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       source,
       sourceAmount,
       preview,
-      amountBrl: effectiveBrl > 0 ? effectiveBrl : (parseBrlInput(brlAmount) || 0),
+      // "Investido" = valor total comprometido pelo usuário (inclui a reserva
+      // de rede/aluguel quando paga com SOL). Vale para todos os pares.
+      amountBrl: parseBrlInput(brlAmount) || effectiveBrl,
       // Liquidez clássica: sempre persiste como `liq-{poolKey}` com auto_compound=false.
       // (é o default do useMeteoraZapIn quando persistAs é omitido)
     });
