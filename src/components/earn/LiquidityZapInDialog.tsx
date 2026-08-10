@@ -190,6 +190,17 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     );
   }, [source, requestedSourceAmount, solBalance]);
 
+  // Valor que REALMENTE entra na posição (em R$), após a reserva de rede.
+  // É o número que aparece no aviso e o que é gravado como "Investido".
+  const effectiveBrl = useMemo(() => {
+    if (sourceAmount <= 0) return 0;
+    if (source === 'SOL') return sourceAmount * solUsd * usdBrlSafe;
+    return sourceAmount * usdBrlSafe;
+  }, [sourceAmount, source, solUsd, usdBrlSafe]);
+  const wasClampedByReserve =
+    source === 'SOL' && requestedSourceAmount > 0 && sourceAmount < requestedSourceAmount - 1e-9;
+
+
   // Available balance for the selected source token (token units).
   // For SOL: subtract the FULL runtime reserve (rent + priority fee + cushion).
   // For stables: full balance (SOL is checked separately).
