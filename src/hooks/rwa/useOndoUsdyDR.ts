@@ -293,6 +293,7 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         detail: { timestamp: Date.now(), source: 'ondo-usdy-dr-withdraw' },
       }));
       clearCachedRwaBalance(address, ASSET);
+      clearLocalRwaDeposits(address, ASSET);
       invalidateTokenAccountCache(address, USDY_MINT);
       setBalance(0);
       emitRwaBalanceChanged(address, ASSET, 0);
