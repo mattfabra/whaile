@@ -22,7 +22,8 @@ import { jupiterService } from '@/services/solana/jupiterService';
 import { getTokenAccountsByOwnerCached, invalidateTokenAccountCache } from '@/services/solana/rpcCache';
 import { subscribeToPortfolioUpdate } from '@/utils/portfolioEvents';
 import type { UseRwaProduct } from './useKaminoUsdc';
-import { getRwaTokenUsdRate } from './rwaPriceCache';
+import { resolveRwaPosition, clearLocalRwaDeposits, getLocalRwaDeposits } from './rwaCostBasis';
+import { persistRwaDeposit, flushRwaInsertQueue } from './rwaDepositPersistence';
 import {
   getCachedRwaBalance,
   setCachedRwaBalance,
