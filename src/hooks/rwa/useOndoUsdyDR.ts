@@ -224,9 +224,12 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         .eq('wallet_address', address)
         .eq('asset', ASSET);
       if (drErr) throw drErr;
-      const targetUsdy = Array.isArray(drRows)
+      const dbUsdy = Array.isArray(drRows)
         ? drRows.reduce((sum, r: any) => sum + Number(r?.amount_usdy || 0), 0)
         : 0;
+      // Comprovante local cobre aportes cujo insert no banco falhou.
+      const localUsdy = getLocalRwaDeposits(address, ASSET).reduce((s, e) => s + Number(e.qty || 0), 0);
+      const targetUsdy = dbUsdy > 0 ? dbUsdy : localUsdy;
 
       invalidateTokenAccountCache(address, USDY_MINT);
       const onchainBal = await fetchUsdyBalance(address);
