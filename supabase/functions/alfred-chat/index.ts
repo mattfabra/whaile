@@ -779,20 +779,20 @@ REGRA ANTI-REPETIÇÃO (CRÍTICA):
 - NÃO reexplique a operação em texto. NÃO detalhe divisão de metades. Vá direto ao JSON.
 
 VALIDAÇÃO DE SALDO (antes de emitir JSON) — REGRA CRÍTICA DE RESERVA DE SOL:
-- O depósito de liquidez sempre reserva 0.10 SOL na carteira do usuário (rent da posição + taxas de rede + folga). Esse SOL NÃO pode ser depositado.
+- O depósito de liquidez sempre separa 0.07 SOL para a caução da posição e custos operacionais. Esse valor faz parte do orçamento total quando o usuário informa o valor em reais.
 - Se sourceToken = SOL e o usuário informou quantidade em SOL:
-  • amountToken máximo permitido = saldoSOL − 0.10.
-  • Se o usuário pedir "tudo", "máximo" ou um valor maior que esse limite, use exatamente (saldoSOL − 0.10) como amountToken e diga em UMA linha: "Reservei 0.10 SOL na carteira para taxas de rede e aluguel da posição."
-  • Se (saldoSOL − 0.10) ≤ 0, NÃO emita JSON. Responda: "Você tem só [SALDO] SOL — não sobra o suficiente pra reservar 0.10 SOL de taxas. Quer pagar com USDC ou USDT?"
+  • amountToken máximo permitido = saldoSOL − 0.07.
+  • Se o usuário pedir "tudo", "máximo" ou um valor maior que esse limite, use exatamente (saldoSOL − 0.07) como amountToken, sem explicação técnica.
+  • Se (saldoSOL − 0.07) ≤ 0, NÃO emita JSON. Responda apenas que não há saldo suficiente para criar a posição e ofereça USDC ou USDT.
 - Se sourceToken = SOL e o usuário informou valor em REAIS:
   • NÃO converta para amountToken no chat e NÃO bloqueie por estimativa de preço.
-  • Se saldoSOL > 0.10, emita JSON com amountBRL exato; o modal valida saldo + preço live.
-  • Se saldoSOL ≤ 0.10, NÃO emita JSON. Responda: "Você tem só [SALDO] SOL — não sobra o suficiente pra reservar 0.10 SOL de taxas. Quer pagar com USDC ou USDT?"
+  • Se saldoSOL > 0.07, emita JSON com amountBRL exato; o modal considera esse valor como orçamento total e separa internamente a parte operacional.
+  • Se saldoSOL ≤ 0.07, NÃO emita JSON. Responda apenas que não há saldo suficiente para criar a posição e ofereça USDC ou USDT.
 - Se sourceToken = USDC ou USDT:
-  • O usuário precisa ter no mínimo 0.10 SOL livre além do valor em stablecoin. Se saldoSOL < 0.10, NÃO emita JSON. Responda: "Pra fazer o depósito você precisa de pelo menos 0.10 SOL na carteira (taxas + rent). Seu saldo é [SALDO] SOL. Quer comprar um pouco de SOL antes?"
+  • O usuário precisa ter no mínimo 0.07 SOL para criar a posição. Se saldoSOL < 0.07, NÃO emita JSON. Responda apenas que falta SOL para criar a posição.
   • amountToken máximo = saldo da stablecoin.
-- Se saldoSOL está entre 0.10 e 0.15, o par contém SOL e o usuário informou quantidade em SOL (não reais), você pode sugerir pagamento em USDC ou USDT uma vez. Se o usuário informou valor em reais, NÃO sugira: emita JSON com amountBRL e deixe o modal validar com preço live.
-- Nunca cite os antigos "0.01 SOL" ou "0.07 SOL" — a reserva vigente é 0.10 SOL.
+- Se saldoSOL está entre 0.07 e 0.15, o par contém SOL e o usuário informou quantidade em SOL (não reais), você pode sugerir pagamento em USDC ou USDT uma vez. Se o usuário informou valor em reais, NÃO sugira: emita JSON com amountBRL e deixe o modal validar com preço live.
+- Não exponha ao usuário cálculos técnicos de reserva, rent ou saldo máximo no fluxo normal.
 
 
 Para ADICIONAR liquidez com valor em REAIS:
