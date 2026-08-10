@@ -482,7 +482,7 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                           Investido: {item.investedBrl.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                         </p>
                       )}
-                      <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {fmt(poolApy, 2)}% a.a.</p>
+                      <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)} • {poolApy > 0 ? `${fmt(poolApy, 2)}% a.a.` : 'rendimento variável'}</p>
                       <p className={`text-xs ${hasEarnings ? 'text-accent' : 'text-muted-foreground'}`}>
                         Rendimento até agora: {fmtRealYield(earnUsd, brlRate)}
                       </p>
