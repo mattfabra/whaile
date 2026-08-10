@@ -243,7 +243,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
       return;
     }
     if (!balanceValidation.ok) {
-      toast.error(balanceValidation.error || 'Saldo insuficiente para concluir a operação.', { duration: 7000 });
+      toast.error(balanceMessage, { duration: 7000 });
       return;
     }
     // Both manual and Alfred (readOnly) paths run the same execute() so the
@@ -298,7 +298,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
     if (belowHardMin) return `O valor mínimo para liquidez é ${fmtBrl(LIQUIDITY_MIN_HARD_BRL)}.`;
     if (!usdBrl) return 'Buscando a cotação do dólar...';
     if (source === 'SOL' && solUsd === 0) return 'Buscando a cotação do SOL...';
-    if (!balanceValidation.ok) return balanceValidation.error || `Saldo insuficiente de ${source}.`;
+    if (!balanceValidation.ok) return balanceMessage;
     if (hasPreviewErrors) return previewErrors[0];
     if (isPreviewing || !preview) return 'Calculando a operação...';
     return null;
@@ -409,7 +409,7 @@ export const LiquidityZapInDialog: React.FC<Props> = ({
             )}
             {balanceBlocked && (
               <p className="text-xs text-destructive mt-1">
-                {balanceValidation.error || `Saldo insuficiente. Você tem ${rawBalance.toFixed(source === 'SOL' ? 4 : 2)} ${source} disponível.`}
+                {balanceMessage}
               </p>
             )}
           </div>
