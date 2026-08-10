@@ -693,12 +693,14 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
                     <p className="text-xs text-muted-foreground">
                       Investido: {fmtInvested(investedUsd, brlRate, hook.investedBrl ?? null)} • {isGold ? 'acompanha o preço do ouro' : `${fmtApy(hook.apy)}% a.a.`}
                     </p>
-                    <p className="text-xs text-muted-foreground">Desde {fmtDateTime(baseDate)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Desde {fmtDateTime(baseDate)}{hook.approximateDate ? ' (aproximado)' : ''}
+                    </p>
                     <p className={`text-xs ${yieldColor}`}>
                       Vale hoje: {fmtMoney(totalUsd, brlRate)} ({fmtRealYield(yieldUsd, brlRate)}
                       {pctLabel ? ` · ${pctLabel}` : ''})
                     </p>
-                    {yieldUsd <= 0 && !isGold && (
+                    {yieldUsd < 0 && !isGold && (
                       <p className="text-[11px] text-muted-foreground mt-0.5">{ENTRY_COST_NOTE}</p>
                     )}
                   </div>
