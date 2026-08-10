@@ -172,18 +172,14 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
         if (!result.success) throw new Error(result.error || 'Falha no swap');
 
         console.log('[OndoUsdyDR] swap confirmado:', result.txSignature);
-        const { error: insertError } = await supabase
-          .from('rwa_investments' as any)
-          .insert({
-            wallet_address: address,
-            asset: ASSET,
-            amount_usdc: amountUsdc,
-            // Congela o valor em reais do aporte (evita o "Investido" oscilar com o dólar)
-            amount_brl: await usdToBrlNow(amountUsdc),
-            amount_usdy: quote.outputAmount,
-            tx_hash: result.txSignature || null,
-          });
-        if (insertError) console.error('[OndoUsdyDR] FALHA insert:', insertError);
+        await persistRwaDeposit({
+          wallet: address,
+          asset: ASSET,
+          amountUsdc,
+          amountBrl: await usdToBrlNow(amountUsdc),
+          tokenQty: quote.outputAmount,
+          txHash: result.txSignature || null,
+        });
 
         window.dispatchEvent(new CustomEvent('portfolio-updated', {
           detail: { timestamp: Date.now(), source: 'ondo-usdy-dr-deposit' },
