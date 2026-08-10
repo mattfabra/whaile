@@ -312,5 +312,5 @@ export const useOndoUsdyDR = (): UseRwaProduct => {
   }, [address, signVersionedTx, refresh]);
 
 
-  return { balance, investedBrl, earningsUsd, currentValueUsd: currentValueUsd > 0 ? currentValueUsd : balance, variationUsd, status, error, firstDepositAt, apy: APY, deposit, withdraw, refresh, isReady: hasLoaded };
+  return { balance, investedBrl, earningsUsd, currentValueUsd: currentValueUsd > 0 ? currentValueUsd : balance, variationUsd, status, error, firstDepositAt, approximateDate: approximate, apy: APY, deposit, withdraw, refresh, isReady: hasLoaded };
 };
