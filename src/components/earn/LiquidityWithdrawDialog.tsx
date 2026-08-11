@@ -13,7 +13,10 @@ interface Position {
   currentB: number;
   earningsA: number;
   earningsB: number;
+  depositedA?: number;
+  depositedB?: number;
 }
+
 
 interface Props {
   open: boolean;
