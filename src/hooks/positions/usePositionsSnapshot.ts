@@ -366,7 +366,11 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       (sum, p) =>
         sum +
         tokenUsd(p.tokenASymbol, p.currentA, solPrice) +
-        tokenUsd(p.tokenBSymbol, p.currentB, solPrice),
+        tokenUsd(p.tokenBSymbol, p.currentB, solPrice) +
+        // Taxas ainda não coletadas + caução travada continuam sendo patrimônio.
+        tokenUsd(p.tokenASymbol, p.earningsA, solPrice) +
+        tokenUsd(p.tokenBSymbol, p.earningsB, solPrice) +
+        (p.lockedRentSol || 0) * (solPrice ?? 0),
       0,
     );
     const stakingCurrentUsd = stakingPositions.reduce(
