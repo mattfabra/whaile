@@ -82,6 +82,15 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
               <span className="text-muted-foreground">Par</span>
               <span className="font-semibold">{position.tokenASymbol}/{position.tokenBSymbol}</span>
             </div>
+            {(position.depositedA ?? 0) + (position.depositedB ?? 0) > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Você depositou</span>
+                <span className="text-right text-muted-foreground">
+                  {fmt(position.depositedA ?? 0)} {position.tokenASymbol}<br />
+                  + {fmt(position.depositedB ?? 0)} {position.tokenBSymbol}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Saldo atual</span>
               <span className="font-semibold text-right">
@@ -95,12 +104,22 @@ export const LiquidityWithdrawDialog: React.FC<Props> = ({ open, onClose, positi
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Rendimento acumulado</span>
-              <span className="font-semibold text-accent">+{fmtMoney(feesUsd)}</span>
+              <span className={`font-semibold ${feesUsd > 0 ? 'text-accent' : 'text-muted-foreground'}`}>
+                {feesUsd > 0 ? `+${fmtMoney(feesUsd)}` : 'R$ 0,00'}
+              </span>
             </div>
           </div>
+          {oneSided && (
+            <p className="text-xs text-muted-foreground">
+              Sua posição está concentrada em {position.currentA > 0 ? position.tokenASymbol : position.tokenBSymbol}: o preço saiu da faixa
+              em que sua liquidez estava, então ela foi automaticamente convertida para uma das moedas. O valor total continua o mesmo —
+              apenas enquanto o preço estiver fora da faixa a posição não gera novas taxas.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             Você precisa de ~0,01 SOL livre para a taxa de rede. A confirmação pode levar alguns segundos.
           </p>
+
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2">
