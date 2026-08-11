@@ -45,6 +45,7 @@ export function KaminoLendingTab() {
   const [isDepositing, setIsDepositing] = useState(false);
   const [withdrawModal, setWithdrawModal] = useState<string | null>(null);
   const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawIsAll, setWithdrawIsAll] = useState(false);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
 
   useEffect(() => {
@@ -129,10 +130,28 @@ export function KaminoLendingTab() {
             setIsDepositing(false);
             return;
           }
+
+          // Pré-checagem de SOL: a primeira operação no Kamino cria a conta da
+          // posição (obligation) e exige ~0,025 SOL de caução + taxa de rede.
+          const solLamports = await conn.getBalance(owner);
+          const solBalance = solLamports / LAMPORTS_PER_SOL;
+          const hasObligation = positions.some((p) => p.totalDeposited > 0);
+          const solNeeded =
+            (hasObligation ? 0.004 : 0.028) + (depositModal === 'SOL' ? amount : 0);
+          if (solBalance < solNeeded) {
+            toast.error(
+              hasObligation
+                ? `Você precisa de pelo menos ${solNeeded.toFixed(3)} SOL na carteira para pagar a taxa de rede. Saldo atual: ${solBalance.toFixed(4)} SOL.`
+                : `A sua primeira operação no Kamino reserva cerca de 0,025 SOL como caução da conta (devolvida ao encerrar) mais a taxa de rede. Você precisa de ao menos ${solNeeded.toFixed(3)} SOL — saldo atual: ${solBalance.toFixed(4)} SOL.`
+            );
+            setIsDepositing(false);
+            return;
+          }
         } catch (e) {
           console.warn('[KaminoLending] balance check failed, prosseguindo:', e);
         }
       }
+
 
       const tx = await buildKaminoLendingDepositTx(new PublicKey(address), depositModal, amount);
       const signedTx = await signVersionedTx(tx, address);
@@ -171,7 +190,7 @@ export function KaminoLendingTab() {
       const position = positions.find(p => p.token === withdrawModal);
       // Se o usuário pediu ~todo o saldo (>=99.5%), usamos 'all' on-chain para
       // evitar poeira por juros acumulados entre a leitura do saldo e a tx.
-      const isAll = !!position && amount >= position.totalDeposited * 0.995;
+      const isAll = withdrawIsAll || (!!position && amount >= position.totalDeposited * 0.995);
       const amountForTx: number | 'all' = isAll ? 'all' : amount;
 
       if (position && address) {
@@ -221,6 +240,7 @@ export function KaminoLendingTab() {
         emitOperationReceipt({ kind: 'resgatar', title: isAll ? 'Posição resgatada por completo' : 'Resgate realizado', received: `${amount} ${withdrawModal}`, detail: 'Kamino Lend', txSignature: result.txSignature });
         setWithdrawModal(null);
         setWithdrawAmount('');
+        setWithdrawIsAll(false);
         window.dispatchEvent(new CustomEvent('portfolio-updated'));
         loadPositions();
       } else {
@@ -308,7 +328,7 @@ export function KaminoLendingTab() {
                     </Button>
                     <Button
                       size="sm" variant="destructive" className="flex-1"
-                      onClick={() => { setWithdrawModal(p.token); setWithdrawAmount(String(p.totalDeposited)); }}
+                      onClick={() => { setWithdrawModal(p.token); setWithdrawAmount(String(p.totalDeposited)); setWithdrawIsAll(true); }}
                     >
                       Resgatar
                     </Button>
@@ -383,7 +403,7 @@ export function KaminoLendingTab() {
                   <Button
                     variant="outline"
                     className="flex-1"
-                    onClick={() => { setWithdrawModal(token); setWithdrawAmount(''); }}
+                    onClick={() => { setWithdrawModal(token); setWithdrawAmount(''); setWithdrawIsAll(false); }}
                   >
                     Resgatar
                   </Button>
@@ -471,7 +491,7 @@ export function KaminoLendingTab() {
                   type="number"
                   placeholder="0.00"
                   value={withdrawAmount}
-                  onChange={(e) => setWithdrawAmount(e.target.value)}
+                  onChange={(e) => { setWithdrawAmount(e.target.value); setWithdrawIsAll(false); }}
                   min="0"
                   step="any"
                   disabled={isWithdrawing}
@@ -480,7 +500,7 @@ export function KaminoLendingTab() {
                   type="button" variant="outline" size="sm" disabled={isWithdrawing}
                   onClick={() => {
                     const pos = positions.find(p => p.token === withdrawModal);
-                    if (pos) setWithdrawAmount(String(pos.totalDeposited));
+                    if (pos) { setWithdrawAmount(String(pos.totalDeposited)); setWithdrawIsAll(true); }
                   }}
                 >
                   Máximo
