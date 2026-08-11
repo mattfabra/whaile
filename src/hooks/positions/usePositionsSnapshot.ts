@@ -35,6 +35,8 @@ export interface LiquidityPositionLite {
   earningsB: number;
   depositedA: number;
   depositedB: number;
+  /** Caução (rent) de SOL travada pela conta da posição — volta ao resgatar. */
+  lockedRentSol: number;
 }
 
 export interface PositionsSnapshot {
