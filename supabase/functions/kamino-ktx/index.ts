@@ -467,7 +467,17 @@ async function handleMutating(
           continue;
         }
       }
-      tx = await callKtx(action, payload);
+      try {
+        tx = await callKtx(action, payload);
+      } catch (inner: any) {
+        // Algumas rotas não aceitam o literal "all" — cai para o valor numérico.
+        if (amount === 'all' && numericFallback) {
+          console.warn('[kamino-ktx] "all" rejeitado, usando valor numérico:', numericFallback);
+          tx = await callKtx(action, { ...payload, amount: numericFallback });
+        } else {
+          throw inner;
+        }
+      }
       chosenReserve = reserve;
       break;
     } catch (e: any) {
