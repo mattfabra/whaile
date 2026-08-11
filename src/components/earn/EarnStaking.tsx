@@ -170,25 +170,26 @@ export const EarnStaking = ({ onNavigateTab }: EarnStakingProps) => {
   const options = [
     {
       type: 'classic' as StakingType,
-      title: 'Rendimento Clássico',
+      title: 'BlazeStake SOL',
       rate: `~${fmtApy(liveApy.staking.bsol)}% ao ano`,
       tokenLabel: 'bSOL',
       tokenBalance: classicBalance,
       balance: classicSolEquivalent,
       earnings: classicEarnings,
-      description: 'Opção estável com rendimento consistente'
+      description: ''
     },
     {
       type: 'premium' as StakingType,
-      title: 'Rendimento Premium',
+      title: 'Jito Staked SOL',
       rate: `~${fmtApy(liveApy.staking.jitosol)}% ao ano`,
       tokenLabel: 'JitoSOL',
       tokenBalance: premiumBalance,
       balance: premiumSolEquivalent,
       earnings: premiumEarnings,
-      description: 'Rendimento otimizado com retorno superior'
+      description: ''
     }
   ];
+
 
   const totalDeposited = classicSolEquivalent + premiumSolEquivalent;
 
