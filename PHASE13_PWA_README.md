@@ -1,12 +1,12 @@
 # Phase 13 - PWA (Progressive Web App) ✅
 
 ## Overview
-WhAiLe é agora um Progressive Web App completo, permitindo instalação direta no dispositivo do usuário sem necessidade de app stores. Funciona offline, carrega instantaneamente e oferece experiência nativa.
+Whaile é agora um Progressive Web App completo, permitindo instalação direta no dispositivo do usuário sem necessidade de app stores. Funciona offline, carrega instantaneamente e oferece experiência nativa.
 
 ## 🎯 Features Implementadas
 
 ### 1. **PWA Manifest** (`vite.config.ts`)
-- **App Name**: WhAiLe - DeFi Platform
+- **App Name**: Whaile - DeFi Platform
 - **Theme Color**: #0EA5E9 (Primary blue)
 - **Background Color**: #0F172A (Dark slate)
 - **Display Mode**: standalone (fullscreen sem browser chrome)
@@ -62,7 +62,7 @@ Estratégias de cache configuradas:
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="WhAiLe" />
+<meta name="apple-mobile-web-app-title" content="Whaile" />
 
 <!-- Favicon & Icons -->
 <link rel="icon" type="image/x-icon" href="/favicon.ico" />
@@ -140,7 +140,7 @@ Maskable icons têm safe zone para garantir que o logo seja visível em qualquer
 ### Desktop (Chrome/Edge)
 1. Visite o site
 2. Clique no ícone de instalação na barra de endereço
-3. Ou clique em menu → "Install WhAiLe"
+3. Ou clique em menu → "Install Whaile"
 4. Confirme a instalação
 
 ### Via Install Page
@@ -154,8 +154,8 @@ VitePWA({
   registerType: 'autoUpdate',
   includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
   manifest: {
-    name: 'WhAiLe - DeFi Platform',
-    short_name: 'WhAiLe',
+    name: 'Whaile - DeFi Platform',
+    short_name: 'Whaile',
     description: 'Complete DeFi platform...',
     theme_color: '#0EA5E9',
     background_color: '#0F172A',

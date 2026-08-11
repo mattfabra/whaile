@@ -2,7 +2,7 @@
 
 ## 📋 Overview
 
-Sistema completo de documentação para a plataforma WhAiLe DeFi, incluindo guias de usuário, documentação técnica, API reference, e exemplos interativos.
+Sistema completo de documentação para a plataforma Whaile DeFi, incluindo guias de usuário, documentação técnica, API reference, e exemplos interativos.
 
 ## 🎯 Implemented Features
 

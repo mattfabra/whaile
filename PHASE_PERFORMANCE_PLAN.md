@@ -1,7 +1,7 @@
 # FASE PERFORMANCE: Plano de Implementação
 
 ## 🎯 Objetivo
-Otimizar performance da WhAiLe para produção com foco em velocidade, bundle size e experiência do usuário.
+Otimizar performance da Whaile para produção com foco em velocidade, bundle size e experiência do usuário.
 
 ## 📋 Checklist de Implementação
 

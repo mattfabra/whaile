@@ -135,7 +135,7 @@ const handler = async (req: Request): Promise<Response> => {
     // SETUP - Generate new 2FA secret and QR code
     if (action === 'setup') {
       const newSecret = generateSecret();
-      const appName = 'WhAiLe DEX';
+      const appName = 'Whaile DEX';
       const { data: profile } = await supabase
         .from('profiles')
         .select('email, display_name')

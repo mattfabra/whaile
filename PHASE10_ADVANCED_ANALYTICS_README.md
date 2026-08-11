@@ -233,7 +233,7 @@ END IF;
 - [Financial Metrics Glossary](https://www.investopedia.com/)
 
 ## 👥 Contribuidores
-- Equipe WhAiLe Development
+- Equipe Whaile Development
 
 ## 📝 Changelog
 

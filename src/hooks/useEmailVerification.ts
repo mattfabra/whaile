@@ -43,7 +43,7 @@ export const useEmailVerification = () => {
           // Refresh profile to get updated data
           await refreshProfile();
           
-          toast.success('Email verificado com sucesso! Bem-vindo ao WhAiLe DEX!');
+          toast.success('Email verificado com sucesso! Bem-vindo ao Whaile DEX!');
         }
       }
     );

@@ -1,4 +1,4 @@
-# 🧪 WhAiLe Testing Guide
+# 🧪 Whaile Testing Guide
 
 ## 📋 Índice
 1. [Configuração Inicial](#configuração-inicial)

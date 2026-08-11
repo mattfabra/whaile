@@ -2,7 +2,7 @@
 
 ## ✅ O que foi Implementado
 
-WhAiLe agora é um **Progressive Web App (PWA)** completo! Isso significa que os usuários podem **instalar o app diretamente do navegador** sem precisar ir à App Store ou Play Store.
+Whaile agora é um **Progressive Web App (PWA)** completo! Isso significa que os usuários podem **instalar o app diretamente do navegador** sem precisar ir à App Store ou Play Store.
 
 ## 📱 Como os Usuários Instalam
 
@@ -21,7 +21,7 @@ WhAiLe agora é um **Progressive Web App (PWA)** completo! Isso significa que os
 ### No Desktop (Chrome/Edge)
 1. Visite o site
 2. Clique no ícone de instalação na barra de endereço
-3. Ou Menu → "Instalar WhAiLe"
+3. Ou Menu → "Instalar Whaile"
 
 ### 🎯 Página de Instalação
 Acesse **`/install`** para ver instruções detalhadas e botão de instalação direto!
@@ -54,7 +54,7 @@ Também tem um botão **"Install App"** no header principal.
 - Offline fallback
 
 ### 2. Manifest
-- Nome do app: **WhAiLe - DeFi Platform**
+- Nome do app: **Whaile - DeFi Platform**
 - Tema: Azul (#0EA5E9)
 - Ícones: 192x192, 512x512, maskable
 - Display: standalone (fullscreen)

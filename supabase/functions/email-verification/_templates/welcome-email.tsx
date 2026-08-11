@@ -28,7 +28,7 @@ export const WelcomeEmail = ({
     <Body style={main}>
       <Container style={container}>
         <Section style={logoSection}>
-          <Heading style={h1}>🐳 WhAiLe DEX</Heading>
+          <Heading style={h1}>🐳 Whaile DEX</Heading>
         </Section>
         
         <Heading style={h2}>Email Verificado! 🎉</Heading>
@@ -39,7 +39,7 @@ export const WelcomeEmail = ({
         
         <Text style={text}>
           Sua conta foi verificada com sucesso! Agora você tem acesso completo 
-          a todos os recursos do WhAiLe DEX.
+          a todos os recursos do Whaile DEX.
         </Text>
         
         <Section style={featuresSection}>
@@ -101,7 +101,7 @@ export const WelcomeEmail = ({
         
         <Section style={footer}>
           <Text style={footerText}>
-            © 2025 WhAiLe DEX. Todos os direitos reservados.
+            © 2025 Whaile DEX. Todos os direitos reservados.
           </Text>
           <Text style={footerText}>
             <Link href={dashboardUrl} style={footerLink}>Dashboard</Link>

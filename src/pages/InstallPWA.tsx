@@ -48,7 +48,7 @@ export default function InstallPWA() {
       setIsInstalled(true);
       toast({
         title: "App Installed!",
-        description: "WhAiLe has been added to your home screen.",
+        description: "Whaile has been added to your home screen.",
       });
     });
 
@@ -73,7 +73,7 @@ export default function InstallPWA() {
     if (outcome === 'accepted') {
       toast({
         title: "Installing...",
-        description: "WhAiLe is being installed to your device.",
+        description: "Whaile is being installed to your device.",
       });
     }
 
@@ -107,7 +107,7 @@ export default function InstallPWA() {
   return (
     <div className="container mx-auto py-8 px-4 max-w-4xl">
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold mb-4">Install WhAiLe App</h1>
+        <h1 className="text-4xl font-bold mb-4">Install Whaile App</h1>
         <p className="text-muted-foreground text-lg">
           Get the best DeFi experience on your device
         </p>
@@ -120,7 +120,7 @@ export default function InstallPWA() {
           </div>
           <h2 className="text-2xl font-bold mb-2">App Already Installed!</h2>
           <p className="text-muted-foreground mb-6">
-            WhAiLe is installed on your device. Open it from your home screen!
+            Whaile is installed on your device. Open it from your home screen!
           </p>
           <Button size="lg" onClick={() => window.location.href = '/'}>
             Open App
@@ -135,7 +135,7 @@ export default function InstallPWA() {
               </div>
               <h2 className="text-2xl font-bold mb-2">Ready to Install</h2>
               <p className="text-muted-foreground mb-6">
-                Add WhAiLe to your home screen for quick access
+                Add Whaile to your home screen for quick access
               </p>
               <Button size="lg" onClick={handleInstallClick} className="gap-2">
                 <Download className="h-5 w-5" />
@@ -157,7 +157,7 @@ export default function InstallPWA() {
                   <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta) no Safari</li>
                   <li>Role para baixo e toque em <strong>"Adicionar à Tela de Início"</strong></li>
                   <li>Toque em <strong>"Adicionar"</strong> para confirmar</li>
-                  <li>Pronto! Encontre o ícone do WhAiLe na sua tela inicial</li>
+                  <li>Pronto! Encontre o ícone do Whaile na sua tela inicial</li>
                 </ol>
               </div>
             </Card>
@@ -174,7 +174,7 @@ export default function InstallPWA() {
                   <li>Abra o menu do navegador (três pontos no canto superior)</li>
                   <li>Toque em <strong>"Adicionar à tela inicial"</strong> ou <strong>"Instalar app"</strong></li>
                   <li>Toque em <strong>"Instalar"</strong> para confirmar</li>
-                  <li>Pronto! Encontre o ícone do WhAiLe na sua tela inicial</li>
+                  <li>Pronto! Encontre o ícone do Whaile na sua tela inicial</li>
                 </ol>
               </div>
             </Card>
@@ -199,7 +199,7 @@ export default function InstallPWA() {
           </div>
 
           <Card className="p-6 bg-muted/50">
-            <h3 className="font-semibold mb-3">Why Install WhAiLe?</h3>
+            <h3 className="font-semibold mb-3">Why Install Whaile?</h3>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="flex items-start gap-2">
                 <Check className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />

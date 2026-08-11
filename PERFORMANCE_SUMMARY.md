@@ -183,7 +183,7 @@ import { PerformanceMonitor } from '@/components/performance/PerformanceMonitor'
 
 ## 🎉 Resultado Final
 
-**WhAiLe agora está otimizada para produção!**
+**Whaile agora está otimizada para produção!**
 
 - ⚡ 62% menos bundle
 - 🚀 50% mais rápida

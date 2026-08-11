@@ -121,7 +121,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       
       // Build signed message with nonce
       const timestamp = new Date().toISOString();
-      const message = `WhAiLe DEX — Login com carteira\n\nEndereço: ${account}\nNonce: ${nonce}\nTimestamp: ${timestamp}`;
+      const message = `Whaile DEX — Login com carteira\n\nEndereço: ${account}\nNonce: ${nonce}\nTimestamp: ${timestamp}`;
 
       // Request wallet signature
       const signature = await signer.signMessage(message);

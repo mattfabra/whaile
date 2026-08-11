@@ -26,8 +26,8 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
-        name: 'WhAiLe - DeFi Platform',
-        short_name: 'WhAiLe',
+        name: 'Whaile - DeFi Platform',
+        short_name: 'Whaile',
         description: 'Complete DeFi platform with swap, staking, lending, governance and more',
         theme_color: '#0EA5E9',
         background_color: '#0F172A',

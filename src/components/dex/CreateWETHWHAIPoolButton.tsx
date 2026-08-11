@@ -114,7 +114,7 @@ export function CreateWETHWHAIPoolButton() {
               Pool WETH/WHAI
             </CardTitle>
             <CardDescription>
-              Gerencie o pool principal da WhAiLe DEX
+              Gerencie o pool principal da Whaile DEX
             </CardDescription>
           </div>
           <Badge variant={poolExists ? "default" : "secondary"}>

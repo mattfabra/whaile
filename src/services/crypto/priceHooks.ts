@@ -82,18 +82,18 @@ export const useCryptoPrices = () => {
     };
   }, []);
   
-  // Combinar preços da API com tokens WhAiLe DEX
+  // Combinar preços da API com tokens Whaile DEX
   const combinedPrices = useMemo(() => {
     const apiPrices = prices || [];
     const result = [...apiPrices];
     
-    // Adicionar tokens WhAiLe que não estão na lista
+    // Adicionar tokens Whaile que não estão na lista
     for (const token of WHAILE_DEX_TOKENS) {
       const exists = result.some(p => p.symbol.toUpperCase() === token.symbol.toUpperCase());
       if (!exists) {
         result.push(token);
       } else {
-        // Atualizar preço do token existente se for um token WhAiLe (usar preço mock)
+        // Atualizar preço do token existente se for um token Whaile (usar preço mock)
         const index = result.findIndex(p => p.symbol.toUpperCase() === token.symbol.toUpperCase());
         if (index >= 0 && (token.symbol === 'WHAI')) {
           // Para tokens custom, manter o preço mock
