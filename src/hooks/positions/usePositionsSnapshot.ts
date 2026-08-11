@@ -170,6 +170,9 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         earningsB: pos.feeB ?? 0,
         depositedA: depA,
         depositedB: depB,
+        // Caução travada na conta da posição DLMM: sai da carteira ao abrir e
+        // volta ao encerrar. Precisa continuar contando no Portfolio Value.
+        lockedRentSol: LIQUIDITY_RENT_DEPOSIT_SOL,
       });
     }
 
