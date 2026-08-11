@@ -22,8 +22,9 @@ export const HomeActivePositionsCard: React.FC = () => {
 
   const total =
     (summary?.stakingCurrentUsd || 0) +
-    (summary?.liquidityCurrentUsd || 0) +
+    (summary?.liquidityMarketUsd || 0) +
     (summary?.rwaCurrentUsd || 0);
+
 
   const count =
     (stakingPositions?.length || 0) +
