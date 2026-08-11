@@ -98,6 +98,8 @@ export interface PositionsSnapshot {
   summary: {
     totalCurrentUsd: number;
     liquidityCurrentUsd: number;
+    liquidityMarketUsd: number;
+
     farmingCurrentUsd: number;
     stakingCurrentUsd: number;
     rwaCurrentUsd: number;
@@ -225,7 +227,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       items.push({
         id: "staking-classic",
         type: "classic",
-        title: "Rendimento Clássico",
+        title: "BlazeStake SOL",
         tokenBalance: staking.classicBalance,
         solEquivalent: staking.classicSolEquivalent,
         principalSol,
@@ -252,7 +254,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       items.push({
         id: "staking-premium",
         type: "premium",
-        title: "Rendimento Premium",
+        title: "Jito Staked SOL",
         tokenBalance: staking.premiumBalance,
         solEquivalent: staking.premiumSolEquivalent,
         principalSol,
@@ -373,7 +375,17 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
         (p.lockedRentSol || 0) * (solPrice ?? 0),
       0,
     );
+    // Valor de mercado "puro" das posições de liquidez (sem caução nem taxas
+    // não coletadas) — é o número exibido na aba Posições dentro de Investir.
+    const liquidityMarketUsd = liquidityPositions.reduce(
+      (sum, p) =>
+        sum +
+        tokenUsd(p.tokenASymbol, p.currentA, solPrice) +
+        tokenUsd(p.tokenBSymbol, p.currentB, solPrice),
+      0,
+    );
     const stakingCurrentUsd = stakingPositions.reduce(
+
       (sum, s) => sum + s.solEquivalent * (solPrice ?? 0),
       0,
     );
@@ -393,6 +405,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       totalCurrentUsd:
         liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd + lendingCurrentUsd,
       liquidityCurrentUsd,
+      liquidityMarketUsd,
+
       farmingCurrentUsd,
       stakingCurrentUsd,
       rwaCurrentUsd,

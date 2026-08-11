@@ -46,7 +46,7 @@ const Earn = () => {
       </Button>
 
       <div className="mb-6">
-        <h1 className="text-3xl font-bold mb-2">Earn</h1>
+        <h1 className="text-3xl font-bold mb-2">Investir</h1>
         <p className="text-muted-foreground">Staking, Liquidez e Renda Real — ganhe rendimentos com seus ativos</p>
       </div>
 
