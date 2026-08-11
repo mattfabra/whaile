@@ -1260,7 +1260,7 @@ interface UserAssetsSnapshot {
   positions?: {
     staking?: Array<{ type: string; tokenBalance: number; solEquivalent: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
     farming?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; apy?: number; valueUsd?: number; valueBrl?: number }>;
-    liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
+    liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; earningsUsd?: number; earningsBrl?: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
     rwa?: Array<{
       asset: string;
       productKey?: string;
@@ -1499,14 +1499,17 @@ async function buildUserAssetsContext(
     const a = l.tokenASymbol || "A"; const b = l.tokenBSymbol || "B";
     let line = `- Liquidez ${l.pool}: ${l.amountA.toFixed(6)} ${a} + ${l.amountB.toFixed(6)} ${b}${fmtVal(l.valueUsd, l.valueBrl)}${fmtApy(l.apy)}`;
     const feeA = l.feesA ?? 0; const feeB = l.feesB ?? 0;
-    if (feeA > 0 || feeB > 0) {
-      // Rough USD estimate of accumulated fees (stablecoins ≈ USD, else 0 unless valueUsd hints ratio)
-      const feeUsdStable = (["USDC","USDT","USDY"].includes(a) ? feeA : 0) + (["USDC","USDT","USDY"].includes(b) ? feeB : 0);
-      if (feeUsdStable > 0) totalEarningsUsd += feeUsdStable;
-      line += ` | Rendimento acumulado (taxas de swap): ${feeA.toFixed(6)} ${a} + ${feeB.toFixed(6)} ${b}`;
+    // FONTE DE VERDADE: earningsUsd/earningsBrl já vêm calculados pelo app
+    // (mesma conta do card de Posições). Nunca recalcular aqui.
+    const eUsd = (l as any).earningsUsd ?? 0;
+    const eBrl = (l as any).earningsBrl ?? eUsd * usdBrlRate;
+    if (eUsd > 0) totalEarningsUsd += eUsd;
+    if (feeA > 0 || feeB > 0 || eUsd > 0) {
+      line += ` | Rendimento acumulado (taxas de swap): ${feeA.toFixed(6)} ${a} + ${feeB.toFixed(6)} ${b} = ${fmtUsd(eUsd)} (${fmtBrl4(eBrl)}) [USE EXATAMENTE ESTE VALOR EM BRL]`;
     }
     posLines.push(line);
   }
+
   for (const r of p.rwa || []) {
     const usd = r.amountUsdc;
     const brl = r.amountBrl ?? usd * usdBrlRate;
