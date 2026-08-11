@@ -434,6 +434,8 @@ async function handleMutating(
   }
 
   let amount = requested;
+  // Fallback numérico usado apenas se a API não aceitar o literal "all".
+  let numericFallback: string | null = null;
   if (requested === 'all') {
     const ob = await getObligationData(wallet);
     const source = action === 'withdraw' ? ob.deposits : ob.borrows;
@@ -442,11 +444,14 @@ async function handleMutating(
       return json(400, { error: `No ${action === 'withdraw' ? 'deposited' : 'borrowed'} ${symbol} found` }, cors);
     }
     const factor = 10 ** info.decimals;
-    const value = action === 'repay' ? match.amount * 1.001 : match.amount;
-    const rounded = action === 'repay'
-      ? Math.ceil(value * factor) / factor
-      : Math.floor(value * factor) / factor;
-    amount = rounded.toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
+    // Sobre-solicita levemente para cobrir juros acumulados entre a leitura e a
+    // execução — evita sobrar poeira na posição após "Máximo".
+    const value = match.amount * 1.001;
+    const rounded = Math.ceil(value * factor) / factor;
+    numericFallback = rounded.toFixed(info.decimals).replace(/0+$/, '').replace(/\.$/, '');
+    // Mantém "all" como valor primário: o Kamino KTX resolve o saldo exato
+    // no momento da montagem da transação.
+    amount = 'all';
   }
 
   let chosenReserve: string | null = null;
