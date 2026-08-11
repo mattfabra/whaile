@@ -227,7 +227,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       items.push({
         id: "staking-classic",
         type: "classic",
-        title: "Rendimento Clássico",
+        title: "BlazeStake SOL",
         tokenBalance: staking.classicBalance,
         solEquivalent: staking.classicSolEquivalent,
         principalSol,
@@ -254,7 +254,7 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       items.push({
         id: "staking-premium",
         type: "premium",
-        title: "Rendimento Premium",
+        title: "Jito Staked SOL",
         tokenBalance: staking.premiumBalance,
         solEquivalent: staking.premiumSolEquivalent,
         principalSol,

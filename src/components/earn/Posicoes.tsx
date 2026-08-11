@@ -283,10 +283,10 @@ export const Posicoes = ({ onNavigateTab }: Props) => {
   const STAKING_DUST = 1e-7;
   const stakingItems: Array<{ type: "classic" | "premium"; title: string; tokenBalance: number; solEquiv: number }> = [];
   if (staking.classicBalance > STAKING_DUST || staking.classicSolEquivalent > STAKING_DUST) {
-    stakingItems.push({ type: "classic", title: "Rendimento Clássico", tokenBalance: staking.classicBalance, solEquiv: staking.classicSolEquivalent });
+    stakingItems.push({ type: "classic", title: "BlazeStake SOL", tokenBalance: staking.classicBalance, solEquiv: staking.classicSolEquivalent });
   }
   if (staking.premiumBalance > STAKING_DUST || staking.premiumSolEquivalent > STAKING_DUST) {
-    stakingItems.push({ type: "premium", title: "Rendimento Premium", tokenBalance: staking.premiumBalance, solEquiv: staking.premiumSolEquivalent });
+    stakingItems.push({ type: "premium", title: "Jito Staked SOL", tokenBalance: staking.premiumBalance, solEquiv: staking.premiumSolEquivalent });
   }
 
   // Farming items
