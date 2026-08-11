@@ -858,6 +858,11 @@ export function useAlfredChat() {
         const valueUsd =
           tokenUsd(p.tokenASymbol, p.currentA) +
           tokenUsd(p.tokenBSymbol, p.currentB);
+        // Rendimento = SOMENTE taxas acumuladas, convertidas em USD/BRL — mesma
+        // conta do card de Posições (fonte de verdade para o Alfred).
+        const earningsUsd =
+          tokenUsd(p.tokenASymbol, p.earningsA) +
+          tokenUsd(p.tokenBSymbol, p.earningsB);
         return {
           pool: p.poolKey,
           tokenASymbol: p.tokenASymbol,
@@ -868,11 +873,14 @@ export function useAlfredChat() {
           depositedB: p.depositedB,
           feesA: p.earningsA,
           feesB: p.earningsB,
+          earningsUsd,
+          earningsBrl: earningsUsd * brlRate,
           apy: LIQUIDITY_APY,
           valueUsd,
           valueBrl: valueUsd * brlRate,
         };
       });
+
       const rwaEnriched = (earn.rwaPositions || []).map((r) => ({
         asset: r.asset,
         productKey: r.productKey,
