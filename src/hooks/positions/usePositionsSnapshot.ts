@@ -403,6 +403,8 @@ export const usePositionsSnapshot = (): PositionsSnapshot => {
       totalCurrentUsd:
         liquidityCurrentUsd + stakingCurrentUsd + farmingCurrentUsd + rwaCurrentUsd + lendingCurrentUsd,
       liquidityCurrentUsd,
+      liquidityMarketUsd,
+
       farmingCurrentUsd,
       stakingCurrentUsd,
       rwaCurrentUsd,
