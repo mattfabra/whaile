@@ -1260,7 +1260,7 @@ interface UserAssetsSnapshot {
   positions?: {
     staking?: Array<{ type: string; tokenBalance: number; solEquivalent: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
     farming?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; apy?: number; valueUsd?: number; valueBrl?: number }>;
-    liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
+    liquidity?: Array<{ pool: string; amountA: number; amountB: number; tokenASymbol?: string; tokenBSymbol?: string; depositedA?: number; depositedB?: number; feesA?: number; feesB?: number; earningsUsd?: number; earningsBrl?: number; apy?: number; valueUsd?: number; valueBrl?: number }>;
     rwa?: Array<{
       asset: string;
       productKey?: string;
