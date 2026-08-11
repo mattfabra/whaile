@@ -225,10 +225,15 @@ export const SolanaLiquidityPools = () => {
             tokenBSymbol: withdrawPool.tokenB.displayName,
             currentA,
             currentB,
-            earningsA: Math.max(0, currentA - (dep?.totalA ?? 0)),
-            earningsB: Math.max(0, currentB - (dep?.totalB ?? 0)),
+            // Rendimento real = taxas acumuladas na pool (mesma conta do card
+            // de Posições). Diferença de saldo vem do rebalanceamento da faixa.
+            earningsA: Math.max(0, onchain?.feeA ?? 0),
+            earningsB: Math.max(0, onchain?.feeB ?? 0),
+            depositedA: dep?.totalA ?? 0,
+            depositedB: dep?.totalB ?? 0,
           };
         })() : null}
+
         onConfirm={async (key) => {
           const ok = await withdraw(key as LiquidityPoolKey);
           if (ok) refreshData();
